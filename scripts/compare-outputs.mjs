@@ -24,6 +24,7 @@
  * error is its answer. Whatever the exit code, each program that is new or gone, does not end or throws is named. The last line is for
  * the handoff.
  */
+import "./lib/memory-limit.mjs"
 import os from "node:os"
 import { pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"

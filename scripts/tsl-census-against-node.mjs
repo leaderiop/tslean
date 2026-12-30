@@ -10,6 +10,7 @@
  * Exit codes: 0 a result, 1 none, 2 usage, {@link NO_RESULT_EXIT} none because the TypeScript server or the run of a zone was ended from
  * outside, which says nothing of the library (T-P6-671).
  */
+import "./lib/memory-limit.mjs"
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"

@@ -6,6 +6,7 @@
  *
  * What stands below the heading of the legacy dialect stays as it is. `packages/front/test/construct-coverage.test.ts` compares the page.
  */
+import "./lib/memory-limit.mjs"
 import { readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { PARTS, REPO, samplesOf } from "../packages/front/test/support/construct-samples.ts"

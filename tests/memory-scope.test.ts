@@ -4,8 +4,8 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { belowGate, belowLanding, describeDeath, enterScope, killOrder, killTree, liveFiles, mayGoFirst, mayStepAside, memoryOfTree, noteLive, reportsLive, scoped, STAND_BACK_WEIGHT, stepAside, watchTree } from "../scripts/lib/memory-scope.mjs"
-import setupStandBack from "../scripts/lib/stand-back.mjs"
+import { belowGate, belowLanding, describeDeath, enterScope, killOrder, killTree, limitHere, liveFiles, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, STAND_BACK_WEIGHT, watchTree } from "../scripts/lib/memory-scope.mjs"
+import setupStandBack, { limitFor } from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
 import { hasGrown } from "../scripts/lib/test-reuse.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
@@ -488,13 +488,13 @@ describe("the weight of a run", () => {
   }
   /** Runs `script` in a scope with this weight, or in the group of a check that somebody waits for. A scope of its own first: these rows may themselves run in one of the queue. */
   const node = (script: string, file?: string, scope: string[] = []) => adopted(["systemd-run", "--user", "--scope", "--quiet", ...scope, process.execPath, written(script, file)])
-  const ASIDE = `import { createRequire } from "node:module"\nimport { stepAside } from ${LIB}\nconst require = createRequire(import.meta.url)\nconsole.log(stepAside(), stepAside())\n${WHERE}`
-  it.skipIf(!HAS_SYSTEMD)("a run outside the queue takes a low one, once; not one that has a low one, one of the queue, or one below a gate", () => {
+  const ASIDE = `import { createRequire } from "node:module"\nimport { limitHere } from ${LIB}\nconst require = createRequire(import.meta.url)\nconsole.log(await limitHere(2), await limitHere(1))\n${WHERE}`
+  it.skipIf(!HAS_SYSTEMD)("a run outside the queue moves once, for a low weight and a limit; not one that has a limit, or one of the queue; below a gate it keeps the normal weight (T-P6-706)", () => {
     expect(node(ASIDE).stdout).toMatch(new RegExp(`^true false\nAT tsl-low-.* ${STAND_BACK_WEIGHT}\n$`))
-    expect(node(ASIDE, "x.mjs", ["-p", "CPUWeight=20"]).stdout).toMatch(/^false false\nAT run-.* 20\n$/)
+    expect(node(ASIDE, "x.mjs", ["-p", "CPUWeight=20"]).stdout).toMatch(/^true false\nAT tsl-low-.* 20\n$/)
     expect(node(ASIDE, "x.mjs", ["-p", "MemoryMax=4G"]).stdout, "it would lose the limit that somebody gave it").toMatch(/^false false\nAT run-.* 100\n$/)
     expect(node(ASIDE, "x.mjs", [`--unit=tsl-run-${process.pid}-row.scope`]).stdout).toMatch(/^false false\nAT tsl-run-.* 100\n$/)
-    for (const gate of ["scripts/gate.mjs", "scripts/gate-together.mjs"]) expect(node(`import { spawnSync } from "node:child_process"\nprocess.stdout.write(spawnSync("sh", ["-c", "node " + ${JSON.stringify(path.join(dir, "x.mjs"))} + "; exit 0"]).stdout)`, gate).stdout, gate).toMatch(/^false false\nAT run-.* 100\n$/)
+    for (const gate of ["scripts/gate.mjs", "scripts/gate-together.mjs"]) expect(node(`import { spawnSync } from "node:child_process"\nprocess.stdout.write(spawnSync("sh", ["-c", "node " + ${JSON.stringify(path.join(dir, "x.mjs"))} + "; exit 0"]).stdout)`, gate).stdout, gate).toMatch(/^true false\nAT tsl-check-.* 100\n$/)
   })
   it.skipIf(!HAS_SYSTEMD)("a single step stands back, unless a gate runs it", () => {
     const steps = path.join(dir, "steps")
@@ -524,17 +524,20 @@ describe("the weight of a run", () => {
     }
     return (file: string) => files.get(file) ?? null
   }
-  it("which run may take a low weight: one in a scope that says nothing", () => {
-    expect(mayStepAside(machine())).toBe(true)
-    expect(mayStepAside(machine({ weight: "100", memory: "max" }))).toBe(true)
-    expect(mayStepAside(machine({ weight: "200" }))).toBe(true)
-    expect(mayStepAside(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "sh"] } }))).toBe(true)
-    expect(mayStepAside(machine({ weight: "99" })), "it has a low weight").toBe(false)
-    expect(mayStepAside(machine({ memory: "4294967296" })), "it has a limit").toBe(false)
-    for (const kind of ["low", "run", "check"]) expect(mayStepAside(machine({ group: `/user.slice/tsl-${kind}-1-a.scope` })), kind).toBe(false)
-    expect(mayStepAside(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "node", "scripts/gate.mjs"] } })), "a landing waits for it").toBe(false)
-    expect(mayStepAside(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "node", "scripts/gate.mjs", "--only", "guards"] } })), "no landing waits for one check (T-P6-703)").toBe(true)
-    expect(mayStepAside(machine({ group: null })), "nobody can say").toBe(false)
+  it("which run may move, and with which weight: one in a scope without a limit on its memory (T-P6-706)", () => {
+    const low = { weight: STAND_BACK_WEIGHT }
+    const below = (...gate: string[]) => ({ [process.pid]: [7, "node", "vitest"], 7: [1, "node", ...gate] }) as const
+    expect(mayMove(machine())).toEqual(low)
+    expect(mayMove(machine({ weight: "100", memory: "max" }))).toEqual(low)
+    expect(mayMove(machine({ weight: "200" }))).toEqual(low)
+    expect(mayMove(machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "sh"] } }))).toEqual(low)
+    expect(mayMove(machine({ weight: "20" })), "a weight and no limit: so was the run that took 68 GiB").toEqual({ weight: 20 })
+    expect(mayMove(machine({ started: below("scripts/gate.mjs") })), "a landing waits for it").toEqual({ weight: null })
+    expect(mayMove(machine({ started: below("scripts/gate.mjs", "--only", "guards") })), "no landing waits for one check (T-P6-703)").toEqual(low)
+    expect(mayMove(machine({ memory: "4294967296" })), "it has a limit").toBe(null)
+    expect(mayMove(machine({ weight: "20", memory: "4294967296" })), "it has both").toBe(null)
+    for (const kind of ["low", "run", "check"]) expect(mayMove(machine({ group: `/user.slice/tsl-${kind}-1-a.scope` })), kind).toBe(null)
+    expect(mayMove(machine({ group: null })), "nobody can say").toBe(null)
   })
   it("which run a gate waits for: one that it started, over any number of others", () => {
     const below = (...gate: string[]) => belowGate(30, machine({ started: { 30: [20, "node", "run-check.mjs"], 20: [10, "sh", "-c", "x"], 10: [1, ...gate] } }))
@@ -589,14 +592,18 @@ describe("the weight of a run", () => {
       expect(normal.unit).toMatch(/^tsl-run-/)
       expect(low.unit).toMatch(/^tsl-low-/)
     })
-    it("a process that moves: the same, and nothing for one that may not", () => {
-      expect([enterScope(1), enterScope(1, { low: true }), stepAside(machine()), stepAside(machine({ weight: "20" }))]).toEqual([null, null, false, false])
+    it("a process that moves: the same, and nothing for one that may not", async () => {
+      expect([enterScope(1), enterScope(1, { low: true })]).toEqual([null, null])
+      const landing = machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "node", "scripts/gate.mjs"] } })
+      for (const read of [machine(), machine({ weight: "20" }), landing, machine({ memory: "1" })]) expect(await limitHere(() => 1, read)).toBe(false)
       const limit = `PIDs au 1 ${process.pid} MemoryMax t 1073741824 MemorySwapMax t 0 OOMPolicy s continue`
       const calls = asked().map((line) => / StartTransientUnit \S+ (tsl-[a-z]+)-\S+ (.*)$/.exec(line)?.slice(1))
       expect(calls).toEqual([
         ["tsl-check", `fail 4 ${limit} 0`],
         ["tsl-low", `fail 5 ${limit} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
-        ["tsl-low", `fail 2 PIDs au 1 ${process.pid} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
+        ["tsl-low", `fail 5 ${limit} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
+        ["tsl-low", `fail 5 ${limit} CPUWeight t 20 0`],
+        ["tsl-check", `fail 4 ${limit} 0`],
       ])
     })
     it("a run of the queue: the weight for a suite, not for a landing or a full check", () => {
@@ -629,14 +636,15 @@ describe("the weight of a run", () => {
       expect(words("scripts/gate.mjs")).not.toContain("CPUWeight")
     })
   })
-  it("a plain run of vitest stands back, but not on GitHub, where nobody else is", () => {
+  it("a plain run of vitest stands back, but not on GitHub, where nobody else is", async () => {
     let times = 0
+    const count = async () => ++times > 0
     try {
       vi.stubEnv("GITHUB_ACTIONS", undefined)
-      setupStandBack(undefined, () => ++times > 0)
+      await setupStandBack(undefined, count)
       expect(times).toBe(1)
       vi.stubEnv("GITHUB_ACTIONS", "true")
-      setupStandBack(undefined, () => ++times > 0)
+      await setupStandBack(undefined, count)
       expect(times).toBe(1)
     } finally {
       vi.unstubAllEnvs()
@@ -699,5 +707,75 @@ describe("the weight of a run", () => {
     writeFileSync(path.join(dir, "go"), "")
     await first.ended
     expect(first.out()).not.toContain("HAS MOVED")
+  })
+})
+
+/** T-P6-706: on 2026-12-30 a script that somebody started in a scope with a weight alone took 68 GiB and 17 of swap. */
+describe("a run outside the queue has a limit on its memory", () => {
+  const LIB = JSON.stringify(path.resolve("scripts/lib/memory-scope.mjs"))
+  const LOW = path.resolve("scripts/low.mjs")
+  const SAYS = /memory: RED, ended for its memory: the limit is 0\.4 GiB, its peak was 0\.[34] GiB, processes ended by the kernel: [1-9]\d*\. Nothing of this run counts as green\./
+  /** In a scope with a weight alone, whatever these rows run in. */
+  const bare = (...command: string[]) => runCommand("systemd-run", ["--user", "--scope", "--quiet", "-p", "CPUWeight=20", ...command], { env: environment({}) })
+
+  it("the limit of a run of vitest: twice what its largest files took, between 8 GiB and that of a suite, which it gets too when one is not known", () => {
+    const suite = MEMORY_LIMITS.suite
+    expect(limitFor([512, 100], 2), "the least").toBe(8)
+    expect(limitFor([1024, 3072, 2048], 2)).toBe(10)
+    expect(limitFor([1024, 3072, 2048], 3)).toBe(12)
+    expect(limitFor([9000, 9000], 2)).toBe(suite)
+    expect(limitFor([512, null], 2)).toBe(suite)
+    expect(limitFor([], 2)).toBe(suite)
+  })
+  it.skipIf(!HAS_SYSTEMD)("it says so when the kernel ends what it started, and is red though it overlooks that", () => {
+    const script = `import { spawnSync } from "node:child_process"\nimport { limitHere } from ${LIB}\nawait limitHere(0.4)\nconsole.log(spawnSync(process.execPath, ["-e", ${JSON.stringify(EATS)}]).signal)`
+    const { code, stdout, stderr } = bare(process.execPath, "--input-type=module", "-e", script)
+    expect(stdout).toBe("SIGKILL\n")
+    expect(stderr).toMatch(SAYS)
+    expect(code).toBe(137)
+  })
+  it.skipIf(!HAS_SYSTEMD)("it says so also when the kernel ends the process itself, as the one of 68 GiB", () => {
+    const { code, stderr } = bare("sh", "-c", '"$@"; exit $?', "sh", process.execPath, "--input-type=module", "-e", `import { limitHere } from ${LIB}\nawait limitHere(0.4)\n${EATS}`)
+    expect(stderr).toMatch(SAYS)
+    expect(code).toBe(137)
+  })
+  it.skipIf(!HAS_SYSTEMD)("a calm one says nothing and keeps its exit code", () => {
+    const { code, stdout, stderr } = bare(process.execPath, "--input-type=module", "-e", `import { limitHere } from ${LIB}\nconsole.log(await limitHere(0.4))\nprocess.exitCode = 3`)
+    expect([code, stdout, stderr]).toEqual([3, "true\n", ""])
+  })
+  it.skipIf(!HAS_SYSTEMD)("scripts/low.mjs: a low weight, a limit, no swap, and the exit code of the command", () => {
+    const { code, stdout, stderr } = runCommand(process.execPath, [LOW, "--memory", "1", "--", "sh", "-c", 'g=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); cat $g/cpu.weight $g/memory.max $g/memory.swap.max; exit 3'], { env: environment({}) })
+    expect(stdout, stderr).toBe(`${STAND_BACK_WEIGHT}\n1073741824\n0\n`)
+    expect(code).toBe(3)
+  })
+  it.skipIf(!HAS_SYSTEMD)("scripts/low.mjs says why a command died at its limit, and only then", () => {
+    const died = runCommand(process.execPath, [LOW, "--memory", "0.4", "--", process.execPath, "-e", EATS], { env: environment({}) })
+    expect(died.stderr).toMatch(/^low: RED, ended for its memory: the limit is 0\.4 GiB, its peak was 0\.[34] GiB\. Nothing of this run counts as green\./m)
+    expect(died.code).toBe(137)
+    const other = runCommand(process.execPath, [LOW, "--", "sh", "-c", "kill -9 $$"], { env: environment({}) })
+    expect([other.code, other.stderr]).toEqual([137, ""])
+  }, 60_000)
+  it("scripts/low.mjs refuses what it does not understand", () => {
+    for (const args of [[], ["--"], ["true"], ["--memory", "0", "--", "true"], ["--memory", "x", "--", "true"], ["--memory", "41", "--", "true"], ["--swap", "--", "true"]]) {
+      const { code, stderr } = runCommand(process.execPath, [LOW, ...args], { env: environment({}) })
+      expect([code, stderr], args.join(" ")).toEqual([2, expect.stringContaining("usage: node scripts/low.mjs")])
+    }
+  })
+
+  /** Scripts that load a package and need no limit of their own. Every `check-*` is run as a step of run-check.mjs, which has one. */
+  const WITHOUT = new Map([
+    ["dpg1-pack.mjs", "packs files of a phase that has ended"],
+    ["gen-judge.mjs", "writes one small file"],
+    ["gen-lean-tokens.mjs", "writes one small file"],
+    ["run-check.mjs", "has a limit of its own"],
+    ["test262-subset.mjs", "is run as a step of run-check.mjs"],
+  ])
+  it("every script that loads a package takes a limit before it does, or says here why not", () => {
+    const loads = readdirSync("scripts").filter((name) => name.endsWith(".mjs") && !name.startsWith("check-")).flatMap((name) => {
+      const lines = readFileSync(path.join("scripts", name), "utf8").split("\n").filter((line) => /^import\b|\bimport\(/.test(line))
+      return lines.some((line) => line.includes("packages/")) ? [{ name, first: lines[0] }] : []
+    })
+    expect(loads.length).toBeGreaterThan(10)
+    expect(loads.filter(({ first }) => first !== 'import "./lib/memory-limit.mjs"').map(({ name }) => name).sort()).toEqual([...WITHOUT.keys()])
   })
 })

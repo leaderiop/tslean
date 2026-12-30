@@ -11,6 +11,7 @@
 //
 // Run: node --experimental-strip-types scripts/gen-tsir-goldens.mjs [--check]
 
+import "./lib/memory-limit.mjs"
 import { readdirSync, writeFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { ProjectRefused, formatDiagnostic, goldenFileName, tsirGoldenFiles } from "../packages/cli/src/corpus.ts"

@@ -6,7 +6,7 @@
  * Where the user has no systemd, `watchTree` adds up the processes and the caller ends them. That is weaker: it looks twice a second, and a child whose
  * parent ended is not seen.
  */
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
@@ -16,6 +16,9 @@ const GIB = 2 ** 30
 
 /** GiB of memory a run of each kind may take, without swap. The measured peaks and the room above them: scripts/check-steps/README.md. */
 export const MEMORY_LIMITS = { suite: 16, full: 40 }
+
+/** The exit code of a run that died of its memory: that of SIGKILL. */
+export const OUT_OF_MEMORY = 137
 
 /** The folder where the runs of a queue note the test files they have started and not ended: `noteLive`. */
 export const LIVE_DIR = "TSL_HEAVY_LIVE_DIR"
@@ -395,18 +398,47 @@ function isBelow(words, pid, read) {
   return false
 }
 
-/** May this process leave its scope for one with a low weight? Not when a run of ours or somebody else has given it one with a weight or a limit on its memory, and not when a landing waits for it. */
-export function mayStepAside(read = text) {
+/**
+ * May this process leave its scope for one with a limit on its memory (T-P6-706)? Null when it may not: it has a limit, a run of ours gave it its scope, or nobody can
+ * tell. Else `{ weight }`: what it has when that is low, null for the normal one when a landing waits for it, else the one of a run that stands back.
+ */
+export function mayMove(read = text) {
   const group = /^0::(.*)$/m.exec(read("/proc/self/cgroup") ?? "")?.[1]
-  if (group === undefined || /^tsl-/.test(path.basename(group))) return false
+  if (group === undefined || /^tsl-/.test(path.basename(group))) return null
   const own = (name) => read(path.join("/sys/fs/cgroup", group, name))?.trim()
-  return Number(own("cpu.weight") ?? 100) >= 100 && (own("memory.max") ?? "max") === "max" && !belowLanding(process.pid, read)
+  if ((own("memory.max") ?? "max") !== "max") return null
+  const weight = Number(own("cpu.weight") ?? 100)
+  return { weight: weight < 100 ? weight : belowLanding(process.pid, read) ? null : STAND_BACK_WEIGHT }
 }
 
-/** For a run outside the queue: lets this process and its children stand back, where it may. */
-export function stepAside(read = text) {
-  if (!mayStepAside(read)) return false
-  return moveInto(unitName(LOW), [["CPUWeight", "t", STAND_BACK_WEIGHT]])
+/** Waits until this process is gone, however it ended, and then says it when the kernel ended something in the scope: the largest process there may be this one. */
+const TELLS = `cat > /dev/null
+ended=$(sed -n 's/^oom_kill //p' "$1/memory.events") peak=$(cat "$1/memory.peak")
+[ "\${ended:-0}" -eq 0 ] || echo "memory: RED, ended for its memory: the limit is $2 GiB, its peak was $((peak / 1073741824)).$((peak % 1073741824 * 10 / 1073741824)) GiB, processes ended by the kernel: $ended. Nothing of this run counts as green. With another limit: node scripts/low.mjs --memory <GiB> -- <command>" >&2`
+
+/**
+ * For a run that nobody started in a scope with a limit: puts this process and all it starts from now on into one, where it may. `limit` in GiB, or what gives it.
+ * Who reaches it is told in one line, and the run does not end with 0.
+ * @param {number | (() => number | Promise<number>)} [limit]
+ */
+export async function limitHere(limit = MEMORY_LIMITS.suite, read = text) {
+  const may = mayMove(read)
+  if (may === null) return false
+  const gib = Math.min(typeof limit === "function" ? await limit() : limit, machineMemory())
+  const { max, swap } = limitsOf(gib)
+  const unit = unitName(may.weight === null ? "tsl-check-" : LOW)
+  if (!moveInto(unit, [["MemoryMax", "t", max], ["MemorySwapMax", "t", swap], ["OOMPolicy", "s", "continue"], ...(may.weight === null ? [] : [["CPUWeight", "t", may.weight]])])) return false
+  const folder = folderOf("self", unit)
+  if (folder === null) return true
+  const teller = spawn("sh", ["-c", TELLS, "sh", folder, String(gib)], { stdio: ["pipe", "ignore", "inherit"] })
+  teller.on("error", () => {})
+  teller.stdin.on("error", () => {})
+  teller.stdin.unref()
+  teller.unref()
+  process.on("exit", () => {
+    if ((memoryKills()?.count ?? 0) > 0) process.exitCode ||= OUT_OF_MEMORY
+  })
+  return true
 }
 
 /** `{ group, count }`: the group that this process is in, and how many processes the kernel has ended in it for memory; null when nobody can tell. */
@@ -451,10 +483,10 @@ export function liveFiles(dir) {
   }
 }
 
-/** What a run says that died of its memory. Far below its limit it was ended for the machine: `systemd-oomd` ends a scope when all of them wait for memory. */
+/** What a run says that died of its memory; `live` null when it is no run of tests. Far below its limit it was ended for the machine: `systemd-oomd` ends a scope when all of them wait for memory. */
 export const describeDeath = ({ limit, peak, live }) => {
   const early = peak !== null && peak < 0.9 * limit
-  return `RED, ended for ${early ? "the memory of the machine, not for its own" : "its memory"}: the limit is ${limit} GiB${peak === null ? "" : `, its peak was ${peak.toFixed(1)} GiB`}. ${live.length === 0 ? "No test file is known to have been live" : `Live test files: ${live.join(", ")}`}. Nothing of this run counts as green.`
+  return `RED, ended for ${early ? "the memory of the machine, not for its own" : "its memory"}: the limit is ${limit} GiB${peak === null ? "" : `, its peak was ${peak.toFixed(1)} GiB`}. ${live === null ? "" : live.length === 0 ? "No test file is known to have been live. " : `Live test files: ${live.join(", ")}. `}Nothing of this run counts as green.`
 }
 
 /** The arguments that let a command of vitest note its live files, or none for another command or one that chooses its reporters itself. */

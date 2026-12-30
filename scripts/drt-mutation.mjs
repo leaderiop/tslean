@@ -140,6 +140,7 @@
  *   Exit 0 all of it holds; 1 a well-formed report that fails (each failing field and
  *   the regeneration command printed); 2 a missing or malformed report.
  */
+import "./lib/memory-limit.mjs"
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"

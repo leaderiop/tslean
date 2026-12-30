@@ -19,6 +19,7 @@
  * `packages/front`, `packages/tsir` or the TypeScript version. When it reports stale recordings, look at what changed in
  * them before `--all`: that is the change of the front end as the translator will see it.
  */
+import "./lib/memory-limit.mjs"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs"

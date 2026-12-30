@@ -42,6 +42,7 @@
  *
  * The canonical output carries no wall-clock stamp and no absolute path: two
  * runs over the same project and repository are byte-identical. */
+import "./lib/memory-limit.mjs"
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"

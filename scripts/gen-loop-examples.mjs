@@ -23,6 +23,7 @@
 //
 // Run: node --experimental-strip-types scripts/gen-loop-examples.mjs [--check]
 
+import "./lib/memory-limit.mjs"
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"

@@ -27,6 +27,7 @@
  *
  * Exit 0 all scenarios equal (or written), 1 a difference, a refused scenario or nothing to compare, 2 usage.
  */
+import "./lib/memory-limit.mjs"
 import { spawn } from "node:child_process"
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { availableParallelism, tmpdir } from "node:os"

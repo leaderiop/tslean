@@ -27,6 +27,7 @@
 //
 // Run: node --experimental-strip-types scripts/gen-corpus-lean.mjs [--check]
 
+import "./lib/memory-limit.mjs"
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
