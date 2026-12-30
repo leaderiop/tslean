@@ -3,7 +3,7 @@ id: T-P6-710
 title: "Three of the longest translate test files do no work twice"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T15:50Z
 size: M
@@ -70,3 +70,14 @@ Nothing was tried for oracle-native.
 - **Checked on 1a14b4bb3:** both files whole; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
 - **Not run:** the whole suite of translate.
 - `oracle-native.test.ts` and `support/oracle-process.ts` stand in `touches` and are not changed. No file of a record key is changed.
+
+### 2026-12-30T18:24Z · obj-O1-rev-430 · review → done (head 2a3ba4c9e)
+- **Did:** read the whole change, two test files. Looked hardest at whether giving the name to all functions of a module at once hides a clash: the functions of a module share one counter, so a name that one function skips moves the numbers of those after it.
+- **Probes:** over the goldens, each of the 2,271 pairs of a function and a name was translated both ways, the function alone respelled and all together. In 356 pairs the name is one that this function itself invents, or one extends the other: the invented names of the function are the same both ways, 356 of 356. In all others they differ at most in their numbers, and nothing is refused either way. So no clash that the old form made is lost.
+- **Acceptance:** all criteria met. `throw-free-compared` asks fewer functions, and each row still reads those it judges; the row over all functions is unchanged. That `oracle-native` stays as it is, is reasoned in the entry above. Whole suites: in the gate.
+- **Commands:** on 2a3ba4c9e: `name-capture`, `throw-free-compared` and `source-rows-guard`: 101 passed.
+- **By the author, not repeated by me:** the processor times, the 13 deliberate mistakes, the four gate parts.
+- **Not run by me:** the whole suite of translate, a gate, `pnpm check`, mutants.
+- **Limits:** none known.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 2a3ba4c9e, and a move of it for which `git range-diff` shows equal patches or changed context only.
