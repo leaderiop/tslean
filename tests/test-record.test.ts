@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process"
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -1548,6 +1548,31 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(runCommand(tracer, ["-g", "1000", log, path.join(root, "first")]).code).toBe(124)
     expect(readLeft(`${log}.left`).left).toHaveLength(1)
   })
+
+  it("one that has ended by itself, and that the tracer has not collected yet when the time of grace is over, was not left alive", async () => {
+    const log = path.join(root, "late.log")
+    const at = (name: string) => path.join(root, name)
+    for (const name of ["one", "two"]) outputOf("mkfifo", [at(`${name}.fifo`)])
+    // Each opens its pipe while the tracer runs, and then waits in a call that needs no tracer.
+    const waits = (name: string) => `setsid sh -c 'exec 3<>${at(name)}.fifo; echo $$ > ${at(name)}.pid; read x <&3' &`
+    const child = spawn(tracer, ["-g", "5000", log, "sh", "-c", `${waits("one")} ${waits("two")} echo $$ > ${at("first.pid")}; exit 0`], { stdio: "ignore" })
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    try {
+      const pid = (name: string) => (existsSync(at(`${name}.pid`)) && Number(readFileSync(at(`${name}.pid`), "utf8"))) || 0
+      const state = (of: number) => (existsSync(`/proc/${of}/stat`) ? readFileSync(`/proc/${of}/stat`, "utf8").replace(/^.*\) /, "")[0] : "gone")
+      await vi.waitFor(() => expect([pid("one") > 0, pid("two") > 0, pid("first") > 0 && state(pid("first"))]).toEqual([true, true, "gone"]), { timeout: 10_000, interval: 10 })
+      child.kill("SIGSTOP")
+      await vi.waitFor(() => expect(state(child.pid!)).toBe("T"), { timeout: 10_000, interval: 5 })
+      for (const name of ["one", "two"]) appendFileSync(at(`${name}.fifo`), "go\n")
+      await vi.waitFor(() => expect([state(pid("one")), state(pid("two"))]).toEqual(["Z", "Z"]), 10_000)
+      await new Promise((resolve) => setTimeout(resolve, 5200))
+      child.kill("SIGCONT")
+      expect(await ended).toBe(0)
+      expect(readLeft(`${log}.left`).left).toEqual([])
+    } finally {
+      child.kill("SIGKILL") // what it traces ends with it
+    }
+  }, 60_000)
 
   it("what is ended is what the tracer traces, and no process beside it", async () => {
     const beside = spawn("sleep", ["600"], { stdio: "ignore", detached: true })
