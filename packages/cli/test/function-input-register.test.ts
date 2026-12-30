@@ -220,7 +220,7 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
     const PROGRAM = "a:realm.1.unshown"
     const lines = (of: unknown): string[][] => {
       const counted = reportDeclarations({ refused: [], typeSpans: [] }, (of as Report).declarations as unknown as Parameters<typeof reportDeclarations>[1])
-      return [false, true].map((gate) => textSummary(of as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n").filter((line) => line.startsWith("verify: assumed of ") && !line.includes("(c:callers)")))
+      return [false, true].map((gate) => textSummary(of as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n").filter((line) => line.startsWith("verify: assumed of ") && line.includes(`(${PROGRAM})`)))
     }
     const entry = (): Report["assumptions"][number] => report.assumptions.find((a) => a.id === PROGRAM)!
     const withEntry = (change: object): unknown => ({ ...report, assumptions: report.assumptions.map((a) => (a.id === PROGRAM ? { ...a, ...change } : a)) })
@@ -256,6 +256,29 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
       expect(validateReport(report)).toEqual([])
       expect(validateReport(broken()).join("\n")).toContain(problem)
     })
+  })
+
+  // The project imports `effect`, which nobody read.
+  it("the two entries of code that nobody read: state names the first, every declaration and theorem the second (T-P6-521)", () => {
+    const entry = (name: string): Report["assumptions"][number] => report.assumptions.find((a) => a.id === name)!
+    const [state, debug] = ["a:unread-code", "a:unread-code.debugger"]
+    expect(report.assumptions.filter((a) => a.id.startsWith(state)).map((a) => a.id).toSorted()).toEqual([state, debug])
+    const resting = report.declarations.filter((d) => d.assumptions.includes(state)).map((d) => d.id)
+    expect(resting).toEqual(expect.arrayContaining([id("cfg"), id("readCfg")]))
+    expect(resting).not.toContain(id("plain"))
+    expect([entry(state).decls, entry(state).uses!.map(({ decl }) => decl)]).toEqual([resting.toSorted(), resting.toSorted()])
+    expect(report.theorems.find((t) => t.name.endsWith(".readCfg"))!.assumptions).toEqual(expect.arrayContaining([state, debug]))
+    expect(report.theorems.find((t) => t.name.endsWith(".plain"))!.assumptions).not.toContain(state)
+    expect([entry(debug).scope, entry(debug).source, entry(debug).modules, entry(debug).uses]).toEqual(["module", null, ["input.ts"], undefined])
+    for (const { id: name, assumptions } of report.declarations) expect(assumptions, name).toContain(debug)
+    for (const { name, about, assumptions } of report.theorems) if (about.length > 0) expect(assumptions, name).toContain(debug)
+    const counted = reportDeclarations({ refused: [], typeSpans: [] }, report.declarations as unknown as Parameters<typeof reportDeclarations>[1])
+    for (const gate of [false, true]) {
+      const said = textSummary(report as unknown as Record<string, unknown>, gate, tslC3(counted), realmReliance(counted, [])).split("\n").filter((line) => line.startsWith("verify: assumed of ") && line.includes("(a:unread-code"))
+      const code = "The program runs such code: the package `effect` (input.ts:1:1)"
+      expect(said).toEqual([expect.stringContaining(`assumed of ${resting.length} declarations (${state}): `), expect.stringContaining(`assumed of every declaration (${debug}): `)])
+      for (const line of said) expect(line.endsWith(code), line).toBe(true)
+    }
   })
 
   it("the DRT report says that no case tests the reliance", () => {

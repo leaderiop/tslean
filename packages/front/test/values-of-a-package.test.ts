@@ -495,15 +495,18 @@ const ROWS = [
   },
   ...Object.entries(ASSUMED).map(([name, body]) => ({ name: `assumed: ${name}`, files: { "a.ts": program(body) }, node: 2, assumed: true })),
 ]
-const PACKAGES = "packages are assumed not to call a value they are given with a text, and not to hand back the built-in Function or another function that builds code (EL-COMP-007 §9); a method that a package declares is taken as code of the package, not as a value of the project that it hands on. The project uses: pkg"
+const PACKAGES = "The program runs such code: the package `pkg` ("
 
 const verdictOf = async (dir: string) => {
   const { outcomes, program: { modules, diagnostics } } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   return {
     status: outcomes.find(({ decl }) => decl.endsWith("#read"))!.status,
     notes: modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id === "a:keyed-reads.read.1").map(({ note }) => note ?? ""),
+    // Of the packages the entry of T-P6-521 speaks.
+    unread: modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id === "a:unread-code").map(({ note }) => note ?? ""),
     // Refused for a call in sight, not for another reason.
-    inSight: diagnostics.some(({ code, message }) => code === "TSL-E244" && message.includes("The program calls a value that the source does not show, at ")),
+    // (A package that is asked for `constructor` by its name gives Function: T-P6-521.)
+    inSight: diagnostics.some(({ code, message }) => code === "TSL-E244" && (message.includes("The program calls a value that the source does not show, at ") || /: S holds module state .* it may build code at run time \(a\.ts:/.test(message))),
   }
 }
 
@@ -531,9 +534,10 @@ process.stdout.write(JSON.stringify(out))`
 
   it.each(ROWS)("$name", async ({ name, node: inNode, ...row }) => {
     const node = "assumed" in row ? 1 : inNode
-    const { status, notes, inSight } = await verdictOf(dirs.get(name)!)
+    const { status, notes, unread, inSight } = await verdictOf(dirs.get(name)!)
     expect({ status, inSight }).toEqual(node === 2 ? { status: "refused", inSight: true } : { status: "extracted", inSight: false })
-    expect(notes).toEqual(node === 2 ? [] : [expect.stringContaining(PACKAGES)])
+    expect(notes).toEqual(node === 2 ? [] : [expect.not.stringContaining("packages are assumed")])
+    if (node !== 2) expect(unread).toEqual([expect.stringContaining(PACKAGES)])
   })
 
   it.each(Object.entries(TEXTS))("a value of the package called with %s: %s", async (text, expected) => {
@@ -543,6 +547,6 @@ process.stdout.write(JSON.stringify(out))`
 
   it.each(["void pkg.tag`x`", 'void ["a"].map(pkg.text)', "class E extends pkg.Box<number> {}; void new E(1)", "const { list } = pkg; void list(1)", "void pkg"])("the entry names the package of `%s`, and none of a type", async (body) => {
     const dir = write(`names ${body}`, { "a.ts": program(`${body}; void [${F}]`, 'import * as pkg from "pkg"\nimport type { Ref } from "pkg"\nimport { type Way } from "typed"\nexport type Both = Ref | Way'), "node_modules/typed/package.json": JSON.stringify({ name: "typed", version: "1.0.0", types: "./index.d.ts" }), "node_modules/typed/index.d.ts": "export interface Way { readonly a: number }\n" })
-    expect((await verdictOf(dir)).notes).toEqual([expect.stringMatching(/The project uses: pkg$/)])
+    expect((await verdictOf(dir)).unread).toEqual([expect.stringMatching(/such code: the package `pkg` \(a\.ts:1:1\)$/)])
   })
 })

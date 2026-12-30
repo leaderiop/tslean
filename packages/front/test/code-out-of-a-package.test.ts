@@ -81,8 +81,8 @@ const answer = async (dir: string): Promise<Answer> => {
   return {
     of: Object.fromEntries(outcomes.filter(({ decl }) => decl.startsWith("v:a.ts#")).map(({ decl, status, codes }) => [decl.slice("v:a.ts#".length), status === "extracted" ? status : codes.join()])),
     under: entries.flatMap(({ id }) => /^a:unread-code\.(.+)\.1$/.exec(id)?.[1] ?? []).sort(),
-    names: entries.find(({ id }) => id === "a:unread-code")?.note.match(/such code: (.*?)\. It is assumed/)?.[1],
-    debugger: entries.flatMap(({ id, span, note }) => (id === "a:unread-code.debugger" ? [`${span.file}: ${/ASSUMED\): (.*?)\. A debugger/.exec(note)?.[1]}`] : [])).sort(),
+    names: entries.find(({ id }) => id === "a:unread-code")?.note.match(/such code: (.*)$/)?.[1],
+    debugger: entries.flatMap(({ id, span, note }) => (id === "a:unread-code.debugger" ? [`${span.file}: ${/such code: (.*)$/.exec(note)?.[1]}`] : [])).sort(),
   }
 }
 /** What `read` of `a.ts` gives in Node before and after `evil` got a text that runs `write` on the module `m`. */

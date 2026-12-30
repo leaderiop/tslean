@@ -133,6 +133,17 @@ can be: of the 29 declarations that are extracted with its own `tsconfig.json`,
 15 rest on this assumption. One of its places is the class `ZodError`, which
 changes a prototype that the source does not name.
 
+A package is code that `ts-lean` did not read, and so are a program that you start,
+a worker, a text that you run as code, and a file for which your project has only a
+declaration. Such code can change a list of your project, a `readonly` one too, or
+use the debugger of Node to change a number inside a function. TypeScript does not
+prevent it. Where your program runs such code, the report says so in two
+assumptions, each with every package and place: `a:unread-code`, for what reads a
+list, an object or a class of a module, and `a:unread-code.debugger`, for every
+claim. If you do not trust a package with that, do not trust those claims.
+Somebody who attaches a debugger from outside is not in the report: that can change
+any program.
+
 A theorem says nothing about a call that breaks the types: TypeScript does not
 check them at run time, so plain JavaScript, a cast or `JSON.parse` can pass
 anything. Check such values before they reach a function you rely on.

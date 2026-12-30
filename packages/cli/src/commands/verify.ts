@@ -388,6 +388,7 @@ export function fixtureDeviations(root: string, file: string): { module: string;
 /** A module-wide assumption, `a:realm.<n>`, `a:files.1` (T-P6-546), `a:declared-types.1` (T-P6-554) or `a:unread-code.debugger` (T-P6-521): every module carries it, and it is located nowhere. Every other
  * assumption is one trust point of one module, `a:realm.4.<name>` included. */
 const MODULE_WIDE_ID = /^a:(?:realm\.\d+|(?:files|declared-types)\.1|unread-code\.debugger)$/
+const UNREAD_DEBUGGER_ID = "a:unread-code.debugger"
 
 /** The one entry on the types that declaration files state (T-P6-554, EL-COMP-007 §9). */
 const DECLARED_TYPES_ID = "a:declared-types.1"
@@ -1153,6 +1154,8 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   }
   // What the program is assumed not to do, told once (T-P6-490, T-P6-574).
   for (const a of report.assumptions as readonly RegisterEntry[]) if (OF_THE_PROGRAM.has(a.id)) lines.push(`verify: assumed of ${a.decls.length} declarations (${a.id}): ${entryText(a.statement)}`)
+  // Every program is assumed the other module-wide ones; this one only where it runs code that nobody read (T-P6-521).
+  for (const a of report.assumptions as readonly RegisterEntry[]) if (a.id === UNREAD_DEBUGGER_ID) lines.push(`verify: assumed of every declaration (${a.id}): ${entryText(a.statement)}`)
   // The schema input domains and their discharges (T-P5-12), in gate mode too: `ASSUMED → validated` is the claim.
   for (const a of report.assumptions as readonly (RegisterEntry & { readonly level: string })[]) {
     const d = a.discharge

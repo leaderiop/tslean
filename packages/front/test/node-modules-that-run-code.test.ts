@@ -200,11 +200,10 @@ const REFUSED: readonly Row[] = [
   { name: "a member of the mock of test written", top: `import { test } from "node:test"`, body: "test.mock.fn = (() => 1) as any" },
   { name: "a member of the mock of test deleted", top: `import { test } from "node:test"`, body: "delete (test.mock as any).fn" },
   { name: "run out of a pattern", top: `import { test } from "node:test"`, body: `const { run } = test; run({})` },
-  { name: "a worker", top: `import { Worker } from "node:worker_threads"`, body: "new Worker(code, { eval: true })" },
-  { name: "a namespace that has Worker", top: `import * as w from "node:worker_threads"`, body: "new w.Worker(code, { eval: true })" },
-  { name: "a child process", top: `import { spawn } from "node:child_process"`, body: `spawn("node", ["-e", code])` },
   { name: "a cluster", top: `import cluster from "node:cluster"`, body: "cluster.fork()" },
-  { name: "process.kill opens the debugger", body: `(process as any).kill(process.pid, "SIGUSR1")` },
+  { name: "a kill with a signal that nobody knows", body: `(process as any).kill(process.pid, at)` },
+  { name: "such a kill that only a type of the program has", body: `interface P { kill(n: number, s: string): void }; const f = (p: P): void => { p.kill(1, at) }; void f` },
+  { name: "the fork of a child, off its parent", top: `import * as c from "node:child_process"`, body: "(c as any)._forkChild(3)" },
   { name: "process._debugProcess", body: `(process as any)._debugProcess(process.pid)` },
   { name: "process.dlopen", body: `(process as any).dlopen({}, file)` },
   { name: "process.binding", body: `(process as any).binding("contextify")` },
@@ -231,7 +230,6 @@ const REFUSED: readonly Row[] = [
   { name: "options with a prototype", top: `import { request } from "node:https"`, body: `const o: any = {}; request({ __proto__: o })` },
   { name: "options that the project calls a text", top: `import { request } from "node:https"`, body: `const o = JSON.parse(code) as string; (request as any)(o)` },
   { name: "the context of a server", body: `const f = (s: any): void => { s.addContext("a", {}) }; void f` },
-  { name: "a kill that only a type of the program has", body: `interface P { kill(n: number): void }; const f = (p: P): void => { p.kill(1) }; void f` },
   { name: "import equals of node:process", top: `import p = require("node:process")`, body: `void p.pid` },
   { name: "a member function of process, not called", body: `void [process.on]` },
   { name: "a member of process written", body: `process.cwd = () => ""` },
@@ -266,6 +264,11 @@ const REFUSED: readonly Row[] = [
 ]
 
 const HARMLESS: readonly Row[] = [
+  // What runs there is code that nobody read: `code-out-of-a-package.test.ts` asks for the assumption (T-P6-521).
+  { name: "a worker", top: `import { Worker } from "node:worker_threads"`, body: "new Worker(code, { eval: true })" },
+  { name: "a namespace that has Worker", top: `import * as w from "node:worker_threads"`, body: "new w.Worker(code, { eval: true })" },
+  { name: "a child process", top: `import { spawn } from "node:child_process"`, body: `spawn("node", ["-e", code])` },
+  { name: "a kill without a signal, that only a type of the program has", body: `interface P { kill(n: number): void }; const f = (p: P): void => { p.kill(1) }; void f` },
   { name: "a type of node:vm", top: `import type { Context, Script } from "node:vm"`, body: "const c: Context = {}; const s = null as Script | null; void [c, s]" },
   { name: "a type beside no value", top: `import { type Script } from "node:vm"`, body: "void (null as Script | null)" },
   { name: "an interface without the word type", top: `import { Context } from "node:vm"`, body: "void (null as Context | null)" },
@@ -381,6 +384,7 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     ["getBuiltinModule by its own name", { name: "", top: `import { getBuiltinModule } from "node:process"`, body: `getBuiltinModule("node:repl")` }],
     ["the name of native code", { name: "", body: `process.getBuiltinModule("node:ffi")` }],
     ["a name in a const", { name: "", body: `const n = "node:inspector"; await import(n)` }],
+    ["the signal that opens it", { name: "", body: `(process as any).kill(process.pid, "SIGUSR1")` }],
   ] as const)("a debugger asked for by %s refuses the whole program", async (_, row) => {
     expect(await codesOf(directory(row), "v:a.ts#limit")).toBe("refused TSL-E248")
   })
@@ -414,7 +418,8 @@ describe("a module of Node that runs a text or loads a file reaches the state of
     const dir = directory({ ...row, body: `const hidden = ${JSON.stringify(HIDDEN)}; ${row.body}` })
     writeFileSync(join(dir, "a.ts"), source({ ...row, body: `const hidden = ${JSON.stringify(HIDDEN)}; ${row.body}` }).replace("export const S", "const S"))
     expect(nodeReads(dir)).toMatch(/read 2$/)
-    expect(await statusOfRead(dir)).toMatch(/^refused .+/)
+    // The text names the debugger. Where the source shows that `node:vm` gets it, the whole program is refused.
+    expect(await codesOf(dir, "v:a.ts#read")).toMatch(/^refused TSL-E(?:217|248)$/)
   })
   it("searches the text of a file no more often when it has more declarations", async () => {
     // Once for each declaration made 20,000 interfaces of one file take 25 s of processor time instead of 5.

@@ -1306,7 +1306,7 @@ TSIR's when one verified module carries it, and `<id>@<module>`
 do: one entry per module, with that module's `statement`, `source`, `modules`
 and `decls`, and the declaration's row and the theorems that reach it list
 that entry. A reliance is resolved by its id and its module, never by the id
-alone. Only the module-wide `a:realm.<n>`, `a:files.1` and `a:declared-types.1` are one entry of every module.
+alone. Only the module-wide `a:realm.<n>`, `a:files.1`, `a:declared-types.1` and `a:unread-code.debugger` are one entry of every module.
 
 **An assumption of the whole program (T-P6-490, T-P6-574).** The writes whose target the source does not show are one assumption,
 `a:realm.1.unshown` (EL-COMP-007 §10). The register has it once, with every module and every declaration that rests on it. Its `uses`,
@@ -1314,6 +1314,8 @@ alone. Only the module-wide `a:realm.<n>`, `a:files.1` and `a:declared-types.1` 
 theorem that reaches one, lists the id as it lists any other. `verify --check` refuses a report in which the declarations of `uses`, of `decls`
 and those that list the id are not the same. `verify` prints one line, in gate mode too: the number of declarations, the keys where `Number(…)` would
 show a number, and the five places that reach most declarations; the report has all of them.
+`a:unread-code` (T-P6-521, EL-COMP-005 §2.1) is such an entry too, with the same `uses`. `a:unread-code.debugger` beside it is module-wide, as `a:realm.<n>` is, and
+only in the report of a program that runs code that nobody read. `verify` prints a line for each, in gate mode too, with the first five of the packages and other code.
 
 **Input-domain discharge (T-P5-12, EL-COMP-011 §6).** An `input-domain` entry,
 and no other, carries `discharge: { before, after, reason, schema, evidence }`:

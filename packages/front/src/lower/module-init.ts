@@ -306,8 +306,6 @@ export interface KeyedReads {
   readonly calls: readonly SourceSpan[]
   /** The places of which the source does not show that they cannot give such a read the key "constructor", where there are such calls. */
   readonly keys: readonly SourceSpan[]
-  /** The packages that the program imports a value from: what is assumed of them is EL-COMP-007 §9. */
-  readonly packages: readonly string[]
   /** The declarations that only these reads would refuse: a claim about one holds where none of them gives Function to a call. */
   readonly decls: ReadonlySet<string>
 }
@@ -3005,7 +3003,6 @@ class ModuleInitAnalysis {
         // The project declares it, in part too: `declare module`.
         return packages.includes(undefined) ? undefined : packages[0]
       },
-      packagesOf: (name) => this.packagesOf(name).flatMap((from) => from ?? []),
       isMemberOfProject: (owner, name) => this.declaresMember(owner, name, (declaration) => this.programFile(declaration)),
       isMemberOfLibrary: (owner, name) => this.declaresMember(owner, name, (declaration) => isEsLibraryPath(certain(() => this.adapter.sourceFileOf(declaration))?.fileName ?? "")),
       memberOfPackage: (owner, name) => types.member(owner, name),
@@ -3363,7 +3360,7 @@ class ModuleInitAnalysis {
     if (makers.length > 0) return { refusals: withReads, reads: undefined, underReads: [] }
     const anyway = new Set(refusals.map(({ decl }) => decl))
     const underReads = withReads.filter(({ decl }) => !anyway.has(decl))
-    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), keys: open.map((at) => this.placeOf(at)), packages: [...calls.packages].sort(), decls: new Set(underReads.map(({ decl }) => decl)) }, underReads }
+    return { refusals, reads: { places: reads.map(({ at }) => this.placeOf(at)), calls: visible.map((at) => this.placeOf(at)), keys: open.map((at) => this.placeOf(at)), decls: new Set(underReads.map(({ decl }) => decl)) }, underReads }
   }
 
   /** {@link loaderAt}. The names in an import or an `export { … }` are no use of a value: `importsLoader` judges the statement. */

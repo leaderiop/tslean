@@ -1258,7 +1258,8 @@ constant lists the entry, as it reaches the constant. There is no entry for a co
 write of it, and refuses it. Nor for one that no type-valid code can write: a primitive, a `readonly` array of values that
 cannot be written, a literal under `Object.freeze` all the way down. (A `readonly` tuple has one: the TSIR does not say which tuples
 are.) A `readonly` property is no such promise, since TypeScript
-assigns `{ readonly v: number }` to `{ v: number }`.
+assigns `{ readonly v: number }` to `{ v: number }`. That holds for code with types and no more: a text that a package runs calls `push` on a `readonly` array.
+Where the program runs code that nobody read, `a:unread-code` says of each of these but the primitives and the frozen literals what is assumed (T-P6-521, EL-COMP-005 §2.1).
 
 *A class of the program.* A class is an object too, and its members can be replaced: `m.C.make = () => 2` changes what
 `read = () => C.make()` answers. A class of which the program has a static method, a method or a getter has one entry,

@@ -35,6 +35,8 @@ const PARTLY: ReadonlyMap<string, readonly string[]> = new Map([
   ["async_hooks", ["createHook", "executionAsyncResource"]],
   // It loads native code.
   ["crypto", ["setEngine"]],
+  // It takes the end of the pipe to the parent, and what comes in there acts on `process`.
+  ["child_process", ["_forkChild"]],
   // `kill` opens the debugger, `getBuiltinModule` hands out each module, `mainModule` loads files, `dlopen` and the bindings are native code, and
   // the active handles, the listeners and `domain` are objects of other modules.
   ["process", ["_debugProcess", "_events", "_getActiveHandles", "_getActiveRequests", "_kill", "_linkedBinding", "binding", "dlopen", "domain", "getBuiltinModule", "kill", "listeners", "mainModule", "rawListeners"]],

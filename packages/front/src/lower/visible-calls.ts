@@ -22,8 +22,6 @@ export interface CallFacts {
   readonly isGlobal: (name: Node) => boolean
   /** The installed package that declares what the name is an import of. */
   readonly packageOf: (name: Node) => string | undefined
-  /** The packages that declare, in part too, the value that the name is an import of. */
-  readonly packagesOf: (name: Node) => readonly string[]
   /** Every declaration of the member `name` of the value `owner` stands in the code of the project. */
   readonly isMemberOfProject: (owner: Node, name: string) => boolean
   /** Every declaration of the member `name` of the value `owner` stands in the TypeScript library. */
@@ -100,8 +98,6 @@ export class VisibleCalls {
   private readonly verdicts = new Map<Node, boolean>()
   private readonly made = new Map<Node, boolean>()
   private readonly plain = new Map<Node, boolean>()
-  /** The packages that the program imports a value from. */
-  readonly packages = new Set<string>()
 
   constructor(files: readonly SourceFile[], facts: CallFacts) {
     this.files = files
@@ -141,11 +137,6 @@ export class VisibleCalls {
     if (text !== undefined && (node.kind === SyntaxKind.Identifier || node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.NoSubstitutionTemplateLiteral)) this.texts.set(text, [...(this.texts.get(text) ?? []), node])
     const view = node as unknown as Named & CallView
     switch (node.kind) {
-      case SyntaxKind.ImportClause:
-      case SyntaxKind.NamespaceImport:
-      case SyntaxKind.ImportSpecifier:
-        if (view.name !== undefined) for (const from of this.facts.packagesOf(view.name)) this.packages.add(from)
-        return
       case SyntaxKind.PropertyAssignment:
       case SyntaxKind.PropertyDeclaration:
         // Of a pattern the value is a target.

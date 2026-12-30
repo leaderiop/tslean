@@ -506,8 +506,7 @@ message of a declaration tainted for this reason names the place that may build 
 
 *A module of Node that runs a text, loads a file or hands out what another module holds* (T-P6-522) is such code too. The front end has a list with a
 decision for each export of Node 22.22.0 and 26.13.0 (`node-exports.ts`). An export or a `node:` module that is not in it counts, so a later Node opens no
-hole, and so does any other scheme (`data:`, `https:`). What counts are, among others, `node:vm`, `node:module`, `Worker` of `node:worker_threads`,
-`node:child_process`, `node:cluster`, `node:diagnostics_channel`, whose subscribers get each module that is loaded, `createHook` of `node:async_hooks` and
+hole, and so does any other scheme (`data:`, `https:`). What counts are, among others, `node:vm`, `node:module`, `node:cluster`, `node:diagnostics_channel`, whose subscribers get each module that is loaded, `createHook` of `node:async_hooks` and
 `promiseHooks` of `node:v8`, which get the promise of each `import()`, `run`, `snapshot` and `mock.module` of `node:test`, `getBuiltinModule`, `mainModule`,
 `kill`, `dlopen` and the bindings of `process`, `setEngine` of `node:crypto` and `loadExtension` of `node:sqlite`. It counts where a file of the program,
 extracted or not, imports or re-exports the value, or where code that the model does not run reads the member. A type does not count.
@@ -531,9 +530,36 @@ promise, so a write to any of them counts, of a primitive too, as if the module 
 26.13.0, with those that a flag adds (`node-globals.ts`), and what is a write and how the object is followed is said in EL-COMP-007 §10. `process` is judged as the module above.
 An object that one of them holds (`crypto.subtle`) is not followed. A module that was loaded before the write is refused with the others, for the source does not show the order.
 
-A constant that no module exports is not kept here. A worker and a child process have modules of their own, but both can attach a debugger to the thread that
-started them: the child opens it by a signal. Known limits: a worker whose file is one of the project is code that was read, and counts all the same; a value of
+A constant that no module exports is not kept here. `Worker` and `node:child_process` do not count: what runs there has modules of its own, and that it leaves this
+program alone is assumed (*Code that nobody read*, below). `kill` of `process` counts by its signal, for SIGUSR1 opens the debugger. It does not count without a signal, or where
+the source shows one, and one only of its values: a text, a number, a `const` of these, a choice between them, or a parameter of a function that no other file has, that is
+never a value, whose body does not write the parameter, and of which each call shows the signal, one step and no more. `"SIGUSR1"`, 10 (Linux) and 30 (macOS) refuse the project
+`TSL-E248` on every system. A `kill` whose signal is not shown counts, but for that of a child process that the source shows. Known limits: a worker whose file is one of the project is code that was read, and counts all the same; a value of
 a type that nobody knows may be `process`, which the condition on keyed reads names (T-P6-498).
+
+*Code that nobody read* (T-P6-521). A package that runs a text needs no name of what it writes: the text loads a module of the project and calls `L.push(3)` on an exported
+`readonly` list, or writes a `readonly` field, a tuple, a Map behind `ReadonlyMap`, an `as const`, and no type stops it. What the program hands to the package does
+not matter, nor where the text comes from. So the question is whether the program reaches such code at all (`packages/front/src/lower/unread-code.ts`):
+
+- a package, by an import or a re-export of a value, an import for no name, `import()` or `require`; a package with TypeScript source too, and one that only another file uses;
+- code for which the project has only a declaration: `x.d.ts` beside `x.js`, `declare module "m"`, a global under `declare` that is neither of the language nor of Node;
+- another process or thread: `node:child_process`, `node:cluster`, `node:worker_threads`, a global `Worker`;
+- a text that is run as code, a file that is loaded by a name that is not shown, and a timer that is given what is not shown to be a function.
+
+An import of types alone is none. In doubt a place is one. Such a program has two `external` assumptions, and each names every such code with its places:
+
+- `a:unread-code`: none of this code, no text that it runs and no function that it hands back writes state of the project. It stands on each declaration that holds or reads
+  module state, those that fall where the program loads code by a name that is not shown (`refusedForState`), with a short entry of the declaration's own,
+  `a:unread-code.<name>.1`. A number and a list that is frozen all the way down are no such state.
+- `a:unread-code.debugger`: none of this code uses the debugger of the host. It stands on every declaration, also in a module that uses no such code: a package with a
+  session of `node:inspector` makes `(n) => n + 1` answer 42 for 1. That somebody attaches a debugger from outside is assumed of no program, and said in `docs/getting-started.md`.
+
+*What the program asks for in sight is refused.* A package that is given the text `constructor` as an argument can hand Function back (`pkg.get(C, "constructor")(text)`). So
+state is refused `TSL-E244` where the source shows the word in what a function of a package is given: a text, an escape, a step of a path, a member of a list or an object, a `const`, a spread,
+a choice, a part of a template; and whichever way the function came from the package: a member taken out of it, another name, a file of the project that hands it on,
+`await import(…)`. A word that is joined from parts or comes in by a parameter is not refused; the assumption names the package.
+
+Known limit: a JavaScript file behind a declaration of the project that itself loads a file of the project (T-P6-673) is named and not refused.
 
 *An import cycle* (T-P6-543). A constant also denotes its value only where every read of it comes after its module has run. Of two modules whose imports lead
 back to each other, the one that is loaded first runs last, and each module of the program can be the first. So a constant, a class or an `export default` whose
@@ -598,7 +624,9 @@ Foreign code that writes the exports of a file is what `a:unwritten` of a consta
 number, and on Node 22.22.0 the code of a function. So a program that takes `node:inspector`, `node:inspector/promises`, `node:repl` or
 `node:ffi`, which writes any address, has every function and constant refused `TSL-E248`: by an import or a re-export of a value, or by its name in `import()`, `require` or
 `getBuiltinModule`. Built code whose text the program does not show can take one as well, and so can a worker or a child process; and the source can ask for one without
-showing its name (`import(["node:insp", "ector"].join(""))`, `getBuiltinModule.call(process, …)`). There the state is refused and the rest is not (T-P6-521).
+showing its name (`import(["node:insp", "ector"].join(""))`, `getBuiltinModule.call(process, …)`). There the state is refused and the rest is not. A text that has one of these
+names in quotes and goes, written out or in a `const`, to `eval`, Function, `node:vm`, a `Worker` or a child process refuses the project as well (T-P6-521). Of code that
+nobody read, `a:unread-code.debugger` assumes that it takes none.
 
 A declaration holds state when it is a module variable whose type is not primitive (or which is a `let`,
 `var` or `using`), a class, a non-`const` enum, a namespace, a default-exported

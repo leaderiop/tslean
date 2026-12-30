@@ -178,11 +178,13 @@ export function unreadCodeAssumptions(program: TsirProgram, code: readonly { rea
   if (code.length === 0) return []
   const found = program.modules.flatMap((module) => [...module.functions, ...module.constants]).filter(({ id }) => stateful.has(id))
   const kinds = [...Map.groupBy(code, ({ what }) => what)].map(([what, of]) => `${what} (${listOfPlaces(of.map(({ at }) => placeInFile(at)))})`).sort()
-  const note = `true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). The program runs such code: ${kinds.join("; ")}. It is assumed that neither this code nor a text that it runs as a program writes to a constant, a list, an object or a class of the project, or loads a file of the project again to do so. TypeScript does not prevent it: a package that runs a text can change a \`readonly\` list, and then a claim about a declaration that reads the list is false`
-  const byDebugger = `none of the code that was not read uses the debugger of the host to change this program (EL-COMP-005 §2.1, ASSUMED): ${kinds.join("; ")}. A debugger, such as a session of \`node:inspector\`, can change a local, a parameter, a number and the source of a function, so every claim about this program rests on this`
+  // The list stands last: `verify` prints the first of it.
+  const runs = `The program runs such code: ${kinds.join("; ")}`
+  const ofState = `true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). Neither this code, nor a text that it runs as a program, nor a function that it hands back and that makes code out of a text writes to a constant, a list, an object or a class of the project, or loads a file of the project again to do so. TypeScript does not prevent it: a package that runs a text can change a \`readonly\` list, and then a claim about a declaration that reads the list is false. ${runs}`
+  const ofDebugger = `true only as long as none of the code that was not read uses the debugger of the host to change this program (EL-COMP-005 §2.1, ASSUMED). A debugger, such as a session of \`node:inspector\`, can change a local, a parameter, a number and the source of a function, so every claim about this program rests on this. ${runs}`
   return [
-    ...program.modules.map(({ path }): Assumption => ({ id: BY_DEBUGGER as Assumption["id"], k: "external", span: { file: path, start: 0, end: 0, line: 1, column: 1 }, note: byDebugger })),
-    ...[...new Set(found.map(({ span }) => span.file))].map((file): Assumption => ({ id: UNREAD_CODE as Assumption["id"], k: "external", span: { file, start: 0, end: 0, line: 1, column: 1 }, note })),
+    ...program.modules.map(({ path }): Assumption => ({ id: BY_DEBUGGER as Assumption["id"], k: "external", span: { file: path, start: 0, end: 0, line: 1, column: 1 }, note: ofDebugger })),
+    ...[...new Set(found.map(({ span }) => span.file))].map((file): Assumption => ({ id: UNREAD_CODE as Assumption["id"], k: "external", span: { file, start: 0, end: 0, line: 1, column: 1 }, note: ofState })),
     ...found.map(({ id, span }): Assumption => ({ id: `${UNREAD_CODE}.${idName(id)}.1` as Assumption["id"], k: "external", span, note: `${id} holds or reads module state, which the code named in ${UNREAD_CODE} could change (EL-COMP-005 §2.1)` })),
   ]
 }
