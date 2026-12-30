@@ -16,7 +16,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 77
       },
-      "statement": "`as` cast recorded for TSL-S4"
+      "statement": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [],
@@ -32,7 +32,7 @@
         "file": "fixtures/apps/matcher-union.ts",
         "line": 153
       },
-      "statement": "`as` cast recorded for TSL-S4"
+      "statement": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -50,7 +50,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 29
       },
-      "statement": "`as` cast recorded for TSL-S4"
+      "statement": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -68,7 +68,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 87
       },
-      "statement": "`as` cast recorded for TSL-S4"
+      "statement": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -86,7 +86,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 36
       },
-      "statement": "`as` cast recorded for TSL-S4"
+      "statement": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -104,7 +104,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 97
       },
-      "statement": "`as` cast recorded for TSL-S4"
+      "statement": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -122,7 +122,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 61
       },
-      "statement": "`as` cast recorded for TSL-S4"
+      "statement": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -140,7 +140,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 106
       },
-      "statement": "`as` cast recorded for TSL-S4"
+      "statement": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [],
@@ -905,7 +905,7 @@
         "file": "fixtures/apps/json-get-by-path.ts",
         "line": 43
       },
-      "statement": "`!` non-null assertion recorded for TSL-S4"
+      "statement": "the value before the `!` is assumed to be neither `null` nor `undefined`: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -923,7 +923,7 @@
         "file": "fixtures/apps/simplify-policy.ts",
         "line": 118
       },
-      "statement": "`!` non-null assertion recorded for TSL-S4"
+      "statement": "the value before the `!` is assumed to be neither `null` nor `undefined`: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -941,7 +941,7 @@
         "file": "fixtures/apps/simplify-policy.ts",
         "line": 125
       },
-      "statement": "`!` non-null assertion recorded for TSL-S4"
+      "statement": "the value before the `!` is assumed to be neither `null` nor `undefined`: nothing checks it, neither the compiler nor the program when it runs"
     },
     {
       "decls": [
@@ -2809,7 +2809,7 @@
         "file": "fixtures/apps/iterative-json-depth-guard.ts",
         "line": 58
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -2827,7 +2827,7 @@
         "file": "fixtures/apps/json-depth-guard.ts",
         "line": 56
       },
-      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2845,7 +2845,7 @@
         "file": "fixtures/apps/json-depth-guard.ts",
         "line": 47
       },
-      "statement": "exceedsJsonDepthRec: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "exceedsJsonDepthRec: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2863,7 +2863,7 @@
         "file": "fixtures/apps/json-get-by-path.ts",
         "line": 39
       },
-      "statement": "getByPathAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "getByPathAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2881,7 +2881,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 13
       },
-      "statement": "amountField: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "amountField: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2899,7 +2899,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 47
       },
-      "statement": "auditEntry: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "auditEntry: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2917,7 +2917,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 51
       },
-      "statement": "labelledScores: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "labelledScores: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2935,7 +2935,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 40
       },
-      "statement": "pointLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "pointLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2953,7 +2953,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 43
       },
-      "statement": "pointLineYFirst: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "pointLineYFirst: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2971,7 +2971,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 22
       },
-      "statement": "scoresLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "scoresLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -2989,7 +2989,7 @@
         "file": "fixtures/apps/json-keys.ts",
         "line": 16
       },
-      "statement": "settingsLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "settingsLine: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3007,7 +3007,7 @@
         "file": "fixtures/apps/iterative-json-depth-guard.ts",
         "line": 58
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3025,7 +3025,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 45
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3043,7 +3043,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 55
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3061,7 +3061,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 65
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3079,7 +3079,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 77
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3097,7 +3097,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 87
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3115,7 +3115,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 97
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3133,7 +3133,7 @@
         "file": "fixtures/apps/json-parse.ts",
         "line": 106
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3151,7 +3151,7 @@
         "file": "fixtures/apps/ledger-service.ts",
         "line": 40
       },
-      "statement": "applyCredit: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "applyCredit: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3169,7 +3169,7 @@
         "file": "fixtures/apps/ledger-service.ts",
         "line": 48
       },
-      "statement": "transfer: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "transfer: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3187,7 +3187,7 @@
         "file": "fixtures/apps/matcher-union.ts",
         "line": 60
       },
-      "statement": "gte: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "gte: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3205,7 +3205,7 @@
         "file": "fixtures/apps/iterative-json-depth-guard.ts",
         "line": 58
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3223,7 +3223,7 @@
         "file": "fixtures/apps/matcher-union.ts",
         "line": 61
       },
-      "statement": "lt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "lt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3241,7 +3241,7 @@
         "file": "fixtures/apps/number-guard-erasure.ts",
         "line": 34
       },
-      "statement": "clampDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "clampDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3259,7 +3259,7 @@
         "file": "fixtures/apps/number-guard-erasure.ts",
         "line": 31
       },
-      "statement": "isBoundedValue: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "isBoundedValue: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3277,7 +3277,7 @@
         "file": "fixtures/apps/number-guard-erasure.ts",
         "line": 43
       },
-      "statement": "isInvalidPermits: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "isInvalidPermits: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3295,7 +3295,7 @@
         "file": "fixtures/apps/number-guard-erasure.ts",
         "line": 29
       },
-      "statement": "isValidPermits: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "isValidPermits: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3313,7 +3313,7 @@
         "file": "fixtures/apps/payment-port.ts",
         "line": 63
       },
-      "statement": "checkout: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "checkout: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3331,7 +3331,7 @@
         "file": "fixtures/apps/payment-service.ts",
         "line": 52
       },
-      "statement": "makeReceipt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "makeReceipt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3349,7 +3349,7 @@
         "file": "fixtures/apps/policy-trees.ts",
         "line": 23
       },
-      "statement": "evalChain: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "evalChain: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3367,7 +3367,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 81
       },
-      "statement": "evalAll2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "evalAll2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3385,7 +3385,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 99
       },
-      "statement": "evalAny2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "evalAny2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3403,7 +3403,7 @@
         "file": "fixtures/apps/iterative-json-depth-guard.ts",
         "line": 58
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3421,7 +3421,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 44
       },
-      "statement": "evalMatcher: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "evalMatcher: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3439,7 +3439,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 116
       },
-      "statement": "evalNegate: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "evalNegate: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3457,7 +3457,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 72
       },
-      "statement": "runAll2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "runAll2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3475,7 +3475,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 91
       },
-      "statement": "runAny2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "runAny2: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3493,7 +3493,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 58
       },
-      "statement": "runFilter: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "runFilter: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3511,7 +3511,7 @@
         "file": "fixtures/apps/predicate-agreement.ts",
         "line": 108
       },
-      "statement": "runNegate: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "runNegate: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3529,7 +3529,7 @@
         "file": "fixtures/apps/predicate-tree.ts",
         "line": 30
       },
-      "statement": "evalTree: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "evalTree: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3547,7 +3547,7 @@
         "file": "fixtures/apps/predicate-tree.ts",
         "line": 72
       },
-      "statement": "evalTreeDirect: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "evalTreeDirect: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3565,7 +3565,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 69
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3583,7 +3583,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 69
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3601,7 +3601,7 @@
         "file": "fixtures/apps/iterative-json-depth-guard.ts",
         "line": 49
       },
-      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "exceedsJsonDepth: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3619,7 +3619,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 69
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3637,7 +3637,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 91
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3655,7 +3655,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 91
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3673,7 +3673,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 91
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3691,7 +3691,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 92
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3709,7 +3709,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 92
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3727,7 +3727,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 93
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3745,7 +3745,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 93
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3763,7 +3763,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 95
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3781,7 +3781,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 98
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3799,7 +3799,7 @@
         "file": "fixtures/apps/json-depth-guard.ts",
         "line": 49
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3817,7 +3817,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 98
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -3835,7 +3835,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 91
       },
-      "statement": "elementAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "elementAt: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3853,7 +3853,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 111
       },
-      "statement": "forgotten: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "forgotten: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3871,7 +3871,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 72
       },
-      "statement": "isNumber: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "isNumber: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3889,7 +3889,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 10
       },
-      "statement": "basePrice: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "basePrice: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3907,7 +3907,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 36
       },
-      "statement": "bulkTotal: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "bulkTotal: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3925,7 +3925,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 15
       },
-      "statement": "handlingFee: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "handlingFee: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3943,7 +3943,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 17
       },
-      "statement": "quote: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "quote: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3961,7 +3961,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 22
       },
-      "statement": "total: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "total: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3979,7 +3979,7 @@
         "file": "fixtures/apps/volume-quote.ts",
         "line": 27
       },
-      "statement": "totalOrZero: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "totalOrZero: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -3997,7 +3997,7 @@
         "file": "fixtures/apps/json-depth-guard.ts",
         "line": 49
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -4015,7 +4015,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 54
       },
-      "statement": "allRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "allRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4033,7 +4033,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 48
       },
-      "statement": "catchRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "catchRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4051,7 +4051,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 45
       },
-      "statement": "catchTagRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "catchTagRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4069,7 +4069,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 36
       },
-      "statement": "failRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "failRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4087,7 +4087,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 42
       },
-      "statement": "flatMapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "flatMapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4105,7 +4105,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 57
       },
-      "statement": "genRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "genRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4123,7 +4123,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 27
       },
-      "statement": "lookup: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "lookup: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4141,7 +4141,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 40
       },
-      "statement": "mapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "mapRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4159,7 +4159,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 52
       },
-      "statement": "optionRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "optionRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4177,7 +4177,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 50
       },
-      "statement": "resultRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "resultRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4195,7 +4195,7 @@
         "file": "fixtures/apps/json-depth-guard.ts",
         "line": 51
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -4213,7 +4213,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 34
       },
-      "statement": "succeedRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "succeedRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4231,7 +4231,7 @@
         "file": "fixtures/apps/workflow-effect-rows.ts",
         "line": 38
       },
-      "statement": "syncRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+      "statement": "syncRow: numeric inputs range over all JS numbers; the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
     },
     {
       "decls": [
@@ -4249,7 +4249,7 @@
         "file": "fixtures/apps/json-depth-guard.ts",
         "line": 51
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused"
     },
     {
       "decls": [
@@ -38275,7 +38275,7 @@
       },
       {
         "path": "apps/iterative-json-depth-guard.ts",
-        "tsirHash": "bcfa921c11a3ce7039025d6c80feefcbc5c9d4bc1456dc7d2ad2cb8794b659d2"
+        "tsirHash": "f5469f0046ceb35422793d64d0fd85ce854f0ac7ce5fce64da0ec1c8bb7074ab"
       },
       {
         "path": "apps/iterative-role-names.ts",
@@ -38283,11 +38283,11 @@
       },
       {
         "path": "apps/json-depth-guard.ts",
-        "tsirHash": "2cf8ff3f54c97ba5f94f29547e6fd25cb25a25156a66731f893e63efe61347e5"
+        "tsirHash": "2ff33e60d1dba253285f98ba8e72cd1db3ca6cd686eab4c622c98552e3ca3431"
       },
       {
         "path": "apps/json-get-by-path.ts",
-        "tsirHash": "a40a59b77cabf69ff2bf5d3152cbb9a3ee76ef5a0ab8e3cd6001af160fa3f36a"
+        "tsirHash": "c050958d8e564a46d6e412622e06f1c76bf4c9451c6bec2a0dca6753de250562"
       },
       {
         "path": "apps/json-keys.ts",
@@ -38295,7 +38295,7 @@
       },
       {
         "path": "apps/json-parse.ts",
-        "tsirHash": "e7573976680c03b43d0016a0236b7dff96df40a9ccadd6ee4246af1392f1a20d"
+        "tsirHash": "eeaf39962d3be328a96d4045de135ffa8907fcee15eaee77cd468aef244432ee"
       },
       {
         "path": "apps/json-predicates.ts",
@@ -38319,7 +38319,7 @@
       },
       {
         "path": "apps/matcher-union.ts",
-        "tsirHash": "01783877198421ab63acff2e7f09e9a5426dde44590842b8508713aded3747c4"
+        "tsirHash": "a1d93205cacc7e82992a42eea51ad678dc87e722768f959e25471b0ca9073372"
       },
       {
         "path": "apps/number-guard-erasure.ts",
@@ -38407,7 +38407,7 @@
       },
       {
         "path": "apps/simplify-policy.ts",
-        "tsirHash": "810e9ee4a06a67aea7589b494918022c3f02aff945486faec4d4339c26f20393"
+        "tsirHash": "33031068abc5975c5ad3a21e67d85cea112ef0b3ca5816abd67e3ac41fb6b5f6"
       },
       {
         "path": "apps/spec-claims.ts",
@@ -38419,7 +38419,7 @@
       },
       {
         "path": "apps/unknown-questions.ts",
-        "tsirHash": "a250ee8268092645bee3d02e5818ff7526445bcbc943e73aef2efc07fcbdf954"
+        "tsirHash": "f11661a675ed479f3487da62a1b69d517134dcdf5c8099ee06d8c918058e168d"
       },
       {
         "path": "apps/visible-fields.ts",
@@ -38435,7 +38435,7 @@
       },
       {
         "path": "apps/workflow-effect-rows.ts",
-        "tsirHash": "4efb045d55bd85a16cd128af065a9e16a3a94abe4ae2e3a73bb5f90ea286672d"
+        "tsirHash": "73af07c226b78b20aa3be0e3283b5da23c4180e62b91bd06aaf1e3c1823ff9db"
       }
     ],
     "proofLibrary": "TsLeanProofs",

@@ -3,7 +3,7 @@
     {
       "id": "a:nonNull.1",
       "k": "nonNull",
-      "note": "`!` non-null assertion recorded for TSL-S4",
+      "note": "the value before the `!` is assumed to be neither `null` nor `undefined`: nothing checks it, neither the compiler nor the program when it runs",
       "span": {
         "column": 20,
         "end": 2573,

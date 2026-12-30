@@ -3,7 +3,7 @@
     {
       "id": "a:trust-6",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 48,
         "end": 3068,
@@ -15,7 +15,7 @@
     {
       "id": "a:trust-7",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 74,
         "end": 3094,
@@ -27,7 +27,7 @@
     {
       "id": "a:trust-8",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 39,
         "end": 3235,
@@ -39,7 +39,7 @@
     {
       "id": "a:trust-9",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 65,
         "end": 3261,

@@ -3,7 +3,7 @@
     {
       "id": "a:cast.1",
       "k": "cast",
-      "note": "`as` cast recorded for TSL-S4",
+      "note": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs",
       "span": {
         "column": 22,
         "end": 2730,
@@ -15,7 +15,7 @@
     {
       "id": "a:cast.2",
       "k": "cast",
-      "note": "`as` cast recorded for TSL-S4",
+      "note": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs",
       "span": {
         "column": 22,
         "end": 2970,
@@ -27,7 +27,7 @@
     {
       "id": "a:cast.3",
       "k": "cast",
-      "note": "`as` cast recorded for TSL-S4",
+      "note": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs",
       "span": {
         "column": 13,
         "end": 3256,
@@ -39,7 +39,7 @@
     {
       "id": "a:cast.4",
       "k": "cast",
-      "note": "`as` cast recorded for TSL-S4",
+      "note": "the value is assumed to be of the type that the `as` here gives it: nothing checks it, neither the compiler nor the program when it runs",
       "span": {
         "column": 20,
         "end": 3486,
@@ -51,7 +51,7 @@
     {
       "id": "a:trust-20",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 28,
         "end": 1728,
@@ -63,7 +63,7 @@
     {
       "id": "a:trust-21",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 28,
         "end": 1990,
@@ -75,7 +75,7 @@
     {
       "id": "a:trust-22",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 28,
         "end": 2333,
@@ -87,7 +87,7 @@
     {
       "id": "a:trust-23",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 22,
         "end": 2718,
@@ -99,7 +99,7 @@
     {
       "id": "a:trust-24",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 22,
         "end": 2958,
@@ -111,7 +111,7 @@
     {
       "id": "a:trust-25",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 13,
         "end": 3235,
@@ -123,7 +123,7 @@
     {
       "id": "a:trust-26",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 20,
         "end": 3449,

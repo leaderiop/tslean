@@ -3,7 +3,7 @@
     {
       "id": "a:trust-48",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 49,
         "end": 4460,
@@ -15,7 +15,7 @@
     {
       "id": "a:trust-49",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 50,
         "end": 4459,
@@ -27,7 +27,7 @@
     {
       "id": "a:trust-50",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 85,
         "end": 4450,
@@ -39,7 +39,7 @@
     {
       "id": "a:trust-51",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 62,
         "end": 5933,
@@ -51,7 +51,7 @@
     {
       "id": "a:trust-52",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 63,
         "end": 5932,
@@ -63,7 +63,7 @@
     {
       "id": "a:trust-53",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 82,
         "end": 5923,
@@ -75,7 +75,7 @@
     {
       "id": "a:trust-54",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 78,
         "end": 6012,
@@ -87,7 +87,7 @@
     {
       "id": "a:trust-55",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 84,
         "end": 6018,
@@ -99,7 +99,7 @@
     {
       "id": "a:trust-56",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 80,
         "end": 6109,
@@ -111,7 +111,7 @@
     {
       "id": "a:trust-57",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 93,
         "end": 6122,
@@ -123,7 +123,7 @@
     {
       "id": "a:trust-58",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 80,
         "end": 6339,
@@ -135,7 +135,7 @@
     {
       "id": "a:trust-59",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 14,
         "end": 6459,
@@ -147,7 +147,7 @@
     {
       "id": "a:trust-60",
       "k": "any",
-      "note": "value is typed any — its behavior is unverified",
+      "note": "no assumption, a note: this value has the type `any`, which is taken as `unknown`: a use that needs more of it is refused",
       "span": {
         "column": 26,
         "end": 6471,

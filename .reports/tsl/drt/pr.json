@@ -51,7 +51,7 @@
     },
     {
       "path": "apps/iterative-json-depth-guard.ts",
-      "tsirHash": "bcfa921c11a3ce7039025d6c80feefcbc5c9d4bc1456dc7d2ad2cb8794b659d2"
+      "tsirHash": "f5469f0046ceb35422793d64d0fd85ce854f0ac7ce5fce64da0ec1c8bb7074ab"
     },
     {
       "path": "apps/iterative-role-names.ts",
@@ -59,11 +59,11 @@
     },
     {
       "path": "apps/json-depth-guard.ts",
-      "tsirHash": "2cf8ff3f54c97ba5f94f29547e6fd25cb25a25156a66731f893e63efe61347e5"
+      "tsirHash": "2ff33e60d1dba253285f98ba8e72cd1db3ca6cd686eab4c622c98552e3ca3431"
     },
     {
       "path": "apps/json-get-by-path.ts",
-      "tsirHash": "a40a59b77cabf69ff2bf5d3152cbb9a3ee76ef5a0ab8e3cd6001af160fa3f36a"
+      "tsirHash": "c050958d8e564a46d6e412622e06f1c76bf4c9451c6bec2a0dca6753de250562"
     },
     {
       "path": "apps/json-keys.ts",
@@ -71,7 +71,7 @@
     },
     {
       "path": "apps/json-parse.ts",
-      "tsirHash": "e7573976680c03b43d0016a0236b7dff96df40a9ccadd6ee4246af1392f1a20d"
+      "tsirHash": "eeaf39962d3be328a96d4045de135ffa8907fcee15eaee77cd468aef244432ee"
     },
     {
       "path": "apps/json-predicates.ts",
@@ -95,7 +95,7 @@
     },
     {
       "path": "apps/matcher-union.ts",
-      "tsirHash": "01783877198421ab63acff2e7f09e9a5426dde44590842b8508713aded3747c4"
+      "tsirHash": "a1d93205cacc7e82992a42eea51ad678dc87e722768f959e25471b0ca9073372"
     },
     {
       "path": "apps/number-guard-erasure.ts",
@@ -183,7 +183,7 @@
     },
     {
       "path": "apps/simplify-policy.ts",
-      "tsirHash": "810e9ee4a06a67aea7589b494918022c3f02aff945486faec4d4339c26f20393"
+      "tsirHash": "33031068abc5975c5ad3a21e67d85cea112ef0b3ca5816abd67e3ac41fb6b5f6"
     },
     {
       "path": "apps/spec-claims.ts",
@@ -195,7 +195,7 @@
     },
     {
       "path": "apps/unknown-questions.ts",
-      "tsirHash": "a250ee8268092645bee3d02e5818ff7526445bcbc943e73aef2efc07fcbdf954"
+      "tsirHash": "f11661a675ed479f3487da62a1b69d517134dcdf5c8099ee06d8c918058e168d"
     },
     {
       "path": "apps/visible-fields.ts",
@@ -211,7 +211,7 @@
     },
     {
       "path": "apps/workflow-effect-rows.ts",
-      "tsirHash": "4efb045d55bd85a16cd128af065a9e16a3a94abe4ae2e3a73bb5f90ea286672d"
+      "tsirHash": "73af07c226b78b20aa3be0e3283b5da23c4180e62b91bd06aaf1e3c1823ff9db"
     }
   ],
   "profile": "pr",
