@@ -224,19 +224,19 @@
     "compared": 229,
     "functions": 229,
     "cases": 44407,
-    "agree": 40983,
-    "ok": 39442,
+    "agree": 40995,
+    "ok": 39454,
     "throw": 1541,
-    "outOfModel": 3424,
+    "outOfModel": 3412,
     "outside": {
-      "fail:nonIntegral": 2459,
-      "fail:unsafeNumber": 728,
-      "fail:unsupported": 237
+      "fail:nonIntegral": 2466,
+      "fail:unsafeNumber": 727,
+      "fail:unsupported": 219
     },
     "situations": {
       "aliases": {
         "cases": 2914,
-        "outside": 209
+        "outside": 212
       },
       "callback": {
         "cases": 0,
@@ -259,28 +259,28 @@
         "outside": 0
       },
       "fraction": {
-        "cases": 5494,
-        "outside": 2192
+        "cases": 5490,
+        "outside": 2198
       },
       "key-order": {
         "cases": 5752,
-        "outside": 603
+        "outside": 605
       },
       "negative-zero": {
         "cases": 606,
-        "outside": 44
+        "outside": 45
       },
       "subnormal": {
-        "cases": 694,
+        "cases": 693,
         "outside": 393
       },
       "undefined-key": {
-        "cases": 2161,
-        "outside": 143
+        "cases": 2157,
+        "outside": 140
       },
       "unsafe-integer": {
-        "cases": 4145,
-        "outside": 823
+        "cases": 4136,
+        "outside": 824
       },
       "untagged-union": {
         "cases": 0,
@@ -1329,12 +1329,15 @@
       "key": "v:apps/json-parse.ts#entryCount",
       "seed": 1940556939,
       "cases": 200,
-      "distinctInputs": 179,
-      "ok": 200,
+      "distinctInputs": 121,
+      "ok": 198,
       "throw": 0,
-      "outOfModel": 0,
-      "outside": {},
-      "outOfModelRatio": 0,
+      "outOfModel": 2,
+      "outside": {
+        "fail:nonIntegral": 1,
+        "fail:unsafeNumber": 1
+      },
+      "outOfModelRatio": 0.01,
       "divergences": 0,
       "harness": 0
     },
@@ -1342,14 +1345,14 @@
       "key": "v:apps/json-parse.ts#isObjectText",
       "seed": 689273077,
       "cases": 200,
-      "distinctInputs": 167,
-      "ok": 197,
+      "distinctInputs": 104,
+      "ok": 199,
       "throw": 0,
-      "outOfModel": 3,
+      "outOfModel": 1,
       "outside": {
-        "fail:nonIntegral": 3
+        "fail:nonIntegral": 1
       },
-      "outOfModelRatio": 0.015,
+      "outOfModelRatio": 0.005,
       "divergences": 0,
       "harness": 0
     },
@@ -1357,14 +1360,14 @@
       "key": "v:apps/json-parse.ts#retryCount",
       "seed": 1344988086,
       "cases": 200,
-      "distinctInputs": 174,
-      "ok": 198,
+      "distinctInputs": 119,
+      "ok": 199,
       "throw": 0,
-      "outOfModel": 2,
+      "outOfModel": 1,
       "outside": {
-        "fail:nonIntegral": 2
+        "fail:unsafeNumber": 1
       },
-      "outOfModelRatio": 0.01,
+      "outOfModelRatio": 0.005,
       "divergences": 0,
       "harness": 0
     },
@@ -1372,15 +1375,15 @@
       "key": "v:apps/json-parse.ts#scoreOf",
       "seed": 889738574,
       "cases": 200,
-      "distinctInputs": 177,
-      "ok": 189,
+      "distinctInputs": 107,
+      "ok": 192,
       "throw": 0,
-      "outOfModel": 11,
+      "outOfModel": 8,
       "outside": {
-        "fail:unsafeNumber": 3,
-        "fail:unsupported": 8
+        "fail:nonIntegral": 2,
+        "fail:unsupported": 6
       },
-      "outOfModelRatio": 0.055,
+      "outOfModelRatio": 0.04,
       "divergences": 0,
       "harness": 0
     },
@@ -1388,14 +1391,15 @@
       "key": "v:apps/json-parse.ts#settingsLabel",
       "seed": 1810098959,
       "cases": 200,
-      "distinctInputs": 175,
-      "ok": 193,
+      "distinctInputs": 120,
+      "ok": 197,
       "throw": 0,
-      "outOfModel": 7,
+      "outOfModel": 3,
       "outside": {
-        "fail:unsupported": 7
+        "fail:nonIntegral": 1,
+        "fail:unsupported": 2
       },
-      "outOfModelRatio": 0.035,
+      "outOfModelRatio": 0.015,
       "divergences": 0,
       "harness": 0
     },
@@ -1403,15 +1407,14 @@
       "key": "v:apps/json-parse.ts#settingsRetries",
       "seed": 258049440,
       "cases": 200,
-      "distinctInputs": 178,
-      "ok": 190,
+      "distinctInputs": 109,
+      "ok": 196,
       "throw": 0,
-      "outOfModel": 10,
+      "outOfModel": 4,
       "outside": {
-        "fail:nonIntegral": 1,
-        "fail:unsupported": 9
+        "fail:unsupported": 4
       },
-      "outOfModelRatio": 0.05,
+      "outOfModelRatio": 0.02,
       "divergences": 0,
       "harness": 0
     },
@@ -1419,15 +1422,16 @@
       "key": "v:apps/json-parse.ts#tagCount",
       "seed": 1309602751,
       "cases": 200,
-      "distinctInputs": 174,
-      "ok": 189,
+      "distinctInputs": 105,
+      "ok": 193,
       "throw": 0,
-      "outOfModel": 11,
+      "outOfModel": 7,
       "outside": {
+        "fail:nonIntegral": 2,
         "fail:unsafeNumber": 1,
-        "fail:unsupported": 10
+        "fail:unsupported": 4
       },
-      "outOfModelRatio": 0.055,
+      "outOfModelRatio": 0.035,
       "divergences": 0,
       "harness": 0
     },
@@ -2380,31 +2384,31 @@
       "key": "v:apps/number-guard-erasure.ts#isBoundedValue",
       "seed": 1204150673,
       "cases": 200,
-      "distinctInputs": 147,
-      "ok": 146,
+      "distinctInputs": 158,
+      "ok": 154,
       "throw": 0,
-      "outOfModel": 54,
+      "outOfModel": 46,
       "outside": {
-        "fail:nonIntegral": 54
+        "fail:nonIntegral": 46
       },
-      "outOfModelRatio": 0.27,
+      "outOfModelRatio": 0.23,
       "divergences": 0,
       "harness": 0,
       "situations": {
         "fraction": {
-          "cases": 49,
-          "outside": 46
+          "cases": 48,
+          "outside": 40
         },
         "negative-zero": {
           "cases": 3,
           "outside": 1
         },
         "subnormal": {
-          "cases": 10,
-          "outside": 8
+          "cases": 9,
+          "outside": 6
         },
         "unsafe-integer": {
-          "cases": 38,
+          "cases": 35,
           "outside": 6
         }
       }
@@ -3402,14 +3406,14 @@
       "key": "v:apps/predicate-tree.ts#evalTree",
       "seed": 1061872058,
       "cases": 200,
-      "distinctInputs": 199,
-      "ok": 187,
+      "distinctInputs": 200,
+      "ok": 182,
       "throw": 0,
-      "outOfModel": 13,
+      "outOfModel": 18,
       "outside": {
-        "fail:nonIntegral": 13
+        "fail:nonIntegral": 18
       },
-      "outOfModelRatio": 0.065,
+      "outOfModelRatio": 0.09,
       "divergences": 0,
       "harness": 0,
       "situations": {
@@ -3419,7 +3423,7 @@
         },
         "fraction": {
           "cases": 96,
-          "outside": 13
+          "outside": 18
         },
         "key-order": {
           "cases": 84,
@@ -3443,40 +3447,40 @@
       "key": "v:apps/predicate-tree.ts#evalTreeDirect",
       "seed": 1746472058,
       "cases": 200,
-      "distinctInputs": 200,
-      "ok": 191,
+      "distinctInputs": 199,
+      "ok": 182,
       "throw": 0,
-      "outOfModel": 9,
+      "outOfModel": 18,
       "outside": {
-        "fail:nonIntegral": 9
+        "fail:nonIntegral": 18
       },
-      "outOfModelRatio": 0.045,
+      "outOfModelRatio": 0.09,
       "divergences": 0,
       "harness": 0,
       "situations": {
         "aliases": {
           "cases": 69,
-          "outside": 5
+          "outside": 9
         },
         "fraction": {
           "cases": 102,
-          "outside": 8
+          "outside": 16
         },
         "key-order": {
           "cases": 89,
-          "outside": 7
+          "outside": 9
         },
         "negative-zero": {
           "cases": 16,
-          "outside": 0
+          "outside": 2
         },
         "subnormal": {
           "cases": 14,
-          "outside": 1
+          "outside": 3
         },
         "unsafe-integer": {
           "cases": 77,
-          "outside": 2
+          "outside": 4
         }
       }
     },
@@ -3484,7 +3488,7 @@
       "key": "v:apps/predicate-tree.ts#explainTree",
       "seed": 2117636702,
       "cases": 200,
-      "distinctInputs": 200,
+      "distinctInputs": 199,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
@@ -4533,7 +4537,7 @@
       "key": "v:apps/unknown-questions.ts#anyValue",
       "seed": 2048090928,
       "cases": 200,
-      "distinctInputs": 199,
+      "distinctInputs": 198,
       "ok": 135,
       "throw": 0,
       "outOfModel": 65,
@@ -4546,23 +4550,23 @@
       "situations": {
         "aliases": {
           "cases": 6,
-          "outside": 2
+          "outside": 1
         },
         "fraction": {
-          "cases": 25,
-          "outside": 8
+          "cases": 24,
+          "outside": 7
         },
         "negative-zero": {
           "cases": 1,
-          "outside": 1
+          "outside": 0
         },
         "undefined-key": {
-          "cases": 15,
-          "outside": 9
+          "cases": 14,
+          "outside": 6
         },
         "unsafe-integer": {
-          "cases": 17,
-          "outside": 5
+          "cases": 15,
+          "outside": 4
         }
       }
     },
@@ -4802,7 +4806,7 @@
           "outside": 0
         },
         "fraction": {
-          "cases": 37,
+          "cases": 36,
           "outside": 0
         },
         "negative-zero": {
@@ -4810,11 +4814,11 @@
           "outside": 0
         },
         "undefined-key": {
-          "cases": 24,
+          "cases": 23,
           "outside": 0
         },
         "unsafe-integer": {
-          "cases": 22,
+          "cases": 21,
           "outside": 0
         }
       }
@@ -5235,7 +5239,7 @@
           "outside": 0
         },
         "unsafe-integer": {
-          "cases": 19,
+          "cases": 18,
           "outside": 0
         }
       }
@@ -5969,11 +5973,11 @@
           "outside": 0
         },
         "undefined-key": {
-          "cases": 18,
+          "cases": 17,
           "outside": 0
         },
         "unsafe-integer": {
-          "cases": 21,
+          "cases": 19,
           "outside": 0
         }
       }
@@ -6035,7 +6039,7 @@
           "outside": 0
         },
         "fraction": {
-          "cases": 22,
+          "cases": 21,
           "outside": 0
         },
         "negative-zero": {
@@ -6047,7 +6051,7 @@
           "outside": 0
         },
         "undefined-key": {
-          "cases": 17,
+          "cases": 16,
           "outside": 0
         },
         "unsafe-integer": {
