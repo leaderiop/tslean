@@ -151,8 +151,19 @@ export const isKnown = (name) => isGiven(name) || SESSION_ENV.test(name) || RUN_
 /** The folders `npx`, `npm` and `pnpm` put before a PATH. */
 const ADDED_TO_PATH = /(?:^|\/)(?:node_modules\/\.bin|node-gyp-bin)\/?$/
 
-/** The folder of the guard that a session puts before the PATH, for `rm`. A run keeps it, and another session has another name for it. */
+/** The folder of the guard that a session puts before the PATH, for `rm`. A run keeps it, for it is a guard, and another session has another name for it. */
 const GUARD = /^(.*\/\.claude\/rm-guard)\/[^/]+$/
+
+/**
+ * What a key holds of that folder: not its name, and all that is in it once it has a program, since that stands before every other program of its name. Where a file names the folder, the name is left out too.
+ * Without one nothing in it can be started, and its other files are notes of the session.
+ */
+function guardIn(dir) {
+  const files = existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => !entry.isDirectory()).map((entry) => path.join(entry.parentPath, entry.name)).sort() : []
+  const isProgram = (file) => path.dirname(file) === dir && (statSync(file, { throwIfNoEntry: false })?.mode ?? 0) & 0o111
+  if (!files.some(isProgram)) return "<guard without a program>"
+  return `<guard ${sha256(JSON.stringify(files.map((file) => [path.relative(dir, file), statSync(file, { throwIfNoEntry: false })?.mode ?? null, existsSync(file) ? sha256(readFileSync(file, "latin1").replaceAll(path.basename(dir), "<session>")) : null])))}>`
+}
 
 /** The programs outside the worktree that tests start. A folder of the PATH with none of them is no matter of a test. */
 const PROGRAMS = ["bash", "busctl", "bwrap", "cc", "corepack", "elan", "git", "lake", "lean", "node", "npm", "npx", "pnpm", "ps", "python3", "sh", "strace", "systemctl", "systemd-run", "tar", "z3"]
@@ -171,6 +182,6 @@ const TEST_COMMAND = "TSL_TEST_COMMAND"
 export function environment(root, env) {
   return Object.entries(env)
     .filter(([name, value]) => value !== undefined && name !== TEST_COMMAND && !SESSION_ENV.test(name))
-    .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].map((dir) => dir.replace(GUARD, "$1/<session>")).join(":") : value).replaceAll(root, "<root>")])
+    .map(([name, value]) => [name, (name === "PATH" ? [...new Set(value.split(":"))].map((dir) => (GUARD.test(dir) ? guardIn(dir) : dir)).join(":") : value).replaceAll(root, "<root>")])
     .sort(([a], [b]) => (a < b ? -1 : 1))
 }
