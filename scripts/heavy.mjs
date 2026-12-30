@@ -255,12 +255,13 @@ function commandOfSuite() {
   return records === null || !existsSync(script) || (!everyFile && realpathSync(script) !== realpathSync(own)) ? command : [process.execPath, script, "run", ...(everyFile ? ["--fresh"] : []), ...command.slice(3)]
 }
 
-/** The key of this suite now. Ends this process, which frees its slot, when a green record answers for it. */
-async function lookUp() {
+/** The key of this suite now. When a green record answers for it, frees `slot` and ends this process: its reader may be late, and holds nobody up. */
+async function lookUp(slot) {
   if (records === null) return null
   const suite = suiteKey(command)
   const record = everyFile || suite.key === undefined ? null : readRecord(records, suite.key)
   if (record === null) return suite
+  slot?.release()
   console.log(`heavy: REUSED ${describeRecord(record)}. Nothing was run; --fresh runs it.`)
   await endWith(0)
 }
@@ -289,10 +290,11 @@ function keep(suite, startedAt, exitCode, output) {
   }
 }
 
-/** Ends this process, which frees its slot, when a run could not write its temporary files. */
-async function requireRoom() {
+/** When a run could not write its temporary files, frees `slot` and ends this process. */
+async function requireRoom(slot) {
   const short = noRoom()
   if (short === null) return
+  slot?.release()
   console.error(`heavy: ${short}`)
   await endWith(NO_ROOM)
 }
@@ -401,8 +403,8 @@ async function queueAndRun(again) {
   const startedAt = Date.now()
   const head = headNow()
   if (head !== headAtFirst) console.error(`heavy: THE WORKTREE HAS MOVED while this run waited, from ${headAtFirst} to ${head}: it judges ${head}`)
-  const suite = await lookUp()
-  await requireRoom()
+  const suite = await lookUp(slot)
+  await requireRoom(slot)
   const plain = commandOfSuite()
   // The script sets the variables itself, after it has made the keys of the records.
   const env = { ...process.env, TSL_HEAVY_TOKEN: slot.token, ...(records !== null && everyFile && plain === command ? FRESH_TESTS : {}) }

@@ -26,6 +26,7 @@ import { leanRunText } from "../../scripts/lib/lean-run.mjs"
 import { extractModule } from "../../src/extract.ts"
 import { emitModule } from "../../src/emitLean.ts"
 import { ExtractError } from "../../src/elir.ts"
+import "../../scripts/lib/handed-over.mjs"
 
 const OUT = ".reports/data/extraction-dashboard.json"
 /** Lean through the `LeanToolchain` port (D-12 L1, T-PIPE-11). */

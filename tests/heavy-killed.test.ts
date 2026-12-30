@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { describeHolder, processStart, scopeLeftBy } from "../scripts/lib/check-slots.mjs"
+import { NO_ROOM } from "../scripts/lib/temporary-room.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 import { useUserSystemd } from "./support/user-systemd.ts"
 
@@ -65,6 +66,12 @@ const read = (child: ChildProcess) => {
   const said = { out: "", err: "" }
   child.stdout!.on("data", (chunk) => (said.out += chunk))
   child.stderr!.on("data", (chunk) => (said.err += chunk))
+  return said
+}
+/** Reads one of the outputs alone; the other one stays unread. */
+const readable = (stream: NodeJS.ReadableStream) => {
+  const said = { text: "" }
+  stream.on("data", (chunk) => (said.text += chunk))
   return said
 }
 const until = <T>(check: () => T) => vi.waitFor(check, { timeout: 25_000, interval: 20 })
@@ -183,6 +190,15 @@ describe.runIf(process.platform === "linux")("the output of a suite through heav
     await new Promise((resolve) => setTimeout(resolve, 500))
     expect(child.exitCode, "it waits for its reader").toBeNull()
   }
+  /** A landing that has waited for a minute, as it stands in the queue; its ticket. */
+  const landingWaits = () => {
+    const ticket = path.join(dir, "next")
+    mkdirSync(ticket)
+    writeFileSync(path.join(ticket, "owner.json"), JSON.stringify({ host: os.hostname(), pid: process.pid, procStart: processStart(process.pid), kind: "suite", train: true, stress: false, low: false, ages: true, token: "made-up", startedAt: Date.now() - 61_000 }))
+    const place = path.join(slots, "wait-made-up")
+    renameSync(ticket, place)
+    return place
+  }
   const lines = (text: string) => text.split("\n").filter((line) => /^line \d+ of .* them$/.test(line)).length
   /** Both outputs to their ends, and the exit code. */
   const all = async (child: ChildProcess) => {
@@ -217,13 +233,30 @@ describe.runIf(process.platform === "linux")("the output of a suite through heav
   it("it still gives way to a landing", async () => {
     const child = suite("setInterval(() => {}, 1000)", { TSL_HEAVY_YIELD_LOOK_MS: "50" })
     await until(() => expect(existsSync(path.join(dir, "printed"))).toBe(true))
-    const ticket = path.join(dir, "next")
-    mkdirSync(ticket)
-    writeFileSync(path.join(ticket, "owner.json"), JSON.stringify({ host: os.hostname(), pid: process.pid, procStart: processStart(process.pid), kind: "suite", train: true, stress: false, low: false, ages: true, token: "made-up", startedAt: Date.now() - 61_000 }))
-    renameSync(ticket, path.join(slots, "wait-made-up"))
+    landingWaits()
     await until(() => expect(slotNames()).toEqual([]))
     const said = read(child)
     await until(() => expect(said.err).toContain("gave way 1 time(s) so far"))
     await until(() => expect(lines(said.out)).toBe(LINES))
+  }, 60_000)
+
+  it("one that gave way and may not start again, as it has no room, holds no slot while it waits for its reader", async () => {
+    const room = path.join(dir, "room")
+    mkdirSync(path.join(room, "t"), { recursive: true })
+    const child = suite("setInterval(() => {}, 1000)", { TSL_HEAVY_YIELD_LOOK_MS: "50", TMPDIR: path.join(room, "t") })
+    const err = readable(child.stderr!)
+    await until(() => expect(existsSync(path.join(dir, "printed"))).toBe(true))
+    const ticket = landingWaits()
+    await until(() => expect(err.text).toContain("gave way 1 time(s) so far"))
+    // From now on nobody can tell whether there is room.
+    renameSync(room, path.join(dir, "gone"))
+    writeFileSync(room, "")
+    rmSync(ticket, { recursive: true })
+    await until(() => expect(err.text).toContain("it cannot be told whether there is room for temporary files"))
+    expect(slotNames()).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(child.exitCode, "it waits for its reader").toBeNull()
+    const said = await all(child)
+    expect([lines(said.out), said.code]).toEqual([LINES, NO_ROOM])
   }, 60_000)
 })

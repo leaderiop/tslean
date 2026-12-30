@@ -3,6 +3,7 @@
  * validate P4 completeness + freshness. Thin wrapper over src/report.ts.
  */
 import { runForAllLegs, validateReport as validate } from "../../src/report.ts"
+import "../../scripts/lib/handed-over.mjs"
 
 const results = runForAllLegs()
 let ok = true

@@ -30,7 +30,7 @@ const BY_THEMSELVES = Object.fromEntries(
 )
 
 it("a script that calls process.exit hands its lines over, or stands on the list of those that are shown to lose none", () => {
-  const files = outputOf("git", ["ls-files", "--cached", "--others", "--exclude-standard", "scripts/*.mjs", "scripts/**/*.mjs", "spec/scripts/*.mjs"]).trim().split("\n")
+  const files = outputOf("git", ["ls-files", "--cached", "--others", "--exclude-standard", "scripts/*.mjs", "scripts/**/*.mjs", "spec/scripts/*.mjs", "scripts/**/*.ts", "spec/scripts/*.ts"]).trim().split("\n")
   const texts = files.map((file) => ({ file, text: readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, "") }))
   const without = texts.filter(({ text }) => !/^import "(?:\.\/|(?:\.\.\/)+scripts\/)(?:lib\/)?handed-over\.mjs";?$/m.test(text))
   expect(Object.fromEntries(without.map(({ file, text }) => [file, text.match(/\bprocess\.exit\(/g)?.length ?? 0]).filter(([, count]) => count !== 0))).toEqual(BY_THEMSELVES)
