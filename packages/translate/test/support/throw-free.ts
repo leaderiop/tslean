@@ -150,15 +150,23 @@ function emittedText(translation: Translation, modules: readonly TsirModule[]): 
       bodies.set(entry.lean, at < 0 ? OPAQUE : text.slice(at, end < 0 ? undefined : at + 4 + end))
     }
   }
-  const known = new Map<string, boolean>()
-  const reaches = (name: string): boolean => {
-    const had = known.get(name)
+  const callees = new Map<string, readonly string[]>()
+  const calleesOf = (name: string): readonly string[] => {
+    const had = callees.get(name)
     if (had !== undefined) return had
-    known.set(name, false)
     const body = bodies.get(name) ?? ""
-    const found = body.includes(OPAQUE) || [...bodies.keys()].some((other) => other !== name && new RegExp(`${escaped(other)}(?![\\w.])`).test(body) && reaches(other))
-    known.set(name, found)
-    return found
+    const own = [...bodies.keys()].filter((other) => other !== name && new RegExp(`${escaped(other)}(?![\\w.])`).test(body))
+    callees.set(name, own)
+    return own
+  }
+  /** From each definition anew: what one of a circle reaches is known only when the whole circle has been walked. */
+  const reaches = (name: string): boolean => {
+    const all = new Set([name])
+    for (const each of all) {
+      if (bodies.get(each)?.includes(OPAQUE) === true) return true
+      for (const other of calleesOf(each)) all.add(other)
+    }
+    return false
   }
   return { reachesOpaque: reaches, readsClock: (name) => /^.*: TsLean\.JsDate\.Clock\)/.test(bodies.get(name) ?? "") }
 }

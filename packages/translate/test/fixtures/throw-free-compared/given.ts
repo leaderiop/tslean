@@ -23,6 +23,8 @@ export function curried(f: (n: number) => Take): number { const g = f(1); return
 export function onward(f: (g: () => number, n: number) => number): number { return f(() => 1, 7) }
 /** Lean cannot be asked, and what `f` throws is no throw of its own. */
 export function toLibrary(f: Take): number { return Math.atan2(f(7), 1) }
+/** What it hands over is not of the type that it says: the model has no such value. */
+export function notOfItsType(f: (k: "a") => number, s: string): number { return f(s as "a") }
 export class Kept {
   readonly f: Take
   constructor(f: Take) { this.f = f }

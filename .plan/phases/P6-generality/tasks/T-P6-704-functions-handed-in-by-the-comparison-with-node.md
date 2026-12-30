@@ -70,3 +70,8 @@ On main 04e5b693d, 283 of 9,172 functions are not compared, because no function 
 - Deviations: none
 - Open: T-P6-705 (338 functions with a library function without a body)
 - Next: a function whose file Node does not load needs its entry in `not-compared.json`.
+
+### 2026-12-30T22:40Z · obj-O5 · review → review (after the first look of obj-O1-rev-430)
+- **Row for an argument that is not of its type:** `notOfItsType` hands over a text through a cast; its call is compared for the throw alone, with that reason. The mistake that takes such an argument for one without a copy is killed by it (the reviewer's fifth; before, nothing noticed it).
+- **What a definition reaches** is walked from each definition anew. Before, `reaches` kept "no" for a function of a circle that was still being looked at.
+- **Two limits that the entry above does not name:** only the first 8 distinct calls are compared in their order (`ORDERED`), the later ones as a set. An argument without a copy (a function, a `void`) is not compared, so two calls that differ only there count as one.
