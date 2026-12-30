@@ -9,6 +9,13 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.560 | 2026-12-29 | [CCR-EL-636](changes/CCR-EL-636.md) | T-P6-632 | components/007-ownership-tier1, components/008-tsl-diagnostics, components/009-drt-encoding | |
+| 1.559 | 2026-12-29 | [CCR-EL-633](changes/CCR-EL-633.md) | T-P6-314 | components/009-drt-encoding, process/definitions-of-done | |
+| 1.558 | 2026-12-29 | [CCR-EL-643](changes/CCR-EL-643.md) | T-P6-256 | components/008-tsl-diagnostics | |
+| 1.557 | 2026-12-29 | [CCR-EL-647](changes/CCR-EL-647.md) | T-P6-657 | components/009-drt-encoding | |
+| 1.556 | 2026-12-29 | [CCR-EL-609](changes/CCR-EL-609.md) | T-P6-609 | components/005-tsir-v0, components/007-ownership-tier1, components/008-tsl-diagnostics, components/013-tsl-report | |
+| 1.555 | 2026-12-29 | [CCR-EL-637](changes/CCR-EL-637.md) | T-P6-636 | components/013-tsl-report, components/010-smt-analyzer | |
+| 1.554 | 2026-12-29 | [CCR-EL-635](changes/CCR-EL-635.md) | T-P6-635 | components/013-tsl-report, components/004-source-maps, behaviors/003-claim-levels | |
 | 1.553 | 2026-12-29 | [CCR-EL-642](changes/CCR-EL-642.md) | T-P6-639 | components/010-smt-analyzer | |
 | 1.552 | 2026-12-29 | [CCR-EL-641](changes/CCR-EL-641.md) | T-P6-643 | components/005-tsir-v0, components/009-drt-encoding, components/010-smt-analyzer | |
 | 1.551 | 2026-12-29 | [CCR-EL-634](changes/CCR-EL-634.md) | T-P6-628 | components/010-smt-analyzer | |
