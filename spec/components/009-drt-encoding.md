@@ -1392,6 +1392,9 @@ failure, §8.1):
   literal, with an object behind it, and the string asks for it, alone or with a
   second literal (`"*"` and `"*.*"` of `{ "*": … }`); or the string is the
   literal alone, with a `null` among the values of the object in half of these cases.
+  Or the string asks an object of the outermost one for a name that it has not, and
+  no literal is asked for. Each of these three stands alone in its case, together in
+  45 % of the cases of such a declaration.
 - **What the source asks together (T-P6-696).** Literals that one branch asks of
   several fields of one value (`self.op === "Gte"` below `self.tag ===
   "compare"`) are written into one record of the case in 35 % of the cases of

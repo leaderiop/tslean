@@ -3,7 +3,7 @@ id: T-P6-696
 title: "The generator of the DRT draws values that are related to each other and to the source, so that the pr profile kills the 15 mutants that only the nightly one kills"
 phase: P6
 lane: drt
-status: done
+status: review
 owner: obj-O5
 claimed_at: 2026-12-30
 size: M
@@ -96,3 +96,18 @@ What they need is mostly not a boundary but two inputs that fit each other. (Fir
 - **Limits:** a read by an own key and random JSON texts are drawn less often than before; the repeat of the mutants shows whether that loses anything the corpus can show.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** as in the entry above. `pr.json` and `mutation.json` are made again on the joined head, since T-P6-680 changes what is compared.
 - **Valid for:** 988351e29, and a move of it for which `git range-diff` shows equal patches but for `.reports/tsl/drt/**` and the tracker.
+
+### 2026-12-30T19:00Z · obj-O5 · done → review (corrects the entry of 18:10Z)
+- **9d4a5bc2b lost two mutants to the pr profile**, found by a repeat of all 717 on it: `projectRec:if-negate:14` and `projectRec:const-1:6`, killed there by the nightly profile alone (first at case 426, 27 and 23 of 4505). The 15 were all killed by the pr profile; no other verdict changed. `done` is withdrawn by the reviewer.
+- **Why:** both need a path past an object (`"a._"`) and no `"*"` in the case. The new reads were chosen read by read, up to four in a case, so they put a literal into most cases. In a simulation (150 seeds) `const-1:6` showed in 1.2 of 200 cases, with none in 48 seeds; on main 2.65 and 13.
+- **Repair:** the new reads stand alone in their case, 45 % of the cases, and a third one, `past`, is what the two need: the string asks an object of the outermost one for a name it has not. The other 35 % with reads draw them with the weights of main.
+- **How the setting was chosen:** by the averages and the seeds without a case, 150 seeds each, and not by the seed of the gate. Seventeen settings were measured in all. An earlier form had no read of its own for the need: eleven settings of it were tried and the one was taken in which the seed of the gate showed all; with it `const-1:6` was no safer than on main (2.83, 12 seeds with none), and the row "most reads by a string of the case find their key" was red. That form is gone. Of the three settings with `past`, the one taken has at most 5 seeds with none for any of them:
+  | needed by | cases of 200 | seeds of 150 with none |
+  |---|---|---|
+  | `projectRec:eq-negate:0` | 6.56 | 1 |
+  | `const-1:0`, `const-1:1` | 3.41 | 4 |
+  | `eq-negate:1` | 3.11 | 2 |
+  | `drop-right-and:2` | 3.28 | 5 |
+  | `const-1:6` (main: 2.65 and 13) | 5.25 | 1 |
+- **Limit:** with a new seed one of these can still be missed, in at most 5 of 150 seeds each.
+- **Row:** "a path past an object, and no literal asked for" over 24 seeds; red on 9d4a5bc2b, where 15 of the 24 have no such case. The rows ask now that at most 3 of 24 seeds have none, and that the seed of the gate has one; before, that each of the 24 has one.

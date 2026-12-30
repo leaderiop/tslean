@@ -1209,28 +1209,34 @@ export function correlateAsked(args: readonly unknown[], params: readonly TsirTy
  * `"a.*"`, two questions to one object. `end` says what the last name is: the one on the way, one that is not there, or a literal the
  * module compares with (`"*"`), after the first name of a path. Two more relate the literal to the object (T-P6-696): with `key`, a name
  * on the outside of the object BECOMES the literal, and the string asks for it, alone or with a second literal behind it (`"*"` or `"*.*"`
- * of `{ "*": … }`); with `alone`, the string is the literal, and in half the cases one value beside it is `null`, whose `typeof` is an object's. */
+ * of `{ "*": … }`); with `alone`, the string is the literal, and in half the cases one value beside it is `null`, whose `typeof` is an object's.
+ * With `past`, the string asks an object of the outermost one for a name it has not (`"a._"`), and no literal is asked for. */
 export interface KeyTie {
   readonly target: number
   readonly holder: number
   readonly picks: readonly number[]
-  readonly end: "own" | "missing" | "literal" | "key" | "alone"
+  readonly end: "own" | "missing" | "literal" | "key" | "alone" | "past"
   readonly pick: number
   readonly again: boolean
 }
 
-const keyTieArb: fc.Arbitrary<KeyTie> = fc.record({
+const keyTieOf = (end: fc.Arbitrary<KeyTie["end"]>): fc.Arbitrary<KeyTie> => fc.record({
   target: fc.nat(),
   holder: fc.nat(),
   picks: fc.array(fc.nat(), { minLength: 1, maxLength: 3 }),
-  end: fc.oneof({ weight: 9, arbitrary: fc.constant("own" as const) }, { weight: 1, arbitrary: fc.constant("missing" as const) }, { weight: 2, arbitrary: fc.constant("literal" as const) }, { weight: 6, arbitrary: fc.constant("key" as const) }, { weight: 3, arbitrary: fc.constant("alone" as const) }),
+  end,
   pick: fc.nat(),
   again: fc.boolean(),
 })
+const keyTieArb = keyTieOf(fc.oneof({ weight: 6, arbitrary: fc.constant("own" as const) }, { weight: 1, arbitrary: fc.constant("missing" as const) }, { weight: 2, arbitrary: fc.constant("literal" as const) }))
+const loneTieArb = keyTieOf(fc.oneof({ weight: 6, arbitrary: fc.constant("key" as const) }, { weight: 4, arbitrary: fc.constant("alone" as const) }, { weight: 3, arbitrary: fc.constant("past" as const) }))
 
 /** The share (per 100 cases) of cases with at least one {@link KeyTie}, of a function that takes both a string and a value with keys
  * that no type names. */
 export const KEY_TIE_WEIGHT = 80
+/** Of these, the cases (per 100 of all) with one read `key`, `alone` or `past`, and no other: chosen read by read among the others, such reads
+ * put a literal into most cases, and what shows only without one (`"a._"`, no `"*"`) was drawn less than half as often (T-P6-696). */
+export const LONE_TIE_WEIGHT = 45
 
 /** A plain object with at least one own key. */
 const isKeyed = (x: unknown): boolean => x !== null && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length > 0
@@ -1287,14 +1293,16 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
     }
     let at = nearest(holders, read.holder, 0).get()
     const names: string[] = []
-    for (const pick of separator === undefined ? read.picks.slice(0, 1) : read.picks) {
+    for (const pick of separator === undefined || read.end === "past" ? read.picks.slice(0, 1) : read.picks) {
       if (!isKeyed(at)) break
-      const keys = Object.keys(at as object)
+      const all = Object.keys(at as object)
+      const inner = read.end === "past" ? all.filter((key) => isKeyed((at as Record<string, unknown>)[key])) : []
+      const keys = inner.length > 0 ? inner : all
       const name = keys[pick % keys.length]!
       names.push(name)
       at = (at as Record<string, unknown>)[name]
     }
-    if (read.end === "missing" && read.target % 2 === 1) names.push("_")
+    if (read.end === "past" || (read.end === "missing" && read.target % 2 === 1)) names.push("_")
     else if (read.end === "missing") names[names.length - 1] += "_"
     if (read.end === "literal" && lasts.length > 0) names[separator === undefined ? 0 : Math.max(1, names.length - 1)] = lasts[read.pick % lasts.length]!
     strings[read.target % strings.length]!.set(names.join(separator ?? ""))
@@ -1339,7 +1347,8 @@ export function argumentsArbitrary(
   if (!readsByKey(params, codec)) return tied
   const reads = fc.oneof(
     { weight: 100 - KEY_TIE_WEIGHT, arbitrary: fc.constant<KeyTie[]>([]) },
-    { weight: KEY_TIE_WEIGHT, arbitrary: fc.array(keyTieArb, { minLength: 1, maxLength: MAX_TIES }) },
+    { weight: KEY_TIE_WEIGHT - LONE_TIE_WEIGHT, arbitrary: fc.array(keyTieArb, { minLength: 1, maxLength: MAX_TIES }) },
+    { weight: LONE_TIE_WEIGHT, arbitrary: loneTieArb.map((read) => [read]) },
   )
   return fc.tuple(tied, reads).map(([args, r]) => correlateKeys(args, params, codec, r, base.literals))
 }
