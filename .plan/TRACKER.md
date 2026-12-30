@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 189 |
-| `claimed` | 20 |
+| `todo` | 188 |
+| `claimed` | 21 |
 | `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1193,7 +1193,7 @@ Sizes: S = 585, M = 501, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-719](phases/P6-generality/tasks/T-P6-719-the-script-tests-of-a-landing-have-eight-places.md) | The script tests of a landing run eight at a time | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-720](phases/P6-generality/tasks/T-P6-720-the-proof-of-a-list-does-not-hold-up-a-landing.md) | The lists of declared inputs hold no front end and no tsir, so a change there does not run the tests of our tools twice | process | S |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-721](phases/P6-generality/tasks/T-P6-721-an-eval-that-only-reads.md) | An eval whose text only reads a name does not refuse the functions of its file | front | S |  | T-P6-682 |  | `todo` | — |
-| [T-P6-722](phases/P6-generality/tasks/T-P6-722-a-closure-is-written-with-the-type-its-place-wants.md) | A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated | translate | M | ★ | T-P6-354 |  | `todo` | — |
+| [T-P6-722](phases/P6-generality/tasks/T-P6-722-a-closure-is-written-with-the-type-its-place-wants.md) | A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated | translate | M | ★ | T-P6-354 |  | `claimed` | obj-O6 |
 | [T-P6-723](phases/P6-generality/tasks/T-P6-723-a-killed-run-holds-no-slot.md) | A run of the queue that was killed outright holds no slot, and no script loses the end of its output | process | M |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-724](phases/P6-generality/tasks/T-P6-724-a-change-of-the-protocol-alone-needs-no-full-check.md) | A change of PROTOCOL.md alone runs the checks of the plan, not the full check | process | S | ★ | — |  | `claimed` | obj-O7 |
 | [T-P6-725](phases/P6-generality/tasks/T-P6-725-a-record-holds-the-answer-of-git.md) | Ten test files leave no record only because they ask git about this repository: a record can hold the question and its answer | process | M |  | — |  | `todo` | — |

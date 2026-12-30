@@ -3,22 +3,23 @@ id: T-P6-722
 title: "A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: "2026-12-30T20:03Z"
 size: M
 priority: critical-path
 depends_on: [T-P6-354]
 human_gate: null
 touches:
-  - "packages/translate/src/**"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/scope.ts"
   - "packages/translate/test/**"
   - "packages/cli/test/**"
-  - "scripts/**"
+  - "scripts/lean-of-recordings.mjs"
   - "tests/**"
   - ".github/workflows/nightly.yml"
   - "lean/TsLeanCorpus/**"
-  - "proof/TsLeanProofs/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
