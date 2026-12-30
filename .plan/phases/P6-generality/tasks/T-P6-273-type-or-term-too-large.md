@@ -8,16 +8,18 @@ owner: obj-O6
 claimed_at: 2026-12-30T11:51Z
 size: M
 priority: normal
-depends_on: [T-P6-234, T-P6-227, T-P6-242, T-P6-360]
+depends_on: [T-P6-234, T-P6-227, T-P6-242, T-P6-360, T-P6-698]
 human_gate: null
 touches:
-  - "packages/translate/src/funs.ts"
-  - "packages/translate/src/type-decls.ts"
-  - "packages/translate/src/unions.ts"
-  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/elaboration.ts"
+  - "packages/translate/src/translation.ts"
+  - "packages/translate/src/large-types.ts"
+  - "packages/translate/src/oracle.ts"
   - "packages/translate/test/declaration-too-large.test.ts"
   - "packages/translate/test/fixtures/declaration-too-large/**"
   - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -70,3 +72,7 @@ T-P6-234 made the forms that TypeScript writes on one level, and the chains of `
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/emit.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-30T13:42Z · obj-O6 · plan amendment (PROTOCOL §6.3), with the coordinator's decision on the emission
+- The one file that needs it allows Lean more depth (`set_option maxRecDepth`), by the size of what it holds and with an upper bound; two limits of Lean's compiler, 244 variants and 256 fields, are located refusals. `touches` names the modules where this is written: `elaboration.ts`, `translation.ts`, `large-types.ts`, `oracle.ts`.
+- `depends_on` += T-P6-698: the branch stands on it.
