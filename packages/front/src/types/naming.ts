@@ -177,6 +177,7 @@ export function registerAnonymousRecord(
   if (!caches(ctx).decls.has(identity.id)) {
     caches(ctx).decls.set(identity.id, { k: "record", id: identity.id, name: identity.name, fields, exact: true, ...(constants.length === 0 ? {} : { constants }) })
   }
+  noteRecord(ctx.adapter, identity.id, fields)
   noteDeclSite(ctx, identity.id, at)
   return { id: identity.id }
 }

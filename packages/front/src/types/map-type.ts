@@ -18,7 +18,7 @@ import { callableObjectRefusal, callableShape, constantFields, fieldSignature, h
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
 import { noteMapped } from "./plain-types.ts"
-import { noteRecord, noteTypes, wider } from "./declared-values.ts"
+import { noteRecord, noteTypes, wider, withMembers } from "./declared-values.ts"
 import { flatMembers } from "./substitution.ts"
 
 /** mapType: checker type → TsirType, or a registered E1xx refusal. Each refusal is counted, so that no mapping that drops one is kept
@@ -1423,7 +1423,7 @@ export function mapIntersection(
   for (const [name, all] of merged) {
     const field = fieldOfAll(ctx.adapter, all, whole === undefined ? undefined : typeOfProperty(ctx.adapter, whole, name))
     if (field === undefined) return typeDiagnostic(ctx, "TSL-E108", at, `conflicting types for property ${name}`)
-    fields.push(field)
+    fields.push({ ...field, type: withMembers(field.type, all.map((one) => one.field.type)) })
   }
   fields.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   // Asked of the merged field (T-P6-147): one member that requires it makes it the object's own.

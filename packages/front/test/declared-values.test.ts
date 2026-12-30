@@ -86,6 +86,19 @@ ${taking(["1 | 2", "Size", "1 | 2 | null", "readonly (1 | 2)[]", "readonly [numb
     expect(held).toEqual({ k: "several", of: [values(1, 2)] })
   })
 
+  it("a field of an intersection has the values that every member allows, in every order of the members", async () => {
+    const field = async (...types: readonly string[]): Promise<readonly unknown[]> => [...(await read(taking(types))).declaredValues.values()]
+    const orders = (a: string, b: string): readonly string[] => [`${a} & ${b}`, `${b} & ${a}`]
+    for (const type of orders("{ readonly n: number }", "{ readonly n: 1 | 2 }")) expect(await field(type), type).toEqual([values(1, 2)])
+    for (const type of orders("{ readonly n: 1 | 2 }", "{ readonly n: 2 | 3 }")) expect(await field(type), type).toEqual([values(2)])
+    for (const type of orders("{ readonly n?: 1 | 2 | undefined }", "{ readonly n: number }")) expect(await field(type), type).toEqual([values(1, 2)])
+    for (const type of orders("{ readonly n: readonly number[] }", "{ readonly n: readonly (1 | 2)[] }")) expect(await field(type), type).toEqual([values(1, 2)])
+    for (const type of orders("{ readonly n: `x${string}` }", "{ readonly n: `${string}y` }")) expect(await field(type), type).toEqual([{ k: "several", of: [expect.objectContaining({ k: "text" }), expect.objectContaining({ k: "text" })] }])
+    // Two of one shape have one record in the TSIR.
+    const [narrow, open] = ["{ readonly n: 1 | 2 } & { readonly m: number }", "{ readonly n: number } & { readonly m: number }"]
+    for (const types of [[narrow, open], [open, narrow]]) expect(await field(...types), types.join(" and ")).toEqual([{ k: "several", of: [values(1, 2)] }])
+  })
+
   it("the records of a tagged union are several too, also where no body narrows it", async () => {
     const union = "type U<A> = { readonly k: \"a\"; readonly v: A } | { readonly k: \"b\" }\n"
     for (const types of [["U<1 | 2>", "U<number>"], ["U<number>", "U<1 | 2>"]]) {

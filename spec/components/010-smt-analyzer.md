@@ -487,7 +487,8 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
 
   The calls of a generic function that share one instance (`big<1 | 2>` and
   `big<number>` are `big__num`) pass their values to one function, so a value
-  counts that any of them can pass.
+  counts that any of them can pass. A field of an intersection has the values
+  that every member allows: `{ n: number } & { n: 1 | 2 }` has 1 and 2.
 
   Every value of a model is compared with that. One that its type does not have
   does not count; the nearest one of the type runs in its place, and counts

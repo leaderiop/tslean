@@ -7,6 +7,7 @@ import type { CheckerAdapter, Node, SourceFile, TypeRef } from "../tsapi.ts"
 import { type CheckerPanicError, SyntaxKind, certain } from "../tsapi.ts"
 import { findEmbeddedDiagnostic } from "../lower/context.ts"
 import { declaredTypeNames, namesAType } from "./naming.ts"
+import { noteRecord } from "./declared-values.ts"
 import { mapType, nameSpelledAt } from "./map-type.ts"
 import { fieldSignature, repeatedExpansion } from "./structural.ts"
 import type { GenericInstance } from "./structural.ts"
@@ -718,6 +719,7 @@ export function variantClassesOf(ctx: TypeMapContext, union: TypeId, tag: TsirTa
 /** The one writer outside the mapper (the Effect library adapter's data-class
  * records): registers a declaration, idempotent by id; a rollback undoes it. */
 export function registerDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): void {
+  if (decl.k === "record") noteRecord(ctx.adapter, decl.id, decl.fields)
   caches(ctx).decls.set(decl.id, decl)
 }
 

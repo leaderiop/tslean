@@ -13,15 +13,24 @@ export function wider<T extends TsirType>(mapped: T, types: readonly TypeRef[]):
   return mapped
 }
 
-/** By a type that stands for the argument of a type parameter: the types that the calls of the instance give it. */
-const usedAs = new WeakMap<TsirType, readonly TsirType[]>()
+/** By a type that several others give: those that the calls of an instance pass for a type parameter, of which a value has any one, and those that the
+ * members of an intersection have for a field, of which it has all. */
+const givenBy = new WeakMap<TsirType, { readonly types: readonly TsirType[]; readonly all: boolean }>()
 
 /** The argument `mapped` of a type parameter in an instance that all calls with these types share: `big<1 | 2>` and `big<number>` are one function, and
  * a caller can pass what any of them can. */
 export function withUses(mapped: TsirType, uses: readonly TsirType[]): TsirType {
   if (!uses.some((type) => placesIn(type) > 0)) return mapped
   const type = { ...mapped }
-  usedAs.set(type, [...new Set(uses)])
+  givenBy.set(type, { types: [...new Set(uses)], all: false })
+  return type
+}
+
+/** The type `mapped` of a field whose value is one of each of `types`: `number` and `1 | 2` are one type of the TSIR, and only the second says which. */
+export function withMembers(mapped: TsirType, types: readonly TsirType[]): TsirType {
+  if (types.length < 2 || !types.some((type) => placesIn(type) > 0)) return mapped
+  const type = { ...mapped }
+  givenBy.set(type, { types, all: true })
   return type
 }
 
@@ -37,9 +46,10 @@ const counted = new WeakMap<TsirType, number>()
 function placesIn(type: TsirType): number {
   const known = counted.get(type)
   if (known !== undefined) return known
-  const uses = usedAs.get(type)?.map(placesIn)
+  const given = givenBy.get(type)
+  const each = given?.types.map(placesIn)
   // A use without a narrower part opens every place.
-  const places = uses !== undefined ? (uses.includes(0) ? 0 : uses.reduce((most, one) => Math.max(most, one))) : typesInside(type, { owner: "", path: [] }).reduce((sum, [part]) => sum + placesIn(part), droppedAt.has(type) ? 1 : 0)
+  const places = each !== undefined ? (!given!.all && each.includes(0) ? 0 : each.reduce((most, one) => Math.max(most, one))) : typesInside(type, { owner: "", path: [] }).reduce((sum, [part]) => sum + placesIn(part), droppedAt.has(type) ? 1 : 0)
   counted.set(type, places)
   return places
 }
@@ -68,6 +78,15 @@ function eitherOf(leaves: readonly DeclaredLeaf[]): DeclaredLeaf {
   if (different.length === 1) return different[0]!
   const values = different.flatMap((leaf) => (leaf.k === "values" ? leaf.values : []))
   return different.every((leaf) => leaf.k === "values") ? { k: "values", values: [...new Set(values)] } : { k: "several", of: different }
+}
+
+/** What has a value that each of them has. */
+function inEach(leaves: readonly DeclaredLeaf[]): DeclaredLeaf {
+  const different = distinct(leaves)
+  if (different.length === 1) return different[0]!
+  const [first, ...others] = different.map((leaf) => (leaf.k === "values" ? leaf.values : undefined))
+  const common = first?.filter((value) => others.every((values) => values?.includes(value) === true)) ?? []
+  return common.length > 0 ? { k: "values", values: common } : { k: "several", of: different }
 }
 
 /** What each type of the program has where the TSIR has a wider one. To be asked when the program is built, while its project is open. */
@@ -106,11 +125,15 @@ export function declaredValues(adapter: CheckerAdapter, program: TsirProgram): D
     const places = placesIn(type)
     if (places === 0) return
     if (places > MOST_PLACES) return void into.set(valuePlaceKey(place), { k: "unread", why: `its type has ${places} parts of a type that is narrower than number or string, and ts-lean looks at ${MOST_PLACES}` })
-    const uses = usedAs.get(type)
-    if (uses !== undefined) {
-      const each = uses.map((use) => leavesIn((leaves) => leavesOf(use, place, leaves)))
-      // A place that one of them does not have is open to every value.
-      for (const key of each[0]!.keys()) if (each.every((leaves) => leaves.has(key))) into.set(key, eitherOf(each.map((leaves) => leaves.get(key)!)))
+    const given = givenBy.get(type)
+    if (given !== undefined) {
+      const each = given.types.map((one) => leavesIn((leaves) => leavesOf(one, place, leaves)))
+      for (const key of new Set(each.flatMap((leaves) => [...leaves.keys()]))) {
+        const said = each.flatMap((leaves) => leaves.get(key) ?? [])
+        // A place of which one use says nothing is open to every value, and one of which a member says nothing is as the others say.
+        if (given.all) into.set(key, inEach(said))
+        else if (said.length === each.length) into.set(key, eitherOf(said))
+      }
       return
     }
     const leaf = leafOf(type)
