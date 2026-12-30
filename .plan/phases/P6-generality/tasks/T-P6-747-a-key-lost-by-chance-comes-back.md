@@ -60,3 +60,9 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+**2026-12-30, a091-successor-2: the race of `walled-build` is found, and the tracer stays as it is (the coordinator's decision).**
+- **No folder is removed; one is just being made.** A program behind the wall asks for a folder and hears "not there". Another process makes it before the tracer looks, and the tracer finds it. `leave_there` in `scripts/lib/test-record-trace.c` then writes `lost`.
+- **Shown** with a small program behind `bwrap`: one process makes 1,500 folders while another asks for each until it is there. One of two runs had no key, with 16 such reasons. With the folders made before, none of two runs lost it. The real `walled-build` was not caught in the act; but all 12 paths with this reason in the kept records are folders of a Lake build, which Lake makes from parallel jobs.
+- **Why nothing is changed there:** "not there" and then "there" is a real contradiction for the tracer. Giving up the key is the safe answer, and one run more is a small price. So scope 4 ends here, and `packages/cli/test/walled-build.test.ts` stays as it is.
+- **Why the halves are apart:** T-P6-375 (7fc44bbb5). A file that was red alone joins the list of the vitest run, so that run begins last. Memory was not the reason given; T-P6-587 counts it since then in each half by itself.
