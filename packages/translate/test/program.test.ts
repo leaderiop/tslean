@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { TsirModule as TsirModuleSchema } from "@ts-lean/tsir"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { readTsirGoldens } from "./support/golden-source.ts"
+import { reader } from "./support/recorded-tsir.ts"
 import { emissionLog, resetEmissionLog, translate } from "../src/translation.ts"
 import { ID_FIELDS, indexProgram, mentionedIds, programReadsLocalTime } from "../src/program.ts"
 import { buildSourceMap } from "../src/index.ts"
@@ -446,6 +447,55 @@ describe("translate() emits every declaration exactly once", () => {
     expect(files.length).toBeGreaterThan(10)
     expect(translation.oracle.length).toBeGreaterThan(100)
     expect([...emissionLog].sort()).toEqual(declarations)
+  })
+
+  /** What the index says of each declaration. */
+  const answers = (program: readonly TsirModule[]) => {
+    const index = indexProgram(program)
+    return {
+      declarations: program.flatMap((m) => [...m.functions, ...m.constants].map(({ id }) => ({
+        id, references: index.references(id), external: index.reachesExternal(id), clock: index.clockReaders.has(id), field: index.meetsFunctionField(id),
+      }))),
+      uses: program.map((m) => index.externalUses(m.path)),
+      localTime: programReadsLocalTime(program),
+    }
+  }
+  /** The same declarations as new objects, for which nothing is kept. The nodes in them are the same ones, so a comparison ends at them and writes out no type that is shared. */
+  const unkept = (program: readonly TsirModule[]): TsirModule[] => program.map((m) => ({ ...m, functions: m.functions.map((f) => ({ ...f })), constants: m.constants.map((c) => ({ ...c })) }))
+  const clock = e({ k: "libCall", model: "lib:es/Date#now", form: "Date.now", receiver: null, args: [] })
+  const local = e({ k: "libCall", model: "lib:es/Date#parse", form: "Date.parse", receiver: null, args: [variable("l:s", STR)] })
+
+  it("no pass of the translator changes a declaration whose lists the index keeps (T-P6-726)", async () => {
+    // Each program is recorded for the test of its own.
+    const { recorded } = reader("packages/translate/test/program.test.ts")
+    const programs: (readonly TsirModule[])[] = [apps]
+    for (const name of ["clock-reads", "external-result-type", "effect-gen-emission", "record-fn-field-error-type", "date-objects"]) {
+      programs.push((await recorded(`packages/translate/test/fixtures/${name}/tsconfig.json`, { walked: true })).program.modules)
+    }
+    const all = programs.map((program) => {
+      const before = answers(program)
+      const { oracle } = translate(program, { root: DEFAULT_LEAN_ROOT })
+      const kept = answers(program)
+      expect(kept).toEqual(answers(unkept(program)))
+      expect(kept).toEqual(before)
+      return { ...kept, oracle }
+    })
+    const count = (of: (one: (typeof all)[number]) => readonly unknown[]): number => all.flatMap(of).length
+    const met = {
+      references: count((one) => one.declarations.filter((d) => d.references.length > 0)), external: count((one) => one.uses.flat()), clock: count((one) => one.declarations.filter((d) => d.clock)),
+      field: count((one) => one.declarations.filter((d) => d.field)), localTime: count((one) => (one.localTime ? [1] : [])), oracle: count((one) => one.oracle),
+    }
+    expect(Object.entries(met).filter(([, of]) => of === 0), "what these programs do not hold any more").toEqual([])
+  })
+
+  it("a declaration that is changed in place after the first index is seen by that comparison (T-P6-726)", () => {
+    const f = fn("a.ts", "f", [ret(call("v:a.ts#g"))])
+    const program = [mod("a.ts", { functions: [f, fn("a.ts", "g", [ret(lit(1))])] })]
+    expect(answers(program)).toEqual(answers(unkept(program)))
+    for (const body of [[ret(variable("v:a.ts#g"))], [ret(ext("x:es/Math#f"))], [ret(clock)], [ret(local)]]) {
+      Object.assign(f, { body })
+      expect(answers(program)).not.toEqual(answers(unkept(program)))
+    }
   })
 
   it("one emission per declaration is also true of a program with refusals", () => {
