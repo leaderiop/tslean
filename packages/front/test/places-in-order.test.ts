@@ -19,30 +19,25 @@ describe("searches in the order of the source", () => {
     expect(begunBy([], (item: number) => item, 4)).toBe(0)
   })
 
-  it("holderIn finds the statement that a node is or stands in, and none for a node between two, over two, or of another file", () => {
+  it("holderIn answers the first node in the list that goes round another, in any order and over each other, and none in another file", () => {
     const next = numbers(7)
-    let found = 0
-    for (let round = 0; round < 200; round += 1) {
-      const statements: Placed[] = []
-      for (let pos = next(3); statements.length < next(12); pos += next(3)) statements.push(nodeAt(pos, (pos += 1 + next(6))))
-      const holding = holderIn(statements, (each) => each)
-      for (let i = 0; i < 40; i += 1) {
-        const pos = next(50)
-        const node = nodeAt(pos, pos + 1 + next(6))
-        const plain = statements.find((each) => node.pos >= each.pos && node.end <= each.end)
-        if (plain !== undefined) found += 1
-        expect(holding(node)).toBe(plain)
-        expect(holding(nodeAt(node.pos, node.end, { fileName: "b.ts" }))).toBeUndefined()
+    const answers = { found: 0, several: 0, none: 0 }
+    for (let round = 0; round < 300; round += 1) {
+      const node = (): Placed => {
+        const pos = next(40)
+        return nodeAt(pos, pos + 1 + next(12))
+      }
+      const nodes = Array.from({ length: next(12) }, node)
+      const holder = holderIn(nodes, (each) => each)
+      for (let i = 0; i < 30; i += 1) {
+        const asked = node()
+        const all = nodes.filter((each) => asked.pos >= each.pos && asked.end <= each.end)
+        expect(holder(asked)).toBe(all[0])
+        expect(holder(nodeAt(asked.pos, asked.end, { fileName: "b.ts" }))).toBeUndefined()
+        answers[all.length === 0 ? "none" : all.length === 1 ? "found" : "several"] += 1
       }
     }
-    expect(found).toBeGreaterThan(500)
-  })
-
-  it("holderIn refuses nodes that are not in the order of the source, or that go over each other", () => {
-    const holder = (...places: readonly (readonly [number, number])[]) => () => holderIn(places.map(([pos, end]) => nodeAt(pos, end)), (each) => each)
-    expect(holder([0, 3], [3, 5], [7, 9])).not.toThrow()
-    expect(holder([3, 5], [0, 3])).toThrow("not in the order of the source")
-    expect(holder([0, 4], [3, 5])).toThrow("not in the order of the source")
+    expect(Math.min(...Object.values(answers)), JSON.stringify(answers)).toBeGreaterThan(300)
   })
 
   it("hasOneIn and firstAround answer as a search through all places does, for places in each other and across each other", () => {

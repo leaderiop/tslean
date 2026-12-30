@@ -545,3 +545,28 @@ it("a function that is refused together with a namespace of its name, or with ot
   expect(refused).toEqual(expect.arrayContaining(["a.ts#g", "a.ts#a"]))
   expect(Object.keys(entries)).toEqual(["a.ts#b"])
 })
+
+/** In JavaScript the parser lists what it makes of a comment before the statement that the comment stands in, and that one goes round it (T-P6-686). */
+describe("a function of a JavaScript file with JSDoc", () => {
+  const DOCS = {
+    "@typedef": (i: number) => `/** @typedef {number} T${i} */\n`,
+    "@overload": () => "/**\n * @overload\n * @returns {number}\n */\n",
+    "@import": (i: number) => `/** @import { R as T${i} } from "./b.js" */\n`,
+  } as const
+  const rows = (["a.js", "a.cjs"] as const).flatMap((file) => (Object.keys(DOCS) as (keyof typeof DOCS)[]).flatMap((doc) => [2, 4, 7].map((count) => ({ file, doc, count }))))
+  it.each(rows)("$file, $doc before each of $count functions that call each other: all have an entry, and it names the call", async ({ file, doc, count }) => {
+    const e = file === "a.js" ? "export " : ""
+    const functions = Array.from({ length: count }, (_, i) => `${DOCS[doc](i)}/** @returns {number} */\n${e}function f${i}() { return ${i + 1 < count ? `f${i + 1}()` : "limit"} }\n`)
+    const text = `${functions.join("")}/** @param {() => number} g @returns {number} */\nfunction call(g) { return g() }\n${e}const early = call(f0)\n/** @typedef {number} Z */\n${e}const limit = Math.max(1, 2)\n${e === "" ? "module.exports = { f0, early }\n" : ""}`
+    const config = programConfig({ compilerOptions: { target: "es2024", lib: ["ES2024"], strict: true, types: [], allowJs: true, checkJs: true, noEmit: true, ...NODE }, include: ["*"] })
+    const dir = write({ [file]: text, "b.ts": "export interface R { readonly a: number }\n", "tsconfig.json": config }, NODE, KINDS.es[1])
+    const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const place = (part: string): string => {
+      const before = text.slice(0, text.indexOf(part)).split("\n")
+      return `${file}:${before.length}:${before.at(-1)!.length + 1}`
+    }
+    const entries = program.modules.flatMap(({ assumptions }) => assumptions).filter(({ id }) => id.startsWith("a:held-early."))
+    expect(entries.map(({ id }) => id)).toEqual(functions.map((_, i) => `a:held-early.f${i}.1`))
+    for (const { note } of entries) expect(note).toContain(`\`limit\` (${place("limit = ")}) has none until its line has run, and the code at ${place("call(f0)")} can run before that`)
+  })
+})

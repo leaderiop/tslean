@@ -1,10 +1,10 @@
-import { stronglyConnected, type Assumption, type TsirProgram } from "@ts-lean/tsir"
+import { stronglyConnected, type Assumption, type SourceSpan, type TsirProgram } from "@ts-lean/tsir"
 
 import { loadOrder, type LoadedProgram, type LoadedUnit, type LoadOrder } from "./lower/load-order.ts"
 import { isAmbientStatement, isInstantiatedNamespace } from "./lower/module-init.ts"
 import type { DeclarationOutcome } from "./lower/module.ts"
 import { projectCode } from "./lower/project-code.ts"
-import { begunBy, children, hasModifier, holderIn, isFunctionLike, same, spanWithin, textOf } from "./lower/syntax-shape.ts"
+import { children, firstAround, hasModifier, holderIn, isFunctionLike, same, spanWithin, textOf } from "./lower/syntax-shape.ts"
 import type { LoadedProject } from "./project.ts"
 import { spanOf } from "./span.ts"
 import { bindingKind, CheckerPanicError, certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type VariableStatement } from "./tsapi.ts"
@@ -209,6 +209,7 @@ interface FileSpan {
 
 /** Units that run or throw something, in the order of the files. */
 interface Codes {
+  /** Those of each file, by their places. */
   readonly byFile: ReadonlyMap<string, readonly Unit[]>
   /** Those that can run before the lines of another file. */
   readonly elsewhere: readonly Unit[]
@@ -223,6 +224,7 @@ class Holders {
   private readonly numbers = new Map<Unit, number>()
   private readonly spans = new Map<string, FileSpan>()
   private readonly unitWith: ReadonlyMap<string, (inner: Node) => Unit | undefined>
+  private readonly lineWith: ReadonlyMap<string, (place: Pick<SourceSpan, "start" | "end">) => { readonly unit: Unit } | undefined>
   /** The values that can be missing somewhere. */
   private readonly values: Units
   private readonly reached = new Map<Unit, Units>()
@@ -250,6 +252,7 @@ class Holders {
     this.accessors = accessorNames(files.values())
     for (const [path, file] of files) this.units.set(path, unitsOf(path, file, (member) => this.isField(member)))
     this.unitWith = new Map([...this.units].map(([path, units]) => [path, holderIn(units, ({ node }) => node)]))
+    this.lineWith = new Map([...this.units].map(([path, units]) => [path, firstAround(units.map((unit) => ({ start: unit.statement.pos, end: unit.statement.end, unit })))]))
     this.sorted = [...this.units.values()].flat().sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
     for (const [number, unit] of this.sorted.entries()) {
       this.numbers.set(unit, number)
@@ -282,10 +285,7 @@ class Holders {
 
   /** The first unit of the statement at `at`. */
   private lineAt(path: string, at: number): Unit | undefined {
-    const units = this.units.get(path) ?? []
-    const posOf = ({ statement }: Unit): number => statement.pos
-    const statement = units[begunBy(units, posOf, at) - 1]?.statement
-    return statement !== undefined && at < statement.end ? units[begunBy(units, posOf, statement.pos - 1)] : undefined
+    return this.lineWith.get(path)?.({ start: at, end: at + 1 })?.unit
   }
 
   /** Whether nobody can have a value of the file before its code has ended, but by the name: only an ES module is not handed out half loaded. */
@@ -497,10 +497,12 @@ class Holders {
       if (inFile === undefined) byFile.set(code.path, [code])
       else inFile.push(code)
     }
+    // What the parser makes of a comment stands in the list before the statement round it. It names no code, so the first by place is the first one.
+    for (const inFile of byFile.values()) inFile.sort((a, b) => this.numberOf(a) - this.numberOf(b))
     return { byFile, elsewhere: codes.filter((code) => this.order.cycleOf(code.path).size > 0 || (!this.order.areEs && this.order.lastImportAt(code.path) > code.node.pos)) }
   }
 
-  /** The first code of the file `path` that has a way to each unit but itself, by the number of the unit. */
+  /** The topmost code of the file `path` that has a way to each unit but itself, by the number of the unit. */
   private firstHolders(path: string, active: Codes): ReadonlyMap<number, Unit> {
     const known = this.holders.get(path)
     if (known !== undefined) return known
