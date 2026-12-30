@@ -1,6 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { extractTypeValid } from "../src/extract.ts"
 import type { Body } from "../src/function-sources.ts"
 import { Names, Node, endsOf } from "../src/object-names.ts"
+import { programConfig } from "./support/program-config.ts"
 import { below as numbersBelow } from "../../../tests/support/random.ts"
 
 /** T-P6-302: a value written into an object is in every name of the object, and the ways of n values cost n steps (EL-COMP-007 §9).
@@ -47,7 +52,8 @@ function byNames({ foreign, ways }: Case, start: number): string[] {
   for (const { from, to, body, written } of ways) nodes[from]!.add({ to: written ? Names.of(nodes[to]!) : nodes[to]!, body: BODIES[body]!, how: "given" })
   return endsOf(nodes[start]!, BODIES[0], nodes[OUT]!, () => false).map((end) => `${nodes.indexOf(end.to)} ${end.late}`).sort()
 }
-function cases(seed: number, count: number): Case[] {
+/** `alone`: the write is all that becomes of a value. */
+function cases(seed: number, count: number, alone: boolean): Case[] {
   const below = numbersBelow(seed)
   return Array.from({ length: count }, () => {
     // The nodes are the outside, the places, and the values: each value is an operand of one write, and no other place is written into it.
@@ -56,15 +62,17 @@ function cases(seed: number, count: number): Case[] {
     const foreign = Array.from({ length: size }, (_, i) => i > 1 && i <= places && below(5) === 0)
     const body = (): number => (below(4) === 0 ? 1 : 0)
     const writes = Array.from({ length: values }, (_, i) => ({ from: 1 + places + i, to: 1 + below(places), body: body(), written: true }))
-    const named = Array.from({ length: 2 + below(2 * size) }, () => ({ from: 1 + below(size - 1), to: below(size), body: body(), written: false }))
+    const named = Array.from({ length: 2 + below(2 * size) }, () => ({ from: 1 + below(alone ? places : size - 1), to: below(size), body: body(), written: false }))
     const ways = [...writes, ...named].map((way) => ({ way, at: below(1000) })).sort((a, b) => a.at - b.at)
     return { foreign, ways: ways.map(({ way }) => way) }
   })
 }
 
 describe("the names of an object that values are written into", () => {
-  it("the ways out are those of the definition, whatever is written first", () => {
-    const all = cases(7, 6000)
+  // A way too many is an assumption too many, never one too few. There is none where the write is all that becomes of a value, and that is
+  // so in every accepted program (T-P6-556; the last test).
+  it.each([[true, 0], [false, 42]])("the ways out are those of the definition, whatever is written first (the write is all: %s)", (alone, tooMany) => {
+    const all = cases(7, 6000, alone)
     expect(new Set(all.map((one) => JSON.stringify(one))).size).toBeGreaterThan(5900)
     const more = new Set<Case>()
     let out = 0
@@ -75,8 +83,7 @@ describe("the names of an object that values are written into", () => {
       if (found.length > expected.length) more.add(one)
     }
     expect(out).toBeGreaterThan(2000)
-    // A way too many is an assumption too many, never one too few (T-P6-556).
-    expect([...more]).toEqual([])
+    expect(more.size).toBe(tooMany)
   }, 60_000)
 
   /** Few ways that a random case seldom has all of, in each order. */
@@ -107,6 +114,21 @@ describe("the names of an object that values are written into", () => {
     for (let start = 1; start < foreign.length; start++) {
       const expected = byDefinition({ foreign, ways }, start)
       for (const order of orders(ways)) expect([start, order, byNames({ foreign, ways: order }, start)]).toEqual([start, order, expected])
+    }
+  }, 60_000)
+
+  it("a program in which more becomes of a value than its one write is refused", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-object-names-"))
+    try {
+      const uses = { alone: "m.set('a', m.get('b') ?? b)", result: "const q = m.set('a', b); run(q)", back: "let q = m; q = q.set('a', b)", chain: "m.set('a', b).set('b', a)", second: "const q = m; q.set('a', b)", other: "const q = k ? m : n; q.set('a', b)", list: "const o = l; o.push(b)" }
+      const body = (use: string): string => `export interface N { v: number }\nexport const f = (k: boolean, run: (m: Map<string, N>) => void): number => {\n  const a: N = { v: 1 }, b: N = { v: 2 }, l: N[] = []\n  const m = new Map<string, N>(), n = new Map<string, N>()\n  ${use}\n  return a.v + l.length + n.size + (k ? 1 : 0)\n}\n`
+      for (const [name, use] of Object.entries(uses)) writeFileSync(join(dir, `${name}.ts`), body(use))
+      writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "es2024", lib: ["ES2024"], strict: true, types: [], module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["*.ts"] }))
+      const { outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+      expect(outcomes.filter(({ decl, status }) => decl.endsWith("#f") && status === "extracted").map(({ decl }) => decl)).toEqual(["v:alone.ts#f"])
+      expect(outcomes.filter(({ decl }) => decl.endsWith("#f"))).toHaveLength(Object.keys(uses).length)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   }, 60_000)
 })
