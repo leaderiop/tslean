@@ -101,8 +101,9 @@ function kindsOf(file: string, written: ImportTarget["written"], toCommonJs: boo
 /** The attribute of an import that Node does not take (22.12 to 26): it knows `type: "json"` alone, and for a JSON file. An import of
  * another kind of file with an attribute that a bundler knows (`type: "css"`) is refused too. */
 function wrongAttribute({ attributes, text }: ImportTarget, found: () => NodeFile): { readonly attribute: string; readonly says: string } | undefined {
-  for (const { name, value } of attributes) {
+  for (const [index, { name, value }] of attributes.entries()) {
     const attribute = `${name}: ${value === undefined ? "…" : JSON.stringify(value)}`
+    if (attributes.findIndex((other) => other.name === name) < index) return { attribute, says: "JavaScript takes an attribute once" }
     if (name !== "type" || value !== "json") return { attribute, says: 'the one attribute that Node knows is type: "json"' }
     const file = found()
     const path = file.is === "file" ? file.path : text
@@ -120,6 +121,7 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
     return known
   }
   const inProgram = new Set(running.map(realPath))
+  const ownFiles = new Set(own.map(realPath))
 
   // A text in the program must not name a place of this machine: such a file is named within its package.
   const shown = (path: string): string => inRoot(path) ?? `${basename(packageOf(path))}${path.slice(packageOf(path).length)}`
@@ -204,6 +206,9 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
       const { target, text, unnamed } = at
       const wrongly = wrongAttribute(at, () => nodeFile(file, text, "import").answer)
       if (wrongly !== undefined) findings.push({ file, at, differs: true, ...wrongly })
+      const json = at.written === "static" && at.attributes.length === 0 && kindsOf(file, at.written, toCommonJs, typeOf).includes("import") ? nodeFile(file, text, "import").answer : undefined
+      // A JSON file of the program is refused itself, so this is one of a package. A bundler takes it.
+      if (json?.is === "file" && json.path.endsWith(".json") && !ownFiles.has(json.path)) findings.push({ file, at, differs: false, says: `Node does not load ${shown(json.path)} without the attribute type: "json"` })
       if (unnamed !== undefined) {
         const wrong = judgeUnnamed(file, text, unnamed.declared, nodeFile(file, text, "require").answer)
         if (wrong !== undefined) findings.push({ file, at, ...wrong })

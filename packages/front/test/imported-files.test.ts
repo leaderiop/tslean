@@ -378,4 +378,36 @@ describe("an import attribute that Node does not take", () => {
     expect(program.diagnostics.map(({ code, span }) => [code, span.file])).toEqual([["TSL-E242", "d.json"]])
     expect(compiled(text)).toBe("ERR_IMPORT_ATTRIBUTE_MISSING")
   })
+
+  it.each<[string, string]>([
+    ["of a JSON file", '"./d.json" with { type: "json", type: "json" }'],
+    ["in quotes", '"./d.json" with { type: "json", "type": "json" }'],
+  ])("the same attribute twice, which is no JavaScript: %s", (_, target) => {
+    const text = `import ${target}\nexport const f = (): number => 1\n`
+    expect(errorsOf(project(text))).toEqual(['TSL-E014 a.ts:1 "./d.json" with type: "json". Node loads nothing of this file: JavaScript takes an attribute once.'])
+    expect(compiled(text)).toBe("SyntaxError")
+  })
+
+  describe("the JSON file of a package", () => {
+    const DEP = { "node_modules/dep/package.json": '{"name":"dep","version":"1.0.0","exports":"./x.json"}', "node_modules/dep/x.json": '{ "n": 7 }\n' }
+    const using = (attributes: string): string => `import d from "dep"${attributes}\nexport const f = (): number => 1\n`
+    const says = ['"dep" is node_modules/dep/x.json: Node does not load node_modules/dep/x.json without the attribute type: "json"']
+    it.each<[string, string, object, ReadonlyArray<string>, string]>([
+      ["without the attribute", "", BUNDLER, says, "ERR_IMPORT_ATTRIBUTE_MISSING"],
+      ["with none between the braces", " with {}", BUNDLER, says, "ERR_IMPORT_ATTRIBUTE_MISSING"],
+      ["with the attribute", ' with { type: "json" }', BUNDLER, [], "1"],
+      ["with the attribute, by Node's own rules", ' with { type: "json" }', {}, [], "1"],
+    ])("%s", async (_, attributes, options, entry, node) => {
+      const root = projectOf({ files: { ...DEP, "a.ts": using(attributes) }, options: { resolveJsonModule: true, esModuleInterop: true, ...options } })
+      expect(errorsOf(root)).toEqual([])
+      expect(await entryOf(root)).toEqual(entry)
+      const result = inNode(root)
+      expect(/ERR_IMPORT_ATTRIBUTE_MISSING/.exec(result)?.[0] ?? result).toBe(node)
+    })
+    it("not for a require, which takes it", async () => {
+      const root = projectOf({ files: { ...DEP, "a.ts": 'import { f as g } from "./c.cts"\nexport const f = (): number => g()\n', "c.cts": 'import d = require("dep")\nexport const f = (): number => 1\n' }, options: { resolveJsonModule: true } })
+      expect(errorsOf(root)).toEqual([])
+      expect(await entryOf(root)).toEqual([])
+    })
+  })
 })
