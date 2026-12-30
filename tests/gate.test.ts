@@ -9,7 +9,7 @@ import { DONE, git, started, until, world } from "./support/gate-world.ts"
 /** The runner of the gate before a merge, on fake checks in repositories of their own (T-P6-385). Not this repository: so these files have a record (T-P6-493). */
 
 describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
-  it("runs the quick checks, then the build of Lean, then the others side by side, and keeps what it judged", () => {
+  it("runs the quick checks and the build of Lean, then the others side by side, and keeps what it judged", () => {
     const { dir, gate, ran, after } = world({ "a/x": "1", "b/x": "1" })
     writeFileSync(path.join(dir, "slow"), "")
     after("a", "start b", "child of a")
@@ -22,7 +22,6 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(lines).toContain("child of a")
     expect(started(lines).slice(0, 3).sort()).toEqual(["lean-build", "plan", "slow-quick"])
     const at = (line: string): number => lines.indexOf(line)
-    expect(at("start lean-build")).toBeGreaterThan(Math.max(at("end plan"), at("end slow-quick")))
     expect(Math.min(at("start a"), at("start b"))).toBeGreaterThan(at("end lean-build"))
     expect(Math.max(at("start a"), at("start b"))).toBeLessThan(Math.min(at("end a"), at("end b")))
     expect(gate().status).toBe(0)
@@ -193,16 +192,17 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(lines.indexOf("start queued-2")).toBeGreaterThan(firstEnd)
   })
 
-  it("a red quick check stops the gate, with its output; the next call runs it again and the rest", () => {
-    const { dir, gate, ran } = world()
+  it("a red quick check is a red gate, with its output; the next call runs it again, and nothing that was green by then", () => {
+    const { dir, gate, ran, after } = world()
+    after("plan", "end a", "end slow-quick")
     writeFileSync(path.join(dir, "red-plan"), "")
     const { status, out } = gate()
     expect(status).toBe(1)
     expect(out).toContain("output of plan")
-    expect(started(ran()).sort()).toEqual(["plan", "slow-quick"])
-    rmSync(path.join(dir, "red-plan"))
+    expect(started(ran()).sort()).toEqual(["a", "lean-build", "plan", "slow-quick"])
+    for (const file of ["red-plan", "after-plan"]) rmSync(path.join(dir, file))
     expect(gate().status).toBe(0)
-    expect(started(ran())).toEqual(["plan", "lean-build", "a"])
+    expect(started(ran())).toEqual(["plan"])
   })
 
   it("`--only` says what it did, and nothing that ran is no green (T-P6-558)", () => {
