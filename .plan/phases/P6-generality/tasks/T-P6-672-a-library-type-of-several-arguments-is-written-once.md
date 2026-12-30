@@ -3,7 +3,7 @@ id: T-P6-672
 title: "A library type with several arguments is written once and walked once, as a tuple is"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-30T01:27Z
 size: M
@@ -67,3 +67,24 @@ No wrong result, and no real program is known to show it.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-30T14:13Z · obj-O7 · claimed → review
+- **Did:** branch `tsl/O7-port-371` on d10f77443 (`tsl/R3-291`, place 2: T-P6-684, 693, 699, 681, 458, 688, 291 and 698 on place 1's a18138b78), behind T-P6-371 and T-P6-663: c6a85a5dd, bdccf54b0, 58f307871, 651778f60, c1c1c6d57.
+  - A `lib` type with two arguments or more is written once, as a tuple and a `fn` type are: `Library-<h>` in the TSIR, `Library_<n>_<h>` in `Shapes.lean` where its Lean type is made of its arguments (the Effect models).
+  - `canDouble` (`packages/tsir/src/shared-types.ts`) is the one place that says which types can double. The walks in `map-type.ts`, `held-types.ts` and `type-relations.ts` named "tuple or fn" themselves and use it now.
+  - `suppliedLater` (`packages/cli/src/caller-inputs.ts`), found by the real `verify` run: it walked each path of a type, and reads each type once now.
+  - `verify` says for each declaration without Lean why the translator refused it, and the line of the verdict says how many were refused.
+  - `scripts/record-tsir.mjs` takes 8 threads by default, and 3 where it runs at a low `CPUWeight`.
+- **By hand, because T-P6-458 changed the same code** (c6a85a5dd):
+  - `packages/translate/src/convert.ts`: the edit of this task fell away with the code it was in.
+  - `packages/translate/src/shapes.ts`: `keptOf` is joined, and `Skeletons.#measure`, which is new there, asks `isWrittenWithParts` in place of "tuple or fn", so that a library type is compared by its parts too.
+  - A row in `packages/translate/test/shared-types.test.ts` for that: 74,880 reads of the arguments at 12 levels with the old condition (red), 1,710 now. The rows that were there stayed green with it.
+- **Two rows the reviewer asked for** (c1c1c6d57), each seen red with his mutant: `args.length > 0` in `isShareable`; `canDouble` alone in `isWrittenWithParts`.
+- **Format:** no new TSIR version. `alias` was in the format already, as for T-P6-382 (CCR-EL-438). CCR-EL-672, spec 005 §3.
+- **Numbers (measured on the older base):** `Effect` and `Result` chains of 2 to 30 levels: front 1.0 to 1.5 s at every level, 5.1 s and 3.3 s at 15 levels before. The TSIR at 30 levels has 37,755 and 42,127 characters.
+- **`verify`, whole command:** 12 levels: verdict pass, 5 of 5 declarations extracted, translated and built, 42 s under load. 30 levels: 26.5 s (13.8 s of processor time); 2 min 32 s before the change in `caller-inputs.ts`, of which about 90 s were in that walk.
+- **A limit that stays:** at 30 levels the translator refuses the three functions over these types with TSL-E500, by the guard of T-P6-448 (8,388,606 parts); `Point` and the function on a number are built. The verdict is still pass, and its line and the entries say what was refused.
+- **Rows:** `Library` rows in both `shared-types.test.ts` (Lean accepts the program, and two `rfl` theorems over the named types), 7, 14 and 30 levels in `deep-types-cost.test.ts`, the count of reads in `proven-limits.test.ts`. The clash row of T-P6-665 now differs in the last argument alone, behind character 512 of the key, as its reviewer proposed.
+- **Programs:** on the older base, 6ae366bdf to f65671fcb: 0 of 758 changed, 1 new (a fixture of this task). On the port: see the handoff of T-P6-371 of the same time.
+- **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's).
+- **Next:** review. Lands with T-P6-371 and T-P6-663.
