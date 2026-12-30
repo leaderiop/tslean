@@ -8,7 +8,7 @@ owner: obj-O7-rev-421
 claimed_at: 2026-12-29T00:15Z
 size: M
 priority: critical-path
-depends_on: [T-P6-479, T-P6-583]
+depends_on: [T-P6-479, T-P6-583, T-P6-703]
 human_gate: null
 touches:
   - "docs/cli.md"
@@ -22,8 +22,8 @@ touches:
   - "tests/test-reuse.test.ts"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/file-memory.mjs"
-  - "tests/vitest-projects.test.ts"
-  - "vitest.config.ts"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/gate-table.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -91,3 +91,11 @@ Computed from the times and peaks in the logs of real gates, the longest file fi
 - The two times are no clean comparison: the load differed, and the run with 4 reused 7 files. Processor time was about equal (4797 s and 4826 s).
 - With 3 workers the memory is that of the processes (anon 11.0 of 12.3 GiB at the highest of 664 samples, shmem about zero). The peak is short: median 2.2 GiB, 90 % of the samples at 6.0 or less, fewer than 1 in 200 over 10. So a fixed number of 3 gives away room nearly all the time, and the rule by known peaks has something to win.
 - The largest files alone: lean-wall 4829 MiB (new, T-P6-472), library-takes-no-part 4614, verdict 4562, axiom-audit 4308. Three add up to at most 13.7 GiB, all four to 17.9, over the limit of 16. With a sum of 12 GiB two of them run together, and never three.
+
+## Note 2026-12-30 (obj-O7-rev-421): taken over, and what is different now
+
+On the coordinator's order. The code of obj-O2 is ported onto T-P6-703 (`tsl/T-P6-587-on-703`).
+- **`cli` has 8 files at a time in a landing** with this task. Without the rule its largest files would reach 26.9 GiB of 16, computed from the peaks in the records; with it 12.
+- **`vitest.config.ts` does not change.** Its least number of files stays 4, and the rule for a vitest that nobody can steer goes down to 4 and not to 3. A change there ends every kept test result. In a gate nearly no file goes that way.
+- **No measurement on a quiet machine any more.** The recorded memory of each file is what the rule uses. The first landing with it is read for the memory and the time of the suite of `cli`.
+- **The text about a crash of TypeScript** (instruction 7) is the topmost commit. It changes files of `packages/front` and `packages/cli`, so it best lands with a round that changes them anyway.
