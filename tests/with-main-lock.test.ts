@@ -3,6 +3,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { groupOfCommand } from "../scripts/lib/main-lock.mjs"
 import { outputOf, runCommand } from "./support/run-command.mjs"
 
 /**
@@ -105,6 +106,37 @@ const killed = async () => {
   return { end: () => endGroup(orphans.pop()!) }
 }
 
+/** Nothing real is signalled here: `kill` only notes. */
+describe("groupOfCommand: whose group a signal goes to (T-P6-714)", () => {
+  const started = (now: string | null, alive = true) => {
+    const sent: [number, unknown][] = []
+    const group = groupOfCommand(7, "noon", {
+      startOf: () => now,
+      kill: (to: number, signal: unknown) => {
+        if (!alive) throw Object.assign(new Error("none"), { code: "ESRCH" })
+        sent.push([to, signal])
+        return true
+      },
+    })
+    return { group, sent }
+  }
+  it.each<[string, string | null, boolean]>([
+    ["its first process still runs", "noon", true],
+    ["its first process has ended, and others of it run", null, true],
+    ["the number belongs to another program by now", "one", false],
+  ])("%s", (_, now, goes) => {
+    const { group, sent } = started(now)
+    expect(group.send("SIGKILL")).toBe(goes)
+    expect(sent).toEqual(goes ? [[-7, "SIGKILL"]] : [])
+  })
+  it("nothing is sent after the end of the command, and nothing is left when the group has ended", () => {
+    const { group, sent } = started("noon")
+    group.close()
+    expect([group.send("SIGKILL"), group.send(0), sent]).toEqual([false, false, []])
+    expect(started("noon", false).group.send("SIGTERM")).toBe(false)
+  })
+})
+
 describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
   it("runs the command in the primary checkout from a worktree, under a lock that names the holder, and releases it", () => {
     const { status, stdout } = run(words("me", "--", "sh", "-c", "pwd; git branch --show-current; cat .git/tsl-main.lock/owner"))
@@ -190,6 +222,30 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     const { stderr } = after(RED)
     expect(stderr).toContain("main has moved since the command ended")
     expect(git(primary, "log", "-1", "--format=%s")).toBe("of another")
+  })
+
+  it("a commit that somebody makes without the lock right before the way back is named, and kept (T-P6-714)", () => {
+    const bin = path.join(dir, "bin")
+    mkdirSync(bin)
+    const real = outputOf("sh", ["-c", "command -v git"], { cwd: dir }).trim()
+    // It plays the other one between the last look at main and the reset.
+    writeFileSync(path.join(bin, "git"), `#!/bin/sh\ncase "$*" in "reset -q --keep "*) "${real}" commit -q --allow-empty -m "of another";; esac\nexec "${real}" "$@"\n`, { mode: 0o755 })
+    const before = mainNow()
+    const { code, stderr } = runCommand("node", words("me", "--", "sh", "-c", RED), { cwd: work, env: { ...env, PATH: `${bin}:${process.env.PATH}` } })
+    expect(code, stderr).toBe(1)
+    expect(mainNow()).toBe(before)
+    const [, hash, name] = /WITHOUT THE LOCK WENT BACK WITH THE OTHERS: ([0-9a-f]{40})\. It is kept as (\S+)$/m.exec(stderr)!
+    expect(git(primary, "log", "-1", "--format=%s", hash!)).toBe("of another")
+    expect(git(primary, "rev-parse", name!)).toBe(hash)
+  })
+
+  it("a signal that comes after the end of the command changes nothing: its own exit code, and no SIGKILL later (T-P6-714)", async () => {
+    // What the command leaves in its group signals the script, which waits for it.
+    const left = `P=$PPID; (trap "" TERM; sleep 1; kill -TERM $P; sleep 0.5) & exit 0`
+    const { code, said } = await start(words("me", "--", "sh", "-c", left)).ended
+    expect(code, said).toBe(0)
+    expect(said).toContain("SIGTERM came after the command had ended")
+    expect(existsSync(lock)).toBe(false)
   })
 
   it("takes its script from the standard input, as PROTOCOL §5 shows it, and stops at the first red line", () => {

@@ -23,7 +23,7 @@ import os from "node:os"
 import path from "node:path"
 import { setTimeout as pause } from "node:timers/promises"
 import { parseArgs } from "node:util"
-import { HELD, LockRefused, primaryCheckout, WAIT_MS, withMainLock } from "./lib/main-lock.mjs"
+import { groupOfCommand, HELD, LockRefused, primaryCheckout, WAIT_MS, withMainLock } from "./lib/main-lock.mjs"
 
 const say = (line) => console.error(`with-main-lock: ${line}`)
 /** How long a command may take to end after a signal. */
@@ -48,34 +48,34 @@ function options() {
 /** The command in a process group of its own, so that a signal reaches all it started. Resolves to the exit code. */
 function run([program, ...args], { cwd, lock, follow }) {
   return new Promise((resolve, reject) => {
-    const send = (signal) => {
-      try {
-        return process.kill(-child.pid, signal)
-      } catch {
-        return false // It has ended.
-      }
-    }
+    let group = null
+    let over = false
     let ended = null
     let timer
     // First: a signal that came between the start and this would end this process alone, and the command would go on without the lock (T-P6-507).
     for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
       process.on(signal, () => {
-        if (child.pid === undefined) return
+        if (group === null) return
+        // What it left in its group is being ended already, and a timer from here would fire when the group is long gone (T-P6-714).
+        if (over) return say(`${signal} came after the command had ended: this ends by itself, after a look at the plan`)
         ended ??= signal
-        send(signal)
-        timer ??= setTimeout(() => send("SIGKILL"), END_MS)
+        group.send(signal)
+        timer ??= setTimeout(() => group.send("SIGKILL"), END_MS)
       })
     }
     const child = spawn(program, args, { cwd, stdio: "inherit", detached: true, env: { ...process.env, PWD: cwd, [HELD]: lock } })
     child.on("error", (error) => reject(new LockRefused(`${program} did not start: ${error.message}`)))
     child.on("exit", async (code, signal) => {
+      over = true
       clearTimeout(timer)
       // What the command left running in its group would go on without the lock: end it, and wait until it has ended.
       const since = performance.now()
-      for (let next = "SIGTERM"; send(next) && performance.now() - since < 2 * END_MS; await pause(20)) next = performance.now() - since < END_MS ? 0 : "SIGKILL"
+      for (let next = "SIGTERM"; group.send(next) && performance.now() - since < 2 * END_MS; await pause(20)) next = performance.now() - since < END_MS ? 0 : "SIGKILL"
+      group.close()
       resolve(ended !== null || code === null ? 128 + os.constants.signals[ended ?? signal] : code)
     })
-    if (child.pid !== undefined) follow(child.pid)
+    if (child.pid === undefined) return
+    group = groupOfCommand(child.pid, follow(child.pid))
   })
 }
 
@@ -126,7 +126,14 @@ function takeBack(cwd, lock, before, after) {
   if (!holds(lock)) return "the lock is not held any more"
   if (mainOf(cwd) !== after) return "main has moved since the command ended"
   const { status, stderr } = git(cwd, "reset", "-q", "--keep", before)
-  return status === 0 ? null : stderr.trim()
+  if (status !== 0) return stderr.trim()
+  // Git notes the tip that it left. Somebody who does not ask for the lock can have made a commit in the last moment, and it went back too.
+  const left = git(cwd, "rev-parse", "ORIG_HEAD").stdout.trim()
+  if (left !== after) {
+    git(cwd, "update-ref", `refs/tsl/taken-back/${left.slice(0, 12)}`, left)
+    say(`A COMMIT MADE WITHOUT THE LOCK WENT BACK WITH THE OTHERS: ${left}. It is kept as refs/tsl/taken-back/${left.slice(0, 12)}`)
+  }
+  return null
 }
 
 /** Runs the command, and then, when it moved `main`, asks whether the plan on it is right. */

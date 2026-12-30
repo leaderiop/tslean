@@ -28,6 +28,34 @@ const SAY_MS = 30_000
 
 export class LockRefused extends Error {}
 
+/**
+ * The process group of a command that was started detached, `pid`, at the time `start`, as `follow` gives it. `send` gives false when
+ * nothing of it is left, and after `close`. The number of a group that has ended can become that of another program, so no signal goes
+ * to one whose first process has another start time (T-P6-714). A first process that is gone says nothing against the group: while one
+ * of its processes runs, nobody else gets the number.
+ */
+export function groupOfCommand(pid, start, { startOf = processStart, kill = (group, signal) => process.kill(group, signal) } = {}) {
+  let open = true
+  const ours = () => {
+    const now = startOf(pid)
+    return now === null || now === start
+  }
+  return {
+    /** @param {NodeJS.Signals | 0} signal */
+    send: (signal) => {
+      if (!open || (signal !== 0 && !ours())) return false
+      try {
+        return kill(-pid, signal)
+      } catch {
+        return false // It has ended.
+      }
+    },
+    close: () => {
+      open = false
+    },
+  }
+}
+
 const git = (cwd, ...args) => {
   const { status, stdout, stderr } = spawnSync("git", args, { cwd, encoding: "utf8" })
   if (status !== 0) throw new LockRefused(`git ${args.join(" ")} failed in ${cwd}: ${stderr.trim()}`)
@@ -120,7 +148,9 @@ export async function withMainLock({ primary, who, what, waitMs = WAIT_MS, say }
     }
     const follow = (group) => {
       rewrite({ ...own, group }) // at once: the command runs already, and to ask for its start time takes a process
-      rewrite({ ...own, group, groupStart: processStart(group) })
+      const groupStart = processStart(group)
+      rewrite({ ...own, group, groupStart })
+      return groupStart
     }
     return await work({ lock, follow })
   } finally {
