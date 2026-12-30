@@ -122,3 +122,11 @@ In the night of 2026-12-29 to 30 the gate of place 2 was red after 18 minutes: `
 - Limits: the gate now runs `qadi-e2e` for each change of the pipeline (about 190 s of the table, in its own lane). Nobody asks whether a moved file was old on main already. The limit of the row of instruction 2 stands as written above.
 - Open: T-P6-689 (`tests/test-reuse-commands.test.ts` cannot say what it reads).
 - Next: rebase behind T-P6-671, which changes `tsl-census-generality.mjs` and `worker-result.test.ts` too.
+
+### 2026-12-30T11:08Z · obj-O7-rev-421 · review → review, rebased on tsl/O3-l2 (0a223769b), code 291ba93f1
+- Did: the rebase only. `git range-diff bd0a9ffaa..2af13553a 0a223769b..1317aced4` shows the code commits as equal; in this file the list `touches` is that of main. T-P6-671 is below it.
+- Before the rebase, on 2af13553a: after the run of `--long` and one more commit that changes only this file, `run-check --step --kept` said REUSED for 71-census-freshness, 88-census-generality-fresh and 81-lean-scenarios. All six gate parts named below were green there.
+- Acceptance on 1317aced4: the nine touched test files and five of their guards, 498 of 498. `check-test-types` ok. Gate parts `static-steps`, `guards`, `source-rows`, `documents` green.
+- `source-readers` and `test-lists` are red there, and not from this task: `spread-calls.test.ts`, `vitest-projects.test.ts` and `recorded-tsir-shares.test.ts` are red on 0a223769b without it too (calls of T-P6-521 in `packages/front/src/lower/`, a recording last changed by T-P6-554).
+- Not run: the whole suites, `pnpm check`; `--long` on the new base.
+- Next: the landing behind the O3 stack; `git rebase --onto` the final form of that stack.
