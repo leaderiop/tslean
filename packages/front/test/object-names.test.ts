@@ -69,7 +69,8 @@ function cases(seed: number, count: number, beside: Beside): Case[] {
       const result = 1 + below(places)
       return result === to || below(3) === 0 ? [] : [from, to].map((one) => ({ from: one, to: result, body, written: false }))
     })
-    // An object just made has no name before its write: nothing leads into it.
+    // This series leaves out that something else leads into the object. An accepted program can have it: `b` does in `new Map([["a", b]]).set("b", c)`,
+    // and so does the first object of a chain of `set`. With it, 2 of the 6,000 cases have a way too many.
     const made = new Set(results.filter((_, i) => i % 2 === 1).map(({ from }) => from))
     const ways = [...writes, ...results, ...named].filter(({ to, written }) => written || !made.has(to)).map((way) => ({ way, at: below(1000) })).sort((a, b) => a.at - b.at)
     return { foreign, ways: ways.map(({ way }) => way) }
@@ -77,7 +78,8 @@ function cases(seed: number, count: number, beside: Beside): Case[] {
 }
 
 describe("the names of an object that values are written into", () => {
-  // A way too many is an assumption too many, never one too few. An accepted program has the first two forms alone (T-P6-556; the last test).
+  // A way too many is an assumption too many, never one too few. The accepted programs of the
+  // last test have the first two forms (T-P6-556).
   it.each<[Beside, number]>([["nothing", 0], ["the result", 0], ["anything", 42]])("the ways out are those of the definition, whatever is written first (a value has %s beside its write)", (beside, tooMany) => {
     const all = cases(7, 6000, beside)
     expect(new Set(all.map((one) => JSON.stringify(one))).size).toBeGreaterThan(5900)
