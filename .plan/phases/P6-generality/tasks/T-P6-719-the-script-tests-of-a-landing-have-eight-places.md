@@ -13,11 +13,9 @@ human_gate: null
 touches:
   - "scripts/run-check.mjs"
   - "scripts/lib/check-slots.mjs"
-  - "scripts/lib/gate-rules.mjs"
   - "scripts/check-steps/README.md"
-  - "tests/heavy-guards.test.ts"
-  - "tests/gate-table.test.ts"
-  - "tests/gate.test.ts"
+  - "tests/heavy-queue.test.ts"
+  - "tests/test-reuse-commands.test.ts"
 kpis: []
 adrs: []
 evidence: []
