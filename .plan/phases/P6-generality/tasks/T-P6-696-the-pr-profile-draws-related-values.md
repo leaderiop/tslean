@@ -12,6 +12,7 @@ depends_on: [T-P6-458]
 human_gate: null
 ccr: CCR-EL-694
 touches:
+  - "vitest.config.ts"
   - "packages/drt/src/arbitrary.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/test/**"

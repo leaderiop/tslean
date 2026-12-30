@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-315]
 human_gate: null
 touches:
+  - ".reports/tsl/verify/report.json"
   - "lean/TsLean/Result.lean"
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/funs.test.ts"
