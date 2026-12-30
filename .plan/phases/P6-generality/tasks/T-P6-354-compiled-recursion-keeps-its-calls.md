@@ -3,7 +3,7 @@ id: T-P6-354
 title: "A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T15:38Z
 size: M
@@ -107,3 +107,16 @@ The same inside `Array.mapM`, a `for`, a `try` and a loop body. A recursion that
 - **Deviations:** touches were widened on main as files came in. The runs were made one at a time in the low slice.
 - **Open:** check 86 (`86-drt-mutation-fresh`) is red: 259 of 717 verdicts are out of date. By the coordinator's decision it stays open until the joined head of round 3, where the reviewer makes one mutation run for several tasks. `pnpm check` is left to the sentinel (§9.2).
 - **Next:** T-P6-722.
+
+### 2026-12-30T19:59Z · obj-O1-rev-262 · review → done
+- **Did:** read the whole change (source, tests, spec, proofs), approved.
+- **What I asked, and the answer:** are recursive functions with Effects covered? Yes, by the rows of 1f92a79d3: a recursion run while an Effect is built or inside a generator gives no answer in compiled code; a function that calls itself inside the Effect it gives is refused (TSL-E500), and its caller too (TSL-E507).
+- **With and without the line `TsLean.mayNotEnd` in `funs.ts`, on 1f92a79d3:** `compiled-fixpoint.test.ts` 60 of 60 with it, 13 of 60 red without it (nine plain forms, `builtDirect`, `builtMapped`, `plainInGen`, the DRT row "Node ends where the model does not"). `directInGen` and `mappedInGen` are green both ways: they hold the behaviour and do not show that the line is needed.
+- **My own forms, on 5a3589912:** 23 recursions that never end, 3 of them refused by the front end. Of the other 20 none answers with the line, 12 answer without it. 14 recursions that end run 1,000,000 calls deep with it and without it.
+- **Run by me on 1f92a79d3:** `backward-mode`, `funs`, `mutation-emit-translation` and drt `run`: 118 of 118. `guards`, `source-readers`, `source-rows` 0. `static-steps`: 17 of 18 steps ok.
+- **Open: check 86** (the DRT mutation report is older than its inputs). It is red here, and stays open until the full run of all 717 mutants on the joined head of round 3 (T-P6-610).
+- **The handoff's surviving mutant** (`mayNotEnd := pure ()` without `unknownToCompiler`): accepted. It survived the 51 rows that were there when it was run; the nine rows added later were not run against it. The stronger form is the one kept.
+- **Correction to the handoff, on its author's word:** his own run of `compiled-fixpoint.test.ts` on 1f92a79d3 ended without a red but printed no count. The 60 of 60 is the count of my run.
+- **Taken from the author, not repeated:** the counts of affected functions, the run times, the nightly profile, the check steps 74, 75, 76, 80 and 82, the other translator tests and the 36 files of cli, drt and `tests/`.
+- **Whole suites:** in the gate, and `record-tsir --check` over all recordings too, whose result was not there yet.
+- **Valid for** f1644267a (code of 1f92a79d3), and a move of it whose range-diff shows only "=". On a joined head the generated files of the corpus are made again.
