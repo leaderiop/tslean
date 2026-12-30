@@ -24,9 +24,9 @@ export interface Results {
 }
 
 /** A map is its entries in their order. The library has this equality only where the one of the values is decidable. The bounds are Lean's for one
- * instance: a wide tuple passes them (T-P6-382). */
+ * instance: a wide tuple passes them, and one of eleven levels that each hold the next twice (T-P6-382). */
 const PRELUDE = `instance (priority := low) {α : Type} [BEq α] : BEq (TsLean.JsMap α) := ⟨fun a b => a.entries == b.entries⟩
-set_option synthInstance.maxSize 10000
+set_option synthInstance.maxSize 100000
 set_option synthInstance.maxHeartbeats 2000000`
 
 export function resultsOf(modules: readonly TsirModule[]): Results {
