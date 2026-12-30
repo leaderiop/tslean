@@ -762,13 +762,22 @@ describe("a run outside the queue has a limit on its memory", () => {
     }
   })
 
-  /** Scripts that load a package and need no limit of their own. Every `check-*` is run as a step of run-check.mjs, which has one. */
+  /**
+   * Scripts that load a package and take no limit themselves. Every `check-*` is run as a step of run-check.mjs, which has one. The inputs of a step are declared, and
+   * with the import the step would run again after each change of memory-scope.mjs.
+   */
+  const STEP = "is run as a step of run-check.mjs, or through the queue"
   const WITHOUT = new Map([
     ["dpg1-pack.mjs", "packs files of a phase that has ended"],
     ["gen-judge.mjs", "writes one small file"],
     ["gen-lean-tokens.mjs", "writes one small file"],
+    ["lean-scenarios.mjs", STEP],
     ["run-check.mjs", "has a limit of its own"],
-    ["test262-subset.mjs", "is run as a step of run-check.mjs"],
+    ["test262-subset.mjs", STEP],
+    ["tsl-census-against-node.mjs", "is started by tsl-census-generality.mjs"],
+    ["tsl-census-e2e.mjs", STEP],
+    ["tsl-census-generality.mjs", STEP],
+    ["tsl-census.mjs", STEP],
   ])
   it("every script that loads a package takes a limit before it does, or says here why not", () => {
     const loads = readdirSync("scripts").filter((name) => name.endsWith(".mjs") && !name.startsWith("check-")).flatMap((name) => {

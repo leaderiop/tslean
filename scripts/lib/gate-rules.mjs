@@ -191,6 +191,7 @@ export const SOURCE_ROWS = new Map([
   ["tests/generality-proofs-step.test.ts", ["no profile of the check skips the step"]],
   ["tests/import-reader.test.ts", ["every source of this repository"]],
   ["tests/long-run-options.test.ts", ["names every step of the full check, and runs none"]],
+  ["tests/memory-scope.test.ts", ["every script that loads a package takes a limit"]],
   ["tests/mutation-ledger.test.ts", ["reads a NON_INPUT_PATHS entry"]],
   ["tests/random-numbers.test.ts", ["each draws from", "makes no case, and each file that may write it does"]],
   ["tests/step-lanes.test.ts", ["those that build with Lake have no lane"]],

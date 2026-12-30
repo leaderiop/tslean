@@ -40,7 +40,6 @@
  * was ended or a signal, the memory or the time limit ended it, stops the
  * census with exit 1, and no file is written (T-P6-625).
  */
-import "./lib/memory-limit.mjs"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
