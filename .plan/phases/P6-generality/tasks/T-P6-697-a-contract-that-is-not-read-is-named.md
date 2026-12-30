@@ -109,3 +109,17 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 ### 2026-12-30T15:09Z · obj-O6 · the move onto a6bbd3f18
 - The three code commits stand on a6bbd3f18 (`tsl/RC-703`), which has T-P6-681 and the later T-P6-521. No text of a source file changed in the move; one deleted recording was no longer there. Tree of the code: e0db41792559f68f307f7018f2b1d824872e3ca3.
 - The 12 rows that were red on the early T-P6-521 are green there: 10 of `reliance-id-collision`, `spread-calls` and `vitest-projects`. With the seven files of this task and `mutation-scope`: 10 files, 112 passed.
+
+### 2026-12-30T15:46Z · obj-O6 · after the review of a868d9042a7000864: the rule is turned round
+- Did: a contract word anywhere in a comment that belongs to a function counts as unread (over empty lines, and in the `//` lines that follow): it is named (`TSL-E264`), and a `requires` holds back the counterexamples of that function. What is free is a list of things known to ask nothing that is unread, each with a row, and none when the text speaks of a parameter: the same condition in a `//@` line that was read, compared token by token but for a point or semicolon at its end; prose, when a `//@` line with that tag was read; the name of a module, a path, `node:x`, `@scope/name` or a name the file imports; the text of a version in a comment about the whole file. The table is in spec 008.
+- The findings of the review: the 4 false REFUTED and the 3 needless losses have rows, and his 75 forms of a comment give the intended answers. The time is in proportion to the text, with a row.
+- Held back in the 764 programs and the corpus, before and after: no counterexample. No program of them has a contract word in a comment but this task's own fixture (`said.ts`), so the numbers say that nothing is lost there, and nothing about how the rule does on real contracts.
+- Acceptance: 17 test files of the subject → exit 0, 378 passed. `static-steps`, `source-readers`, `guards`, `source-rows` → 0. `record-tsir --check` → 520 recordings are what the front end gives. `compare-outputs` a6bbd3f18 → 64ddd5466, front: 1 of 764 programs changed, the fixture; the two commits after it add rows and read the name of an import without a comparison of texts.
+- Tree: 0fc049d2d8e8c447f714bdeea635668fb3622b5a (code head before this entry).
+- Baseline-only: none; the red rows of the first entry are green on a6bbd3f18.
+- Probes: 21 mutants by hand, all killed, three of them after new rows (where a tag begins, a text below, the end of it).
+- Regenerated artifacts: one recording.
+- Flakes: none seen.
+- Deviations: none.
+- Open: other words of a contract (`@pre`, `@invariant`) are not looked for, as spec 008 says. A `/** @requires */` behind a `=` still counts for each function that the statement makes.
+- Next: review.
