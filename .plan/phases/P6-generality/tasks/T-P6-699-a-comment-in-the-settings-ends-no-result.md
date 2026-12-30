@@ -14,6 +14,9 @@ touches:
   - "scripts/lib/test-record.mjs"
   - "tests/test-record.test.ts"
   - "tests/test-reuse.test.ts"
+  - "tests/test-reuse-commands.test.ts"
+  - "tests/test-reuse-during.test.ts"
+  - "tests/test-reuse-modules.test.ts"
   - "tests/support/settings-left-out.ts"
 kpis: []
 adrs: []
