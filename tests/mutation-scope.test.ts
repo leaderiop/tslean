@@ -58,6 +58,7 @@ const FRONT_CORE = front([
   "lower/call-flows.ts",
   "lower/changed-built-in.ts",
   "lower/claimed-results.ts",
+  "lower/closure.ts",
   "lower/exports-object.ts",
   "lower/expr/own-parameters.ts",
   "lower/file-kind.ts",

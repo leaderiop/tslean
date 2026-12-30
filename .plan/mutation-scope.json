@@ -26,6 +26,7 @@
     "packages/front/src/lower/call-flows.ts",
     "packages/front/src/lower/changed-built-in.ts",
     "packages/front/src/lower/claimed-results.ts",
+    "packages/front/src/lower/closure.ts",
     "packages/front/src/lower/exports-object.ts",
     "packages/front/src/lower/expr/own-parameters.ts",
     "packages/front/src/lower/file-kind.ts",

@@ -7,6 +7,7 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { numberTerm as num } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -16,7 +17,7 @@ const DIR = "packages/translate/test/fixtures/generator-capture"
 const REL = `${DIR}/input.ts`
 
 const guard = (name: string, v: number, result: number): string =>
-  `#guard (match (${name} (ε := Empty) (TsLean.JsNum.int ${v})).run with | some (.ok e) => (match (e ()).run with | some (.ok r) => decide (r = TsLean.JsNum.int ${result}) | _ => false) | _ => false)`
+  `#guard (match (${name} (ε := Empty) ${num(v)}).run with | some (.ok e) => (match (e ()).run with | some (.ok r) => decide (r = ${num(result)}) | _ => false) | _ => false)`
 
 describe("a generator that reads a local around it (T-P6-742)", () => {
   it("gives what Node gives, in the real Lean compiler", { timeout: 600000 }, async () => {
