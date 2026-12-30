@@ -3,7 +3,7 @@ id: T-P6-354
 title: "A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T15:38Z
 size: M
@@ -77,10 +77,10 @@ The same inside `Array.mapM`, a `for`, a `try` and a loop body. A recursion that
 4. Remove the blind spot from `packages/drt/src/run.ts` and rewrite EL-COMP-009 §7.2 only when no form is left.
 
 ## Acceptance criteria
-- [ ] every row of `packages/cli/test/compiled-fixpoint.test.ts` that answers today gives no answer, red before the change
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and check-steps 75, 76, 80-lake-oracle → exit 0; `corpus.report.digest.json` regenerated (check-step of `packages/cli/test/verify.test.ts`) with each change of the claims part explained
+- [x] every row of `packages/cli/test/compiled-fixpoint.test.ts` that answers today gives no answer, red before the change
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and check-steps 75, 76, 80-lake-oracle → exit 0; `corpus.report.digest.json` regenerated (check-step of `packages/cli/test/verify.test.ts`) with each change of the claims part explained
 - [ ] `node scripts/drt-mutation.mjs --check-fresh` → exit 0 after one complete run (D-22)
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -89,3 +89,21 @@ The same inside `Array.mapM`, a `for`, a `try` and a loop body. A recursion that
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T19:59Z · obj-O6 · claimed → review
+- **Did:** each translated recursive function begins with `TsLean.mayNotEnd`. Lean's compiler cannot tell the outcome of that statement, so it cannot infer that the recursion always ends, and it keeps the calls (Lean issue 16887). In the model the statement is `pure ()` (`mayNotEnd_eq`, by `rfl`). The blind spot of the DRT and its text in EL-COMP-009 §7.2 are gone (CCR-EL-692).
+- **1. Functions affected.** In the 764 recorded programs, the corpus among them, 53 have a recursion, with 315 recursive functions together. Compiled with the text before and after this task: **no function had a dropped call before, and none has one now.** The count sees the fault: in a control program it names the eight functions known to have it (`ends`, `inLoop`, `iterated`, `mapped`, `mutual`, `statement`, `tried`, `unusedConst`). So the change repairs what our programs could meet, not an answer that a report rested on. Left out: `ownLater`, `builtInLoopAfter` and `viaEitherMaker`, which Lean refuses with or without this change; none is recursive (T-P6-722).
+- **2. Run time.** The 15 recursive functions of the corpus: the requests of the DRT were recorded once and given to the oracle of the base and to this one, 48,000 to 384,000 a function, three pairs each. The answers are the same, and no function differs in processor time by more than the runs differ among themselves (`evaluateMExpr` 9.06, 8.45, 8.68 s before and 8.88, 8.59, 8.95 s after; `evalNode` 4.67, 4.82, 4.74 and 4.75, 4.75, 4.72). In a loop of 200 million calls the statement costs about 1.2 ns a call.
+- **3. Why the compiler does not see through it.** `ElimDeadBranches.lean` of Lean 4.34.0 gives each function the join of the values that it returns. `unknownToCompiler` returns its parameter, of which the pass knows nothing, and it is not inlined. So its outcome is unknown, therefore that of `mayNotEnd`, and that of each recursion that branches on it. **If a later Lean does see through it**, the rows of `compiled-fixpoint.test.ts` turn red: each form there gives no answer today. If Lean repairs the issue, `by_native` there turns red, and the statement can go.
+- **Functions with an Effect** (instruction 3), rows in the same file:
+  - A function that calls itself inside the Effect it gives, in an `Effect.gen` block or in a callback of `flatMap`, is refused with `TSL-E500` ("is recursive and is used as a value"), and its callers with `TSL-E507`.
+  - One that calls itself while it makes the Effect is emitted (`direct`, `mapped`), with the statement. Before, the compiled code answered for `builtDirect`, `builtMapped` and `plainInGen`, where the model has no value; now none answers. `directInGen` and `mappedInGen` gave no answer before either: those two rows guard the behaviour, and do not show that the statement is needed.
+- **Mutual recursion and the backward mode:** rows for two and for three functions; in the backward mode the statement stands before the copies of the parameters.
+- **Acceptance:** the rows give no answer and were red before (see Probes). `gen-corpus-lean --check` and check steps 74, 75, 76, 80-lake-oracle, 80-drt-pr and 82 exit 0. **`drt-mutation --check-fresh` is not met**: see Open.
+- **Regenerated artifacts:** corpus Lean and source maps (one line more in each recursive function); `pr.json` (only the blind spot is gone); the verify report and, in the digest, only the hash of that report: no claim changed. `nightly.json` belongs to its own job and is not touched.
+- **Probes:** hand mutants of `funs.ts`: statement never, always, after the copies, last: 4 of 4 killed. **One mutant of the library survives:** `mayNotEnd := pure ()` without `unknownToCompiler`. The pass of this Lean version also reads the branches that a known value excludes, so a constant that is not inlined is enough today. I keep `unknownToCompiler`, because the argument of point 3 then does not rest on that imprecision. No row can show the difference on this version. With only the line in `funs.ts` taken out, 13 of the 60 rows of `compiled-fixpoint.test.ts` are red (run by the reviewer). He also tried 20 more forms of a recursion that never ends: none answers, and 12 do without that line.
+- **Evidence:** on 1f92a79d3 unless another commit is named. `compiled-fixpoint.test.ts` 60 of 60 (reviewer; mine were 60 of 60 while the recording was made). The other 343 test files of `translate`: 3,816 tests green. The 84 about recursion (06482d49c with the reports): 1,846 green and 2 red rows with old line numbers, in `mutation-emit-translation.test.ts`, repaired in 5a3589912, that file 20 of 20. 36 files of `cli`, `drt` and `tests/` that name recursion, blind spots or Lean lines: 1,364 green. Gate groups on 5a3589912: `source-readers`, `guards`, `source-rows` 0, `static-steps` red for check 86 alone; `static-steps` and `source-readers` again on 1f92a79d3, with the same result. `check-gate-readers --any --since 0`: 0. Check steps 74, 75, 76, 80 (both) and 82 on 5a3589912: 0; only a test and its recordings changed after it. DRT nightly profile: 1,000,117 cases, 229 of 229 functions, no divergence. `record-tsir --check` over all recordings still ran at this handoff; its result follows. Not run: the whole suites of `cli`, `drt`, `front` and `tests/`, which the gate runs.
+- **Flakes:** none.
+- **Deviations:** touches were widened on main as files came in. The runs were made one at a time in the low slice.
+- **Open:** check 86 (`86-drt-mutation-fresh`) is red: 259 of 717 verdicts are out of date. By the coordinator's decision it stays open until the joined head of round 3, where the reviewer makes one mutation run for several tasks. `pnpm check` is left to the sentinel (§9.2).
+- **Next:** T-P6-722.
