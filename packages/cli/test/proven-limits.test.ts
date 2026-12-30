@@ -519,6 +519,19 @@ describe("what whoever has a value supplies later (T-P6-469)", () => {
     expect(of([], ["v:a.ts#g", "v:a.ts#top-level@3"])).toEqual(can ? { constants, through: [...own, "v:a.ts#g"] } : { constants: [], through: [] })
   })
 
+  it("a type that mentions the next level twice is read once at each level, and not along each path (T-P6-672)", () => {
+    let asked = 0
+    const leaf = { get k() { asked += 1; return "num" } } as unknown as TsirType
+    const nested = (of: (type: TsirType) => TsirType): TsirType => Array.from({ length: 24 }).reduce<TsirType>((type) => of(type), leaf)
+    for (const of of [(t: TsirType) => effect(never, { k: "tuple", elems: [t, t], readonly: true }), (t: TsirType) => ({ k: "lib", model: "pkg:effect/Result#Result", args: [t, t] }) as TsirType]) {
+      asked = 0
+      expect(takes(nested(of))).toEqual([])
+      expect(asked).toBeLessThan(100)
+    }
+    // What is behind them is found.
+    expect(takes({ k: "tuple", elems: [nested((t) => ({ k: "tuple", elems: [t, t], readonly: true })), fn(num)], readonly: true })).toEqual([LATER])
+  })
+
   it("a change can come through a function that takes a number and gives back a function (T-P6-560)", () => {
     const program = (result: TsirType) => ({ path: "a.ts", types, functions: [{ id: "v:a.ts#f", name: "f", params: [{ name: "x", type: num }], result }], constants: [{ id: "v:a.ts#K", type: ref("Loop") }], externals: [], assumptions: [] }) as unknown as TsirModule
     const through = (result: TsirType) => callerInputs([program(result)], new Set(), () => [], []).state.through

@@ -10,7 +10,7 @@
  * callers of every declaration through which a wrong value comes into the program (T-P6-560). */
 
 import { servicesOf } from "@ts-lean/translate"
-import { isUnknownType, type TsirFunction, type TsirModule, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { isUnknownType, type TsirFunction, type TsirModule, type TsirType, type TsirTypeDecl, metAgain } from "@ts-lean/tsir"
 
 export const CALLERS_ID = "c:callers"
 export const CALLERS_KIND = "caller-input" as const
@@ -69,7 +69,9 @@ const GIVEN_LATER = "the arguments of the functions it gives back"
 function suppliedLater(type: TsirType, types: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
   const found = new Set<string>()
   const seen = new Set<string>()
+  const met = new Set<object>()
   const walk = (t: TsirType): void => {
+    if (metAgain(t, met)) return
     switch (t.k) {
       case "fn":
         if (t.params.some((p) => !isUnknownType(p))) found.add(GIVEN_LATER)
