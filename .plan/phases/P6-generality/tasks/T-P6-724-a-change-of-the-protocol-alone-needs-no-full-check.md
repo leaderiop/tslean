@@ -3,7 +3,7 @@ id: T-P6-724
 title: "A change of PROTOCOL.md alone runs the checks of the plan, not the full check"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-30T19:36Z
 size: S
@@ -47,9 +47,19 @@ On 2026-12-30 all 1,220 test files have a record. Four of them read `PROTOCOL.md
 The line of the sentinel is the coordinator's: it follows when this is on main.
 
 ## Acceptance criteria
-- [ ] A row: a push of `PROTOCOL.md`, alone and beside a task, is `plan`; one of `.plan/mutation-scope.json` or of code beside it is `whole`.
-- [ ] A row: a reader of `PROTOCOL.md` outside `PLAN_READERS` is named.
-- [ ] `plan-checks.mjs` is red for a `PROTOCOL.md` that is broken (by hand, in the handoff).
-- [ ] A new file of `packages/front/src` starts `tests/import-layers.test.ts` in a first check, and a row names a test like it that is in none.
+- [x] A row: a push of `PROTOCOL.md`, alone and beside a task, is `plan`; one of `.plan/mutation-scope.json` or of code beside it is `whole`.
+- [x] A row: a reader of `PROTOCOL.md` outside `PLAN_READERS` is named.
+- [x] `plan-checks.mjs` is red for a `PROTOCOL.md` that is broken (by hand, in the handoff).
+- [x] A new file of `packages/front/src` starts `tests/import-layers.test.ts` in a first check, and a row names a test like it that is in none.
 
 ## Log
+
+### 2026-12-30T20:01Z · obj-O7 · claimed → review
+- `PROTOCOL.md` is on `PLAN_PATHS`, the one list that `ci-scope.mjs`, the gate, `plan-checks.mjs` and `check-gate-readers.mjs` ask. `isTaskFile` is called `isPlanDocument` now. All four readers of the protocol were in `PLAN_READERS` already.
+- By hand, `plan-checks.mjs` on this branch: green for the protocol as it is; red (exit 1) when a snippet of it is changed, when section 8 is taken out and when it is empty. The file is back.
+- `tests/import-layers.test.ts` and `tests/import-layers-translate.test.ts` run in the check `source-readers`, which §7 asks before a handoff and every gate asks first. The second one stood in `guards`, by a pattern with a hyphen that missed the first. Of the 1,220 test files, by their records, it was the only short one that lists the source folder of a package and was in no first check. `construct-coverage`, `lower-panic-fixtures` and `stryker-lean-skip` do that too and start extractions or run for minutes: they stand in `LISTS_SOURCES_LATER` with the reason.
+- `check-gate-readers.mjs` is red for the next one, by its record, so also when a helper does the reading, which `tests/source-rows-guard.test.ts` does not see. Mistake made on purpose: with the old pattern in `guards` it names `tests/import-layers.test.ts` on the real records and ends with 1; with the new one it is green.
+- Mistake made on purpose: a file `packages/front/src/planted-file.ts` without a layer turns the tests of `source-readers` red; it is gone again.
+- Run, all green: static-steps and source-readers of the gate, check-gate-readers over the records (1,217 of 1,220 files), types of the tests, and all affected tests with affected-tests.mjs --run (exception (a), 234 s; the four files of the gate among them).
+- Not run: the full check. Texts that still say "task files alone": `.github/workflows/check.yml` line 11 and `.harness/03-spec-validation/README.md`; both are comments and in no touches of mine.
+- After the merge: the coordinator adds the path to the line of the sentinel.
