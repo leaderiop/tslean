@@ -107,6 +107,7 @@ describe("the table (T-P6-385)", () => {
     ["c66ee8e08", "T-P6-293", ["packages/front/test/a.test.ts"], "source-readers", "tests/gates-on-the-repository.test.ts"],
     ["49fc35ff4", "T-P6-361", ["packages/front/src/lower/expr/call.ts"], "source-readers", "packages/tsir/test/spread-calls.test.ts"],
     ["in script-tests", "T-P6-429", ["packages/translate/src/operations.ts"], "guards", "tests/import-layers-translate.test.ts"],
+    ["red in a gate after 19 minutes", "T-P6-697", ["packages/front/src/documented-contracts.ts"], "guards", "tests/import-layers.test.ts"],
     ["red in a gate after 69 minutes", "T-P6-605", ["packages/front/test/a-node-without-an-answer.test.ts"], "source-rows", "packages/front/test/program-config.test.ts"],
     ["planted by a reviewer", "T-P6-453", ["packages/front/src/extract.ts"], "source-readers", "packages/front/test/src-memo-order.test.ts"],
     ["planted by a reviewer", "T-P6-453", ["packages/translate/src/operations.ts"], "source-readers", "packages/translate/test/module-load-order.test.ts"],

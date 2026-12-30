@@ -110,6 +110,25 @@ export function listers(files, records, { choose = pickFirst, ignore = LISTS_ELS
   })
 }
 
+/** These list the source folder of a package, and are too long for the first checks: each with the reason. */
+export const LISTS_SOURCES_LATER = new Map([
+  ...[...SOURCE_ROWS.keys()].map((test) => [test, "`source-rows` has its rows that read sources"]),
+  ["packages/front/test/construct-coverage.test.ts", "it extracts a program for each code that the sources name"],
+  ["packages/front/test/lower-panic-fixtures.test.ts", "it extracts the fixtures once for each place of the sources, for minutes"],
+  ["tests/stryker-lean-skip.test.ts", "it works out the keys of the mutation runs; `test-lists` has its row on this repository"],
+])
+
+/**
+ * The tests that listed the source folder of a package, by whatever helper, and that no first check starts when a file is added there: `[{ test, folders }]` (T-P6-724). tests/import-layers.test.ts
+ * was one: a new file without a layer was red after 19 minutes of a gate. tests/source-rows-guard.test.ts finds such a test by its text, and does not see a read in a helper.
+ */
+export function sourceListers(records, { choose = pickFirst, ignore = LISTS_SOURCES_LATER } = {}) {
+  return [...records].filter(([test]) => !ignore.has(test)).flatMap(([test, { lists = [] }]) => {
+    const folders = lists.filter((folder) => /^packages\/[^/]+\/src$/.test(folder) && !chosenFor(`${folder}/a-new-file.ts`, choose)(test))
+    return folders.length === 0 ? [] : [{ test, folders }]
+  })
+}
+
 /**
  * Of the changed test files: `missing`, those that could have a record of this tree and have none, and `excused`, `[test, reason]`, those whose reads nobody
  * can list: no run measures it, or it is green only without the tracer, and its record names nothing but the test itself, or the log of its run broke off.
@@ -263,11 +282,12 @@ async function main(root, directory, args) {
   for (const { file, tests } of leftOut(git(root, ["ls-files", "-z"]).split("\0").filter(Boolean), records)) for (const test of tests) byTest.set(test, [...(byTest.get(test) ?? []), file])
   const readers = [...byTest].filter(([test, read]) => isRed(test, `reads ${read.slice(0, 3).join(", ")}${read.length > 3 ? ` and ${read.length - 3} more` : ""}, and the gate does not run it when they change. Name it in ${[...new Set(read.map(rowFor))].join(" and in ")}`))
   const lists = listers(files, records).filter(({ test, folders }) => isRed(test, `lists the test files of ${folders.join(", ")}, and no first check of the gate runs it when one of them changes. Name its rows that judge them in SOURCE_ROWS`))
+  const sources = sourceListers(records).filter(({ test, folders }) => isRed(test, `lists the sources of ${folders.join(", ")}, and no first check of the gate runs it when a file is added there. Name it in the check \`source-readers\`, or its rows in SOURCE_ROWS`))
   const plan = planLeftOut(records).filter(({ test, file }) => isRed(test, `reads the task file ${file}, and scripts/plan-checks.mjs does not run it. Name it in PLAN_READERS`))
   const compared = `${records.size} of ${files.length} test files have a record that counts`
-  const red = readers.length + lists.length + plan.length
+  const red = readers.length + lists.length + sources.length + plan.length
   if (red > 0) {
-    console.error(`check-gate-readers: ${red} test files. The tables are in scripts/lib/gate-rules.mjs. Files without a rule there ask for every check; a test that something else stands for goes into NAMES_ONLY or LISTS_ELSEWHERE of this script, with the reason (${compared}).`)
+    console.error(`check-gate-readers: ${red} test files. The tables are in scripts/lib/gate-rules.mjs. Files without a rule there ask for every check; a test that something else stands for goes into NAMES_ONLY, LISTS_ELSEWHERE or LISTS_SOURCES_LATER of this script, with the reason (${compared}).`)
     process.exitCode = 1
   }
   if (owed.length > 0 || process.exitCode === undefined) console.log(lastLine(owed, compared))

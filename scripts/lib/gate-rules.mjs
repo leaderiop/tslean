@@ -345,8 +345,8 @@ export const CHECKS = [
   },
   {
     name: "guards", first: true, seconds: 45, when: ALWAYS, reads: CODE,
-    run: () => [vitest(...globSync(["tests/*guard*.test.ts", "tests/import-layers-*.test.ts", "packages/*/test/*guard*.test.ts"]).sort())],
-    why: "They read the source of every package (red 62bd1a1b7: tests/declaration-lens-guard), or of one by a rule for each new file (red in the gate of T-P6-429: tests/import-layers-translate).",
+    run: () => [vitest(...globSync(["tests/*guard*.test.ts", "tests/import-layers*.test.ts", "packages/*/test/*guard*.test.ts"]).sort())],
+    why: "They read the source of every package (red 62bd1a1b7: tests/declaration-lens-guard), or of one by a rule for each new file (red in gates of T-P6-429 and T-P6-697: tests/import-layers-translate and tests/import-layers).",
   },
   {
     name: "source-readers", first: true, seconds: 15, when: ALWAYS, reads: CODE,

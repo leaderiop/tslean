@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import { checkProfile, excludedTests } from "../scripts/lib/check-profile.mjs"
 import { timeOfFiles } from "../scripts/lib/file-time.mjs"
 import { readLog, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
-import { chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, NAMES_ONLY, recordFor, recordsHere, rowFor, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
+import { chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, LISTS_SOURCES_LATER, NAMES_ONLY, recordFor, recordsHere, rowFor, sourceListers, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { BROKEN_LOG } from "../scripts/tests-of-packages.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
 import { planLeftOut } from "../scripts/check-gate-readers.mjs"
@@ -236,6 +236,20 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(listers(files, read({ "tests/run-check.test.ts": tests }), { choose: (paths: readonly string[]) => pick(paths, without) })).toEqual([{ test: "tests/run-check.test.ts", folders: ["tests"] }])
     for (const [file, why] of LISTS_ELSEWHERE) {
       expect(left(files, file), file).toEqual([])
+      expect([existsSync(path.join(ROOT, file)), why.length > 10], file).toEqual([true, true])
+    }
+  })
+
+  it("names a test that lists the sources of a package and is in no first check (T-P6-724)", () => {
+    const listed = (test: string, ...lists: string[]) => new Map([[test, { looks: [], lists }]])
+    const front = ["packages/front/src", "packages/front/src/lower"]
+    expect(sourceListers(listed("tests/a.test.ts", ...front))).toEqual([{ test: "tests/a.test.ts", folders: ["packages/front/src"] }])
+    expect(sourceListers(listed("tests/a.test.ts", "packages/front/src/registry", "scripts")), "what a program lists when it runs").toEqual([])
+    expect(sourceListers(listed("tests/import-layers.test.ts", ...front)), "`guards` has it").toEqual([])
+    const without = CHECKS.filter(({ name }) => name !== "guards")
+    expect(sourceListers(listed("tests/import-layers.test.ts", ...front), { choose: (paths: readonly string[]) => pick(paths, without) })).toHaveLength(1)
+    for (const [file, why] of LISTS_SOURCES_LATER) {
+      expect(sourceListers(listed(file, ...front)), file).toEqual([])
       expect([existsSync(path.join(ROOT, file)), why.length > 10], file).toEqual([true, true])
     }
   })
