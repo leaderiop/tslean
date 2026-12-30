@@ -3,215 +3,215 @@
   "modules": [
     {
       "path": "apps/authorization-service.ts",
-      "tsirHash": "c638dbbe6c637018f0967b36133ea7022afba4c882c71f565ed5e28d23c481ee"
+      "tsirHash": "2084bf5707654bafbf291ab177f01311516035a7b6386c4955d204fabb9d832e"
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "02fb404145077933e66fa77ce36a5bc5c1c581b5be4783724de3692c5bcefd10"
+      "tsirHash": "b9603494f41d99453be37f98494622563db559a16c8947d773f09f2747ca5f54"
     },
     {
       "path": "apps/combining-algorithms.ts",
-      "tsirHash": "516982fb5d0687b4f711ad70d213835f3be64da3cf8ff56ce56dd985acbb93f9"
+      "tsirHash": "1e4f5e45051264bd724ba034719678b2d9c0aff9ef23cea6d1d4cb4314ddb932"
     },
     {
       "path": "apps/cross-module-tagged-error.ts",
-      "tsirHash": "1e1edf3a30ecec9a438511c0066b27afa884ef0cbb84a3e9c59ab98bff9835c9"
+      "tsirHash": "9a1d8dfea0794bd2c6ad6a8ad9f039311185a4691dc0fa9d404ad59121fafdc1"
     },
     {
       "path": "apps/decision-fold.ts",
-      "tsirHash": "b9e2f6dad54a5a068dd4d569c17448410aa1620550e9e89aca7ada0962011d12"
+      "tsirHash": "7513898a998f318959d8ddb64bc2b3812365d4d4aef370c93ec895d9f6e27e53"
     },
     {
       "path": "apps/decisions-fail-closed.ts",
-      "tsirHash": "e60086c4a2817d28715e411c97f574a0bd355e6f3fc692c3fcad1849b174183d"
+      "tsirHash": "5a7ed5b40c2197c9459ebaccfe45d307374eeb1066b4e16776b4cba2fa218a82"
     },
     {
       "path": "apps/evaluator-kernels.ts",
-      "tsirHash": "90c2f14d41bcc7900ff4701731f4b4b5d18115b0a42ff5cb7fec796848de8b2f"
+      "tsirHash": "d617e50e437a5b7c9f7ceeaecfbe3d53b68b99ceef0d5d12f7c6485f3791e950"
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "ec10606d6b56c710afae1b3d451a6be61fb99586e81df097ca3ea896fe6e4025"
+      "tsirHash": "d53f6d602d20a3e5a37890b221eb2f45268d47e6d0f945f88a182cdc404c2d55"
     },
     {
       "path": "apps/field-path-shape.ts",
-      "tsirHash": "ce9ebc05842df398707824822bfd2a237510b845a1ed33746a5aba7da9caa978"
+      "tsirHash": "dda8ee83ae36966fac305df6b2dc571bff39f6aae860d1ab779f24f17c00a7ce"
     },
     {
       "path": "apps/group-by-head.ts",
-      "tsirHash": "ddb8bc45f25f59c0b1baaaf4a61822f571c4d05b2929ad04a9b9668eb73d4a34"
+      "tsirHash": "31d80bf1d8928e591de47d2cb650780c2d55e56dc66c1f4f3cb49e0004547b80"
     },
     {
       "path": "apps/identity-schema.ts",
-      "tsirHash": "36000a5ff728bb483ac44e5aea96ddc5b914879a411c9c8c31775b7dc4d232e0"
+      "tsirHash": "a434f73ebf5f065d3e1a5b9ade1e2b959c26b9175057ab252b03d6d1d0fd9ebc"
     },
     {
       "path": "apps/inline-object-param.ts",
-      "tsirHash": "720b0e9750632b00e94069e46254bdf5fb61fbfef2ac8c97eb5813aeb78ef2ad"
+      "tsirHash": "0fa9cf59040aa09bc7162c2f8f0367dbbf7f90ed790e891a186b8837606efa7f"
     },
     {
       "path": "apps/iterative-json-depth-guard.ts",
-      "tsirHash": "af709c22ebf1f82accefc29d1e896af3f23969a8dc6e0bf03ed5e5693dd2e436"
+      "tsirHash": "bcfa921c11a3ce7039025d6c80feefcbc5c9d4bc1456dc7d2ad2cb8794b659d2"
     },
     {
       "path": "apps/iterative-role-names.ts",
-      "tsirHash": "6abbe1a8123b5852674639de105b1f435c345afc13b452a40a465ad84ff2c0f6"
+      "tsirHash": "8d2c4518f4b420af0b3be605019cbb2b2e79fd0afcdf01997b7787ff96996b81"
     },
     {
       "path": "apps/json-depth-guard.ts",
-      "tsirHash": "0c3c707b9d362787f64a6fa0585b8a50a4d2d70f3328cfe7939d9bf9c8f217fb"
+      "tsirHash": "2cf8ff3f54c97ba5f94f29547e6fd25cb25a25156a66731f893e63efe61347e5"
     },
     {
       "path": "apps/json-get-by-path.ts",
-      "tsirHash": "b6c266cee28fda3e6d7de13bf28c47c6c755bf9bd637e24f56c58f0cabf1220f"
+      "tsirHash": "a40a59b77cabf69ff2bf5d3152cbb9a3ee76ef5a0ab8e3cd6001af160fa3f36a"
     },
     {
       "path": "apps/json-keys.ts",
-      "tsirHash": "c83bb7a8e0e8c5ab6fa0488dd0bd64b9b486c05a6d6b94f39173e0c110a59a15"
+      "tsirHash": "2047141ec4e4378da01932b7f117a6508fa5974ed16e0950cbb758d381357871"
     },
     {
       "path": "apps/json-parse.ts",
-      "tsirHash": "6810d2c2e7513072c5c13322998ad82fd6df3937eaf78870d2a5322192db5388"
+      "tsirHash": "e7573976680c03b43d0016a0236b7dff96df40a9ccadd6ee4246af1392f1a20d"
     },
     {
       "path": "apps/json-predicates.ts",
-      "tsirHash": "09b21ff2251236ee2575ec506345ed5a48f814835cc68e50b9eb36210c353732"
+      "tsirHash": "cc2027eba85ec473b1193dcfa14af7314c3b052c7a49eb83faee7d2cf5221412"
     },
     {
       "path": "apps/label-lattice.ts",
-      "tsirHash": "f57d739b32de66ffa7dd4933e88332c83f7c5350795a0fdef0b3e015705dcde9"
+      "tsirHash": "5402b515fe89f3640d39ee83ca606a6339b5861766083875d4e6a619ec335300"
     },
     {
       "path": "apps/ledger-service.ts",
-      "tsirHash": "3b512aa214af75c320455366c8c0beb3915163e4b5b7ad36c03b5d4b4d5b7ff3"
+      "tsirHash": "487988b892fa9ca7db4e3affc64b0f7bf0c30cb00d1a4614be1b97edae604e8a"
     },
     {
       "path": "apps/matcher-eval.ts",
-      "tsirHash": "6167b30e0fbcecd39025696c9f4edb4a767c75fd3c2987c4da5b644e0651327d"
+      "tsirHash": "b34eee51063b29e74dbbe3a24cfd5830d1a8cc5b2758e6a1890bdeb7fed20f8b"
     },
     {
       "path": "apps/matcher-refs.ts",
-      "tsirHash": "c086126fa49b9304835967d58f4100fad5735028c3b8e2560b3c6e4527424500"
+      "tsirHash": "6360ae8b0de9fdf9f5207d70f52b32aca4cf428d49983b8b45c13505a8e3bc73"
     },
     {
       "path": "apps/matcher-union.ts",
-      "tsirHash": "1adc9894b0b101a850bdf397b56270e968499f5b3cb1b6da9f0d770274c06990"
+      "tsirHash": "01783877198421ab63acff2e7f09e9a5426dde44590842b8508713aded3747c4"
     },
     {
       "path": "apps/number-guard-erasure.ts",
-      "tsirHash": "90d890d281b758eaf506b4c7d72977d53e2758b70e53c4c260fd569205c06a24"
+      "tsirHash": "18b4adabf1dfd2d874e1b8db304ed8ed668336ffe750e447f1154eaf8ee38227"
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "ba1e188bdafcd494ef9da3669819f5e2b1f2406c4a3c95cdeb1389a0ba338efe"
+      "tsirHash": "8dba64e8f4a8288cea8783ab59f74bfa93195eeaa2dcf3e10631582883a6040a"
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "ecdf9d471718abeedc3c36f29acf8ee624711f3d20fff19d25faf71eda583d72"
+      "tsirHash": "ecf988eeac064d05a4ab0462f8bc80d343667bc28bee0033141dd9f623f4ca0e"
     },
     {
       "path": "apps/permission-key.ts",
-      "tsirHash": "5e40e39c0e8b2152506130570d7869af50a6dfcd0de3bf5337dc25f96bd36d68"
+      "tsirHash": "03f3b4b23802dc4fad8f695e2dfe4d492c97084c82cd685be1386f1e01742570"
     },
     {
       "path": "apps/permission-provenance.ts",
-      "tsirHash": "7d1ce24eccccae20f48d684c6b8d7cd5c84362cb3fbf3ba39a296a313f0d559f"
+      "tsirHash": "8a103fe0e6f34334317614a68371523e4896ef41ddb8aeae1ba6db0c70461071"
     },
     {
       "path": "apps/permission-support.ts",
-      "tsirHash": "5318b346143d27dd0a68ac0abdfa10425381218299ef9840ad358c655101be50"
+      "tsirHash": "1a402a2b6316196aa4033fafabdbf36c27c8d7e81d204dce63bd118ffb0c9d14"
     },
     {
       "path": "apps/policy-field-options.ts",
-      "tsirHash": "8ca1970c1a6cdbb95515bd27155661fd62b549b698fdf7385c3f676cd303e6d2"
+      "tsirHash": "321a22154618098af46d1f5a86d444d783d990b92e0ae5ac37c0b443523f4047"
     },
     {
       "path": "apps/policy-history-options.ts",
-      "tsirHash": "ae1152f6a9eefef86211e0807dd0cbc8ab70c57169be6a0e4497797417e1c492"
+      "tsirHash": "3011483521ba98d7fa3f5ad5b087e415a3c51fa92654b8e8a288196984ccd22c"
     },
     {
       "path": "apps/policy-relationship-signature.ts",
-      "tsirHash": "58c73778aa888143f8b82fed9c4e4ac8a53729ac1426d36ac74513c1bfbbd43b"
+      "tsirHash": "6cd9a61d4b605fc66f3a1eca2ac4b7e7aa5cc88a6704a641d4dc14c3edd47ea4"
     },
     {
       "path": "apps/policy-trees.ts",
-      "tsirHash": "1f76da127837b3ed116c3be8d7d449243d15d08d8b37ed6e8ba674a115a41b29"
+      "tsirHash": "01ac65949c4175f480761afae9a06de320660fc9db7d48139585e9b7b04f453a"
     },
     {
       "path": "apps/predicate-agreement.ts",
-      "tsirHash": "7e3b8cf681305888a51b91bb065c8edf6135cf259173f3547dbe8b880b1f0157"
+      "tsirHash": "3cf2670f3cba31cd62183b71d54ad4ebb2507217a58b5459c0d82d72df22f7ba"
     },
     {
       "path": "apps/predicate-tree.ts",
-      "tsirHash": "926b82f2dfaf59a62b680441e3e9f3b05ab53c05db4c3180080bce985a3eb6f4"
+      "tsirHash": "4fd5131f3b88f3c850ae43e0ccbd49d1c2693628c02ccb1a0a10851b72020523"
     },
     {
       "path": "apps/record-unknown-widening.ts",
-      "tsirHash": "b1c5407e8da882126c1e8069b84097e0bc1616fe764ddb2264f1677fd5abed60"
+      "tsirHash": "f16d37dc89db13679aafbd23ec11cdc07027fe6d4e631b6d946a278ab1857143"
     },
     {
       "path": "apps/role-permissions.ts",
-      "tsirHash": "dc5ee26a2659e56513a101e24b9f40e88817c49bd67c46ea61878279a23605ae"
+      "tsirHash": "e543d21a91f4582a3bd7679398c8b0368f8ecb693bc602d38bc695c7f05aa952"
     },
     {
       "path": "apps/rule-policy-mutual.ts",
-      "tsirHash": "643bdd88dabb4d873b326a6c4e83e34354d8d8d641c26edc8faf0c4afc87cff2"
+      "tsirHash": "fd55bda4e5606a4772e69d655581f3b03604031142069a782c7cbb68cbeb9003"
     },
     {
       "path": "apps/schema-alias-widening.ts",
-      "tsirHash": "e0fb52da48b1e9c8ba543faf1a690f388f039297d6186bb36bf4ec054b718a68"
+      "tsirHash": "b72526489968f1718f18ed4c4739b1acc12a9022976728eeb43905fcc02d00b1"
     },
     {
       "path": "apps/schema-struct-widening.ts",
-      "tsirHash": "9dcbf558760b34b413dbe5befefa9e38b5a796365dece1822a72bf0fc4ce723a"
+      "tsirHash": "3d940d9f9b777d0527037b372721d1c0e6aac74f08881ff496975ec54b5caef9"
     },
     {
       "path": "apps/schema-union-widening.ts",
-      "tsirHash": "9280e43b18cee696b5c30e7995c2d6434b864c6b194eae0d8e064fc64a6fb014"
+      "tsirHash": "aa7391bc1bf334dbc2cba5104badd59400d31e7479992351f827f9c814cc6f0e"
     },
     {
       "path": "apps/security-label.ts",
-      "tsirHash": "9927c0f4f791cdd64699aa6b1876cc2f144e2d91d01bb36fbe22ea6d08e631bd"
+      "tsirHash": "e4646d3b6a4922055dccfae37c349022f40fe2ee44caa4885d22dc0b3fbe5598"
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "429ed14307e4f489ca03afc152c57bdbbb4d57b0697eabeb88c884d23c4c3916"
+      "tsirHash": "995201a7ea3dfce298351399594c14455da4e5023a25a9ed7a9829ef60a9d672"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "13fca22899ca7cd4540c77db59ed0d227ef05227f16701c6623fb3db652581b0"
+      "tsirHash": "ecf20051c4824cb35d0f2924f6813a27414e69db9d7b256049da9ca3cb1decd8"
     },
     {
       "path": "apps/simplify-policy.ts",
-      "tsirHash": "6befbd0350fba41b7a480122bc580cf97c3711334a769768849973a48e130f8f"
+      "tsirHash": "810e9ee4a06a67aea7589b494918022c3f02aff945486faec4d4339c26f20393"
     },
     {
       "path": "apps/spec-claims.ts",
-      "tsirHash": "24efd89da5a2e9db097ef4c94a0bbd3b2aa6b8079f659d925957ba8697db938e"
+      "tsirHash": "53e8edb989949fb718eabe56ac5b47127fbf3081cff3bb3e15eb6ffc99863378"
     },
     {
       "path": "apps/tagged-data-union.ts",
-      "tsirHash": "5ff5ff7ad5ae3a422c4a77cc021ad263fccb9d61708ce60e95666fdda574070a"
+      "tsirHash": "2bf618b49144d7783eb63249c7e7d50b2c3d8b158d9d891051a5bb3d1d29ebd4"
     },
     {
       "path": "apps/unknown-questions.ts",
-      "tsirHash": "d77a45641f3de9136930657c1383ca9fd30cd5be2db7323e73c605c9a3b085e0"
+      "tsirHash": "a250ee8268092645bee3d02e5818ff7526445bcbc943e73aef2efc07fcbdf954"
     },
     {
       "path": "apps/visible-fields.ts",
-      "tsirHash": "99f3ba37c4b0fda8110e8c42d39e47f67709e5559aa93239cea4535391308422"
+      "tsirHash": "78ce17fc0e691356b535be6038ac477c5562d74fe41a6324d3a0d1302c70cc74"
     },
     {
       "path": "apps/void-and-return-record.ts",
-      "tsirHash": "c4d7a5ce0fbf39c03bfcd0ab2933c3a6770e4b7363f4f32e7838dbeca1a25ca6"
+      "tsirHash": "9ae9afe2f092370d279e62ff774d8d1d7138de9d365b96bcc439c27f7281107a"
     },
     {
       "path": "apps/volume-quote.ts",
-      "tsirHash": "ab77310c522d757753a5825c1e33622f6d7c1bad6871556a0bccb04fa7bc3f75"
+      "tsirHash": "52d0af171e82405a70b41af6aef1e77020c453ca5104d345bb0fcee2ffed25c0"
     },
     {
       "path": "apps/workflow-effect-rows.ts",
-      "tsirHash": "fb9a2010da55318b0859182261b3e782b3d6e30b37c504146bd9b938d3ba21c4"
+      "tsirHash": "4efb045d55bd85a16cd128af065a9e16a3a94abe4ae2e3a73bb5f90ea286672d"
     }
   ],
   "profile": "pr",
