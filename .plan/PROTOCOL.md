@@ -181,6 +181,8 @@ A task may move to `review` only when **all** of the following are true, **and**
 - [ ] deterministic outputs: re-running the task's generator twice produces byte-identical files;
 - [ ] the handoff entry is appended (template: [templates/HANDOFF-ENTRY.md](templates/HANDOFF-ENTRY.md)).
 
+**Every run by hand goes through `node scripts/low.mjs -- <command>`** (decision of the coordinator, 2026-12-30), or in a scope with `--slice=app-tsllow.slice -p CPUWeight=5` and a limit on its memory: tests, generators, builds, scripts of one's own. `nice` alone does not do it: it counts only inside its own scope, and a scope without a weight has as much of the processor as the gate of a landing. In a worktree without that script, call it by the path of the main checkout; it runs the command where one stands. What goes through `scripts/heavy.mjs` has its weight from there. The gate of a landing and main's check keep theirs.
+
 **Which tests before a handoff** (decision of the coordinator, 2026-12-30, after T-P6-458 and T-P6-690: tests chosen by hand missed red rows). For each `packages/<pkg>/` in `git diff --name-only main...HEAD`:
 1. `tsir`, `translate` and every package that point 2 does not name: the whole suite, through the heavy-run queue of §14 (`node scripts/heavy.mjs --kind suite -- npx vitest run packages/<pkg>`), so that a file with a green record is not run again.
 2. `front`, `cli` and `drt`: the test files that name a changed module, and always the test file of the changed module itself. Their whole suites are not asked of each task.
