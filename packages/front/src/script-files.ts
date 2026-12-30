@@ -206,13 +206,13 @@ class Harmless {
 
   #isKnownMember(key: Node, member: (name: string) => SymbolRef | undefined): boolean {
     const names = this.#namesOf(key)
-    return names.length > 0 && names.every((name) => name !== undefined && !NOT_HARMLESS.has(name) && this.#isKnown(certain(() => member(name))))
+    return names.every((name) => name !== undefined && !NOT_HARMLESS.has(name) && this.#isKnown(certain(() => member(name))))
   }
-  /** The texts that a key can have: a name has one, and another key those of its type. */
+  /** The texts that a key can have: a name has one, and another key those of its type. `undefined` for one that is not known. */
   #namesOf(key: Node): readonly (string | undefined)[] {
     if (key.kind === SyntaxKind.PrivateIdentifier || key.kind === SyntaxKind.StringLiteral || (key.kind === SyntaxKind.Identifier && key.parent.kind !== SyntaxKind.ElementAccessExpression)) return [seen(key).text]
     const type = certain(() => this.#adapter.typeAt(key.kind === SyntaxKind.ComputedPropertyName ? (key as unknown as Access).expression : key))
-    return type === undefined ? [] : certain(() => this.#adapter.unionParts(type)).map((part) => {
+    return type === undefined ? [undefined] : certain(() => this.#adapter.unionParts(type)).map((part) => {
       const value = certain(() => this.#adapter.literalValue(part))
       return typeof value === "string" ? value : undefined
     })

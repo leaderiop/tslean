@@ -267,6 +267,12 @@ describe("a file without import and export is taken as a module of its own", () 
     ["the member `global` of a regular expression", "export const y = (): boolean => /a/g.global\n"],
     ["a name `self` of its own", "export const y = (self: { a: number }): void => { self.a = 2 }\n"],
     ["`this` of a class and of a function", "export class Y { v: number = 1\nset(): void { this.v = 2 } }\nexport const y = { v: 1, set(): void { this.v = 2 } }\n"],
+    ["an interface that extends its own", "interface Q<A> { readonly a: A }\ninterface P extends Q<number> { readonly b: number }\nexport const y = (p: P): number => p.a + p.b\n"],
+    ["a type that has a member with the name `eval`", "export const y = (h: { eval(s: string): void }): number => 1\n"],
+    ["a pattern under a text and under a key", 'export const y = (): number => { const k = "a"; const { "a": b } = { a: 1 }; const { [k]: c } = { a: 1 }; return b + c }\n'],
+    ["a key of an object that may be missing", 'export const y = (o?: { a: number }): number => o?.["a"] ?? 1\n'],
+    ["an element of a list that is read only", "export const y = (): number => { const t = [1, 2] as const; return t[0] }\n"],
+    ["`this` in a field of a class without a name", "export const Y = class { v: number = 1; w: number = this.v }\n"],
   ])("is not said for one such file beside a module with %s", async (_name, text) => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": text })).toEqual({})
   })
@@ -295,6 +301,19 @@ describe("a file without import and export is taken as a module of its own", () 
     ["`Reflect`", 'export const y = (o: { a: number }): boolean => Reflect.has(o, "a")\n'],
     ["a constructor is read", "export const y = (o: { a: number }): boolean => o.constructor === Object\n"],
     ["`console` is handed on", "export const y: unknown = [console]\n"],
+    ["a class extends a value of the type `any`", 'const base = JSON.parse("1")\nexport class Y extends base {}\n'],
+    ["a parameter of the type `any` that nobody reads", "export const y = (x: any): number => 1\n"],
+    ["a name that the program only declares is a property by its name alone", "declare const given: number\nexport const y = { given }\n"],
+    ["a number that the program only declares", "declare const given: number\nexport const y = given\n"],
+    ["a member of the type `any`", 'const q = { d: JSON.parse("1") }\nexport const y = q.d\n'],
+    ["a member of the type `any`, under a key", 'const q = { d: JSON.parse("1") }\nexport const y = q["d"]\n'],
+    ["the rest of an object that has a member with the name of the rest", "export const y = ({ a, ...rest }: { a: number; rest: number }): number => a\n"],
+    ["a pattern takes a member with the name `eval` under a text", 'export const y = (): number => { const { "eval": e } = { eval: 1 }; return e }\n'],
+    ["a key can be `eval`", 'export const y = (o: { a: number; eval: number }, k: "a" | "eval"): number => o[k]\n'],
+    ["a type parameter or a number", "export const y = <T>(x: T | number): number => { void x; return 1 }\n"],
+    ["a type parameter that is an object of its own too", "export const y = <T>(x: T & { a: number }): number => { void x; return 1 }\n"],
+    ["`this` in an arrow function of a module", "// @ts-ignore\nexport const y = (): void => { void this }\n"],
+    ["a key that can be a name of such a file is written", 'export const y = (o: { g: number; h: number }, a: "g" | "h"): void => { o[a] = 2 }\n'],
   ])("is said where nothing shows that the use is harmless: %s", async (_name, text) => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": text }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
   })
@@ -378,6 +397,17 @@ describe("a file without import and export is taken as a module of its own", () 
     ["a module whose text is in its name", 'export const y = (): Promise<unknown> => import("data:text/javascript,globalThis.g=()=>2")\n'],
   ])("is said also where the names of the file stay, or the page of these tests cannot tell: %s", async (_name, text) => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": text }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
+  })
+  it.each<[string, Files]>([
+    ["a value that a package declares", { "b.ts": 'import { given } from "pkg"\nexport const y = given\n', "p.d.ts": 'declare module "pkg" { export const given: number }\n' }],
+    ["a type of a declaration file", { "b.ts": 'export function h(x: Given): void { x.run("g = () => 2") }\n', "p.d.ts": "interface Given { run(text: string): void }\n" }],
+  ])("is said for one such file beside %s", async (_name, files) => {
+    expect(await entries({ "a.ts": SCRIPT, ...files }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
+  })
+  it("is said for one such file that declares a member of the page once more", async () => {
+    const files = { "a.ts": `${SCRIPT}interface Document { write(text: string): void }\n`, "b.ts": 'function h(e: Document): void { e.write("<script>g = () => 2</script>") }\n' }
+    expect(await entries({ ...files, "b.ts": `export ${files["b.ts"]}` }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
+    expect(pageOf({ ...files, "b.ts": `${files["b.ts"]}h(document)\n` })).toBe(2)
   })
   // Here no type of the page has a name in the code: only the values have one.
   it.each<[string, string, string]>([
