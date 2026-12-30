@@ -13,57 +13,12 @@ human_gate: null
 touches:
   - "packages/translate/test/one-lean-type.test.ts"
   - "packages/translate/test/fixtures/one-lean-type/**"
-  - "packages/translate/src/shapes.ts"
-  - "packages/translate/src/type-decls.ts"
   - "packages/translate/test/recorded/**"
-  - "spec/components/009-discriminated-unions.md"
-  - "packages/translate/test/alias-groups.test.ts"
-  - "packages/translate/test/alias-lens.test.ts"
-  - "packages/translate/test/mutation-emit-shapes.test.ts"
-  - "packages/translate/test/recursive.test.ts"
-  - "packages/translate/test/recursive-type-of-another-module.test.ts"
-  - "packages/translate/test/fixtures/recursive-type-of-another-module/**"
-  - "proof/TsLeanProofs/ChainSafety.lean"
-  - "proof/TsLeanProofs/DecisionFold.lean"
-  - "proof/TsLeanProofs/IterativeRoleNames.lean"
-  - "proof/TsLeanProofs/MatcherEval.lean"
-  - "proof/TsLeanProofs/MatcherRefs.lean"
-  - "proof/TsLeanProofs/MatcherUnion.lean"
-  - "proof/TsLeanProofs/PredicateTree.lean"
-  - "proof/TsLeanProofs/RolePermissions.lean"
-  - "proof/TsLeanProofs/SimplifyPolicy.lean"
   - "vitest.config.ts"
-  - "spec/changes/CCR-EL-691.md"
-  - "lean/TsLeanCorpus/Shapes.lean"
-  - "lean/TsLeanCorpus/Apps/DecisionFold.lean"
-  - "lean/TsLeanCorpus/Apps/DecisionFold.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/IterativeRoleNames.lean"
-  - "lean/TsLeanCorpus/Apps/IterativeRoleNames.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/MatcherEval.lean"
-  - "lean/TsLeanCorpus/Apps/MatcherEval.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/MatcherRefs.lean"
-  - "lean/TsLeanCorpus/Apps/MatcherRefs.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/MatcherUnion.lean"
-  - "lean/TsLeanCorpus/Apps/MatcherUnion.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/PermissionProvenance.lean"
-  - "lean/TsLeanCorpus/Apps/PermissionProvenance.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/PolicyTrees.lean"
-  - "lean/TsLeanCorpus/Apps/PolicyTrees.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/PredicateTree.lean"
-  - "lean/TsLeanCorpus/Apps/PredicateTree.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/RolePermissions.lean"
-  - "lean/TsLeanCorpus/Apps/RolePermissions.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/RulePolicyMutual.lean"
-  - "lean/TsLeanCorpus/Apps/RulePolicyMutual.sourcemap.json"
-  - "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean"
-  - "lean/TsLeanCorpus/Apps/SimplifyPolicy.sourcemap.json"
-  - "spec/components/005-tsir-v0.md"
-  - "fixtures/README.md"
-  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-024]
 evidence: []
-ccr: CCR-EL-691                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-333 — An invariant test: one TypeScript type has one Lean type in the whole project (D8)
@@ -111,3 +66,6 @@ D8 binds all later type work: each copy is multiplied by it. T-P6-295, 279, 208 
 
 ### 2026-12-30T15:10Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - `touches` gets the tests that pinned a recursive type in its own module, the nine proof files that build a record of one by position (its fields are sorted by name now; the statements are the same), `vitest.config.ts` for the new test that runs Lean, and spec 009, which holds the rule, in place of 004.
+
+### 2026-12-30T16:30Z · obj-O6 · plan amendment (PROTOCOL §6.3)
+- T-P6-458, reviewed and on its way to main, gives every recursive type one shape, by the rule that this task had written a second time. That rule is withdrawn; what is left of this task is the test and its fixture, on T-P6-458. No source, corpus, proof or spec changes here, and CCR-EL-691 is not used.
