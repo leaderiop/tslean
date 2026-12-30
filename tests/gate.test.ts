@@ -92,17 +92,18 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   it("a green early answer is no result of that check; no answer leaves it to the run at the end, and after the last suite nobody asks (T-P6-595)", () => {
     const { dir, work, gate, ran, after, commit } = world({ "q/x": "1", "last/x": "1" })
     const last = (log: string) => /--since (\S+)/.exec(readFileSync(log, "utf8"))?.[1]
+    const freeEndsLast = () => after("free", ...[1, 2, 3, 4].map((n) => `end queued-${n}`))
     // The gate stops for another reason after a green answer: the check was not judged.
     writeFileSync(path.join(dir, "red-queued-4"), "")
-    after("free", "end queued-4")
+    freeEndsLast()
     expect(gate().status).toBe(1)
     expect(started(ran())).toContain("early")
     expect(gate("--list").out).toMatch(/missing +judges:/)
     rmSync(path.join(dir, "red-queued-4"))
     commit(work, { "q/x": "3" })
-    // The check itself is red: only its own run may say so.
+    // The check itself is red: only its own run may say so. A question comes after every suite has begun, since `free` ends last (T-P6-703).
     writeFileSync(path.join(dir, "red-judges"), "")
-    after("free", "end queued-4")
+    freeEndsLast()
     expect(gate().status).toBe(1)
     const lines = started(ran())
     expect(lines.filter((name) => name === "early").length).toBeGreaterThan(0)
