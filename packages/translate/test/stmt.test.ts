@@ -422,7 +422,7 @@ describe("a let without an initialiser starts from a placeholder only where it i
     // a closure that reads it, built before the write (TypeScript's definite-assignment check does not see it)
     const reader = stmt({ k: "let", id: "l:f", name: "f", type: { k: "fn", params: [], result: NUM, throws: null }, mutable: false, init: expr({ k: "lambda", params: [], body: N, captures: ["l:n"], type: { k: "fn", params: [], result: NUM, throws: null } }) })
     expect(refusal([decl(), reader, write(), ret()], frame)).toMatch(e508)
-    // a write inside a loop or a try is not followed into
+    // a write inside a loop is not followed into
     const loop = stmt({ k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null, body: [write()] })
     expect(refusal([decl(), loop, ret()], { ...frame, params: { x: { k: "bool" }, xs: { k: "array", elem: NUM, readonly: true } } })).toMatch(e508)
   })

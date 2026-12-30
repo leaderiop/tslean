@@ -1,0 +1,116 @@
+// T-P6-732: a variable without an initialiser that every path writes before it is read, or whose type has `undefined`, its value until then.
+
+const code = (a: number | null): number => (a === null ? 7 : a)
+
+export function branches(n: number): number {
+  let a: number | null
+  if (n > 0) a = n
+  else a = null
+  return code(a)
+}
+
+export function allCases(n: number): number {
+  let a: number | null
+  switch (n) {
+    case 0: a = null; break
+    case 1: a = 5; break
+    default: a = n
+  }
+  return code(a)
+}
+
+/** A clause that leaves the `switch` early, after a write on both ways. */
+export function earlyBreak(n: number): number {
+  let a: string | null
+  switch (n) {
+    case 0: return 3
+    case 1:
+      if (n > 0) { a = "x"; break }
+      a = null
+      break
+    default: a = null
+  }
+  return a === null ? 7 : a.length
+}
+
+export function bothOfTry(n: number): number {
+  let a: number | null
+  try {
+    if (n > 1) throw new Error("x")
+    a = n
+  } catch {
+    a = null
+  }
+  return code(a)
+}
+
+export function handlerLeaves(n: number): number {
+  let a: number | null
+  try {
+    if (n > 1) throw new Error("x")
+    a = null
+  } catch {
+    return 4
+  }
+  return code(a)
+}
+
+/** The proof of a type that has no nil at all takes the same ways. */
+export function numberInTry(n: number): number {
+  let a: number
+  try {
+    if (n > 1) throw new Error("x")
+    a = n
+  } catch {
+    a = 9
+  }
+  return a
+}
+
+export function numberInCases(n: number): number {
+  let a: number
+  switch (n) {
+    case 1: a = 5; break
+    default: a = 6
+  }
+  return a
+}
+
+export function onlyNull(n: number): number {
+  let a: null
+  a = null
+  return a === null ? n : 8
+}
+
+export function neverRead(n: number): number {
+  let a!: number | null
+  return n
+}
+
+export function eachTurn(n: number): number {
+  let sum = 0
+  for (let i = 0; i < 2; i++) {
+    let a: number | null
+    if (i === 0) a = null
+    else a = n
+    sum = sum + code(a)
+  }
+  return sum
+}
+
+export function hasUndefined(n: number): number {
+  let a: number | undefined
+  if (n > 0) a = n
+  return a === undefined ? 7 : a
+}
+
+export function hasBoth(n: number): number {
+  let a: number | null | undefined
+  if (n > 1) a = null
+  return a === null ? 7 : 8
+}
+
+export function onlyUndefined(n: number): number {
+  let a: undefined
+  return a === undefined ? n : 8
+}

@@ -89,8 +89,15 @@ const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
  * checked `JsNum` relations: a `frac` operand fails `nonIntegral` instead of
  * guessing, NaN compares false. */
 
+/** The value of a local that nothing has written yet, which is `undefined` in JavaScript: `none`, the `undefined` of
+ * `T | null | undefined`, or `()` at a type that has it. No value at a type whose only nil is `null`: `none` and `()` are `null` there (T-P6-732). */
+function unwrittenValue(type: TsirType): string | undefined {
+  if (type.k === "option") return { undef: "none", null: undefined, both: "TsLean.Nilable.undef" }[type.none]
+  return isUnitType(type) && type.k !== "null" ? "()" : undefined
+}
+
 /** A well-typed starting value for a local of `type` that is written before it is read (never observed): a number,
- * string, boolean, bigint or literal type takes a literal of it, an array the empty list. `undefined` for any other
+ * string, boolean, bigint or literal type takes a literal of it, an array the empty list, a `null` its one value. `undefined` for any other
  * type (a record, a union, a map, …), which keeps its `TSL-E508`. */
 function placeholderOf(type: TsirType, ctx: DeclarationScope): string | undefined {
   const lit = (value: unknown, t: TsirType): string => renderDoc(emitExpr({ k: "lit", value, type: t, span: PLACEHOLDER_SPAN } as unknown as TsirExpr, ctx).doc)
@@ -101,6 +108,8 @@ function placeholderOf(type: TsirType, ctx: DeclarationScope): string | undefine
     case "bigint": return lit({ bigint: "0" }, type)
     case "lit": return lit(type.value, type)
     case "array": return "[]"
+    case "option": return "none"
+    case "null": return "()"
     default: return undefined
   }
 }
@@ -109,7 +118,8 @@ const PLACEHOLDER_SPAN = { file: "", start: 0, end: 0, line: 1, column: 1 }
 /** Is the local `id`, declared without an initialiser, written on every path through `rest` (the statements after its
  * declaration in its block) before any read? Conservative: a statement that names `id` anywhere (a lambda included)
  * is a read, unless it is a plain write `id = e` whose `e` does not name it, or an `if` whose test does not name it
- * and whose branches each write it first or leave the block. A path that leaves (`return`, `throw`, `break`,
+ * and whose branches each write it first or leave the block, or a `switch` with a `default` or a `try` of the same kind
+ * (T-P6-732). A path that leaves (`return`, `throw`, `break`,
  * `continue`) never reads it; a block that ends without naming it leaves it unread. */
 export function definitelyAssigned(id: string, rest: readonly TsirStmt[]): boolean {
   return written(id, rest) !== "read"
@@ -124,18 +134,30 @@ function written(id: string, stmts: readonly TsirStmt[]): Written {
       continue
     }
     if (stmt.k === "assign" && stmt.target.k === "local" && String(stmt.target.local) === id && !mentionsLocal(stmt.value, id)) return "written"
-    if (stmt.k === "if" && !mentionsLocal(stmt.cond, id)) {
-      const t = written(id, stmt.then)
-      const e = written(id, stmt.else)
-      if (t === "read" || e === "read") return "read"
-      if (t !== "open" && e !== "open") return t === "leaves" && e === "leaves" ? "leaves" : "written"
-      // One branch completes without writing it: it is unwritten on that path, so the walk goes on (a later write
-      // still writes it on every path; a later read is a read).
-      continue
-    }
-    return "read"
+    const paths = pathsOf(stmt, id)
+    if (paths === undefined) return "read"
+    const ends = paths.map((path) => written(id, path))
+    if (ends.includes("read")) return "read"
+    if (!ends.includes("open")) return ends.every((end) => end === "leaves") ? "leaves" : "written"
+    // One path completes without writing it: it is unwritten there, so the walk goes on (a later write still writes it on
+    // every path; a later read is a read).
   }
   return "open"
+}
+
+/** The lists of statements of which exactly one runs to its end where `stmt` completes, each from a state in which the local
+ * `id` may be unwritten; `undefined` when `stmt` may read `id` outside them. A `try` that throws ends in its handler. */
+function pathsOf(stmt: TsirStmt, id: string): readonly (readonly TsirStmt[])[] | undefined {
+  switch (stmt.k) {
+    case "if": return mentionsLocal(stmt.cond, id) ? undefined : [stmt.then, stmt.else]
+    case "switch": {
+      if (mentionsLocal(stmt.scrutinee, id)) return undefined
+      const paths = [...stmt.cases.map((c) => c.body), stmt.default ?? []].map(stripSwitchBreaks)
+      return paths.some(hasSwitchBreak) ? undefined : paths
+    }
+    case "try": return stmt.finalizer !== null && mentionsLocal(stmt.finalizer, id) ? undefined : [stmt.body, ...(stmt.handler === null ? [] : [stmt.handler])]
+    default: return undefined
+  }
 }
 
 /** Does `node` (a list of statements, or an expression; lambdas included) name the local `id` anywhere: a read, a call of it,
@@ -952,7 +974,8 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
       // A local a backward call writes back to is `let mut` whatever its JavaScript binding is (`ctx.writtenBack`).
       const keyword = stmt.mutable || ctx.writtenBack.has(String(stmt.id)) ? "let mut" : "let"
       if (stmt.init === null) {
-        if (!isOptionType(stmt.type) && !isUnitType(stmt.type)) {
+        const unwritten = unwrittenValue(stmt.type)
+        if (unwritten === undefined) {
           // TypeScript's definite-assignment check (strict) does not see a read inside a closure, so the translator
           // proves it itself: a placeholder only where every path writes the local before any read (T-P2-36).
           const placeholder = placeholderOf(stmt.type, ctx)
@@ -966,7 +989,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: reado
           return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${placeholder}`]
         }
         ctx.locals.set(String(stmt.id), stmt.type)
-        return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${isOptionType(stmt.type) ? "none" : "()"}`]
+        return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${unwritten}`]
       }
       // The initialiser is emitted BEFORE the local enters scope (`let x = x + 1` shadows).
       // `const x = a[i]` keeps the option `getIndex` / `get` returns; later uses narrow it.

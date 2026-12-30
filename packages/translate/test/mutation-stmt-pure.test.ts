@@ -146,6 +146,42 @@ describe("definitelyAssigned: a write on every path before any read", () => {
     expect(definitelyAssigned(X, [loop([set("x")]), run(v("x"))])).toBe(false)
   })
 
+  const choose = (on: TsirExpr, bodies: readonly (readonly TsirStmt[])[], other: readonly TsirStmt[] | null): TsirStmt => s({ k: "switch", scrutinee: on, cases: bodies.map((body, i) => ({ match: { k: "literal", values: [i] }, body, fallsThrough: false })), default: other })
+  const attempt = (body: readonly TsirStmt[], handler: readonly TsirStmt[] | null, finalizer: readonly TsirStmt[] | null = null): TsirStmt => s({ k: "try", body, catchBinding: null, handler, finalizer })
+
+  it("a switch whose every clause writes it first or leaves is a write (T-P6-732)", () => {
+    expect(definitelyAssigned(X, [choose(lit(1), [[set("x"), brk()], [ret()]], [set("x")]), run(v("x"))])).toBe(true)
+    expect(definitelyAssigned(X, [choose(lit(1), [[when(lit(1), [set("x"), brk()]), set("x")]], [set("x")]), run(v("x"))])).toBe(true)
+    // every clause leaves: nothing below runs
+    expect(definitelyAssigned(X, [choose(lit(1), [[run(lit(1)), ret()], [set("x"), ret()]], [thr()]), run(v("x"))])).toBe(true)
+    // a clause that does not write it, then a write
+    expect(definitelyAssigned(X, [choose(lit(1), [[set("x")], [brk()]], [set("x")]), set("x"), run(v("x"))])).toBe(true)
+  })
+
+  it("a switch that may pass without a write is none: no default, a clause without it, a break before it (T-P6-732)", () => {
+    expect(definitelyAssigned(X, [choose(lit(1), [[set("x")]], null), run(v("x"))])).toBe(false)
+    expect(definitelyAssigned(X, [choose(lit(1), [[set("x")], [brk()]], [set("x")]), run(v("x"))])).toBe(false)
+    expect(definitelyAssigned(X, [choose(lit(1), [[set("x")]], []), run(v("x"))])).toBe(false)
+    expect(definitelyAssigned(X, [choose(lit(1), [[when(lit(1), [brk()]), set("x")]], [set("x")]), run(v("x"))])).toBe(false)
+    // its scrutinee or a clause reads it
+    expect(definitelyAssigned(X, [choose(v("x"), [[set("x")]], [set("x")])])).toBe(false)
+    expect(definitelyAssigned(X, [choose(lit(1), [[run(v("x"))]], [set("x")])])).toBe(false)
+    // a break inside a try leaves the switch before the write
+    expect(definitelyAssigned(X, [choose(lit(1), [[attempt([brk()], null), set("x")]], [set("x")]), run(v("x"))])).toBe(false)
+  })
+
+  it("a try is a write when its body and its handler each write it first or leave (T-P6-732)", () => {
+    expect(definitelyAssigned(X, [attempt([set("x")], [set("x")]), run(v("x"))])).toBe(true)
+    expect(definitelyAssigned(X, [attempt([set("x")], [ret()]), run(v("x"))])).toBe(true)
+    expect(definitelyAssigned(X, [attempt([set("x")], null, [run(lit(1))]), run(v("x"))])).toBe(true)
+    // the body may throw before its write, and the handler goes on
+    expect(definitelyAssigned(X, [attempt([set("x")], []), run(v("x"))])).toBe(false)
+    expect(definitelyAssigned(X, [attempt([], [set("x")]), run(v("x"))])).toBe(false)
+    expect(definitelyAssigned(X, [attempt([set("x")], [run(v("x")), ret()])])).toBe(false)
+    // the finalizer runs whatever the body has done
+    expect(definitelyAssigned(X, [attempt([set("x")], [set("x")], [run(v("x"))])])).toBe(false)
+  })
+
   it("a span that spells the id is not a mention", () => {
     const spanned = s({ k: "expr", expr: { k: "lit", value: 1, type: NUM, span: { ...SPAN, file: "l:x" } } })
     expect(definitelyAssigned(X, [spanned, run(v("x"))])).toBe(false)
