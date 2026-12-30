@@ -56,6 +56,8 @@ export const DECLARED = {
   "tests/hand-mutants.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-answers.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-file.test.ts": { waives: ["lists the processes of the machine", LOAD] },
+  // One row kills its own command, and tests/support/run-command.mjs then looks for what that left alive, by a mark of its own.
+  "tests/noted-extractions.test.ts": { waives: ["lists the processes of the machine"] },
   "tests/pipe-12-lean-scripts.test.ts": { waives: [DISK, LOAD] },
   "tests/run-check-known-failures.test.ts": { waives: [DISK, LOAD, SCRATCH_CHANGED] },
   // They ask `ps` when a process has started, and that reads /proc/stat for the time of the last boot. No row reads how busy the machine is.
