@@ -52,13 +52,19 @@ A loss that is on main already. Somebody takes a landing back there; the branch 
 3. The output has two parts: first what this round takes away, then what main has lost already, with the commit.
 4. What main has lost already raises no question only where git can prove that nothing was lost by mistake. Where it cannot, the gate asks (fail closed).
 
-## To decide first (coordinator)
-Point 4 by the name of the commit alone, "a later landed task changed it", would let the second row above through without a word. Either such a loss stays a question, asked at the start, where it costs seconds; or it is only printed, and that row is given up on purpose. Until this is decided it stays a question.
+## Decided (2026-12-30T20:04Z, coordinator)
+A loss on main stays a question, also when a later landed task changed the lines: it fails closed, is asked at the start, and stands apart from what the round itself takes away. Letting it through by the name of the commit would let the loss of T-P6-437 through.
+
+So that nobody answers it by habit:
+5. An answer is written down once, with its reason, for the earlier landing and the later change that touched it. It is not asked again until one of the two changes. Both landing places read the same answers.
+6. An answer without a reason does not count. The gate never writes one by itself. An answer that cannot be read counts as none.
 
 ## Acceptance criteria
 - [ ] First, before the change: rows for a real loss (a revert on main, a loss by hand, a rebase of another task that lost it, a loss in the round itself) are refused, and they still are after it.
 - [ ] A row: the question comes before any check has run.
 - [ ] A row: main loses the landing while the checks run; the merge is refused.
 - [ ] A row: an answer that was given at the start is not asked for again at the merge, and does not cover a loss that came later.
+- [ ] Rows: a written answer with its reason is not asked for again, also by the next round; it is asked for again when a further change touches the landing, or when the landing is another; without a reason, or unreadable, it does not count.
+- [ ] A row: a written answer about main does not cover what the round itself takes away.
 - [ ] A row: what the round takes away stands first, apart from what main had lost.
 - [ ] The case of 2026-12-30, replayed in a worktree of its own without its checks: the time until the answer, and how many lines are left in each part.
