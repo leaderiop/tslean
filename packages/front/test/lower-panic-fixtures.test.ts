@@ -20,6 +20,20 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(failures).toEqual([])
   }, 300_000)
 
+  // No target of the sweep: these questions are asked while the project is opened, so a panic refuses all of it.
+  it.skipIf(NARROWED)("no question on names that are declared twice lets a declaration through (T-P6-679)", async () => {
+    const target = { fixture: "panic-declared-twice" }
+    const base = await run(target, undefined, true)
+    expect([base.threw, base.outcomes["v:packages/front/test/fixtures/panic-declared-twice/input.ts#sum"], base.outcomes["v:packages/front/test/fixtures/panic-declared-twice/input.ts#text"]]).toEqual([false, "extracted:", "refused:TSL-E214"])
+    const asked = base.keys.flatMap((key, at) => (consumerOf(key).startsWith("src/declared-twice.ts:") ? [at] : []))
+    // Each question of the file is asked here, a new one too.
+    expect(new Set(asked.map((at) => consumerOf(base.keys[at]!)))).toEqual(new Set(sites().map(({ at }) => at).filter((at) => at.startsWith("src/declared-twice.ts:"))))
+    for (const at of asked) for (const recurs of [false, true]) {
+      const { threw, error, outcomes } = await run(target, at, false, recurs)
+      expect({ threw, error, outcomes }, `${base.keys[at]}, ${recurs ? "again and again" : "once"}`).toEqual({ threw: true, error: expect.stringContaining("the checker panicked on"), outcomes: {} })
+    }
+  }, 300_000)
+
   // Last, so that in a whole run every trace it reads is already memoised by the tests above.
   it("the sweep's list of (target, adapter query) pairs is the set the traced targets reach", async () => {
     const reached: string[] = []

@@ -555,6 +555,7 @@ export const BARE: Readonly<Record<string, string>> = {
   "src/types/structural.ts|return refuse(\"TSL-E310\", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)": MESSAGE_ONLY,
 }
 
+const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, and the sweep holds that a project survives. `lower-panic-fixtures.test.ts` puts a panic at each such read of `panic-declared-twice`, and nothing is accepted"
 /** Sites no input of the sweep's fixtures reaches through a contained read. */
 export const UNREACHED: Readonly<Record<string, string>> = {
   "src/lower/expr/member-sources.ts|if (constraint === undefined && certain(() => adapter.declaresConstraint(type)) === true) throw new CheckerPanicError(\"baseConstraint\", true)": "asked only when the checker gives no constraint of a type parameter whose value is read by its iterator: such a value has one. `missing-answers.test.ts` loses the constraint there",
@@ -562,6 +563,13 @@ export const UNREACHED: Readonly<Record<string, string>> = {
   "src/script-files.ts|const symbol = node.parent.kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => adapter.shorthandValueSymbol(node.parent)) : symbols[index]": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
   "src/script-files.ts|const declarations = certain(() => adapter.declarationsOf(symbol)).filter(({ kind }) => DECLARES_VALUE.has(kind))": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
   "src/script-files.ts|const fileOf = (declaration: Node): SourceFile => certain(() => adapter.sourceFileOf(declaration))!": "asked only of a project with a file without import and export, before anything is lowered; no fixture of the sweep has one whose names are used. `script-files.test.ts` drives each with a panic",
+  "src/declared-twice.ts|const [one, other] = certain(() => this.#adapter.typesAt([first, second]))": PROJECT_OPENS,
+  "src/declared-twice.ts|const symbol = certain(() => this.#adapter.symbolAt(entry.node))": PROJECT_OPENS,
+  "src/declared-twice.ts|const facts = symbol === undefined ? undefined : certain(() => this.#adapter.symbolFacts(this.#adapter.canonicalSymbol(symbol)))": PROJECT_OPENS,
+  "src/declared-twice.ts|const module = certain(() => this.#adapter.symbolAt(viewOf(star).moduleSpecifier!))": PROJECT_OPENS,
+  "src/declared-twice.ts|const type = module === undefined ? undefined : certain(() => this.#adapter.typeOfSymbol(module))": PROJECT_OPENS,
+  "src/declared-twice.ts|for (const property of type === undefined ? [] : certain(() => this.#adapter.properties(type))) {": PROJECT_OPENS,
+  "src/declared-twice.ts|const id = this.#adapter.symbolId(certain(() => this.#adapter.canonicalSymbol(property)))": PROJECT_OPENS,
   "src/lower/module-init.ts|const symbol = value.kind === SyntaxKind.Identifier ? certain(() => this.adapter.symbolAt(value)) : undefined": "only a listener that `process.on` gets by its name comes here, and no sweep fixture has the types of Node; a panic is contained in `summarise`, which makes the unit unreadable, and then all module state counts as written (T-P6-522)",
   "src/lower/module-init.ts|const declarations = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol)))": "only a listener that `process.on` gets by its name comes here, and no sweep fixture has the types of Node; a panic is contained in `summarise`, which makes the unit unreadable, and then all module state counts as written (T-P6-522)",
   "src/lower/module-init.ts|const symbol = certain(() => this.adapter.symbolAt(specifier))#2": "only a `declare module \"#name\"` written by hand gets here, and no sweep fixture has a package file with `imports`; a panic is contained in `importsLoader`, where it counts as a loader, and in `summarise`, which makes the unit unreadable (T-P6-522)",
