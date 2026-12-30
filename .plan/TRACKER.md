@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 189 |
-| `claimed` | 26 |
+| `claimed` | 25 |
 | `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 2 |
+| `review` | 3 |
 | `done` | 988 |
 | `dropped` | 36 |
 | **total** | **1262** |
@@ -1203,7 +1203,7 @@ Sizes: S = 593, M = 507, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-729](phases/P6-generality/tasks/T-P6-729-old-packages-are-said-before-a-check.md) | A check says before it runs anything that its installed packages are not those of a fresh installation; a gate and main's check stop there | process | S | ★ | — |  | `claimed` | obj-O3 |
 | [T-P6-730](phases/P6-generality/tasks/T-P6-730-a-gate-says-why-a-check-runs-again.md) | A gate keeps the logs of the runs before, and says of each check that runs again what is different | process | S | ★ | — |  | `claimed` | obj-O3 |
 | [T-P6-731](phases/P6-generality/tasks/T-P6-731-three-programs-that-lean-refuses.md) | Three programs that we call translated and that Lean refuses: a generator that writes a local of its function, the tag of an Option in a type predicate, a file named nul.ts | translate | M | ★ | T-P6-722 |  | `todo` | — |
-| [T-P6-732](phases/P6-generality/tasks/T-P6-732-a-variable-that-has-no-value-yet.md) | A variable that has no value yet is undefined, and the model says null | translate | M | ★ | — |  | `claimed` | obj-O9 |
+| [T-P6-732](phases/P6-generality/tasks/T-P6-732-a-variable-that-has-no-value-yet.md) | A variable that has no value yet is undefined, and the model says null | translate | M | ★ | — |  | `review` | obj-O9 |
 | [T-P6-733](phases/P6-generality/tasks/T-P6-733-the-suites-begin-beside-the-quick-checks.md) | The suites of a gate begin beside its quick checks, and a red quick check ends them | process | S | ★ | T-P6-730 |  | `claimed` | obj-O3 |
 | [T-P6-735](phases/P6-generality/tasks/T-P6-735-four-long-test-files-of-cli-are-split.md) | Four long test files of cli become about thirteen, with the same rows | process | M | ★ | T-P6-720 |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-736](phases/P6-generality/tasks/T-P6-736-shapes-of-one-body-that-take-the-square.md) | Three shapes of one body no longer take the square of its length, or more | front | S |  | — |  | `claimed` | obj-O7 |
