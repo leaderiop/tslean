@@ -3,7 +3,7 @@ id: T-P6-679
 title: "A name that is declared twice in one scope is refused, also where the source silences TypeScript's error"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T01:12Z
 size: M
@@ -96,3 +96,11 @@ Of 63 other forms, each in both module kinds at 0f9ebd05b: two constants, functi
 ### 2026-12-30T13:01Z · obj-O9 · note, the head on the next round
 - Head: b4596be86 on T-P6-556's b21b3c7ac. The range-diff has only "=".
 - **Checks at b4596be86**: goldens and 560 recordings are what the front end gives; 757 tests of the touched files, `front-hygiene` and `long-programs` pass, so the red rows named above are repaired by T-P6-686; the four cheap gates 0. Whole suites: in the gate.
+
+### 2026-12-30T16:27Z · obj-O1-rev-262 · review → done
+- **Did:** approved. I read the change before and tried 13 functions (note of 02:47Z). New since then is one commit, read: `declared-twice.ts` has a layer in `import-layers.test.ts`, and the reader of a literal is imported from the file that T-P6-371 moved it to.
+- **The gap of the note of 02:47Z stays open** in T-P6-685: a row for each pair of names merged across two files.
+- **Run by me on 3a7825b6b, the top of T-P6-311, 556, 679 and 682, for all four:** their eight touched test files, `recorded-tsir`, `record-tsir` and `recorded-tsir-shares`, 445 of 445; `static-steps`, `guards`, `source-readers`, `source-rows`: 0.
+- **Not run by me:** `pnpm check`, `record-tsir --check`. Whole suites: in the gate.
+- **It is built on T-P6-371, 663 and 672,** and lands with them or after them. The generated files are checked again on the joined head.
+- **Valid for:** d0f45f5c8, and a move of it whose range-diff shows only "=" outside of generated files.
