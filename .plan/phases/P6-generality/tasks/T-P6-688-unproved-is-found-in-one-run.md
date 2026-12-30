@@ -7,7 +7,7 @@ status: claimed
 owner: obj-O3
 claimed_at: 2026-12-30T03:20Z
 size: M
-priority: critical-path
+priority: normal
 depends_on: []
 human_gate: null
 touches:
@@ -33,7 +33,9 @@ evidence: []
 > **Filed 2026-12-30 under PROTOCOL §16** by obj-O3, on the coordinator's order.
 
 ## Goal
-The ten longest files of the cli suite take less than 900 test seconds together. They took 3,482 of 6,716 in the landing of 04:00 on 2026-12-30. No row proves less.
+`ts-lean verify` of a library with an open proof (a `sorry`, or an axiom that the library declares) asks Lean once and no longer four times, and says the same as before.
+
+Corrected 2026-12-30 on the coordinator's order. Filed as: the ten longest files of the cli suite take less than 900 test seconds together (3,482 of 6,716 in the landing of 04:00). Measured: they gain nothing together, 2,647 s of processor before and 2,637 after. So this task is for the user's time, and brings the gate nothing.
 
 ## Why
 In that landing the cli suite was the last part: 2,011 s. Measured on 1f6f4dc06, `proven-needs-every-step` alone, one worker, processor weight 5, load 60 to 120: 12 runs of `ts-lean verify`, 742 s elapsed, 432 s of processor.
