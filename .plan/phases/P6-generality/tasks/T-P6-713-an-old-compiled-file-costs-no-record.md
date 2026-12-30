@@ -68,3 +68,11 @@ A green run of a test file that starts `ts-lean verify` leaves a record with a k
 - **Not known:** which compiled file was old in place 1 at a18138b78. The step covers every module there, whichever it was.
 - **Checked:** the changed and the neighbouring test files, 13 files and 443 rows; the guards and the source readers, 39 files, where one row was red (the new test file was not in the list of those that start programs) and is repaired; after that 6 files and 165 rows; the 16 static steps with the types; registries, links and change records.
 - **Not run:** a whole gate, `pnpm check`, mutation tests, any planted mistake. The second criterion can be looked at only after the landing.
+
+**2026-12-30, a091-successor-2: after the review by a868d9042a7000864, ec9954ec0.** All four points were right.
+- **Links.** Before anything is removed, the folders of the compiled files and each folder that a file goes from must be where their path says. If not, it throws. Rows for a link at five places; the other package keeps every file.
+- **Lock.** Asking and removing happen in one process under the lock that every build takes. It waits up to 20 minutes for a build; without the lock it throws. A row for both.
+- **Lake's answer.** Only exit 3 counts, and only when below each named module stands exactly "error: target is out-of-date and needs to be rebuilt". Anything else throws before the first file goes, a new wording of Lake too. Six rows.
+- **Sources.** The folders come from the lakefile. A module without a source goes only after Lake has answered for the others; when no module at all has a source, it throws. A row with a library in another folder.
+- **Cost:** the step took 4.3 s on the loaded machine.
+- **Checked:** 39 test files; two rows were red. One was right: the stand-in repository of `check-steps-fail` had no lakefile, and has one now. The other, in `gate-readers`, ran out of its 30 s at a load of 100. Both files and `old-compiled` (19 rows) are green after that, 78 of 78. The 16 static steps with the types are green on this head, and the spec checks.
