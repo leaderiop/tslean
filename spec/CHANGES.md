@@ -9,6 +9,12 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.569 | 2026-12-30 | [CCR-EL-626](changes/CCR-EL-626.md) | T-P6-626 | components/005-tsir-v0, components/009-drt-encoding | |
+| 1.568 | 2026-12-30 | [CCR-EL-665](changes/CCR-EL-665.md) | T-P6-665 | components/005-tsir-v0 | |
+| 1.567 | 2026-12-29 | [CCR-EL-644](changes/CCR-EL-644.md) | T-P6-647 | components/010-smt-analyzer | |
+| 1.566 | 2026-12-29 | [CCR-EL-646](changes/CCR-EL-646.md) | T-P6-653 | components/007-ownership-tier1 | |
+| 1.565 | 2026-12-29 | [CCR-EL-645](changes/CCR-EL-645.md) | T-P6-646 | components/007-ownership-tier1 | |
+| 1.564 | 2026-12-29 | [CCR-EL-574](changes/CCR-EL-574.md) | T-P6-574 | components/005-tsir-v0, components/007-ownership-tier1, components/013-tsl-report | |
 | 1.563 | 2026-12-29 | [CCR-EL-632](changes/CCR-EL-632.md) | T-P6-287 | components/016-construct-coverage | |
 | 1.562 | 2026-12-29 | [CCR-EL-631](changes/CCR-EL-631.md) | T-P6-283 | components/005-tsir-v0 | |
 | 1.561 | 2026-12-29 | [CCR-EL-628](changes/CCR-EL-628.md) | T-P6-329 | components/016-construct-coverage, components/006-jsnum-semantics, components/007-ownership-tier1, components/012-jsstring-semantics, decisions/010-loop-lowering, process/definitions-of-done | |
