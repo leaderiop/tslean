@@ -817,17 +817,26 @@ describe("a write under a key that the source does not show (T-P6-692)", () => {
     ["one that gets an object", '(k: "floor" | "ceil", x: any): number => Math[k](x)', ["TSL-E244"]],
     ["one whose result is taken for an object", '(k: "floor" | "ceil", x: number): any => { (Math[k](x) as any).abs = 1 }', ["TSL-E244"]],
     ["one of any name", "(k: string, x: number): number => (Math as any)[k](x)", ["TSL-E244"]],
+    ["one of a name or a number", '(k: "floor" | 1, x: number): number => (Math as any as { floor(n: number): number; 1(n: number): number })[k](x)', ["TSL-E244"]],
+    ["one that is read and not called", '(k: "PI" | "E"): number => +Math[k]', []],
   ])("a call under it changes nothing only where primitives go in and out: %s", async (_, code, codes) => {
     expect(await abs(`export const call = ${code}`)).toEqual(codes)
+  })
+  const usesIncludes = async (b: string): Promise<readonly string[] | undefined> => {
+    const root = project({ "a.ts": "export const has = (xs: readonly number[]): boolean => xs.includes(1)\n", "b.ts": `import "./a.ts"\n${b}\n` })
+    return (await extractTypeValid("tsconfig.json", { repoRoot: root })).outcomes.find((o) => o.decl === "v:a.ts#has")?.codes
+  }
+  it("a call of a prototype's method under it is not believed: `push` puts a 1 into `Array.prototype`", async () => {
+    expect(await usesIncludes('const at = (k: "indexOf"): number => Array.prototype[k](1); export const p = at("push" as any)')).toEqual(["TSL-E244"])
   })
   // (`Array[Symbol.species]` is `Array`.)
   it.each([
     ["its name", "export const p = 1; (Array as any)[Symbol.species].prototype.includes = 1"],
     ["a symbol", "export const p = (s: symbol): void => { (Array as any)[s].prototype.includes = 1 }"],
     ["a pattern", "const { [Symbol.species]: C } = Array as any; export const p = 1; C.prototype.includes = 1"],
+    ["the constructor of any object", "export const p = (k: string): void => { (globalThis as any)[k].constructor[Symbol.species].prototype.includes = 1 }"],
   ])("a constructor under `Symbol.species` is the constructor: %s", async (_, code) => {
-    const root = project({ "a.ts": "export const has = (xs: readonly number[]): boolean => xs.includes(1)\n", "b.ts": `import "./a.ts"\n${code}\n` })
-    expect((await extractTypeValid("tsconfig.json", { repoRoot: root })).outcomes.find((o) => o.decl === "v:a.ts#has")?.codes).toEqual(["TSL-E244"])
+    expect(await usesIncludes(code)).toEqual(["TSL-E244"])
   })
 })
 describe("a write to an object that the source does not show, under such a key (T-P6-692)", () => {

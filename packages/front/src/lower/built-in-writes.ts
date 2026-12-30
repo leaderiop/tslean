@@ -1109,7 +1109,7 @@ function within(part: Part, name: string | undefined): readonly Part[] {
       return isConstructor(part) || part.owner === SOME ? [{ owner: part.owner, side: "instance" }] : []
     // (Each built-in constructor that has it answers with itself.)
     case "@@species":
-      return isConstructor(part) || part.owner === SOME ? [part] : []
+      return isConstructor(part) ? [part] : []
     // `import * as c from "node:console"`
     case "default":
       return NODE_GLOBALS.has(part.owner) ? [part] : []

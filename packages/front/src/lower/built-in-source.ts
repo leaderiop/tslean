@@ -476,11 +476,10 @@ export class Source {
     const parts = this.#partsOfKey(key)
     return parts?.every((part) => this.adapter.typeFacts(part).has("numberLike")) === true ? [] : [undefined]
   }
-  /** The names that the type of the key says, where it says each: for a use that does no harm under another name. */
-  namesByType(access: Node): readonly string[] | undefined {
+  /** The names that the type of the key says, `undefined` among them for any: for a use that does no harm under another name. */
+  namesByType(access: Node): readonly (string | undefined)[] | undefined {
     const parts = access.kind === SyntaxKind.PropertyAccessExpression ? undefined : this.#partsOfKey(view(access).argumentExpression!)
-    const names = parts?.map((part) => certain(() => this.adapter.stringLiteralText(part)))
-    return names?.every((name) => name !== undefined) === true ? names : undefined
+    return parts?.map((part) => certain(() => this.adapter.stringLiteralText(part)))
   }
   #partsOfKey(key: Node): readonly TypeRef[] | undefined {
     const type = this.typeAt(key)
