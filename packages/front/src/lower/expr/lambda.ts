@@ -2,8 +2,7 @@ import { forEachNode, isUnknownType } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { builtinRefOfOrigin } from "@ts-lean/tsir/builtins"
 import { resolveOrigin } from "../../origin.ts"
-import { assignedIdentifiers, lateCapturedWrite } from "../../ownership/captures.ts"
-import type { BindingRef } from "../../ownership/captures.ts"
+import { assignedIdentifiers } from "../../ownership/captures.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { mapType, restListOf } from "../../types.ts"
@@ -11,10 +10,11 @@ import { bindCarrierName, bindLocal, lowerExpr, refuseExpr, refuseOtherRestParam
 import { findEmbeddedDiagnostic } from "../../types/codes.ts"
 import { localSourceName } from "../../tsir-scope.ts"
 import type { LowerContext } from "../context.ts"
+import { bindingOf, closure } from "../closure.ts"
 import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "../default-params.ts"
 import { completesNormally } from "../../tsir-completion.ts"
 import { landedFunctionType, landsIf } from "./landing.ts"
-import { ctxSpan, deferredType, typeAt } from "./lowered.ts"
+import { deferredType, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { unknownCallbackParam } from "./unknown-elements.ts"
 import { widerRecordClassValue } from "./wider-record.ts"
@@ -120,68 +120,51 @@ export function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   // A parameter default is read by the lowered body (its head binding `let k := k' ?? e`, T-P6-31), so its
   // enclosing locals are captures too: the initializers first, in parameter order, then the body (source order).
   const captures = collectCaptures(view.parameters.flatMap((parameter) => (parameter.initializer === undefined ? [] : [parameter.initializer])), view.body, ctx)
-  const outerNames = new Set([...ctx.locals.values()].map(localSourceName))
-  // The read half of R-Capture (T-P0-34): the enclosing function must not
-  // assign a captured local while this closure can still be called.
-  const late = lateCapturedWrite(
-    node as never,
-    (identifier) => bindingOf(ctx, identifier as Node),
-    consumedInPlace(ctx, node),
-    // A cheap pre-filter only; the check itself is by symbol.
-    (name) => outerNames.has(name),
-  )
-  if (late !== undefined) {
-    const line = ctxSpan(ctx, late.write as Node).line
-    return refuseExpr(
-      ctx,
-      "TSL-E302",
-      node,
-      late.reason === "inside"
-        ? `the lambda assigns the captured local "${late.name}" (line ${line}): JS mutates the shared binding, the model would mutate a copy inside the callback`
-        : `the lambda reads the captured local "${late.name}", which the enclosing function assigns again at line ${line}${late.reason === "loop" ? " in a loop that also creates the lambda" : " after the lambda is created"}: JS reads the binding when the lambda runs, the model reads the value it had when the lambda was created. Bind the value to a new const before creating the lambda, or pass it as an argument`,
-    )
-  }
-  if (blockBody) {
-    // Block bodies, unlike expression bodies, can write. Refuse what the emitted
-    // `fun … => do …` would mishandle instead of lowering it to a snapshot.
-    // By binding first: an assignment (`n = …`, `n += …`, `n ??= …`, `n++`, a
-    // destructuring or a `for…of` head) whose target's checker symbol is a
-    // local of the enclosing scope (T-P0-56/T-P0-58: by name, a lambda-local
-    // `let t` shadowing a captured `t` was refused when the lambda assigned it).
-    const write = assignedIdentifiers(view.body as never).find((target) => {
-      const ref = bindingOf(ctx, target as unknown as Node)
-      return ref !== undefined && ctx.locals.has(ref.id)
-    })
-    if (write !== undefined) {
-      return refuseExpr(ctx, "TSL-E302", view.body, `the lambda assigns the captured local "${write.text ?? ""}": JS mutates the shared binding, the model would mutate a copy inside the callback`)
+  let landed: TsirType | undefined
+  const made = closure(ctx, node, { what: "lambda", inPlace: consumedInPlace(ctx, node) }, () => {
+    if (blockBody) {
+      // Block bodies, unlike expression bodies, can write. Refuse what the emitted
+      // `fun … => do …` would mishandle instead of lowering it to a snapshot.
+      // By binding first: an assignment (`n = …`, `n += …`, `n ??= …`, `n++`, a
+      // destructuring or a `for…of` head) whose target's checker symbol is a
+      // local of the enclosing scope (T-P0-56/T-P0-58: by name, a lambda-local
+      // `let t` shadowing a captured `t` was refused when the lambda assigned it).
+      const write = assignedIdentifiers(view.body as never).find((target) => {
+        const ref = bindingOf(ctx, target as unknown as Node)
+        return ref !== undefined && ctx.locals.has(ref.id)
+      })
+      if (write !== undefined) {
+        return refuseExpr(ctx, "TSL-E302", view.body, `the lambda assigns the captured local "${write.text ?? ""}": JS mutates the shared binding, the model would mutate a copy inside the callback`)
+      }
+      // Then by place, over the lowered body: a write rooted at a local the body
+      // does not declare is a write through a capture (`o.n = …`, `a[i] = …`), and
+      // one rooted at the lambda's own parameter is a write through a borrowed
+      // argument. Neither is an effect the function summary could carry.
+      // A defaulted parameter's binding is the parameter (it may be the caller's value): its writes are refused alike.
+      const foreign = foreignWrite(body as readonly TsirStmt[], new Set([...params.map((p) => p.id), ...boundAsParameter]), patternNames)
+      if (foreign !== undefined) {
+        const name = localSourceName(foreign.root)
+        return foreign.viaParameter
+          ? refuseExpr(ctx, "TSL-E230", view.body, `the lambda assigns its own parameter "${name}" or a field of it; bind a new local (\`const y = …\`) and return it`)
+          : refuseExpr(ctx, "TSL-E302", view.body, `the lambda writes through the captured local "${name}": JS mutates the shared object, the model would mutate a copy inside the callback`)
+      }
     }
-    // Then by place, over the lowered body: a write rooted at a local the body
-    // does not declare is a write through a capture (`o.n = …`, `a[i] = …`), and
-    // one rooted at the lambda's own parameter is a write through a borrowed
-    // argument. Neither is an effect the function summary could carry.
-    // A defaulted parameter's binding is the parameter (it may be the caller's value): its writes are refused alike.
-    const foreign = foreignWrite(body as readonly TsirStmt[], new Set([...params.map((p) => p.id), ...boundAsParameter]), patternNames)
-    if (foreign !== undefined) {
-      const name = localSourceName(foreign.root)
-      return foreign.viaParameter
-        ? refuseExpr(ctx, "TSL-E230", view.body, `the lambda assigns its own parameter "${name}" or a field of it; bind a new local (\`const y = …\`) and return it`)
-        : refuseExpr(ctx, "TSL-E302", view.body, `the lambda writes through the captured local "${name}": JS mutates the shared object, the model would mutate a copy inside the callback`)
-    }
-  }
 
-  const typed = typeAt(ctx, node)
-  // A callback over a list of `unknown` values (T-P0-45): the checker's type names `any` for the parameter the lowering
-  // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
-  const own = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
-  const landed = landedFunctionType(ctx, node, params, body as TsirExpr | readonly TsirStmt[], blockBody && completesNormally(body as readonly TsirStmt[]))
-  // The default bindings run first, in parameter order; an expression body becomes the block that returns it.
-  const withDefaults: TsirExpr | readonly TsirStmt[] = head.length === 0
-    ? (body as TsirExpr | TsirStmt[])
-    : prependHeadBindings(head, blockBody ? (body as readonly TsirStmt[]) : [{ k: "return", value: body as TsirExpr }])
-  // After its body, so a wider value it returns is refused where it is returned (T-P6-103).
-  const wider = widerRecordClassValue(ctx, node)
-  if (wider !== undefined) return wider
-  return landsIf(landed !== undefined, { k: "lambda", params, body: withDefaults, captures, type: landed ?? own, span: ctxSpan(ctx, node) })
+    const typed = typeAt(ctx, node)
+    // A callback over a list of `unknown` values (T-P0-45): the checker's type names `any` for the parameter the lowering
+    // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
+    const own = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
+    landed = landedFunctionType(ctx, node, params, body as TsirExpr | readonly TsirStmt[], blockBody && completesNormally(body as readonly TsirStmt[]))
+    // The default bindings run first, in parameter order; an expression body becomes the block that returns it.
+    const withDefaults: TsirExpr | readonly TsirStmt[] = head.length === 0
+      ? (body as TsirExpr | TsirStmt[])
+      : prependHeadBindings(head, blockBody ? (body as readonly TsirStmt[]) : [{ k: "return", value: body as TsirExpr }])
+    // After its body, so a wider value it returns is refused where it is returned (T-P6-103).
+    const wider = widerRecordClassValue(ctx, node)
+    if (wider !== undefined) return wider
+    return { params, body: withDefaults, captures, type: landed ?? own }
+  })
+  return "code" in made ? made : landsIf(landed !== undefined, made)
 }
 
 /** The `fn` type of a lambda whose parameters the lowering typed (an `unknown` callback parameter, T-P0-45): those
@@ -194,18 +177,6 @@ function unknownLambdaType(ctx: LowerContext, node: Node, params: readonly { rea
   const result = returned === undefined ? undefined : mapType(ctx.types, returned, node, 0)
   if (result === undefined || "code" in result || findEmbeddedDiagnostic(result) !== undefined) return undefined
   return { k: "fn", params: params.map((p) => p.type), result, throws: null }
-}
-
-/** The checker binding an identifier names: the symbol id and the declaration
- * node (a shorthand property value resolves to the variable, not the property). */
-function bindingOf(ctx: LowerContext, identifier: Node): BindingRef | undefined {
-  const parent = identifier.parent
-  const shorthand = parent !== undefined && parent.kind === SyntaxKind.ShorthandPropertyAssignment && (parent as unknown as { name: Node }).name === identifier
-  // No symbol means "not a binding" (a late write or a capture is not tracked): a
-  // contained panic must not read as that.
-  const symbol = certain(() => (shorthand ? ctx.adapter.shorthandValueSymbol(parent) : ctx.adapter.symbolAt(identifier)))
-  if (symbol === undefined) return undefined
-  return { id: ctx.adapter.symbolId(symbol), declaration: certain(() => ctx.adapter.primaryDeclaration(symbol)) as never }
 }
 
 /** A closure that has finished running before the next statement starts: an

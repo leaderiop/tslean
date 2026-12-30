@@ -975,7 +975,9 @@ local, or that is invoked while the capturing function can still observe the loc
 through another path, is refused: `TSL-E302`. A callback argument handed to a loop or
 higher-order library model is additionally subject to R-LiveIteration.
 
-*Where each half is enforced (the lowering, `lowerLambda`).* The **write half** — the
+*Where each half is enforced (the lowering, `lowerLambda`; for the read half and an assigned local, `closure` in
+`packages/front/src/lower/closure.ts`, the one place that makes a function value, the generator of `Effect.gen`
+included; T-P6-742, CCR-EL-733).* The **write half** — the
 closure assigns a captured local, or writes through a captured object — is refused by
 `scanCaptureMutations` and a place scan of the lowered body. The **read half** — the
 enclosing function assigns a captured local while the closure can still be called — is
@@ -995,7 +997,11 @@ decision is syntactic and conservative, over the function that declares the loca
 - a callback **consumed in place** (an argument of an `Array`/`ReadonlyArray` method, or
   an immediately invoked lambda) has finished before the next statement, so only an
   assignment inside the closure itself is refused. A closure handed to any other function
-  may be kept by it and is not in place.
+  may be kept by it and is not in place;
+- the **generator** of an `Effect.gen(…)` that is itself the operand of a `yield*` is
+  consumed in place too: the effect has run to its end before the next statement. An
+  effect that has a name, or that is handed to a function (`Effect.map(Effect.gen(…), f)`),
+  may run later and is not in place.
 
 Module-level `let` and function declarations inside a body are refused earlier
 (`TSL-E231`, `TSL-E232`) and never reach this check.

@@ -1,12 +1,12 @@
-import { walkStmts, type Diagnostic, type LibModelId, type LocalId, type Place, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { walkStmts, type Diagnostic, type LibModelId, type LocalId, type Place, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind } from "../tsapi.ts"
 import type { Node } from "../tsapi.ts"
 import { mapType } from "../types/context.ts"
-import { spanOf } from "../span.ts"
 import { effectChannels } from "../adapters/effect-types.ts"
 import { enterGenBlock, leaveGenBlock } from "../adapters/effect.ts"
 import { refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import type { LoweredStatements } from "./lowered-statements.ts"
+import { closure } from "./closure.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import type { Lowered } from "./expr/lowered.ts"
 
@@ -72,15 +72,23 @@ export function lowerGeneratorFunction(
 
   const captures = tsirCaptures(lowered as readonly TsirStmt[])
   const genBlock: TsirStmt = { k: "genBlock", lib, body: lowered as readonly TsirStmt[] }
-  const lambda: TsirExpr = {
-    k: "lambda",
+  // The block is a closure: it reads and writes the locals around it when the effect runs (T-P6-742).
+  const lambda = closure(ctx, generator, { what: "generator", inPlace: ranInPlace(call) }, () => ({
     params: [],
     body: [genBlock],
     captures,
     type: { k: "fn", params: [], result: type, throws: null },
-    span: spanOf(generator, ctx.sf, ctx.repoRoot),
-  }
+  }))
+  if ("code" in lambda) return lambda
   return lowerOpaqueCall(ctx, { call }, { libCall: { model: lib, form: null, receiver: null, args: [lambda], type } }, call, "the block owner")
+}
+
+/** Whether the effect of `call` runs where it stands, to its end, before the next statement starts: `yield* Effect.gen(…)`. An effect that
+ * has a name, or that is handed to a function, may run later. */
+function ranInPlace(call: Node): boolean {
+  let parent = call.parent
+  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) parent = parent.parent
+  return parent !== undefined && parent.kind === SyntaxKind.YieldExpression
 }
 
 /** The locals the lowered block reads but does not bind (its `let`s, loop

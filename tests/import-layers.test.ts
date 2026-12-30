@@ -36,7 +36,7 @@ const LAYERS: Layers = {
   scope: { files: ["lower/context.ts", "lower/expr/lowered.ts", "lower/lowered-statements.ts"], below: ["values", "source", "types"] },
   questions: {
     files: [
-      "adapters/async.ts", "adapters/json.ts", "lower/call-flows.ts", "lower/claimed-results.ts", "lower/unknown-uses.ts",
+      "adapters/async.ts", "adapters/json.ts", "lower/call-flows.ts", "lower/claimed-results.ts", "lower/closure.ts", "lower/unknown-uses.ts",
       ...["absentable", "call-claims", "callback-place", "checker-types", "compound-assignment", "constant-value", "date-operand", "demanded-type", "eq", "from-entries", "landing", "lib-const", "lit", "member-sources", "member-symbols", "narrowing", "object-type", "open-record", "origins", "own-parameters", "present", "regex", "spread-merge", "syntax", "this", "to-string", "total-pure", "type-facts", "unknown-elements", "wider-record"].map((name) => `lower/expr/${name}.ts`),
     ],
     below: ["values", "source", "types", "ownership", "scope"],
@@ -80,6 +80,13 @@ describe("the layers of the front end (ADR-EL-025)", () => {
     expect(IMPORTS.length).toBeGreaterThan(500)
     expect(READ.filter((one) => !IMPORTS.includes(one))).toEqual([AREAS])
     expect(IMPORTS.filter(({ to }) => !FILES.includes(to))).toEqual([])
+  })
+
+  it("one file makes a closure, and it asks what the closure captures (TSL-E302, T-P6-742)", () => {
+    // A type that names the node says `readonly k:`.
+    const makes = (source: string): boolean => /(?<!readonly )\bk: "lambda"/.test(source)
+    expect(FILES.filter((file) => makes(SOURCES[file]!))).toEqual(["lower/closure.ts"])
+    expect(makes('const made = { k: "lambda", params }')).toBe(true)
   })
 
   it("no cycle of value imports", () => {

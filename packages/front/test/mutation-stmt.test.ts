@@ -132,12 +132,11 @@ describe("T-P2-128 Effect.gen blocks (lower/gen.ts)", () => {
     expect(GEN_REFUSED.map(([name, marker, text]) => observed(x, GEN_DIR, name, "TSL-E401", marker, text))).toEqual(
       GEN_REFUSED.map(([name]) => ({ name, status: "refused", codes: ["TSL-E401"], located: true })),
     )
-    // A block that only assigns an outer local captures it (the assigned place's root); a for…of binding and a `let`
-    // inside the block are bound by it, not captured.
-    expect(["assignsOuter", "loopInGen"].map((name) => ({ name, ...outcomeOf(x, name), captures: genLambdaOf(x, name).captures }))).toEqual([
-      { name: "assignsOuter", status: "extracted", codes: [], captures: ["l:n"] },
-      { name: "loopInGen", status: "extracted", codes: [], captures: ["l:xs"] },
-    ])
+    // A for…of binding and a `let` inside the block are bound by it, not captured.
+    expect(outcomeOf(x, "loopInGen")).toEqual({ status: "extracted", codes: [] })
+    expect(genLambdaOf(x, "loopInGen").captures).toEqual(["l:xs"])
+    // A block that assigns an outer local is refused as a lambda is (T-P6-742).
+    expect(outcomeOf(x, "assignsOuter")).toEqual({ status: "refused", codes: ["TSL-E302"] })
     // A field assignment inside the block reaches its root local: refused by the interior-assignment rule only.
     expect(outcomeOf(x, "fieldInGen")).toEqual({ status: "refused", codes: ["TSL-E314"] })
   })
