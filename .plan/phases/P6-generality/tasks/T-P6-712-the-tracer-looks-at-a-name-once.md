@@ -3,7 +3,7 @@ id: T-P6-712
 title: "The program that notes what a test file reads looks at the same name once, until a name changes: it takes a fifth of the processor time of the long test files"
 phase: P6
 lane: process
-status: review
+status: dropped
 owner: obj-O3
 claimed_at: 2026-12-30T16:30Z
 size: M
@@ -106,3 +106,12 @@ A prototype that does not look again at a call it has looked at since the last c
 
 **Checks of PROTOCOL §7 on 9ba80adc3:** static-steps, source-readers, both changed test files with `test-record.mjs run`, check-gate-readers: all green.
 **Not run:** the 14 planted mistakes, which need the user's own yes; a whole gate; `pnpm check`; mutation tests.
+
+**2026-12-30, a091-successor-2: review → dropped, by the coordinator's decision.** The goal of 40 % was set before and is not met (33 %; cli 37 %), and the pairs show no gain for a landing (529.6 s before, 529.3 s after). For that the part that decides which tests may be skipped would change.
+- **Why a tracer a third cheaper does not show in the whole:** it is only 8 % of these files' processor time (41.8 of 529.6 s), so a third of it is 13.6 s, 2.6 %. In the same 30 pairs everything else took 13.3 s more with the new one. By the spread of the pairs the chance error of such a sum is about 8 to 9 s, so whether that is chance or a real cost of the new tracer is not known.
+- **The numbers and the way the kinds were counted** are in the entry above. Its remaining run of the checking build was ended by the coordinator's order after 5 more files, nothing new among them; the run of analyze-lean-replay on the new base was ended too, without a result.
+- **The review was stopped** without a verdict: a868d9042a7000864 had read about a third of the tracer.
+- **No gap was found** in what main's tracer records.
+- **Not on main, and not about speed:** instruction 6, the reason without a key that names the old compiled file, which T-P6-713 left to this task. It is in `scripts/lib/test-record.mjs` on the branch.
+- **The planted mistakes** are not needed any more; none was planted.
+- **The branches stay:** `tsl/T-P6-712` (d1e33bc6f, on 39f576652) and `tsl/T-P6-712-land` (9ba80adc3, on abc366207).
