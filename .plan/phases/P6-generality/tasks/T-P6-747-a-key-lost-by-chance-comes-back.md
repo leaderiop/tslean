@@ -15,6 +15,7 @@ touches:
   - "scripts/test-record.mjs"
   - "scripts/run-check.mjs"
   - "tests/test-reuse.test.ts"
+  - "tests/test-reuse-changes.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "packages/cli/test/walled-build.test.ts"
   - "packages/drt/test/stopped-worker.test.ts"
@@ -66,3 +67,5 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 - **Shown** with a small program behind `bwrap`: one process makes 1,500 folders while another asks for each until it is there. One of two runs had no key, with 16 such reasons. With the folders made before, none of two runs lost it. The real `walled-build` was not caught in the act; but all 12 paths with this reason in the kept records are folders of a Lake build, which Lake makes from parallel jobs.
 - **Why nothing is changed there:** "not there" and then "there" is a real contradiction for the tracer. Giving up the key is the safe answer, and one run more is a small price. So scope 4 ends here, and `packages/cli/test/walled-build.test.ts` stays as it is.
 - **Why the halves are apart:** T-P6-375 (7fc44bbb5). A file that was red alone joins the list of the vitest run, so that run begins last. Memory was not the reason given; T-P6-587 counts it since then in each half by itself.
+
+**2026-12-31, a091-successor-2: why `stopped-worker` has no key.** Its row `lookup` asks for the address of `localhost`. The C library finds two and opens a network socket for each to put them in order, and the tracer gives up the key for that. With the name `127.1` Node makes the same request (`GETADDRINFOREQWRAP`), and no socket is opened: shown under the tracer. One line, in this task.
