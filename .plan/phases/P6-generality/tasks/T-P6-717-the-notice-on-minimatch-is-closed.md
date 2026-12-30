@@ -3,7 +3,7 @@ id: T-P6-717
 title: "The security notice on minimatch below Stryker is closed"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T17:37Z
 size: S
@@ -67,3 +67,12 @@ Dependabot alert 32 (GHSA-p9q2-3w37-w9wr, CVE-2026-162207, medium, development o
 - **Read only after the install (20:46Z), which point 2 asks for before it:** the change of `@isaacs/nonrecursive-glob-match`'s `index.js` (a limit on the steps, "pattern is too complex to match"; the rest is layout and a faster comparison) and minimatch's `escape`, `unescape` and `assert-valid-pattern`. Its `numeric-range` and `parse-class` I have searched, not read. The reviewer read the published differences after the install too. Nothing found in any of them.
 - **What Node loads is new:** from 11.0.25 the package's entry is `index.min.js`, one packed file with balanced-match, brace-expansion and nonrecursive-glob-match inside. I did not read that file as code; a search finds no import, network or eval in it, only `process.platform` and the test variable `__MINIMATCH_TESTING_PLATFORM__`. The comparison of 25,228,875 questions asked this file, the readable `index.js` and 11.0.10.
 - **Control of the comparison:** `[\^a]` against `b` is true in 11.0.10 and false in 11.0.25, so the versions are really asked apart. No pattern of ours has such a class.
+
+### 2026-12-30T21:39Z · obj-O1-rev-262 · review → done
+- **Did:** read the change, approved. Only the override and the three packages move; the three hashes in the lock file are those of the registry on 2026-12-30, and none of the three has an install script.
+- **Published files:** I read the differences of the readable builds of all three after the install, `numeric-range` (equal leading digits are taken in one step) and `parse-class` (`^` is escaped too) among them. A search of every built file, the packed ones too, finds no network, process or eval.
+- **Not read as code:** the packed `index.min.js` that Node loads from 11.0.25. That it answers like the readable build rests on the author's comparison and on mine. It also has brace-expansion inside, so a later notice on that package is not closed by our lock file's version of it alone.
+- **The same files:** Stryker's own `FileMatcher` with absolute paths and `stryker.config.mjs` for tsir, front and translate, old against new: 11 patterns and 8,585 files each, 28,215 yes, none differs. Control: `[\^a]` against `b` is true in 11.0.10 and false in 11.0.25.
+- **Checks:** by the author on 2d5a6186b `static-steps`, `guards`, `source-readers`, `source-rows`, `documents` and `plan-state`, green by the gate's own lines, which I read and did not repeat. By me: `static-steps` 0 on this commit, with the new packages installed without scripts.
+- **For the landing:** every worktree needs `pnpm install --frozen-lockfile`. The lock file is in the key of each record, so the round ends all of them.
+- **Not run:** a mutation run (D-21), `pnpm check`, whole suites. Whole suites: in the gate.
