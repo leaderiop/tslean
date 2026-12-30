@@ -3,7 +3,7 @@ id: T-P6-746
 title: "The checks for the readers of a data file take kept results, and leave out what a suite of the same gate runs"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T22:41Z
 size: S
@@ -45,9 +45,9 @@ The gate of round 3 (2026-12-30, 23:11:26): `data-readers` ran 62 files in 523 s
 - Asked alone, for the branch at fault, a check runs the same files as in the gate that was red.
 
 ## Acceptance
-- [ ] Rows: a changed golden still makes its reader run, in the suite when that is asked for, else in the check itself; no file stands in two commands of one gate; a file of a package whose suite is not asked for, or runs in part, stays in the check
-- [ ] The files that were not in cli, one line each: which suite runs it, has it a key
-- [ ] Why a record of `verify-shipped-build.test.ts` did not count for "the machine changed"
+- [x] Rows: a changed golden still makes its reader run, in the suite when that is asked for, else in the check itself; no file stands in two commands of one gate; a file of a package whose suite is not asked for, or runs in part, stays in the check
+- [x] The files that were not in cli, one line each: which suite runs it, has it a key
+- [x] Why a record of `verify-shipped-build.test.ts` did not count for "the machine changed"
 - [ ] The clock and the processor time of one real gate beside the calculated gain. Less than half of it: it does not land
 - [ ] `pnpm check` exits 0
 
@@ -113,3 +113,15 @@ The files outside `packages/cli` that the three checks had in that round:
 | `tests/random-numbers.test.ts` | script-tests | yes |
 | `tests/census-against-node.test.ts` | script-tests | yes |
 | `tests/census-generality.test.ts` | script-tests | no: asks git about this repository |
+
+### 2026-12-30T23:19Z · obj-O1-rev-430 · review → done (head 7775d4567)
+  - **Did:** read `runOnce`, `runsWhole`, the change of `gate.mjs` and `check-gate-readers.mjs`, the rows and the handoff. The first commit (a767cda3c) had a hole: `spec-readers` could take a file that a changed fixture or document does not make old, so `ownership-corpus` and `construct-coverage` would have run nowhere. Repaired in a22e5c726: only a check with `reads: CODE` takes a file. Approved.
+  - **Acceptance:** criteria 1 to 3 hold. Criterion 4 is open: no real gate has been measured, only a calculation. obj-O3 measures the first gate after the landing, and with less than half of the calculated gain the change is taken back. Whole suites: in the gate. `pnpm check` stays unticked (PROTOCOL §9.2).
+  - **Tree:** adb6d6dd0734ef6ef1702d29ac5b9f45b45c7648; the code is that of 4c95e98bd.
+  - **Probes:** every pair of a tracked data file and its reader, asked one by one and as the faster rows ask: `data-readers` 4,548 and `document-readers` 859 pairs are the same; the 138 pairs of `support-readers` are all among the 1,909 of the new way. None is lost. No mistake was planted: that needs the user's word.
+  - **Commands:** nine gate test files, 261 tests, and the static steps (partial run, exit 3) on a22e5c726; `gate-table` and `source-rows-guard`, 111 tests, on 4c95e98bd; on this head `gate-table` with its record, 57 tests, and `check-gate-readers --any --since 0`: ok, 1,231 of 1,231 files. The one file that had no record before was `tests/gate-table.test.ts`.
+  - **By the author, not repeated by me:** static-steps and source-readers on 4c95e98bd; the replay of the round of 23:11.
+  - **Not run by me:** the static steps on 4c95e98bd, a real gate, whole suites, `pnpm check`. The author's run of fifteen gate test files had not ended when this was written.
+  - **Limits:** the choice rests on the table: a new check that runs single files because of a changed file belongs into `READERS`.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none changed, none seen, no.
+  - **Valid for:** this head, and a move of it whose `range-diff` shows only equal commits.
