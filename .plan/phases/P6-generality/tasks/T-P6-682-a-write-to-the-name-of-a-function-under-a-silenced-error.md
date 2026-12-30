@@ -3,7 +3,7 @@ id: T-P6-682
 title: "A write to the name of a function or an import under a silenced error gives a false PROVEN"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: obj-O9
 claimed_at: 2026-12-30T01:37Z
 size: S
@@ -11,11 +11,23 @@ priority: critical-path
 depends_on: [T-P6-679]
 human_gate: null
 touches:
+  - "packages/front/src/lower/written-names.ts"
   - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/types/classes.ts"
+  - "packages/front/src/diagnostics.ts"
   - "packages/front/test/written-name.test.ts"
+  - "packages/front/test/regexp-constants.test.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-682.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
+ccr: CCR-EL-682
 ---
 
 # T-P6-682 — A write to a name that cannot be written
@@ -67,3 +79,20 @@ The list is one of programs tried, not of all errors that TypeScript has.
 - Branch `tsl/T-P6-682` on `tsl/T-P6-679` (a67099445). Reviewer: a16a6959638695214.
 - The coordinator's rule, which replaces instruction 1: a name is constant for its readers only if no write to it is anywhere in the program, whatever it was declared as. A write is any target of an assignment, also in code that is refused, unread or not extracted, and under a silenced error. A reader of a written name gets what a reader of a `let` gets. The constant may stay where the write is proven to throw always, before a reader can see another value.
 - Instructions 2 and 3 become a task of their own if they do not fall out of the rule.
+
+### 2026-12-30T02:47Z · obj-O9 · in-progress → review
+- Head: c4b5ca66f on `tsl/T-P6-682`, four commits on T-P6-679's ca4d7c522. CCR-EL-682, new code `TSL-E253`. The mutants, the price and the end-to-end run were made before the rebase from a67099445 (6c6fef8cb there); the range-diff has only "=".
+- **The rule** (`packages/front/src/lower/written-names.ts`): a function, a class or a `const` that the program writes is refused at its declaration, naming the first write, and its readers with it (`TSL-E217`), as those of a `let`. A write is every assignment target in every source file of the program, by any name of the declaration: also in code that is refused, that nobody calls or that is not extracted. The source is read and not the diagnostic.
+- **A second false acceptance, with no silenced error at all**: `eval("g = () => 2")` in the module or in a function writes `g`; the readers of `g` were accepted with 1 and Node gives 2. A file with a direct call of `eval` has its functions and classes refused.
+- **Why not leave the constant where the write throws** (the coordinator's question): in an ES module a write to a `const` or an import throws, and Node shows it in each row. In a file that `tsc` compiles to CommonJS, a write to an imported name takes effect: tried on a `const` and on a function, in two module settings, and Node gives the new value each time. So a written `const` is refused in both.
+- **Not a write**: one through the object of a module (`L.v = 2`, a second name for `L`, `Object.assign(L, …)`, `Reflect.set`). In an ES module none of them changes the value. For a CommonJS file the readers were refused already by the state of the module: seven such programs in two module settings, all `TSL-E217`.
+- **A local `const` that is written** is refused with the code (it failed the Lean build). A parameter that is written stays as it was.
+- **Rows with Node's answer**: 139 programs: 24 forms of a write on a function, a class, a constant and a constant with a function, and where a write can stand.
+- **Not covered**: an indirect `eval` or `new Function` that writes a function of a script file (a file without import and export).
+- **Enums and namespaces**: a reader of their members is refused with or without a write (`TSL-E213`), eight programs.
+- **Price**: 1 of 747 programs changes (a67099445 → f0854122d; the commit after it changes one test). The function `build` of `regexp-constants/built`, which calls `eval`, was refused with `TSL-E209` and is now with `TSL-E253`. The first price showed three: `eval("1 + 1")` counted as a write, and it no longer does.
+- **Mutants by hand**: 27 at the end, 24 killed. Three live and change no answer: the cache, the declaration files (they write nothing) and a check that only the type needs. Two earlier ones showed conditions without use, which are gone.
+- **End to end**: `verify` on the program of the finding, with a class, a pattern and a loop beside it, refuses all 17 declarations and exits 0, without the proof file, since none of the functions reaches Lean. The first such run ended in an internal error, "duplicate declaration id": a written class had two outcomes. It is refused in the one test of the shape of a class now, and a row asks that no declaration has two outcomes. A data class and a service class of Effect are covered too.
+- **Checks at c4b5ca66f**: `source-readers`, `source-rows`, `static-steps`, `guards` 0; `written-name`, `declared-twice`, `regexp-constants`, `front-hygiene`, `program-config` and `mutation-scope` pass. At f0854122d `regexp-constants`, `lower-module`, `lower-expr`, `corpus-accounting` and `front-hygiene` pass. Of the other front test files that name what changed, all passed just before f0854122d was committed, but `long-programs`: six rows are red there as at 83cbe2bd0, and obj-O7 repairs them.
+- Instructions 2 and 3: the local `const` is here, the rest is T-P6-685.
+- Whole suites: in the gate. This task cannot be `done` before T-P6-679.

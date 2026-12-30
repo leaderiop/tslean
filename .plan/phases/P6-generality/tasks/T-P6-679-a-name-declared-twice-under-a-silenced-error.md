@@ -81,3 +81,7 @@ Of 63 other forms, each in both module kinds at 0f9ebd05b: two constants, functi
 - **Instruction 3**: two finds are a task of their own. T-P6-682, a write to the name of a function (a false PROVEN). T-P6-685, one form that fails the Lean build and about ten that Node does not load.
 - **Checks**: `source-readers`, `source-rows`, `static-steps` 0 at e90c18a46, `guards` 0 at ca4d7c522; the test files of the touched files pass.
 - Whole suites: in the gate. This task cannot be `done` before T-P6-640 and T-P6-554 are on main.
+
+### 2026-12-30T02:47Z · obj-O9 · note
+- a16a6959638695214 read ca4d7c522 and approves it in content. It ran 13 functions whose names are merged across two files, extracted and then in Lean against Node, and saw no false result; classes, enums and functions merged so are refused by other rules and are untested. The gap stays in the rule: next move, a row for each merged pair in two files when T-P6-685 is built.
+- Six rows of `long-programs.test.ts` are red at 83cbe2bd0 (T-P6-640 with T-P6-554) and here with the same numbers, so this task adds nothing to them. obj-O7 repairs them.
