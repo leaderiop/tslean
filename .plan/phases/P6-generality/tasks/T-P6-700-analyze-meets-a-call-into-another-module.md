@@ -3,7 +3,7 @@ id: T-P6-700
 title: "`analyze` reports an internal error of ts-lean for a function that calls one of another module"
 phase: P6
 lane: smt
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T12:56Z
 size: S
@@ -77,3 +77,19 @@ It is not T-P6-336: there a type predicate claims that a place holds a function,
 - Deviations: the coordinator asked for the priority `high`; the plan has `critical-path` and `normal`, and it is `critical-path`.
 - Open: not T-P6-336, which stays filed: there the front end itself ends, at a place that a type predicate claims to be a function.
 - Next: nothing.
+
+### 2026-12-30T13:15Z · obj-O1-rev-430 · review → done (head a4ad3162b)
+- **Did:** review of ba0e5e51d and a4ad3162b on 620a71cbf, approved. In `checkFlowSorts` a callee of another module has an empty signature, so its arguments land at no site; the call itself stays an unsupported form. A callee of the same module that nothing declares stays an internal error.
+- **The question of the review:** can a row now be PROVEN, BOUNDED or REFUTED while an argument breaks something in the function of the other module? In none of my programs: the call is an unsupported form, and that alone keeps the row `unknown`.
+- **Acceptance:** the first three criteria hold; the comparison of the corpora is the author's. Whole suites: in the gate.
+- **Tree:** a4ad3162b, worktree /home/yopu/Project/Perso/tsl-O1-rev-448.
+- **Probes:** two projects of my own through `analyze`.
+  - 47 rows name a call into another module, at these places among others: statement, unused result, `&&`, ternary, array, object, lambda, `map`, loop, `try`, `throw`, argument, default, rest, template, `switch`, class constructor, re-export, default import, through a function of the same module. All `unknown`, no internal error.
+  - The only rows of the calling module with a verdict are the control without a call and one whose call stands behind a `return` (BOUNDED).
+  - Contracts: a callee with `requires`, one that throws, and callers where a path without the call breaks the `ensures`: all `unknown`.
+- **Commands:** `analyze-call-of-another-module`, `encode-flows`, `vitest-projects`, `source-rows-guard`, `builtin-facts-guard` and four files on programs of several modules: green. The static steps of the gate: passed.
+- **By the author, not repeated by me:** the 4 mutants; `analyze` on six corpora, 334 rows, 11 reasons changed and no verdict.
+- **Not run by me:** `pnpm check`, whole suites.
+- **Limits:** a counterexample on a path that does not reach the call is not looked for: `if (b) return 0; return need(n)` with `ensures __result > 0` is `unknown`, though `b = true` breaks it. Not a wrong answer, and the row was no better before.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** a4ad3162b, and a move of it whose `git range-diff` shows only equal patches.
