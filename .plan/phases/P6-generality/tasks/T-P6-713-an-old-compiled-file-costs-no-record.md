@@ -20,10 +20,13 @@ touches:
   - "tests/check-steps-fail.test.ts"
   - "tests/lean-files-are-built.test.ts"
   - "tests/pipe-11-lean-run.test.ts"
+  - "vitest.config.ts"
+  - "spec/process/definitions-of-done.md"
+  - "spec/changes/CCR-EL-693.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-693
 ---
 
 # T-P6-713 — A compiled file that nobody builds again costs no record
