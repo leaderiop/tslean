@@ -243,7 +243,11 @@ describe("T-P6-704: a function that takes functions", { timeout: 180000 }, () =>
       expect(row.how.k, name).toBe("value")
       expect(row.same, name).toBeGreaterThan(0)
     }
-    expect(rows.size).toBe(18)
+    expect(rows.size).toBe(20)
+    // Its calls are compared after a call that returns too, not only after one that throws: two each time.
+    const alone = rows.get("toldAlone")!
+    expect(alone.quiet).toBeGreaterThan(0)
+    expect(alone.calls).toBeGreaterThanOrEqual(alone.same + 2 * alone.quiet)
   })
 
   it("is found when it hands over another argument, calls in another order, once more or once less, or catches what was thrown", async () => {
@@ -255,6 +259,8 @@ describe("T-P6-704: a function that takes functions", { timeout: 180000 }, () =>
     for (const name of ["argument", "oneFewer", "given", "rest", "told", "toldAlone", "inRecord", "inList", "absent", "curried", "onward", "Kept.asked"]) expect(faults(name), name).toMatch(/Lean no end/)
     expect(faults("thrown")).toMatch(/Node throws .*thrown by function 0.*Lean another value/)
     expect(faults("caught")).toMatch(/Lean another value/)
+    // The constructor throws in both, and not the same.
+    expect(faults("Made.asked")).toMatch(/Node throws .*thrown by function 2.*Lean no object/)
   })
 
   it("is given so many functions and no more, also where a type answers with itself, or holds one part twice at each of many levels", () => {

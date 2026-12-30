@@ -26,3 +26,17 @@ export class Kept {
   constructor(f: Take) { this.f = f }
   asked(n: number): number { const f = this.f; return n === 0 ? 0 : f(7) }
 }
+/** Its constructor calls the functions too, and what one throws there ends the call of the member. The first and the third are handed in as ones
+ * that throw in the same runs. */
+export class Made {
+  readonly n: number
+  constructor(f: Take, g: Take, h: Take) {
+    const n: number = 7
+    let a = 0
+    if (n < 8) {
+      try { a = f(1) } catch { a = 1 }
+    } else a = f(1)
+    this.n = a + g(2) + h(3)
+  }
+  asked(m: number): number { return this.n === m ? 1 : 2 }
+}
