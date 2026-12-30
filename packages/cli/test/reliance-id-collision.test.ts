@@ -81,6 +81,8 @@ const entry = (r: Report, id: string): Entry | undefined => r.assumptions.find((
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "tsl-reliance-collision-"))
   mkdirSync(join(dir, "src"))
+  // Without it Node takes the files for CommonJS where no directory above says otherwise, and each declaration gets one more entry.
+  writeFileSync(join(dir, "package.json"), '{ "type": "module" }')
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
     compilerOptions: { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2022", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [], allowImportingTsExtensions: true },
     include: ["src/**/*.ts"],
