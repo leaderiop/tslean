@@ -11,15 +11,28 @@ priority: normal
 depends_on: [T-P6-678]
 human_gate: null
 touches:
+  - "packages/front/src/annotation-places.ts"
+  - "packages/front/src/comments.ts"
   - "packages/front/src/specs.ts"
   - "packages/front/test/member-specs.test.ts"
+  - "packages/front/test/declared-values.test.ts"
+  - "packages/front/test/mutation-specs-effects-specs.test.ts"
+  - "packages/front/test/comments-and-checker-panic.test.ts"
+  - "packages/front/test/support/annotations-in.ts"
+  - "packages/smt/src/index.ts"
   - "packages/smt/src/reify.ts"
   - "packages/cli/src/class-objects.ts"
   - "packages/cli/src/replay-target.ts"
   - "packages/cli/test/analyze-declared-values.test.ts"
+  - "packages/cli/test/fixtures/analyze-declared-values/**"
   - "packages/translate/test/recorded/**"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/changes/CCR-EL-681.md"
   - "docs/cli.md"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
 kpis: []
 adrs: []
 evidence: []
