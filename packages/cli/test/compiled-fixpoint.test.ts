@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
 import type { DrtReport, OracleCommand } from "@ts-lean/drt"
 import { fromJson, toJson } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
+import { translate } from "@ts-lean/translate"
 import { OracleProcess } from "../../drt/src/run.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { auditLibrary } from "../src/lean/judge.ts"
@@ -43,6 +44,10 @@ function failing(n: number): number {
 }
 function counted(n: number): number { return n === 0 ? 7 : counted(n - 1) }
 function never(): number { return never() }
+function first(stop: boolean): boolean { return stop ? true : second(stop) }
+function second(stop: boolean): boolean { return stop ? true : third(stop) }
+function third(stop: boolean): boolean { return stop ? true : first(stop) }
+function nothing(stop: boolean): void { if (stop) return; nothing(stop) }
 export function ends(n: number): number { spin(true); return n }
 export function statement(n: number): number { spin(false); return n }
 export function unusedConst(n: number): number { const _r = spin(false); return n }
@@ -51,12 +56,30 @@ export function iterated(n: number): number { let a = 0; for (const x of [n]) { 
 export function tried(n: number): number { try { spin(false); return n } catch { return 1 } }
 export function inLoop(n: number): number { let go = true; while (go) { spin(false); go = false } return n }
 export function mutual(n: number): number { even(false); return n }
+export function circle(n: number): number { first(false); return n }
+export function isVoid(n: number): number { nothing(false); return n }
 export function noEnd(n: number): number { never(); return n }
 export function manyCalls(n: number): number { return counted(3000000) + n }
 export function used(n: number): number { return spin(false) ? n : 0 }
 export function argument(n: number, stop: boolean): number { spin(stop); return n }
 export function canFail(n: number): number { failing(5); return n }
 export function looped(n: number): number { let go = true; while (go) { go = true } return n }
+`
+
+/** Recursion where the values are Effects. `built…` runs one while it makes the Effect, the others inside the Effect they give. */
+const EFFECTS = `import { Effect } from "effect"
+${SPIN}const direct = (stop: boolean): Effect.Effect<boolean> => stop ? Effect.succeed(stop) : direct(stop)
+const mapped = (stop: boolean): Effect.Effect<boolean> => stop ? Effect.succeed(stop) : Effect.map(mapped(stop), (b) => b)
+export const endsInGen = (n: number): Effect.Effect<number> => Effect.gen(function* () { spin(true); yield* direct(true); yield* mapped(true); return n })
+export const builtDirect = (n: number): number => { direct(false); return n }
+export const builtMapped = (n: number): number => { mapped(false); return n }
+export const plainInGen = (n: number): Effect.Effect<number> => Effect.gen(function* () { spin(false); return n })
+export const directInGen = (n: number): Effect.Effect<number> => Effect.gen(function* () { yield* direct(false); return n })
+export const mappedInGen = (n: number): Effect.Effect<number> => Effect.gen(function* () { yield* mapped(false); return n })
+export const gen = (stop: boolean): Effect.Effect<boolean> => Effect.gen(function* () { return stop ? stop : yield* gen(stop) })
+export const genCaller = (n: number): Effect.Effect<number> => Effect.gen(function* () { yield* gen(false); return n })
+export const flat = (stop: boolean): Effect.Effect<boolean> => stop ? Effect.succeed(stop) : Effect.flatMap(Effect.succeed(stop), (s) => flat(s))
+export const flatCaller = (n: number): Effect.Effect<number> => Effect.gen(function* () { yield* flat(false); return n })
 `
 
 /** What the kernel proves of the model. `raw` is `spin` as it was emitted before T-P6-354, without its first statement. */
@@ -127,25 +150,34 @@ const line = (text: string, of: string): number => text.split("\n").findIndex((l
 
 let project = ""
 let module: TsirModule
+let effects: TsirModule
 let oracle: OracleCommand
 
 beforeAll(async () => {
   project = tsProject({ "index.ts": SOURCE })
   const { program } = await recorded(join(project, "tsconfig.json"), { root: project })
   module = program.modules.find((m) => m.path === "index.ts") as TsirModule
-  const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module], repository: REPO }, join(tempDir("tsl-compiled-fixpoint-"), "ws"))
+  const withEffects = tsProject({ "effects.ts": EFFECTS })
+  mkdirSync(join(withEffects, "node_modules"))
+  symlinkSync(join(REPO, "node_modules/effect"), join(withEffects, "node_modules/effect"))
+  effects = (await recorded(join(withEffects, "tsconfig.json"), { root: withEffects })).program.modules.find((m) => m.path === "effects.ts") as TsirModule
+  const built = buildProgramOracle(processToolchain(resolveLake()), { modules: [module, effects], repository: REPO }, join(tempDir("tsl-compiled-fixpoint-"), "ws"))
   if ("unavailable" in built) throw new Error(built.unavailable)
   oracle = built
 }, 900000)
 
+/** The recursions here that are no tail calls: they fill the stack, and the process of the oracle ends. */
+const FILLS_THE_STACK = ["index.ts#mutual", "index.ts#circle", "index.ts#isVoid", "effects.ts#builtDirect", "effects.ts#builtMapped", "effects.ts#directInGen", "effects.ts#mappedInGen"]
+
 /** The oracle's answer to `name`, after a call that ends (the control: this process answers). "no answer": the DRT's
- * `div?`, a run that outlives its budget, or for two functions that call each other a full stack, on which the process ends. */
+ * `div?`, a run that outlives its budget, or a full stack where that is what the recursion does. */
 async function answer(name: string, args: readonly unknown[]): Promise<unknown> {
   const process = new OracleProcess(oracle, 3000)
   try {
-    const [control, a] = await process.ask([{ fn: "v:index.ts#ends", args: [{ int: "7" }] }, { fn: `v:index.ts#${name}`, args }].map((q) => JSON.stringify(q)))
+    const [control, a] = await process.ask([{ fn: "v:index.ts#ends", args: [{ int: "7" }] }, { fn: `v:${name}`, args }].map((q) => JSON.stringify(q)))
     expect(control).toEqual({ k: "ok", value: fromJson({ int: "7" }) })
-    return a!.k === "timeout" || (name === "mutual" && a!.k === "crash" && a!.detail.includes("Stack overflow")) ? "no answer" : a!.k === "ok" ? toJson(a!.value) : a
+    const none = a!.k === "timeout" || (FILLS_THE_STACK.includes(name) && a!.k === "crash" && a!.detail.includes("Stack overflow"))
+    return none ? "no answer" : a!.k === "ok" || a!.k === "success" ? toJson(a!.value) : a
   } finally {
     process.close()
   }
@@ -154,16 +186,38 @@ async function answer(name: string, args: readonly unknown[]): Promise<unknown> 
 describe("Lean issue 16887 on the pinned toolchain: no emitted form answers where the model has no value", () => {
   // Every row calls a recursion that never ends, so the model of each is `none` (`statement_none` below proves one).
   for (const [name, args] of [
-    ...["statement", "unusedConst", "iterated", "tried", "inLoop", "mutual", "mapped", "noEnd", "used", "canFail", "looped"].map((form) => [form, [{ int: "3" }]] as const),
+    ...["statement", "unusedConst", "iterated", "tried", "inLoop", "mutual", "circle", "isVoid", "mapped", "noEnd", "used", "canFail", "looped"].map((form) => [form, [{ int: "3" }]] as const),
     ["argument", [{ int: "3" }, false]],
   ] as const) {
     it(`${name}: the compiled code does not answer`, async () => {
-      expect(await answer(name, args)).toBe("no answer")
+      expect(await answer(`index.ts#${name}`, args)).toBe("no answer")
     })
   }
 
   it("a recursion of three million calls ends, on no more stack than one call", async () => {
-    expect(await answer("manyCalls", [{ int: "3" }])).toEqual({ int: "10" })
+    expect(await answer("index.ts#manyCalls", [{ int: "3" }])).toEqual({ int: "10" })
+  })
+
+  const NO_SERVICES = { rec: [] }
+  for (const [name, services] of [["builtDirect", []], ["builtMapped", []], ["plainInGen", [NO_SERVICES]], ["directInGen", [NO_SERVICES]], ["mappedInGen", [NO_SERVICES]]] as const) {
+    it(`${name}, with Effects: the compiled code does not answer`, async () => {
+      expect(await answer(`effects.ts#${name}`, [{ int: "3" }, ...services])).toBe("no answer")
+    })
+  }
+
+  it("the same recursions with Effects answer where they end", async () => {
+    expect(await answer("effects.ts#endsInGen", [{ int: "3" }, NO_SERVICES])).toEqual({ int: "3" })
+  })
+
+  it("a function that calls itself inside the Effect it gives is refused, in a generator and in a callback, and so is its caller", () => {
+    const { declarations } = translate([effects])
+    const of = (name: string): unknown => {
+      const d = declarations.get(`v:effects.ts#${name}`)!
+      return d.status === "refused" ? [d.code, d.detail.split(":")[0]] : [d.status, d.recursive]
+    }
+    expect(["direct", "mapped"].map(of)).toEqual([["emitted", true], ["emitted", true]])
+    expect(["gen", "flat"].map(of)).toEqual(Array(2).fill(["TSL-E500", "is recursive and is used as a value"]))
+    expect(["genCaller", "flatCaller"].map(of)).toEqual([["TSL-E507", "uses gen, which the translator refused (TSL-E500)"], ["TSL-E507", "uses flat, which the translator refused (TSL-E500)"]])
   })
 })
 
