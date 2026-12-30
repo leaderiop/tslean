@@ -11,12 +11,12 @@ import { outputOf, runCommand } from "./support/run-command.mjs"
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..")
-/** Red while the file `stale` is there; it notes that it ran, and whether the lock was held. */
+/** Red while the file `stale` is there, with an error for each of its lines; it notes that it ran, and whether the lock was held. */
 const CHECK_PLAN = `
-import { appendFileSync, existsSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync } from "node:fs"
 appendFileSync("../asked", process.argv[2] + (existsSync(".git/tsl-main.lock/owner") ? " locked" : " NOT LOCKED"))
 if (existsSync("stale")) {
-  console.error("check-plan: warning: of no matter\\ncheck-plan: .plan/TRACKER.md is stale")
+  console.error("check-plan: warning: of no matter\\ncheck-plan: .plan/TRACKER.md is stale" + readFileSync("stale", "utf8"))
   process.exit(1)
 }
 `
@@ -124,9 +124,71 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     const { status, stderr } = run(words("me", "--", "sh", "-c", script))
     expect(status, stderr).toBe(code)
     expect(existsSync(path.join(dir, "asked")) ? readFileSync(path.join(dir, "asked"), "utf8") : null).toBe(asked)
-    expect(stderr.includes("main HAS MOVED"), stderr).toBe(asked !== null && code !== 0)
+    expect(stderr.includes("main WAS TAKEN BACK"), stderr).toBe(asked !== null && code !== 0)
     expect(stderr).not.toContain("of no matter")
     expect(existsSync(lock)).toBe(false)
+  })
+
+  const RED = "echo > stale; git add stale; git commit -qm red"
+  const mainNow = () => git(primary, "rev-parse", "main")
+  /** Runs the script under the lock, and says where main was before. */
+  const after = (script: string) => {
+    const before = mainNow()
+    return { before, ...run(words("me", "--", "sh", "-c", script)) }
+  }
+  it("commits that make the plan red do not stay on main, and nothing is lost: not they, not a file nobody committed (T-P6-715)", () => {
+    writeFileSync(path.join(primary, "scripts/check-plan.mjs"), `${CHECK_PLAN}// of the user\n`)
+    writeFileSync(path.join(primary, "untracked"), "of the user")
+    const { before, status, stderr } = after(`echo 2 > tracked; git commit -qm good tracked; ${RED}`)
+    expect(status, stderr).toBe(1)
+    expect(mainNow()).toBe(before)
+    expect(git(primary, "status", "--porcelain", "--", "tracked", "stale", "scripts", "untracked")).toBe("M scripts/check-plan.mjs\n?? untracked")
+    expect(readFileSync(path.join(primary, "tracked"), "utf8")).toBe("1\n")
+    const name = /They are kept as (\S+) /.exec(stderr)![1]!
+    expect(git(primary, "log", "--format=%s", `${before}..${name}`)).toBe("red\ngood")
+    expect(git(primary, "worktree", "list").split("\n")).toHaveLength(2)
+  })
+
+  it("a plan that was red before can be repaired in steps: commits without a new error stay, and one with a new error does not", () => {
+    writeFileSync(path.join(primary, "stale"), "\nfirst\nsecond")
+    git(primary, "add", "stale")
+    git(primary, "commit", "-qm", "red before")
+    const step = after("printf '\\nsecond' > stale; git commit -qam step")
+    expect(step.status, step.stderr).toBe(1)
+    expect(step.stderr).toContain("It was so before")
+    expect(git(primary, "log", "-1", "--format=%s")).toBe("step")
+    const worse = after("printf '\\nsecond\\nthird' > stale; git commit -qam worse")
+    expect(worse.stderr).toContain("main WAS TAKEN BACK")
+    expect(mainNow()).toBe(worse.before)
+  })
+
+  it.each([
+    ["it is on origin/main in part", `${RED}; git update-ref refs/remotes/origin/main main; echo 2 > tracked; git commit -qam more`, "some of it is on origin/main already"],
+    ["the checkout is not on main", `${RED}; git switch -qc elsewhere`, "the primary checkout is not on main"],
+    ["main was made anew", `echo > stale; git add stale; git commit -q --amend -m anew`, "it does not come after the main from before"],
+    ["the lock is somebody else's by now", `${RED}; echo '{"pid": 1}' > .git/tsl-main.lock/next; mv .git/tsl-main.lock/next .git/tsl-main.lock/owner`, "the lock is not held any more"],
+    ["a change that is not committed would be lost", `echo 2 > tracked; git add tracked; ${RED}; echo 3 > tracked`, "tracked"],
+    ["the error is in a file that is not committed", "echo 2 > tracked; git commit -qam good; echo > stale", "a file that is not committed is not"],
+    ["there is no place for a work copy", `echo > .tmp; ${RED}`, "the commits could not be looked at in a work copy"],
+    ["the commits get no name", `git update-ref refs/tsl main; ${RED}`, "git gave the commits no name"],
+  ])("main stays, and the plan is said to be red: %s", (_, script, why) => {
+    const { before, status, stderr } = after(script)
+    expect(status, stderr).toBe(1)
+    expect(stderr).toMatch(/THE PLAN ON IT IS RED\. Repair it now\. It was not taken back: /)
+    expect(stderr).toContain(why)
+    expect(mainNow()).not.toBe(before)
+    expect(git(primary, "for-each-ref", "refs/tsl/taken-back")).toBe("")
+    if (why === "tracked") expect(readFileSync(path.join(primary, "tracked"), "utf8")).toBe("3\n")
+  })
+
+  it("main stays when it moves between the end of the command and the way back", () => {
+    // The check of the plan runs in between, in the primary checkout: there it plays somebody who does not ask for the lock.
+    const other = `${CHECK_PLAN}`.replace("process.exit(1)", `if (existsSync("tracked") && existsSync(".git/tsl-main.lock")) (await import("node:child_process")).execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "of another"])\n  process.exit(1)`)
+    writeFileSync(path.join(primary, "scripts/check-plan.mjs"), other)
+    git(primary, "commit", "-qam", "other")
+    const { stderr } = after(RED)
+    expect(stderr).toContain("main has moved since the command ended")
+    expect(git(primary, "log", "-1", "--format=%s")).toBe("of another")
   })
 
   it("takes its script from the standard input, as PROTOCOL §5 shows it, and stops at the first red line", () => {

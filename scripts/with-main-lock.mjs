@@ -7,8 +7,10 @@
  *   ...
  *   SH
  *
- * When the command moved `main`, the trackers of the plan are checked before the lock is released (T-P6-453): with a stale one the exit code is 1, and
- * the commit is there. `node scripts/check-plan.mjs --write` makes them, and they belong into the commit that changed a task file.
+ * When the command moved `main`, the plan and its trackers are checked before the lock is released (T-P6-453). With an error that main did not have before,
+ * `main` goes back to where it was (T-P6-715): the exit code is 1, and the commits stay under a name that is said. A stale tracker is such an error:
+ * `node scripts/check-plan.mjs --write` makes them, and they belong into the commit that changed a task file. Where the way back could lose something, main stays,
+ * and that is said (`takeBack`). It cannot be asked before the commits are on main: a command is promised the primary checkout, on main.
  *
  * It waits for the lock, says for whom, and gives up after 10 minutes (`--wait <seconds>`). The lock is released however the command
  * ends. A lock whose owner was killed is taken over when the primary checkout is clean, see `scripts/lib/main-lock.mjs`.
@@ -16,6 +18,7 @@
  * Exit code: that of the command; 128 and the number of the signal when one ended it; 3 when the command did not run.
  */
 import { spawn, spawnSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout as pause } from "node:timers/promises"
@@ -76,16 +79,80 @@ function run([program, ...args], { cwd, lock, follow }) {
   })
 }
 
-const mainOf = (cwd) => spawnSync("git", ["rev-parse", "main"], { cwd, encoding: "utf8" }).stdout
-/** Runs the command, and then, when it moved `main`, asks whether the trackers are those of the plan. */
-async function runAndCheck(command, { cwd, ...held }) {
-  const before = mainOf(cwd)
-  const code = await run(command, { cwd, ...held })
-  if (mainOf(cwd) === before) return code
+const git = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8" })
+const mainOf = (cwd) => git(cwd, "rev-parse", "refs/heads/main").stdout.trim()
+const short = (commit) => commit.slice(0, 9)
+
+/** What is wrong with the plan in a checkout, a line each, without the warnings. */
+function errorsOfPlan(cwd) {
   const { status, stderr } = spawnSync("node", ["scripts/check-plan.mjs", "--check-trackers"], { cwd, encoding: "utf8", maxBuffer: 1 << 28 })
-  if (status === 0) return code
-  say(`main HAS MOVED, and the plan on it is red. Is a tracker stale: node scripts/check-plan.mjs --write, and commit .plan/TRACKER.md and .tasks/TRACKER.md, under the lock\n${stderr.split("\n").filter((line) => !line.includes(" warning: ")).join("\n").trim()}`)
-  return code === 0 ? 1 : code
+  if (status === 0) return []
+  const lines = (stderr ?? "").split("\n").filter((line) => line.trim() !== "" && !line.includes(" warning: "))
+  return lines.length > 0 ? lines : ["the check of the plan failed, and does not say why"]
+}
+/** The same for commits, in a work copy below the primary checkout, whose installed packages it finds; null when there is none. */
+function errorsAt(primary, commits) {
+  let copy
+  try {
+    mkdirSync(path.join(primary, ".tmp"), { recursive: true })
+    copy = mkdtempSync(path.join(primary, ".tmp", "plan-of-main-"))
+  } catch {
+    return null // no room, or no folder
+  }
+  try {
+    if (git(primary, "worktree", "add", "-q", "--detach", copy, commits[0]).status !== 0) return null
+    return commits.map((commit) => (git(copy, "checkout", "-q", "--detach", commit).status === 0 ? errorsOfPlan(copy) : null))
+  } finally {
+    git(primary, "worktree", "remove", "--force", copy)
+  }
+}
+const holds = (lock) => {
+  try {
+    return JSON.parse(readFileSync(path.join(lock, "owner"), "utf8")).pid === process.pid
+  } catch {
+    return false
+  }
+}
+/**
+ * Moves `main` and the primary checkout from `after` back to `before`, and gives null, or why it did not: then nothing has moved. Files that are not committed there are
+ * somebody's work: `--keep` never writes over one, and refuses.
+ */
+function takeBack(cwd, lock, before, after) {
+  if (git(cwd, "merge-base", "--is-ancestor", before, after).status !== 0) return "it does not come after the main from before"
+  const count = (...more) => git(cwd, "rev-list", "--count", `${before}..${after}`, ...more).stdout
+  if (git(cwd, "rev-parse", "-q", "--verify", "refs/remotes/origin/main").status === 0 && count("--not", "refs/remotes/origin/main") !== count()) return "some of it is on origin/main already"
+  if (git(cwd, "symbolic-ref", "-q", "HEAD").stdout.trim() !== "refs/heads/main") return "the primary checkout is not on main"
+  if (!holds(lock)) return "the lock is not held any more"
+  if (mainOf(cwd) !== after) return "main has moved since the command ended"
+  const { status, stderr } = git(cwd, "reset", "-q", "--keep", before)
+  return status === 0 ? null : stderr.trim()
+}
+
+/** Runs the command, and then, when it moved `main`, asks whether the plan on it is right. */
+async function runAndCheck(command, { cwd, lock, follow }) {
+  const before = mainOf(cwd)
+  const code = await run(command, { cwd, lock, follow })
+  const after = mainOf(cwd)
+  if (after === before) return code
+  const errors = errorsOfPlan(cwd)
+  if (errors.length === 0) return code
+  const red = (text) => {
+    say(`${text}\n${errors.join("\n")}\nIs a tracker stale: node scripts/check-plan.mjs --write, and commit .plan/TRACKER.md and .tasks/TRACKER.md, under the lock`)
+    return code === 0 ? 1 : code
+  }
+  const stays = (why) => red(`main HAS MOVED, and THE PLAN ON IT IS RED. Repair it now. It was not taken back: ${why}:`)
+  // The checkout has files that are not committed too, so the commits are asked alone.
+  const [now, old] = errorsAt(cwd, [after, before]) ?? [null, null]
+  if (now === null || old === null) return stays("the commits could not be looked at in a work copy")
+  if (now.length === 0) return stays("the commits are right, and a file that is not committed is not")
+  // A red plan can be repaired in steps.
+  if (now.every((line) => old.includes(line))) return red("main HAS MOVED, and THE PLAN ON IT IS RED. It was so before, with these errors, and the commits stay:")
+  // First a name for the commits, then the way back: ended in between, nothing is lost.
+  const name = `refs/tsl/taken-back/${after.slice(0, 12)}`
+  const why = git(cwd, "update-ref", name, after).status === 0 ? takeBack(cwd, lock, before, after) : "git gave the commits no name"
+  if (why === null) return red(`main WAS TAKEN BACK to ${short(before)}: the commits made the plan red. They are kept as ${name} (git cherry-pick ${short(before)}..${name}):`)
+  git(cwd, "update-ref", "-d", name)
+  return stays(why)
 }
 
 try {
