@@ -96,6 +96,8 @@ const REFUSED: Readonly<Record<string, Row>> = {
   "in a function of an object": row("1", `${G}export const o = { m(): void { ${W} } }${F}g()`),
   "in a function of a function": row("1", `${G}export const o = () => (): void => { ${W} }${F}g()`),
   "in the function itself": row("1", `function g(): number { ${W}\nreturn 1 }${F}g()`),
+  // More than needed: the text only reads. It names something, so the functions and classes of the whole file are refused (T-P6-721 narrows it).
+  "by the text of `eval` that is one name": row("1", `${G}export function w(n: number): number { return eval("n") as number }${F}g()`),
   "in another file": row("1", `import { g } from "./lib.ts"${F}g()`, { ...LIB, "b.ts": `import { g } from "./lib.ts"\n${W}` }),
   "in another file, by another name": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import { v as q } from "./lib.ts"\nq = 2\nq = 3' }),
   "in another file, through a re-export": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "c.ts": 'export { v as r } from "./lib.ts"', "b.ts": 'import { r } from "./c.ts"\nr = 2' }),

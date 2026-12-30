@@ -676,7 +676,7 @@ describe("runVerifyPipeline: what Lean gave up on (T-P6-448)", () => {
   it("Lean is asked about each name that was refused, by whichever part: the front end, the translator, Lean itself (T-P6-567)", async () => {
     const { evidence, asked } = await verified(HEARTBEATS, `${SOURCE}function low(n: number): number { if (n > 1) throw new Error("x"); return n }
 export const over: number = low(2)
-export function wide(n: number): number { return eval("n") as number }
+export function wide(o: { readonly a: number }, k: string): boolean { return k in o }
 `)
     const by = evidence.maps.flatMap((m) => m.refused).map((r) => [r.tsirId, r.reporter, ...r.codes])
     expect(by).toContainEqual(["v:src/a.ts#wide", "front", expect.any(String)])
