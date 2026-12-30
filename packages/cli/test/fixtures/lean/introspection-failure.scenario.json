@@ -42,14 +42,14 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "925b17d099226191355bbce837764442150918e023be32ae4db77e876d45b3f9"
+        "sha256": "5cddf006b641f657c9fe6d957c20397294d5f4618e607377a51db57767fc6824"
       },
       "result": {
         "exit": 1,
         "diagnostics": [
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 2179,
+            "line": 2183,
             "column": 0,
             "severity": "error",
             "message": "unknown module prefix 'TsLeanCorpus'\n\nNo directory 'TsLeanCorpus' or file 'TsLeanCorpus.olean' in the search path entries:\n./.lake/build/lib/lean\n{{sysroot}}/lib/lean"

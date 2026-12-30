@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { LEAN_IDENT_TOKENS } from "@ts-lean/translate"
 import { validateReport } from "../src/commands/verify.ts"
-import { removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
+import { removeScratch, runInStore, tempDir, testStore, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 
 /* T-P6-635: what `verify` says of a theorem when a step failed, on the screen, in the report and in the digest, with the real Lean.
@@ -52,6 +52,10 @@ interface Said {
   readonly level: Readonly<Record<string, readonly [string, string | undefined]>>
 }
 
+/** Most rows are about one program: its library is built once and kept here. The proofs are built, and both libraries are audited, in each row. */
+let kept: string | undefined
+const store = (): string => (kept ??= testStore("tsl-every-step-store-"))
+
 /** Runs the command, and holds the three places against each other: the screen, the report and the digest. */
 function verify(source: string, proofs: string): Said {
   const project = tsProject({ "index.ts": source })
@@ -59,7 +63,7 @@ function verify(source: string, proofs: string): Said {
   mkdirSync(at)
   writeFileSync(join(at, "P.lean"), `${HEAD}${proofs}\nend P\n`)
   const out = tempDir("tsl-every-step-")
-  const run = runCli(["verify", "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "r.json"), "--digest", join(out, "d.json"), "--proofs", "P", "--proof-dir", at])
+  const run = runInStore(store(), ["--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "r.json"), "--digest", join(out, "d.json"), "--proofs", "P", "--proof-dir", at])
   const text = run.stdout + run.stderr
   const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
   const digest = JSON.parse(readFileSync(join(out, "d.json"), "utf8")) as { readonly theorems: Record<string, string>; readonly reasons?: Record<string, string> }

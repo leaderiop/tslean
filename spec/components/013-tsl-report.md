@@ -790,14 +790,19 @@ rejects anything, no theorem is kernel-checked.
 **One replay.** `ts-lean verify` audits its libraries and reads the theorems in
 one Lean run (`packages/cli/src/lean/verdict.ts`): one environment is loaded,
 the audit gives the kernel every declaration of it outside the toolchain, and
-only after an audit without a finding are the theorems read, from the same
-constants, without giving them to the kernel again. The sources and the
-lakefiles are scanned as for a separate audit. The result counts only when every
-library is clean and the report of the run is whole. After anything else (a finding, a crash, a time limit, a report that was
-cut) nothing of that run is used: the introspection, with a replay of its own,
-and the audit of each library run one by one, and they say which library is to
-blame, and for what. So a verdict of `pass` never rests on less than before; a
-`verify` that fails costs one run more.
+then the theorems are read, from the same constants, without giving them to the
+kernel again. The sources and the lakefiles are scanned as for a separate audit.
+An axiom that a library declares, and a declaration that depends on it or on
+`sorryAx`, say that something is not proved and nothing against the others: the
+run goes on, and each library that imports the module has the finding, as when
+it is audited alone; so with the words `axiom`, `sorry` and `admit` in a source.
+After any other finding of the audit (another word in a source, or an axiom of the
+toolchain such as `Lean.trustCompiler`, with which compiled code would run when a
+statement is read, included), a finding in a lakefile, a crash, a time limit or a
+report that was cut, nothing of that run is used: the introspection, with a
+replay of its own, and the audit of each library run one by one, and they say
+which library is to blame, and for what. So a verdict of `pass` never rests on
+less than before; a `verify` that fails in this second way costs one run more.
 
 The level of a theorem is not decided by `ts-lean verify`: the report
 assembler and the theorems step pass each theorem's recorded evidence (its

@@ -14,7 +14,8 @@ import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
 import type { VerifyEvidence } from "../src/pipeline/verify.ts"
 
 /* T-P6-424: one `verify` replays each declaration once. One Lean run audits the libraries and reads the theorems; whatever it
- * finds, or does not say, leads to the separate runs, which say which library is to blame. */
+ * does not say, leads to the separate runs, which say which library is to blame, and so does whatever it finds, except a theorem that
+ * is not proved: that says nothing against the others, and the one run goes on (T-P6-688). */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const scratch: string[] = []
@@ -60,7 +61,7 @@ function kindOf(program: LeanProgram): string {
 const kernelOk = (evidence: VerifyEvidence): boolean => evidence.introspection !== null && !("failure" in evidence.introspection) && evidence.introspection.kernel.ok
 const SEPARATE = ["verdict Gen+Prf", "introspection", "audit Gen", "audit Prf"]
 
-describe("the audits and the introspection come from one run only when it is whole and found nothing (no Lean)", () => {
+describe("the audits and the introspection come from one run only when it is whole and found no more than something unproved (no Lean)", () => {
   type Answer = (whole: readonly string[], dir: string) => LeanInspection
   const answer = (report: readonly string[] | null, exit = 0): LeanInspection => ({ exit, diagnostics: [], lines: [], report })
   const summary = (lib: string): string => `TSL_AUDIT_SUMMARY ${JSON.stringify({ modules: 1, declarations: 1, replayed: 1, skipped: 0, replayMs: 1, moduleNames: [lib] })}`
@@ -124,10 +125,18 @@ describe("the audits and the introspection come from one run only when it is who
     writeFileSync(join(dir, file), text)
     return answer(whole)
   }
+  const uses = (decl: string, module: string, on: string): string => `TSL_AUDIT ${JSON.stringify({ kind: "uses-axiom", decl, module, detail: on })}`
   const AXIOM = 'TSL_AUDIT {"kind":"axiom","decl":"Prf.a","module":"Prf","detail":"d"}'
   it.each<readonly [string, Answer]>([
     ["a finding, at which the program ends", () => answer([AXIOM])],
-    ["a finding, and all the rest", (whole) => answer([AXIOM, ...whole])],
+    ...(["replay", "unsafe", "extension", "redeclare", "shadow", "reserved", "toolchain-name", "unreadable-name", "lookalike-name", "lookalike-refused", "a kind that nobody knows"] as const).map((kind): readonly [string, Answer] => [`a finding of the kind ${kind}, and all the rest`, (whole) => answer([AXIOM.replace("axiom", kind), ...whole])]),
+    ["an axiom of a module that no library has, and all the rest", (whole) => answer([AXIOM.replace('"module":"Prf"', '"module":"Q"'), ...whole])],
+    ["a theorem that rests on an axiom of Lean's own, and all the rest", (whole) => answer([AXIOM, uses("Prf.u", "Prf", "Lean.trustCompiler"), ...whole])],
+    ["a theorem with `sorry`, all the rest, and a crash", (whole) => answer([uses("Prf.s", "Prf", "sorryAx"), ...whole], 1)],
+    ["a theorem with `sorry`, and nothing after it", () => answer([uses("Prf.s", "Prf", "sorryAx")])],
+    ["a theorem with `sorry`, and no theorem read", (whole) => answer([uses("Prf.s", "Prf", "sorryAx"), ...whole.slice(0, 2)])],
+    ["a theorem with `sorry`, and no summary of one library", (whole) => answer([uses("Prf.s", "Prf", "sorryAx"), ...whole.slice(1)])],
+    ["an axiom of no module, and all the rest", (whole) => answer([AXIOM.replace('"module":"Prf"', '"module":null'), ...whole])],
     ["a crash", (whole) => answer(whole, 1)],
     ["a report that is not whole", () => answer(null)],
     ["a report with nothing in it", () => answer([])],
@@ -157,8 +166,27 @@ describe("the audits and the introspection come from one run only when it is who
     expect(evidence.audits.map((a) => a.loaded)).toEqual(records)
   })
 
+  it("an axiom, a theorem that rests on it and one with `sorry`: the one run is enough, and each library with the module has the finding (T-P6-688)", async () => {
+    const found = [AXIOM.replaceAll("Prf", "Gen"), uses("Gen.u", "Gen", "Gen.a"), uses("Prf.s", "Prf", "sorryAx")]
+    const both = (lib: string): string => summary(lib).replace('["Prf"]', '["Gen","Prf"]')
+    const { evidence, calls } = await verify((whole) => answer([...found, summary("Gen"), both("Prf"), ...whole.slice(2)]))
+    expect(calls).toEqual(SEPARATE.slice(0, 1))
+    expect(evidence.audits.map((a) => [a.library, a.clean, a.findings.map((f) => ("decl" in f ? f.decl : f.kind))])).toEqual([["Gen", false, ["Gen.a", "Gen.u"]], ["Prf", false, ["Gen.a", "Gen.u", "Prf.s"]]])
+    expect(evidence.steps[3]!.status).toBe("fail")
+    expect(evidence.steps[3]!.failures.map((f) => f.message)).toEqual(["Gen.a (module Gen): d", "Gen.u depends on disallowed axiom Gen.a", "Gen.a (module Gen): d", "Gen.u depends on disallowed axiom Gen.a", "Prf.s depends on disallowed axiom sorryAx"])
+  })
+
+  it.each(["theorem Prf.s : 1 = 2 := sorry", "theorem Prf.s : 1 = 2 := by admit", "axiom Prf.a : 1 = 2"])("the word in the source that leaves a proof open: %s: the library is blamed, and nothing is asked again (T-P6-688)", async (line) => {
+    const { evidence, calls } = await verify(put("Prf.lean", `import Gen\n${line}\n`))
+    expect(calls).toEqual(SEPARATE.slice(0, 1))
+    expect(evidence.audits.map((a) => a.clean)).toEqual([true, false])
+    expect(evidence.steps[3]!.status).toBe("fail")
+  })
+
   it.each<readonly [string, Answer, readonly boolean[]]>([
     ["a refused token in a source", put("Prf.lean", "import Gen\nset_option debug.skipKernelTC true\n"), [true, false]],
+    ["a command that runs code, beside `sorry`", put("Prf.lean", "import Gen\n#eval 1\ntheorem Prf.s : 1 = 2 := sorry\n"), [true, false]],
+    ["a proof by compiled code", put("Prf.lean", "import Gen\ntheorem Prf.s : 1 = 1 := by native_decide\n"), [true, false]],
     ["a source that is missing", (whole, dir) => (rmSync(join(dir, "Prf.lean")), answer(whole)), [true, false]],
     ["a lakefile that nobody can read", put("lakefile.toml", "name = "), [false, false]],
     ["a second lakefile", put("lakefile.lean", ""), [false, false]],
@@ -211,11 +239,13 @@ const past = (name: string): string => [
 const gen = (lib: string, more = "", header = ""): string => `${header}def ${lib}.f (n : Nat) : Nat := n + 0\n${more}`
 const proof = (genLib: string, lib: string, more = "", header = ""): string => `import ${genLib}\n${header}theorem ${lib}.t (n : Nat) : ${genLib}.f n = n := rfl\n${more}`
 
-/** By case: the source of the generated library and of the proof library; the declaration to blame, and in which. */
+/** By case: the source, what stands above it, the kind of the finding, and whether the one run ends there. */
 const PLANTED = {
-  Axiom: ["axiom NAME : (1 : Nat) = 2", "", "axiom"],
-  Kernel: [past("NAME"), "import Lean\n", "replay"],
-  Sorry: ["theorem NAME : (1 : Nat) = 2 := sorry", "", "uses-axiom"],
+  Axiom: ["axiom NAME : (1 : Nat) = 2", "", "axiom", false],
+  Kernel: [past("NAME"), "import Lean\n", "replay", true],
+  Sorry: ["theorem NAME : (1 : Nat) = 2 := sorry", "", "uses-axiom", false],
+  // Compiled code that Lean runs when it reads the statement.
+  Compiled: ["theorem NAME : Lean.reduceBool true = Lean.reduceBool true := rfl", "", "uses-axiom", true],
 } as const
 const SOURCES: Record<string, string> = {
   GenClean: gen("GenClean"),
@@ -230,6 +260,10 @@ const SOURCES: Record<string, string> = {
   // The name of a constant of our own program, and that of our own module (T-P6-614).
   PrfOurs: proof("GenClean", "PrfOurs", "def TslInspect.plain : Nat := 1\ntheorem TslKernelAudit.audit : TslInspect.plain = 1 := rfl\n"),
   TsLeanJudge: proof("GenClean", "TsLeanJudge", "def J.T : Type := Prop\ndef J.H : J.T := False\ntheorem J.assumed (h : J.H) : (0 : Nat) = 1 := False.elim h\nattribute [irreducible] J.T\ntheorem J.matched (n : Nat) : (match n with | 0 => True | _ => n ≠ 0) := by cases n <;> simp\n"),
+  // Several findings in one module (T-P6-688).
+  PrfTwo: proof("GenClean", "PrfTwo", "theorem PrfTwo.helper : (1 : Nat) = 2 := sorry\ntheorem PrfTwo.claim : (1 : Nat) = 2 ∧ True := ⟨PrfTwo.helper, trivial⟩\ntheorem PrfTwo.unused : (3 : Nat) = 4 := sorry\naxiom PrfTwo.told : (5 : Nat) = 6\ntheorem PrfTwo.both : (1 : Nat) = 2 ∧ (5 : Nat) = 6 := ⟨PrfTwo.helper, PrfTwo.told⟩\ntheorem PrfTwo.free : (7 : Nat) = 7 := rfl\n"),
+  PrfAndCompiled: proof("GenClean", "PrfAndCompiled", "theorem PrfAndCompiled.open_ : (1 : Nat) = 2 := sorry\ntheorem PrfAndCompiled.run : Lean.reduceBool true = Lean.reduceBool true := rfl\n"),
+  PrfAndReplaced: proof("GenClean", "PrfAndReplaced", "theorem PrfAndReplaced.open_ : (1 : Nat) = 2 := sorry\ndef PrfAndReplaced.yes (_ : Nat) : Bool := true\n@[implemented_by PrfAndReplaced.yes] def PrfAndReplaced.no (_ : Nat) : Bool := false\n"),
   PrfSame: "def shared : Nat := 2\ntheorem PrfSame.t : shared = 2 := rfl\n",
 }
 for (const [what, [text, header]] of Object.entries(PLANTED)) {
@@ -261,11 +295,19 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     const run = lean.build(dir, Object.keys(SOURCES))
     expect(run.exit, [...run.diagnostics.map((d) => d.message), ...run.lines].join("\n")).toBe(0)
   }, 900000)
+  const timeless = (audits: readonly LeanAudit[]) => audits.map((a) => ({ ...a, summary: a.summary === null ? null : { ...a.summary, replayMs: 0 } }))
+  /** Without times, and without what a step hands to the next one: whether that came from one run is the only thing that may differ. */
+  const untimed = (evidence: VerifyEvidence) => ({ ...evidence, steps: evidence.steps.map(({ value: _, ...said }) => said), audits: timeless(evidence.audits) })
   async function verify(genLib: string, prfLib: string, change: (target: VerifyTarget) => VerifyTarget = (t) => t, refused: readonly string[] = [], translated: readonly string[] = []) {
     const calls: string[] = []
     const toolchain: LeanToolchain = { ...lean, inspect: (ws, p) => (calls.push(kindOf(p)), lean.inspect(ws, p)) }
     delete (toolchain as { buildAsync?: unknown }).buildAsync
-    const evidence = await runVerifyPipeline(change(targetOf(dir, genLib, prfLib, refused, translated)), { toolchain })
+    const run = (tc: LeanToolchain): Promise<VerifyEvidence> => runVerifyPipeline(change(targetOf(dir, genLib, prfLib, refused, translated)), { toolchain: tc })
+    const evidence = await run(toolchain)
+    // Whatever came out: the separate runs alone say the same of each step, each library and each theorem, and the report is made of nothing else (T-P6-688).
+    const { buildAsync: _, ...alone } = lean
+    const separate = await run({ ...alone, inspect: (ws, p) => (p.name === "verdict" ? { exit: 0, diagnostics: [], lines: [], report: null, loaded: true } : lean.inspect(ws, p)) })
+    expect(untimed(evidence)).toEqual(untimed(separate))
     return { evidence, calls }
   }
 
@@ -279,21 +321,19 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     // The program was loaded as the repository compiled it, and the record of each library says so (T-P6-614).
     expect(evidence.auditProgram).toBe("compiled")
     expect(evidence.audits.map((a) => a.loaded)).toEqual([true, true])
-    const timeless = (audits: readonly LeanAudit[]) => audits.map((a) => ({ ...a, summary: { ...a.summary, replayMs: 0 } }))
     expect(timeless(evidence.audits)).toEqual(timeless(["GenClean", "PrfClean"].map((lib) => auditLibrary(lean, dir, lib))))
     expect(evidence.introspection).toEqual(introspect(lean, dir, { proofs: "PrfClean", corpusNames: ["GenClean.f"], root: "GenClean" }))
   })
 
-  it.each(Object.entries(PLANTED).flatMap(([what, [, , kind]]) => [
-    { what, where: "the generated library", libs: [`GenBad${what}`, `PrfOn${what}`] as const, kind, clean: [false, false] },
-    { what, where: "the proof library", libs: ["GenClean", `PrfBad${what}`] as const, kind, clean: [true, false] },
-  ]))("$what in $where: it is found and blamed there, and the other keeps its verdict", async ({ libs, kind, clean }) => {
+  it.each(Object.entries(PLANTED).flatMap(([what, [, , kind, ends]]) => [
+    { what, where: "the generated library", libs: [`GenBad${what}`, `PrfOn${what}`] as const, kind, ends, clean: [false, false] },
+    { what, where: "the proof library", libs: ["GenClean", `PrfBad${what}`] as const, kind, ends, clean: [true, false] },
+  ]))("$what in $where: it is found and blamed there, and the other keeps its verdict", async ({ libs, kind, ends, clean }) => {
     const [genLib, prfLib] = libs
     const module = clean[0]! ? prfLib : genLib
-    expect(auditAndIntrospect(lean, dir, { root: genLib, proofs: prfLib, corpusNames: [] })).toBeNull()
     const { evidence, calls } = await verify(genLib, prfLib)
-    expect(calls).toEqual([`verdict ${genLib}+${prfLib}`, "introspection", `audit ${genLib}`, `audit ${prfLib}`])
-    // Each of the four runs had our program as the repository compiled it.
+    expect(calls).toEqual([`verdict ${genLib}+${prfLib}`, ...(ends ? ["introspection", `audit ${genLib}`, `audit ${prfLib}`] : [])])
+    // Each run had our program as the repository compiled it.
     expect(evidence.auditProgram).toBe("compiled")
     expect(evidence.audits.map((a) => a.clean)).toEqual(clean)
     for (const audit of evidence.audits.filter((a) => !a.clean)) {
@@ -303,8 +343,26 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     expect(evidence.steps[3]!.status).toBe("fail")
   })
 
+  it("several findings in one module: `sorry` in a helper that a claim uses and in one that no claim uses, and an axiom: one run, and what rests on none of them stays proved (T-P6-688)", async () => {
+    const { evidence, calls } = await verify("GenClean", "PrfTwo")
+    expect(calls).toEqual(["verdict GenClean+PrfTwo"])
+    const read = evidence.introspection !== null && "theorems" in evidence.introspection ? evidence.introspection.theorems : []
+    expect(Object.fromEntries(read.map((t) => [t.name, t.axioms]))).toEqual({
+      "PrfTwo.t": [], "PrfTwo.free": [], "PrfTwo.helper": ["sorryAx"], "PrfTwo.claim": ["sorryAx"], "PrfTwo.unused": ["sorryAx"], "PrfTwo.both": ["PrfTwo.told", "sorryAx"],
+    })
+    expect(evidence.steps[4]!.detail).toContain("6 theorems in PrfTwo, 2 PROVEN, 4 UNPROVEN")
+    expect(evidence.steps[4]!.failures.map((f) => f.theorem).sort()).toEqual(["PrfTwo.both", "PrfTwo.claim", "PrfTwo.helper", "PrfTwo.unused"])
+  })
+
+  it.each(["PrfAndCompiled", "PrfAndReplaced"])("`sorry` beside a finding that is more than something unproved, %s: the separate runs (T-P6-688)", async (prfLib) => {
+    const { evidence, calls } = await verify("GenClean", prfLib)
+    expect(calls).toEqual([`verdict GenClean+${prfLib}`, "introspection", "audit GenClean", `audit ${prfLib}`])
+    expect(evidence.audits.map((a) => a.clean)).toEqual([true, false])
+    expect(evidence.steps[3]!.failures.map((f) => f.message)).toContain(`${prfLib}.open_ depends on disallowed axiom sorryAx`)
+  })
+
   it.each([
-    ["an axiom, found before the replay", "PrfBadAxiom", ["TSL_AUDIT"]],
+    ["compiled code that is believed, found before the replay", "PrfBadCompiled", ["TSL_AUDIT"]],
     ["a declaration that the kernel refuses", "PrfBadKernel", ["TSL_AUDIT", "TSL_AUDIT_SUMMARY"]],
   ])("%s: the program ends there, and no theorem is read", (_, proofs, lines) => {
     const run = lean.inspect(dir, { name: "verdict", file: "Verdict.lean", text: verdictProgram({ root: "GenClean", proofs, corpusNames: [] }), library: JUDGE })

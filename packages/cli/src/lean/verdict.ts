@@ -1,4 +1,4 @@
-import { cleanAudits } from "./audit.ts"
+import { auditsOf } from "./audit.ts"
 import type { LeanAudit } from "./audit.ts"
 import { askedLean, parseIntrospection, reachedLean } from "./introspect.ts"
 import type { Introspection, IntrospectionRequest } from "./introspect.ts"
@@ -13,7 +13,9 @@ import type { LeanToolchain } from "./toolchain.ts"
  * One process can do both because the libraries take no part in it (`inspect.ts`): the audit is over before the introspection
  * begins, both read the constants of the one environment, and the report counts only when it is whole.
  *
- * The program ends at a finding of the audit, and nothing is used of a run that found something or did not complete. */
+ * A theorem that rests on `sorry` or on an axiom of a library is not proved, and that says nothing against the others: the program goes
+ * on, and so does the use of its report (T-P6-688). At any other finding of the audit it ends, and nothing is used of that run or of one
+ * that did not complete. */
 
 const lit = (s: string): string => JSON.stringify(s)
 
@@ -31,22 +33,22 @@ ${request.followed === undefined || request.followed.length === 0 ? "" : `${reac
 }
 
 export interface Verdict {
-  /** What `auditLibrary` says of each library, in the order of {@link auditedLibraries}: no finding. */
+  /** What `auditLibrary` says of each library, in the order of {@link auditedLibraries}. */
   readonly audits: readonly LeanAudit[]
   readonly introspection: Introspection
 }
 
-/** Audit the BUILT libraries of `workspace` and read their theorems in one run. `null` unless every library is clean and the report
- * is whole: then `auditLibrary` and `introspect` have to be asked one by one, and they say which library is to blame, and for what.
+/** Audit the BUILT libraries of `workspace` and read their theorems in one run. `null` when the report is not whole
+ * or the audit found more than something that is not proved: then `auditLibrary` and `introspect` have to be asked one by one, and they
+ * say which library is to blame, and for what.
  * Throws `LeanToolchainError` when Lean did not run to its end. */
 export function auditAndIntrospect(tc: LeanToolchain, workspace: string, request: Omit<IntrospectionRequest, "imports">): Verdict | null {
   const run = tc.inspect(workspace, { name: "verdict", file: "Verdict.lean", text: verdictProgram(request), library: JUDGE })
   if (run.exit !== 0 || run.report === null) return null
   const ofAudit = (line: string): boolean => /^TSL_AUDIT(?:_SUMMARY)? /.test(line)
-  const { findings, summaries } = parseAudits(run.report.filter(ofAudit))
-  if (findings.length > 0) return null
+  const audited = parseAudits(run.report.filter(ofAudit))
   const introspection = parseIntrospection(run.report.filter((line) => !ofAudit(line)))
   if (!introspection.kernel.ok) return null
-  const audits = cleanAudits(workspace, auditedLibraries(request), summaries, run.loaded === true)
+  const audits = auditsOf(workspace, auditedLibraries(request), audited, run.loaded === true)
   return audits === null ? null : { audits, introspection }
 }

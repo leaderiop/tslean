@@ -395,14 +395,18 @@ def lookalikes (parser env : Environment) (out : Outside) (report : String → I
 def lookalikesOfRefused (out : Outside) (translated : Name → Bool) (refused : List String) (report : String → IO Unit) : CoreM Unit := do
   TslLookalike.lookalikesOfRefused (sortNames (out.all.toList.map (·.1)).toArray) translated refused fun n why => report (findingLine "lookalike-refused" n out.declModule[n]? why none)
 
-/-- The audit of \`libs\`, which \`env\` was loaded from. When nothing was found:
-the trusted modules, and the constants outside them, each of which the kernel
-has accepted. \`cleanOnly\`: only a clean result is asked for, so nothing more is
-done after a finding. -/
-def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : String → IO Unit) : CoreM (Option (NameSet × Outside)) := do
-  let found ← IO.mkRef false
-  let finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) (line : Option Nat := none) : IO Unit := do
-    found.set true
+/-- Is a theorem that rests on \`ax\` unproved and nothing else? So it is for \`sorry\`, and for an axiom that a library declares. One of
+the toolchain's own can say that compiled code was believed (\`Lean.trustCompiler\`), and that code runs when a statement is read. -/
+def onlyUnproved (out : Outside) (ax : Name) : Bool := ax == \`\`sorryAx || out.contains ax
+
+/-- The audit of \`libs\`, which \`env\` was loaded from: the trusted modules, and
+the constants outside them, each of which the kernel has accepted; \`none\` after
+a finding that says more than that something is not proved (\`onlyUnproved\`).
+\`oneRun\`: the theorems are read next (\`verdict.ts\`), so nothing more is done after such a finding. -/
+def audit (env : Environment) (libs : Array Name) (oneRun : Bool) (report : String → IO Unit) : CoreM (Option (NameSet × Outside)) := do
+  let stops ← IO.mkRef false
+  let finding (kind : String) (decl : Option Name) (module : Option Name) (detail : String) (line : Option Nat := none) (unproved := false) : IO Unit := do
+    unless unproved do stops.set true
     report (findingLine kind decl module detail line)
   let trusted ← toolchainModules env
   for m in ← shadowedModules env trusted do
@@ -431,7 +435,7 @@ def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : S
   for n in names do
     let ci := consts[n]!
     if let .axiomInfo _ := ci then
-      finding "axiom" n (declModule n) "an axiom declared outside the Lean toolchain"
+      finding "axiom" n (declModule n) "an axiom declared outside the Lean toolchain" (unproved := true)
     if ci.isUnsafe || ci.isPartial then skipped := skipped.insert n
     if ci.isUnsafe then
       finding "unsafe" n (declModule n) "an unsafe constant outside the Lean toolchain"
@@ -445,7 +449,7 @@ def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : S
       for part in ← unreadable (← getEnv) known b do
         finding "unreadable-name" n (declModule n) s!"it binds the name {part.quote}, {why}"
   lookalikes (← getEnv) env out fun line => do
-    found.set true
+    stops.set true
     report line
   -- Environment extensions that let code other than the kernel definitions run.
   for m in untrustedMods do
@@ -491,8 +495,8 @@ def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : S
               reached := reached.insert p
               queue := p :: queue
       for n in sortNames reached.toList.toArray do
-        if untrusted n then finding "uses-axiom" n (declModule n) ax.toString
-  if cleanOnly && (← found.get) then return none
+        if untrusted n then finding "uses-axiom" n (declModule n) ax.toString (unproved := onlyUnproved out ax)
+  if oneRun && (← stops.get) then return none
   -- The kernel replay of everything outside the toolchain.
   let t0 ← IO.monoMsNow
   let err? ← replay trusted consts
@@ -510,7 +514,7 @@ def audit (env : Environment) (libs : Array Name) (cleanOnly : Bool) (report : S
     report s!"TSL_AUDIT_SUMMARY {(Json.mkObj [("modules", toJson mods.size), ("declarations", toJson declared.size),
       ("replayed", toJson (declared.size - left)), ("skipped", toJson left), ("replayMs", toJson ms),
       ("moduleNames", toJson (sortNames mods |>.map (·.toString)))]).compress}"
-  return if ← found.get then none else some (trusted, out)
+  return if ← stops.get then none else some (trusted, out)
 
 end TslKernelAudit
 `

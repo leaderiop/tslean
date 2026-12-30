@@ -2,7 +2,7 @@ import { statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { JUDGE } from "./judge-library.ts"
 import { kernelAuditProgram, parseKernelAudit } from "./kernel-audit.ts"
-import type { AuditFinding, AuditSummary } from "./kernel-audit.ts"
+import type { AuditFinding, AuditSummary, parseAudits } from "./kernel-audit.ts"
 import { auditPackages, readLakefile } from "./lakefile.ts"
 import type { WorkspaceFinding } from "./lakefile.ts"
 import { moduleSources, scanSources, sourceFiles } from "./source-scan.ts"
@@ -159,18 +159,33 @@ function scanLibrary(workspace: string, libraryFiles: readonly string[], summary
   return { findings: [...modules.findings, ...scanSources(files, workspace)], files: files.length }
 }
 
-/** What {@link auditLibrary} says of each of `libraries` when it finds nothing, from the summaries of one kernel audit of them all
- * (`verdict.ts`), whose program was `loaded` or read as text; `null` when there is a finding in what the Lean program does not read, the lakefiles and the sources. */
-export function cleanAudits(workspace: string, libraries: readonly string[], summaries: readonly AuditSummary[], loaded: boolean): readonly LeanAudit[] | null {
+/** Do the findings say that something is not proved, and nothing that casts a doubt on the rest? The list is closed: an axiom that a library
+ * declares, and a declaration that rests on one of these or on `sorry`. The Lean program goes on after no other (`onlyUnproved` in
+ * `kernel-audit.ts`); here nothing else is believed of a run that went on. */
+function onlyUnproved(findings: readonly AuditFinding[]): boolean {
+  const declared = new Set(findings.flatMap((f) => (f.kind === "axiom" ? [f.decl] : [])))
+  return findings.every((f) => f.kind === "axiom" || (f.kind === "uses-axiom" && (f.detail === "sorryAx" || declared.has(f.detail))))
+}
+
+/** The findings in a source that say the same: the word that makes such an axiom or leaves a proof open. */
+const UNPROVED_WORDS: ReadonlySet<string> = new Set(["axiom", "sorry", "admit"].map((word) => `forbidden Lean token ${JSON.stringify(word)}`))
+
+/** What {@link auditLibrary} says of each of `libraries`, from one kernel audit of them all (`verdict.ts`), whose program was `loaded` or
+ * read as text. A finding belongs to each library that imports its module, as when each is audited alone. `null` when a finding is of
+ * another kind or of a module that none of them has, when a source has more than {@link UNPROVED_WORDS}, or when a lakefile has a finding: then each has to be audited alone. */
+export function auditsOf(workspace: string, libraries: readonly string[], { findings, summaries }: ReturnType<typeof parseAudits>, loaded: boolean): readonly LeanAudit[] | null {
   const packages = auditPackages(workspace)
   if (packages.findings.length > 0 || summaries.length !== libraries.length) return null
+  if (!onlyUnproved(findings) || !findings.every((f) => f.module !== null && summaries.some((s) => s.moduleNames.includes(f.module!)))) return null
   const audits: LeanAudit[] = []
   for (const [i, library] of libraries.entries()) {
     const own = filesOf(workspace, library) ?? []
     if (own.length === 0) return null
-    const scanned = scanLibrary(workspace, own, summaries[i]!, packages.packages)
-    if (scanned.findings.length > 0) return null
-    audits.push({ library, clean: true, findings: [], summary: summaries[i]!, sourceFiles: scanned.files, ...(loaded ? { loaded: true as const } : {}) })
+    const summary = summaries[i]!
+    const scanned = scanLibrary(workspace, own, summary, packages.packages)
+    if (!scanned.findings.every((f) => f.kind === "source-token" && UNPROVED_WORDS.has(f.detail))) return null
+    const all = [...findings.filter((f) => summary.moduleNames.includes(f.module!)), ...scanned.findings]
+    audits.push({ library, clean: all.length === 0, findings: all, summary, sourceFiles: scanned.files, ...(loaded ? { loaded: true as const } : {}) })
   }
   return audits
 }

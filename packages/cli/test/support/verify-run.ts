@@ -37,6 +37,18 @@ export const trusting = (store: string, args: readonly string[]): readonly strin
 export const runTrusting = (store: string, args: readonly string[], env = ENV): { code: number; stdout: string; stderr: string } =>
   runCommand(ENV.NODE_BINARY ?? "node", trusting(store, args), { cwd: REPO, env, limitMs: 800_000 })
 
+/** `ts-lean verify` in a process of its own, with a folder of {@link testStore} in place of the store of the user: what one run builds of a
+ * generated library stays there for the next. `vitest.config.ts` turns the store off for every other run. */
+export const runInStore = (store: string, args: readonly string[]): { code: number; stdout: string; stderr: string } =>
+  runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", join(import.meta.dirname, "verify-in-store.ts"), store, ...args], { cwd: REPO, env: { ...ENV, TSL_BUILD_STORE: "on" }, limitMs: 800_000 })
+
+/** An empty store of builds, as `storeFolder` makes that of the user. */
+export function testStore(prefix: string): string {
+  const dir = tempDir(prefix)
+  mkdirSync(join(dir, ".lake/build"), { recursive: true })
+  return dir
+}
+
 /** `ts-lean verify` in this process (T-TRK-03), with the given Lean toolchain; the console lines it printed are returned. */
 export async function verifyInProcess(argv: readonly string[], toolchain: LeanToolchain, store: string | null = null): Promise<{ code: number; stdout: string }> {
   const lines: string[] = []

@@ -354,12 +354,11 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
        * is one of these (a macro between it and the next is counted to it: whoever uses that has the axiom itself). What else depends on it has the axiom among its own, so its own level says it. */
       const owners = new Map<ReportFailure, string>()
       const own = (module: string | null): boolean => target.proofs !== null && module !== null && (module === target.proofs || module.startsWith(`${target.proofs}.`))
-      if (built.audits !== null) pushAll(audits, built.audits)
-      const alone: { readonly cwd: string; readonly audit: LeanAudit }[] = []
+      const placed = (cwd: string, audit: LeanAudit): { readonly cwd: string; readonly audit: LeanAudit } => ({ cwd, audit: foreign !== null && cwd === foreign.workspace ? { ...audit, findings: audit.findings.map(from(foreign)) } : audit })
+      const alone = (built.audits ?? []).map((audit, i) => placed(target.audits[i]!.cwd, audit))
       for (const a of built.audits === null ? target.audits : []) {
         try {
-          const audit = auditLibrary(tc, a.cwd, a.lib)
-          alone.push({ cwd: a.cwd, audit: foreign !== null && a.cwd === foreign.workspace ? { ...audit, findings: audit.findings.map(from(foreign)) } : audit })
+          alone.push(placed(a.cwd, auditLibrary(tc, a.cwd, a.lib)))
         } catch (error) {
           if (!(error instanceof LeanToolchainError)) throw error
           failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
