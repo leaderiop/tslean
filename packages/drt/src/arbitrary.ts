@@ -1250,8 +1250,7 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
   const value = structuredClone(args) as unknown[]
   const slots = slotsOf(value, params, codec, literals?.fields)
   const strings = slots.filter((s) => s.key === "str" && !s.pinned && s.level === undefined)
-  const keyed = (all: readonly Slot[]): Slot[] => all.filter((s) => s.level !== undefined && isKeyed(s.get()))
-  let holders = keyed(slots)
+  const holders = slots.filter((s) => s.level !== undefined && isKeyed(s.get()))
   if (strings.length === 0 || holders.length === 0) return value
   const lasts = (literals?.compared ?? []).filter((s) => s.length > 0)
   // A separator is an ASCII mark the module has as a literal and compares nothing with.
@@ -1279,16 +1278,11 @@ export function correlateKeys(args: readonly unknown[], params: readonly TsirTyp
           object[literal] = { a: held }
           if (anyTooDeep(value)) object[literal] = held
         }
-        holders = keyed(slotsOf(value, params, codec, literals?.fields))
         if (separator !== undefined && read.picks.length > 1 && read.picks[1]! % 4 !== 3) names.push(lasts[Math.floor(read.picks[1]! / 4) % lasts.length]!)
-      } else if (read.picks[0]! % 2 === 0) {
-        object[keys[read.holder % keys.length]!] = null
-        holders = keyed(slotsOf(value, params, codec, literals?.fields))
-      }
+      } else if (read.picks[0]! % 2 === 0) object[keys[read.holder % keys.length]!] = null
       strings[read.target % strings.length]!.set(names.join(separator ?? ""))
-      before = { names, target: read.target }
-      if (holders.length === 0) break
-      continue
+      // The last read of the case: one after it would mostly ask for something else with the same string.
+      break
     }
     let at = nearest(holders, read.holder, 0).get()
     const names: string[] = []

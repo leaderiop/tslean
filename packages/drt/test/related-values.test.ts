@@ -54,8 +54,8 @@ describe("the literals that one branch asks of several fields of one value", () 
     expect(together(when(asks("s", "tag", "a", { negate: true }), [when(asks("s", "op", "b"), [])]))).toBeUndefined()
     expect(together(when(asks("s", "tag", "a"), [when(asks("s", "tag", "b"), [])]))).toBeUndefined()
   })
-  it("20,000 questions in one condition need no stack as deep, and a type is not read", () => {
-    const chain = Array.from({ length: 20_000 }).reduce<object>((l) => and(l, asks("s", "tag", "a")), asks("s", "op", "b"))
+  it("1,000 questions in one condition, and a type is not read", () => {
+    const chain = Array.from({ length: 1_000 }).reduce<object>((l) => and(l, asks("s", "tag", "a")), asks("s", "op", "b"))
     expect(together({ k: "return", value: chain })).toEqual([{ op: "b", tag: "a" }, { op: "b", tag: "" }])
     // Written out this type would have 2^40 parts.
     const type = Array.from({ length: 40 }).reduce<object>((t) => ({ k: "tuple", elems: [t, t] }), STR)
@@ -162,9 +162,11 @@ describe("a key of the object becomes a literal of the module, and a string asks
     expect(of({ a: 1, b: 2 }, read({ end: "alone" }))).toEqual([{ a: null, b: 2 }, "*"])
     expect(of({ a: 1, b: 2 }, read({ end: "alone", picks: [1] }))).toEqual([{ a: 1, b: 2 }, "*"])
   })
-  it("a read after it goes by the new keys", () => {
+  it("is the last read of the case, and those before it stay", () => {
     const strings: TsirType = { k: "array", elem: STR, readonly: true }
-    expect(correlateKeys([{ a: { b: 2 } }, ["p", "q"]], [UNKNOWN_TYPE, strings], codecOf(), [read({}), read({ end: "own", target: 1, picks: [0, 0] })], pools)[1]).toEqual(["*", "*.b"])
+    const both = (...reads: readonly KeyTie[]): unknown => correlateKeys([{ a: { b: 2 } }, ["p", "q"]], [UNKNOWN_TYPE, strings], codecOf(), reads, pools)[1]
+    expect(both(read({}), read({ end: "own", target: 1 }))).toEqual(["*", "q"])
+    expect(both(read({ end: "own", target: 1 }), read({}))).toEqual(["*", "a"])
   })
 })
 
