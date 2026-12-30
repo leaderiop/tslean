@@ -21,6 +21,7 @@ touches:
   - "scripts/gate.mjs"
   - "scripts/lean-scenarios.mjs"
   - "scripts/lib/census-generality.mjs"
+  - "scripts/lib/declared-inputs.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/generators.mjs"
   - "scripts/lib/left-files.mjs"
