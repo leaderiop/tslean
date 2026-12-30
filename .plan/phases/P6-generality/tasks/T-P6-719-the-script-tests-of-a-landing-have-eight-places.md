@@ -3,7 +3,7 @@ id: T-P6-719
 title: "The script tests of a landing run eight at a time"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T18:20Z
 size: S
@@ -59,3 +59,10 @@ Not in the sum: with more at a time each file can take longer on a busy machine.
 ## Acceptance criteria
 - [ ] A row: a landing gets eight places, a run by hand four.
 - [ ] One whole run with eight places is green, with its clock, processor time and memory beside the numbers above.
+
+### 2026-12-30T20:06Z · obj-O7-rev-421 · in-progress → review (code 20124bce8)
+- **Eight places:** `run-check.mjs --tests-only` runs eight test files at a time below a landing (`testFilesAtATime` in `scripts/lib/check-slots.mjs`). A run by hand and the full check stay as they are. The output says how many files run at a time.
+- **The second runs are named:** the line of a declared file and the sum say how long its second run took, the one with nothing but its declared list. The output hid this time before.
+- **Checked on 20124bce8:** the 8 new rows green; `heavy-queue` 62, `test-reuse-commands` 12, `declared-inputs` 29, the last two in both views; `check-gate-readers.mjs --any --since 0` for the three ok; types of the test files; `static-steps`, `guards`, `source-readers`, `source-rows`, `documents` 0. The 20 test files that watch processes, load or memory, eight at a time: exit 0.
+- **Open, the second criterion:** the whole suite with eight places has not run. By the coordinator's order it runs once, ahead of the joined head of a round, and its clock, processor time and memory come here beside 1,747 s and 4,640 s.
+- **Lands** in the round after round 3 of landing place 2; it changes files of the declared lists, so the records of those files end.
