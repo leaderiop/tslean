@@ -8,19 +8,20 @@ owner: obj-O6
 claimed_at: 2026-12-30T01:01Z
 size: S
 priority: normal
-depends_on: [T-P6-610]
+depends_on: [T-P6-610, T-P6-394]
 human_gate: null
 touches:
   - "packages/drt/src/compare.ts"
-  - "packages/drt/src/effect-gate.ts"
-  - "packages/drt/test/compare.test.ts"
   - "packages/drt/test/error-throws.test.ts"
   - "packages/cli/src/lean-comparison.ts"
   - "packages/cli/test/lean-comparison.test.ts"
   - "packages/cli/test/drt-uncaught-syntax-error.test.ts"
   - "packages/cli/test/fixtures/drt-uncaught-syntax-error/**"
   - "lean/TsLean/Lib/Json.lean"
+  - "packages/translate/test/json-parse-in-a-carrying-try.test.ts"
+  - "packages/translate/test/recorded/**"
   - "spec/components/009-drt-encoding.md"
+  - "spec/components/011-effect-adapter.md"
   - "spec/changes/CCR-EL-666.md"
   - "vitest.config.ts"
 kpis: [TSL-S3]
