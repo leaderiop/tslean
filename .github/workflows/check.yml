@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  # T-P6-601: a push that changes task files alone runs the checks of the plan. scripts/ci-scope.mjs decides, and whatever is not clear is the whole check.
+  # T-P6-601: a push that changes the plan alone (task files, their trackers, PROTOCOL.md) runs the checks of the plan. scripts/ci-scope.mjs decides, and whatever is not clear is the whole check.
   # A green run whose job `check` was skipped says NOTHING about the code; the summary of the run names the last commit with code.
   scope:
     runs-on: ubuntu-latest
