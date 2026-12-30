@@ -134,6 +134,7 @@ describe("backward mode: which functions, and what is emitted", () => {
     const text = declText("countdown")
     expect(text).toContain("TsLean.Backward.settle")
     expect(text.trimEnd().endsWith("partial_fixpoint")).toBe(true)
+    expect(text).toMatch(/:=\n {2}do\n {4}TsLean\.mayNotEnd\n/)
     expect(emitted("countdown").recursive).toBe(true)
   })
 
