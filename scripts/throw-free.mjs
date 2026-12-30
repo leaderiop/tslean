@@ -21,8 +21,8 @@
  *
  * Exit 0: every other call that throws in Node fails in the model, and no value differs, nor a call of a function that was handed in. 1: what is wrong is listed. 2: usage.
  */
-import "./lib/handed-over.mjs"
 import "./lib/memory-limit.mjs"
+import "./lib/handed-over.mjs"
 import { writeFileSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { recordedPrograms } from "../packages/translate/test/support/recorded-programs.ts"
