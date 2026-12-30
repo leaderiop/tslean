@@ -3,7 +3,7 @@ id: T-P6-699
 title: "A comment in the vitest settings ends no result of a test file"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T12:40Z
 size: S
@@ -64,3 +64,14 @@ Not taken: a key of the settings computed for each file from the loaded configur
 - Not run: the whole suites of the packages, `pnpm check`, any Stryker run (D-21).
 - Open: an empty line outside a comment still counts, since the parser does not say where a template has one.
 - Next: `test-record.mjs` is in the key of every record, so all test files run once more after the landing, for the three tasks together.
+
+### 2026-12-30T13:27Z · obj-O1-rev-262 · review → done
+- **Did:** read the whole change and approved it. A comment line no longer counts in the key that all test files share.
+- **Probe of my own:** 4,089 real texts, among them 486 versions in history of `vitest.config.ts`, `check-profile.mjs` and `stress-lane.mjs`, and every .ts and .mjs file of the repository without `fixtures/generality`. The syntax tree without the 95,035 lines left out is the same as with them, each time. Two texts do not parse and stayed whole.
+- **Read, not tried:** a test that reads `vitest.config.ts` itself still depends on its raw text, since that read stands in its trace.
+- **Limit:** a `/// <reference>` line counts as a comment and is left out. It changes types only, and vitest checks none.
+- **Run by me on 5b9696dee**, the head that holds T-P6-684, 693 and 699: the twelve touched test files and `gates-on-the-repository`, 751 of 751; `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`: 0.
+- **By the author, not repeated by me:** the hand mutants. None by me.
+- **Still running when this was written:** the author's `gate.mjs --only script-tests` on 5b9696dee. If it is red, this `done` does not hold until the cause is known.
+- **Not run:** `pnpm check`, a whole gate, `--long` on this base. Whole suites: in the gate.
+- **Valid for:** 702972cec, and a move of it whose range-diff shows only "=" outside of plan files.

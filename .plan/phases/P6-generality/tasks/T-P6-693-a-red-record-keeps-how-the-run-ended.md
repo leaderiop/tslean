@@ -3,7 +3,7 @@ id: T-P6-693
 title: "The kept output of a test file that was red alone says how its process ended"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T11:37Z
 size: S
@@ -64,3 +64,11 @@ What ended it is not known. The journal has no process ended for memory and no c
 - A run that could not begin has its reason in the log again, behind the ending: the first line of its output, when it names no error and no line reports a test.
 - 128 is said as "no exit code, it did not start or was stopped here".
 - A row for each, and a hand mutant for each, red.
+
+### 2026-12-30T13:27Z · obj-O1-rev-262 · review → done
+- **Did:** compared the three commits on e1a5e8369 with a8ef45732, which I approved. The code is the same; the task file was on main already, so it is no longer new.
+- **Run by me on 5b9696dee**, the head that holds T-P6-684, 693 and 699: the twelve touched test files and `gates-on-the-repository`, 751 of 751; `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`: 0.
+- **By the author, not repeated by me:** the hand mutants. None by me.
+- **Still running when this was written:** the author's `gate.mjs --only script-tests` on 5b9696dee. If it is red, this `done` does not hold until the cause is known.
+- **Not run:** `pnpm check`, a whole gate, `--long` on this base. Whole suites: in the gate.
+- **Valid for:** 702972cec, and a move of it whose range-diff shows only "=" outside of plan files.

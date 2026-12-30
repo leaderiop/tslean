@@ -3,7 +3,7 @@ id: T-P6-684
 title: "What a check of the gate compares with a fresh run is made before the gate"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T01:46Z
 size: S
@@ -135,3 +135,12 @@ In the night of 2026-12-29 to 30 the gate of place 2 was red after 18 minutes: `
 - `--kept` counts for the whole command. So the check `outcomes` of the gate also takes a record of 71-tsir-determinism, 72-tsir-goldens and 73-assumptions, which it ran each time before. That is the rule of the full check, and new in the gate.
 - Files left by an older gate can be offered again when a step is red before it begins. That gives no false green: after they were taken the step compares once more.
 - For `done`, the reviewer waits for the final base behind the O3 stack: a range-diff with "=" only, and `source-readers` and `test-lists` green there, or their red shown on the base.
+
+### 2026-12-30T13:27Z · obj-O1-rev-262 · review → done
+- **Did:** compared the commits on e1a5e8369 with cf462cc95 and 1b60b5c71, which I approved. The code is the same. What differs is the list `touches`, and the pair of commits on `test-reuse-commands` that cancelled each other out is gone, since T-P6-689 is on main.
+- **My two conditions:** the final base behind the O3 stack, and `source-readers` and `test-lists` green there: both met.
+- **Run by me on 5b9696dee**, the head that holds T-P6-684, 693 and 699: the twelve touched test files and `gates-on-the-repository`, 751 of 751; `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`: 0.
+- **By the author, not repeated by me:** the hand mutants. None by me.
+- **Still running when this was written:** the author's `gate.mjs --only script-tests` on 5b9696dee. If it is red, this `done` does not hold until the cause is known.
+- **Not run:** `pnpm check`, a whole gate, `--long` on this base. Whole suites: in the gate.
+- **Valid for:** 702972cec, and a move of it whose range-diff shows only "=" outside of plan files.
