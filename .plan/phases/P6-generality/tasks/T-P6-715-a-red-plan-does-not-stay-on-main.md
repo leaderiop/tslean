@@ -3,7 +3,7 @@ id: T-P6-715
 title: "Commits made under the lock that make the plan red do not stay on main"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T16:17Z
 size: S
@@ -60,3 +60,16 @@ On 2026-12-30 a task file with a priority that the plan does not know came to ma
 - **Older than this change, not a condition:** a signal that comes after the command has ended still sets the timer that sends SIGKILL to the command's group 10 s later, when that number could belong to somebody else. The judging of the commits makes the time in which that can happen longer. To repair with the next change of this file: no timer once the command has ended.
 - **Run by me on 19cefce4b:** `with-main-lock` and `test-tree-purity` 77 of 77; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
 - **Not run:** the script against the real main, `pnpm check`. Whole suites: in the gate.
+
+### 2026-12-30T17:36Z · obj-O7-rev-421 · done → review
+- **Did:** the two points that the review left for the next change of this script, on the coordinator's order. They land alone, ahead of T-P6-714.
+- **A signal after the command has ended** starts no timer and ends nothing. The script says that it came, ends what the command left in its group as before, and keeps the command's exit code.
+- **Whose group** (`groupOfCommand` in `scripts/lib/main-lock.mjs`): until the script has seen the command's exit the number is the command's, and every signal goes there. After that its first process is gone, and the number is given again only when the whole group has ended. So a process that has it as its own number is another program, and gets nothing.
+- **No start time is compared,** other than ordered: that would ask `ps`, and when `ps` fails a signal would no longer reach the command (question of the reviewer on e256c83ac). `kill(pid, 0)` starts no program.
+- **A commit made without the lock right before the way back** is named with its whole hash, and kept as `refs/tsl/taken-back/<hash>`.
+- **The row "the lock is somebody else's by now"** had a race, also in the approved text: red 4 times in 20 on 7bf5a9758, 0 in 20 since c3b8c29e0, which the reviewer has approved by itself.
+- **Checked on bda6a914f:** `tests/with-main-lock.test.ts` 47 of 47 on this content; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Not shown:** that the new rows are red with the old script; it was not run with them. A number that is really given again is not produced: those rows have a `kill` that only notes.
+- **Left:** a moment between the question and the signal, and the case that the number was given again and its new first process has ended too while others of its group run.
+- **Deliberate mistakes: none,** as the script ends processes. Please none in the review either.
+- **`touches`** on main has `scripts/lib/main-lock.mjs` since ab31a5a90. No file of the record keys is changed.
