@@ -42,7 +42,9 @@ describe("the variables that a test sees", () => {
   const unknown = (file: string, text: string): string[] => readBy(file, text).filter((name) => !isKnown(name)).map((name) => `${file}: ${name}`)
 
   it("each variable that one of our sources reads is on a list of scripts/lib/record-key.mjs", () => {
-    const files = git(REPO, ["ls-files", "-z", "--", "scripts", "packages", "tests", "features", ":(top,glob)*.ts", ":(top,glob)*.mjs"]).split("\0").filter((file) => /\.(?:ts|mjs|js)$/.test(file))
+    // This file holds made-up names, in a row below.
+    const own = path.relative(REPO, import.meta.filename)
+    const files = git(REPO, ["ls-files", "-z", "--", "scripts", "packages", "tests", "features", ":(top,glob)*.ts", ":(top,glob)*.mjs"]).split("\0").filter((file) => /\.(?:ts|mjs|js)$/.test(file) && file !== own)
     expect(files.length).toBeGreaterThan(1000)
     expect(files.flatMap((file) => unknown(file, readFileSync(path.join(REPO, file), "utf8")))).toEqual([])
   })
