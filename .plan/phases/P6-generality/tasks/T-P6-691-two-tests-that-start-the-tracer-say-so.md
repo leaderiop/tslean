@@ -3,7 +3,7 @@ id: T-P6-691
 title: "Two test files that start the tracer say so, and are no longer red alone in each check"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T11:10Z
 size: S
@@ -16,7 +16,6 @@ touches:
   - "tests/noted-extractions-traced.test.ts"
   - "tests/vitest-projects.test.ts"
   - "vitest.config.ts"
-  - "scripts/check-extract-callers.mjs"
 kpis: []
 adrs: []
 evidence: []
@@ -44,9 +43,20 @@ Seen in the checks of main at 5447ffa53 and ac255a029 (2026-12-30). Every other 
 3. A row in `tests/declared-inputs.test.ts` that is red when a test file starts the tracer (by `buildTracer`, `runAlone` or `tests/support/reuse-repository.ts`) and is not declared with `reads`, nor named as one for vitest alone.
 
 ## Acceptance criteria
-- [ ] `node scripts/test-record.mjs run` over both files: none is red alone
-- [ ] The row of 3 is red without the entry of `shadow-extractions`
+- [x] `node scripts/test-record.mjs run` over both files: none is red alone
+- [x] The row of 3 is red without the entry of `shadow-extractions`
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T11:30Z · obj-O7-rev-421 · claimed → review, code 016719e8e and d46f22200, one branch with T-P6-689
+- Did:
+  - `shadow-extractions` has a declared list, that of the `test-reuse*` files.
+  - The traced row of `noted-extractions` is `tests/noted-extractions-traced.test.ts`, with a list: the tools, the test file it traces and its fixture.
+  - `noted-extractions` had no key even so: it "lists the processes of the machine". That is `tests/support/run-command.mjs`, which looks for what a killed command left alive, by a mark of its own. The reason is waived, as for `hand-mutants`.
+  - The row of instruction 3 is rule (h) of `tests/vitest-projects.test.ts` and not in `declared-inputs.test.ts`: that file runs in a view where the other test files are spoiled, so it cannot read them. Rule (h) finds a call of `buildTracer` or `startReuse` in a test file or in a helper of tests that it imports. A file that takes the tracer in another way is not found.
+  - `vitest-projects` (coordinator's order; 30 s limit under load): its rule (d) read and searched each source again for each test file that reaches it. Now each source is read once. Rule (d) took 11.2 and 13.3 s before and 0.2 to 0.3 s after, at a load that was not the same. The limit stays. The file is in `SPAWNING_TESTS`, since it loads the declarations.
+- `node scripts/test-record.mjs run` over these three, the new file and `test-reuse-commands`: 5 of 5 green alone, 0 in vitest; in the next run 5 of 5 reused.
+- Acceptance on d46f22200: the touched test files, `declared-inputs`, `source-rows-guard` and `gate-table`, 220 of 220. `check-test-types` ok. Gate parts `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` green. Not run: the whole suites, `pnpm check` (PROTOCOL §9.2).
+- Probes: `shadow-extractions` undeclared, its list turned into a waiver, helpers of tests not followed: all red.

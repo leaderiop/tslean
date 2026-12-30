@@ -3,7 +3,7 @@ id: T-P6-689
 title: "test-reuse-commands.test.ts has a key again: its list names the script that it starts"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T11:10Z
 size: S
@@ -39,9 +39,16 @@ To name the script alone is not enough. It imports `scripts/check-gate-readers.m
 2. `scripts/tests-of-packages.mjs` stands in the declared list of the file.
 
 ## Acceptance criteria
-- [ ] `node scripts/test-record.mjs run tests/test-reuse-commands.test.ts` leaves a record with a key
-- [ ] `tests/declared-inputs.test.ts` is green with its row of T-P6-622 unchanged
+- [x] `node scripts/test-record.mjs run tests/test-reuse-commands.test.ts` leaves a record with a key
+- [x] `tests/declared-inputs.test.ts` is green with its row of T-P6-622 unchanged
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T11:30Z · obj-O7-rev-421 · claimed → review, code 016719e8e, one branch with T-P6-691
+- Did: `BROKEN_LOG` is in `scripts/tests-of-packages.mjs`, and `check-gate-readers.mjs` takes it from there: the import is turned round. The declared list of `test-reuse-commands` names that script.
+- Deviation: instruction 1 gives `scripts/lib/test-record.mjs` as the example. That file is in the key of every record, so a change there makes all test files run once more. It has the same text already, for itself.
+- `node scripts/test-record.mjs run`: green alone (70 s; 143 s beside more load), and reused in the next run.
+- Acceptance on d46f22200: the touched test files, `declared-inputs`, `source-rows-guard` and `gate-table`, 220 of 220. `check-test-types` ok. Gate parts `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` green. Not run: the whole suites, `pnpm check` (PROTOCOL §9.2).
+- Probe: another text for the constant is red in `gate-readers.test.ts`.
