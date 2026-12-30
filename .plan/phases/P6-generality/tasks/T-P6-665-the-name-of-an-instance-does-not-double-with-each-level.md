@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/mono.ts"
   - "packages/front/test/deep-types-cost.test.ts"
+  - "packages/front/test/instance-names.test.ts"
   - "packages/front/src/types/context.ts"
   - "packages/front/src/types/structural.ts"
   - "spec/changes/CCR-EL-665.md"
