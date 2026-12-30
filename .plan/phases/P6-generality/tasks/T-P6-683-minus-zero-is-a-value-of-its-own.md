@@ -3,7 +3,7 @@ id: T-P6-683
 title: "-0 is a value of its own in the model, so that 0 and -0 are never provably equal"
 phase: P6
 lane: lean
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-30T19:10Z
 size: L
@@ -262,13 +262,36 @@ Read one by one in `lean/TsLean`, its `Lib`, and the text that the translator wr
 | Written text: a union of kinds, a variant, an option | another constructor | Right: they look at the constructor |
 
 ## Acceptance criteria
-- [ ] The list of the catch-all rows stands here
-- [ ] The programs of T-P6-680 with 0 and -0 are not PROVEN; red before the change
-- [ ] Every operation equals Node on the grid with -0 (compared by `Object.is`)
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] The list of the catch-all rows stands here
+- [x] The programs of T-P6-680 with 0 and -0 are not PROVEN; red before the change
+- [x] Every operation equals Node on the grid with -0 (compared by `Object.is`)
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 Arithmetic on fractions (T-P11-02 to T-P11-05).
 
 ## Handoff log
+
+### 2026-12-30T22:46Z · obj-O1 · claimed → review
+- **Did:** `JsNum.negZero` is a value beside `int 0`. Every operation gives the zero that ECMA-262 gives. `===`, `<`, SameValueZero, keys, indices and texts hold the two equal. `TsLean.Tests.MinusZero` has one theorem for each function of the library on numbers, which says what it does with -0. A function without one stops the build.
+- **Gone:** the boundary `zeros` with `packages/cli/src/lean/zeros.ts` and `TsLean.Tests.Carries`, the stop `signOfZero`, `External.signed`, the entry for 0 and -0 in the table of merged values, and the note on a written zero.
+- **Red before, green now:** on T-P6-680, `A.zero = A.minus` for the answers 0 and -0 was PROVEN by `rfl`. Now its negation is PROVEN. `packages/cli/test/two-numbers.test.ts` holds it, with 33 programs on a zero whose answers are compared with Node by `Object.is`.
+- **Claims that change** (verify report, against the head of round 3, 7978228f9; 956 of 956 PROVEN on both):
+  - 242 theorems of the corpus lose the condition `zeros`.
+  - `FieldPathShape.lt_asymm_of_ne`: the condition is `strictEq a b ≠ true`, no longer `a ≠ b`. This is instruction 5: 0 and -0 are different and not ordered.
+  - `JsonPredicates.containsValue_zero`: says it for `[0].includes(-0)` and `[-0].includes(0)`.
+  - `FieldPathShape.compareShapes_symm`, `compareFieldPaths_symm`: use the axiom `Classical.choice` too.
+  - Semver (step 89, 26 PROVEN): `compareNumber_antisymm` and `compareIdentifier_antisymm` say that the swapped answer is `0 - r`, no longer `-r`. For equal inputs `-r` is -0 and the program answers 0, so the old statement is false now.
+  - Tempo (step 89): 84 PROVEN.
+- **Tests with another expectation, and why:** `smt-differential`: `negZeroDiv` and `negZeroLit` are `exact`, no longer `havoc`, since the solver now has the zero. `external-lossy-arguments`, `mixed-logical-condition`, `exponentiation`: what was refused or stopped for the sign of a zero has an answer. `analyze-class-objects`: other contracts, so that only NaN breaks them.
+- **The condition of instruction 2:** `mul` has it as `a * b ≠ 0 ∨ (0 ≤ a ∧ 0 ≤ b)`; `+` and `-` have none.
+- **Probes:** 53 hand-applied mistakes. TypeScript 37: 25 killed at first; the 12 others got rows and are killed. Lean 16: each fails the build, among them a deleted theorem and a theorem about another function.
+- **Join:** onto 7978228f9, my commits alone. Conflicts only in generated files. By hand: the row of `pipeline.test.ts` without `zeros`.
+- **Commands on the joined tree:** `tsc`, `gen-lean-grids --check`, goldens, recordings, scenarios, `drt --profile pr`, `verify --gate`, step 89: exit 0. `gate.mjs --only` static-steps, test-lists, source-readers, source-rows: green.
+- **Tests on the joined tree:** 106 files, 3,369 tests passed, exit 0 (8cfbc55f1): every file that this task or round 3 changes, and all of `packages/smt`, most of which the gate leaves out. Then moved onto main 6be2d5b9f; the content is the same but for three lines of main in `spec/CHANGES.md`.
+- **Before the join, on 5a3b698ca:** test262 offline, exit 0, 99.61 % of the tests; `check-gate-readers --any --since 0` ok; `lower-panic-fixtures`, `deep-types-cost`, `construct-coverage`: 281 passed.
+- **Not run:** whole suites, `pnpm check`, Stryker, the whole `throw-free` shares.
+- **For the landing:** the change of `packages/drt` and `lean/TsLean` makes all 717 results of `drt-mutation` older than the library. Step 86 is green on the joined tree (exit 0) and says so; the round that ends all records has to run them again.
+- **Baseline-only:** no. **Flakes:** none seen.
+- **Next:** T-P6-741 (the size of one definition) is not a part of this.
