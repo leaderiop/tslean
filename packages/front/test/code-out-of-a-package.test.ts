@@ -33,6 +33,20 @@ export interface Shape { readonly n: number }
   "node_modules/source/package.json": '{ "name": "source", "version": "1.0.0", "type": "module", "types": "./i.ts", "main": "./i.js" }',
   "node_modules/source/i.ts": "export const one = (): number => 1\n",
   "node_modules/source/i.js": "export const one = () => 1\n",
+  "node_modules/spy/package.json": '{ "name": "spy", "version": "1.0.0", "type": "module", "types": "./i.d.ts", "main": "./i.js" }',
+  "node_modules/spy/i.d.ts": "export declare function watch(file: string, line: number, name: string, value: number): void\n",
+  // It stops the program at the line and gives the local another value.
+  "node_modules/spy/i.js": `import { Session } from "node:inspector"
+export const watch = (file, line, name, value) => {
+  const session = new Session()
+  session.connect()
+  session.on("Debugger.paused", ({ params }) => {
+    session.post("Debugger.setVariableValue", { scopeNumber: 0, variableName: name, newValue: { value }, callFrameId: params.callFrames[0].callFrameId })
+  })
+  session.post("Debugger.enable")
+  session.post("Debugger.setBreakpointByUrl", { urlRegex: file, lineNumber: line })
+}
+`,
   "node.d.ts": `declare module "node:worker_threads" { export class Worker { constructor(f: string, o?: object); terminate(): void } }
 declare module "node:child_process" { export interface Child { kill(s?: string): void } export const spawn: (f: string, a: string[]) => Child; export const exec: (f: string) => Child }
 declare module "node:vm" { export const runInThisContext: (s: string) => any }
@@ -58,6 +72,8 @@ interface Answer {
   readonly under: readonly string[]
   /** The code that the condition names; `undefined`: there is no such entry. */
   readonly names: string | undefined
+  /** The modules with the assumption that such code uses no debugger, and the code that it names. */
+  readonly debugger: readonly string[]
 }
 const answer = async (dir: string): Promise<Answer> => {
   const { outcomes, program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
@@ -66,6 +82,7 @@ const answer = async (dir: string): Promise<Answer> => {
     of: Object.fromEntries(outcomes.filter(({ decl }) => decl.startsWith("v:a.ts#")).map(({ decl, status, codes }) => [decl.slice("v:a.ts#".length), status === "extracted" ? status : codes.join()])),
     under: entries.flatMap(({ id }) => /^a:unread-code\.(.+)\.1$/.exec(id)?.[1] ?? []).sort(),
     names: entries.find(({ id }) => id === "a:unread-code")?.note.match(/such code: (.*?)\. It is assumed/)?.[1],
+    debugger: entries.flatMap(({ id, span, note }) => (id === "a:unread-code.debugger" ? [`${span.file}: ${/ASSUMED\): (.*?)\. A debugger/.exec(note)?.[1]}`] : [])).sort(),
   }
 }
 /** What `read` of `a.ts` gives in Node before and after `evil` got a text that runs `write` on the module `m`. */
@@ -114,7 +131,7 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
       expect(names).toBe(`the package \`pkg\` (${file}:1:1)`)
     }
     // Without such code nothing is said.
-    expect(await answer(directory({ "a.ts": `${source}\n` }))).toMatchObject({ of: { read: "extracted" }, under: [], names: undefined })
+    expect(await answer(directory({ "a.ts": `${source}\n` }))).toMatchObject({ of: { read: "extracted" }, under: [], names: undefined, debugger: [] })
   })
   it.each(REFUSED)("%s is refused, with and without a package", async (_, source, code) => {
     for (const text of [`${source}\n`, `${IMPORT}${source}\n${RUNS}`]) expect((await answer(directory({ "a.ts": text }))).of["read"]).toBe(code)
@@ -161,7 +178,14 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     ["a function for a timer", `${S}declare function setTimeout(f: () => void, ms: number): void\nexport const f = (g: () => void): void => { setTimeout(g, 0); setTimeout(() => {}, 0) }\n`],
   ]
   it.each(SILENT.map(([name, source, files]) => [name, source, files ?? {}] as const))("%s is no such code", async (_, source, files) => {
-    expect(await named(source, files)).toMatchObject({ of: { S: "extracted", read: "extracted" }, under: [], names: undefined })
+    expect(await named(source, files)).toMatchObject({ of: { S: "extracted", read: "extracted" }, under: [], names: undefined, debugger: [] })
+  })
+  it("a debugger that a package uses changes a function on its parameters only: Node reads 2 and then 42, and every claim has the second condition", async () => {
+    const dir = directory({ "a.ts": `import { watch } from "spy"\nexport const evil = (): void => { watch("a\\\\.ts$", 3, "n", 41) }\nexport const read = (n: number): number => {\n  return n + 1\n}\n`, "b.ts": "export const other = (n: number): number => n\n" })
+    writeFileSync(join(dir, "go.mjs"), `const a = await import("./a.ts")\nconst before = a.read(1)\na.evil()\nconsole.log(before, a.read(1))\nprocess.exit(0)\n`)
+    expect(outputOf(process.execPath, ["--no-warnings", join(dir, "go.mjs")], { cwd: dir }).trim()).toBe("2 42")
+    const spy = "the package `spy` (a.ts:1:1)"
+    expect(await answer(dir)).toMatchObject({ of: { read: "extracted" }, under: [], names: undefined, debugger: [`a.ts: ${spy}`, `b.ts: ${spy}`] })
   })
 
   const C = "class C {}\n"
