@@ -5,6 +5,7 @@ import path from "node:path"
 import { setTimeout } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
 import { insideSlot, MAKERS } from "../scripts/lib/gate-rules.mjs"
 import { madeAnswers, recorded, runRecorded } from "../scripts/lib/made-record.mjs"
 import { buildTracer, dropRecord, lookUp, pruneRecords, readLog, readRecords, writeRecord } from "../scripts/lib/test-record.mjs"
@@ -158,7 +159,7 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     put(root, "lean/Fresh.lean", "def one : Nat := 1\n")
     put(root, ".gitignore", "node_modules/\n.tmp/\n*.log\n.lake/\n")
     put(root, "generate.mjs", `import { readFileSync } from "node:fs"\nreadFileSync(".lake/build/lib/lean/Fresh.olean")\n${GENERATOR}`)
-    expect(runCommand("lake", ["build"], { cwd: root, env }).code).toBe(0)
+    expect((await processToolchain(resolveLake(env)).buildAsync?.(root, ["Fresh"]))?.exit).toBe(0)
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "1")
     expect(await run()).toEqual({ code: 0, kept: true })
