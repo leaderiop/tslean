@@ -471,14 +471,23 @@ describe("the weight of a run", () => {
     expect(heavy("full")).toMatch(/^tsl-run-.* 100$/)
   })
 
-  /** Runs `code` in a scope with this weight, or in the group of a check that somebody waits for. */
-  const node = (script: string, file = "x.mjs", scope: string[] = []) => {
+  /**
+   * Runs a command that has none of our own starters above it: a gate may wait for these rows themselves, and a scope keeps the parents. The shell that
+   * starts the command ends first, and init or the user's systemd takes the command over. As a service of systemd it would be outside the view and the record of this file.
+   */
+  const adopted = (command: string[], env: Record<string, string | undefined> = environment({})) => {
+    const starts = `(while kill -0 $$ 2>/dev/null; do sleep 0.02; done; "$@" > "$TO/out" 2> "$TO/err" < /dev/null; echo $? > "$TO/part"; mv "$TO/part" "$TO/code") > /dev/null 2>&1 &`
+    const waits = `sh -c "$0" sh "$@"; until [ -e "$TO/code" ]; do sleep 0.02; done; cat "$TO/out"; cat "$TO/err" >&2; exit "$(cat "$TO/code")"`
+    return runCommand("sh", ["-c", waits, starts, ...command], { env: { ...env, TO: mkdtempSync(path.join(dir, "adopted-")) } })
+  }
+  const written = (script: string, file = "x.mjs") => {
     const at = path.join(dir, file)
     mkdirSync(path.dirname(at), { recursive: true })
     writeFileSync(at, script)
-    // A scope of its own first: these rows may themselves run in one of the queue.
-    return runCommand("systemd-run", ["--user", "--scope", "--quiet", ...scope, process.execPath, at], { env: environment({}) })
+    return at
   }
+  /** Runs `script` in a scope with this weight, or in the group of a check that somebody waits for. A scope of its own first: these rows may themselves run in one of the queue. */
+  const node = (script: string, file?: string, scope: string[] = []) => adopted(["systemd-run", "--user", "--scope", "--quiet", ...scope, process.execPath, written(script, file)])
   const ASIDE = `import { createRequire } from "node:module"\nimport { stepAside } from ${LIB}\nconst require = createRequire(import.meta.url)\nconsole.log(stepAside(), stepAside())\n${WHERE}`
   it.skipIf(!HAS_SYSTEMD)("a run outside the queue takes a low one, once; not one that has a low one, one of the queue, or one below a gate", () => {
     expect(node(ASIDE).stdout).toMatch(new RegExp(`^true false\nAT tsl-low-.* ${STAND_BACK_WEIGHT}\n$`))
@@ -496,8 +505,10 @@ describe("the weight of a run", () => {
     expect(node(script, "scripts/gate.mjs").stdout).toMatch(/^AT tsl-check-.* 100$/m)
   })
   it("a gate is one of those that started the process, not a program that names it", () => {
-    expect(belowGate(process.pid)).toBe(false)
-    if (HAS_SYSTEMD) expect(node(`import { belowGate } from ${LIB}\nconsole.log(belowGate())`, "scripts/gate-other.mjs").stdout).toBe("false\n")
+    const asks = (file: string) => adopted([process.execPath, written(`import { belowGate } from ${LIB}\nconsole.log(belowGate())`, file)]).stdout
+    expect(asks("x.mjs")).toBe("false\n")
+    expect(asks("scripts/gate-other.mjs")).toBe("false\n")
+    if (existsSync("/proc/self/status")) expect(asks("scripts/gate.mjs")).toBe("true\n")
   })
 
   /** The files of `/proc` and `/sys` that decide, with this process in `group`; a file that is not named is not there. */
@@ -594,17 +605,14 @@ describe("the weight of a run", () => {
       writeFileSync(path.join(steps, "70-none.mjs"), 'export const title = "none"\nexport const run = () => 0\n')
       const words = (starter: string) => {
         rmSync(path.join(dir, "asked"), { force: true })
-        const at = path.join(dir, starter)
-        mkdirSync(path.dirname(at), { recursive: true })
-        writeFileSync(at, 'import { spawnSync } from "node:child_process"\nprocess.exitCode = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-none"], { stdio: "inherit" }).status')
-        const { code: status, stdout, stderr } = runCommand(process.execPath, [at], { env: { ...environment({ TSL_CHECK_STEPS_DIR: steps, TSL_CHECK_FRESH: "", TSL_PARTIAL_OK: "1" }), GITHUB_ACTIONS: undefined } })
+        const at = written('import { spawnSync } from "node:child_process"\nprocess.exitCode = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", "70-none"], { stdio: "inherit" }).status', starter)
+        const { code: status, stdout, stderr } = adopted([process.execPath, at], { ...environment({ TSL_CHECK_STEPS_DIR: steps, TSL_CHECK_FRESH: "", TSL_PARTIAL_OK: "1" }), GITHUB_ACTIONS: undefined })
         expect(status, stdout + stderr).toBe(0)
         const said = asked().join("\n")
         expect(said).toContain("MemoryMax t ")
         return said
       }
-      // A gate may wait for these rows themselves; then none of their steps stands back.
-      if (!belowGate()) expect(words("start.mjs")).toContain(`CPUWeight t ${STAND_BACK_WEIGHT}`)
+      expect(words("start.mjs")).toContain(`CPUWeight t ${STAND_BACK_WEIGHT}`)
       expect(words("scripts/gate.mjs")).not.toContain("CPUWeight")
     })
   })
