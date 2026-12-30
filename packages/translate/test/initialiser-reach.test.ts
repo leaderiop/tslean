@@ -19,6 +19,8 @@ const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i)
 /** By the program around `export const C`: what the refusal of `C` names, `null` for none of this kind. */
 const PROGRAMS: Readonly<Record<string, readonly [reached: string | null, source: string]>> = {
   heldAndNotCalled: [null, "function f(): number { return LATER }\nexport const C: { readonly g: () => number } = { g: f }\nexport const LATER = 1"],
+  // A run is needed for `n`, and then what is only held must be there too.
+  heldBesideACall: ["`LATER`", "function f(): number { return LATER }\nfunction h(n: number): number { return n + 1 }\nexport const C: { readonly n: number; readonly g: () => number } = { n: h(1), g: f }\nexport const LATER = 1"],
   calledUnderAnotherName: ["`LATER`; reached through `g`", "function g(n: number): number { return n + LATER }\nfunction f(n: number): number { const h = g; return h(n) }\nexport const C = f(1)\nexport const LATER = 1"],
   aRing: ["`LATER`; reached through `b`", "function a(n: number): number { return n > 0 ? b(n - 1) : 0 }\nfunction b(n: number): number { return n > 1 ? a(n) : LATER }\nexport const C = a(3)\nexport const LATER = 1"],
   // The first one in the order of the run, not the first one met.
