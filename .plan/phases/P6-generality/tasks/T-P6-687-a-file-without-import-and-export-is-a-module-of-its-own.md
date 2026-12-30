@@ -3,7 +3,7 @@ id: T-P6-687
 title: "The report says that a file without import and export is taken as a module of its own, where one scope could change a claim"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T02:52Z
 size: S
@@ -111,3 +111,12 @@ e4d40b828 → 6ce6ef654: 5 of 771 programs of `compare-outputs`, TSIR alone, no 
 - **PROTOCOL §7 at 6ce6ef654**: `static-steps` and `source-readers` (`--front first`) 0, `source-rows` and `guards` 0, `check-gate-readers.mjs --any --since 0` 0; `lower-panic-fixtures`, `deep-types-cost` and `construct-coverage` green. The first run of `lower-panic-fixtures`, on 3273fe0b4, was red: the panic sweep reached 19 lines of the rule with no fixture. Now `panic-script-files` reaches each question of `script-files.ts`, and a row faults each, once and again and again: the project is refused each time. `certain` stands at the three reads that had it at the caller, and is gone from two `typeFacts`, which ask the checker only for facts that the rule does not use.
 - **Tests at 6ce6ef654**: tsc 0; 14 files, 1720 of 1720, with all four files of the panic sweep; 575 recordings and the goldens are what the front end gives.
 - Whole suites: in the gate.
+
+### 2026-12-30T20:54Z · obj-O1-rev-262 · review → done
+- **Did:** read the change and its tests over four heads, approved at 6ce6ef654. For one file without import and export the entry now stands unless each name and member is known to be harmless, so an unknown way to the page gives an entry and not a silence.
+- **Tried on earlier heads:** 32 programs where an object of the page comes in as a parameter (f0c46da18; ten of the 29 that the page changes had no entry, which turned the rule round), and keys of type `never` and casts that hide `constructor` (3273fe0b4; each has the entry). The commit after 3273fe0b4 moves the containment of a panic to the reads and adds a fixture; the rule answers as before.
+- **Tried on a trial merge with T-P6-721** (480783abf and 6ce6ef654, no conflict): 14 programs change a function of the one script when they run in one `node:vm` context. The plain assignment is refused, and the other 13 have `a:script-files.1`. A script with none of this has no entry.
+- **The five mutants that survive:** read. Each removes a condition that can only add an entry. For `y known` and `write read` nobody has a program that tells them apart; that is not shown to be equal.
+- **Limit:** a `node:vm` context stands for the page, no browser was used. Code outside the project is not seen, which the entry, EL-COMP-008 and `docs/getting-started.md` say.
+- **Run by me on 214ae0460** (6ce6ef654 and the handoff entry): `script-files`, `lower-panic-fixtures`, `deep-types-cost`, `construct-coverage`, `assumption-texts`, `counted-assumption-owner`, 555 of 555 in 6 files; `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Not run:** `pnpm check`, whole suites. Whole suites: in the gate.
