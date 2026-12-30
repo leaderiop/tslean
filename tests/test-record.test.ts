@@ -1731,6 +1731,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     expect(cli("keys").text).not.toContain("reads how busy")
   })
 
+  // It takes about 24 s alone: the limit is there for a hang, not to measure speed.
   it("measure, keys and shadow: a change skips the test files that do not read it, and a red one that was skipped is named", () => {
     install()
     const from = git("rev-parse", "HEAD")
@@ -1767,7 +1768,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const outputs = redOutputsOf(path.join(dir, "store"))
     expect(readdirSync(outputs).length).toBeGreaterThan(0)
     for (const name of readdirSync(outputs)) expect(readFileSync(path.join(outputs, name), "utf8"), name).toContain("\nend of the run: exit code 1\n")
-  })
+  }, 120_000)
 
   it.runIf(overlays)("prove: a complete list is the same with everything else spoiled", () => {
     install()
