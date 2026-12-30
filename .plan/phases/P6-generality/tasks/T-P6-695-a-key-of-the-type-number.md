@@ -3,11 +3,11 @@ id: T-P6-695
 title: "A key of the type `number` is believed to be one: a write to a built-in object under a claimed number is assumed away, not refused"
 phase: P6
 lane: front
-status: claimed
-owner: obj-O5
-claimed_at: 2026-12-30
+status: todo
+owner: null
+claimed_at: null
 size: M
-priority: critical-path
+priority: normal
 depends_on: [T-P6-692]
 human_gate: null
 ccr: null

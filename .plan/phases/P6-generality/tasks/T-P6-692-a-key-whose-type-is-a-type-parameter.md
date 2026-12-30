@@ -7,7 +7,7 @@ status: claimed
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
-priority: critical-path
+priority: normal
 depends_on: [T-P6-677]
 human_gate: null
 ccr: null
