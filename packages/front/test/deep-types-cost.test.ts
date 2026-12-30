@@ -1,9 +1,13 @@
+import crypto from "node:crypto"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { Session } from "node:inspector"
+import * as nodeModules from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import type { TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { instanceKey } from "../src/mono.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-649: a type is one object in memory at every place that mentions it (T-P6-382), and `type T1 = readonly [T0, T0]`, `type T2 = readonly [T1, T1]`, …
@@ -129,5 +133,97 @@ describe("a program whose types mention a type of many levels twice at each leve
     // The type is written out as a text without shared parts, up to `WRAPPER_TYPE_MAX_NODES`: what writes it, and what reads each node of its syntax.
     const names = alongEachPath(small, large).map(({ name }) => name.replace(/@\d+$/, "").trim())
     expect([...new Set(names)].toSorted()).toEqual(["front/src/nesting.ts", "front/src/nesting.ts children", "front/src/specs.ts emit", "front/src/specs.ts renderNested", "front/src/types/other-modules.ts", "front/src/types/other-modules.ts visit"])
+  })
+})
+
+/** T-P6-665: an instantiation is named after its arguments, and an argument that is one too brought its whole name into the next name. (A generic class
+ * is refused at any depth, TSL-E107.) */
+const instances = (levels: number): string => `
+export interface Pair<A, B> { readonly a: A; readonly b: B }
+export type Or<A, B> = { readonly k: "a"; readonly a: A } | { readonly k: "b"; readonly b: B }
+export type Two<A, B> = { readonly a: A; readonly b: B }
+${chain("I", "number", levels, (type) => `Pair<${type}, ${type}>`)}
+${chain("J", "string", levels, (type) => `Pair<${type}, ${type}>`)}
+${chain("U", "number", levels, (type) => `Or<${type}, ${type}>`)}
+${chain("W", "number", levels, (type) => `Two<${type}, ${type}>`)}
+export function same<X>(x: X): X { return x }
+export function interfaces(i: I, j: J): I { return same(i) }
+export function other(j: J): J { return same(j) }
+export function union(u: U): string { return u.k }
+export function alias(w: W): W { return same(w) }
+export function read(i: I): I { const { a, b } = i; return { a: b, b: a } }
+`
+
+describe("instantiations of generic records in each other", () => {
+  const namesNow = async (): Promise<readonly string[]> => (await extractProgram("tsconfig.json", { repoRoot: folder })).program.modules.flatMap(({ types, functions }) => [...types, ...functions]).map(({ name }) => name)
+
+  it("no function of the front end is called once for each path to one, and no name is longer than the limit allows", { timeout: 300_000 }, async () => {
+    await callsAt(2, instances(2))
+    const [small, large, deep] = [await callsAt(7, instances(7)), await callsAt(14, instances(14)), await callsAt(30, instances(30))]
+    expect([...small.refused, ...large.refused, ...deep.refused]).toEqual([])
+    expect(alongEachPath(small, large)).toEqual([])
+    // And so it ends.
+    expect(Math.max(...deep.calls.values())).toBeLessThan(10 * Math.max(...large.calls.values()))
+    const names = await namesNow()
+    // The name says the generic, and what no identifier can hold; it is the same in each run.
+    const long = names.filter((name) => name.includes("args("))
+    for (const name of long) expect(name).toMatch(/^(?:Pair|same)__args\([0-9a-f]{64}\)$/)
+    // (The name after a digest is short again for some levels.)
+    expect(long.length).toBeGreaterThan(10)
+    expect(names.filter((name) => name.startsWith("Pair__")).length, "one for each level of both chains").toBe(60)
+    expect(new Set(names).size).toBe(names.length)
+    expect(Math.max(...names.map((name) => name.length))).toBeLessThan(600)
+    expect(await namesNow()).toEqual(names)
+  })
+
+  it("a key of up to 512 characters is written out; a longer one is a digest of the whole, which another argument changes", () => {
+    const ref = (name: string): TsirType => ({ k: "ref", decl: `t:${name}` as never })
+    // `ref(t:` and `)` are 7 characters.
+    expect(instanceKey([ref("x".repeat(505))]).key).toBe(`ref(t:${"x".repeat(505)})`)
+    const long = [ref("x".repeat(506)), ref(`${"x".repeat(505)}y`)].flatMap((type) => [instanceKey([type]), instanceKey([type, type]), instanceKey([type, { k: "num" }])]).map(({ key }) => key)
+    expect(new Set(long).size).toBe(6)
+    // On every machine: SHA-256 of the text `ref(t:xxx…)`.
+    expect(long[0]).toBe("args(cd005d8bbf38979282e7b734657bdd12f901b18ceda9f16e15265ea5ad1f0103)")
+  })
+
+  it("two instantiations of one name are refused, and neither takes the place of the other", async () => {
+    const name = "Clashing".padEnd(300, "x")
+    const program = (second: string): string => `
+export interface ${name}A { readonly a: number }
+export interface ${name}B { readonly a: string }
+export interface Pair<A, B> { readonly a: A; readonly b: B }
+export interface List<A, B> { readonly head: A; readonly other: B; readonly tail?: List<A, B> }
+export function same<X, Y>(x: X, y: Y): X { return x }
+export function one(p: Pair<${name}A, ${name}A>): number { return 1 }
+export function two(p: Pair<${name}${second}, ${name}${second}>): number { return 2 }
+export function three(l: List<${name}A, ${name}A>): number { return 3 }
+export function four(l: List<${name}${second}, ${name}${second}>): number { return 4 }
+export function five(a: ${name}A): ${name}A { return same(a, a) }
+export function six(b: ${name}${second}): ${name}${second} { return same(b, b) }
+`
+    const outcomesOf = async (text: string): Promise<{ readonly refused: readonly string[]; readonly messages: string }> => {
+      writeFileSync(join(folder, "a.ts"), text)
+      const { outcomes, program: extracted } = await extractProgram("tsconfig.json", { repoRoot: folder })
+      return { refused: outcomes.filter(({ status }) => status === "refused").map(({ decl, codes }) => `${decl.replace(/^.*#/, "")} ${codes.join()}`), messages: extracted.diagnostics.map(({ message }) => message).join("\n") }
+    }
+    expect((await outcomesOf(program("A"))).refused).toEqual([])
+    // Nobody has two texts with one digest, so the digests of these keys are made equal here.
+    const { createHash } = crypto
+    const { syncBuiltinESMExports } = nodeModules as unknown as { syncBuiltinESMExports(): void }
+    crypto.createHash = ((algorithm: "sha256") => {
+      const hash = createHash(algorithm)
+      const update = hash.update.bind(hash) as (text: string) => typeof hash
+      return Object.assign(hash, { update: (text: string) => update(text.startsWith("ref(") && text.includes(name) ? name : text) })
+    }) as typeof createHash
+    syncBuiltinESMExports()
+    const { refused, messages } = await outcomesOf(program("B")).finally(() => {
+      crypto.createHash = createHash
+      syncBuiltinESMExports()
+    })
+    // (The callers of `same` name what they do not have.)
+    expect(refused).toEqual(["same TSL-E122", "two TSL-E108", "four TSL-E108", "five TSL-E217", "six TSL-E217"])
+    expect(messages).toMatch(/Pair__args\([0-9a-f]{64}\): two different instantiations have the same name/)
+    expect(messages).toMatch(/List__args\([0-9a-f]{64}\): two different instantiations have the same name/)
+    expect(messages).toMatch(/two different instantiations have the name same__args\([0-9a-f]{64}\)/)
   })
 })

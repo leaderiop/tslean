@@ -93,12 +93,12 @@ describe("the name of an instance", () => {
     for (let seed = 0; seed < 3000; seed++) {
       const [base, ...others] = neighbours(seed)
       for (const types of [base!, ...others]) {
-        const key = `${types.length} ${instanceKey(types)}`
+        const key = `${types.length} ${instanceKey(types).key}`
         const text = toCanonicalJson(types)
         expect(named.get(key) ?? text, key).toBe(text)
         named.set(key, text)
         expect(key).not.toContain("#")
-        expect(instanceKey(structuredClone(types))).toBe(instanceKey(types))
+        expect(instanceKey(structuredClone(types)).key).toBe(instanceKey(types).key)
         for (const type of types) kinds.add(type.k)
         if (text !== toCanonicalJson(base!)) pairs++
       }

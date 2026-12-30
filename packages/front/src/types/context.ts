@@ -349,8 +349,9 @@ class TypeMapCaches {
       if (after !== undefined) this.#indexDecl(id, after)
     },
   })
-  /** The key of the tuple or function type that has each name a type is written once under (`withOwnName`). Not journaled: which type a name
-   * was given to is no choice that an undone mapping takes back. */
+  /** The key of the tuple or function type that has each name a type is written once under (`withOwnName`), and the whole key of the
+   * instantiation that has each name (`instanceDeclId`). Not journaled: which type a name was given to is no choice that an undone mapping takes
+   * back. */
   readonly sharedNames: Map<string, string> = new Map()
   /** Declaration symbol name → decl id (recursive types ref their own decl id
    * instead of re-expanding). */

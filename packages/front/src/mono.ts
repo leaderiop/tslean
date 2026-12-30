@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { canonicalJson, typeKey, sharedTypeIdentity } from "@ts-lean/tsir"
 import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
@@ -430,8 +431,23 @@ export function encodeTypeInstance(type: TsirType): string {
   }
 }
 
-/** The key of an instantiation: the encodings of its type arguments joined by `_`, which no encoding has outside parentheses. */
-export const instanceKey = (args: readonly TsirType[]): string => args.map(encodeTypeInstance).join("_")
+/** The longest key of an instantiation that is written out. The longest in the programs of the repository that is kept has 326 characters. */
+const INSTANCE_KEY_MAX = 512
+
+export interface InstanceKey {
+  /** What the name of the instantiation ends with. */
+  readonly key: string
+  /** The key with nothing left out. Two instantiations with one `key` and another `whole` must not share the name: whoever names one refuses that. */
+  readonly whole: string
+}
+
+/** The key of an instantiation: the encodings of its type arguments joined by `_`, which no encoding has outside parentheses. An argument that is an
+ * instantiation itself has its whole name in there, so `Pair<Pair<…>, Pair<…>>` would double the name with each level: a key above
+ * {@link INSTANCE_KEY_MAX} is `args(…)` with the SHA-256 digest of the whole key, all of it (T-P6-665). No encoding begins so, and no identifier has a `(`. */
+export function instanceKey(args: readonly TsirType[]): InstanceKey {
+  const whole = args.map(encodeTypeInstance).join("_")
+  return { key: whole.length <= INSTANCE_KEY_MAX ? whole : `args(${createHash("sha256").update(whole).digest("hex")})`, whole }
+}
 
 /** The generics that a statement of a module declares. The id of an instance is made of the module and the name of its generic, so
  * one inside a namespace, a block or a function would share the id of the module's own generic of that name (T-P6-442). */
@@ -551,7 +567,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
   const generics = collectGenerics(adapter, sourceFiles, relOf)
   const genericsByNode = genericByNodeOf(generics)
 
-  const tupleKeys = new Map<Node, { generic: CollectedGeneric; tuples: Map<string, ReadonlyMap<string, MonoBinding>> }>()
+  const tupleKeys = new Map<Node, { generic: CollectedGeneric; tuples: Map<string, ReadonlyMap<string, MonoBinding>>; wholes: Map<string, string> }>()
   const instanceByCall = new Map<Node, MonoInstance>()
   const refusalsByDecl = new Map<Node, string>()
   const unresolvedByDecl = new Map<Node, string>()
@@ -583,11 +599,15 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
           } else {
             let perDecl = tupleKeys.get(generic.node)
             if (perDecl === undefined) {
-              perDecl = { generic, tuples: new Map<string, ReadonlyMap<string, MonoBinding>>() }
+              perDecl = { generic, tuples: new Map<string, ReadonlyMap<string, MonoBinding>>(), wholes: new Map<string, string>() }
               tupleKeys.set(generic.node, perDecl)
             }
-            perDecl.tuples.set(tuple.key, tuple.bindings)
             const name = `${generic.name}__${tuple.key}`
+            if ((perDecl.wholes.get(tuple.key) ?? tuple.whole) !== tuple.whole && !refusalsByDecl.has(generic.node)) {
+              refusalsByDecl.set(generic.node, `two different instantiations have the name ${name}`)
+            }
+            perDecl.wholes.set(tuple.key, tuple.whole)
+            perDecl.tuples.set(tuple.key, tuple.bindings)
             if (declaredByRel.get(generic.rel)?.has(name) === true) {
               if (clashByDecl.has(generic.node) === false) clashByDecl.set(generic.node, name)
             } else {
@@ -643,8 +663,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
   return { instancesByDecl, instanceByCall, genericDeclIds, refusalsByDecl, unresolvedByDecl }
 }
 
-interface ResolvedTuple {
-  readonly key: string
+interface ResolvedTuple extends InstanceKey {
   readonly bindings: ReadonlyMap<string, MonoBinding>
 }
 
@@ -738,7 +757,7 @@ function resolveTuple(
   if (inferred && [...defaulted].some((name) => !merged.has(name)) && !returnTypeAgrees(call, generic.node, bindings, symbolIds, adapter, mapArg, file)) {
     return { unresolved: `the type of this call under the defaults of ${[...defaulted].join(", ")} is not the type TypeScript gave it (TypeScript inferred the parameter from the call's context)` }
   }
-  return { key: instanceKey(args), bindings }
+  return { ...instanceKey(args), bindings }
 }
 
 /** The parameter types of the signature the checker resolved for the call, when it is an instantiation of this generic's own

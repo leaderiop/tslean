@@ -656,24 +656,34 @@ function genericInstanceId(ctx: TypeMapContext, instance: GenericInstance, at: N
   return isDiagnostic(name) ? name : instanceDeclId(ctx, name, at)
 }
 
+interface InstanceName {
+  readonly name: string
+  readonly whole: string
+}
+
 /** The name of an instantiation: `<generic>__<key>`, the key the monomorphizer's encoding of the mapped type arguments
- * joined by `_` (T-P0-31), or the refusal of the first argument that does not map. */
-function instanceName(ctx: TypeMapContext, instance: GenericInstance, at: Node, depth: number): string | Diagnostic {
+ * joined by `_` (T-P0-31), or the refusal of the first argument that does not map; and the whole key, which tells it from
+ * another instantiation with that name. */
+function instanceName(ctx: TypeMapContext, instance: GenericInstance, at: Node, depth: number): InstanceName | Diagnostic {
   const args: TsirType[] = []
   for (const arg of instance.args) {
     const mapped = mapType(ctx, arg, at, depth + 1)
     if (isDiagnostic(mapped)) return mapped
     args.push(mapped)
   }
-  return `${instance.name}__${instanceKey(args)}`
+  const { key, whole } = instanceKey(args)
+  return { name: `${instance.name}__${key}`, whole }
 }
 
 /** The declaration id of the instantiation `name` in the module being mapped; a name a declaration of the module spells
- * is refused TSL-E108, never shared. */
-function instanceDeclId(ctx: TypeMapContext, name: string, at: Node): TypeId | Diagnostic {
+ * is refused TSL-E108, never shared; so is a name that another instantiation has, which only one with a digest for its key could be. */
+function instanceDeclId(ctx: TypeMapContext, { name, whole }: InstanceName, at: Node): TypeId | Diagnostic {
   if (declaredTypeNames(ctx.sourceFile).has(name)) {
     return typeDiagnostic(ctx, "TSL-E108", at, `the instantiation ${name} is named like a declaration of its module`)
   }
+  const { sharedNames } = caches(ctx)
+  if ((sharedNames.get(name) ?? whole) !== whole) return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different instantiations have the same name`)
+  sharedNames.set(name, whole)
   return declIdOrRefusal(ctx, ctx.sourceFile, name, at)
 }
 
@@ -699,7 +709,7 @@ function namedInstanceRecord(
   const name = instanceName(ctx, instance, at, depth)
   // A name a declaration of the module spells (`Wrap<number>` beside `interface Wrap__num`) is never shared: the
   // instantiation keeps its structural record, as before T-P6-13 (a recursive one has no structural record and refuses).
-  if (isDiagnostic(name) || declaredTypeNames(ctx.sourceFile).has(name)) {
+  if (isDiagnostic(name) || declaredTypeNames(ctx.sourceFile).has(name.name)) {
     rollbackTypeMap(ctx, checkpoint)
     return undefined
   }

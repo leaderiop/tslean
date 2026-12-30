@@ -96,7 +96,11 @@ map round trip, EL-COMP-004). The instance keeps its generic statement's `export
 callers" (EL-COMP-007). In every version the name is an identifier and the instance's own name is `name`, `__` and a
 non-empty key. The key encodes every field of the mapped type arguments, a `Record<string, V>` as `dict(…)` and a
 `Map<string, V>` as `map(…)`, so two instances have one name only if their type arguments are one list of types
-(T-P6-442); the name of a generic record's instantiation (`Box__num`) has the same key. Only a generic that a statement
+(T-P6-442); the name of a generic record's instantiation (`Box__num`) has the same key. An argument that is an
+instantiation itself has its whole name in the key, so a key of more than 512 characters is `args(<h>)` instead, with `h`
+all 64 hexadecimal digits of the SHA-256 digest of that key (T-P6-665). No type is encoded so and no identifier has a
+`(`. Two instantiations of a module that would have one name are refused (`TSL-E108` for a type, `TSL-E122` for a
+function). Only a generic that a statement
 of the module declares has instances: one inside a namespace, a block or a function would share the id of the module's own
 generic of its name, and a call of it is refused. From `tsir/0.12`, a function that is not an instance and whose statement is `export default function
 f(..)` carries `defaultExport: true` (T-P4-18), absent otherwise (never `false`): the module exports it as `default`,
