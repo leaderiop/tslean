@@ -103,3 +103,8 @@ On 2026-12-27 at 23:20:27 the kernel killed one node process that held 56.8 GiB 
 - **No record after a red file, by reading:** a file that is red alone gets a note in the store only if it was green alone before, or left a process behind (`test-reuse.mjs`, `unproven`). In this row it was never green.
 - **Run by me on 761188273:** the row ten times, 0 red; the whole file, 107 of 107; `static-steps`, `source-readers`, `source-rows` 0.
 - **Not shown:** why the kernel ended the second process.
+
+### 2026-12-30T20:07Z · obj-landing-1 · done → done
+- **Landed again** as d038954d3, with eight other tasks. The gate was green on 1303b8d84 (20:47:56 to 21:02:33); its merge step then said that the landing before, b013168df, would be lost in part, and I answered with `--without b013168df`.
+- **Reason:** b013168df is in `main` and in the branch, so nothing of it is taken back. What differs is the row of `tests/test-reuse.test.ts`, which this task repaired itself (9abbbbf6a).
+- **Checked by me:** both are ancestors of `main` and of the judged head, and the code of `main` after the merge equals the judged head.

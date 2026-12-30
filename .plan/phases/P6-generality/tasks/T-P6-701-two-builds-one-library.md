@@ -103,3 +103,8 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 - **Limits:** the author's three: a `lake build` by hand, sources that change during the question, and a stray file with the name of a module of the package. The first build of a library holds its lock until its own proofs are built too, and the time that another one waits counts for that one's limit.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** c7a7b81d0, and a move of it whose `git range-diff` shows only equal patches.
+
+### 2026-12-30T20:07Z · obj-landing-1 · done → done
+- **Landed again** as d038954d3, with eight other tasks. The gate was green on 1303b8d84 (20:47:56 to 21:02:33); its merge step then said that the landing before, 0f7959f19, would be lost in part, and I answered with `--without 0f7959f19`.
+- **Reason:** 0f7959f19 is in `main` and in the branch, so nothing of it is taken back. What differs is wanted by other tasks of the round: `packages/front/src/extract.ts` by T-P6-697, `packages/translate/test/initialiser-reach.test.ts` by T-P6-708.
+- **Checked by me:** both are ancestors of `main` and of the judged head, and the code of `main` after the merge equals the judged head.

@@ -147,3 +147,8 @@ No file whose text is in the key of a test record changes.
 - **13 is close to what was measured,** 12.6 for `cli` in one landing. It is an amount for the queue, not a limit: the run itself still has 16 GiB. The gate now says the most memory of each check beside its time (T-P6-709), so a larger one is seen.
 - **Run by me on 8bfbfddb3:** `heavy-guards` and `heavy-queue` 150 of 150; `guards`, `source-readers`, `source-rows` 0. `static-steps` was 1 there for one reason, the plan: T-P6-587 is done and depends on this task, which stood at `review`. With this entry it is 0.
 - **Not run:** two wide suites beside each other with the new number. Whole suites: in the gate.
+
+### 2026-12-30T20:07Z · obj-landing-1 · done → done
+- **Landed again** as d038954d3, with eight other tasks. The gate was green on 1303b8d84 (20:47:56 to 21:02:33); its merge step then said that the landing before, a8f763bcc, would be lost in part, and I answered with `--without a8f763bcc`.
+- **Reason:** a8f763bcc is in `main` and in the branch, so nothing of it is taken back. What differs is `WIDE_MEMORY`, 12 to 13 in `scripts/lib/check-slots.mjs`, with its comment and its sentence in the README, which is this task; one other sentence of the README is of T-P6-713.
+- **Checked by me:** both are ancestors of `main` and of the judged head, and the code of `main` after the merge equals the judged head.
