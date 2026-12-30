@@ -267,11 +267,13 @@ describe("the guard over the records (T-P6-480)", () => {
     expect(check.early!(5)).toEqual(["node", "scripts/check-gate-readers.mjs", "--any", "--since", "5"])
     const directory = mkdtempSync(path.join(tmpdir(), "gate-readers-"))
     try {
+      // A record says the end of its run by the clock of the process, and `--since` is about the time of its file: a run for a record moves the first only (T-P6-675).
       const now = Date.now()
+      const written = timeOfFiles(directory)! - 30_000
       const record = (file: string, endedAt: number): void =>
         writeRecord(directory, { file, endedAt, startedAt: endedAt, counts: { passed: 1 }, ms: 1, root: ROOT, commit: null, self: worktree(ROOT).state(file), none: "for this row", key: null, looks: [file], lists: [] })
       record("tests/gate.test.ts", now - 60_000)
-      utimesSync(path.join(directory, "tests__gate.test.ts"), new Date(now - 30_000), new Date(now - 30_000))
+      utimesSync(path.join(directory, "tests__gate.test.ts"), new Date(written), new Date(written))
       // Its run ended before the other's record was written; its own record was held back until now.
       record("tests/gate-table.test.ts", now - 60_000)
       const since = timeOfFiles(directory)! - 20_000
