@@ -105,3 +105,7 @@ Of the first, `analyze` can say REFUTED with `n = 0`, an input that the user for
 - Deviations: none.
 - Open: the branch stands on the reviewed T-P6-681 (ba2cedd43), which is not on main; it lands after it. A merge with today's main has conflicts, nearly all from that branch.
 - Next: review.
+
+### 2026-12-30T15:09Z · obj-O6 · the move onto a6bbd3f18
+- The three code commits stand on a6bbd3f18 (`tsl/RC-703`), which has T-P6-681 and the later T-P6-521. No text of a source file changed in the move; one deleted recording was no longer there. Tree of the code: e0db41792559f68f307f7018f2b1d824872e3ca3.
+- The 12 rows that were red on the early T-P6-521 are green there: 10 of `reliance-id-collision`, `spread-calls` and `vitest-projects`. With the seven files of this task and `mutation-scope`: 10 files, 112 passed.
