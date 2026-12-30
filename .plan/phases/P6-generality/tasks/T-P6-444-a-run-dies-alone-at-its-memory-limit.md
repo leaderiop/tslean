@@ -96,3 +96,10 @@ On 2026-12-27 at 23:20:27 the kernel killed one node process that held 56.8 GiB 
 - **Did:** the row counts the ended processes. With more than one it is tried again, at most five times in all, and each time there must be no record. With one it has to be green at once, without a record, and the second check has to run the file again. Only `tests/test-reuse.test.ts` changed.
 - **Run:** the row 20 times, 0 red, one process ended in each by the journal, so the new branch for two was not taken in these runs. The whole file: 107 rows, green.
 - **Open:** nothing forces the second ending, so that branch is only read, not seen.
+
+### 2026-12-30T19:03Z · obj-O1-rev-262 · done → done
+- **Did:** read the repair of the row (bd95ec1a1), approved. It does not weaken the row: a record after any try, a green file with two processes ended, or five double endings in a row still turn it red.
+- **The new branch, tried in a throwaway change of the row:** when the retry is taken after one ended process, the row is green. When the file is red in each try, the check for "no record" held four times and the row is red in the end. So both parts of the branch have run, but never with two processes really ended by the kernel.
+- **No record after a red file, by reading:** a file that is red alone gets a note in the store only if it was green alone before, or left a process behind (`test-reuse.mjs`, `unproven`). In this row it was never green.
+- **Run by me on 761188273:** the row ten times, 0 red; the whole file, 107 of 107; `static-steps`, `source-readers`, `source-rows` 0.
+- **Not shown:** why the kernel ended the second process.
