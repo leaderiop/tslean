@@ -6,6 +6,7 @@ import { basename, dirname, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
 import { optionProblems } from "./compiler-options.ts"
+import { declaredTwice, type DeclaredTwice } from "./declared-twice.ts"
 import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { sharedNames, type SharedName } from "./script-files.ts"
@@ -25,6 +26,7 @@ import {
   withApi,
   type CheckerAdapter,
   type CompilerOptions,
+  type Node,
   type ParsedConfig,
   type Program,
   type SourceFile,
@@ -38,7 +40,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012"
   readonly typescriptCode?: number
 }
 
@@ -414,6 +416,19 @@ function sharedNameError({ file, name, pos, end, declaredIn, also }: SharedName,
   }
 }
 
+/** TSL-E012 at the second declaration of a name that its scope has already (T-P6-679). */
+function declaredTwiceError({ file, name, first, second }: DeclaredTwice, program: Program, tsconfig: string, repoRoot: string): ProjectError {
+  const spanAt = (node: Node): SourceSpan => positionSpan({ fileName: file.fileName, pos: node.getStart(file), end: node.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig)
+  const at = spanAt(first.node)
+  return {
+    code: "TSL-E012",
+    category: "error",
+    message: `Name declared twice: "${name}" is ${first.what} at ${at.file}:${at.line}:${at.column} and ${second.what} here, in one scope. Node does not load such a file, or it keeps one of the two, which need not be the one that the checker takes.`,
+    span: spanAt(second.node),
+    hint: "Give one of the two another name. A comment that silences the error of TypeScript does not make them one.",
+  }
+}
+
 interface OutsideFile {
   readonly path: string
   /** `root`: named by the tsconfig `include`/`files`; `import`: reached through an import. */
@@ -641,6 +656,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
         ...findings.filter(({ differs }) => differs).map((finding) => otherFileError(finding, shown, program, tsconfig, repoRoot)),
         ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),
+        // What TypeScript reports is refused with its own words.
+        ...(partitioned.errors.length > 0 ? [] : declaredTwice(sourceFiles.filter((file) => !file.isDeclarationFile), adapter).map((name) => declaredTwiceError(name, program, tsconfig, repoRoot))),
         ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>

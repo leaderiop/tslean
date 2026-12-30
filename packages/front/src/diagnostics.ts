@@ -59,6 +59,11 @@ export const CODES = {
     title: "Name shared between files",
     hint: "Export the name from its file and import it where it is used, or make the file a module with `export {}`.",
   },
+  "TSL-E012": {
+    block: "loader",
+    title: "Name declared twice",
+    hint: "Give one of the two another name. A comment that silences the error of TypeScript does not make them one.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",
