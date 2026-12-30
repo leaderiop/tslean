@@ -65,6 +65,7 @@ touches:
   - "packages/translate/test/alias-groups.test.ts"
   - "packages/translate/test/block-lambda.test.ts"
   - "packages/translate/test/core-name-guard.test.ts"
+  - "packages/translate/test/derived-field-names.test.ts"
   - "packages/translate/test/generic-nil-alias.test.ts"
   - "packages/translate/test/mutation-type-decls.test.ts"
   - "packages/translate/test/primitive-or-record-union.test.ts"
