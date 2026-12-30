@@ -99,3 +99,9 @@ In S10 to S13 the recorded text is true of the counterexample, or nothing is rec
 - **Checks**: 1,836 of 1,837 tests in the touched files, `verify`, the panic sweep, `false-theorems` and `unsound-programs` at 40a4f9901. The red one, and a red `source-readers`, had two causes, repaired after it: the new test was missing in the list of tests that start programs, and a row of the table was named "Effect", which no core file may spell. At 593cde2a1 those three test files pass (68), and `source-readers` and `source-rows` are 0. `static-steps` and `guards` were 0 at 40a4f9901, not run again.
 - **Found beside it, not repaired**: a second `const a` whose error is ignored ends in the internal error "names two declarations (T-P6-35)".
 - Whole suites: in the gate. This task cannot be `done` before T-P6-640 is on main.
+
+### 2026-12-30T13:01Z · obj-O9 · note, the head on the next round
+- Head: 8e5efdac6 on the joined round of landing place 1, 75fa45da2, which is put onto main again before it lands. The four source commits are "=" in the range-diff. The goldens, 208 recordings, the DRT record, the verify report and its digest are made again in one commit at the end.
+- **Correction of the entry above**: only `any` and `as const` begin with "no assumption". The entry on numbers is an assumption: an equality that is proven of two numbers is read as one of what the model holds. Two different fractions are one there, and so are 0 and -0. Two rows of `assumption-texts.test.ts` show it. T-P6-680 changes this for fractions, and whichever of the two tasks lands second edits the words.
+- **Checks at 8e5efdac6**: 1,861 tests pass (the touched files, `verify`, the panic sweep, `false-theorems`, `unsound-programs`); `source-readers`, `source-rows`, `static-steps`, `guards` and the readers of the gate 0.
+- The whole front suite runs once on the head after the landing. Whole suites: in the gate.

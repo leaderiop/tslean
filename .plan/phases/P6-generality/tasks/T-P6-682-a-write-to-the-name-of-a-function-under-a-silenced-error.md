@@ -101,3 +101,7 @@ The list is one of programs tried, not of all errors that TypeScript has.
 - a16a6959638695214 read c4b5ca66f and approves it in content: about 80 programs, extracted and compared with Node, and no accepted reader gave another value. It ran no test file, no mutant and no `verify`.
 - **Not covered, more forms, all for script files only** (no import and no export): `eval` in another script file, since the rule looks at the file of the declaration, and `globalThis["g"] = …` or `(globalThis as any).g = …`. `globalThis.g = …` in another file is refused with `TSL-E011`. Node takes each file as a module of its own, so nothing changes there; a page that loads the files as scripts would differ. The report does not say so yet: T-P6-687.
 - `eval("g = …")` beside a `const` `g` leaves the reader accepted, and Node does not load the file (TypeError). It belongs with the forms of T-P6-685.
+
+### 2026-12-30T13:01Z · obj-O9 · note, the head on the next round
+- Head: 4d919ccc2 on T-P6-679's b4596be86. The range-diff has only "=".
+- **Checks at 4d919ccc2**: goldens and 560 recordings are what the front end gives; 877 tests of the touched files, `front-hygiene` and `long-programs` pass; the four cheap gates 0. Whole suites: in the gate.

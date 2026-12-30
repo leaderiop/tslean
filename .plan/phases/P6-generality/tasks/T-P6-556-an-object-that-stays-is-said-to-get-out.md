@@ -55,3 +55,7 @@ Twelve programs of such shapes were tried by hand. Every one is refused before t
 - **Mutants by hand**: six; five killed, and the sixth showed a condition without use, which is gone.
 - **Checks at b8533c568**: `object-names` and `what-a-write-reaches` 68 of 68, `source-readers`, `source-rows`, `static-steps`, `guards` 0. The price was measured before the last condition was removed.
 - Whole suites: in the gate.
+
+### 2026-12-30T13:01Z · obj-O9 · note, the head on the next round
+- Head: b21b3c7ac on T-P6-311's 8e5efdac6. The range-diff has only "=".
+- **Checks at b21b3c7ac**: goldens and 560 recordings are what the front end gives; 704 tests of `object-names`, `front-hygiene` and `long-programs` pass; the four cheap gates 0. Whole suites: in the gate.

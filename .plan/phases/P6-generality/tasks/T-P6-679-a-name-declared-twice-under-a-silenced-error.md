@@ -85,3 +85,7 @@ Of 63 other forms, each in both module kinds at 0f9ebd05b: two constants, functi
 ### 2026-12-30T02:47Z · obj-O9 · note
 - a16a6959638695214 read ca4d7c522 and approves it in content. It ran 13 functions whose names are merged across two files, extracted and then in Lean against Node, and saw no false result; classes, enums and functions merged so are refused by other rules and are untested. The gap stays in the rule: next move, a row for each merged pair in two files when T-P6-685 is built.
 - Six rows of `long-programs.test.ts` are red at 83cbe2bd0 (T-P6-640 with T-P6-554) and here with the same numbers, so this task adds nothing to them. obj-O7 repairs them.
+
+### 2026-12-30T13:01Z · obj-O9 · note, the head on the next round
+- Head: b4596be86 on T-P6-556's b21b3c7ac. The range-diff has only "=".
+- **Checks at b4596be86**: goldens and 560 recordings are what the front end gives; 757 tests of the touched files, `front-hygiene` and `long-programs` pass, so the red rows named above are repaired by T-P6-686; the four cheap gates 0. Whole suites: in the gate.
