@@ -3,7 +3,7 @@ id: T-P6-698
 title: "A function with fewer parameters that a library call stores is converted to the type of its place"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T12:33Z
 size: S
@@ -52,9 +52,9 @@ The emitted Lean stores `f : Unit → …` where `TsLean.JsNum → …` stands, 
 2. Adapt the function by what the call does with it: one that it stores takes the type of the place, one that it calls stays as it is.
 
 ## Acceptance criteria
-- [ ] Every function of the fixture gives Node's value in real Lean; it is red before.
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0, or each changed file is explained.
-- [ ] Hand-applied mutants of the changed lines are killed.
+- [x] Every function of the fixture gives Node's value in real Lean; it is red before.
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exits 0, or each changed file is explained.
+- [x] Hand-applied mutants of the changed lines are killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -62,3 +62,16 @@ The emitted Lean stores `f : Unit → …` where `TsLean.JsNum → …` stands, 
 
 ### 2026-12-30T13:10Z · obj-O6 · plan amendment (PROTOCOL §6.3)
 - T-P6-291 and T-P6-698 are one change on one branch, `tsl/T-P6-291`. `fs.push(f)` with a function of fewer parameters passed Lean only because the untyped binder of `[f]` let Lean give the whole list the type `Unit → …`; with the binder's type, the missing conversion of T-P6-698 fails that program (`dropping`, a row of T-P6-270). Both have the same `touches`: `library-args.ts` and the calls of `emitArgs` for T-P6-698, and five tests that state the text of an adapted function.
+
+### 2026-12-30T12:50Z · obj-O6 · claimed → review
+- Did: T-P6-291 and T-P6-698 in one change. Each parameter of an adapted function is written with the type that a caller passes (`fun (p_1 : TsLean.JsNum) => f ()`, `bindersOf` in `convert.ts`), so no later use of the function need tell Lean. It has the type only where the target is the Lean type of the place (`calling`): a callback of a library row takes its types from the row, and the target can say another one there (`reduce` over an option). A function that a library call stores (`push`, `unshift`, `splice`, `Map.set`, the entries of `new Map`, `concat`) is adapted to its place like one in a list literal; the `valueArgs` of the catalogue say which argument that is (`storesArgument`), and an external is declared at that type.
+- Acceptance: `converted-function-binders.test.ts` exit 0: 68 functions, each run in Node and in real Lean with three inputs; before the change at least 15 of them were rejected (`failed to infer let declaration type`, `Failed to infer type of binder`), and with them the module. 66 test files of the translator: 2069 passed and one row that stated the old text, corrected; that file and 27 more (externals, library calls, builders): 559 passed. `gen-corpus-lean.mjs --check` exit 0, 161 files byte-identical, so no proof changes. Gate groups on 4d2bae8ce: `static-steps` and `guards` green; `source-readers` red only for `same-calls.ts:170` and `source-rows` only for `random-recursive-types.test.ts`, both of T-P6-458, the base.
+- Tree: cace1eaca7f21590063bb11b5913d137fde2656a; on b8dc45699 (T-P6-458, done)
+- Baseline-only: no
+- Probes: 10 mutants, all killed; the tenth after a row for `Array.from(xs, f)`, which stores its first argument and runs the second.
+- Regenerated artifacts: one recording, of the new fixture
+- Flakes: none
+- Evidence: `const f = (): number => 1; const g: (n: number) => number = f; return v` failed the module; it gives Node's value. `gs.set("a", f)` with such a function: `Type mismatch` before.
+- Deviations: T-P6-698 was filed as a task behind this one. It has to come with it: `const fs: Unary[] = [f]; fs.push(f)` (`dropping`, T-P6-270) passed Lean only because the untyped parameter let the whole list have the type `Unit → …`.
+- Open: no target type was met that Lean cannot name. Not in the Lean fixture, since the front end refuses them: a rest function pushed into a list (`TSL-E214`), `fill` on a local list (`TSL-E313`). `map` with a callback that takes nothing is an external, as before.
+- Next: T-P6-273 stands on this branch.
