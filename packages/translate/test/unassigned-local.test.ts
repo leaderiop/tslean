@@ -2,10 +2,10 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { C, NUM, TYPES, VOID, bumpCounter, fn, ret } from "./support/backward-module.ts"
 import { REPO } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 import { translateOne } from "./support/translate-one.ts"
@@ -25,7 +25,8 @@ const NO_UNDEFINED: Readonly<Record<string, RegExp>> = {
   leftOut: /"code":"TSL-E500".*omits its parameter 1 of 1, which is not optional/,
 }
 
-const modules = async (): Promise<readonly TsirModule[]> => (await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })).program.modules
+const recorded = recordings(import.meta.url)
+const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules
 const named = (all: readonly TsirModule[], name: string): TsirModule => all.find((m) => m.path === `${DIR}/${name}.ts`)!
 
 describe("a variable that has no value yet (T-P6-732)", () => {
