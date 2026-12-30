@@ -3,7 +3,7 @@ id: T-P6-678
 title: "`analyze` says REFUTED only with values that the declared type has: `1 | 2`, a template type"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2026-12-30T01:04Z
 size: M
@@ -85,11 +85,24 @@ with `n: NaN`. The function is right: no caller can pass `NaN`. The same in a re
 7. Say how many REFUTED rows of the recorded programs become something else.
 
 ## Acceptance criteria
-- [ ] A row for each place of 1: a right function is not REFUTED, and a wrong one is, with a value of the type
-- [ ] No row is REFUTED by a call that breaks a `requires` of a block directly above the function or the member, also inside another call and for the nearest object (any other place: T-P6-681)
-- [ ] `drt` draws only values of the type, each of a small union
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] A row for each place of 1: a right function is not REFUTED, and a wrong one is, with a value of the type
+- [x] No row is REFUTED by a call that breaks a `requires` of a block directly above the function or the member, also inside another call and for the nearest object (any other place: T-P6-681)
+- [x] `drt` draws only values of the type, each of a small union
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T03:10Z · obj-O6 · claimed → review
+- Did: the front end says beside the TSIR what a type has where the TSIR is wider (`declaredValues`: numbers, a template, unread with the reason, several), and which functions have a `requires` that was not read (`unreadRequires`). The solver gets the values as facts of the input; replay (`reify.ts`) and the calls that make objects (`class-objects.ts`) use only values of the type; the drawn inputs of the comparison with Node too. The TSIR is as it was. EL-COMP-010 §6 and §7, EL-COMP-009 §8.8, `docs/cli.md`, CCR-EL-667.
+- Acceptance: the five new test files exit 0 (`packages/{tsir,front,smt,drt}/test/declared-values.test.ts`, `packages/cli/test/analyze-declared-values.test.ts`: 6, 7, 7, 2 and 6 rows); `replay-target`, `analyze-class-objects`, `missing-answers`, `tsapi`, `reify`, `precision`, drt `run` and `compare`: green, 459 of 460 with `lower-panic`, whose one red row (four reads without `certain`) is repaired and was run again alone, green; `lean-comparison` 23 passed; `node scripts/record-tsir.mjs --check` 509 recordings as before. No whole suite was run. The gate groups are named in the message to the reviewer.
+- Tree: beb7a1958a8056514fb0116c33fd6a0138ab7554; on 1e85618fe (T-P6-648 and its last commit)
+- Baseline-only: no
+- Probes: 46 mutants of the first commit, 45 killed (they ran on earlier commits of the branch), and 13 of the lines of the review, 12 killed; the one that lives would need numbers and an unread type at one place of one TSIR type, which do not meet. One lives: the place of a field of an options object in `valuesFor`; the object is made one of its type as a whole right after, so the answer is the same.
+- Regenerated artifacts: one recording, of the new fixture
+- Flakes: none
+- Evidence: 748 programs of the repository (every tsconfig below `packages/*/test/fixtures` and `fixtures`; 77 are refused as a whole). 31 besides the new fixture have such a type or an unread `requires`; `analyze` was run on them before (4efe86adc) and after: 1706 rows, 12 REFUTED before, 9 after. `rankOf` (-Infinity) and `total` ([Infinity]) of `number-literal-unions` are BOUNDED, `specWithCall` of `specs` is unconfirmed, since its `requires` was refused. No other REFUTED row changed, and after the repair of the review the counts of the 31 are the same. The other 717 have neither fact, and then the code does what it did; they were not run.
+- Deviations: (1) No task of its own for the walk that did not end: the count found that a type which repeats a part at every level (T-P6-382) was walked once for each path. Each part is asked once now, and a type with more than 1000 narrower parts is unread as a whole, with a row. (2) From the review by a868d9042a7000864: all calls that share an instance of a generic function count (`big<1 | 2>` beside `big<number>`), whichever comes last; the variant records of a union that is met again are noted; a list, a `Date` and a record in one union are told apart. (3) The rule for a `requires` that was not read holds for a block directly above the function or the member; T-P6-681 has the rest. (4) A brand, a hole of another type and a place where the TSIR has one type for several are "not decided", also for the wide one of the several.
+- Open: T-P6-681 reads the contracts of constructors and methods, and then such a member can be called again. In the comparison with Node the replies of an Effect port and the types that nobody can read keep the drawn values, and so does the corpus of the repository, whose goldens do not hold these facts (three such places, all brands of Effect).
+- Next: whoever makes up a value for a parameter asks `fitted` and `misfitOf` of `@ts-lean/tsir` with the place of the parameter.
