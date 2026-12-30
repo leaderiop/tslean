@@ -105,7 +105,7 @@ function wrongAttribute({ attributes, text }: ImportTarget, found: () => NodeFil
     const attribute = `${name}: ${value === undefined ? "…" : JSON.stringify(value)}`
     if (name !== "type" || value !== "json") return { attribute, says: 'the one attribute that Node knows is type: "json"' }
     const file = found()
-    const path = file.is === "file" ? file.path : file.is === "none" ? (file.wanted ?? text) : text
+    const path = file.is === "file" ? file.path : text
     if (file.is !== "unknown" && !path.endsWith(".json")) return { attribute, says: "Node takes it for a JSON file only" }
   }
   return undefined
@@ -203,10 +203,7 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
       if (at.written === "type") continue
       const { target, text, unnamed } = at
       const wrongly = wrongAttribute(at, () => nodeFile(file, text, "import").answer)
-      if (wrongly !== undefined) {
-        findings.push({ file, at, differs: true, ...wrongly })
-        continue
-      }
+      if (wrongly !== undefined) findings.push({ file, at, differs: true, ...wrongly })
       if (unnamed !== undefined) {
         const wrong = judgeUnnamed(file, text, unnamed.declared, nodeFile(file, text, "require").answer)
         if (wrong !== undefined) findings.push({ file, at, ...wrong })

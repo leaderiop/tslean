@@ -298,17 +298,18 @@ describe("an import attribute that Node does not take", () => {
     "import for the effect": (target) => `import ${target}\nexport const f = (): number => 1\n`,
   }
   const DATA = '{ "n": 1 }\n'
+  const PACKAGE = pkg({ imports: { "#d": "./d.json" } })
 
   /** What Node does with the program once the types are gone: `runs`, or its reason. */
   function compiled(text: string): string {
     const root = mkdtempSync(join(tmpdir(), "tsl-attributes-"))
     directories.push(root)
     const plain = text.replaceAll("b.ts", "b.js").replaceAll("import type", "// import type").replaceAll(/: (?:Promise<\w+>|number)(?= =>)/g, "")
-    for (const [name, content] of Object.entries({ "package.json": pkg({}), "b.js": "export const v = () => 1\n", "d.json": DATA, "a.js": plain })) writeFileSync(join(root, name), content)
+    for (const [name, content] of Object.entries({ "package.json": PACKAGE, "b.js": "export const v = () => 1\n", "d.json": DATA, "a.js": plain })) writeFileSync(join(root, name), content)
     const script = `import(${JSON.stringify(pathToFileURL(join(root, "a.js")).href)}).then(({ f }) => f()).then(() => console.log("runs"), ({ code, name }) => console.log(code ?? name))`
     return runCommand(process.execPath, ["--no-warnings", "--input-type=module", "-e", script]).stdout.trim()
   }
-  const project = (text: string, options: object = {}): string => projectOf({ files: { "b.ts": v(1), "d.json": DATA, "a.ts": text }, options: { resolveJsonModule: true, ...options } })
+  const project = (text: string, options: object = {}): string => projectOf({ files: { "package.json": PACKAGE, "b.ts": v(1), "d.json": DATA, "a.ts": text }, options: { resolveJsonModule: true, ...options } })
 
   const KNOWS = 'the one attribute that Node knows is type: "json"'
   const REFUSED: ReadonlyArray<readonly [target: string, attribute: string, why: string, node: string]> = [
@@ -322,6 +323,12 @@ describe("an import attribute that Node does not take", () => {
     const text = FORMS[form]!(target)
     expect(errorsOf(project(text))).toEqual([`TSL-E014 a.ts:1 "./b.ts" with ${attribute}. Node loads nothing of this file: ${why}.`])
     expect(compiled(text)).toBe(node)
+  })
+
+  it("the name of what the compiler makes of a source", () => {
+    const text = FORMS["import … from"]!('"./b.js" with { type: "json" }')
+    expect(errorsOf(project(text))).toEqual(['TSL-E014 a.ts:1 "./b.js" with type: "json". Node loads nothing of this file: Node takes it for a JSON file only.'])
+    expect(compiled(text)).toBe("ERR_IMPORT_ATTRIBUTE_TYPE_INCOMPATIBLE")
   })
 
   it("a module of Node", () => {
@@ -341,6 +348,8 @@ describe("an import attribute that Node does not take", () => {
 
   it.each<[string, string]>([
     ["the type of a JSON file", 'import "./d.json" with { type: "json" }\nexport const f = (): number => 1\n'],
+    ["the same under another name", 'import "#d" with { type: "json" }\nexport const f = (): number => 1\n'],
+    ["a JSON file that no folder has", '// @ts-ignore\nimport "data:application/json,1" with { type: "json" }\nexport const f = (): number => 1\n'],
     ["no attribute between the braces", FORMS["import … from"]!('"./b.ts" with {}')],
     ["an import of types, which is dropped", 'import type { v } from "./b.ts" with { "resolution-mode": "import" }\nexport const f = (): number => 1\n'],
   ])("%s is taken", (_, text) => {
