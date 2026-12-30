@@ -301,16 +301,16 @@
             "id": "v:semver/_shared.ts#compareIdentifier",
             "kind": "function",
             "verdict": "equal",
-            "cases": 1039,
-            "returned": 1001,
+            "cases": 1040,
+            "returned": 1010,
             "threw": 0,
             "own": {
-              "cases": 39,
-              "returned": 39
+              "cases": 40,
+              "returned": 40
             },
             "answers": 3,
             "outside": {
-              "fail:nonIntegral": 38
+              "fail:nonIntegral": 30
             },
             "differing": 0
           },
@@ -318,16 +318,16 @@
             "id": "v:semver/_shared.ts#compareNumber",
             "kind": "function",
             "verdict": "equal",
-            "cases": 1042,
-            "returned": 736,
-            "threw": 39,
+            "cases": 1046,
+            "returned": 698,
+            "threw": 156,
             "own": {
-              "cases": 42,
-              "returned": 41
+              "cases": 46,
+              "returned": 46
             },
             "answers": 3,
             "outside": {
-              "fail:nonIntegral": 267
+              "fail:nonIntegral": 192
             },
             "differing": 0
           },
@@ -363,12 +363,12 @@
             "id": "v:semver/_shared.ts#isWildcardComparator",
             "kind": "function",
             "verdict": "equal",
-            "cases": 1098,
-            "returned": 1098,
+            "cases": 1099,
+            "returned": 1099,
             "threw": 0,
             "own": {
-              "cases": 98,
-              "returned": 98
+              "cases": 99,
+              "returned": 99
             },
             "answers": 2,
             "outside": {},
