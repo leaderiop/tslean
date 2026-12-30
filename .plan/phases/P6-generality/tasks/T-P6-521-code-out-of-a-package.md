@@ -13,7 +13,22 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/lower/visible-calls.ts"
+  - "packages/front/src/lower/unread-code.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/node-modules.ts"
+  - "packages/front/src/lower/node-exports.ts"
+  - "packages/front/src/keyed-reads.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/cli/src/commands/verify.ts"
   - "packages/front/test/code-out-of-a-package.test.ts"
+  - "packages/front/test/values-of-a-package.test.ts"
+  - "packages/front/test/node-modules-that-run-code.test.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/translate/test/recorded/"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
+  - "docs/getting-started.md"
+  - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-513.md"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
@@ -232,3 +247,9 @@ Seen on Node 22.22.0: `process.kill(process.pid, …)` opens the debugger with `
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+## Decided by the coordinator, 2026-12-30 (two assumptions, not one)
+1. `a:unread-code` stands on the claims that rest on module state. Counted before the second part: 45 of 671 programs, 787 of 20,977 declarations (qadi 21 of 115, zod 15 of 18), and no program newly refused.
+2. Point 4 above stays in force by a second assumption, `a:unread-code.debugger`, on EVERY claim of a program that runs code that nobody read: this code does not use the debugger of the host. None of the nine `a:realm.<n>` and not `a:files.1` says this. Its row: a package with a session of `node:inspector` makes `(n) => n + 1` answer 42 for 1 on Node 26.13.0.
+3. Point 9, a JavaScript file behind a declaration of the project, is named by the assumption. The refusal is T-P6-673.
+4. The six configurations of our own packages do not load, with or without this task: `tsc` refuses each of them alone, for the hand-written declarations of Node are spread over the packages and the repository has no `@types/node`. T-P6-674. Our own code is measured here with the configuration `packages/zz-price` above.
