@@ -69,6 +69,6 @@ The checker cannot write the type of a number that is no finite double. Since 7d
 - **By the author, not repeated by me:** the 76 pairs of programs, the nine mutants, `record-tsir --check`.
 - **Not run by me:** whole suites, mutants.
 - **Limits:** an enum with such a number beside another type than `undefined` and `null`: every reader of a built-in is refused, as before.
-- **Found beside it, on main too:** a write through `globalThis[k]` changes nothing where the type of `k` is a type parameter. It is T-P6-692, not of this change.
+- **Found beside it, on main too:** a write through `globalThis[k]` where the type of `k` is a type parameter is not refused; it is named as an assumption (`a:realm.1.unshown`). It is T-P6-692, not of this change. (Corrected with the review of T-P6-692: the first text said that such a write changes nothing, as if it were silent.)
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** f21b3914d, and a move of it whose range-diff shows only "=".
