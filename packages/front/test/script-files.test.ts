@@ -366,7 +366,9 @@ describe("a file without import and export is taken as a module of its own", () 
     ["a cast to another type", 'export function h(e: Document): void { (e as unknown as { write(t: string): void }).write("<script>g = () => 2</script>") }', "h(document)"],
     ["the elements under another type", 'export function h(e: readonly Document[]): void { for (const d of e as readonly { write(t: string): void }[]) d.write("<script>g = () => 2</script>") }', "h([document])"],
     ["`any` under a type", 'export function h(e: any): void { const d: { write(t: string): void } = e; d.write("<script>g = () => 2</script>") }', "h(document)"],
-  ])("is said for one such file beside a module that takes from an object of the page: %s", async (_name, text, call) => {
+    ["the descriptor of a member under another type", 'type F = (s: string) => () => number\nexport function h(): void { const F = Object.values<F>(Object.getOwnPropertyDescriptor(Object.getPrototypeOf((): number => 0), "con" + "structor") as {})[0]; if (F !== undefined) F("g = () => 2")() }', "h()"],
+    ["a key that a cast calls by another name", 'type H = { x: (s: string) => () => number }\nexport function h(): void { const k = ("con" + "structor") as "x"; const f = (Object.getPrototypeOf((): number => 0) as H)[k]; f("g = () => 2")() }', "h()"],
+  ])("is said for one such file beside a module that takes from an object of the page or of the language: %s", async (_name, text, call) => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": `${text}\n` }, { lib: ["esnext", "dom"] })).toEqual({ "a.ts": [note("a.ts")] })
     expect(pageOf({ "a.ts": SCRIPT, "b.ts": `${text.replace("export ", "")}\n${call}\n` })).toBe(2)
   })
@@ -394,6 +396,9 @@ describe("a file without import and export is taken as a module of its own", () 
   })
   it("is not said for one such file with a class", async () => {
     expect(await entries({ "a.ts": `${SCRIPT}class C { v: number = 1\nset(): void { this.v = 2 } }\n` })).toEqual({})
+  })
+  it("is not said beside a module that reads JSON under a type", async () => {
+    expect(await entries({ "a.ts": SCRIPT, "b.ts": 'type J = { a: number }\nexport function h(): number { const j = JSON.parse("{\\"a\\":1}") as J; return j.a }\n' }, { lib: ["esnext", "dom"] })).toEqual({})
   })
   it("is not said where the compiler makes modules of all files", async () => {
     expect(await entries({ "a.ts": SCRIPT, "b.ts": "const x: number = 1\n" }, { moduleDetection: "force" })).toEqual({})
