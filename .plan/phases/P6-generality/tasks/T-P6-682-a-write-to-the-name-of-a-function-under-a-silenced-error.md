@@ -96,3 +96,8 @@ The list is one of programs tried, not of all errors that TypeScript has.
 - **Checks at c4b5ca66f**: `source-readers`, `source-rows`, `static-steps`, `guards` 0; `written-name`, `declared-twice`, `regexp-constants`, `front-hygiene`, `program-config` and `mutation-scope` pass. At f0854122d `regexp-constants`, `lower-module`, `lower-expr`, `corpus-accounting` and `front-hygiene` pass. Of the other front test files that name what changed, all passed just before f0854122d was committed, but `long-programs`: six rows are red there as at 83cbe2bd0, and obj-O7 repairs them.
 - Instructions 2 and 3: the local `const` is here, the rest is T-P6-685.
 - Whole suites: in the gate. This task cannot be `done` before T-P6-679.
+
+### 2026-12-30T02:51Z · obj-O9 · note
+- a16a6959638695214 read c4b5ca66f and approves it in content: about 80 programs, extracted and compared with Node, and no accepted reader gave another value. It ran no test file, no mutant and no `verify`.
+- **Not covered, more forms, all for script files only** (no import and no export): `eval` in another script file, since the rule looks at the file of the declaration, and `globalThis["g"] = …` or `(globalThis as any).g = …`. `globalThis.g = …` in another file is refused with `TSL-E011`. Node takes each file as a module of its own, so nothing changes there; a page that loads the files as scripts would differ. The report does not say so yet: T-P6-687.
+- `eval("g = …")` beside a `const` `g` leaves the reader accepted, and Node does not load the file (TypeError). It belongs with the forms of T-P6-685.
