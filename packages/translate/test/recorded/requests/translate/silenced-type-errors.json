@@ -1,0 +1,3 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/silenced-type-errors/tsconfig.json"}
+]

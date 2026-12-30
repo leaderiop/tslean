@@ -1,0 +1,83 @@
+// T-P6-740: a comment silences the error of TypeScript, and Lean has no term at the type of the place. Only the declaration is refused.
+
+const NS: readonly number[] = [3, 1, 2]
+const absent = (n: number): number | null => (n > 1 ? n : null)
+
+export function textIsNumber(n: number): boolean {
+  // @ts-ignore
+  return n === "3"
+}
+export function truthIsNumber(n: number): boolean {
+  const e = n > 0
+  // @ts-ignore
+  return e !== 3
+}
+export function optionalTextIsNumber(n: number): boolean {
+  const e: string | undefined = n > 0 ? "3" : undefined
+  // @ts-ignore
+  return e === n
+}
+export function twoOptionals(n: number): boolean {
+  const e: string | undefined = n > 0 ? "3" : undefined
+  const o: number | null = absent(n)
+  // @ts-ignore
+  return o === e
+}
+export function textCaseOfNumber(n: number): number {
+  // @ts-ignore
+  switch (n) { case "1": return 1; default: return 2 }
+}
+export function numberCaseOfText(n: number): number {
+  const e = n > 0 ? "1" : "2"
+  // @ts-ignore
+  switch (e) { case 1: return 1; default: return 2 }
+}
+export function truthCaseOfOptional(n: number): number {
+  const e: string | undefined = n > 0 ? "1" : undefined
+  // @ts-ignore
+  switch (e) { case true: return 1; default: return 2 }
+}
+export function lengthOfNull(n: number): number {
+  const e: string | null = n > 0 ? "ab" : null
+  // @ts-ignore
+  return e.length
+}
+export function lengthOfAbsent(n: number): number {
+  const e: readonly number[] | undefined = n > 0 ? [n] : undefined
+  // @ts-ignore
+  return e.length
+}
+export function fieldOfAbsent(n: number): number {
+  const e: { readonly v: number } | undefined = n > 0 ? { v: n } : undefined
+  // @ts-ignore
+  return e.v
+}
+export function fieldOfElement(n: number): number {
+  const xs: readonly { readonly v: number }[] = n > 0 ? [{ v: n }] : []
+  // @ts-ignore
+  return xs[0].v
+}
+export function splitAtNumber(n: number): number {
+  // @ts-ignore
+  return "a1b".split(n).length
+}
+export function splitAtNothing(n: number): number {
+  const e: string | undefined = n > 0 ? "1" : undefined
+  // @ts-ignore
+  return "a1b".split(e).length
+}
+export function sortByTruth(n: number): number {
+  // @ts-ignore
+  return NS.toSorted((a, b) => a > b)[n] ?? 0
+}
+export function sortInPlaceByTruth(n: number): number {
+  const xs = [3, 1, 2]
+  // @ts-ignore
+  xs.sort((a, b) => a > b)
+  return xs[n] ?? 0
+}
+/** Node throws. The extraction stopped here with an internal error, for the whole program. */
+export function mapByText(e: string | undefined): number {
+  // @ts-ignore
+  return NS.map(e).length
+}

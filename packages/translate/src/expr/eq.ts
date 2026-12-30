@@ -84,6 +84,10 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
   // first, then the values of one kind, so the comparison is a match on the constructors.
   const kinded = typeofUnionEquality(expr, l, r, ctx)
   if (kinded !== undefined) return kinded
+  // Lean compares two values of one type. Of two types TypeScript reports the comparison, and a comment can silence that.
+  if (comparedKey(expr.l.type, ctx) !== comparedKey(expr.r.type, ctx)) {
+    return refuse("TSL-E500", `\`===\` / \`!==\` of a \`${typeName(expr.l.type, ctx)}\` and a \`${typeName(expr.r.type, ctx)}\` has no emission: no value is of both types`)
+  }
   // Two options whose absent values differ (`number | null` against
   // `number | undefined`): absent is never equal to absent, so only two
   // present payloads can compare equal.
@@ -137,10 +141,6 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
   if (optionTagOf(expr.l, ctx) !== undefined || optionTagOf(expr.r, ctx) !== undefined) {
     const lifted = (e: Emission, side: TsirExpr): LeanDoc => (side.type.k === "option" ? e.doc : raw(`(some ${arg(e.doc)})`))
     return { bindings, doc: binop(expr.negate ? "!=" : "==", lifted(l, expr.l), lifted(r, expr.r)) }
-  }
-  // Lean compares two values of one type. Of two types TypeScript reports the comparison, and a comment can silence that.
-  if (comparedKey(expr.l.type, ctx) !== comparedKey(expr.r.type, ctx)) {
-    return refuse("TSL-E500", `\`===\` / \`!==\` of a \`${typeName(expr.l.type, ctx)}\` and a \`${typeName(expr.r.type, ctx)}\` has no emission: no value is of both types`)
   }
   // A number and a `switch` label, which is an integer: `==` of `JsNum` is `===` there, but for the label 0, which -0 matches too.
   if (expr.r.k === "lit" && expr.r.value === 0) {

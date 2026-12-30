@@ -24,7 +24,8 @@ import { VOID_READ, holdsVoid } from "./void-values.ts"
 export { completesNormally, unreachableEnd } from "./block-end.ts"
 export { assignPlace } from "./place-text.ts"
 
-const NUM: TsirType = { k: "num" }
+/** The type of a `case` label, by the `typeof` of its value. */
+const LABEL_KINDS = { number: "num", string: "str", boolean: "bool" } as const
 const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
 
 /** Statement emission: TsirStmt → `do`-block lines (T-P2-05, ADR-EL-010,
@@ -773,7 +774,7 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
   // goes through `JsNum.strictEq` (T-P0-35). `switch-default-only.test.ts` holds the Node-vs-Lean rows (NaN, infinities, `-0` as scrutinee).
   const arms = stmt.cases.map((c) => {
     const tests = c.match.values.map((v) =>
-      emitExpr({ k: "eq", strict: true, negate: false, l: scrutinee, r: { k: "lit", value: v, type: NUM, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
+      emitExpr({ k: "eq", strict: true, negate: false, l: scrutinee, r: { k: "lit", value: v, type: { k: v === null ? "null" : LABEL_KINDS[typeof v as keyof typeof LABEL_KINDS] }, span: SPAN_LOCAL } } as unknown as TsirExpr, ctx),
     )
     return {
       // A test may bind (an optional number compares through `JsNum.strictEq`,

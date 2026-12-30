@@ -1,0 +1,49 @@
+// T-P6-740: the same forms where the types fit, or where a comment silences an error that changes nothing.
+
+const NS: readonly number[] = [3, 1, 2]
+type Way = "up" | "down"
+type By = (a: number, b: number) => -1 | 0 | 1
+const by: By = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const text = (n: number): string | undefined => (n > 0 ? "3" : undefined)
+const orNull = (n: number): string | null => (n > 1 ? "3" : null)
+
+export function sameTexts(n: number): boolean {
+  return text(n) === "3"
+}
+export function twoOptionals(n: number): boolean {
+  // Absent in two ways is not the same.
+  return text(n) === orNull(n)
+}
+export function noSuchText(n: number): boolean {
+  const e: Way = n > 0 ? "up" : "down"
+  // @ts-ignore
+  return e === "left"
+}
+export function noSuchNumber(n: number): boolean {
+  const e = n > 0 ? 1 : 2
+  // @ts-ignore
+  return e === 3
+}
+export function cases(n: number): number {
+  switch (text(n)) { case "3": return 1; default: return 2 }
+}
+export function truthCases(n: number): number {
+  switch (n > 0) { case true: return 1; case false: return 2 }
+}
+export function numberCases(n: number): number {
+  switch (n) { case 0: return 1; case 30: return 2; default: return 3 }
+}
+export function lengthThroughChain(n: number): number {
+  return text(n)?.length ?? 9
+}
+export function lengthOfOne(n: number): number {
+  const e = text(n)
+  return e === undefined ? 9 : e.length
+}
+export function splitAtWay(n: number): number {
+  const e: Way = n > 0 ? "up" : "down"
+  return "1up2up3".split(e).length
+}
+export function sortedBy(n: number): number {
+  return NS.toSorted(by)[n] ?? 0
+}

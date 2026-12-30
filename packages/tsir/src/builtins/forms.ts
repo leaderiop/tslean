@@ -1039,7 +1039,8 @@ const FORMS: Record<FormId, CallForm> = {
       const separator = call.args[0]
       if (separator === undefined) return undefined
       if (isRegExpValueType(separator)) return "a regular-expression separator (the `String.split:regexp` form)"
-      return conversionKind(separator, types) === "str" ? undefined : "a `split` separator that is not a string"
+      if (conversionKind(separator, types) !== "str") return "a `split` separator that is not a string"
+      return call.args[1] === undefined || conversionKind(call.args[1], types) === "num" ? undefined : "a `split` limit that is not a number"
     },
   },
   // `s.split(re)` / `s.split(re, limit)` (ECMA-262 §22.1.3.23, RegExp.prototype[@@split] §22.2.6.14; T-P6-07): pieces
