@@ -60,6 +60,8 @@ describe("a contract that is not read (T-P6-697)", { timeout: 120_000 }, () => {
   it("is nothing beside an annotation that says the same, and stays beside another", async () => {
     expect(await read(`/** @requires n >= 1. */\n//@ requires n>=1\n${f}\n`)).toEqual({ said: [], unread: {} })
     expect(await read(`/** @requires n >= 2 */\n//@ requires n >= 1\n${f}\n`)).toEqual({ said: ["a.ts:1:5 TSL-E264 advisory @requires n >= 2"], unread: { f: comment("n >= 2", 1) } })
+    // Of two comments the first is quoted.
+    expect((await read(`/** @requires n >= 2 @requires a >= 3 */\n${f}\n`)).unread).toEqual({ f: comment("n >= 2", 1) })
     // An annotation that is not read comes first in the row of the function.
     expect((await read(`/** @requires n >= 2 */\n//@ requires n >=\n${f}\n`)).unread).toEqual({ f: "`//@ requires`" })
   })
