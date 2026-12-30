@@ -142,6 +142,8 @@ const EXTRACTED: Readonly<Record<string, Row>> = {
   "`eval` of a text with members, operators and a second statement": row("1", `${G}export const w = (o: { readonly n: number }, l: readonly number[]): unknown => (eval as any)("o.n + l[0] / 2 - -1; typeof g")${F}g()`),
   "`eval` of a template": row("1", `${G}export const w = (n: number): unknown => eval(\`n > 1 ? "a" : 'b'\`)${F}g()`),
   "`eval` of the function itself": row("1", `${G}export const w = (): unknown => eval("g")${F}g()`),
+  // The text calls `eval` with "g= 2" and shows neither a call nor the `=`. By such a call `eval` has the global names alone (review of T-P6-721).
+  "`eval` of a text with a hidden call": row("1", `${G}export const w = (): unknown => eval("'g\\\\x3d 2' instanceof { [Symbol.hasInstance]: eval }")${F}g()`),
   "`eval` by another name": row("1", `${G}export const w = (): void => { (0, eval)("1") }${F}g()`),
   // An ES module throws at a write through its object.
   "a write through the object of the module": row("1", `import { v } from "./lib.ts"${F}v`, { ...LIB, "b.ts": 'import * as L from "./lib.ts"\nL.v = 2' }),
@@ -196,7 +198,7 @@ describe("a class of Effect whose name the program writes", () => {
 
 /** T-P6-721: `eval` of a text that only reads writes no name, but it hands out what it reads, and the code around it can write that. */
 describe("what `eval` of a name hands out", () => {
-  const DECLARED = "export function g(): number { return 1 }\nexport class K { static m(): number { return 1 } }\nexport const o: { readonly n: number } = { n: 1 }\nexport const l: readonly number[] = [1]\nexport const k: number = 1\n"
+  const DECLARED = "export function g(): number { return 1 }\nexport class K { static m(): number { return 1 } }\nexport const o: { readonly n: number } = { n: 1 }\nexport const l: readonly number[] = [1]\nexport const k: number = 1\nclass R { constructor() { return K } }\n"
   const USES: Readonly<Record<string, string>> = { g: "g()", K: "K.m()", o: "o.n", l: "l.length", k: "k", at: "[2].at(0) === 2 ? 1 : 0", abs: "Math.abs(-1)" }
   /** The text, what the code does with its value, and whose readers get another value in an ES module and in a CommonJS file. */
   const HANDED: Readonly<Record<string, readonly [string, string, string, string]>> = {
@@ -204,6 +206,7 @@ describe("what `eval` of a name hands out", () => {
     "a function": ["g", "m.x = 2\nm.prototype = {}", "", ""],
     "a class": ["K", "m.m = () => 2", "K", "K"],
     "a getter that gives the class": ["zz", "m.m = () => 2", "K", "K"],
+    "a field on what a constructor gives": ["new class extends R { m }", "", "K", "K"],
     "a built-in": ["Math", "m.abs = () => 2", "abs", "abs"],
     "the prototype of a built-in": ["Array.prototype", "m.at = () => 3", "at", "at"],
   }
@@ -242,7 +245,7 @@ describe("what `eval` of a name hands out", () => {
     node = rows.map(({ type }, i) => {
       writeFileSync(join(root, "out", `r${i}`, "package.json"), JSON.stringify({ type }))
       const url = pathToFileURL(join(root, "out", `r${i}`, "a.js")).href
-      const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "-e", `const a = await import(${JSON.stringify(url)}); console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(Object.keys(USES))}.map((n) => [n, (a.default ?? a)["f_" + n]()]))))`])
+      const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "-e", `const a = await import(${JSON.stringify(url)}); console.log(JSON.stringify(Object.fromEntries(${JSON.stringify(Object.keys(USES))}.map((n) => { try { return [n, (a.default ?? a)["f_" + n]()] } catch { return [n, 0] } }))))`])
       expect(code, stderr).toBe(0)
       return JSON.parse(stdout) as Record<string, number>
     })

@@ -74,8 +74,10 @@ function isEval(node: Node): boolean {
   return callee.kind === SyntaxKind.Identifier && text === "eval" && CAN_WRITE.test(evalText(callee) ?? "=")
 }
 
-/** What a text needs to write a name: an assignment, `++`, `--`, `delete`, or a parenthesis or a template, for the head of a loop and a call. Through what it only reads
- * (`eval("module")`) something can be written afterwards: that is no write to a name, and the state of the module judges it (`inertEvalCall`). */
+/** What a text needs to write a name of the file: an assignment, `++`, `--`, `delete`, or a parenthesis, for the head of a loop and for an `eval` that sees
+ * the names of the file. A call can be hidden, in a template or in an `instanceof` with `Symbol.hasInstance`, and run another text: by such a call `eval`
+ * is an indirect one, and `Function` never sees more, so that text has the global names alone. (A template is refused all the same.) Through what the text
+ * only reads (`eval("module")`) something can be written afterwards: that is no write to a name, and the state of the module judges it (`inertEvalCall`). */
 const CAN_WRITE = /[=(`]|\+\+|--|\bdelete\b/
 
 /** The code of `callee("…")`, a literal in printable ASCII; `undefined` for any other. */
