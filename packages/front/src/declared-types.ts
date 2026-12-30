@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 
 import type { DeclarationOutcome } from "./lower/module.ts"
@@ -103,9 +104,14 @@ function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }:
   for (const [path, file] of files) if (own.has(file.fileName)) for (const statement of keptIn(path, file, byFile.get(path) ?? [])) reach(statement)
   if (open.length === 0) return new Set()
   const read = new Set(statedFiles(program).filter((path) => addsElsewhere(program.getSourceFile(path)!)))
-  for (let next = open.pop(); next !== undefined; next = open.pop()) {
-    const names = namesIn(next, isFollowed)
-    if (names === undefined) return undefined
+  // All open statements ask together: one question for each of them is a round trip for each statement of the program.
+  for (let round = open.splice(0); round.length > 0; round = open.splice(0)) {
+    const names: Node[] = []
+    for (const statement of round) {
+      const named = namesIn(statement, isFollowed)
+      if (named === undefined) return undefined
+      pushAll(names, named)
+    }
     for (const symbol of new Set(certain(() => adapter.symbolsAt(names)))) {
       if (symbol === undefined) continue
       const named = certain(() => adapter.canonicalSymbol(symbol))

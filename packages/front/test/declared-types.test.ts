@@ -183,6 +183,24 @@ describe("a type that a package states gives one entry, which names its files", 
     expect(listed(undefined, (kind) => kind !== SyntaxKind.TypeReference)).toEqual(all)
   })
 
+  it("the checker is asked once for the statements of all files, and once more for what only these lead to (T-CHK-45)", async () => {
+    const statements = (of: string): string => Array.from({ length: 40 }, (_, i) => `export const ${of}${i} = (n: Two): number => n\n`).join("")
+    const FAR = 'import type { Two } from "pkg"\nconst hidden = (): Two | WeakMap<object, number> => new WeakMap()\nexport const far: { readonly made: typeof hidden } = { made: hidden }\n'
+    const dir = write({ ...pkg("export type Two = 2"), "far.ts": FAR, "b.ts": `import type { Two } from "pkg"\n${statements("b")}`, "a.ts": `import type { Two } from "pkg"\nexport * from "./b.ts"\nexport * from "./far.ts"\n${statements("a")}` })
+    const tsconfig = join(dir, "tsconfig.json")
+    const { outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
+    let asked = 0
+    const declared = await withProject({ repoRoot: dir, tsconfig }, (project) => {
+      const symbolsAt = (nodes: readonly Node[]) => {
+        asked++
+        return project.adapter.symbolsAt(nodes)
+      }
+      return declaredTypesOf(new Map(project.sourceFiles.map((file) => [file.fileName.slice(dir.length + 1), file])), { ...project, adapter: { ...project.adapter, symbolsAt } }, outcomes, dir)
+    })
+    expect(declared).toEqual(PKG)
+    expect(asked).toBeLessThanOrEqual(3)
+  })
+
   // The kept `f` has its type from a declaration that is refused, whose own type is the package's.
   const TWO = pkg("export type Two = 2\nexport declare const two: Two\nexport declare const o: { readonly k: Two }", "export const two = 2, o = { k: 2 }")
   const USES = 'import { two, o, type Two } from "pkg"\n'
