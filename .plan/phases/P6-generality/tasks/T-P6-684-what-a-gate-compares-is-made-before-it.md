@@ -19,7 +19,6 @@ touches:
   - "scripts/run-generators.mjs"
   - "scripts/gate-together.mjs"
   - "scripts/lean-scenarios.mjs"
-  - "scripts/check-steps/81-lean-scenarios.mjs"
   - "scripts/check-steps/README.md"
   - "tests/keep-made.test.ts"
   - "tests/gate-table.test.ts"
@@ -27,6 +26,8 @@ touches:
   - "tests/run-generators.test.ts"
   - "tests/qadi-publish.test.ts"
   - "tests/support/gate-world.ts"
+  - "tests/gate.test.ts"
+  - "vitest.config.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
