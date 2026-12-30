@@ -1,0 +1,28 @@
+/** T-P6-704: functions that take functions. Where Lean reads an 8 for each 7, each calls the functions that it is given in another way. */
+
+type Take = (n: number) => number
+interface Dot { readonly x: number; readonly y: number }
+
+export function argument(f: Take): number { return f(7) }
+export function inOrder(f: Take): number { const n: number = 7; if (n < 8) { const a = f(1); const b = f(2); return a === b ? 1 : 2 } const b = f(2); const a = f(1); return a === b ? 1 : 2 }
+export function ofTwo(f: Take, g: Take): number { const n: number = 7; if (n < 8) { const a = f(1); const b = g(1); return a === b ? 1 : 2 } const b = g(1); const a = f(1); return a === b ? 1 : 2 }
+export function oneFewer(f: Take): number { const n: number = 7; if (n >= 8) { const a = f(3); return a === a ? f(1) : 0 } return f(1) }
+export function oneMore(f: Take): number { const n: number = 7; if (n < 8) { const a = f(3); return a === a ? f(1) : 0 } return f(1) }
+export function thrown(f: Take): number { const n: number = 7; if (n < 8) return f(1); try { return f(1) } catch { return 0 } }
+export function caught(f: Take): number { try { return f(1) } catch { return 7 } }
+export function given(f: (d: Dot, s: string) => string): string { return f({ x: 1, y: 7 }, "a") }
+export function rest(f: (s: string, ...ns: readonly number[]) => boolean): boolean { return f("a", 1, 7) }
+export function told(f: (n: number) => void): number { f(7); return 1 }
+/** It has no value, so the calls are all that is compared. */
+export function toldAlone(f: (n: number) => void): void { f(1); f(7) }
+export function inRecord(o: { readonly f: Take; readonly n: number }): number { const f = o.f; return f(7) }
+export function inList(fs: readonly Take[]): number { let last = 0; for (const f of fs) last = f(7); return last }
+export function absent(f: Take | undefined): number { return f === undefined ? 0 : f(7) }
+export function curried(f: (n: number) => Take): number { const g = f(1); return g(7) }
+/** What the function gets of a function is not compared, the rest of the call is. */
+export function onward(f: (g: () => number, n: number) => number): number { return f(() => 1, 7) }
+export class Kept {
+  readonly f: Take
+  constructor(f: Take) { this.f = f }
+  asked(n: number): number { const f = this.f; return n === 0 ? 0 : f(7) }
+}

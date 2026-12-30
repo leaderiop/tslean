@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
-import type { TsirFunction, TsirModule } from "@ts-lean/tsir"
+import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { recordings } from "./support/recorded-tsir.ts"
 import { type Compared, LIST_LIMIT, REFUSED_MAKER, TEXT_LIMIT, UNASKED, UNREAD_CLASS, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
+import { MOST, givenOf } from "./support/throw-free-given.ts"
 import { NO_VALUE } from "./support/throw-free-results.ts"
 
 /** T-P6-573: a function that says it throws nothing, called with values made from the types of its parameters, in Node and in Lean. `!`, a cast or a
@@ -79,7 +80,7 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       "BareToo.size": "value",
       "Merged.next": `not compared: ${UNREAD_CLASS}`,
       "Called.kind": `not compared: ${REFUSED_MAKER}`,
-      applied: "not compared: no value of its parameters: tsl-value: a function value cannot cross the oracle boundary",
+      applied: "value",
     })
     // Its constructor throws at some calls, and Lean cannot be asked whether the model fails there first.
     const late = rows.get("LateOrdered.isAfter")!
@@ -165,6 +166,21 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
     expect(row.same + row.stopped).toBe(41)
   })
 
+  it("is then called with texts that its module names, and with dates: a claim that is true of one text is met", async () => {
+    const program = (await recorded("packages/translate/test/fixtures/text-cast-to-a-tag/tsconfig.json")).program.modules
+    const rows = named(await compareThrowFree(program.filter((m) => m.path.endsWith("/no-union.ts")), { seed: 573, cases: 5 }))
+    for (const name of ["inPlace", "spread"]) expect(rows.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 5), faults: [] })
+    const dates = named(await compareThrowFree((await recorded("packages/translate/test/fixtures/date-string-parse/tsconfig.json")).program.modules, { seed: 573, cases: 5 }))
+    for (const name of ["parseTime", "staticParse", "localHour"]) expect(dates.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), faults: [] })
+  })
+
+  it("is asked for its value when it is one of two that call each other, or of a function that does", async () => {
+    // The emission writes both in one indented block: before T-P6-704 such a function counted as one that reaches a library function.
+    const program = (await recorded("packages/translate/test/fixtures/recursive-function-given-to-another/tsconfig.json")).program.modules
+    const rows = named(await compareThrowFree(program.filter((m) => m.path.endsWith("/takers.ts")), { seed: 573, cases: 3 }))
+    for (const name of ["viaEven", "viaOdd", "viaSibling"]) expect(rows.get(name), name).toMatchObject({ how: { k: "value" }, faults: [] })
+  })
+
   it("is found when Lean cannot be asked and Node throws", async () => {
     const program = changed(await modules(), "checked", (_, all) => ({ ...all.find((fn) => fn.name === "point")!, id: all.find((fn) => fn.name === "checked")!.id, name: "checked" }))
     const row = named(await compareThrowFree(only(program, "checked"), OPTIONS)).get("checked")!
@@ -207,6 +223,57 @@ describe("T-P6-597: a result that is more than a number, a text or a list of the
       expect(row.same, name).toBe(0)
       expect(row.faults.join("\n"), name).toMatch(/Lean another value/)
     }
+  })
+})
+
+describe("T-P6-704: a function that takes functions", { timeout: 180000 }, () => {
+  /** `other`: each 7 is an 8 for Lean, so it calls them in another way, while Node runs the source. */
+  const given = async (other = false): Promise<ReadonlyMap<string, Compared>> => {
+    const program = await modules("given.ts")
+    return named(await compareThrowFree(other ? (JSON.parse(JSON.stringify(program).replaceAll('"value":7', '"value":8')) as typeof program) : program, OPTIONS))
+  }
+
+  it("is compared by its value, its throw and the calls that it makes of them", async () => {
+    const rows = await given()
+    expect([...rows.values()].flatMap((row) => row.faults)).toEqual([])
+    for (const [name, row] of rows) {
+      if (name === "Kept.constructor") continue // Its result holds the function.
+      expect(row.calls, name).toBeGreaterThan(0)
+      if (name === "toldAlone") continue // It has no value.
+      expect(row.how.k, name).toBe("value")
+      expect(row.same, name).toBeGreaterThan(0)
+    }
+    expect(rows.size).toBe(18)
+  })
+
+  it("is found when it hands over another argument, calls in another order, once more or once less, or catches what was thrown", async () => {
+    const rows = await given(true)
+    const faults = (name: string): string => rows.get(name)!.faults.join("\n")
+    // Its value is the same: the calls alone say it.
+    for (const name of ["inOrder", "ofTwo"]) expect(faults(name), name).toMatch(/call 1: function 0 of 1: Lean does not make this call next, and ends with model/)
+    expect(faults("oneMore")).toMatch(/call 1: function 0 of 3: Lean does not make this call next/)
+    for (const name of ["argument", "oneFewer", "given", "rest", "told", "toldAlone", "inRecord", "inList", "absent", "curried", "onward", "Kept.asked"]) expect(faults(name), name).toMatch(/Lean no end/)
+    expect(faults("thrown")).toMatch(/Node throws .*thrown by function 0.*Lean another value/)
+    expect(faults("caught")).toMatch(/Lean another value/)
+  })
+
+  it("is given so many functions and no more, also where a type answers with itself, or holds one part twice at each of many levels", () => {
+    // The front end refuses a type that goes back to itself through a function (TSL-E109), so these are written here.
+    const next: TsirType = { k: "fn", params: [], result: { k: "ref", decl: "t:a.ts#Self" as never }, throws: null }
+    const field = (name: string, type: TsirType) => ({ name, type, readonly: true, optional: false })
+    const self = { id: "t:a.ts#Self", k: "record", name: "Self", fields: [field("left", next), field("right", next)] }
+    const [draw, options] = [givenOf([{ path: "a.ts", types: [self], functions: [], constants: [], assumptions: [] } as unknown as TsirModule]).draw, { seed: 1, numRuns: 3 }]
+    for (const { plans } of draw([{ k: "ref", decl: "t:a.ts#Self" as never }], options)) {
+      expect(plans.length).toBeGreaterThan(MOST)
+      expect(plans.length).toBeLessThanOrEqual(2 * MOST + 2)
+      expect(plans.every(({ answers }) => answers.length > 0)).toBe(true)
+    }
+    let wide: TsirType = { k: "num" }
+    for (let level = 0; level < 40; level++) wide = { k: "fn", params: [wide], result: wide, throws: null }
+    for (const { plans } of draw([wide], options)) expect(plans).toHaveLength(MOST + 1)
+    let held: TsirType = { k: "num" }
+    for (let level = 0; level < 40; level++) held = { k: "tuple", elems: [held, held], readonly: true }
+    for (const { plans } of draw([{ k: "fn", params: [held], result: { k: "num" }, throws: null }], options)) expect(plans[0]!.takes).toEqual([null])
   })
 })
 
