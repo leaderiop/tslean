@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 186 |
-| `claimed` | 19 |
+| `todo` | 185 |
+| `claimed` | 20 |
 | `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1156,7 +1156,7 @@ Sizes: S = 588, M = 501, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-682](phases/P6-generality/tasks/T-P6-682-a-write-to-the-name-of-a-function-under-a-silenced-error.md) | A write to the name of a function or an import under a silenced error gives a false PROVEN | front | S | ★ | T-P6-679 |  | `done` | obj-O9 |
 | [T-P6-683](phases/P6-generality/tasks/T-P6-683-minus-zero-is-a-value-of-its-own.md) | -0 is a value of its own in the model, so that 0 and -0 are never provably equal | lean | L | ★ | T-P6-680 |  | `claimed` | obj-O1 |
 | [T-P6-684](phases/P6-generality/tasks/T-P6-684-what-a-gate-compares-is-made-before-it.md) | What a check of the gate compares with a fresh run is made before the gate | process | S | ★ | T-P6-670 |  | `done` | obj-O7-rev-421 |
-| [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `todo` | — |
+| [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `claimed` | obj-O9 |
 | [T-P6-686](phases/P6-generality/tasks/T-P6-686-a-long-file-takes-steps-in-proportion.md) | The checks of held functions and of declared types go through the whole file for each function, so a long file takes 5 to 8 times the steps for 4 times the lines | front | S | ★ | T-P6-640, T-P6-554 |  | `done` | obj-O7 |
 | [T-P6-687](phases/P6-generality/tasks/T-P6-687-a-file-without-import-and-export-is-a-module-of-its-own.md) | The report says that a file without import and export is taken as a module of its own, where one scope could change a claim | front | S |  | T-P6-311, T-P6-682 |  | `review` | obj-O9 |
 | [T-P6-688](phases/P6-generality/tasks/T-P6-688-unproved-is-found-in-one-run.md) | A verify that finds something unproved asks Lean once, and the longest cli tests repeat less | process | M |  | — |  | `done` | obj-O3 |

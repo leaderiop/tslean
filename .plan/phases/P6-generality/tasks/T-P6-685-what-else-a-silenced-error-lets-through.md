@@ -3,9 +3,9 @@ id: T-P6-685
 title: "A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-30T20:46Z
 size: M
 priority: normal
 depends_on: [T-P6-679, T-P6-682]
@@ -49,3 +49,6 @@ The list is one of programs tried, not of all errors that TypeScript has.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T20:46Z · obj-O9 · todo → claimed
+- Branch `tsl/T-P6-685`, on main. First the census that the coordinator asked for: which errors a comment or a setting hides, which of them give a false theorem today, each with a small program and the value of Node. The rules come after it.
