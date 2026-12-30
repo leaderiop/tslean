@@ -3,7 +3,7 @@ id: T-P6-492
 title: "With three records in an intersection the order decides whether a function is accepted (`P & Q & R` is TSL-E108, `R & Q & P` is accepted)"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-29T23:06:49Z
 size: S
@@ -77,9 +77,22 @@ A value of an intersection is a value of every member. So the narrowest type and
 4. Where no member has the narrowest type (`"a" | "b"` and `"b" | "c"`), the refusal stays, in every order.
 
 ## Acceptance criteria
-- [ ] Every order of the members gives the same outcome and the same fields, shown by the sweep over the permutations
-- [ ] The two programs are accepted in all six orders, or the task says why each order must refuse them
-- [ ] For each newly accepted form a function that reads the field agrees with Node, run over Lean
-- [ ] What changes in the recorded programs is listed
+- [x] Every order of the members gives the same outcome and the same fields, shown by the sweep over the permutations
+- [x] The two programs are accepted in all six orders, or the task says why each order must refuse them
+- [x] For each newly accepted form a function that reads the field agrees with Node, run over Lean
+- [x] What changes in the recorded programs is listed
 
 ## Handoff notes
+
+### 2026-12-30T02:50Z · obj-O5 · claimed → review
+- **Did:** `mapIntersection` collects the fields of one name from all members and merges them at once (`fieldOfAll` in `map-type.ts`, in the place of `narrowerField` and `freedom`). A field is optional, or holds `undefined`, only where every member allows it. Its type is the one whose every value, but `undefined`, is a value of the others. Where no member has that type, TSL-E108 as before, in every order.
+- **The two programs** are accepted in all six orders. So is `P & Q` of the first one: the refusal with two members was one too many.
+- **Newly accepted:** the narrower type in the field that may be absent (`{ f?: 1 } & { f: number }`). `freer` of the fixture `intersection-narrows-a-field` moved from the refused ones to those that run. In the new fixture `intersection-in-every-order` ten functions read such fields (records, texts, a list, a function, `null`, four members) and agree with Node in the real Lean compiler; a wrong answer is rejected.
+- **Sweep, not in the repository:** 260 random intersections of two to four members out of 19 types and five presences, each in every order, with and without `exactOptionalPropertyTypes`. No group is accepted in one order and refused in another; before the change 38 of 260 differed. 9 groups are refused in every order, but the first refusal that is met has another code (`TSL-E103`, `E116`, `E123`), for the members are read one after the other. The accepted fields compared with those of TypeScript: without the option all 181 equal, with it 175 of 180. In those five TypeScript 7 gives `true | undefined` for `{ f?: true } & { f: boolean } & { f?: boolean | undefined }` though the second member allows no `undefined`; ours is `true`, which every value of the intersection has.
+- **`void`** holds `undefined` and more: `{ v: void } & { v: undefined }` is `undefined`. A first version lost that, and the recording of `unsound-programs` showed it.
+- **What changes in the recorded programs:** nothing but the two fixtures of this task. All recordings were made again.
+- **Tests:** `packages/front/test/intersection-in-every-order.test.ts`, 36 intersections in every order, with and without the option. Without the change 27 of the first 48 rows are red.
+- **Mutants:** by hand, one for each condition of the rule. Those that lived have a row now, or their condition went out because nothing reaches it. Left out in the last commit: `defined.length < parts.length`, without which the answer is the same.
+- **Specification:** EL-COMP-016, the row of `IntersectionType`.
+- **Whole suites:** in the gate. **Flakes:** none. **Baseline-only:** no.
+- **Checks** on 435b17315: record-tsir --all writes nothing; the four Lean-backed and one other translate file, three front files and the lower-panic files, 12 files, 721 of 721.
