@@ -16,6 +16,9 @@ touches:
   - "packages/front/src/type-predicates.ts"
   - "packages/front/src/lower/syntax-shape.ts"
   - "packages/front/test/places-in-order.test.ts"
+  - "packages/front/test/held-early.test.ts"
+  - "packages/front/test/declared-types.test.ts"
+  - "packages/front/test/same-node-guard.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
