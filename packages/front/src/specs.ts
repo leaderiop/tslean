@@ -530,8 +530,8 @@ export function annotationsOf(program: TsirProgram, file: (path: string) => Sour
 
 /** What the statements of the file import from. */
 const importsOf = (source: SourceFile): ReadonlySet<string> => new Set(source.statements.flatMap((statement) => {
-  const { moduleSpecifier } = statement as unknown as { readonly moduleSpecifier?: { readonly text?: unknown } }
-  return typeof moduleSpecifier?.text === "string" ? [moduleSpecifier.text] : []
+  const { moduleSpecifier } = statement as unknown as { readonly moduleSpecifier?: { readonly text: string } }
+  return moduleSpecifier === undefined ? [] : [moduleSpecifier.text]
 }))
 
 /** The `//` comments on lines of their own directly below the line that ends at `end`, up to an annotation. */
