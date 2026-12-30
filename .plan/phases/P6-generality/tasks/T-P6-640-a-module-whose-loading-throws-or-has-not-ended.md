@@ -3,7 +3,7 @@ id: T-P6-640
 title: "A module whose loading throws or has not ended: its functions are proved as if every constant had its value, and no entry says so"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-29T16:35Z
 size: M
@@ -79,9 +79,9 @@ The statement (`TSL-E242`) or the constant that throws is refused; `g` stays.
 7. The price on the 734 programs, the three libraries and qadi goes to the coordinator before the final form.
 
 ## Acceptance criteria
-- [ ] The programs of instructions 1 and 3 are refused or have the entry; red before the change
-- [ ] A module whose loading cannot throw, and whose functions nobody can call before it ends, has no entry
-- [ ] A theorem about a function lists the entry of each module that it reaches
+- [x] The programs of instructions 1 and 3 are refused or have the entry; red before the change
+- [x] A module whose loading cannot throw, and whose functions nobody can call before it ends, has no entry
+- [x] A theorem about a function lists the entry of each module that it reaches
 - [ ] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -141,3 +141,15 @@ The statement (`TSL-E242`) or the constant that throws is refused; `g` stays.
 - **Correction of the entry above**: its counts of mutants belong to the head 1937f6b90, not to this one.
 - **Checks at c9c3d2dfe**: `source-readers`, `source-rows`, `static-steps`, `guards` 0; `held-early.test.ts` 258 of 258. The touched test files with the panic sweep: 2,173 of 2,173, run on ebea3caa8; the base differs from it in one file of the front end, `trust.ts`.
 - Whole suites: in the gate. `throw-free`: run by landing place 1. The six `ts-lean verify` runs were last made at 01699a0d5.
+
+### 2026-12-30T00:48Z · obj-O1-rev-262 · review → done (head c9c3d2dfe, together with T-P6-554)
+- **Condition: this task lands only together with T-P6-554** (a84ff84f1, coordinator's order). Its own commits do not bring the recordings that its entry changes. At c9c3d2dfe alone `function-input-register.test.ts` is red: "no recorded TSIR", 29 rows skipped. T-P6-554's last commit makes the recordings again.
+- **Read:** the range-diff from 8019637b5, whose content I approved. The code differs in its surroundings only. Two commits fell away, and the base covers both: `resolveAll` stands in the sweep's row for `panic-module-state`, and the rule for an `eval` of a text in the source is T-P6-609's now, with its rows in `exports-object.test.ts`. New are the two test commits 3e759f5e0 and c9c3d2dfe.
+- **The rows of the loader on T-P6-609:** they still show the fault. Node gives 0 because `own` throws in a file that is only half loaded, the model would give 2, and `own` has the entry. In the nine rows of what hands a loader on, `g` itself is asked too: it is refused or has the entry. The row "a value of a file that has not ended" lost Node's answer and asks for a refusal or the entry; that is enough, T-P6-609 refuses there.
+- **Run by me at c9c3d2dfe:** `static-steps`, `guards` (511), `source-readers` (316), `source-rows` (74) green; `held-early` 258 of 258; `same-node`, `mutation-scope`, `record-tsir` 44 of 44.
+- **Run by me at 1727f823e** (T-P6-554 on top): `function-input-register`, `written-export` and six files of `translate` that read recordings with this entry: 8 files, 143 tests, green.
+- **Recordings:** 23 have `a:held-early.*` at that head. One has 5,000 of these entries, a chain of 5,000 functions of which the last reads a constant below the call. Each of them can reach that constant, so each entry is right.
+- **Mutants:** none by me. Five by the author survive, each named above with its reason; I accept them, and leave criterion 4 unticked because it says "killed".
+- **By the author, not repeated by me:** the price (19 of 747 programs, 22 entries), the panic sweep (on ebea3caa8).
+- **Not run on this head by anybody:** the whole suites (in the gate), `throw-free` (landing place 1), the six `ts-lean verify` runs (last at 01699a0d5).
+- **Valid for:** c9c3d2dfe below T-P6-554, and a move of both whose range-diff shows only "=" for these 27 commits.
