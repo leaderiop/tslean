@@ -6246,6 +6246,15 @@
       "lean": "lean-checked"
     },
     {
+      "decl": "v:src/PortWireEncode.ts#portWire__args(b91aa5460abf560314372f4ceec3d46ff9180acac9d962236ff2dafe7f2a15fd)",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E107"
+      ],
+      "translation": "not-reached",
+      "lean": "not-reached"
+    },
+    {
       "decl": "v:src/PortWireEncode.ts#portWire__tup(ref(t:src/DecisionHistory.ts%23ActedQuery))_ref(t:src/DecisionHistory.ts%23EnumActedNotActedUnknown)_ref(t:src/DecisionHistory.ts%23RecordEventResourceIdSubjectId-eec272229024)_ref(t:src/DecisionHistory.ts%23RecordEventResourceIdSubjectId-eec272229024)_ref(t:src/DecisionHistory.ts%23EnumActedNotActedUnknown)_ref(t:src/DecisionHistory.ts%23EnumActedNotActedUnknown)",
       "extraction": "refused",
       "extractionCodes": [
@@ -6256,15 +6265,6 @@
     },
     {
       "decl": "v:src/PortWireEncode.ts#portWire__tup(ref(t:src/RelationshipResolver.ts%23RelationshipCheck))_ref(t:src/RelationshipResolver.ts%23EnumRelatedUnknownUnrelated)_ref(t:src/RelationshipResolver.ts%23RecordDepthRelationResourceIdSubjectId-dc54b38d73ae)_ref(t:src/RelationshipResolver.ts%23RecordDepthRelationResourceIdSubjectId-dc54b38d73ae)_ref(t:src/RelationshipResolver.ts%23EnumRelatedUnknownUnrelated)_ref(t:src/RelationshipResolver.ts%23EnumRelatedUnknownUnrelated)",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E107"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
-    },
-    {
-      "decl": "v:src/PortWireEncode.ts#portWire__tup(ref(t:src/SignatureHistory.ts%23SignatureQuery))_roarr(ref(t:src/SignatureHistory.ts%23RecordAlgorithmKeyIdMeaningSignedAtSignerIdSignerRole-cef8431e98f6))_ref(t:src/SignatureHistory.ts%23RecordMeaningResourceIdSignerRoleSubjectId-2d4f1e4eef8c)_ref(t:src/SignatureHistory.ts%23RecordMeaningResourceIdSignerRoleSubjectId-2d4f1e4eef8c)_roarr(ref(t:src/SignatureHistory.ts%23RecordAlgorithmKeyIdMeaningSignedAtSignerIdSignerRole-cef8431e98f6))_roarr(ref(t:src/SignatureHistory.ts%23RecordAlgorithmKeyIdMeaningSignedAtSignerIdSignerRole-cef8431e98f6))",
       "extraction": "refused",
       "extractionCodes": [
         "TSL-E107"
