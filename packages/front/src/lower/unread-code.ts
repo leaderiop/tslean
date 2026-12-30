@@ -20,6 +20,8 @@ export interface UnreadCode {
 }
 
 const UNREAD_CODE = "a:unread-code"
+/** Of every claim of such a program: a debugger changes a local, a number and the source of a function too. */
+const BY_DEBUGGER = `${UNREAD_CODE}.debugger`
 
 /** The library calls them with a text as with a function, and a host that is no Node runs the text. */
 const TAKES_A_TEXT: ReadonlySet<string> = new Set(["setTimeout", "setInterval", "setImmediate"])
@@ -169,14 +171,17 @@ function isAmbient(declaration: Node): boolean {
   return false
 }
 
-/** The one entry of the program, in each module that has a claim which rests on it, and a short entry for each such declaration (as `a:realm.1.unshown`
- * has, T-P6-574). `stateful`: the declarations that hold or read module state. */
+/** Two assumptions of the program. The one about module state stands in each module that has a claim which rests on it, with a short entry for each such
+ * declaration (as `a:realm.1.unshown` has, T-P6-574). The one about the debugger stands in every module, as `a:realm.1` does, and every claim rests on it.
+ * `stateful`: the declarations that hold or read module state. */
 export function unreadCodeAssumptions(program: TsirProgram, code: readonly { readonly what: string; readonly at: SourceSpan }[], stateful: ReadonlySet<string>): readonly Assumption[] {
+  if (code.length === 0) return []
   const found = program.modules.flatMap((module) => [...module.functions, ...module.constants]).filter(({ id }) => stateful.has(id))
-  if (found.length === 0) return []
   const kinds = [...Map.groupBy(code, ({ what }) => what)].map(([what, of]) => `${what} (${listOfPlaces(of.map(({ at }) => placeInFile(at)))})`).sort()
-  const note = `true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). The program runs such code: ${kinds.join("; ")}. It is assumed that neither this code nor a text that it runs as a program writes to a constant, a list, an object or a class of the project, attaches a debugger, or loads a file of the project again to do so. TypeScript does not prevent it: a package that runs a text can change a \`readonly\` list, and then a claim about a declaration that reads the list is false`
+  const note = `true only as long as code that was not read changes nothing in this project (EL-COMP-005 §2.1, ASSUMED). The program runs such code: ${kinds.join("; ")}. It is assumed that neither this code nor a text that it runs as a program writes to a constant, a list, an object or a class of the project, or loads a file of the project again to do so. TypeScript does not prevent it: a package that runs a text can change a \`readonly\` list, and then a claim about a declaration that reads the list is false`
+  const byDebugger = `none of the code that was not read uses the debugger of the host to change this program (EL-COMP-005 §2.1, ASSUMED): ${kinds.join("; ")}. A debugger, such as a session of \`node:inspector\`, can change a local, a parameter, a number and the source of a function, so every claim about this program rests on this`
   return [
+    ...program.modules.map(({ path }): Assumption => ({ id: BY_DEBUGGER as Assumption["id"], k: "external", span: { file: path, start: 0, end: 0, line: 1, column: 1 }, note: byDebugger })),
     ...[...new Set(found.map(({ span }) => span.file))].map((file): Assumption => ({ id: UNREAD_CODE as Assumption["id"], k: "external", span: { file, start: 0, end: 0, line: 1, column: 1 }, note })),
     ...found.map(({ id, span }): Assumption => ({ id: `${UNREAD_CODE}.${idName(id)}.1` as Assumption["id"], k: "external", span, note: `${id} holds or reads module state, which the code named in ${UNREAD_CODE} could change (EL-COMP-005 §2.1)` })),
   ]

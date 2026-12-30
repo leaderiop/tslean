@@ -385,9 +385,9 @@ export function fixtureDeviations(root: string, file: string): { module: string;
   return out
 }
 
-/** A module-wide assumption, `a:realm.<n>`, `a:files.1` (T-P6-546) or `a:declared-types.1` (T-P6-554): every module carries it, and it is located nowhere. Every other
+/** A module-wide assumption, `a:realm.<n>`, `a:files.1` (T-P6-546), `a:declared-types.1` (T-P6-554) or `a:unread-code.debugger` (T-P6-521): every module carries it, and it is located nowhere. Every other
  * assumption is one trust point of one module, `a:realm.4.<name>` included. */
-const MODULE_WIDE_ID = /^a:(?:realm\.\d+|(?:files|declared-types)\.1)$/
+const MODULE_WIDE_ID = /^a:(?:realm\.\d+|(?:files|declared-types)\.1|unread-code\.debugger)$/
 
 /** The one entry on the types that declaration files state (T-P6-554, EL-COMP-007 §9). */
 const DECLARED_TYPES_ID = "a:declared-types.1"
