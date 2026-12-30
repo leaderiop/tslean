@@ -101,6 +101,7 @@ touches:
   - "packages/smt/test/names.test.ts"
   - "packages/smt/test/plan.test.ts"
   - "packages/smt/test/precision.test.ts"
+  - "packages/smt/test/reify.test.ts"
   - "packages/smt/test/string-bound.test.ts"
   - "packages/translate/src/expr/eq.ts"
   - "packages/translate/src/expr/truthiness.ts"
