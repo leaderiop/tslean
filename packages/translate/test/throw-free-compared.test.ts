@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
+import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { type Compared, LIST_LIMIT, REFUSED_MAKER, TEXT_LIMIT, UNASKED, UNREAD_CLASS, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
 import { MOST, givenOf } from "./support/throw-free-given.ts"
-import { NO_VALUE } from "./support/throw-free-results.ts"
+import { NO_VALUE, resultsOf } from "./support/throw-free-results.ts"
+import { moduleOf } from "./support/translate-one.ts"
 
 /** T-P6-573: a function that says it throws nothing, called with values made from the types of its parameters, in Node and in Lean. `!`, a cast or a
  * type predicate that is wrong makes it throw in Node; then Lean has to fail in the model and give no value. All such functions of the recorded
@@ -223,6 +225,15 @@ describe("T-P6-597: a result that is more than a number, a text or a list of the
       expect(row.same, name).toBe(0)
       expect(row.faults.join("\n"), name).toMatch(/Lean another value/)
     }
+  })
+
+  it("is compared by an equality that Lean takes, also for a union of one member", async () => {
+    const [own, one] = [{ k: "ref", decl: "t:a.ts#One" }, { k: "ref", decl: "t:a.ts#Only" }] as unknown as readonly [TsirType, TsirType]
+    const field = { name: "next", type: { k: "option", some: own, none: "null" }, optional: false }
+    const types = [{ id: "t:a.ts#Only", k: "record", name: "Only", exact: true, fields: [field] }, { id: "t:a.ts#One", k: "union", name: "One", tagField: "k", variants: [{ tag: "only", record: "t:a.ts#Only" }] }]
+    const mod = moduleOf("a.ts", { types: types as unknown as TsirModule["types"] })
+    const { output } = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\n${resultsOf([mod]).equalities([own, one])}\nexample (a : TsLeanCorpus.A.Union_One) : Bool := a == a\n`, { name: "OneMember" })
+    expect(output).toBe("")
   })
 })
 

@@ -104,7 +104,9 @@ export function resultsOf(modules: readonly TsirModule[]): Results {
 const sameLines = (decl: ShapedDecl, decls: ReadonlyMap<string, TsirTypeDecl>): readonly string[] => {
   if (decl.k === "record") return [`  ${["true", ...decl.fields.map(({ name }) => `a.${projName(name)} == b.${projName(name)}`)].join(" && ")}`]
   const constructors = decl.k === "union" ? decl.variants.map(({ tag }) => ctorIdent(decl, tag)) : memberTags(decl, decls)
-  return ["  match a with", ...constructors.map((name) => `  | .${name} x => match b with | .${name} y => x == y | _ => false`)]
+  // Lean rejects an alternative that nothing reaches.
+  const others = constructors.length > 1 ? " | _ => false" : ""
+  return ["  match a with", ...constructors.map((name) => `  | .${name} x => match b with | .${name} y => x == y${others}`)]
 }
 
 const partsOf = (decl: TsirTypeDecl): readonly TsirType[] => {
