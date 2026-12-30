@@ -3,7 +3,7 @@ id: T-P6-690
 title: "Searches that go through the whole file for each declaration: 6 times the steps for 4 times the lines from 240 to 960, and 8 times for constants that call a function"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-30T13:44Z
 size: M
@@ -74,3 +74,32 @@ Here `r<i>` reaches i constants, so some answers are as long as the square. Say 
 - [ ] The answers are equal on all our programs and on random ones, JavaScript with JSDoc among them
 
 ## Handoff log
+
+### 2026-12-30T15:18Z · obj-O7 · claimed → review
+- **Did:** branch `tsl/T-P6-690` on b43e5a125 (the stack T-P6-371, 663, 672): 028f6ee8d has all of the source, 59a12471e and e0775d3cd only tests and recordings. Nothing was joined by hand.
+- **Steps** (calls of functions in `packages/*/src`, extraction and translation), before on b43e5a125 and after on e0775d3cd:
+
+  | Shape | 60 to 240, before | after | 240 to 960, before | after | steps at 960, before | after |
+  |---|---|---|---|---|---|---|
+  | calling | 9.64 | 9.27 | 8.30 | 7.18 | 408,854,255 | 302,186,864 |
+  | calling, without the reference run | not counted | 4.02 | not counted | 4.02 | not counted | 40,164,317 |
+  | refused | 4.58 | 3.98 | 6.10 | 4.00 | 14,061,165 | 7,593,518 |
+  | write | 4.45 | 3.87 | 6.04 | 3.98 | 14,180,846 | 7,699,700 |
+  | ring | 4.31 | 3.97 | 5.23 | 4.00 | 5,860,245 | 4,016,085 |
+  | constants | 4.20 | 3.98 | 4.82 | 4.00 | 28,687,152 | 21,226,515 |
+  | unions | 4.05 | 4.00 | 4.20 | 4.00 | 14,741,702 | 13,813,384 |
+  | answers | 4.04 | 4.00 | 4.17 | 4.01 | 35,962,986 | 31,705,270 |
+
+- **What still grows faster:**
+  - `calling` as a whole stays above 5. That part is the answer: the translator runs what each constant calls when the file loads, and the last of n constants makes n calls. The rest was a search: translation without that run grew 7.87 times from 60 to 240 before, and 4.06 on an intermediate state of this task.
+  - The binary search in `lower/syntax-shape.ts:145` (n log n), and the letters of names in `translate/src/names.ts` (longer numbers in the names).
+- **Source:** each fact is asked once and kept. `module-init.ts` (`closureOf`, `reachesState`: the full walk only where something reached holds state or the way is open), `syntax-shape.ts` (`isModule` per file), `ownership/callers.ts`, `ownership/external.ts` (`lastNamed`), `types/map-type.ts` (`membersOfAlias`), tsir `flows.ts` (`childFields`) and `graph.ts` (`joinedOver`), translate `funs.ts` (`placesOf`, `loadOf`, `ownBlocker`) and `type-decls.ts` (`groupOf`). `translate/src/emission.ts` is in `touches` and did not need a change.
+- **Rows:**
+  - `long-programs.test.ts`: write, refused and ring now count from 240. The old source is red on them (6.16, 6.18, 5.07).
+  - The seventh shape is two rows, because step 84 forbids a front test to reach behind the index of translate. `initialiser-reach.test.ts` counts the translation without the reference run (old source red, 8.71). The row in `long-programs.test.ts` counts the extraction; it is green on the old source too, so it guards and does not prove a repair. Limit 5 in all of them; no row holds the growth of the reference run.
+  - `module-state-doubt.test.ts` (three), `heldBesideACall` in `initialiser-reach.test.ts`, `graph.test.ts` (two).
+- **Mutants:** nine by hand. Four are found by rows that were there (`next-holds`, `joined-next`, `deadzone-deep`, `blocked`), four only by the new rows (`writes-own-only`, `givesThis`, `open-ignored`, `last`). **One survives:** `prototypes` in `closureOf` taken from the own group only. I found no program where it matters: each function I tried that asks for a prototype is refused itself.
+- **Answers equal:** `compare-outputs`, b43e5a125 to 028f6ee8d: 0 of 765 programs changed (the source is the same at e0775d3cd). 400 random programs on e0775d3cd, a quarter of them JavaScript with JSDoc: 0 differ (6,335 declarations emitted, 2,118 refused by the translator, 3,623 by the front end).
+- **Checks on e0775d3cd:** static steps green; test types ok; the 116 nearest test files of front, translate and tsir, 9,071 of 9,071 tests green; `record-tsir --check`: 524 recordings current.
+- **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's), `calling` before the change without the reference run at 960.
+- **Next:** review. Lands behind T-P6-371, T-P6-663 and T-P6-672.
