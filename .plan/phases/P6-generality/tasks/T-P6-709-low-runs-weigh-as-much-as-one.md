@@ -3,7 +3,7 @@ id: T-P6-709
 title: "All runs that stand back are in one slice, so that ten of them weigh as much as one"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T15:38Z
 size: S
@@ -91,3 +91,16 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
   - Test files that start a real run without a queue of their own were not looked for; such a run sets the weight that the slice has anyway.
 - **For T-P6-714:** the same warning about a cap belongs beside the core count in `scripts/lib/record-key.mjs`. A comment there ends every kept record, and T-P6-714 does that in any case.
 - **Contains T-P6-706,** approved as 17d42377a and not on main yet; the two land together or 706 first.
+
+### 2026-12-30T17:29Z · obj-O1-rev-262 · review → done
+- **Did:** read the whole change, approved. No mistakes planted, by the author or by me: that the rows catch a wrong condition is READ, not shown.
+- **The slice and the queue:** `readLowWeight` finds the slice directly in `app.slice` and counts it once with its weight; what was used by runs that have ended stays in its count, and no longer counts as busy. `killTree` and `scopeIn` recognise a scope inside the slice by its name.
+- **`sliceName`:** a real run that is started with `TSL_SLOT_DIR` set is in the slice of the tests. That is harmless: the same weight, and such a run has a queue of its own already.
+- **`memoryIn`:** a test that prints such a line at the start of a line can put a wrong number into the gate's line. It is only shown and decides nothing.
+- **`clearRuns`:** names what it cannot remove and goes on. `openAll` would follow a link when the leftover folder itself is one; the scripts make real folders there. The author takes it into T-P6-707.
+- **`test-record.mjs` by hand** has its limit; that was my open point of T-P6-706.
+- **Run by me on 5b87bf80c:** `memory-scope`, `gate` and `test-reuse-during` 128 of 129. The red row, "the command has the keys of its records as without a run of the queue, each time", met its limit of 30 s at a load of about 110; this change does not touch it, and alone it was green. 26 neighbouring files, 1,339 of 1,339. `static-steps`, `guards`, `source-readers`, `source-rows` 0. After the runs both slices had the weight 5 and no cap.
+- **Not shown:** that the slice makes a real landing faster; the author says so too.
+- **Not run:** `pnpm check`. Whole suites: in the gate.
+- **For the landing:** the row about the landing in `tests/memory-scope.test.ts` is repaired here and in 26bf14753 (`tsl/T-P6-709-row-reviewed`) in the same way. That commit has a second repair, which is not here: both have to be in the join.
+- **Valid for** 5b87bf80c, and a move of it whose range-diff shows only "=" but for that row.
