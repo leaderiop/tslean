@@ -3,7 +3,7 @@ id: T-P6-726
 title: "A kept list of the program index is compared with a fresh one"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-30T19:56Z
 size: S
@@ -34,8 +34,16 @@ Since T-P6-711 `packages/translate/src/program.ts` keeps, for each declaration, 
 3. The types of the recorded programs share parts. The comparison goes by identity and writes none of them out: as JSON, a run was killed at 16 GiB.
 
 ## Acceptance criteria
-- [ ] The row over the recorded programs, with programs that have references, external uses, a clock read and a function in a field among them.
-- [ ] The row with the change in place.
-- [ ] The two rows take a few seconds together.
+- [x] The row over the recorded programs, with programs that have references, external uses, a clock read and a function in a field among them.
+- [x] The row with the change in place.
+- [x] The two rows take a few seconds together.
 
 ## Log
+
+### 2026-12-30T20:03Z · obj-O7 · claimed → review
+- On `tsl/T-P6-726`, on e26fc4a1c (T-P6-711). Only `packages/translate/test/program.test.ts` changes.
+- The fresh lists: the same modules with each declaration as a new object. The index keeps by the declaration object, so nothing is kept for these; the nodes in them are the same ones, so the comparison ends at them, and no shared type is written out.
+- Programs: the recorded apps (53 modules, 257 declarations) and five recorded fixtures of other tests: `clock-reads`, `external-result-type`, `effect-gen-emission`, `record-fn-field-error-type`, `date-objects`. The row is also red when none of them holds references, an external use, a clock read, a function in a field, a use of local time or an oracle entry any more. Each is translated with its oracle between the two questions.
+- Mistake made on purpose: a line in `translate` after `indexProgram` that takes the last statement from one body in place turns the row red (the kept lists and the fresh ones differ). It is gone again.
+- Times under load: 1.6 s and 5 ms for the two rows, the file 8 s (39 rows, green).
+- Run: static-steps and source-readers of the gate, types, the record of the test file with check-gate-readers. Not run: the suite of translate, the full check.
