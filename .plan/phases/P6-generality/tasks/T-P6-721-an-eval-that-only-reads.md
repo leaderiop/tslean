@@ -3,7 +3,7 @@ id: T-P6-721
 title: "An eval whose text only reads a name does not refuse the functions of its file"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-30T20:22Z
 size: S
@@ -42,12 +42,25 @@ Since T-P6-682 (`TSL-E253`) a direct `eval` makes the name of each function and 
 - The author's first trial (2026-12-30) accepted nothing false in an ES module. In a CommonJS file `eval("module")` reaches the exports, and there the readers were refused by the rule on module state (`TSL-E244`). That was a trial and no proof.
 
 ## Acceptance criteria
-- [ ] A row for each name above, in both module forms: refused, or accepted with the reason.
-- [ ] Programs that write through what such a text handed out, run in Node: none of their theorems is false.
-- [ ] The row of T-P6-682 that says the whole file is refused changes with this task.
-- [ ] The specification of `TSL-E253` says which texts are exempt, and why.
+- [x] A row for each name above, in both module forms: refused, or accepted with the reason.
+- [x] Programs that write through what such a text handed out, run in Node: none of their theorems is false.
+- [x] The row of T-P6-682 that says the whole file is refused changes with this task.
+- [x] The specification of `TSL-E253` says which texts are exempt, and why.
 
 ## Log
 
 ### 2026-12-30T20:22Z · obj-O9 · todo → claimed
 - Branch `tsl/T-P6-721`. The first trials were made on 2026-12-30 beside T-P6-682, so the branch has commits already.
+
+### 2026-12-30T20:36Z · obj-O9 · claimed → review
+- Head: 480783abf on `tsl/T-P6-721`, on main edfc0899f. Full review asked: this makes a safety rule accept more.
+- **The rule** (`CAN_WRITE` in `packages/front/src/lower/written-names.ts`): a direct `eval` leaves the functions and classes of its file in the program if it has one argument, a literal in printable ASCII without `=`, `(`, a backtick, `++`, `--` and `delete`. Writing a name needs one of these: an assignment or a loop head, a count, or a call. All else is refused as before.
+- **What a text hands out** is judged by the rules that were there: module state (`TSL-E244`), what holds state, and the entry on writes whose target is not shown. The rule of T-P6-609 on harmless texts (`inertEvalCall`) keeps its meaning.
+- **Rows**, compiled with tsc, run in Node, in an ES module and in a CommonJS file: `globalThis`, a function, a class, a getter, a built-in, the prototype of a built-in, `arguments`; in CommonJS alone `module`, `exports`, `require`, `require.cache`; in an ES module alone an object and a list. In each, whoever gets another value in Node is refused or has the entry `a:realm.1.….unshown`. The functions that nothing writes stay in an ES module; in the CommonJS files they are refused with the module state.
+- **Found on the way:** the first version let ``Function`g\x3d h``` `` through, a call without a parenthesis with a hidden `=`. It has a row.
+- **Limit, for the reviewer:** in a file without import and export that a page runs as a script, `eval("globalThis").g = …` changes `g`, and so does `(globalThis as any).g = …` without any `eval`, on main today. Node runs such a file as a module (T-P6-563), where `g` stays. The entry that says so comes with T-P6-687 (`a:script-files.1`): on its head 3273fe0b4 ten such programs have it. That branch does not have this change yet, so the two together are not tried.
+- **More refused than must be**, each with a row: a second argument, and for the rule of T-P6-609 a cast of `eval`.
+- **Mutants by hand:** 14, all killed. Two survived at first (`args.length === 1`, and the direct callee in `inertEvalCall`) and have a row now.
+- **PROTOCOL §7 at 480783abf:** `static-steps`, `source-readers` (`--front first`), `source-rows`, `guards` and `check-gate-readers.mjs --any --since 0` 0. On d2909396c, whose sources are the same (the last commit changes how a test writes its `tsconfig.json`): tsc 0; 2014 of 2014 tests in 14 files, with all four files of the panic sweep, `deep-types-cost`, `construct-coverage` and `pipeline`; 574 recordings and the goldens are what the front end gives. `source-rows` was red there, which is what the last commit repairs.
+- **Price**, edfc0899f against 480783abf: 0 of 770 programs of `compare-outputs` changed (measured on d2909396c).
+- Spec: the row of `TSL-E253`, CCR-EL-721. Whole suites: in the gate. Flakes: none.
