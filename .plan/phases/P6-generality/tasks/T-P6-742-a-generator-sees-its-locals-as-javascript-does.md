@@ -3,7 +3,7 @@ id: T-P6-742
 title: "A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: "2026-12-30T22:17Z"
 size: M
@@ -76,3 +76,13 @@ No function or delayed computation holds the value that a local had when it was 
 - **Deviations:** `diagnostics.ts` and the spec files 004 and 016 stood in `touches` and did not need a change.
 - **Open:** `pnpm check` is left to the sentinel (§9.2).
 - **Next:** the next head of T-P6-722, then T-P6-731.
+
+### 2026-12-30T22:47Z · obj-O1-rev-262 · review → done
+- **Did:** read the change, approved. `closure` asks R-Capture for the generator of `Effect.gen` as for a lambda, and it is the one place of the front end that makes a `lambda` node. The code is 8a891d2a3; 84f5a4e6c changes only this file.
+- **Other delayed forms than those of the table:** 114 small declarations, 35 of them TSL-E302, 22 accepted, the rest refused by other rules. Late or inside writes through an object, a list, a map, a set, a cast, `n!`; `this`; a `const` declared later; lazy iterators (E313, E314, E215, E213, E205 and others). An effect in a branch, a list, a record, a `catch` block, the head of a `for`, a `do…while`, before a `finally` or a `+=`; a rest, a destructured and a defaulted parameter; an in-place generator, a lambda and an array callback inside a delayed generator; a lambda that makes a generator (E302).
+- **Before the change** nine of them, compared in Lean, gave another value than Node: 1 for 50 and the like.
+- **The accepted ones:** 16 functions at three arguments, 48 comparisons of Lean with Node, all equal; a control for each is red. Among them `t += yield* Effect.gen(…)`, an in-place generator in the condition of an `if` and of a `while`, and closures over the variable of a `for`. Two more functions call an external without a definition, where a comparison says nothing; I read their text.
+- **By the author, not repeated:** the price (nothing refused that was accepted), the seven mutants, the table of 47 forms in Node.
+- **Run by me** on 8a891d2a3: 18 test files, 594 of 594 (`closure-capture`, `generator-capture`, `mutation-stmt`, `import-layers`, `mutation-scope`, two on the generator's emission, and each test file of the front end that names TSL-E302); `static-steps`, `guards`, `source-readers`, `source-rows` 0.
+- **Open when this was written:** the author's run of the whole front suite and the second `record-tsir --check`; the author says at once if one is red.
+- **Not run:** `pnpm check`, whole suites. Whole suites: in the gate.
