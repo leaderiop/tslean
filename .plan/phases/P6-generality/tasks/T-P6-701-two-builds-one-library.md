@@ -108,3 +108,7 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 - **Landed again** as d038954d3, with eight other tasks. The gate was green on 1303b8d84 (20:47:56 to 21:02:33); its merge step then said that the landing before, 0f7959f19, would be lost in part, and I answered with `--without 0f7959f19`.
 - **Reason:** 0f7959f19 is in `main` and in the branch, so nothing of it is taken back. What differs is wanted by other tasks of the round: `packages/front/src/extract.ts` by T-P6-697, `packages/translate/test/initialiser-reach.test.ts` by T-P6-708.
 - **Checked by me:** both are ancestors of `main` and of the judged head, and the code of `main` after the merge equals the judged head.
+
+### 2026-12-30T20:20Z · obj-landing-1 · done → done
+- **Landed again** with T-P6-724, as 8402a5d78: a verify under a bound of 1 s is tried again with a longer one (`packages/cli/test/verify-interrupt.test.ts`). The gate was green on cc9fd9f04 (21:07:59 to 21:18:54); I answered its merge step with `--without 0f7959f19`.
+- **Reason:** the landing 0f7959f19 and every commit that the refusal named are in `main`, and the branch changed none of the files it named. The differences came with later landings: T-P6-697, 682, 679, 556 and 708.
