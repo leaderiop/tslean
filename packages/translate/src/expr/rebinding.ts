@@ -27,7 +27,7 @@ import { chainOption, flattenOption } from "./optional-chain.ts"
 export function emitRebinding(expr: Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>, rebinding: Rebinding, ctx: DeclarationScope): Emission {
   const row = rebindingRow(rebinding.owner, rebinding.member)
   if (row === undefined || expr.receiver === undefined || expr.receiver === null) return refuse("TSL-E500", `the update \`${rebinding.owner}#${rebinding.member}\` of a local builder has no emission`)
-  const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
+  const { bindings, argDocs } = emitArgs(expr.args, ctx, expr)
   const types = declResolver(declsOf(ctx))
   const bothNils = isBothNils(localType(rebinding.local, ctx) ?? expr.receiver.type, types)
   const payload = chainPayload(expr.receiver.type, types)

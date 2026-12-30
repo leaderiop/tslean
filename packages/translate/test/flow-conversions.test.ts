@@ -220,9 +220,9 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     expect(emitted).toContain("({ inner := (some x.inner) }")
     expect(emitted).not.toContain("(some (some")
     // A function value is adapted over the parameters it declares.
-    expect(emitted).toMatch(/applyOne \(fun p_\d+ => f \(let x := p_\d+; /)
-    expect(emitted).toMatch(/applyThree \(fun p_\d+ p_\d+ p_\d+ => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\) r/)
-    expect(emitted).toMatch(/applyTwo \(fun p_\d+ p_\d+ => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\) p_\d+\)/)
+    expect(emitted).toMatch(/applyOne \(fun \(p_\d+ : \S+\) => f \(let x := p_\d+; /)
+    expect(emitted).toMatch(/applyThree \(fun \(p_\d+ : \S+\) \(p_\d+ : \S+\) \(p_\d+ : [^)]+\)+ => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\) r/)
+    expect(emitted).toMatch(/applyTwo \(fun \(p_\d+ : \S+\) \(p_\d+ : \S+\) => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\) p_\d+\)/)
   })
 
   it("without noUncheckedIndexedAccess: a read whose use needs the element is refused TSL-E246 (T-P6-27), and `xs[i]!` is the unwrap of the read", { timeout: 900000 }, async () => {

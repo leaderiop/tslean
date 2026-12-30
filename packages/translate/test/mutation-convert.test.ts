@@ -696,11 +696,11 @@ describe("the depth bound holds through every step of the catalogue (MAX_DEPTH)"
 
 describe("a function value inside a rest conversion lands at the Lean type of its place (calling)", () => {
   it("a rest function's result that is a shorter function is adapted to the slot's result arity", () => {
-    expect(show(fn([array(NUM)], fn([NUM], NUM), true), fn([array(NUM)], fn([NUM, NUM], NUM), true))).toBe("(fun p_1 => v p_1 >>= fun r_2 => pure (fun p_3 p_4 => r_2 p_3))")
+    expect(show(fn([array(NUM)], fn([NUM], NUM), true), fn([array(NUM)], fn([NUM, NUM], NUM), true))).toBe("(fun p_1 => v p_1 >>= fun r_2 => pure (fun (p_3 : TsLean.JsNum) (p_4 : TsLean.JsNum) => r_2 p_3))")
   })
 
   it("a function the slot passes to a rest value's fixed parameter is adapted to that parameter's arity", () => {
-    expect(show(fn([fn([NUM, NUM], NUM), array(NUM)], NUM, true), fn([fn([NUM], NUM)], NUM))).toBe("(fun p_1 => v (fun p_2 p_3 => p_1 p_2) [])")
+    expect(show(fn([fn([NUM, NUM], NUM), array(NUM)], NUM, true), fn([fn([NUM], NUM)], NUM))).toBe("(fun p_1 => v (fun (p_2 : TsLean.JsNum) (p_3 : TsLean.JsNum) => p_1 p_2) [])")
   })
 })
 

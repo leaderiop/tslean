@@ -43,7 +43,7 @@ export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, 
   const sig = externalSignature(expr.ext, libraryArgTypes(expr, table), expr.type, expr.receiver?.type, fixedDetails(operands))
   const tooMany = overweightArguments(expr.args)
   if (tooMany !== null) return refuse("TSL-E500", `the library call \`${expr.ext}\` has arguments too large for Lean to compile: ${tooMany}`)
-  const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
+  const { bindings, argDocs } = emitArgs(expr.args, ctx, expr)
   const external = `${ctx.lean.external}.${sig.name}`
   const run = (applied: string): string => (sig.openResult === true ? `(${applied} : TsLean.JsResult _ ${tyOf(expr.type, ctx)})` : applied)
   if (chain !== undefined) {

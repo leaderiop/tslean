@@ -69,7 +69,7 @@ describe("a variable read as a function value", () => {
   })
 
   it("drops the argument where the read's own function type takes a parameter and the function of the module takes none (T-P6-262)", () => {
-    expect(value(mod("zero", fnType([NUM])), { functions: [zero] })).toMatch(/^\(fun (\w+) => \(fun \(\) => TsLeanCorpus\.Input\.zero\) \(\)\)$/)
+    expect(value(mod("zero", fnType([NUM])), { functions: [zero] })).toMatch(/^\(fun \((\w+) : TsLean\.JsNum\) => \(fun \(\) => TsLeanCorpus\.Input\.zero\) \(\)\)$/)
   })
 
   it("is the local itself for a parameter of a no-parameter function type (no module signature)", () => {

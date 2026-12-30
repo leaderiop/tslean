@@ -80,7 +80,7 @@ describe("rest parameters: packed at the call, adapted at the flow site, and Lea
     expect(text).toMatch(new RegExp(`${prefix.replace(/\./g, "\\.")}\\.sum ys\\b`))
     expect(text).toContain(`${prefix}.sum ((TsLean.List.ofArray [a]) ++ ys)`)
     // A rest value into a fixed-arity slot is adapted (the slot's two arguments are packed); into a rest slot it is passed as it is.
-    expect(text).toMatch(/applyTwo \(fun p_\d+ p_\d+ => [\w.]*sum \[p_\d+, p_\d+\]\) a b/)
+    expect(text).toMatch(/applyTwo \(fun \(p_\d+ : TsLean\.JsNum\) \(p_\d+ : TsLean\.JsNum\) => [\w.]*sum \[p_\d+, p_\d+\]\) a b/)
     expect(text).toMatch(/applyRest [\w.]*\.sum ys/)
   })
 

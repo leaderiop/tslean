@@ -1,8 +1,8 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { localWriteOf } from "../builders.ts"
-import type { ConversionOverride } from "../emission.ts"
 import type { LeanDoc } from "../leandoc.ts"
+import { storesArgument } from "../library-args.ts"
 import { handsFunctionOn } from "../open-functions.ts"
 import { inSource, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
@@ -12,21 +12,21 @@ import type { DeclarationScope } from "../scope.ts"
 export function emitArgs(
   args: readonly TsirExpr[],
   ctx: DeclarationScope,
-  callee: "program" | "library" = "program",
+  library?: Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>,
 ): { readonly bindings: readonly string[]; readonly argDocs: readonly LeanDoc[] } {
   // `calling` is a property of the CALLEE (T-FLOW-06): a same-program callee's declared parameter type is its own
   // Lean parameter type, so a function value is adapted to the target's arity; a library callee's parameter type is
   // the calling type the member passes (`element, index, array`), while the facade applies the callback to what the
   // chosen form passes (`mapM` or `mapIdxM`, `libCall.form`): the callback keeps its own arity, only its parameter
-  // and result types are converted.
-  const override: ConversionOverride = { calling: callee === "program" }
+  // and result types are converted. A function that the member stores has the Lean type of its place, as in a program's
+  // own list (T-P6-698).
   // Left-to-right binding order is the JS evaluation order (task
   // instruction 1): each argument's bindings land before the next
   // argument's, even when the final term could reorder them.
   const bindings: string[] = []
   const argDocs: LeanDoc[] = []
-  args.forEach((a) => {
-    const emitted = ctx.emit.expr(a, ctx, override)
+  args.forEach((a, i) => {
+    const emitted = ctx.emit.expr(a, ctx, { calling: library === undefined || storesArgument(library, i) })
     pushAll(bindings, emitted.bindings)
     argDocs.push(emitted.doc)
   })

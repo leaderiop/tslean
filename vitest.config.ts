@@ -503,6 +503,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/void-element-reads.test.ts",
   "packages/translate/test/array-of-nils-into-unknown.test.ts",
   "packages/translate/test/container-of-a-claimed-record.test.ts",
+  "packages/translate/test/converted-function-binders.test.ts",
   "packages/translate/test/claimed-element-types.test.ts",
   "packages/translate/test/claimed-module-function.test.ts",
   "packages/translate/test/claimed-rest-parameter.test.ts",

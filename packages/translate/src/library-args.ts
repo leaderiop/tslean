@@ -1,7 +1,13 @@
 import type { FixedDetails } from "./externals.ts"
 import type { TsirExpr, TsirType, TypeTable } from "@ts-lean/tsir"
-import { BUILTIN_FLOW_FACTS, functionOperand } from "@ts-lean/tsir/builtins"
+import { BUILTIN_FLOW_FACTS, builtinCallOf, functionOperand } from "@ts-lean/tsir/builtins"
 import type { externalOperands } from "@ts-lean/tsir/builtins"
+
+/** Does the library call `call` store its argument at `index` (`push`, `Map.set`), so that a function there is one of the type of its place from then
+ * on? One that the call itself runs keeps its own arity (T-P6-698). */
+export function storesArgument(call: Extract<TsirExpr, { readonly k: "extCall" | "libCall" }>, index: number): boolean {
+  return builtinCallOf(call)?.row.facts.valueArgs.some((flow) => (flow.rest ? index >= flow.arg : index === flow.arg)) === true
+}
 
 /** The types a library call's arguments have AFTER the conversion of their flow sites (T-FLOW-06).
  *
@@ -12,8 +18,8 @@ import type { externalOperands } from "@ts-lean/tsir/builtins"
  * index) both read them here, so the name a module calls is still, by construction, the name `External.lean`
  * declares.
  *
- * A function value is not adapted to the calling type's arity (a library callback keeps its own: `convert.ts`,
- * `etaFunction` without `calling`), so its converted type has the value's own parameter count. An argument at no
+ * A callback is not adapted to the calling type's arity (it keeps its own: `convert.ts`, `etaFunction` without `calling`),
+ * so its converted type has the value's own parameter count; a function that the call stores is ({@link storesArgument}). An argument at no
  * typed site keeps its own type.
  *
  * `types` is the program's declaration table, the one the flow enumeration reads (`programFlowContext`), so the calling
@@ -25,6 +31,7 @@ export function libraryArgTypes(call: Extract<TsirExpr, { readonly k: "extCall" 
   return call.args.map((arg, i) => {
     const target = targets?.[i]
     if (target === undefined) return arg.type
+    if (storesArgument(call, i)) return target
     // A REST callback is adapted to the calling type's full arity (`etaRestFunction`: it takes one list, the library's
     // arguments are packed into it), not to the value's own parameter count (one: the list).
     const [calling, value] = [target, arg.type].map((type) => functionOperand(type, { resolve: (id) => types.decl(id) }))

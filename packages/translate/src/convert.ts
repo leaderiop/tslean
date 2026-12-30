@@ -528,6 +528,12 @@ function intoTypeofUnion(src: TsirType, into: TypeofUnionDecl, scope: Declaratio
   return wrapped === undefined ? undefined : { apply: wrapped.arm, absent: wrapped.absent }
 }
 
+/** The parameters of an adapted function. Where the target is the Lean type of the place (`calling`), each has the type that a caller passes: no use of
+ * the function need tell Lean which one it is, and one that is dropped has no use inside either (T-P6-291). A callback of a library row has its types from
+ * the row, and the target can say another one (`reduce` over an option). */
+const bindersOf = (names: readonly string[], types: readonly TsirType[], calling: boolean, scope: DeclarationScope): string =>
+  names.length === 0 ? "()" : names.map((name, i) => (calling ? `(${name} : ${tyOf(types[i]!, scope)})` : name)).join(" ")
+
 /** `fn` → `fn`: `fun p₁ … pₙ => f (conv p₁) … >>= fun r => pure (conv r)` over the `n` parameters the VALUE
  * declares. A parameter is converted from the target's parameter type (what the caller passes) to the value's
  * (contravariant); the result from the value's to the target's (covariant). A value that declares more parameters
@@ -560,7 +566,7 @@ function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<
       const names = Array.from({ length: arity }, () => scope.names.fresh("p"))
       const passed = names.slice(0, n).map((name, i) => (params[i] === "identity" ? name : (params[i] as Rebuild).apply(name)))
       const args = n === 0 ? "()" : passed.join(" ")
-      const binder = arity === 0 ? "()" : names.join(" ")
+      const binder = bindersOf(names, dst.params, calling, scope)
       const call = `${term} ${args}`
       if (result === "identity") return `(fun ${binder} => ${call})`
       const r = scope.names.fresh("r")
@@ -587,7 +593,6 @@ type FnType = FunctionType
  *     its own parameters (a call with fewer reads `undefined`, a call with more drops them): no conversion, refused with the
  *     site's rule rather than guessed. */
 function etaRestFunction(src: FnType, dst: FnType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
-  void calling
   const s = restSplit(src)
   const d = restSplit(dst)
   if (s.elem === undefined) return undefined
@@ -627,7 +632,7 @@ function etaRestFunction(src: FnType, dst: FnType, scope: DeclarationScope, dept
         const names = Array.from({ length: m }, () => scope.names.fresh("p"))
         const args = names.slice(0, k).map((name, i) => termOf(fixed[i] as Planned, name))
         args.push(`[${names.slice(k).map((name, i) => termOf(extras[i] as Planned, name)).join(", ")}]`)
-        return wrap(m === 0 ? "()" : names.join(" "), `${term} ${args.join(" ")}`)
+        return wrap(bindersOf(names, dst.params, calling, scope), `${term} ${args.join(" ")}`)
       },
       absent,
     }
@@ -657,7 +662,7 @@ function etaRestFunction(src: FnType, dst: FnType, scope: DeclarationScope, dept
       const tail = termOf(list, names[kd] as string)
       const front = names.slice(ks, kd).map((name, i) => termOf(joined[i] as Planned, name))
       args.push(front.length === 0 ? tail : `(_root_.List.append [${front.join(", ")}] ${tail})`)
-      return wrap(names.join(" "), `${term} ${args.join(" ")}`)
+      return wrap(bindersOf(names, dst.params, calling, scope), `${term} ${args.join(" ")}`)
     },
     absent,
   }

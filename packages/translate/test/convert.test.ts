@@ -58,19 +58,19 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
       const s = scope()
       const c = conversion(fn([R("Dst")], NUM), fn([R("Src"), NUM, array(R("Src"))], NUM), CALLING, s)
       expect(c).toMatchObject({ k: "term", absent: ["(param 1).note"] })
-      expect(applied(c as Conversion, s)).toBe(`(fun p_1 p_2 p_3 => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`)
+      expect(applied(c as Conversion, s)).toBe(`(fun (p_1 : TsLeanCorpus.Input.Record_Src) (p_2 : TsLean.JsNum) (p_3 : (List TsLeanCorpus.Input.Record_Src)) => v (let x := p_1; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`)
     })
 
     it("a value that converts nothing is still adapted when its arity is shorter", () => {
       const s = scope()
       const c = conversion(fn([NUM], NUM), fn([NUM, NUM], NUM), CALLING, s)
-      expect(applied(c as Conversion, s)).toBe("(fun p_1 p_2 => v p_1)")
+      expect(applied(c as Conversion, s)).toBe("(fun (p_1 : TsLean.JsNum) (p_2 : TsLean.JsNum) => v p_1)")
     })
 
     it("a thunk (no parameter) at a 2-parameter calling type is applied to unit", () => {
       const s = scope()
       const c = conversion(fn([], NUM), fn([NUM, NUM], NUM), CALLING, s)
-      expect(applied(c as Conversion, s)).toBe("(fun p_1 p_2 => v ())")
+      expect(applied(c as Conversion, s)).toBe("(fun (p_1 : TsLean.JsNum) (p_2 : TsLean.JsNum) => v ())")
     })
 
     it("equal arities are the identity, as without the flag", () => {
@@ -157,7 +157,7 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
       const s = scope()
       const c = conversion(option(fn([NUM], NUM)), fn([NUM, NUM], NUM), { ...ASSUMED_SITE, calling: true }, s)
       expect(c).toMatchObject({ k: "unwrap", absent: [] })
-      expect(applied(c as Conversion, s)).toBe("let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\n(fun p_2 p_3 => nonNull_1 p_2)")
+      expect(applied(c as Conversion, s)).toBe("let nonNull_1 ← v.getDM (TsLean.failModel TsLean.ModelError.unsupported)\n(fun (p_2 : TsLean.JsNum) (p_3 : TsLean.JsNum) => nonNull_1 p_2)")
     })
 
     it("a value that is already a T is the identity: `x!` / `x as T` on a non-option is a comment only", () => {
@@ -405,6 +405,18 @@ describe("a library callback argument keeps its arity (libCall / extCall `parame
     expect(external).toMatch(/\(p1 : \(α\d+ → TsLean\.JsResult ε Bool\)\)/)
   })
 
+  it("a function that an external call stores is adapted to the type of its place, and the external is declared at that type (T-P6-698)", () => {
+    const [thunk, FNS] = [fn([], NUM), array(fn([NUM], NUM))]
+    const { outcome, declarationText, translation } = translateOne(
+      { expr: extCall("x:es/ReadonlyArray#prototype.concat", [variable("f", thunk)], FNS, variable("fs", FNS)) },
+      { types: TYPES, params: { fs: FNS, f: thunk } },
+    )
+    expect(outcome.status, declarationText).toBe("emitted")
+    expect(declarationText).toMatch(/fs \(fun \(p_\d+ : TsLean\.JsNum\) => f \(\)\)/)
+    const external = Object.values(translation.files).join("\n").split("\n").find((l) => l.startsWith("opaque ext_es_ReadonlyArray_prototype_concat_"))
+    expect(external).toMatch(/\(p1 : \(TsLean\.JsNum → TsLean\.JsResult ε TsLean\.JsNum\)\)/)
+  })
+
   it("a function value with MORE parameters than the library slot is refused TSL-E512 at the argument (never padded)", () => {
     const { outcome, text } = map(fn([R("Dst"), NUM, DST_XS, NUM], NUM))
     expect(outcome).toMatchObject({ status: "refused", code: "TSL-E512" })
@@ -418,7 +430,7 @@ describe("a library callback argument keeps its arity (libCall / extCall `parame
     const sameProgram = { k: "call", callee: "v:input.ts#g", args: [variable("f", callback)], type: NUM, span: SPAN } as unknown as TsirExpr
     const { outcome, declarationText } = translateOne({ expr: sameProgram }, { types: TYPES, params: { f: callback }, functions: [g] })
     expect(outcome.status, declarationText).toBe("emitted")
-    expect(declarationText).toMatch(/g \(fun p_\d+ p_\d+ p_\d+ => f p_\d+\)/)
+    expect(declarationText).toMatch(/g \(fun \(p_(\d+) : [^)]+\) \(p_\d+ : [^)]+\) \(p_\d+ : .+\) => f p_\1\)/)
   })
 
   it("a module constant's library argument is a flow site of the constant's flows too (constantFlows reads the same facts)", () => {
