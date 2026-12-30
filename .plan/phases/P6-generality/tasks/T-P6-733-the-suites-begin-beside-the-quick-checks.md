@@ -3,7 +3,7 @@ id: T-P6-733
 title: "The suites of a gate begin beside its quick checks, and a red quick check ends them"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T21:12Z
 size: S
@@ -73,3 +73,16 @@ Today each stage waits for the whole one before: quick checks, build of Lean, su
   - Rows: in heavy-guards with made-up memory, in gate-stages with a gate whose suite outlives its quick checks. The gates of the tests have a queue of their own now, else they would hold back real runs.
   - A checkout without this change does not see the note and starts as before.
 - 2026-12-30 (a091-successor-2, obj-O3): second repair for a868d9042a7000864: a note that cannot be written ends no gate. `noteBeside` throws nowhere, the gate says the reason once, and the queue goes by what it knows. A row in gate-stages has a file at the place of the slot folder, and a folder that goes away while the checks run; it is red on the code before. On the head before this repair (45ce53e33): 370 rows of the 11 gate and queue files, static-steps, source-readers, `check-gate-readers` over 1,225 files, all green.
+
+### 2026-12-30T22:37Z · obj-O1-rev-430 · review → done (head 4a39e968623625cebc2b532e73967f5dade3c03c)
+  - **Did:** read the change of `scripts/gate.mjs` and `scripts/lib/check-slots.mjs` and the tests, in three heads. On the first one (0e68fe447) the queue did not count the memory of the quick checks, a condition of the coordinator; on the second (45ce53e33) a note that could not be written would have ended the gate. Both are repaired.
+  - **Acceptance:** both rows met; the clock is the author's measurement, at least 83 % of what was calculated. Whole suites: in the gate.
+  - **Tree:** 4a39e9686, packages installed offline.
+  - **Probes:** I ended real commands the way the gate does (the same start, SIGTERM to the group, and the wait until it is gone) and looked for each process seen before by its number and start time. The Lean step `library`: 32 processes in 3 groups, none left after a second. A run of `heavy.mjs` in a real scope with a child in a session of its own: 6 processes in 4 groups, none left, the scope inactive. A run that still waited in the queue: none left.
+  - **Memory:** each suite has its own limit. The queue starts one with 16 GiB available and what the live suites may still take, and now also 4.5 GiB for the quick checks of each gate, less what they hold. That the whole stays below 93 GiB is not proven by this, and is not asked.
+  - **Commands:** gate-stages, gate, heavy-guards, check-slots, gate-together, import-layers: 215 passed. The static steps of the gate: passed. gate-stages five times more on 0e68fe447: green. `check-gate-readers.mjs --any --since 0`: ok, 1,224 of 1,225 files; the one without a record was gate-stages, which the last commit changed.
+  - **By the author, not repeated by me:** `check-gate-readers.mjs` with 1,225 of 1,225 on this head; source-readers; the other gate test files; two gates with a really red quick check beside a real suite, `legacy-determinism` and `drt-suite`, after which nothing was left running.
+  - **Not run by me:** a whole gate with all its suites, and a real suite of vitest ended in its scope: mine did not get its turn in the queue. No planted mistakes.
+  - **Limits:** the stress part of the front suite outlives a red quick check, as before. A checkout without this change does not see the note.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+  - **Valid for:** 4a39e9686 and a move of it that changes no line of these files. T-P6-738 changes `gate-together.mjs` and tests/support/gate-world.ts too: there the variables of both stay, `PATH` and `TSL_SLOT_DIR`.
