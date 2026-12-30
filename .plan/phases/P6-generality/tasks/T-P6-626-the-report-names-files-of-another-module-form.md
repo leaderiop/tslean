@@ -3,7 +3,7 @@ id: T-P6-626
 title: "The DRT report names the files that Node runs as ES modules though the project says CommonJS"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-29T23:16Z
 size: S
@@ -78,3 +78,15 @@ To run the file in the other form: T-P6-627.
 - `gate.mjs --only static-steps` and `--only test-lists`: green
 - planted mistakes: 19. 17 were killed at once or by the rows for them; `decode-type` and `real` survived the first round and are killed since the rows for a wrong list and for a root behind a link.
 - **Whole suites: in the gate.**
+
+### 2026-12-30, obj-O1: after the review
+**What was wrong.** The hook believed the format that Node names. For a file that `require` loads and that states no form, that format is `typescript` or nothing, though Node 26.13.0 then runs the file as an ES module: `require("./esm.ts")`, `createRequire(...)("./esm2.ts")` and `require("./esm3.js")` were not named.
+
+**The repair.** Where Node gives no definite form, the worker does what Node does: it compiles the stripped source as a CommonJS module, and where that fails the file is one that runs as an ES module. A file that writes `module.exports` or `exports.d` compiles and is not named. A Node without the hook has its own list now, `mayHaveRunAsEs`, and its own sentence, "may have loaded them as such"; the test takes `registerHooks` away with a file that `--require` loads before the run. The first border above is no longer that each file is named as loaded.
+
+**Commands**, on this branch on 7db2d8c4a:
+- `npx tsc -p packages/tsconfig.json`: no error
+- `module-form`, `drt-module-form` and the guard: green
+- a copy of the reviewer's programs: main, esm, esm2, esm3 and tla are named, cjs, none, viareq and d are not
+- planted mistakes in the repair: 16. 15 killed (4 after new rows). `decode` lives: Node gives the source as a text or a Buffer, and only the hook of somebody else gives other bytes.
+- The seven files of `packages/drt`, the goldens and the recordings were not run again after the repair. **Whole suites: in the gate.**
