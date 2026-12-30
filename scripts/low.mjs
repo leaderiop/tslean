@@ -7,6 +7,8 @@
  * It gets a low weight of the processor and a limit on its memory, 16 GiB and no swap. The kernel ends the whole command at the limit, the exit code is 137 and the
  * last line says why. On 2026-12-30 a script that was started without a limit took 68 GiB, beside a landing.
  */
+// The command has the same output: when it has filled the pipe, the last line has to wait for the reader.
+import "./lib/handed-over.mjs"
 import { spawn } from "node:child_process"
 import os from "node:os"
 import { parseArgs } from "node:util"

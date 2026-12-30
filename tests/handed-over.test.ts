@@ -26,7 +26,6 @@ const FEW_LINES = [
   "lib/qadi-snapshot",
   "lib/shared-modules-run",
   "lib/worker-result",
-  "low",
   "mutation-demo",
   "mutation-guard-census",
   "qadi-census",
