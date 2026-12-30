@@ -1145,7 +1145,7 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
     expect(thm("input_premise").assumptions.filter((a) => a.startsWith("h:"))).toEqual([thm("input_premise").hypotheses[0]!.register])
     // Attribution follows the proof library's own declarations: a private wrapper is about the TS declaration.
     expect(thm("about_private_wrapper").about).toEqual(["v:index.ts#clamp"])
-    expect(thm("about_private_wrapper").boundaries).toEqual(["model-fault", "stop-unseen", "not-compared"]) // two calls are equal (T-P6-593); a project has no DRT report (T-P6-411)
+    expect(thm("about_private_wrapper").boundaries).toEqual(["model-fault", "stop-unseen", "not-compared", "zeros"]) // two calls are equal (T-P6-593), and can be a zero (T-P6-680); a project has no DRT report (T-P6-411)
     expect(thm("via_project_function").about).toEqual(["v:index.ts#clamp"])
     // A theorem about a hypothesis' external alone is about no TS declaration (no fake PROVEN-about attribution).
     expect(thm("via_def").about).toEqual([])
