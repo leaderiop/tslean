@@ -13,7 +13,10 @@ human_gate: null
 ccr: null
 touches:
   - "packages/front/src/lower/built-in-source.ts"
+  - "packages/front/src/lower/built-in-writes.ts"
   - "packages/front/test/changed-built-in.test.ts"
+  - "packages/front/test/changed-built-in-table.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - "spec/components/007-ownership-tier1.md"
 kpis: [TSL-S2]
 adrs: []
