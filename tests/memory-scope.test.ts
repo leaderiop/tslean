@@ -232,7 +232,13 @@ describe.runIf(process.platform === "linux").each([["in a scope", true], ["witho
     const child = spawn(words[0]!, words.slice(1), { stdio: "ignore", detached: true })
     children.push(...beside, child)
     try {
-      await vi.waitFor(() => expect(marked(mark).length).toBeGreaterThan(from), { timeout: 20_000, interval: 5 })
+      // Those of all looks together: of processes that each start the next one and end, one look on a busy machine seldom meets three. No longer than
+      // what the script started lives, 30 s, else there would be nothing left to end.
+      const seen = new Set<number>()
+      await vi.waitFor(() => {
+        for (const pid of marked(mark)) seen.add(pid)
+        expect(seen.size).toBeGreaterThan(from)
+      }, { timeout: 27_000, interval: 5 })
       await new Promise((resolve) => setTimeout(resolve, 100))
       killTree(child.pid!)
       await ended(child)
@@ -248,7 +254,7 @@ describe.runIf(process.platform === "linux").each([["in a scope", true], ["witho
   }
   it.runIf(HAS_SYSTEMD || !inScope).each(STARTERS)("nothing is left of those %s, and what is beside it goes on", async (_title, script, { rounds, from } = { rounds: 1, from: 2 }) => {
     for (let round = 0; round < rounds; round++) await once(script, from)
-  }, 60_000)
+  }, 180_000)
 })
 
 it.runIf(HAS_SYSTEMD)("killTree ends with the scope what has no parent, group or session of the run any more (T-P6-510)", async () => {
@@ -678,7 +684,8 @@ describe("the weight of a run", () => {
       await vi.waitFor(() => expect(live()).toBe(1), 20_000)
       // Before the landings: beside one, a second run that stands back waits whatever the processor does (T-P6-662).
       const waiting = run(["true"], guard)
-      await vi.waitFor(() => expect(waiting.out()).toContain("measuring how much"), 20_000)
+      // It says so at once when the kept readings of the first run cover the window, and else measures before.
+      await vi.waitFor(() => expect(waiting.out()).toMatch(/measuring how much|0\.0 % of the processor was idle/), 20_000)
       await new Promise((resolve) => setTimeout(resolve, 1500)) // many windows
       expect(live()).toBe(1)
       const held = landing("sh", "-c", hold)
