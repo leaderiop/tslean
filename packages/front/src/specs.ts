@@ -415,6 +415,12 @@ function annotatedFunction(module: TsirModule, block: AnnotationBlock): TsirFunc
   return declared?.annotates === true ? module.functions.find((f) => f.name === declared.name) : undefined
 }
 
+/** The functions that the block stands above by its lines alone: a member of a class too, to which no annotation is attached. A generic one has an instance per use. */
+const functionsBelow = (module: TsirModule, block: AnnotationBlock): readonly TsirFunction[] => module.functions.filter((f) => block.declLines.includes(f.span.line))
+
+/** Whether the block has a line that is more than a promise of the function: a precondition, or one of which nobody knows whether it is one. */
+const mayRequire = (block: AnnotationBlock): boolean => block.malformed.length > 0 || block.lines.some(({ kind }) => kind !== "ensures")
+
 /** The declared exact boundaries of a program (T-P3-11, spec 007 §6). */
 export interface ExactBoundaries {
   /** Parameter names per annotated function, for `analyzeExactness`. */
@@ -670,6 +676,8 @@ export async function attachSpecAnnotations(
   repoRoot: string,
   registry: LibraryRegistry,
   types?: readonly string[],
+  /** Gets the functions with a `requires` in the source that the TSIR does not have (T-P6-678). */
+  unreadRequires: Set<DeclId> = new Set(),
 ): Promise<ExtractResult> {
   const root = resolve(repoRoot)
   const diagnostics: Diagnostic[] = []
@@ -905,6 +913,11 @@ export async function attachSpecAnnotations(
     }
   })
   const { contentHash: _previous, ...rest } = result.program
+  for (const module of modules) {
+    for (const block of annotations.get(module.path) ?? []) {
+      if (mayRequire(block)) for (const fn of functionsBelow(module, block)) if (fn.specs === null) unreadRequires.add(fn.id)
+    }
+  }
   return {
     ...result,
     program: withContentHash({ ...rest, modules, diagnostics: [...result.program.diagnostics, ...diagnostics] }),

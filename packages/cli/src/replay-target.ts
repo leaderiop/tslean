@@ -16,8 +16,8 @@ import { describeLean, describeNode, describeUndecided, openDifferentialProbe, o
 import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { exportNameOf, programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
-import { callsFor, type ClassProgram, type Input, type InputOfCalls } from "./class-objects.ts"
+import type { DeclaredValues, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
+import { callsFor, type ClassProgram, type Input, type InputOfCalls, type Search } from "./class-objects.ts"
 
 const ERASED_WHAT: Readonly<Record<Erased["what"], (fact: Erased) => string>> = {
   instance: (fact) => `an instance of ${fact.detail ?? "a class"}`,
@@ -150,8 +150,8 @@ function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed
   return name === undefined ? undefined : [name, ...member].join(".")
 }
 
-const notMade = ({ param, unknown, tried }: { readonly param: string; readonly unknown: string; readonly tried: number }): string =>
-  `the parameter \`${param}\` holds an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}`
+const notMade = ({ param, unknown, tried, unread }: Search & { readonly param: string; readonly unknown: string }): string =>
+  `the parameter \`${param}\` holds an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map((name) => `; \`${name}\` was not called, since ts-lean did not read its \`//@ requires\``).join("")}`
 
 export interface ReplayTargetOptions {
   /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */
@@ -162,6 +162,10 @@ export interface ReplayTargetOptions {
   readonly openTypes?: ReadonlySet<string>
   /** `classTypes` of the front end: the ids that stand for a class whose objects can be wherever the id is. Default: none. */
   readonly classTypes?: ReadonlySet<string>
+  /** What the declared types have where the TSIR has a wider type (T-P6-678). Default: every value of the TSIR type. */
+  readonly declared?: DeclaredValues
+  /** The functions with a `requires` that was not read (`unreadRequires` of the front end): no input of them counts, and no object that they make. Default: none. */
+  readonly unreadRequires?: ReadonlySet<string>
   /** `callableMembers` of the front end: per module, the constructors and static methods that code outside their class can call. Default: none. */
   readonly callableMembers?: ReadonlyMap<string, ReadonlySet<string>>
   /** The modules whose classes make objects, all under one directory. Default: the module of the request. */
@@ -220,15 +224,19 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       plain,
       open: options.openTypes ?? new Set(),
       classes: options.classTypes ?? new Set(),
+      declared: options.declared ?? new Map(),
+      unreadRequires: options.unreadRequires ?? new Set(),
       nameOf: (of, maker) => (noValue({ module: of, fn: maker }) !== undefined || options.callableMembers?.get(of.path)?.has(maker.name) !== true ? undefined : nodeNameOf({ module: of, fn: maker }, options.listedExports)),
       fileOf: (of) => (of === module ? file : `${root}${of.path}`),
       find: (calls, want) => probeOf(request).find(drtFunctionOf(request), calls, want),
       known,
     }, fn, args)
   }
+  const unable = (request: Pick<ReplayRequest, "module" | "fn">): string | undefined =>
+    options.unreadRequires?.has(request.fn.id) === true ? `\`${request.fn.name}\` has a \`//@ requires\` that ts-lean did not read, so which inputs it allows is not known` : noValue(request)
   let closed = false
   return {
-    unable: noValue,
+    unable,
     async replay(request: ReplayRequest): Promise<ReplayRun> {
       // A replay after close() starts no worker (the port never rejects).
       if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: { k: "skipped", reason: "the replay target was closed" }, request: null, faults: [] }

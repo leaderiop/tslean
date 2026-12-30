@@ -63,6 +63,7 @@
     "packages/front/src/trust.ts",
     "packages/front/src/type-predicates.ts",
     "packages/front/src/types/brand.ts",
+    "packages/front/src/types/declared-values.ts",
     "packages/front/src/types/other-modules.ts",
     "packages/front/src/types/plain-types.ts",
     "packages/front/src/types/substitution.ts",

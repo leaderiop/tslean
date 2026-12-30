@@ -9,7 +9,7 @@ import type { BelievedPlaces, GivenExports } from "./lower/module-init.ts"
 import { writeFileSync } from "node:fs"
 import { CODES, type DiagnosticCode } from "./diagnostics.ts"
 import { idModule, idName, pushAll } from "@ts-lean/tsir"
-import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
+import type { Assumption, DeclaredValues, DeclId, Diagnostic, SourceSpan, TsirProgram, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { classFieldsDefined } from "./compiler-options.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type StatePlaces, type DeclarationOutcome as LoweredOutcome, loaderOfProject, writersNotVerified, type LateRefusal } from "./lower/module.ts"
@@ -33,6 +33,7 @@ import { callbackArguments } from "./callback-arguments.ts"
 import { externalReadRefusals, functionInputAssumptions, functionSources } from "./external-reads.ts"
 import { fileKinds } from "./lower/file-kind.ts"
 import { projectCode } from "./lower/project-code.ts"
+import { declaredValues } from "./types/declared-values.ts"
 import { callableMembers, listedExports, type CallableMembers, type ListedExports } from "./export-names.ts"
 import { heldEarlyAssumptions } from "./held-early.ts"
 import { typesByLiteral, type TypesByLiteral } from "./types/plain-types.ts"
@@ -147,7 +148,7 @@ export async function extractProgram(tsconfigPath: string, options: FrontExtract
 }
 
 /** `onBuilt`: called with the project, still open, when the program is final. */
-async function extract(tsconfigPath: string, options: FrontExtractOptions, onBuilt?: (project: LoadedProject) => void): Promise<ExtractResult> {
+async function extract(tsconfigPath: string, options: FrontExtractOptions, onBuilt?: (project: LoadedProject, program: TsirProgram) => void, unreadRequires?: Set<DeclId>): Promise<ExtractResult> {
   const policy = options.numberInputs ?? { mode: "perFunction" as const }
   const registry = options.registry ?? (await libraryRegistry)
   let exactnessFindings: readonly ExactnessViolation[] = []
@@ -351,7 +352,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)
-      onBuilt?.(project)
+      onBuilt?.(project, program)
     },
   })
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
@@ -363,6 +364,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
     options.repoRoot,
     registry,
     types,
+    unreadRequires,
   )
 }
 
@@ -465,6 +467,11 @@ export async function extractTypeValid(tsconfigPath: string, options: FrontExtra
 }
 
 interface WithSchemaDomains extends TypesByLiteral {
+  /** What the declared types have where the TSIR has a wider type (T-P6-678). */
+  readonly declaredValues: DeclaredValues
+  /** The functions with a `requires` in the source that the TSIR does not have, for the reason that a diagnostic gives. Nobody knows which inputs
+   * their author allows (T-P6-678). */
+  readonly unreadRequires: ReadonlySet<DeclId>
   readonly listedExports: ListedExports
   readonly callableMembers: CallableMembers
   readonly schemaDomains: readonly SchemaInputDomain[]
@@ -476,6 +483,8 @@ async function extractValid(tsconfigPath: string, options: FrontExtractOptions &
   let schemaDomains: readonly SchemaInputDomain[] = []
   let listed: ListedExports = new Map()
   let callable: CallableMembers = new Map()
+  let declared: DeclaredValues = new Map()
+  const unreadRequires = new Set<DeclId>()
   let byLiteral: TypesByLiteral = { plainTypes: new Set(), openTypes: new Set(), classTypes: new Set() }
   let notEs: readonly string[] = []
   const result = await extract(tsconfigPath, {
@@ -494,12 +503,15 @@ async function extractValid(tsconfigPath: string, options: FrontExtractOptions &
       }
       options.onLoaded?.(project)
     },
-  }, options.schemaDomains === true ? (project) => { byLiteral = typesByLiteral(project.adapter) } : undefined)
+  }, options.schemaDomains === true ? (project, program) => {
+    byLiteral = typesByLiteral(project.adapter)
+    declared = declaredValues(project.adapter, program)
+  } : undefined, unreadRequires)
   // A project the loader could not open (a source file or the tsconfig outside the root, TSL-E005; an unopened
   // project, TSL-E003) comes back as a program with no modules and the located refusal.
   const refusals = loaderRefusals(result)
   if (refusals.length > 0) throw new ProjectErrors(refusals.map((d) => ({ code: d.code, message: d.message, span: d.span })))
-  return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed, callableMembers: callable, ...byLiteral, ...(notEs.length === 0 ? {} : { notEs }) } : result
+  return options.schemaDomains === true ? { ...result, schemaDomains, listedExports: listed, callableMembers: callable, declaredValues: declared, unreadRequires, ...byLiteral, ...(notEs.length === 0 ? {} : { notEs }) } : result
 }
 
 /** The `any` walk of every module of the program (by module path). */

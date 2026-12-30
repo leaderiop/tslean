@@ -68,6 +68,7 @@ const MAY_BE_NONE: Readonly<Record<string, readonly [why: string, ...questions: 
   aliasSymbol: ["an interface is no alias", ({ adapter, typeOf }) => () => adapter.aliasSymbol(typeOf("Rec"))],
   typeSymbol: ["a tuple has none", ({ adapter, typeOf }) => () => adapter.typeSymbol(typeOf("pair"))],
   conditionalCheckType: ["the type is not conditional", ({ adapter, typeOf }) => () => adapter.conditionalCheckType(typeOf("Rec"))],
+  templateParts: ["a record is no template", ({ adapter, typeOf }) => () => adapter.templateParts(typeOf("Rec"))],
   substitutionBase: ["the type is no substitution", ({ adapter, typeOf }) => () => adapter.substitutionBase(typeOf("Rec"))],
   callSignatures: ["a record cannot be called", ({ adapter, typeOf }) => () => adapter.callSignatures(typeOf("Rec"))],
   constructSignatures: ["a function that is no class", ({ adapter, typeOf }) => () => adapter.constructSignatures(typeOf("now"))],

@@ -31,7 +31,7 @@
 // All unsat → bounded. `bounded` is NEVER reported when unsupported forms
 // were met: the driver refuses to trust any answer from such a script.
 
-import type { TsirModule } from "@ts-lean/tsir"
+import type { DeclaredValues, TsirModule } from "@ts-lean/tsir"
 import { runCheck, type CheckResult } from "./check.ts"
 import { planQueries, type PlanQuery } from "./plan.ts"
 
@@ -46,6 +46,8 @@ export type SolvedQuery = QueryResult & {
 }
 
 export interface SolveOptions {
+  /** What the declared types have where the TSIR has a wider type (T-P6-678): the search is inside them. */
+  readonly declared?: DeclaredValues
   /** Solver timeout in milliseconds (Z3's :timeout option); default 5000. */
   readonly timeoutMs?: number
   /** Localize sat counterexamples to the minimal unroll depth by re-running
@@ -115,12 +117,13 @@ async function localizeCounterexample(
   tier: Tier,
   model: string,
   timeoutMs: number,
+  declared: DeclaredValues | undefined,
 ): Promise<{ readonly model: string; readonly depth: number }> {
   // Find the minimal unroll depth at which the counterexample still exists
   // in the same tier, so the report names the smallest fragment in which
   // the bug manifests.
   for (let d = 1; d < query.depth; d++) {
-    const shallower = planQueries(tsir, fnName, d).find((q) => q.name === query.name)
+    const shallower = planQueries(tsir, fnName, d, declared).find((q) => q.name === query.name)
     if (shallower === undefined || shallower.unsupported.length > 0) break
     const answer = await runTier(shallower, tier, timeoutMs)
     if (answer.kind === "unknown") break
@@ -135,6 +138,7 @@ async function solveOne(
   query: PlanQuery,
   timeoutMs: number,
   localize: boolean,
+  declared: DeclaredValues | undefined,
 ): Promise<QueryResult> {
   if (query.unsupported.length > 0) {
     return {
@@ -145,7 +149,7 @@ async function solveOne(
   const counterexample = async (tier: Tier, model: string): Promise<QueryResult> => {
     const exact = tier === "exact"
     if (!localize || query.depth <= 1) return { kind: "counterexample", model, depth: query.depth, exact }
-    const localized = await localizeCounterexample(tsir, fnName, query, tier, model, timeoutMs)
+    const localized = await localizeCounterexample(tsir, fnName, query, tier, model, timeoutMs, declared)
     return { kind: "counterexample", ...localized, exact }
   }
   if (query.mayFail) {
@@ -188,8 +192,9 @@ export async function solveBlocked(
   queryName: string,
   blocks: readonly string[],
   timeoutMs = 5000,
+  declared?: DeclaredValues,
 ): Promise<string | undefined> {
-  const query = planQueries(tsir, fnName, depth).find((q) => q.name === queryName)
+  const query = planQueries(tsir, fnName, depth, declared).find((q) => q.name === queryName)
   if (query === undefined || query.unsupported.length > 0) return undefined
   const answer = await runTier({ ...query, script: [query.script, ...blocks].join("\n") }, "havoc", timeoutMs)
   return answer.kind === "sat" ? answer.model : undefined
@@ -207,8 +212,8 @@ export async function solveQueries(
   const timeoutMs = options.timeoutMs ?? 5000
   const localize = options.localize ?? true
   const results: SolvedQuery[] = []
-  for (const query of planQueries(tsir, fnName, depth)) {
-    const result = await solveOne(tsir, fnName, query, timeoutMs, localize)
+  for (const query of planQueries(tsir, fnName, depth, options.declared)) {
+    const result = await solveOne(tsir, fnName, query, timeoutMs, localize, options.declared)
     results.push({ name: query.name, ...result })
   }
   return results

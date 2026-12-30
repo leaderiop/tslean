@@ -56,6 +56,8 @@ export interface MonoInstance {
   readonly id: DeclId
   /** Type parameter name → binding. */
   readonly bindings: ReadonlyMap<string, MonoBinding>
+  /** Type parameter name → the types of all calls of the instance. They are one type in the TSIR, and `1 | 2` beside `number` in the source (T-P6-678). */
+  readonly uses: ReadonlyMap<string, readonly TsirType[]>
 }
 
 export interface MonoPlan {
@@ -567,7 +569,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
   const generics = collectGenerics(adapter, sourceFiles, relOf)
   const genericsByNode = genericByNodeOf(generics)
 
-  const tupleKeys = new Map<Node, { generic: CollectedGeneric; tuples: Map<string, ReadonlyMap<string, MonoBinding>>; wholes: Map<string, string> }>()
+  const tupleKeys = new Map<Node, { generic: CollectedGeneric; tuples: Map<string, ReadonlyMap<string, MonoBinding>>; wholes: Map<string, string>; uses: Map<string, Map<string, TsirType[]>> }>()
   const instanceByCall = new Map<Node, MonoInstance>()
   const refusalsByDecl = new Map<Node, string>()
   const unresolvedByDecl = new Map<Node, string>()
@@ -599,7 +601,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
           } else {
             let perDecl = tupleKeys.get(generic.node)
             if (perDecl === undefined) {
-              perDecl = { generic, tuples: new Map<string, ReadonlyMap<string, MonoBinding>>(), wholes: new Map<string, string>() }
+              perDecl = { generic, tuples: new Map<string, ReadonlyMap<string, MonoBinding>>(), wholes: new Map<string, string>(), uses: new Map<string, Map<string, TsirType[]>>() }
               tupleKeys.set(generic.node, perDecl)
             }
             const name = `${generic.name}__${tuple.key}`
@@ -608,6 +610,13 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
             }
             perDecl.wholes.set(tuple.key, tuple.whole)
             perDecl.tuples.set(tuple.key, tuple.bindings)
+            const uses = perDecl.uses.get(tuple.key) ?? new Map<string, TsirType[]>()
+            perDecl.uses.set(tuple.key, uses)
+            for (const [param, { encoded }] of tuple.bindings) {
+              const types = uses.get(param)
+              if (types === undefined) uses.set(param, [encoded])
+              else types.push(encoded)
+            }
             if (declaredByRel.get(generic.rel)?.has(name) === true) {
               if (clashByDecl.has(generic.node) === false) clashByDecl.set(generic.node, name)
             } else {
@@ -616,6 +625,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
                 name,
                 id: `v:${generic.rel}#${name}` as DeclId,
                 bindings: tuple.bindings,
+                uses,
               })
             }
           }
@@ -654,6 +664,7 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
       name: `${generic.name}__${key}`,
       id: `v:${generic.rel}#${generic.name}__${key}` as DeclId,
       bindings,
+      uses: perDecl.uses.get(key)!,
     }))
     instances.sort((a, b) => a.name.localeCompare(b.name))
     instancesByDecl.set(decl, instances)

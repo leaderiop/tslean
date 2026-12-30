@@ -189,9 +189,9 @@ const CHANGES = 4
 export async function compareProjectWithNode(options: AgainstNodeOptions): Promise<ProjectAgainstNode> {
   const sources = dirname(resolve(options.tsconfig))
   const js = join(options.work, "js")
-  const { program } = await extractTypeValid(options.tsconfig, sources)
+  const { program, declaredValues } = await extractTypeValid(options.tsconfig, sources)
   await emitJavaScript(options, sources, js)
-  const corpus = corpusFunctions(program.modules, js, { effects: "run" })
+  const corpus = corpusFunctions(program.modules, js, { effects: "run", declared: declaredValues })
   const own = join(options.work, "own")
   mkdirSync(own)
   const { calls, files, unread } = await ownCalls({ tsconfig: resolve(options.tsconfig), sources, repository: options.repository, work: own, functions: corpus.functions })

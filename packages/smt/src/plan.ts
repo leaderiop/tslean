@@ -27,7 +27,7 @@
 // means the script does not encode the function, and the driver reports
 // `unknown` without solving.
 
-import type { TsirModule } from "@ts-lean/tsir"
+import type { DeclaredValues, TsirModule } from "@ts-lean/tsir"
 import { encodeFunction } from "./encode.ts"
 
 export interface PlanQuery {
@@ -66,11 +66,12 @@ export function planQueries(
   tsir: TsirModule,
   fnName: string,
   depth: number,
+  declared?: DeclaredValues,
 ): readonly PlanQuery[] {
   const fn = tsir.functions.find((f) => f.name === fnName)
   if (fn === undefined) throw new Error(`plan: function ${fnName} not found`)
   const specs = fn.specs ?? { requires: [], ensures: [] }
-  const base = encodeFunction(tsir, fnName, depth, specs)
+  const base = encodeFunction(tsir, fnName, depth, specs, declared)
   const requireLines = base.requires.map((term) => `(assert ${term})`)
   const contextScript = [base.script, ...requireLines].join("\n")
   const common = { unsupported: base.unsupported, depth, escapes: base.escapes, mayFail: base.mayFail, contextScript }

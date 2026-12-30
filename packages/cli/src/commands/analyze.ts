@@ -1,5 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
-import type { CutValue, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
+import type { CutValue, DeclaredValues, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TslValue, ValueCodec } from "@ts-lean/tsir"
 import { REPORTED_CHARS, RESULT_LOCAL, cutText, cutTo, idModule, idName, moduleHash, programTypeTable, reportedRequest, reportedText, reportedValue, toJson, valueCodec, valueText } from "@ts-lean/tsir"
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
@@ -781,6 +781,8 @@ async function analyzeModule(
   building: () => number,
   /** The characters of a value in the report. */
   chars: number | undefined,
+  /** What the declared types have where the TSIR has a wider type. */
+  declared: DeclaredValues | undefined,
 ): Promise<{ readonly rows: QueryRow[]; readonly functions: Array<FunctionJudgement> }> {
   const rows: QueryRow[] = []
   const functions: FunctionJudgement[] = []
@@ -790,9 +792,9 @@ async function analyzeModule(
     let parts: AnsweredQuery[] = []
     let evidence: QueryEvidence[] = []
     try {
-      const solved = await solveQueries(mod, fn.name, depth, { timeoutMs })
+      const solved = await solveQueries(mod, fn.name, depth, { timeoutMs, ...(declared === undefined ? {} : { declared }) })
       const replay = (s: SolverCounterexample): Promise<ReplayEvidence> =>
-        replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, replayRequestOf(s), { target })
+        replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, replayRequestOf(s), { target, ...(declared === undefined ? {} : { declared }) })
       parts = []
       evidence = []
       for (const s of solved) {
@@ -892,7 +894,7 @@ export async function runAnalyze(
 }
 
 /** What the run asks of an extraction: the program, and what of it the front end refused. */
-type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & Partial<Pick<CliExtractResult, "listedExports" | "callableMembers" | "plainTypes" | "openTypes" | "classTypes">> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
+type AnalyzeExtract = (tsconfig: string, projectDir: string) => Promise<Pick<CliExtractResult, "program"> & Partial<Pick<CliExtractResult, "listedExports" | "callableMembers" | "plainTypes" | "openTypes" | "classTypes" | "declaredValues" | "unreadRequires">> & { readonly outcomes?: readonly { readonly decl: string; readonly status: string }[] }>
 
 interface AnalyzeRun {
   readonly report: Record<string, unknown>
@@ -922,7 +924,7 @@ async function analyzeRun(
   // (TSL-E001) or a missing `strict` (TSL-E002) before anything is lowered
   // (ADR-EL-006): a `ProjectRefused` escapes unchanged (B2), everything else
   // is still wrapped as a generic "project refused" error.
-  const { program, outcomes = [], listedExports, callableMembers, plainTypes, openTypes, classTypes } = await (async () => {
+  const { program, outcomes = [], listedExports, callableMembers, plainTypes, openTypes, classTypes, declaredValues, unreadRequires } = await (async () => {
     try {
       return await extract(tsconfig, repoRoot)
     } catch (error) {
@@ -1024,6 +1026,8 @@ async function analyzeRun(
     ...(plainTypes === undefined ? {} : { plainTypes }),
     ...(openTypes === undefined ? {} : { openTypes }),
     ...(classTypes === undefined ? {} : { classTypes }),
+    ...(declaredValues === undefined ? {} : { declared: declaredValues }),
+    ...(unreadRequires === undefined ? {} : { unreadRequires }),
     modules: program.modules,
     scope: (request) => (inProgram.has(request.module) ? "program" : "bench"),
     functions: (fnId, request) => {
@@ -1055,7 +1059,7 @@ async function analyzeRun(
         notInScope.push(mod.path)
         continue
       }
-      const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target, () => spentBuilding, args.valueLimit)
+      const analyzed = await analyzeModule(mod, repoRoot, args.depth, args.timeoutMs, target, () => spentBuilding, args.valueLimit, declaredValues)
       needResult()
       analyzedModules.push(mod)
       pushAll(allRows, analyzed.rows)

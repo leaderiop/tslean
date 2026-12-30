@@ -6,7 +6,7 @@
 import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
 import { idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
+import type { DeclaredValues, GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, loadSchema } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
@@ -33,6 +33,8 @@ export const EFFECT_NOT_WIRED = "an Effect function is run only by the DRT gate 
  * consumer's, which lists it as not run with {@link EFFECT_NOT_WIRED}. */
 export interface CorpusView {
   readonly effects?: "run" | "refuse"
+  /** `declaredValues` of the front end (T-P6-678). Default: every value of the TSIR type is drawn. */
+  readonly declared?: DeclaredValues
 }
 
 /** The corpus as the DRT run sees it: every function/constant with its
@@ -55,6 +57,8 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
     const maker = e.made === undefined ? undefined : byId.get(`v:${e.module}#${idName(key).split(".")[0]}.constructor`)
     const mutated = new Set<string>(fn?.effects.mutatesParams ?? [])
     const params = [...(maker?.params ?? []), ...(fn?.params.slice(e.made === undefined ? 0 : 1) ?? [])]
+    // The object of a method is made by the constructor, and is no argument.
+    const places = [...(maker?.params ?? []).map((_, i) => ({ owner: maker!.id, path: [i] })), ...(fn?.params ?? []).map((_, i) => ({ owner: key, path: [i] })).slice(e.made === undefined ? 0 : 1)]
     return {
       key,
       ...(e.made === undefined ? {} : { oracleKey: e.key, made: { args: e.made.args, ...(e.made.rest === true ? { rest: true } : {}) } }),
@@ -65,6 +69,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       exported: e.exported,
       params: e.params,
       paramNames: params.map((p) => p.name),
+      ...(view.declared === undefined || view.declared.size === 0 ? {} : { declared: { values: view.declared, places } }),
       ...(fn?.params.at(-1)?.rest === true ? { rest: true } : {}),
       result: e.result,
       throws: e.throws,

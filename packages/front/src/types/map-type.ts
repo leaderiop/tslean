@@ -18,6 +18,7 @@ import { callableObjectRefusal, callableShape, constantFields, fieldSignature, h
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
 import { brandedStringBase, isOpenString } from "./brand.ts"
 import { noteMapped } from "./plain-types.ts"
+import { noteRecord, noteTypes, wider } from "./declared-values.ts"
 import { flatMembers } from "./substitution.ts"
 
 /** mapType: checker type → TsirType, or a registered E1xx refusal. Each refusal is counted, so that no mapping that drops one is kept
@@ -137,7 +138,7 @@ function mapKind(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number
   // a number literal union's: a claim proven over `str` holds on the pattern's strings, and a result loses only what a
   // proof re-derives from the body. A union of it with another string-kind member never reaches here: `mapUnion`
   // refuses it TSL-E103, so no string belongs to two members. A string-mapped type (`Uppercase<string>`) stays refused.
-  if (facts.has("templateLiteral")) return { k: "str" }
+  if (facts.has("templateLiteral")) return wider({ k: "str" }, [type])
   if (facts.has("stringMapping")) {
     return typeDiagnostic(ctx, "TSL-E110", at, "string-mapped type")
   }
@@ -671,7 +672,7 @@ export function mapUnion(
   // them the checker has already reduced it to `number`) is the number model: every member is a `JsNum` value
   // (ADR-EL-008), and the refinement dropped is what a proof re-derives from the body. Not an enum, so arithmetic on it
   // (`-cmp(a, b)`) keeps its number meaning. A member of a TypeScript `enum` keeps the enum's rules.
-  if (rest.every((p) => numberLiteralMember(ctx, p))) return { k: "num" }
+  if (rest.every((p) => numberLiteralMember(ctx, p))) return wider({ k: "num" }, rest)
 
   const literals = literalParts(ctx, rest)
   if (literals !== undefined) {
@@ -803,6 +804,7 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   if (!caches(ctx).decls.has(identity.id)) {
     caches(ctx).decls.set(identity.id, { k: "typeofUnion", id: identity.id, name: identity.name, members })
   }
+  noteTypes(ctx.adapter, identity.id, members.entries())
   noteDeclSite(ctx, identity.id, at)
   return { k: "ref", decl: identity.id }
 }
@@ -923,6 +925,7 @@ function mapUntaggedRecords(ctx: TypeMapContext, members: readonly CheckerType[]
     return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different structural types have the same identity digest`)
   }
   if (existing === undefined) caches(ctx).decls.set(id, { k: "record", id, name, fields, exact: false })
+  noteTypes(ctx.adapter, id, fields.map((field) => [field.name, field.type]))
   noteDeclSite(ctx, id, at)
   return { k: "ref", decl: id }
 }
@@ -1086,6 +1089,16 @@ function unionIdentity(
   return { id, name: finalName }
 }
 
+/** Notes the types that the fields of another union with the variants of `union` have (T-P6-678). */
+function noteVariants(ctx: TypeMapContext, union: TypeId, tags: readonly TsirTag[], fields: readonly (readonly TsirField[])[]): void {
+  const decl = caches(ctx).decls.get(union)
+  if (decl?.k !== "union") return
+  for (const [index, tag] of tags.entries()) {
+    const variant = decl.variants.find((one) => one.tag === tag)
+    if (variant !== undefined) noteRecord(ctx.adapter, variant.record, fields[index]!)
+  }
+}
+
 /** Notes the classes among the `members` of the registered union `union`, with their `tags` (T-P6-103). */
 function noteClassMembers(ctx: TypeMapContext, union: TypeId, tags: readonly TsirTag[], members: readonly CheckerType[], at: Node): void {
   for (const [index, type] of members.entries()) {
@@ -1206,6 +1219,7 @@ function mapDiscriminatedUnion(
         // this very union, and it stays with the types it names (T-P6-488).
         if (!declaredSince(ctx, preRegistration, named)) rollbackTypeMap(ctx, preRegistration)
         noteClassMembers(ctx, named, tags, members, at)
+        noteVariants(ctx, named, tags, memberFields)
         // Its members are that union's members from now on (T-P2-82): a value of the inline union narrowed to one is
         // the named union's variant, not that of an earlier union of the same member shape.
         registerMemberUnion(ctx, members, named)
@@ -1373,7 +1387,7 @@ export function mapIntersection(
   if (members.some((m) => !ctx.adapter.typeFacts(m).has("object"))) {
     // A nominal brand on a string is its base string (T-P6-71, `./brand.ts`); every other non-object member refuses.
     const branded = brandedStringBase(ctx, members)
-    if (branded !== undefined) return branded
+    if (branded !== undefined) return wider(branded, members)
     return typeDiagnostic(ctx, "TSL-E108", at, "intersection with a non-object member")
   }
   // A member that carries a call or construct signature would be merged by its properties alone, the signature dropped (T-CHK-29).

@@ -179,6 +179,13 @@ function's queries and replays every counterexample before it is reported
 sides**, the real TypeScript and the Lean oracle; the Lean side adds
 information and never changes a verdict.
 
+A row is REFUTED only with values that a caller can pass: `1` or `2` for a parameter
+of the type `1 | 2`, a text that begins with `x` for `` `x${string}` ``, also in a record, a
+list or an argument of a constructor. Where `ts-lean` cannot tell which values a type has (a
+branded text), the row is unconfirmed and names the value and the reason. The same
+holds where a `//@ requires` was not read: `//@` lines above a constructor or a method are
+not read yet, so such a member is not called to make an object, and the row names it.
+
 - `--oracle <exe>` is the oracle every replay asks, in every mode: an
   executable, or a `.mjs`/`.js` script run under node (the test seam for a
   fake one; a fake that does not know the seeded functions answers them with

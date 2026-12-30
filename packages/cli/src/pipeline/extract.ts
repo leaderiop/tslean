@@ -1,4 +1,4 @@
-import { minOf, type Diagnostic, type TsirModule } from "@ts-lean/tsir"
+import { minOf, type DeclaredValues, type Diagnostic, type TsirModule } from "@ts-lean/tsir"
 import type { ExtractResult, SchemaInputDomain } from "@ts-lean/front"
 import { ProjectRefused } from "../corpus.ts"
 import { NoResult } from "./defects.ts"
@@ -32,6 +32,10 @@ export type CliExtractResult = ExtractResult & {
   readonly openTypes: ReadonlySet<string>
   readonly classTypes: ReadonlySet<string>
   readonly notEs?: readonly string[]
+  /** What the declared types have where the TSIR has a wider type (T-P6-678). */
+  readonly declaredValues: DeclaredValues
+  /** The functions with a `requires` in the source that the TSIR does not have (T-P6-678). */
+  readonly unreadRequires: ReadonlySet<string>
 }
 
 /** Extract a project that type-checks (ADR-EL-006, INV-EL-010): the front loader's project errors (`TSL-E001` for

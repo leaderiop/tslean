@@ -14,6 +14,7 @@ import { caches, checkpointTypeMap, declarations, declareType, noteDeclSite, not
 import type { CheckerType, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { DEFAULT_EXPORT, absentKinds, anonymousRecordIdentity, declIdOrRefusal, declaredName, declaredTypeNames, exactPropertyName, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, symbolKeyOf, symbolKeyRefusal, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, registerAnonymousRecord, relativeDeclFile, structuralName, synthesizedName, typeArgumentsOf, recordField } from "./naming.ts"
+import { noteRecord } from "./declared-values.ts"
 import { orderedProperties } from "./member-order.ts"
 import { declaredVariantOf, mapType } from "./map-type.ts"
 
@@ -334,6 +335,7 @@ export function mapObject(
   if (recursive !== undefined) {
     const declared = genericInstanceDeclaration(ctx, recursive, fields, at)
     if (isDiagnostic(declared)) return declared
+    noteRecord(ctx.adapter, declared, fields)
     caches(ctx).instances.set(handleId, recursive)
     return { k: "ref", decl: recursive }
   }
@@ -345,12 +347,14 @@ export function mapObject(
     const named = constants.length > 0 ? undefined : namedInstanceRecord(ctx, instance, fields, at, depth, ownUnions)
     if (named !== undefined) {
       if (isDiagnostic(named)) return named
+      noteRecord(ctx.adapter, named, fields)
       caches(ctx).instances.set(handleId, named)
       return { k: "ref", decl: named }
     }
   }
   const record = objectRecordOf(ctx, fields, at, ownRecord ? "none" : { ownUnions, constants })
   if (isDiagnostic(record)) return record
+  noteRecord(ctx.adapter, record, fields)
   if (dataClass !== undefined) registerDataClassRecord(ctx, record, dataClass)
   return { k: "ref", decl: record }
 }

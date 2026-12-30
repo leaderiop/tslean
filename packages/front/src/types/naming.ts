@@ -9,6 +9,7 @@ import { exactLiteralText } from "../lower/literal-text.ts"
 import { isEsDeclaration, isEsLibraryPath } from "../origin.ts"
 import { isPrimitiveIdentityType } from "../ownership/identity.ts"
 import { caches, declarations, noteDeclSite } from "./context.ts"
+import { noteRecord } from "./declared-values.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { declaredUnionOf, mapIntersection, mapNamedUnion, mapType, mapUnion } from "./map-type.ts"
@@ -276,6 +277,7 @@ export function registerVariantRecords(
     }
   }
   for (const [index, decl] of memberDecls.entries()) {
+    if (decl.k === "record") noteRecord(ctx.adapter, decl.id, decl.fields)
     if (namedId !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
     // The member node of the union's own statement is the record's site for good, as the statement is the union's: a use before
     // it that mapped the union on demand is no earlier site (T-P6-154).

@@ -52,6 +52,7 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
       if (why === "disabled") return { why: "it was switched off", todo: `${REPLACES}run again without \`--lean-replay off\`` }
       if (why.startsWith("oracle unavailable: ts-lean internal error")) return { why, todo: "This is a fault of ts-lean, not of the program" }
       if (why.startsWith("oracle unavailable")) return { why, todo: `${REPLACES}repair this and run again${oracleAdvice(why)}` }
+      if (why.endsWith("which its declared type does not have")) return { why, todo: "No caller can pass this value, and none near it that a caller can pass breaks the claim" }
       if (why.startsWith("not replayed: ")) return { why, todo: `${REPLACES}${unreplayable(why)}` }
       if (why.startsWith("no oracle entry")) return { why, todo: "The function has no Lean: rewrite what the refusal names" }
       if (why.startsWith("argument")) return { why, todo: "Values of this type cannot be sent to Lean, so a function that takes one is never compared" }
@@ -63,6 +64,8 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
 /** The way out of an oracle that is missing, where its reason tells it. */
 function unreplayable(why: string): string {
   if (why.includes("does not export")) return "export it"
+  if (why.includes("that ts-lean did not read")) return "repair the annotation that is named below"
+  if (why.includes("whether a caller can pass it")) return "give the parameter a type of its own, of numbers, texts, or template texts"
   return why.includes("is a function") ? "write an exported function that calls it with a function of its own" : "write it as an exported function that takes the fields as a record"
 }
 

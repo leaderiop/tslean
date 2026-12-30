@@ -9,8 +9,8 @@
 // replay results, so an auditor can re-derive the judgement.
 
 import type { TsirExpr, TsirFunction, TsirModule, TsirParam, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import type { DeclTable, TypeTable } from "@ts-lean/tsir"
-import { RESULT_LOCAL, fromCharCodes, isDateMember, programTypeTable, pushAll, recordOf, tagsLeftOut } from "@ts-lean/tsir"
+import type { DeclaredValues, DeclTable, Misfit, TypeTable, ValuePlace } from "@ts-lean/tsir"
+import { RESULT_LOCAL, fitted, fromCharCodes, isDateMember, misfitOf, programTypeTable, pushAll, recordOf, tagsLeftOut } from "@ts-lean/tsir"
 import { resolve } from "node:path"
 import { bindInputs, withResult, withoutResult } from "./bindings.ts"
 import { recordDeclsOf, selectorOf, smtName } from "./encode.ts"
@@ -771,7 +771,7 @@ export async function replayCounterexample(
   const { target } = options
   const unable = target.unable?.({ module: tsir, fn, modulePath: resolve(modulePath) })
   if (unable !== undefined) return notReplayed(cex, tsir, fn, unable)
-  const first = await replayModel(target, modulePath, tsir, fn, cex, query)
+  const first = await replayModel(target, modulePath, tsir, fn, cex, query, options.declared)
   // An exact counterexample must confirm as it is: re-solving would hide an
   // encoder bug behind another model. One that did not run hides nothing.
   if (first.confirmed || first.absent === true || (cex.exact !== false && first.unmade !== true)) return first
@@ -794,11 +794,11 @@ export async function replayCounterexample(
     const cls = inputClass(model, fn, tsir)
     if (cls === undefined) break
     blocks.push(`(assert (not ${cls}))`)
-    const next = await solveBlocked(tsir, fnName, cex.depth, query, blocks, timeoutMs)
+    const next = await solveBlocked(tsir, fnName, cex.depth, query, blocks, timeoutMs, options.declared)
     if (next === undefined) break
     rounds += 1
     model = next
-    const evidence = await replayModel(target, modulePath, tsir, fn, { ...cex, model }, query)
+    const evidence = await replayModel(target, modulePath, tsir, fn, { ...cex, model }, query, options.declared)
     findings = [...findings, ...evidence.findings]
     faults = capFaults([...faults, ...evidence.faults])
     if (evidence.confirmed) return { ...evidence, findings, faults, refinements: rounds }
@@ -820,6 +820,8 @@ export interface ReplayOptions {
   /** Block-and-re-solve rounds for an unconfirmed havoc counterexample
    * (default REFINE_ROUNDS; 0 disables). */
   readonly refine?: number
+  /** What the declared types have where the TSIR has a wider type (T-P6-678). Only such an input confirms. Default: every value of the TSIR type. */
+  readonly declared?: DeclaredValues
   /** Solver timeout of each re-solve, in milliseconds (default 5000). */
   readonly timeoutMs?: number
 }
@@ -835,6 +837,7 @@ async function replayModel(
   fn: TsirFunction,
   cex: ReplayCounterexample,
   query: "spec" | "no-fail",
+  declared: DeclaredValues | undefined,
 ): Promise<ReplayEvidence> {
   // Whether some input is a fraction: by any decoding that succeeds (the
   // model's value may have no fractional double, a set may be too small);
@@ -851,7 +854,7 @@ async function replayModel(
   let findings: readonly ReplayFinding[] = []
   let faults: readonly ReplayFault[] = []
   for (const decoding of hasFractions ? FRACTION_DECODINGS : FRACTION_DECODINGS.slice(0, 1)) {
-    const attempt = await replayOnce(target, modulePath, tsir, fn, cex, query, decoding)
+    const attempt = await replayOnce(target, modulePath, tsir, fn, cex, query, decoding, declared)
     findings = [...findings, ...attempt.evidence.findings]
     faults = capFaults([...faults, ...attempt.evidence.faults])
     if (attempt.kind === "confirmed") return { ...attempt.evidence, findings, faults }
@@ -946,6 +949,7 @@ async function replayOnce(
   cex: ReplayCounterexample,
   query: "spec" | "no-fail",
   fractionSet: FractionDecoding,
+  declared: DeclaredValues = new Map(),
 ): Promise<Attempt> {
   let inputs: ReifiedInputs
   try {
@@ -954,8 +958,50 @@ async function replayOnce(
     const evidence = unconfirmed(cex, error instanceof Error ? error.message : String(error))
     return { kind: "unconfirmed", evidence: error instanceof NotReplayed ? { ...evidence, reason: `not replayed: ${error.message}` } : evidence }
   }
-  const { args } = inputs
   const recorded = { defaulted: inputs.defaulted, fractions: inputs.fractions }
+  const { args, misfit } = ofDeclaredTypes(fn, inputs, declared, tsir)
+  if (misfit === undefined) return attemptOn(target, modulePath, tsir, fn, cex, query, args, recorded)
+  // Another input than the model's, if there is one. It is a counterexample of its own, or says nothing (T-P6-678).
+  const other = misfit.other === undefined ? undefined : await attemptOn(target, modulePath, tsir, fn, cex, query, misfit.other, recorded)
+  if (other?.kind === "confirmed") return other
+  const { findings = [], faults = [] } = other?.evidence ?? {}
+  const reason = `not replayed: ${misfit.reason}`
+  return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, misfit.reason), args, ...recorded, lean: { k: "skipped", reason }, findings, faults, reason, unmade: true } }
+}
+
+/** The input of the model, with a value of its declared type for each parameter that the model leaves out. `misfit`: why no caller can pass it, or nobody can
+ * say so, and the nearest input that a caller can pass (`other`). */
+function ofDeclaredTypes(fn: TsirFunction, inputs: ReifiedInputs, declared: DeclaredValues, tsir: TsirModule): { readonly args: readonly unknown[]; readonly misfit?: { readonly reason: string; readonly other?: readonly unknown[] } } {
+  if (declared.size === 0) return { args: inputs.args }
+  const types = programTypeTable([tsir])
+  const placeOf = (i: number): ValuePlace => ({ owner: fn.id, path: [i] })
+  const firstMisfit = (args: readonly unknown[]): Misfit | undefined => {
+    for (const [i, param] of fn.params.entries()) {
+      const found = misfitOf(args[i], param.type, placeOf(i), param.name, declared, types)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  const near = fn.params.map((param, i) => fitted(inputs.args[i], param.type, placeOf(i), declared, types))
+  const args = inputs.args.map((arg, i) => (inputs.defaulted.includes(fn.params[i]!.name) ? near[i] : arg))
+  const misfit = firstMisfit(args)
+  if (misfit === undefined) return { args }
+  const value = `\`${misfit.at}\` is ${typeof misfit.value === "string" ? JSON.stringify(misfit.value) : String(misfit.value)}`
+  const reason = misfit.unread === undefined ? `${value}, which its declared type does not have` : `${value}, and whether a caller can pass it is not known: ${misfit.unread}`
+  return { args, misfit: { reason, ...(firstMisfit(near) === undefined ? { other: near } : {}) } }
+}
+
+/** One input, judged. */
+async function attemptOn(
+  target: ReplayTarget,
+  modulePath: string,
+  tsir: TsirModule,
+  fn: TsirFunction,
+  cex: ReplayCounterexample,
+  query: "spec" | "no-fail",
+  args: readonly unknown[],
+  recorded: Pick<ReplayEvidence, "defaulted" | "fractions">,
+): Promise<Attempt> {
   // A counterexample is evidence only for inputs the requires admit.
   const refused = refusedBy(fn, args)
   if (refused !== undefined) return { kind: "unconfirmed", evidence: { ...unconfirmed(cex, refused), args, ...recorded } }

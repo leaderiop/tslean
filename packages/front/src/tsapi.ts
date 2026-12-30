@@ -280,6 +280,8 @@ export interface CheckerAdapter {
   substitutionBase(type: TypeRef): TypeRef | undefined
   /** The checker's own text of a string literal type, lossy: a lone surrogate arrives as U+FFFD (what `literalValue` hides as a typed miss). `undefined` for any other type. */
   stringLiteralText(type: TypeRef): string | undefined
+  /** The parts of a template literal type: `texts[0]`, `types[0]`, `texts[1]`, … A lone surrogate in a text arrives as U+FFFD. `undefined` for any other type. */
+  templateParts(type: TypeRef): { readonly texts: readonly string[]; readonly types: readonly TypeRef[] } | undefined
   /** The ids of a literal type and of its fresh and regular twins (a literal expression has the fresh type, a declared member the regular one); `[typeId]` for a type with no twins. */
   literalTypeIds(type: TypeRef): readonly number[]
   /** `undefined` = the checker panicked. */
@@ -347,6 +349,7 @@ interface TypeView {
   readonly elementFlags?: readonly number[]
   readonly value?: unknown
   readonly intrinsicName?: string
+  readonly texts?: readonly string[]
   isLiteralType(): boolean
   isUnionType(): boolean
   getTypes(): readonly Type[] | undefined
@@ -933,6 +936,13 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       if (!contain(() => view(type).isLiteralType(), false, isNone)) return undefined
       const value = view(type).value
       return typeof value === "string" ? value : undefined
+    },
+    templateParts: (ref) => {
+      const type = unwrapType(ref)
+      return contain(() => {
+        const { texts } = view(type)
+        return has(view(type).flags, TypeFlags.TemplateLiteral) ? { texts: given(texts), types: wrapTypes(members(type)) } : undefined
+      }, undefined, () => false)
     },
     literalTypeIds: (ref) => {
       const type = unwrapType(ref)

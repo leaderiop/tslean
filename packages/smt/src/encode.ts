@@ -1,7 +1,7 @@
 import { eachNodeOnce, pushAll, settleFacts } from "@ts-lean/tsir"
-import { NO_LIBRARY_FACTS, RESULT_LOCAL, functionFlows, programFlowContext, programTypeTable } from "@ts-lean/tsir"
+import { NO_LIBRARY_FACTS, RESULT_LOCAL, functionFlows, programFlowContext, programTypeTable, valuePlaceKey } from "@ts-lean/tsir"
 import type { FormId } from "@ts-lean/tsir/builtins"
-import type { DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
+import type { DeclaredLeaf, DeclaredValues, DeclFlows, FlowSite, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl, TypeTable, ValuePlace } from "@ts-lean/tsir"
 import { specEnvironment } from "./bindings.ts"
 import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selectorSymbol } from "./names.ts"
 
@@ -100,8 +100,13 @@ const LENGTH_RELATIONS: ReadonlySet<string> = new Set(["lt", "le", "gt", "ge", "
  * order). Pure; it walks the function and the specs once. An L above both
  * N and STRING_BOUND_CAP is never clamped silently: S is max(N, cap) and
  * `reasons` names what did not fit. */
-export function stringBound(fn: TsirFunction, specs: EncodeSpecs | undefined, depth: number, types: TypeTable): StringBound {
+export function stringBound(fn: TsirFunction, specs: EncodeSpecs | undefined, depth: number, types: TypeTable, declared: DeclaredValues = new Map()): StringBound {
   let literal = 0
+  // A template type of a parameter (T-P6-678): with a smaller bound no input would have it, and every claim would hold of none.
+  for (const i of fn.params.keys()) {
+    const leaf = declared.get(valuePlaceKey({ owner: fn.id, path: [i] }))
+    if (leaf?.k === "text") literal = Math.max(literal, shortestOf(leaf))
+  }
   let threshold = 0
   const isString = (type: TsirType): boolean => {
     const resolved = types.resolve(type)
@@ -147,6 +152,9 @@ export function stringBound(fn: TsirFunction, specs: EncodeSpecs | undefined, de
   }
   return { bound: Math.max(depth, STRING_BOUND_CAP), reasons }
 }
+/** The length of the shortest text of a template type. */
+const shortestOf = (leaf: Extract<DeclaredLeaf, { readonly k: "text" }>): number => leaf.texts.join("").length + leaf.holes.filter((hole) => hole !== "string").length
+
 const BOOL = "Bool"
 const MAX_SAFE = "9007199254740991"
 
@@ -551,10 +559,11 @@ export function encodeFunction(
   fnName: string,
   depth: number,
   specs?: EncodeSpecs,
+  declared: DeclaredValues = new Map(),
 ): EncodeResult {
   const fn = tsir.functions.find((f) => f.name === fnName)
   if (fn === undefined) throw new Error(`encode: function ${fnName} not found`)
-  return new Encoder(tsir, depth).run(fn, specs)
+  return new Encoder(tsir, depth, declared).run(fn, specs)
 }
 
 class Encoder {
@@ -584,7 +593,11 @@ class Encoder {
   /** Well-formedness facts of each input, asserted at its first read. */
   private readonly inputFacts = new Map<string, readonly string[]>()
 
-  constructor(tsir: TsirModule, depth: number) {
+  /** What the declared types have where the TSIR has a wider type (T-P6-678). */
+  private readonly declared: DeclaredValues
+
+  constructor(tsir: TsirModule, depth: number, declared: DeclaredValues) {
+    this.declared = declared
     this.records = recordDeclsOf(tsir)
     this.types = programTypeTable([tsir])
     this.tsir = tsir
@@ -593,11 +606,11 @@ class Encoder {
   }
 
   run(fn: TsirFunction, specs: EncodeSpecs | undefined): EncodeResult {
-    const strings = stringBound(fn, specs, this.depth, this.types)
+    const strings = stringBound(fn, specs, this.depth, this.types, this.declared)
     this.stringBound = strings.bound
     for (const reason of strings.reasons) this.reportUnsupported(reason)
     const env = new Map<string, Val>()
-    for (const param of fn.params) env.set(param.id, this.declareParam(param.id, param.type))
+    for (const [i, param] of fn.params.entries()) env.set(param.id, this.declareParam(param.id, param.type, { owner: fn.id, path: [i] }))
     this.resultSort = this.sortOf(fn.result) ?? ""
     this.declarations.push(`(declare-const result ${this.resultSort === "" ? JS_NUM : this.resultSort})`)
     this.declarations.push("(declare-const bound-exceeded Bool)")
@@ -676,7 +689,7 @@ class Encoder {
     this.reportUnsupported(`flow ${site.rule} at ${site.path}: value sort ${from} differs from ${to}`)
   }
 
-  private declareParam(id: string, type: TsirType): Val {
+  private declareParam(id: string, type: TsirType, place: ValuePlace): Val {
     const sort = this.sortOf(type)
     const name = smtName(id)
     // An unencodable parameter is left undeclared; any read is unsupported.
@@ -689,7 +702,7 @@ class Encoder {
     // (0, 1), its floor inside [−2^52, 2^52)): true of every input, so
     // unguarded, and asserted at the first read like the model failure of
     // an unsafe input (an unread parameter stays unbound and is defaulted).
-    const facts = this.wellFormed(name, sort, 0)
+    const facts = [...this.wellFormed(name, sort, 0), ...this.ofDeclaredType(name, type, place, 0)]
     if (facts.length > 0) this.inputFacts.set(name, facts)
     if (type.k === "lit") {
       const lit = this.literal(type.value)
@@ -717,6 +730,36 @@ class Encoder {
     const record = [...this.records.values()].find((decl) => decl.sort === sort)
     if (record === undefined) return []
     return record.fields.flatMap((field) => this.wellFormed(`(${selectorOf(record, field.name)} ${term})`, field.sort, nesting + 1))
+  }
+
+  /** That the input `term` has values of its declared type only, where the TSIR has a wider one (T-P6-678). What the solver cannot be told is left out
+   * (the text of a hole, a type that nobody can read): replay asks again. No false BOUNDED comes from it, since every value of the type is allowed. */
+  private ofDeclaredType(term: string, type: TsirType, place: ValuePlace, nesting: number): readonly string[] {
+    if (this.declared.size === 0 || nesting > 4) return []
+    const sort = this.sortOf(type)
+    const leaf = this.declared.get(valuePlaceKey(place))
+    if (leaf?.k === "values") {
+      const values = leaf.values.map((value) => this.literal(value))
+      return values.every((value) => value?.s === sort) ? [orAll(values.map((value) => `(= ${term} ${value!.t})`))] : []
+    }
+    if (leaf?.k === "text" && sort === STR) {
+      const [first, last] = [leaf.texts[0]!, leaf.texts.at(-1)!]
+      const between = leaf.texts.slice(1, -1).filter((text) => text !== "")
+      return [
+        ...(first === "" ? [] : [`(seq.prefixof ${stringLiteral(first)} ${term})`]), ...(last === "" ? [] : [`(seq.suffixof ${stringLiteral(last)} ${term})`]),
+        ...between.map((text) => `(seq.contains ${term} ${stringLiteral(text)})`), `(>= (seq.len ${term}) ${shortestOf(leaf)})`,
+      ]
+    }
+    if (leaf !== undefined) return []
+    if (type.k === "array") {
+      return Array.from({ length: this.depth }, (_, i) => [i, this.ofDeclaredType(`(seq.nth ${term} ${i})`, type.elem, { ...place, path: [...place.path, "[]"] }, nesting + 1)] as const)
+        .flatMap(([i, inner]) => (inner.length === 0 ? [] : [`(=> (< ${i} (seq.len ${term})) ${andAll(inner)})`]))
+    }
+    const decl = type.k === "ref" ? this.types.decl(type.decl) : undefined
+    if (decl?.k === "alias") return this.ofDeclaredType(term, decl.target, { owner: decl.id, path: [] }, nesting + 1)
+    const record = decl?.k === "record" ? this.records.get(decl.id) : undefined
+    if (decl?.k !== "record" || record === undefined) return []
+    return decl.fields.flatMap((field) => this.ofDeclaredType(`(${selectorOf(record, field.name)} ${term})`, field.type, { owner: decl.id, path: [field.name] }, nesting + 1))
   }
 
   private fresh(base: FreshBase, sort: string): string {

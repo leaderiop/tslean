@@ -198,7 +198,10 @@ S = max(N, L), where L is derived from the function itself, never from a flag
   literal) and in a `switch` case;
 - one more than the integer part of every non-negative number literal that a
   string's `.length` is compared with (`<`, `<=`, `>`, `>=`, `===`, `!==`,
-  either operand order).
+  either operand order);
+- the length of the shortest text of a template type that a parameter has
+  (T-P6-678). With less no input would have the type, and every claim would be
+  BOUNDED of none.
 
 A string use whose threshold the rule cannot see (a `.length` compared with
 a non-literal, a length flowing into arithmetic) is covered by S only, in
@@ -465,11 +468,42 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   a real fault stays unconfirmed: a constructor that computes its fields; an
   object in a map or a set; a member of a union by a tag that is itself a class
   with a hidden member; what TypeScript derives from such a class
-  (`C & { … }`, an interface that extends it). A limit the other way: the
-  TSIR says `num` for `1 | 2` and `str` for a template type, so for a parameter
-  or a field of such a type the call can have an argument that TypeScript
-  refuses (`new C(NaN)`), and the row is REFUTED with it. The same holds for a
-  parameter of the function itself.
+  (`C & { … }`, an interface that extends it).
+- **An input has values of the declared types (T-P6-678).** The TSIR says `num`
+  for `1 | 2` and `str` for a template type and a branded text. A theorem over
+  every number holds for `1` and `2`, but `NaN` for `1 | 2` refutes nothing. The
+  front end says beside the TSIR what such a type has (`declaredValues`), for a
+  parameter of a function or a constructor, a record field, an element, a key
+  or a value of a map, an alias and a member of a union by `typeof`:
+  - its numbers, or the texts and the holes (`string`, `number`, `bigint`) of
+    the template. The solver gets them as facts of the input: the numbers as a
+    disjunction; of a template how a text begins and ends, what it contains and
+    its least length. So it looks for a counterexample inside the type. An
+    argument of a call of the rule above is of the type too, its numbers first.
+  - or that nobody can say it, with the reason: a brand, a hole of another type,
+    a type with more than 1000 such parts, and a place where the TSIR has one declaration for several types that differ
+    there (`{ n: 1 | 2 }` beside `{ n: number }`, `Box<1 | 2>` beside
+    `Box<number>`). There a value that each of them has counts.
+
+  The calls of a generic function that share one instance (`big<1 | 2>` and
+  `big<number>` are `big__num`) pass their values to one function, so a value
+  counts that any of them can pass.
+
+  Every value of a model is compared with that. One that its type does not have
+  does not count; the nearest one of the type runs in its place, and counts
+  only if it confirms by itself. One of which nobody can say it is not run: the
+  row is `unconfirmed` with the place, the value and the reason, and further
+  models are asked for. A parameter that the model leaves open gets a value of
+  its type. Limits, where a real fault stays unconfirmed: the types of the second point.
+- **No input breaks a `requires` that was not read (T-P6-678).** `//@` lines are
+  attached to functions only: above a constructor or a method they are
+  `TSL-E261`. Such a member is never called to make an object, not for the
+  argument of another call and not for the nearest object either, and the row
+  names it. This holds for a block directly above the function or the member. One
+  with a `/** … */` comment between them, one above the first signature of an
+  overload set or above the class, and a contract behind code or in `/*@ … */` are
+  not seen here (T-P6-681). A function whose own `requires` was refused (`TSL-E260`, `TSL-E262`) is not
+  replayed, with that reason. An `ensures` alone allows every input.
 - **Node runs the declaration that is judged (T-P6-643).** Its name is not
   enough: with `export { g as f }` or `export * from` another module, the
   export `f` is another function than the `f` of the module. A declaration

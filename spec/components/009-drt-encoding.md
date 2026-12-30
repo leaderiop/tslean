@@ -1589,6 +1589,13 @@ each module-level name that its module does not export, under the name
 not its module exports it. The copy exports a class so too, for its members (§8.6);
 a member of a class whose constructor the model does not have stays `not-run`, with that reason.
 
+**The drawn inputs are those of the declared types** (T-P6-678). Where a type is narrower than that of the
+TSIR (`1 | 2`, a template type), a drawn argument that it does not have is replaced by one that it has
+(`declaredValues` of the front end, EL-COMP-010 §7): each number of a small union, a text of the template.
+The arguments of the constructor that makes the object of a member are those of the constructor's types. Where nobody can say which values a type has
+the drawn one stays, so a difference there may be one that no caller sees. The same holds for the
+replies of an Effect port, and for the corpus of this repository, whose goldens do not hold these facts.
+
 **The library's own calls** (T-P6-632). A drawn string is hardly ever an offset or a version, so a
 function that wants one would only throw. The library's own tests say what it is
 given: `ownCalls` (`packages/cli/src/pipeline/own-calls.ts`) runs every test file

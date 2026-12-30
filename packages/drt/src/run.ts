@@ -1,9 +1,9 @@
-import { idModule, pushAll, maxOf, minOf, forEachNode } from "@ts-lean/tsir"
+import { fitted, idModule, pushAll, maxOf, minOf, forEachNode } from "@ts-lean/tsir"
 import { spawn } from "node:child_process"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
 import { STACK_LIMIT, TslValueError, fromJson, isStackLimit, jsonText, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
-import type { EncodeResult, TslValue, TsirModule, TsirType, ValueCodec } from "@ts-lean/tsir"
+import type { DeclaredValues, EncodeResult, TslValue, TsirModule, TsirType, ValueCodec, ValuePlace } from "@ts-lean/tsir"
 import { argumentsArbitrary, DEFAULT_MAX_DEPTH, DEPTH_LIMIT, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
 import { CALL_SITUATIONS, INPUT_SITUATIONS, calledWith, inputSituations, notComparedOf } from "./as-called.ts"
 import type { CallSituation, InputSituation } from "./as-called.ts"
@@ -110,6 +110,9 @@ export interface DrtFunction {
    * {@link DrtInputDomain} per domain (`DrtReport.inputDomains`). Absent or empty: every parameter is drawn from its
    * TSIR type. */
   readonly schemaDomains?: readonly SchemaParam[]
+  /** What the declared types of the parameters have where the TSIR has a wider type (T-P6-678), and the place of each parameter in it: the arguments of
+   * the constructor of {@link made} are at places of the constructor. Absent: every value of the TSIR type is drawn. */
+  readonly declared?: { readonly values: DeclaredValues; readonly places: readonly ValuePlace[] }
   /** The program reads local time (the oracle entry's `readsLocalTime`, realm.8, T-P6-54): its oracle instantiates the
    * zone from `TSL_ZONE` (UTC when unset) and Node reads the process's, so a run without a stated zone is admitted only
    * in UTC ({@link zonelessProblem}). Absent: the program reads no zone. */
@@ -356,6 +359,15 @@ export function functionSeed(seed: number, key: string): number {
  * correlation, which would replace a schema-drawn value by one the schema
  * never produced. */
 export function caseArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
+  const drawn = wideArbitrary(fn, codec, literals)
+  const { declared } = fn
+  if (declared === undefined) return drawn
+  // No caller can pass a value that TypeScript does not take. Where nobody can say which ones it takes, the drawn one stays.
+  return drawn.map((args) => args.map((arg, i) => fitted(arg, fn.params[i]!, declared.places[i]!, declared.values, codec.types)))
+}
+
+/** The inputs by the TSIR types alone. */
+function wideArbitrary(fn: DrtFunction, codec: ValueCodec, literals: LiteralPools | undefined): fc.Arbitrary<unknown[]> {
   const domains = fn.schemaDomains ?? []
   if (domains.some((d) => d.schema !== undefined)) return schemaArgumentsArbitrary(fn.params, codec, domains, literals === undefined ? {} : { literals })
   if (literals === undefined) return argumentsArbitrary(fn.params, codec)

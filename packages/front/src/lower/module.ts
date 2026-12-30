@@ -31,6 +31,7 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
+import { withUses } from "../types/declared-values.ts"
 import { checkpointTypeMap, collectTypeDecls, collectedType, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, isErrorClassShape, isOfAnotherModule, isRecordClassRefusal, mapType, recordClassShape, topLevelOf, refusedTypes, type RecordClassBase, type RecordClassMethod, type RecordClassShape, rollbackTypeMap, typeCodeText, type CheckerType, type ConditionalInstantiation, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding, type MonoInstance } from "../mono.ts"
 import { refuseUnknownUse, typeHoldsUnknown, unknownUseRefusal } from "./unknown-uses.ts"
@@ -1556,7 +1557,7 @@ function lowerGenericInstances(
         mappingFailed = true
         break
       }
-      mappedBindings.set(paramName, mapped)
+      mappedBindings.set(paramName, withUses(mapped, instance.uses.get(paramName)!))
     }
     if (mappingFailed) {
       const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${instance.name}: a type argument does not map to a verified type`)
