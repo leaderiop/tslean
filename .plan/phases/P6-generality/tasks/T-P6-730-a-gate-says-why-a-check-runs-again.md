@@ -50,3 +50,4 @@ T-P6-718 names `scripts/gate.mjs` in its touches; its branch did not change it w
   - No line for a check that the early question of `gate-readers` turns red; its log before is kept.
   - Run by me on e248c29ce: static-steps, source-readers, gate-again, gate, gate-merge, gate-together, `check-gate-readers.mjs --any --since 0`: green. On the commit before, which differs in how the age of a log is measured: gate-main-moved, gate-together-made, gate-landed-before.
   - **No planted mistakes: they need the user's word, which this task does not have.** Not run: a whole gate, a full check.
+- 2026-12-30 (a091-successor-2, obj-O3): repaired after the review of a868d9042a7000864. `keepLog` could throw: the stress part clears the same folder, and a file that had just gone ended the gate. What fails in `keepLog` or `whyAgain` is now one line, and the check goes on. A new row in gate-again puts a file where the folder should be. Its 4 rows are green.

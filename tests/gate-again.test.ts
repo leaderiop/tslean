@@ -52,6 +52,17 @@ describe("why a check runs again", { timeout: 120_000 }, () => {
     expect(readFileSync(path.join(folder(made), ofA()[0]!), "utf8")).toContain("the second run")
   })
 
+  it("a log that cannot be kept is said, and the check goes on", () => {
+    const made = world({ "a/x": "1" })
+    made.gate()
+    writeFileSync(folder(made), "a file where the folder should be")
+    made.commit(made.work, { "a/x": "2" })
+    const { status, out } = made.gate()
+    expect(status, out).toBe(0)
+    expect(out).toMatch(/^gate: the log of a before this run: EEXIST/m)
+    expect(out).toContain("green  a ")
+  })
+
   it("nothing is said once the change has landed, also when main moved below it; the next change of the worktree is a new one", () => {
     const { primary, work, gate, commit } = world({ "a/x": "1", ...DONE })
     gate()

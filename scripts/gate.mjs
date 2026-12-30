@@ -110,6 +110,16 @@ function known({ name, check, commands }, now) {
   return { state: record.ok ? "green" : "red", detail: `${seconds(record.ms)}, ${Math.round(record.processor)} s of processor time, at ${record.commit.slice(0, 9)}, ${fileOf(name, "log")}` }
 }
 
+/** What `work` gives, or null with a line that says what failed: the logs of before are for a reader, and no check ends for them. */
+function forTheReader(name, work) {
+  try {
+    return work()
+  } catch (error) {
+    say(`the log of ${name} before this run: ${error.message}`)
+    return null
+  }
+}
+
 /** How long the log of an earlier run stays: the stack that it judged has landed by then, or was given up. */
 const LOG_KEPT_MS = 7 * 24 * 3_600_000
 
@@ -121,7 +131,10 @@ function keepLog(name) {
   mkdirSync(folder, { recursive: true })
   renameSync(log, path.join(folder, `${name}.${statSync(log).mtime.toISOString().replaceAll(":", "-")}.log`))
   const now = timeOfFiles(folder)
-  for (const old of readdirSync(folder).map((file) => path.join(folder, file))) if (now - statSync(old).mtimeMs > LOG_KEPT_MS) rmSync(old, { force: true })
+  for (const old of readdirSync(folder).map((file) => path.join(folder, file))) {
+    const ended = statSync(old, { throwIfNoEntry: false })?.mtimeMs // the stress part, a gate itself, clears here too
+    if (now - ended > LOG_KEPT_MS) rmSync(old, { force: true })
+  }
 }
 
 /** Is each change of `commit` on main, as it was or rebased? Then its results are of an earlier landing. */
@@ -257,7 +270,7 @@ async function runCheck(job) {
   const before = readRecord(name)
   const record = { commands, tree: treeNow(), commit: git(root, "rev-parse", "HEAD"), ok: null, pid: process.pid, started: processStart(process.pid) }
   writeRecord(name, record)
-  keepLog(name)
+  forTheReader(name, () => keepLog(name))
   const log = openSync(fileOf(name, "log"), "w")
   let ok = true
   let full = false
@@ -285,7 +298,7 @@ async function runCheck(job) {
   say(`${verdict}  ${name}  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${memoryIn(fileOf(name, "log"))}${ok ? "" : `  ${fileOf(name, "log")}`}`)
   const alone = commands.some((command) => command.includes("TSL_TEST_FRESH=1") || command.includes("--fresh")) ? undefined : NOTHING_REUSED.exec(readFileSync(fileOf(name, "log"), "utf8"))?.[1]
   if (alone !== undefined) say(`NO REUSE ${name}: ${alone}`)
-  const again = whyAgain(job, before, readFileSync(fileOf(name, "log"), "utf8"))
+  const again = forTheReader(name, () => whyAgain(job, before, readFileSync(fileOf(name, "log"), "utf8")))
   if (again !== null) say(again)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
   return moved ? "moved" : full ? null : ok
@@ -347,7 +360,7 @@ function earlyQuestion(job) {
       return true
     }
     red = true
-    keepLog(name)
+    forTheReader(name, () => keepLog(name))
     renameSync(draft, fileOf(name, "log"))
     const processor = processorSeconds(fileOf(name, "log"))
     writeRecord(name, { ...record, ms: Date.now() - started, processor })
