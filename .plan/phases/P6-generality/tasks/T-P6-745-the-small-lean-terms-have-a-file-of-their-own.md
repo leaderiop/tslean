@@ -3,7 +3,7 @@ id: T-P6-745
 title: "The small Lean terms of the tests have a file of their own, so a change of the value printer ends 104 records less"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: "2026-12-30T22:33Z"
 size: S
@@ -36,13 +36,21 @@ The split is clean: `NotOfItsType`, `inWords`, `numberTerm`, `stringTerm`, `scal
 2. Every file that takes one of them takes it from there, also one that needs the printer too.
 
 ## When
-It ends all 254 records once. So it lands in place 2's round with T-P6-717, 718, 720, 723 and 737, which ends them anyway, and not later.
+It ends all 254 records once. So it lands beside T-P6-722, which ends 279 of the 280 records that read the printer anyway (coordinator and landing place 1).
 
 ## Acceptance criteria
-- [ ] The text of the eight is the same as before, compared by a script; there is no second one of any of them
-- [ ] 104 test files no longer read the printer
-- [ ] A test is red when `scalar-terms.ts` imports anything but the translator's writer of a number
-- [ ] `node scripts/check-test-types.mjs` and the guard of the printer are green; all files that take a term have run
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The text of the eight is the same as before, compared by a script; there is no second one of any of them
+- [x] 104 test files no longer read the printer
+- [x] A test is red when `scalar-terms.ts` imports anything but the translator's writer of a number
+- [x] `node scripts/check-test-types.mjs` and the guard of the printer are green; all files that take a term have run
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
+
+### 2026-12-30T23:14Z · obj-O7-rev-421 · claimed → review
+- **Done:** the eight small terms are in `packages/translate/test/support/scalar-terms.ts`, with the text that main had (compared by script). 158 files that were there take them from the new file: 104 of these no longer read the printer, 54 need both. The printer hands none on.
+- **One import is left in the new file:** `leanNumLiteral` of the translator, which `numberTerm` uses since T-P6-680. The records of all 104 name `packages/translate/src/print.ts` anyway.
+- **The row** in `value-printer-guard.test.ts` reads the syntax, so it also sees an import over several lines, `export … from`, `import(…)` and `require(…)` (reviewer's point).
+- **Runs on 7a150199d, on main:** all 158 files with a term, 1290 tests, green (241 s, four at a time, in a plain vitest, so without new records). The guard and the test of the printer with records, 78 tests. `check-gate-readers`: ok, 1071 of 1227 test files have a record that counts. Lean is built. Green too: static-steps, guards, source-readers, source-rows, test-lists, documents, plan-state.
+- **After that:** rebased onto 21874295f, which has T-P6-742, without a conflict. Its new test `generator-capture.test.ts` takes `numberTerm` from the new file. The types of all tests are clean there.
+- **What it would have saved:** four of the eight changes of the printer since 27 December left the small terms alone.
