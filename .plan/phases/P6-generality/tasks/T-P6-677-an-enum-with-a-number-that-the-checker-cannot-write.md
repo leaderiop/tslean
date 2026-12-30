@@ -13,7 +13,10 @@ human_gate: null
 ccr: null
 touches:
   - "packages/front/src/lower/built-in-source.ts"
+  - "packages/front/src/tsapi.ts"
   - "packages/front/test/changed-built-in.test.ts"
+  - "packages/front/test/fixtures/panic-changed-built-in/given/input.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
