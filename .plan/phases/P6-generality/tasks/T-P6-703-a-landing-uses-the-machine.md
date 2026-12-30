@@ -34,6 +34,7 @@ touches:
   - "tests/support/gate-world.ts"
   - "vitest.config.ts"
   - "tests/gates-on-the-repository.test.ts"
+  - "packages/smt/test/support/solver-bound.ts"
 kpis: []
 adrs: []
 evidence: []
