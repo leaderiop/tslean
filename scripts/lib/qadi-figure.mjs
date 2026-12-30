@@ -42,10 +42,11 @@ export function withFigure(document, sentence, name) {
   return `${before}${OPEN}\n${sentence}\n${CLOSE}${parts[1]}`
 }
 
-/** What stands between the marks of each document below `root`; null where the marks are not as they should be. */
+/** What stands between the marks of each document below `root`; null for one that is not there or whose marks are not as they should be. */
 export const figuresIn = (root) =>
   FIGURE_DOCUMENTS.map((name) => {
-    const parts = fs.readFileSync(path.join(root, name), "utf8").split(OPEN)
+    const file = path.join(root, name)
+    const parts = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(OPEN) : []
     const inside = parts[1]?.split(CLOSE)
     return parts.length === 2 && inside.length === 2 ? inside[0] : null
   })

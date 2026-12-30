@@ -666,18 +666,18 @@ describe("the steps that declare their inputs", () => {
     },
     "51-lake-tslean-tests": { files: [...TSLEAN, "package.json", "packages/cli/package.json", "packages/cli/src/lean", "scripts/check-lean-axioms.mjs"], optional: [...LOOKUPS, "packages/cli/src/package.json"], tools: ["lean"] },
     "71-census-freshness": {
-      files: ["package.json", ...["front", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)), ...PARSER, "src", ".reports/tsl/census/qadi.json", "scripts/qadi-pin.json", "scripts/tsl-census.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
+      files: ["scripts/lib/left-files.mjs", "package.json", ...["front", "tsir"].flatMap((name) => ["package.json", "src", "node_modules"].map((part) => `packages/${name}/${part}`)), ...PARSER, "src", ".reports/tsl/census/qadi.json", "scripts/qadi-pin.json", "scripts/tsl-census.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", "<qadi>/node_modules/.pnpm/effect@1"],
       optional: NODE_LOOKUPS, tools: ["git"], values: ["archive", "installed"],
     },
     "80-drt-pr": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "fixtures/apps", "fixtures/golden/tsir", ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], optional: LOOKUPS, tools: ["lean"] },
-    "81-lean-scenarios": { files: [...TS_LEAN, ...TSLEAN, ...CORPUS, "packages/cli/test/fixtures/lean", "scripts/lean-scenarios.mjs"], optional: [...LOOKUPS, "packages/cli/test/package.json", "packages/cli/test/fixtures/package.json"], tools: ["lean"] },
+    "81-lean-scenarios": { files: ["scripts/lib/left-files.mjs", ...TS_LEAN, ...TSLEAN, ...CORPUS, "packages/cli/test/fixtures/lean", "scripts/lean-scenarios.mjs"], optional: [...LOOKUPS, "packages/cli/test/package.json", "packages/cli/test/fixtures/package.json"], tools: ["lean"] },
     "88-census-generality-fresh": {
-      files: [...TS_LEAN, ...TSLEAN, "fixtures/generality", ".reports/tsl/census/generality", ...["tsl-census", "tsl-census-generality", "lib/census-generality", "lib/qadi-snapshot", "lib/worker-result"].map((name) => `scripts/${name}.mjs`)],
+      files: ["scripts/lib/left-files.mjs", ...TS_LEAN, ...TSLEAN, "fixtures/generality", ".reports/tsl/census/generality", ...["tsl-census", "tsl-census-generality", "lib/census-generality", "lib/qadi-snapshot", "lib/worker-result"].map((name) => `scripts/${name}.mjs`)],
       optional: LOOKUPS, tools: ["lean"],
     },
     "88-qadi-e2e-fresh": {
-      files: [...TS_LEAN, ...TSLEAN, ".reports/tsl/census/qadi-e2e.json", ".github/README.md", ".plan/KPI-GATES.md", "scripts/qadi-pin.json", ...["tsl-census", "tsl-census-e2e", "lib/qadi-figure", "lib/qadi-publish", "lib/qadi-snapshot", "lib/step-record", "lib/worker-result"].map((name) => `scripts/${name}.mjs`), "<qadi>/node_modules/.pnpm/effect@1"],
-      optional: LOOKUPS, tools: ["git", "lean"], values: ["archive", "installed"],
+      files: [...TS_LEAN, ...TSLEAN, ".reports/tsl/census/qadi-e2e.json", "scripts/qadi-pin.json", ...["tsl-census", "tsl-census-e2e", "lib/left-files", "lib/qadi-figure", "lib/qadi-publish", "lib/qadi-snapshot", "lib/step-record", "lib/worker-result"].map((name) => `scripts/${name}.mjs`), "<qadi>/node_modules/.pnpm/effect@1"],
+      optional: LOOKUPS, tools: ["git", "lean"], values: ["archive", "installed", "written"],
     },
     "89-generality-proofs": {
       files: [...TS_LEAN, ...TSLEAN, "lean", "proof", "fixtures/generality"],

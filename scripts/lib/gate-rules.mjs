@@ -186,7 +186,7 @@ export const SOURCE_ROWS = new Map([
   ["tests/drt-mutation-key.test.ts", ["the harness is found by following imports"]],
   ["tests/feature-runners.test.ts", ["refuses a runner that it cannot read"]],
   ["tests/gate-readers.test.ts", ["what the full check runs by a name of its own", "each named reader is a test file, and each row knows a file"]],
-  ["tests/gate-table.test.ts", ["itself or in a check-step, has its command in MAKERS", "so has each script that is called a generator", "a row chosen by its name is there", "a change of an input a check-step declares asks for that step", "a change of what throws nothing, or of where the model fails"]],
+  ["tests/gate-table.test.ts", ["itself or in a check-step, has its command in MAKERS", "so has each script that is called a generator", "nothing but the runner writes the record of a check-step", "what a commit of the plan writes is no input of the four steps", "a row chosen by its name is there", "a change of an input a check-step declares asks for that step", "a change of what throws nothing, or of where the model fails"]],
   ["tests/generality-proofs-step.test.ts", ["no profile of the check skips the step"]],
   ["tests/import-reader.test.ts", ["every source of this repository"]],
   ["tests/long-run-options.test.ts", ["names every step of the full check, and runs none"]],
@@ -206,7 +206,7 @@ const readersOf = (table) => ({ paths }) => {
 }
 
 const vitest = (...args) => ["npx", "vitest", "run", ...args]
-/** A step whose generator is recorded for it takes that record (T-P6-684). */
+/** With a step that makes committed files itself, `--kept`: a record of it counts, and a red one leaves the new files (T-P6-684). */
 const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...(names.some((name) => MADE_BY_STEP.has(name)) ? ["--kept"] : []), ...names]
 /** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. */
 const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...(flags.includes("stress") ? [] : ["--train"]), ...flags, "--", ...command]
@@ -237,6 +237,8 @@ const ON_THE_CORPUS = [CLI, TSIR, "packages/drt/src/", "packages/smt/src/", "lea
 const THROUGH_THE_CORPUS = "It sees the source of packages/front and packages/translate only through the committed corpus, which steps 72 and 74 compare with that source."
 const LEFT_TO_THE_SENTINEL = "Of a change elsewhere the sentinel runs it, on every check of main, and nothing is pushed before that is green."
 
+/** By it the four long steps leave what they made (T-P6-684). */
+const LEFT_FILES = "scripts/lib/left-files.mjs"
 /** What the pipeline runs for a foreign project: a change of it can move the published number of qadi. */
 const PIPELINE = [FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/"]
 
@@ -375,7 +377,7 @@ export const CHECKS = [
     why: "The recorded TSIR the tests of the translator read is what the front end gives now. Stale: `--all`, and the handoff says what changed (red 718587e1f). It also stands for the suite of packages/translate when only packages/front changed.",
   },
   {
-    name: "outcomes", seconds: 175, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", GOLDENS], reads: [...SOURCES],
+    name: "outcomes", seconds: 175, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", LEFT_FILES, GOLDENS], reads: [...SOURCES],
     run: [steps("71-census-freshness", "71-tsir-determinism", "72-tsir-goldens", "73-assumptions")],
     why: "What the front end extracts, refuses and assumes, on the corpus and the qadi census.",
   },
@@ -405,9 +407,9 @@ export const CHECKS = [
   },
   ...[
     ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, GOLDENS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
-    ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs"], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
-    ["generality-census", "88-census-generality-fresh", 170, ["fixtures/generality/", FRONT, TSIR, TRANSLATE, "packages/cli/src/", "packages/drt/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-against-node.mjs", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs"], `The committed census of the foreign projects is what the pipeline gives now; a change of what is accepted, of what the command line does with it, of the library that it is built against, or of the comparison with Node moves it (T-P6-613, T-P6-314). ${LEFT_TO_THE_SENTINEL}`],
-    ["qadi-e2e", "88-qadi-e2e-fresh", 190, [...PIPELINE, ".reports/tsl/census/qadi-e2e.json", "scripts/tsl-census.mjs", "scripts/tsl-census-e2e.mjs", "scripts/lib/qadi-*", "scripts/lib/marks.mjs", "scripts/lib/step-record.mjs", "scripts/lib/worker-result.mjs", "scripts/qadi-pin.json"], `The published number of qadi is what the pipeline gives now (T-P6-584); that the documents print it is a guard. ${LEFT_TO_THE_SENTINEL}`],
+    ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs", LEFT_FILES], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
+    ["generality-census", "88-census-generality-fresh", 170, ["fixtures/generality/", FRONT, TSIR, TRANSLATE, "packages/cli/src/", "packages/drt/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-against-node.mjs", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", LEFT_FILES], `The committed census of the foreign projects is what the pipeline gives now; a change of what is accepted, of what the command line does with it, of the library that it is built against, or of the comparison with Node moves it (T-P6-613, T-P6-314). ${LEFT_TO_THE_SENTINEL}`],
+    ["qadi-e2e", "88-qadi-e2e-fresh", 190, [...PIPELINE, ".reports/tsl/census/qadi-e2e.json", "scripts/tsl-census.mjs", "scripts/tsl-census-e2e.mjs", "scripts/lib/qadi-*", "scripts/lib/marks.mjs", "scripts/lib/step-record.mjs", "scripts/lib/worker-result.mjs", "scripts/qadi-pin.json", LEFT_FILES], `The published number of qadi is what the pipeline gives now (T-P6-584); that the documents print it is a guard. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/", FRONT, TRANSLATE], `The proofs about the foreign projects hold for what the pipeline emits now (T-P6-461 would have landed without the five of tempo). ${LEFT_TO_THE_SENTINEL}`],
     ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, GOLDENS, ...FIRST_GOLDENS, "fixtures/corpus/", "fixtures/ownership/", "fixtures/test262/", "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
