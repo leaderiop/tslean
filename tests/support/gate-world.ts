@@ -91,7 +91,7 @@ if (process.argv.includes("--stress") && existsSync(process.env.GATE_NOTES + "/s
 const RULES = `
 import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
-export const { ALWAYS, CODE, CONFIG_ROWS, isPlan, leftToTheSentinel, matchesAny } = real
+export const { ALWAYS, CODE, CONFIG_ROWS, isPlan, leftToTheSentinel, matchesAny, runOnce } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
 export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
 export const CHECKS = [

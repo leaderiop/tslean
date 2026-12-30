@@ -4,10 +4,11 @@ import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
-import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, NOT_MADE, pick, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
+import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, NOT_MADE, pick, runOnce, runsWhole, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 import { MADE_BY_STEP } from "../scripts/lib/generators.mjs"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, figuresIn, OPEN } from "../scripts/lib/qadi-figure.mjs"
 import { TS_LEAN_FILES, TSLEAN_FILES } from "../scripts/lib/step-record.mjs"
+import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import { outputOf } from "./support/run-command.mjs"
 
 /** The table of the gate before a merge (T-P6-385). It asks this repository which files there are; the runner is tested in the other files of the gate. */
@@ -320,6 +321,50 @@ describe("the table (T-P6-385)", () => {
     expect(commandsOf("support-readers", "packages/drt/test/unknown-lean.ts").flat()).toContain("packages/translate/test/unknown-inspection.test.ts")
     expect(names("lean/TsLean/Tests/Value.lean")).toContain("tsir-suite")
     expect(names("lean/TsLean/Tests/Map.lean")).not.toContain("tsir-suite")
+  })
+
+  describe("no two checks of a gate run one test file (T-P6-746)", () => {
+    const GOLDEN = "fixtures/golden/tsir/apps__field-path-project.tsir.json"
+    const READER = "packages/cli/test/verify.test.ts"
+    /** The jobs of a gate for these changes, as scripts/gate.mjs makes them; `first`: with the front suite in its two parts. */
+    const jobsOf = (paths: string[], first = false) => {
+      const jobs = pick(paths).map(({ check, paths: own, everything }) => ({ name: check.name, commands: typeof check.run === "function" ? check.run({ paths: own, tasks: ["T-X-1"], everything }) : check.run }))
+      return runOnce(first ? [...jobs.map((job) => (job.name === "front-suite" ? { ...job, commands: FRONT_SUITE.first } : job)), { name: "front-stress", commands: FRONT_SUITE.stress }] : jobs)
+    }
+    const whoRuns = (jobs: ReturnType<typeof jobsOf>, file: string): string[] => jobs.filter(({ commands }) => commands.some((command) => runsWhole(command)(file))).map(({ name }) => name)
+    const filesOf = (jobs: ReturnType<typeof jobsOf>, name: string): string[] => jobs.find((job) => job.name === name)!.commands.flat().filter((word) => word.endsWith(".test.ts"))
+
+    it("a changed golden makes each of its readers run once: in the check of the readers, or in the suite that is asked for beside it", () => {
+      const alone = jobsOf([GOLDEN])
+      const readers = filesOf(alone, "data-readers")
+      expect(readers.length).toBeGreaterThan(50)
+      expect(whoRuns(alone, READER)).toEqual(["data-readers"])
+      const beside = jobsOf([GOLDEN, "packages/cli/src/main.ts", "packages/translate/src/program.ts"])
+      expect(whoRuns(beside, READER)).toEqual(["cli-suite"])
+      for (const file of readers) expect(whoRuns(beside, file).filter((name) => name !== "guards" && name !== "source-readers"), file).toHaveLength(1)
+      expect(beside.find(({ name }) => name === "data-readers")).toMatchObject({ left: { "cli-suite": filesOf(alone, "data-readers").filter((file) => file.startsWith("packages/cli/")).length } })
+      // The suite that got them is never green from before the change.
+      for (const name of ["cli-suite", "translate-suite"]) expect(affecting(CHECKS.find((check) => check.name === name)!, [GOLDEN]), name).toEqual([GOLDEN])
+    })
+
+    it("a file stays with its reader when the other check runs it in part, without what tests share, or behind the merge", () => {
+      expect(runsWhole(["npx", "vitest", "run", READER, "-t", "one row"])(READER)).toBe(false)
+      expect(runsWhole(["env", "TSL_TEST_FRESH=1", "npx", "vitest", "run", READER])(READER)).toBe(false)
+      expect(runsWhole(["node", "scripts/tests-of-packages.mjs", READER, "--tests-only", "tests/a.test.ts"])(READER), "a changed file that is only named").toBe(false)
+      expect(runsWhole(["node", "scripts/check-gate-readers.mjs", "--any", READER])(READER)).toBe(false)
+      const stress = STRESS_TESTS.find((file) => file.startsWith("packages/front/"))!
+      expect([FRONT_SUITE.first, FRONT_SUITE.stress, FRONT_SUITE.whole].map(([command]) => runsWhole(command!)(stress))).toEqual([false, false, true])
+      expect(FRONT_SUITE.first.map((command) => runsWhole(command)("packages/front/test/front-hygiene.test.ts"))).toEqual([true])
+    })
+
+    it("the three checks of readers take kept results, and two of them share no file", () => {
+      const jobs = jobsOf([GOLDEN, "Contracts/README.md", "packages/translate/test/support/value-printer.ts", "packages/drt/test/unknown-lean.ts"])
+      const mine = jobs.filter(({ name }) => ["data-readers", "document-readers", "support-readers"].includes(name))
+      expect(mine).toHaveLength(3)
+      for (const { name, commands } of mine) for (const command of commands) expect(insideSlot(command).slice(0, 3), name).toEqual(["node", "scripts/test-record.mjs", "run"])
+      const files = mine.flatMap(({ name }) => filesOf(jobs, name))
+      expect(files).toEqual([...new Set(files)])
+    })
   })
 
   it("a test about what tests share runs once more where they share nothing, when it or a helper of it changed (red 9c71f40be, T-P6-579)", () => {

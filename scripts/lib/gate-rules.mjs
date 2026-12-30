@@ -32,6 +32,7 @@ import path from "node:path"
 import { checkProfile, excludedTests } from "./check-profile.mjs"
 import { MADE_BY_STEP, QUEUED_GENERATORS } from "./generators.mjs"
 import { FIGURE_DOCUMENTS, FIGURE_FILE } from "./qadi-figure.mjs"
+import { STRESS_TESTS } from "./stress-lane.mjs"
 
 /** The TSIR of the corpus programs. */
 const GOLDENS = "fixtures/golden/tsir/"
@@ -211,10 +212,12 @@ export const rowsPattern = (table) => [...new Set([...table.values()].flat())].j
 
 const readersOf = (table) => ({ paths }) => {
   const files = runnable([...new Set(table.filter(([pattern]) => paths.some((file) => matchesAny([pattern], file))).flatMap(([, tests]) => tests))])
-  return files.length === 0 ? [] : [queued(vitest(...files))]
+  return files.length === 0 ? [] : [queued(kept(...files))]
 }
 
 const vitest = (...args) => ["npx", "vitest", "run", ...args]
+/** These test files, but for those that were green with every input they have now (T-P6-746). `heavy.mjs` does the same for the command of a whole package. */
+const kept = (...files) => ["node", "scripts/test-record.mjs", "run", ...files]
 /** With a step that makes committed files itself, `--kept`: a record of it counts, and a red one leaves the new files (T-P6-684). */
 const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...(names.some((name) => MADE_BY_STEP.has(name)) ? ["--kept"] : []), ...names]
 /** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. `--wide`: eight test files at a time (T-P6-703),
@@ -430,7 +433,7 @@ export const CHECKS = [
   },
   {
     name: "data-readers", seconds: 780, builds: true, when: DATA_READERS.map(([pattern]) => pattern), reads: CODE, run: readersOf(DATA_READERS),
-    why: "The test files that read a changed golden or other data file. One that a suite of this gate runs too is not run twice: the second takes the record.",
+    why: "The test files that read a changed golden or other data file. One that another check of the gate runs is left to that (`runOnce`), and one that was green with the inputs it has now is not run.",
   },
   {
     name: "document-readers", seconds: 20, when: DOCUMENT_READERS.map(([pattern]) => pattern), reads: CODE, run: readersOf(DOCUMENT_READERS),
@@ -460,7 +463,7 @@ export const CHECKS = [
     run: ({ paths }) => {
       const own = paths.map((file) => file.split("/").slice(0, 2).join("/") + "/")
       const files = runnable(testsNaming(paths)).filter((file) => file.startsWith("packages/") && !own.some((folder) => file.startsWith(folder)))
-      return files.length === 0 ? [] : [queued(vitest(...files))]
+      return files.length === 0 ? [] : [queued(kept(...files))]
     },
     why: "The tests of other packages that use a changed support file; its own package runs whole.",
   },
@@ -668,6 +671,42 @@ export function pick(paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
   const names = new Set(wanted.map(({ check }) => check.name))
   if (wanted.some(({ check }) => check.builds)) names.add("lean-build")
   return asked.filter(({ check }) => names.has(check.name) && !names.has(check.within)).map((entry) => ({ ...entry, everything }))
+}
+
+/** These run single test files because a file changed that the tests read. */
+const READERS = ["data-readers", "document-readers", "support-readers"]
+
+/** Does `command` run a test file with all its rows, and does the gate wait for it? A run where the tests share nothing (`TSL_TEST_FRESH`) is about something else. */
+export function runsWhole(command) {
+  const names = command.includes("--tests-only") ? command.slice(command.indexOf("--tests-only") + 1) : command.includes("vitest") || command.includes("scripts/test-record.mjs") ? command.slice(command.indexOf("run") + 1) : []
+  if (command.includes("-t") || command.includes("env") || command.join(" ").includes("--part stress")) return () => false
+  const folders = names.filter((name) => /^(?:packages\/[^/.]+|features|tests)\/?$/.test(name)).map((name) => (name.endsWith("/") ? name : `${name}/`))
+  const isFirst = command.includes("--part")
+  return (file) => !(isFirst && STRESS_TESTS.includes(file)) && (names.includes(file) || folders.some((folder) => file.startsWith(folder)))
+}
+
+/**
+ * The jobs of one gate, `{ name, commands }`, so that no two want one test file (T-P6-746): the `READERS` leave out what another check runs whole. No reader of a changed file is
+ * lost by that: the suites read `CODE`, so none is green from before the change. `left` says of a job how many of its files it left to which check.
+ */
+export function runOnce(jobs) {
+  const isReader = ({ name }) => READERS.includes(name)
+  const others = jobs.filter((job) => !isReader(job)).flatMap(({ name, commands }) => commands.map((command) => ({ name, runs: runsWhole(command) })))
+  return jobs.map((job) => {
+    if (!isReader(job)) return job
+    const left = {}
+    const commands = job.commands.flatMap((command) => {
+      const isMine = (word) => {
+        const other = word.endsWith(".test.ts") ? others.find(({ runs }) => runs(word)) : undefined
+        if (other !== undefined) left[other.name] = (left[other.name] ?? 0) + 1
+        return other === undefined
+      }
+      const mine = command.filter(isMine)
+      return mine.some((word) => word.endsWith(".test.ts")) ? [mine] : []
+    })
+    others.push(...commands.map((command) => ({ name: job.name, runs: runsWhole(command) })))
+    return { ...job, commands, left }
+  })
 }
 
 /**

@@ -45,7 +45,7 @@ import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
-import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, runOnce, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
 import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
@@ -193,7 +193,8 @@ function checksOf(base, tasks, values, to = treeNow()) {
       jobs.push({ ...STRESS, paths: front.paths })
     }
   }
-  return { paths, jobs: jobs.filter(({ commands }) => commands.length > 0) }
+  const once = runOnce(jobs)
+  return { paths, jobs: once.filter(({ commands }) => commands.length > 0), left: once.flatMap(({ name, left = {} }) => Object.entries(left).map(([other, files]) => `${name} leaves ${files} test file(s) to ${other}`)) }
 }
 
 // --- running ---------------------------------------------------------------
@@ -544,8 +545,9 @@ async function only(values) {
 /** Runs the checks of the change that are not green on the tree of now, or lists them. True when none is red. */
 async function judge(values) {
   const base = git(root, "merge-base", "main", "HEAD")
-  const { paths, jobs } = checksOf(base, tasksOf(values), values)
+  const { paths, jobs, left } = checksOf(base, tasksOf(values), values)
   if (paths.length === 0) refuse("no change to main")
+  left.forEach(say)
   const unknown = unknownPaths(paths)
   if (unknown.length > 0) say(`no rule knows ${unknown.join(", ")}: every check runs`)
   if (values.list) {

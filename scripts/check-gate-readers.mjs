@@ -58,7 +58,7 @@ export const NAMES_ONLY = new Map([
 export function chosenFor(file, choose = pick) {
   const words = choose([file]).flatMap(({ check, paths, everything }) =>
     (typeof check.run === "function" ? check.run({ paths, tasks: [], everything }) : check.run).filter((command) =>
-      (command.includes("vitest") || command.includes("--tests-only")) && !command.includes("--part") && (paths.length > 0 || !command.includes("-t")))).flat()
+      (command.includes("vitest") || command.includes("--tests-only") || command.includes("scripts/test-record.mjs")) && !command.includes("--part") && (paths.length > 0 || !command.includes("-t")))).flat()
   const folders = words.filter((word) => /^(?:packages\/[^/.]+|features\/|tests\/)$/.test(word)).map((word) => (word.endsWith("/") ? word : `${word}/`))
   return (test) => words.includes(test) || folders.some((folder) => test.startsWith(folder))
 }
