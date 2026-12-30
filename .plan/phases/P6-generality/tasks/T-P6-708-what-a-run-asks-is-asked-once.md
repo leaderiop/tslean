@@ -14,6 +14,9 @@ touches:
   - "packages/translate/src/model-run/run.ts"
   - "packages/translate/src/model-run/claims.ts"
   - "packages/translate/src/model-run/questions.ts"
+  - "packages/translate/src/model-run/statements.ts"
+  - "packages/translate/src/model-run/expr/call.ts"
+  - "packages/front/test/support/calls-made.ts"
   - "packages/translate/test/initialiser-reach.test.ts"
   - "packages/translate/test/recorded/**"
 kpis: [TSL-S2]
