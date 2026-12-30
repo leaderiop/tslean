@@ -3,7 +3,7 @@ id: T-P6-692
 title: "A write to a built-in object under a key whose type is a type parameter is assumed away, not refused"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
@@ -45,9 +45,26 @@ Two more of the kind, found in the search over every place that asks for the typ
 3. EL-COMP-007 §10 says the rule.
 
 ## Acceptance criteria
-- [ ] Each form is refused, and a key that is a number, a symbol or another name still refuses nothing more.
-- [ ] A mutant for each condition is killed.
+- [x] Each form is refused, and a key that is a number, a symbol or another name still refuses nothing more.
+- [x] A mutant for each condition is killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-30T14:35Z · obj-O5 · claimed → review
+- Did: `built-in-source.ts`: a key that the source does not show can be every name whatever its type is; only a number names none. `built-in-writes.ts`: a constructor under `Symbol.species` is itself, and the type of a key is believed for one use alone, a call of a function of `Math` and its likes with primitives in and out. EL-COMP-007 §10 says the rule.
+- **What changes for a reader (corrected):** no write was silent before. Each function that uses the member had the entries `a:realm.1.unshown` and `a:realm.1.<name>.unshown` with the place of the write. Where the source shows which object is written to, that assumption is a refusal now (TSL-E244). Where it does not show the object, or the key is a number, the assumption stays (four rows hold it).
+- **What it costs: nothing.** The 758 programs of the front end before (0dce64851) and after (04208542a): 0 outcomes and 0 TSIR changed, so no function that was extracted with the assumption is refused now.
+- **Why a claimed type does no harm in `Math[method](x)`:** no member that `Math` has or inherits changes anything when it gets primitives alone. `constructor` makes a new object, `__defineGetter__` throws without a function, `valueOf` gives `Math` itself, typed as a number, and a write to it needs a second cast, which is seen. Rows: `"constructor" as any`, `"__defineGetter__" as any`; one with an object as the argument, one whose result is taken for an object, and one of any name are refused. It holds for these objects only: `Array.prototype[k](1)` with `"push"` claimed to be `"indexOf"` puts a 1 into `Array.prototype`, and is refused.
+- Acceptance: `changed-built-in*`, `lower-panic*`, `tests/vitest-projects`, `tests/import-layers`: 9 files, 1954 of 1954; `record-tsir --check`: 521 recordings are what the front end gives; static steps exit 0. All on bee7e5951.
+- 33 kinds of key by 36 kinds of write: 1188 programs, all refused (first version of the repair, before the rule for `Math[method](x)` was closed; not repeated).
+- Tree: 3d4d6af8c5696e0ba836cd4f6b2e86f1c50266ca; base fe31b63da: T-P6-568 on c1c1c6d57 (T-P6-371, 663, 672)
+- Baseline-only: no
+- Probes: 13 mutants, 9 killed. The four that lived: "called or not" and "any object, not only `Math`" got a row each and are killed; two conditions made no difference and are gone from the code (`every` name known: one that is not counts as any name; `owner === SOME` under `Symbol.species`: `isConstructor` holds for it already).
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the reviewer's 42 programs of his own, on 44d00cf2d
+- Deviations: none
+- Open: T-P6-695, a key whose type is a claimed number: it stays an assumption. The comparison of the 758 programs was not repeated on this base nor after the last commit, which changes two conditions and rows; the recordings were. Whole suites not run.
+- Next: T-P6-568 lies under it; both land in one round.
