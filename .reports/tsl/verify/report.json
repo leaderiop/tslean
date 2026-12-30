@@ -653,7 +653,7 @@
         "file": "fixtures/apps/class-service-port.ts",
         "line": 26
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -671,7 +671,7 @@
         "file": "fixtures/apps/signature-history.ts",
         "line": 41
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `signaturesFor` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `signaturesFor` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -689,7 +689,7 @@
         "file": "fixtures/apps/service-port.ts",
         "line": 49
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `findUser` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -707,7 +707,7 @@
         "file": "fixtures/apps/service-port.ts",
         "line": 54
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `record` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `record` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -725,7 +725,7 @@
         "file": "fixtures/apps/payment-port.ts",
         "line": 70
       },
-      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `charge` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call"
+      "statement": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `charge` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call"
     },
     {
       "decls": [
@@ -37503,7 +37503,7 @@
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "b9603494f41d99453be37f98494622563db559a16c8947d773f09f2747ca5f54"
+        "tsirHash": "342450dbab4cdf1042df790bf2f979daa452783a84b5f597cf8e31e5e877d65e"
       },
       {
         "path": "apps/combining-algorithms.ts",
@@ -37599,7 +37599,7 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "8dba64e8f4a8288cea8783ab59f74bfa93195eeaa2dcf3e10631582883a6040a"
+        "tsirHash": "9d6b3728b88c6b57df22798912eb80285568fb599121c0a567209b433ddd4f27"
       },
       {
         "path": "apps/payment-service.ts",
@@ -37671,11 +37671,11 @@
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "995201a7ea3dfce298351399594c14455da4e5023a25a9ed7a9829ef60a9d672"
+        "tsirHash": "131979952b43bccd25ddfeac505dccc53d36507bee23cebf315008fa8fa51b8a"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "ecf20051c4824cb35d0f2924f6813a27414e69db9d7b256049da9ca3cb1decd8"
+        "tsirHash": "3219841d100fb2c2501b12415391b7a5bca865d0ca45aeaf43f6f77bf314f781"
       },
       {
         "path": "apps/simplify-policy.ts",

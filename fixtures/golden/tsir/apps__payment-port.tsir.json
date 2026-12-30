@@ -147,7 +147,7 @@
     {
       "id": "a:function-input.checkout.1",
       "k": "external",
-      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `charge` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the key order, the identity or the frozen state of an object, the text of a function), breaks every claim about this call",
+      "note": "function input (EL-COMP-013 §3, ASSUMED): the handler bound to the port operation `charge` answers equal calls equally (any Effect it returns has the same outcome on each run), as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (two fractions, 0 and -0, the order of the keys, a key that holds `undefined` and a missing one, a key that the type does not name, how a key is defined, the frozen state of an object, the class that made an object, the identity of an object, the identity of a function, the text of a function, the name of a function, the number of parameters of a function, an argument that is `undefined` and a missing one, a hole in a list and an `undefined`, two values of one kind that the type `unknown` holds and the model does not look into, as two bigints), breaks every claim about this call",
       "span": {
         "column": 24,
         "end": 2374,
