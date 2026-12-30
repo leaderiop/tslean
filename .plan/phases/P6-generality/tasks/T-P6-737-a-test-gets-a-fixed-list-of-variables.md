@@ -21,6 +21,8 @@ touches:
   - "tests/test-variables.test.ts"
   - "tests/test-record.test.ts"
   - "tests/test-reuse.test.ts"
+  - "tests/test-reuse-changes.test.ts"
+  - "tests/memory-scope.test.ts"
   - "tests/run-command.test.ts"
   - "tests/suite-record.test.ts"
   - "tests/gate.test.ts"

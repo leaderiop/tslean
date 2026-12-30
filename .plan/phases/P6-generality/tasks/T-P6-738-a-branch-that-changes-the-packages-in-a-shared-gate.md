@@ -17,6 +17,7 @@ touches:
   - "tests/gate-together-made.test.ts"
   - "tests/same-installation.test.ts"
   - "tests/support/gate-world.ts"
+  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
