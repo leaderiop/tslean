@@ -3,21 +3,23 @@ id: T-P6-713
 title: "About 30 test files leave no record that counts whenever the tests of the Lean library were not built again: main's full check runs them every time"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3
+claimed_at: 2026-12-30T16:00Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "scripts/check-steps/51-lake-tslean-tests.mjs"
-  - "scripts/run-check.mjs"
+  - "scripts/check-steps/80-old-compiled-files.mjs"
+  - "scripts/check-steps/README.md"
+  - "scripts/lib/old-compiled.mjs"
   - "scripts/lib/gate-rules.mjs"
-  - "scripts/gate.mjs"
-  - "tests/step-record.test.ts"
-  - "tests/pipe-11-lean-run.test.ts"
+  - "tests/old-compiled.test.ts"
   - "tests/check-steps-fail.test.ts"
+  - "tests/lean-files-are-built.test.ts"
+  - "tests/pipe-11-lean-run.test.ts"
 kpis: []
 adrs: []
 evidence: []
