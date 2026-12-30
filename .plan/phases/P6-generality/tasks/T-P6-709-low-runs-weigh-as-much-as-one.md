@@ -70,13 +70,15 @@ Beside the real gate of 16:34 to 16:36 the slice made no visible difference: at 
 - [x] A row for the memory limit of `test-record.mjs` by hand.
 
 ## Handoff log
-### 2026-12-30T16:45Z · obj-O7-rev-421 · claimed → review
+### 2026-12-30T16:50Z · obj-O7-rev-421 · claimed → review
 - **Did, the slice:** every run that stands back is in `app-tsllow.slice`, weight 5 for all of them together (`LOW_SLICE`, `lowSlice`, `lowProperties` in `scripts/lib/memory-scope.mjs`). Without systemd nothing changes.
 - **Did, the limit:** `node scripts/test-record.mjs run|measure|prove` by hand has a memory limit.
 - **Did, the reuse:** clearing up after killed runs is outside the `try` that makes the keys. Read-only folders are opened first; what cannot be removed is named and stays. The gate ends a suite without keys with `gate: NO REUSE <check>: <reason>`. The new row is red with the old `scripts/lib/test-reuse.mjs`, with the EACCES line of place 2.
 - **Measured, a made-up gate that wants more than there is** (16 threads of weight 100 on 8 cores, ten low runs with the real `scripts/low.mjs`, two rounds): before, the gate had 4.5 and 3.8 cores and the low runs 3.3 and 3.4; after, 7.2 and 6.3 against 0.5 and 0.7.
 - **Measured beside a real gate:** no visible difference at 16:34 to 16:36, when at most 1.3 threads of the gate waited for a core. It is not shown that the slice makes a real landing faster.
-- **A cap on the slice is not proposed.** The same work in 8 windows each beside a real gate at 16:53: 583 ms of processor time without a cap, 588 at 400 %, 573 at 100 %. The slice had 2 cores then, since most low runs were not in it yet. To be measured again when they are.
+- **No cap on the slice.** Node counts a `CPUQuota` as fewer usable cores, and `scripts/lib/record-key.mjs` puts that count into every key: 6 inside a slice with a cap of six cores, 32 outside. A capped run and a gate cannot reuse each other's records. Whoever wants a cap has to take the count out of the key first.
+- **Measured once more at 17:45, on two cores, the gate at 6 threads and four low runs of 2, two rounds:** with a scope each the low runs had 0.36 and 0.27 cores, in the slice 0.07 and 0.05, in a slice with the weight `idle` nothing. `idle` is the next step if the slice is not enough; low runs then stand still on a full machine.
+- **Until the branches have this change,** `run-check` still leaves the slice for a scope of its own there.
 - **The check of main keeps its weight.** It had 0.7 cores in the one window looked at; that a lower weight helps is not shown.
 - **Not measured:** whether fewer suites of our own at once make a gate shorter.
 - **Checks before the last rebase** (7226014cb): `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents` 0; 22 test files that name a changed script, 1,196 rows; `memory-scope` and `gate` below a gate process, 108 rows. The rebase onto d89386c0d changed no commit but one handoff of T-P6-706 (range-diff).
