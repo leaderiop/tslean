@@ -44,7 +44,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "in a specification", kinds: ["cast", "nonNull"], id: /^a:spec\..+\.(?:requires|ensures)\d+\.(?:cast|nonNull)\.\d+$/ },
   { name: "any", kinds: ["any"], id: /^a:trust-\d+$/, noProgram: "the type is taken as `unknown`, and what would need more of it is refused" },
   { name: "@ts-ignore", kinds: ["tsIgnore"], id: /^a:trust-\d+$/ },
-  { name: "numbers", kinds: ["numberInput"], id: /^a:trust-\d+$/, noProgram: "it says which numbers the model holds: where the answer depends on more, the model stops, and no theorem says that it answers" },
+  { name: "numbers", kinds: ["numberInput"], id: /^a:trust-\d+$/ },
   { name: "exact", kinds: ["exact-boundary"], id: /^a:exact\.(?<decl>[^.]+)\..+$/ },
   { name: "callers", kinds: ["caller-input"], id: /^c:callers$/ },
   { name: "schema", kinds: ["input-domain"], id: /^s:.+$/ },

@@ -137,6 +137,14 @@ const ROWS: Readonly<Record<string, Row>> = {
     breaksWith: { "node_modules/pkg/index.js": 'export const make = () => ({ k: "x" })\n' },
     holds: 'return M.f((await import("pkg")).make())', breaks: 'return M.f((await import("pkg")).make())', words: "a value of a type that a declaration file states is one of those it states", why: "the code of the package makes one with a text for `k`",
   },
+  numbers: {
+    files: one("export const f = (x: number): number => (Number.isFinite(x) ? (Number.isInteger(x) ? x : 0.5) : x)"), holds: "return Object.is(M.f(1), 1)",
+    breaks: "return Object.is(M.f(0.25), 0.25)", words: "two different fractions are equal in it", why: "0.25 and the 0.5 that it answers are one value in the model",
+  },
+  "numbers: the sign of zero": {
+    files: one("export const f = (x: number): number => (x === 0 ? 0 : x)"), holds: "return Object.is(M.f(0), 0)",
+    breaks: "return Object.is(M.f(-0), -0)", words: "and so are 0 and -0", why: "-0 and the 0 that it answers are one value in the model",
+  },
   "function-input": {
     files: one("export const f = (g: (n: number) => number): boolean => g(1) === g(1)"), holds: "return M.f((n) => n)", breaks: "let n = 0; return M.f(() => ++n)",
     words: "answers equal calls equally", why: "the function given counts its calls",
@@ -319,11 +327,11 @@ describe("what each assumption says is false of a program that breaks the claim"
   })
 
   it("an entry that no program makes false says that it is no assumption", async () => {
-    const { report } = await reported(write({ files: one('export const f = (s: string): boolean => JSON.parse(s) === null\nexport const i = (n: number): number => n\nexport const g = ["a"] as const\nexport const h = (v: unknown): unknown => (Array.isArray(v) ? v[0] : 1)') }))
+    const { report } = await reported(write({ files: one('export const f = (s: string): boolean => JSON.parse(s) === null\nexport const g = ["a"] as const\nexport const h = (v: unknown): unknown => (Array.isArray(v) ? v[0] : 1)') }))
     const of = (kind: string): readonly string[] => report.assumptions.filter((a) => a.kind === kind).map(({ statement }) => statement)
-    for (const kind of ["any", "numberInput", "cast"]) {
+    for (const kind of ["any", "cast"]) {
       expect(of(kind).length, kind).toBeGreaterThan(0)
-      for (const statement of of(kind)) expect(statement).toMatch(/^no assumption, a (?:note|limit): /)
+      for (const statement of of(kind)) expect(statement).toMatch(/^no assumption, a note: /)
     }
   })
 

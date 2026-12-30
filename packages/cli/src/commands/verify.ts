@@ -599,7 +599,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       const decls = named !== undefined ? [named] : members.length > 0 ? members : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
       const kind = moduleWide ? a.k : reliance !== undefined ? "realm-reliance" : isExact ? "exact-boundary" : a.k
       const files = a.id === DECLARED_TYPES_ID ? { files: ctx.manifest.declaredTypes ?? [] } : {}
-      const id = addRegister({ ...files, id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `no assumption, a limit: ${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
+      const id = addRegister({ ...files, id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
       for (const row of rows) {
         if (row.module !== mod.path) continue
         if (decls.length === 0 || decls.includes(row.id)) row.assumptions.push(id)

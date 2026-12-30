@@ -26,7 +26,7 @@ export const ASSUMPTION_WORDS: Readonly<Record<AssumptionKind, string>> = {
   any: "no assumption: a value of type `any` is taken as `unknown`",
   tsIgnore: "an error of TypeScript that the source silences does not stop the program",
   external: "code outside the program behaves as described",
-  numberInput: "no assumption: the model holds a number only in part: every fraction is one value, and nothing beyond 2^53 - 1 is exact",
+  numberInput: "two numbers are equal where the model holds them as one: every fraction is one value, and so are 0 and -0",
   compilerOption: "a compiler option is set as described",
   exact: "an argument has no fields but the declared ones (`//@ exact`)",
   "exact-boundary": "an argument has no fields but the declared ones (`//@ exact`)",

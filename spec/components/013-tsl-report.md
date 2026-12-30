@@ -563,8 +563,11 @@ answers every input or does not end.
 
 **Numbers.** The `numberInput` entry of the register (`a:trust-<n>`) has the note
 of the TSIR, that a caller may give any JavaScript number, and after it what the
-model holds of them. It says that it is no assumption but a limit: whole numbers up to 2^53 − 1, NaN and the infinities exactly,
--0 as 0, and every fraction as one value.
+model holds of them: whole numbers up to 2^53 − 1, NaN and the infinities exactly,
+-0 as 0, and every fraction as one value. An equality of two numbers does not stop
+the model, so the entry says how a proven one is to be read, for the arguments and
+for the answers: two different fractions are equal in it, and so are 0 and -0. A
+function that answers 0.5 for each fraction is proven to answer its argument.
 
 **The printed line.** The row of a declaration in the text summary has
 `may stop: line 4 / (a fraction, the sign of a zero, a number beyond 2^53)`, with
@@ -1267,8 +1270,8 @@ nobody. `ASSUMPTION_FAMILIES` (`packages/cli/src/assumption-families.ts`) is the
 from it to whom an entry belongs, and `validateReport` refuses an entry that no family has. For each family `assumption-texts.test.ts` has a
 program that is accepted, a run in Node where the claim holds, one where it does not, and the words of the entry that are false there; a family
 without one, and without a reason in the table why there is none, fails the test. An entry that no program makes false starts "no assumption, a
-note" or "no assumption, a limit": a value of type `any`, which is taken as `unknown`, so that a use that needs more of it is refused; `as const`;
-and the numbers that the model holds (§2.2). An error of TypeScript that a `@ts-ignore` or a `@ts-expect-error` silences is judged by the tool
+note": a value of type `any`, which is taken as `unknown`, so that a use that needs more of it is refused, and `as const`. The entry on numbers
+(§2.2) is false of a program that answers another fraction than the one proven. An error of TypeScript that a `@ts-ignore` or a `@ts-expect-error` silences is judged by the tool
 itself where it is one of types. What is assumed is that Node runs the file: `import { gone } from "./b.js"` under such a comment, where `b.js`
 exports no `gone`, loads nothing.
 

@@ -17,8 +17,9 @@ export const STOP_REASONS = {
 export type StopReason = keyof typeof STOP_REASONS
 
 /** Which numbers the model holds (`lean/TsLean/Num.lean`): added to the register entry of a number parameter. The entry of the TSIR says
- * what the TypeScript function can be called with, and that alone reads as if a theorem spoke of each of them. */
-export const NUMBERS_HELD = "the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value: it may stop where the answer depends on more (`stops`)"
+ * what the TypeScript function can be called with, and that alone reads as if a theorem spoke of each of them. An equality does not stop the model: `same(x) = x` is proven of
+ * a function that answers 0.5 for each fraction. */
+export const NUMBERS_HELD = "the model holds whole numbers up to 2^53 - 1, NaN and the infinities exactly, -0 as 0, and every fraction as one value. An equality that is proven of two numbers, given or answered, is an equality of what the model holds: it is assumed to be read so, for two different fractions are equal in it, and so are 0 and -0. Another operation whose answer depends on more may stop the model (`stops`)"
 
 export interface ModelStop {
   readonly operation: string
