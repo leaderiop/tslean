@@ -181,7 +181,7 @@ export function endsOf(start: Node, body: Body | undefined, out: Node, stops: (n
       if (one.written !== undefined && isNew(one.written, after)) for (const value of one.written.values) {
         // A value that is written alone has no names: it is a way to its own place only.
         if (value.names !== undefined) names.push(value.names)
-        else if (value !== node) reach(value.foreign ? out : value, after, edge.how)
+        else if (value !== node) reach(value, after, edge.how)
       }
     }
   }
