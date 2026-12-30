@@ -40,6 +40,18 @@ describe("a type over the limit", () => {
     expect(outcomes["rest"]).toBe("emitted")
   })
 
+  it("a type of a library is named as the program names it (T-P6-672)", async () => {
+    const { program } = await recorded(join(import.meta.dirname, "fixtures/shared-types/library/tsconfig.json"))
+    typeTree.limit = 1_000
+    const said = (name: string): string => {
+      const outcome = [...translate(program.modules).declarations].find(([id]) => id.endsWith(`#${name}`))![1]
+      return outcome.status === "refused" ? `${outcome.code} ${outcome.detail}` : outcome.status
+    }
+    expect(said("sameResult")).toMatch(/^TSL-E500 has the parameter `r` of the type `Result<Result<Result<…, …>, Result<…, …>>, .*>`, which Lean's compiler writes out in \d+ parts, more than the 1000 .*: declare one level of it as an interface that has it in a field, /)
+    expect(said("sameEffect")).toMatch(/ of the type `Effect<Effect<Effect<…, …, never>, Effect<…, …, never>, never>, .*, never>`, /)
+    expect(said("smallResult")).toBe("emitted")
+  })
+
   it("is refused at a record that holds it, and at all that holds the record", async () => {
     const { outcomes, translation } = await translated(`${pairs(30)}export interface Held { readonly cells: T0; readonly n: number }\nexport interface Outer { readonly held: Held }\nexport function count(h: Held): number { return h.n }\nexport function outer(o: Outer): number { return o.held.n }\n${REST}`)
     expect(outcomes["Held"]).toMatch(/^TSL-E500 type Held has the field `cells` of the type /)

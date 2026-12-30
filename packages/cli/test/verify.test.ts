@@ -390,6 +390,18 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
     expect(of(null)).toMatchObject({ boundaries: both, proven: 1, why: expect.stringContaining("this project has no DRT report") })
   })
 
+  it("says why the translator refused a declaration, and that a pass is about the others (T-P6-672)", () => {
+    const report = assembleReport(ctx as Parameters<typeof assembleReport>[0], steps) as Record<string, unknown> & { summary: Record<string, number>; declarations: Parameters<typeof reportDeclarations>[1] }
+    const counted = reportDeclarations(ctx.manifest as Parameters<typeof reportDeclarations>[0], report.declarations)
+    const lines = (refused: number, refusals: Parameters<typeof textSummary>[4]): string[] =>
+      textSummary({ ...report, summary: { ...report.summary, declarations: 9, extractionRefused: 1, translationRefused: refused } }, true, tslC3(counted), realmReliance(counted, ctx.manifest.realmReliances), refusals).split("\n")
+    const refusal = (n: number, code = "TSL-E500") => ({ id: `v:${path}#r${n}`, code, message: `has the type T${n}` })
+    const got = lines(7, [refusal(0, "TSL-E507"), ...[1, 2, 3, 4, 5, 6].map((n) => refusal(n))])
+    expect(got.filter((l) => l.startsWith("verify: no Lean for"))).toEqual([...[1, 2, 3, 4, 5].map((n) => `verify: no Lean for v:${path}#r${n}: TSL-E500 has the type T${n}`), "verify: no Lean for 1 more, which the report lists by their codes"])
+    expect(got.at(-1)).toBe("verify: verdict pass; 8 of 9 declarations were refused, and nothing is claimed of them")
+    expect(textSummary({ ...report, summary: { ...report.summary, extractionRefused: 0, translationRefused: 0 } }, true, tslC3(counted), realmReliance(counted, ctx.manifest.realmReliances)).split("\n").at(-1)).toBe("verify: verdict pass")
+  })
+
   describe("what Node refuted, and what was not judged (T-P6-607)", () => {
     const [f, g] = [`v:${path}#f`, `v:${path}#g`] // f calls g, g calls nothing
     const row = (key: string, more: object = {}) => ({ key, ok: 200, throw: 0, outOfModel: 0, divergences: 0, harness: 0, ...more })
@@ -433,7 +445,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       expect(got).toMatchObject({ report: { verdict: "pass" }, codes: [0, 1] })
       expect(got.text(false)).toContain("no theorem rests on it, but verify --gate fails for it")
       expect(got.text(true)).toContain("no theorem rests on it, and --gate fails for it")
-      expect([false, true].map((gate) => got.text(gate).split("\n").at(-1))).toEqual(["verify: verdict pass", "verify: verdict pass, but --gate fails: Node refutes a function (above)"])
+      expect([false, true].map((gate) => got.text(gate).split("\n").at(-1))).toEqual(["verify: verdict pass", "verify: verdict pass, but --gate fails: Node refutes a function (above)"].map((line) => `${line}; 1 of 3 declarations were refused, and nothing is claimed of them`))
       expect(all({}, ctx.intro.theorems.slice(1)).codes).toEqual([0, 0])
     })
 

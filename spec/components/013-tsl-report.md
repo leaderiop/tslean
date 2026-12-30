@@ -171,7 +171,11 @@ repository, which is checked against `lean-toolchain` before the first Lean
 step; a `lake` with no `lean` beside it is refused.
 
 `--gate` prints only the step lines and located failures (the per-declaration
-table is in the report). `--digest` also writes the report's digest (§6).
+table is in the report). In both forms the summary gives the translator's reason
+for the first five declarations it refused (`verify: no Lean for <id>: <code>
+<reason>`; the report has the codes), and where the verdict is pass it ends with
+how many declarations were refused, of which nothing is claimed (T-P6-672).
+`--digest` also writes the report's digest (§6).
 `--lake-root`/`--proofs` select a proof library in another Lake workspace that
 requires this repository (a scratch proof never touches the repository). Lake
 takes a compiled file for that of its source when the trace beside it says so,

@@ -1,4 +1,4 @@
-import { addReaching, declEdges, deeper, forEachNode, partsOfType, unaliased, walked } from "@ts-lean/tsir"
+import { addReaching, declEdges, deeper, forEachNode, idName, partsOfType, unaliased, walked } from "@ts-lean/tsir"
 import type { TsirConst, TsirFunction, TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
 
@@ -77,7 +77,7 @@ class LargeTypes {
   why(type: TsirType, place: string): string | undefined {
     const size = this.size(type)
     if (size <= this.#limit) return undefined
-    return `has ${place} of the type \`${this.#outline(type, 2)}\`, which Lean's compiler writes out in ${count(size)} parts, more than the ${count(this.#limit)} that it is asked for, since each further one takes memory: ${ADVICE}`
+    return `has ${place} of the type \`${this.#outline(type, 2)}\`, which Lean's compiler writes out in ${count(size)} parts, more than the ${count(this.#limit)} that it is asked for, since each further one takes memory: ${unaliased(type, this.#decls).k === "lib" ? LIBRARY_ADVICE : ADVICE}`
   }
 
   #own(decl: TsirTypeDecl): string | undefined {
@@ -116,6 +116,11 @@ class LargeTypes {
       case "num": return "number"
       case "str": return "string"
       case "bool": return "boolean"
+      case "lib": {
+        // `pkg:effect/Effect#Effect`, `lib:ts/never#type`
+        const name = idName(at.model.replace(/#type$/, ""))
+        return `${name}${at.args.length === 0 ? "" : `<${at.args.map(inner).join(", ")}>`}`
+      }
       default: return partsOfType(at).length === 0 ? at.k : `${at.k}<${partsOfType(at).map(inner).join(", ")}>`
     }
   }
@@ -123,6 +128,8 @@ class LargeTypes {
 
 /** What a user can do today, and what will make it needless. */
 const ADVICE = "declare one level of it as an interface with two fields, whose name Lean's compiler does not write out (T-P6-450 removes this refusal for tuples)"
+
+const LIBRARY_ADVICE = "declare one level of it as an interface that has it in a field, whose name Lean's compiler does not write out"
 
 const count = (size: number): string => (size < 1e7 ? String(size) : `about ${size.toExponential(0).replace("e+", " · 10^")}`)
 

@@ -1076,6 +1076,9 @@ export function validateReport(report: unknown): string[] {
   return problems
 }
 
+/** A declaration that the translator refused, with its words. */
+export interface TranslatorRefusal { readonly id: string; readonly code: string; readonly message: string }
+
 /** The text summary `verify` prints (exported for its test, T-P5-12: the input-domain lines). */
 /** The mark of a row where the model may stop. A built row without it cannot stop; one that was not judged says so. */
 function stopMark(d: DeclRow): string {
@@ -1092,7 +1095,7 @@ function entryText(statement: string): string {
   return `${statement.slice(0, at)}${places.slice(0, MOST_PLACES).join("; ")}${places.length > MOST_PLACES ? `; and ${places.length - MOST_PLACES} more, which the report lists` : ""}`
 }
 
-export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance): string {
+export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance, refusals: readonly TranslatorRefusal[] = []): string {
   const lines: string[] = []
   const steps = report.steps as readonly ReportStep[]
   for (const s of steps) {
@@ -1178,12 +1181,18 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN${s.provenNotCompared === 0 ? "" : ` (${s.provenNotCompared} of them about a function that was never compared with Node)`}${s.conditional === undefined ? "" : `, ${s.conditional} CONDITIONAL`}, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
   if (s.provenUnderKeyedReads! > 0) lines.push(`verify: ${s.proven! - s.provenUnderKeyedReads!} theorems proven, and ${s.provenUnderKeyedReads} proven under the condition of the keyed reads (a:keyed-reads): none of the reads that it lists gives the built-in Function, or no code calls it with a text, and none gives code of Node that loads or runs code`)
   // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
+  // Why, for the first ones: the report has their codes only. One that uses a refused one (`TSL-E507`) has its reason there.
+  const reasoned = refusals.filter((r) => r.code !== "TSL-E507")
+  for (const r of reasoned.slice(0, MOST_PLACES)) lines.push(`verify: no Lean for ${r.id}: ${r.code} ${r.message}`)
+  if (reasoned.length > MOST_PLACES) lines.push(`verify: no Lean for ${reasoned.length - MOST_PLACES} more, which the report lists by their codes`)
   lines.push(`verify: ${tslC3Line(c3)}`)
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.
   lines.push(`verify: ${realmRelianceLine(realm)}`)
   const underTrust = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === PROOF_BUILD_ASSUMPTION)
   const refutedCount = (report.theorems as readonly { readonly boundaries: readonly TheoremBoundary[] }[]).filter((t) => t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)).length
-  lines.push(`verify: verdict ${String(report.verdict)}${refutedCount === 0 ? "" : `: Node refutes what ${refutedCount} of ${s.theorems} theorems rest on`}${unplaced.length === 0 ? "" : `: ${unplaced.length} divergences of the DRT report have no function here (above)`}${report.verdict === "pass" && exitCode(report, gate) !== 0 ? ", but --gate fails: Node refutes a function (above)" : ""}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}`)
+  const withoutLean = s.extractionRefused! + s.translationRefused!
+  const onlyOf = report.verdict !== "pass" || withoutLean === 0 ? "" : `; ${withoutLean} of ${s.declarations} declarations were refused, and nothing is claimed of them`
+  lines.push(`verify: verdict ${String(report.verdict)}${refutedCount === 0 ? "" : `: Node refutes what ${refutedCount} of ${s.theorems} theorems rest on`}${unplaced.length === 0 ? "" : `: ${unplaced.length} divergences of the DRT report have no function here (above)`}${report.verdict === "pass" && exitCode(report, gate) !== 0 ? ", but --gate fails: Node refutes a function (above)" : ""}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}${onlyOf}`)
   return lines.join("\n")
 }
 
@@ -1270,7 +1279,8 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
   const text = writeReport(resolve(args.report), report)
   if (args.digest !== undefined) writeReport(resolve(args.digest), reportDigest(text))
   const counted = reportDeclarations(evidence.manifest, report.declarations as readonly DeclRow[])
-  console.log(textSummary(report, args.gate, tslC3(counted), realmReliance(counted, evidence.manifest.realmReliances)))
+  const refusals = evidence.maps.flatMap((m) => m.refused.flatMap((r) => (r.reporter === "translator" && r.tsirId !== null ? [{ id: r.tsirId, code: r.codes.join(","), message: r.message ?? "" }] : [])))
+  console.log(textSummary(report, args.gate, tslC3(counted), realmReliance(counted, evidence.manifest.realmReliances), refusals))
   if (target.layout !== CORPUS.layout) console.log("verify: NOT COMPARED WITH NODE: this command never runs the program, so what is proven holds of its Lean model only. `ts-lean analyze --project <tsconfig>` runs the counterexamples it finds on both sides")
   else {
     const compared = readJson(join(root, DRT_EVIDENCE))

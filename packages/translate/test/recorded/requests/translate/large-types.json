@@ -17,5 +17,6 @@
   {"recording":"da5c7464e7363bf148560f3e8c6f1813d256e8a0e16ef574a3825a2384136f1f"},
   {"recording":"de1cc3ab4d4dae5cb9130956e301cb0c3185e9b29c699c3c499b089cbc226b83"},
   {"recording":"e04f155c10807e28d21129baa94dd093f22cc7c0e9eaf704a58f0d5b3b65e01c"},
-  {"recording":"f723bd39ac5a01fc3f6b0858b1a3a1ef7c5bcc2083ad2d4bb4e3e9d4f05fff22"}
+  {"recording":"f723bd39ac5a01fc3f6b0858b1a3a1ef7c5bcc2083ad2d4bb4e3e9d4f05fff22"},
+  {"tsconfig":"packages/translate/test/fixtures/shared-types/library/tsconfig.json"}
 ]
