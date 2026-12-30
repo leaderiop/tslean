@@ -16,6 +16,8 @@ touches:
   - "packages/translate/src/large-types.ts"
   - "packages/translate/src/oracle.ts"
   - "packages/translate/test/declaration-too-large.test.ts"
+  - "packages/translate/test/core-name-guard.test.ts"
+  - "packages/translate/test/support/core-heads.ts"
   - "packages/translate/test/fixtures/declaration-too-large/**"
   - "fixtures/README.md"
   - "packages/translate/test/recorded/**"
