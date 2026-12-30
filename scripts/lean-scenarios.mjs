@@ -20,7 +20,8 @@
  * `--write` overwrites `calls` (and refreshes `toolchain` and the workspace's
  * own `lean-toolchain` file); the rest of a scenario is its hand-written seed.
  * Run `--write` only to re-record deliberately, and `--check` straight after.
- * It records nothing while the library of the repository is not built from its
+ * `--check` builds the library of the repository first, if it has to.
+ * `--write` records nothing while the library of the repository is not built from its
  * sources as they are, and leaves a scenario as it is when a run ended for a
  * reason that is no answer of Lean (T-P6-473).
  *
@@ -32,7 +33,7 @@ import { availableParallelism, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { checkingToolchain, decodeScenario, encodeScenario, libraryIsBuilt, materializeScenario, noAnswers, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
+import { checkingToolchain, decodeScenario, encodeScenario, LIBRARIES, libraryIsBuilt, materializeScenario, noAnswers, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
 import { leave, leaveNothing, leftFiles } from "./lib/left-files.mjs"
 import { DRIVERS } from "../packages/cli/test/fixtures/lean/drivers.ts"
 
@@ -93,6 +94,15 @@ export async function main(argv, folder = SCENARIOS) {
   if (mode === "--write" && !child && !libraryIsBuilt(processToolchain(resolveLake()), REPO)) {
     console.error("lean-scenarios: nothing is recorded: the library of this repository is not built from its sources as they are. First: lake build TsLean TsLeanCorpus")
     return 1
+  }
+  if (mode === "--check" && !child) {
+    // Some scenarios read modules that their own build does not make, and what is missing is no other answer of Lean (T-P6-701).
+    const { exit, diagnostics, lines } = await processToolchain(resolveLake()).buildAsync(REPO, LIBRARIES)
+    if (exit !== 0) {
+      const said = [...diagnostics.filter((d) => d.severity === "error").map((d) => `${d.file}:${d.line}: ${d.message}`), ...lines]
+      console.error(`lean-scenarios: nothing was compared: the library of this repository cannot be built:\n${said.slice(-20).join("\n")}`)
+      return 1
+    }
   }
   if (!child && selected.length > 1) {
     const started = Date.now()

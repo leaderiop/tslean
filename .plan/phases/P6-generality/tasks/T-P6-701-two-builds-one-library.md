@@ -18,6 +18,10 @@ touches:
   - "packages/cli/test/lean-toolchain.test.ts"
   - "packages/cli/test/module-isolation.test.ts"
   - "scripts/check-lean-seam.mjs"
+  - "packages/translate/test/lean-probe-cache.test.ts"
+  - "scripts/lean-scenarios.mjs"
+  - "packages/cli/src/lean/recorded.ts"
+  - "packages/cli/src/lean/recording.ts"
   - "docs/cli.md"
 kpis: []
 adrs: []
@@ -67,3 +71,14 @@ The other one said 8 PROVEN. So a good project is refused, and the advice is abo
 - [ ] Ten cold starts of `lean-scenarios.mjs --check`, all green
 
 ## Handoff log
+
+**2026-12-30, a091-successor-2.** The lock is in `packages/cli/src/lean/build-lock.ts`, for every build that starts in `callsOver`.
+- **Which folders.** The workspace and each package that its lakefiles require by path, by real path, each once, taken in the order of the paths.
+- **When.** Holding the lock of a library for a whole build would make every two projects that share it wait for each other. So a build first asks Lake, under the lock of its workspace, what is missing (`lake build --no-build` names each module that has to be made and whose imports are there). Are these all of the workspace, it goes on under that one lock. Otherwise it takes all the locks, asks again, and builds.
+- **Cost.** 0.17 s for a build in a workspace that requires this repository, all of it built (0.15 s before, 0.32 s now, three times each).
+- **`lean-scenarios.mjs --check`** builds through the same call, so it has the locks. That was not enough: three scenarios read `TsLeanCorpus`, which their own build does not make, so a cold start alone was red there. It now builds `TsLean` and `TsLeanCorpus` first, and where that fails it says so and compares nothing.
+- **The message.** A compiled file that was gone is named with its folder, with the likely cause, and that it says nothing about the project. The advice about `include_str` is not added to it.
+- **Trial with the product**, two `verify` at once, library not built. Before: 1 of 4 rounds without the store refused a good project, none of 2 with the store. After: 10 rounds without and 10 with it, all 40 runs green.
+- **Rows.** Four of the five new rows with the real Lake are red on the old `adapter.ts`. The fifth, that nobody waits who need not, is green on both.
+- **The shell text** also ran under dash 0.5.13, by hand.
+- **What it does not cover.** A `lake build` that somebody starts by hand takes no lock. If the sources of a library change between the question and the build, two builds can still make it at once.

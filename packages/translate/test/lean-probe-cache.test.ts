@@ -168,7 +168,7 @@ describe("one input changed on its own is a miss", () => {
     expect(names).toEqual([
       ...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => `packages/translate/test/support/${f}`),
       "scripts/lib/marks.mjs",
-      ...["adapter.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts", "start.ts"].map((f) => `packages/cli/src/lean/${f}`),
+      ...["adapter.ts", "build-lock.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts", "start.ts"].map((f) => `packages/cli/src/lean/${f}`),
     ])
     // `harnessFiles` reads the imports with one expression; TypeScript's parser gives the same files.
     const { loadedBy } = (await import(join(REPO, "scripts/lib/module-loads.mjs"))) as { loadedBy: (root: string, roots: readonly string[]) => ReadonlyMap<string, { readonly files: ReadonlySet<string> }> }

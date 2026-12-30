@@ -392,8 +392,8 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
   const tree = (files: Readonly<Record<string, string>>): string => {
     const root = temp()
     const doors = {
-      "index.ts": ["adapter", "built", "diagnostics", "discovery", "helper-watch", "inspect", "judge-build", "kept-library", "lakefile", "toolchain", "version", "wall", "workspace"],
-      "start.ts": ["adapter", "diagnostics", "discovery", "lakefile"],
+      "index.ts": ["adapter", "build-lock", "built", "diagnostics", "discovery", "helper-watch", "inspect", "judge-build", "kept-library", "lakefile", "toolchain", "version", "wall", "workspace"],
+      "start.ts": ["adapter", "build-lock", "diagnostics", "discovery", "lakefile"],
     }
     const module = Object.entries(doors).flatMap(([door, loads]) => [
       [`${MOD}/${door}`, loads.map((name) => `export * from "./${name}.ts"\n`).join("")] as const,
@@ -549,7 +549,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     expect(gate(tree({ "packages/translate/test/t.test.ts": `import "../../cli/src/lean/start.ts"\n` })).code).toBe(0)
   })
   it.each([
-    ["itself", { [`${MOD}/start.ts`]: `export * from "./adapter.ts"\nexport * from "./diagnostics.ts"\nexport * from "./discovery.ts"\nexport * from "./lakefile.ts"\nexport { x } from "./helper-watch.ts"\n` }],
+    ["itself", { [`${MOD}/start.ts`]: `export * from "./adapter.ts"\nexport * from "./build-lock.ts"\nexport * from "./diagnostics.ts"\nexport * from "./discovery.ts"\nexport * from "./lakefile.ts"\nexport { x } from "./helper-watch.ts"\n` }],
     ["through a module it may load", { [`${MOD}/adapter.ts`]: `import { x } from "./version.ts"\nimport { y } from "./helper-watch.ts"\n` }],
   ])("L6: a door that loads more than its list fails, naming the module (%s)", (_, files) => {
     const { code, stderr } = gate(tree(files))
@@ -558,7 +558,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
   })
   it("L6: a type is not loaded; a list that is longer than what the door loads fails", () => {
     expect(gate(tree({ [`${MOD}/adapter.ts`]: `import type { X } from "./helper-watch.ts"\n` })).code).toBe(0)
-    const r = gate(tree({ [`${MOD}/start.ts`]: `export * from "./adapter.ts"\nexport * from "./diagnostics.ts"\nexport * from "./discovery.ts"\n` }))
+    const r = gate(tree({ [`${MOD}/start.ts`]: `export * from "./adapter.ts"\nexport * from "./build-lock.ts"\nexport * from "./diagnostics.ts"\nexport * from "./discovery.ts"\n` }))
     expect(r.code).toBe(1)
     expect(r.stderr).toContain(`${MOD}/start.ts: L6 does not load lakefile.ts any more`)
   })
