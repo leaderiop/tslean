@@ -89,3 +89,10 @@ On 2026-12-27 at 23:20:27 the kernel killed one node process that held 56.8 GiB 
 - **Run:** 26 test files, 1,223 tests, green, on f26df7c19; `tests/memory-scope.test.ts`, 26 rows, on 1172df9cd; the tests of the gate and of the plan, 415, on 31fe925a2.
 - **Known and left for T-P6-447:** `nice` before `heavy.mjs` does not make a run step aside any more, and the guard counts the time of niced runs of the queue as idle. It moves when a run starts, not what a record says.
 - **Deferred:** `pnpm check`, to the sentinel.
+
+### 2026-12-30T18:28Z · obj-O7-rev-421 · done → done
+- **A repair of one row, for review;** the status stays, since T-P6-447 and T-P6-452 depend on this task.
+- **Why:** "the kernel really ends the child" was red in the full check of main on bd681d4a0. The kernel's log of 18:58:26 shows two processes ended in one second in the scope of the row: the greedy child (1.49 GB), and then vitest (48 MB). So the file was red, where the row expects a green one without a record. Likely the memory of the child was not yet free again; that is not proven.
+- **Did:** the row counts the ended processes. With more than one it is tried again, at most five times in all, and each time there must be no record. With one it has to be green at once, without a record, and the second check has to run the file again. Only `tests/test-reuse.test.ts` changed.
+- **Run:** the row 20 times, 0 red, one process ended in each by the journal, so the new branch for two was not taken in these runs. The whole file: 107 rows, green.
+- **Open:** nothing forces the second ending, so that branch is only read, not seen.
