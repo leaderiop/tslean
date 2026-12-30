@@ -13,6 +13,23 @@ human_gate: null
 touches:
   - "scripts/lib/test-record-run.mjs"
   - "tests/test-record.test.ts"
+  - "scripts/check-assumptions.mjs"
+  - "scripts/check-corpus-sourcemaps.mjs"
+  - "scripts/check-determinism.mjs"
+  - "scripts/check-harness.mjs"
+  - "scripts/check-mutation-demo-copy.mjs"
+  - "scripts/drt-mutation.mjs"
+  - "scripts/gen-corpus-lean.mjs"
+  - "scripts/gen-tsir-goldens.mjs"
+  - "scripts/hand-mutants.mjs"
+  - "scripts/mutation-enumerate.mjs"
+  - "scripts/mutation-ledger.mjs"
+  - "scripts/mutation-runner.mjs"
+  - "scripts/run-check.mjs"
+  - "scripts/tsl-census.mjs"
+  - "scripts/lib/step-child.mjs"
+  - "scripts/lib/handed-over.mjs"
+  - "tests/handed-over.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -40,9 +57,13 @@ It meets this file because it prints far more lines than most at its end, one fo
 1. `scripts/lib/test-record-run.mjs` waits until its output has been handed over, and then exits.
 2. A reader that never reads is not waited for longer than the limit of the run, and one that has gone does not make a red run green.
 
+3. **Added by the coordinator, 2026-12-30:** the same pattern in our other scripts. These print their report or their findings and then call `process.exit`, so a pipe with a late reader can lose the end of them; the exit code stays right: check-assumptions, check-corpus-sourcemaps, check-determinism, check-harness, check-mutation-demo-copy, drt-mutation, gen-corpus-lean, gen-tsir-goldens, hand-mutants, mutation-enumerate, mutation-ledger, mutation-runner, run-check, tsl-census, and `lib/step-child.mjs`. The others print at most a few lines before it.
+   - `ts-lean` itself does not have the fault: `packages/cli/src/main.ts` waits for both outputs since c3413cfb9 (2026-09-30). Tried with 3,000 errors and a reader held for 25 s: all lines, whole JSON, the right exit code.
+
 ## What applies
 - The script is a part of every key, so the change ends all kept records once. It lands together with T-P6-712, which does the same.
 
 ## Acceptance criteria
 - [ ] A row with the real script and a test file of many slow tests, whose reader is held: all lines and the totals are there. It is red without the change.
+- [ ] The scripts of point 3 wait for their output, and a guard names a new script that prints a report and then calls `process.exit`.
 - [ ] A row: a red run stays red when its reader is late.
