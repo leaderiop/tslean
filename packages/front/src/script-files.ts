@@ -1,7 +1,8 @@
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
 import { SyntaxKind, certain, isEsLibraryPath, isTypeNode } from "./tsapi.ts"
-import { isFunctionLike, outermost } from "./lower/syntax-shape.ts"
+import { MAKERS_OF_CODE } from "./lower/built-in-unshown.ts"
+import { isDeclaredName, isFunctionLike, outermost } from "./lower/syntax-shape.ts"
 import { isWritten } from "./lower/written-names.ts"
 
 /**
@@ -108,8 +109,6 @@ export const SCRIPT_FILES_ID = "a:script-files.1"
 /** At most this many files are named in the entry (the rest are counted). */
 const NAMED_SCRIPTS = 5
 const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(["globalThis", "window", "self", "global"])
-/** What makes code of a text. */
-const CODE_MAKERS: ReadonlySet<string> = new Set(["eval", "Function"])
 
 interface Access {
   readonly argumentExpression?: Node
@@ -138,11 +137,14 @@ function reachesGlobals(file: SourceFile, adapter: CheckerAdapter): boolean {
 }
 function isGlobalUse(node: Node, adapter: CheckerAdapter): boolean {
   const text = seen(node).text!
-  if (!CODE_MAKERS.has(text) && !GLOBAL_OBJECTS.has(text)) return false
+  if (!MAKERS_OF_CODE.has(text) && !GLOBAL_OBJECTS.has(text)) return false
+  // `{ globalThis }` hands the object on. The `global` of `declare global` and of `regexp.global` is no use of it.
+  const isShorthand = node.parent.kind === SyntaxKind.ShorthandPropertyAssignment
+  if (GLOBAL_OBJECTS.has(text) && isDeclaredName(node) && !isShorthand) return false
   // Not a name of the program, or a key of an object in it: `self` is a common one.
-  const symbol = certain(() => adapter.symbolAt(node))
+  const symbol = certain(() => (isShorthand ? adapter.shorthandValueSymbol(node.parent) : adapter.symbolAt(node)))
   if (symbol !== undefined && certain(() => adapter.declarationsOf(symbol)).some((declaration) => !certain(() => adapter.sourceFileOf(declaration))!.isDeclarationFile && !isAmbient(declaration))) return false
-  return CODE_MAKERS.has(text) || !isPlainRead(node)
+  return MAKERS_OF_CODE.has(text) || !isPlainRead(node)
 }
 /** `globalThis.name` and `globalThis["name"]`, not written, where the name is not the global object again or a maker of code. */
 function isPlainRead(object: Node): boolean {
@@ -150,7 +152,7 @@ function isPlainRead(object: Node): boolean {
   if ((access.kind !== SyntaxKind.PropertyAccessExpression && access.kind !== SyntaxKind.ElementAccessExpression) || isWritten(access)) return false
   const key = access.kind === SyntaxKind.PropertyAccessExpression ? seen(access).name! : (access as unknown as Access).argumentExpression!
   const text = key.kind === SyntaxKind.Identifier && access.kind === SyntaxKind.ElementAccessExpression ? undefined : seen(key).text
-  return text !== undefined && !GLOBAL_OBJECTS.has(text) && !CODE_MAKERS.has(text)
+  return text !== undefined && !GLOBAL_OBJECTS.has(text) && !MAKERS_OF_CODE.has(text)
 }
 /** A `this` of the file itself is the global object in a script. */
 function isOfTheFile(node: Node): boolean {
