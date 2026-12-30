@@ -37,7 +37,7 @@
  * `node scripts/test-record.mjs on` turns it on again and drops the records.
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
@@ -51,7 +51,28 @@ import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, limitOf, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, limitOf, lookUp, markable, marksOf, pruneRecords, pruneRuns, readRecords, removeRun, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+
+/** Does this process still run? One that is not ours does. */
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0)
+  } catch (error) {
+    return error.code !== "ESRCH"
+  }
+  return true
+}
+
+/**
+ * Removes what killed runs left under the name that their folders had before T-P6-699, as `pruneRuns` does under the name of now. A branch from before that still makes them. It
+ * stands here because a change of test-record.mjs ends every kept result.
+ */
+function pruneOldRuns(folder) {
+  for (const name of globSync("tsl-measure-*", { cwd: folder })) {
+    const pid = Number(/^tsl-measure-(\d+)-/.exec(name)?.[1])
+    if (pid > 0 && !isRunning(pid)) removeRun(path.join(folder, name))
+  }
+}
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
 export const DAILY_MS = 23 * 3_600_000
@@ -215,6 +236,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     mkdirSync(directory, { recursive: true })
     pruneRecords(directory)
     pruneRuns(path.join(root, ".tmp"))
+    pruneOldRuns(path.join(root, ".tmp"))
     tracer = buildTracer(directory)
     shared = sharedPart(root, env)
     tree = worktree(root)

@@ -60,9 +60,10 @@ describe.runIf(linux)("what a run leaves", () => {
 
   it("what a killed check left in the worktree is removed, and not what another one uses", async () => {
     const gone = spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
-    for (const pid of [gone, process.pid]) put(`.tmp/${MEASURE}${pid}-abc/t/x`, "")
+    for (const pid of [gone, process.pid]) for (const name of [MEASURE, "tsl-measure-"]) put(`.tmp/${name}${pid}-abc/t/x`, "")
+    put(".tmp/tsl-measure-notes/x", "")
     await start({ select: () => false })
-    expect(readdirSync(path.join(root, ".tmp"))).toEqual([`${MEASURE}${process.pid}-abc`])
+    expect(readdirSync(path.join(root, ".tmp")).sort()).toEqual([`${MEASURE}${process.pid}-abc`, `tsl-measure-${process.pid}-abc`, "tsl-measure-notes"])
   })
 
   it("a test that uses a build of Lean older than its sources leaves no key", async () => {
