@@ -141,6 +141,22 @@ const v = 1
 export function f(): number { return v }
 ```
 
+### TSL-E012: Name declared twice
+
+Instead: Give one of the two another name. A comment that silences the error of TypeScript does not make them one.
+
+```ts
+// a.ts
+export function net(): number {
+  const price = {
+    net: 1,
+    // @ts-ignore TypeScript reports the second name. JavaScript drops the first value without a word.
+    net: 2,
+  }
+  return price.net
+}
+```
+
 ## Types
 
 ### TSL-E100: A value typed `any` cannot be verified
