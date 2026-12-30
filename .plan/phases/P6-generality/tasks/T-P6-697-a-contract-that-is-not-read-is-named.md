@@ -30,6 +30,7 @@ touches:
   - "packages/cli/test/lean-comparison.test.ts"
   - "packages/cli/test/unread-annotations.test.ts"
   - "packages/cli/test/analyze-declared-values.test.ts"
+  - "packages/cli/test/reliance-id-collision.test.ts"
   - "packages/cli/test/fixtures/analyze-declared-values/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/008-tsl-diagnostics.md"
