@@ -142,7 +142,8 @@ describe("heavy.mjs is killed outright", () => {
     const next = start(["--kind", "full", "--", "true"], { TSL_HEAVY_LEFT_MS: "100", TSL_HEAVY_NAME_HOLDERS_MS: "800" })
     const said = read(next)
     await until(() => expect(said.err).toContain("Its heavy.mjs is gone"))
-    expect(said.err).toMatch(new RegExp(`slot-full-0: pid ${child.pid} sh -c [^]*: 2 stopped\\. [^]*nothing is ended here\\. To free the slot, look at these processes and end them: (?:${owner.group} ${pids[0]}|${pids[0]} ${owner.group})\\n`))
+    // test-record.mjs runs this file under a tracer, and there a stopped process has a state of its own
+    expect(said.err).toMatch(new RegExp(`slot-full-0: pid ${child.pid} sh -c [^]*: 2 stopped(?: by a tracer)?\\. [^]*nothing is ended here\\. To free the slot, look at these processes and end them: (?:${owner.group} ${pids[0]}|${pids[0]} ${owner.group})\\n`))
     expect(pids.filter(alive)).toEqual(pids)
     expect(slotNames()).toEqual(["slot-full-0"])
     for (const pid of [owner.group, ...pids]) process.kill(pid, "SIGKILL")
