@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -45,9 +45,6 @@ console.log(JSON.stringify(all))`
   expect(code, stderr).toBe(0)
   return JSON.parse(stdout) as Record<string, string>
 }
-/** The text with every line silenced. */
-const silenced = (text: string): string => text.split("\n").map((line) => `// @ts-ignore\n${line}`).join("\n")
-
 const F = "export const f = (): unknown =>"
 /** The program, what Node makes of it, the error that the comment silences, and where it stands. */
 const REFUSED: Readonly<Record<string, readonly [text: string, node: string, code: number, at: string]>> = {
@@ -88,99 +85,189 @@ describe("a type used as a value under a comment", () => {
   })
 })
 
-/** A program for an error of the grammar, and what `f(1)` gives in Node after TypeScript has compiled it. */
-type Grammar = Readonly<Record<string, readonly [code: number, text: string, node: string]>>
-const NOT_LOADED: Grammar = {
-  "rest not last": [1014, "const g = (\n...a: number[], b: number): number => b\nexport const f = (n: number): number => n", "SyntaxError"],
-  "async getter": [1042, "class K {\nasync get v(): Promise<number> { return 1 } }\nexport const f = (n: number): number => n", "SyntaxError"],
-  "default on a rest": [1048, "const g = (\n...a: number[] = []): number => 1\nexport const f = (n: number): number => n", "SyntaxError"],
-  "setter with two": [1049, "class K { set v(\na: number, b: number) {} }\nexport const f = (n: number): number => n", "SyntaxError"],
-  "getter with a parameter": [1054, "class K {\nget v(a: number): number { return 1 } }\nexport const f = (n: number): number => n", "SyntaxError"],
-  "with": [1101, "export const f = (n: number): number => {\nwith ({ n: 5 }) { return n } }", "SyntaxError"],
-  "delete of a parameter": [1102, "export const f = (n: number): number => {\ndelete n\nreturn n }", "SyntaxError"],
-  "break to an outer function": [1107, "export const f = (n: number): number => { for (const x of [1, 2]) { [3].forEach(() => {\nbreak }) }\nreturn 1 }", "SyntaxError"],
-  "return in module": [1108, "export const f = (n: number): number => n\nreturn 1", "SyntaxError"],
-  "duplicate default": [1113, "export const f = (n: number): number => { switch (n) { case 1: return 1; default: return 2\ndefault: return 3 } }", "SyntaxError"],
-  "continue to a block": [1115, "export const f = (n: number): number => { q: { for (const x of [1]) {\ncontinue q } }\nreturn 1 }", "SyntaxError"],
-  "const without initializer": [1155, "export const f = (n: number): number => {\nconst a: number\nreturn n }", "SyntaxError"],
-  "extends twice": [1172, "class A {}\nclass K extends A\nextends A {}\nexport const f = (n: number): number => n", "SyntaxError"],
-  "extends two": [1174, "class A {}\nclass B {}\nclass K\nextends A, B {}\nexport const f = (n: number): number => n", "SyntaxError"],
-  "export in a function": [1184, "export const f = (n: number): number => {\nexport const a = 1\nreturn 1 }", "SyntaxError"],
-  "for of with two": [1188, "export const f = (n: number): number => { let t = 0\nfor (const a, b of [1]) t++\nreturn t }", "SyntaxError"],
-  "for of with a value": [1190, "export const f = (n: number): number => { let t = 0\nfor (const a = 1 of [1]) t++\nreturn t }", "SyntaxError"],
-  "yield in a plain function": [1214, "export const f = (n: number): number => {\nyield\nreturn n }", "SyntaxError"],
-  "arguments declared": [1215, "export const f = (n: number): number => {\nconst arguments = 1\nreturn n }", "SyntaxError"],
-  "import in a block": [1232, "export const f = (n: number): number => {\nimport { v } from \"./lib.ts\"\nreturn 1 }", "SyntaxError"],
-  "await as a name": [1262, "const await = 5\nexport const f = (n: number): number => n", "SyntaxError"],
-  "await in a callback": [1308, "export const f = async (n: number): Promise<number> => {\n[1].forEach((x) => { await x })\nreturn n }", "SyntaxError"],
-  "object shorthand with a value": [1312, "export const f = (n: number): number => { const a = 1\nconst o = { a = 2 }\nreturn 1 }", "SyntaxError"],
-  "labelled function": [1344, "export const f = (n: number): number => {\nq: function g(): number { return 1 }\nreturn 1 }", "SyntaxError"],
-  "use strict with a default": [1346, "function g(a = 1): number {\n\"use strict\"\nreturn a }\nexport const f = (n: number): number => n", "SyntaxError"],
-  "generator constructor": [1368, "class K {\n*constructor() {} }\nexport const f = (n: number): number => n", "SyntaxError"],
-  "regexp flag twice": [1500, "export const f = (n: number): number =>\n/a/gg.test(\"a\") ? 1 : 0", "SyntaxError"],
-  "regexp range": [1517, "export const f = (n: number): number =>\n/[b-a]/.test(\"a\") ? 1 : 0", "SyntaxError"],
-  "regexp group unknown": [1532, "export const f = (n: number): number =>\n/\\k<a>(?<b>a)/.test(\"a\") ? 1 : 0", "SyntaxError"],
-  "regexp escape with u": [1535, "export const f = (n: number): number =>\n/\\-/u.test(\"-\") ? 1 : 0", "SyntaxError"],
-  "no default to import": [1192, "import d from \"./lib.ts\"\nexport const f = (n: number): number =>\nd", "SyntaxError"],
-  "an import of a name that is not there": [2305, "import {\ngone } from \"./lib.ts\"\nexport const f = (n: number): number => gone", "SyntaxError"],
-  "an import of a name that is almost there": [2724, "import {\nagemt } from \"./long.ts\"\nexport const f = (n: number): number => agemt", "SyntaxError"],
-  "an import of the default by a name": [2614, "import {\nonly } from \"./only.ts\"\nexport const f = (n: number): number => only", "SyntaxError"],
-  "an export of another file that is not there": [2305, "export {\ngone } from \"./lib.ts\"\nexport const f = (n: number): number => n", "SyntaxError"],
-  "an export of a name that is not there": [2304, "export {\ngone }\nexport const f = (n: number): number => n", "SyntaxError"],
-  "an export of a name that is almost there": [2552, "const agent = 1\nexport {\nagemt }\nexport const f = (n: number): number => n + agent", "SyntaxError"],
-}
-const RUNS: Grammar = {
-  "optional before required": [1016, "const g = (a?: number,\nb: number): number => b\nexport const f = (n: number): number => g(1, 2)", "2"],
-  "modifier twice": [1030, "class K {\nreadonly readonly v = 1 }\nexport const f = (n: number): number => new K().v", "1"],
-  "question on a rest": [1047, "const g = (\n...a?: number[]): number => 1\nexport const f = (n: number): number => n", "1"],
-  "setter with a default": [1052, "class K {\nset v(a: number = 1) { } }\nexport const f = (n: number): number => n", "1"],
-  "enum without a value after a text": [1061, "enum E { A = \"a\",\nB }\nexport const f = (n: number): number =>\nE.B === undefined ? 1 : 0", "1"],
-  "async without Promise": [1064, "export const f = async (n: number):\nnumber => n", "1"],
-  "static constructor": [1089, "class K {\nstatic constructor() {} }\nexport const f = (n: number): number => n", "1"],
-  "setter with a result": [1095, "class K {\nset v(a: number): number { } }\nexport const f = (n: number): number => n", "1"],
-  "object with a question": [1162, "const o = {\na?: 5 }\nexport const f = (n: number): number => n", "1"],
-  "enum member computed": [1164, "enum E {\n[\"a\" + \"b\"] = 5 }\nexport const f = (n: number): number => n", "1"],
-  "comma in a computed name": [1171, "const o = {\n[1, 2]: 5 }\nexport const f = (n: number): number => n", "1"],
-  "catch with a type": [1196, "export const f = (n: number): number => { try { throw new Error(\"a\") }\ncatch (e: string) { return 1 } }", "1"],
-  "decorator": [1206, "const d = (x: any): any => x\n@d\nfunction g(): number { return 1 }\nexport const f = (n: number): number => n", "1"],
-  "abstract outside of a class": [1242, "abstract const a = 1\nexport const f = (n: number): number => n", "1"],
-  "abstract in a plain class": [1244, "class K {\nabstract m(): number }\nexport const f = (n: number): number => n", "1"],
-  "abstract with a body": [1245, "abstract class K {\nabstract m(): number { return 1 } }\nexport const f = (n: number): number => n", "1"],
-  "interface with a body": [1246, "interface I { a: number\n= 5 }\nexport const f = (n: number): number => n", "1"],
-  "type with a default": [1247, "type T = { a: number\n= 1 }\nexport const f = (n: number): number => n", "1"],
-  "infer outside": [1338, "type T =\ninfer U\nconst a: T = 1\nexport const f = (n: number): number => a + n", "2"],
-  "void tested": [1345, "const g = (): void => {}\nexport const f = (n: number): number => {\nif (g()) return 1\nreturn 0 }", "0"],
-  "const assertion on a call": [1355, "export const f = (n: number): number =>\n(Math.abs(n) as const)", "1"],
-  "tagged chain": [1358, "const o = { g: (x: unknown): number => 1 }\nexport const f = (n: number): number =>\no?.g`a`", "1"],
-  "regexp back reference to nothing": [1533, "export const f = (n: number): number =>\n/\\2(a)/.test(\"a\") ? 1 : 0", "0"],
-  "import type of a name that is not there": [2305, "import type {\ngone } from \"./lib.ts\"\nexport const f = (n: number): number => n", "1"],
-  "an import of a type that is not there": [2305, "import {\ntype gone, v } from \"./lib.ts\"\nexport const f = (n: number): number => v", "1"],
-  "export type of a name that is not there": [2304, "export type {\ngone }\nexport const f = (n: number): number => n", "1"],
-  "a type that is not there": [2304, "export const f = (n:\nGone): number => 1", "1"],
-}
+/** A statement and an error of it. Node reads nothing of a file with one of these, once TypeScript has compiled it. */
+const NOT_LOADED: readonly (readonly [code: number, text: string])[] = [
+  [1014, "const g = (...a: number[], b: number) => b"],
+  [1048, "const g = (...a: number[] = []) => 1"],
+  [1049, "class K { set v() {} }"],
+  [1053, "class K { set v(...a: any) {} }"],
+  [1054, "class K { get v(a: number) { return 1 } }"],
+  [1091, "for (const a, b in {}) {}"],
+  [1215, "function g(): void { arguments = 1 as any }"],
+  [1215, "function g(): void { eval = 1 as any }"],
+  [1101, "function g(): void { with ({}) {} }"],
+  [1102, "function g(): void { let a = 1; delete a }"],
+  [1103, "function g(): void { for await (const x of []) {} }"],
+  [1107, "function g(): void { continue }"],
+  [1107, "function g(): void { break }"],
+  [1106, "let async: any; for (async of []) {}"],
+  [1107, "function g(): void { for (;;) { (() => { break })() } }"],
+  [1108, "return 1"],
+  [2339, "class K { m() { return this.#z } }"],
+  [1113, "switch (1 as number) { default: default: }"],
+  [1115, "q: { for (;;) { continue q } }"],
+  [1107, "function g(): void { break q }"],
+  [1123, "const"],
+  [1214, "let;"],
+  [1155, "const a: number"],
+  [1155, "using a"],
+  [1156, "if (1) const a = 1"],
+  [1156, "if (1) let a = 1"],
+  [1163, "function g(): void { yield 1 }"],
+  [1172, "class A {} class K extends A extends A {}"],
+  [1174, "class A {} class B {} class K extends A, B {}"],
+  [1182, "const { a }"],
+  [1182, "let [a]"],
+  [1186, "const [...a = []] = [1]"],
+  [1188, "for (const a, b of []) {}"],
+  [1189, "for (const a = 1 in {}) {}"],
+  [1190, "for (const a = 1 of []) {}"],
+  [1197, "try {} catch (e = 1) {}"],
+  [1210, "class K { m() { var arguments = 1 } }"],
+  [1210, "class K { m(eval: number) { } }"],
+  [1211, "class { }"],
+  [1214, "\"use strict\"; let static = 1"],
+  [1213, "class K { m() { let static = 1 } }"],
+  [1214, "let static = 1"],
+  [1215, "let eval = 1"],
+  [1258, "{ export default 1 }"],
+  [1232, "{ import a from \"./b.ts\" }"],
+  [1233, "{ export * from \"./b.ts\" }"],
+  [1262, "let await = 1"],
+  [1300, "const h = async () => { with ({}) {} }"],
+  [1308, "function g(): void { await 1 }"],
+  [1312, "const o = { f = 1 }"],
+  [1341, "class K { get constructor() { return 1 } }"],
+  [1344, "function g(): void { q: function h() {} }"],
+  [1344, "function g(): void { q: const a = 1 }"],
+  [1344, "function g(): void { q: class A {} }"],
+  [1346, "function h(a = 1) { \"use strict\" }"],
+  [1347, "function h({ a }: any) { \"use strict\" }"],
+  [1359, "function g(): void { async () => { let await = 1 } }"],
+  [1359, "const h = async (await: number) => 1"],
+  [1368, "class K { *constructor() {} }"],
+  [1368, "class K { async *constructor() {} }"],
+  [1156, "if (1) using a = null"],
+  [18016, "#a in f"],
+  [18016, "const o = { #a: 1 }"],
+  [1232, "function g(): void { import \"./b.ts\" }"],
+  [1233, "function g(): void { export {} }"],
+  [1491, "export using a = null"],
+  [1492, "using { a } = null as any"],
+  [1493, "for (using a in {}) {}"],
+  [1494, "for (await using a in {}) {}"],
+  [1495, "export await using a = null"],
+  [1547, "switch (1 as number) { case 1: using a = null }"],
+  [1548, "switch (1 as number) { case 1: await using a = null }"],
+  [18011, "class K { #a = 1; m() { delete this.#a } }"],
+  [18012, "class K { #constructor = 1 }"],
+  [18013, "class K { #a = 1 } new K().#a"],
+  [18016, "f.#a"],
+  [18024, "enum E { #a = 1 }"],
+  [18037, "class K { static { await 1 } }"],
+  [18038, "class K { static { for await (const x of []) {} } }"],
+  [18041, "class K { static { return } }"],
+  [1214, "let let = 1"],
+  [2660, "function g(): void { super.a }"],
+  [2337, "function g(): void { super() }"],
+  [2462, "const [...a, b] = [1, 2]"],
+  [2660, "const h = () => super.a"],
+  [2699, "class K { static prototype = 1 }"],
+  [2699, "class K { static prototype: number }"],
+  [2699, "class K { static prototype() {} }"],
+  [2337, "class A {} class K extends A { a = super() }"],
+  [2462, "const h = ([...a, b]: number[]) => 1"],
+  [1106, "for (async of [1]);"],
+  [1107, "q: for (;;) { const h = () => { continue q } }"],
+  [1346, "const h = ({ a }: any) => { \"use strict\" }"],
+  [1091, "for (let a, b in {}) ;"],
+  [1189, "for (var a = 1 in {}) ;"],
+  [1190, "for (var a = 1 of []) ;"],
+  [1197, "try {} catch ({ a } = 1) {}"],
+  [1155, "for (const a;;) {}"],
+  [2339, "class K { m(o: any) { return this.#z } }"],
+  [2339, "class K { m(o: any) { return this.#z } }"],
+  // A name that is not there.
+  [1192, "import d from \"./lib.ts\"; d"],
+  [1192, "import d, { v } from \"./lib.ts\"; v; d"],
+  [2305, "import { gone } from \"./lib.ts\"; gone"],
+  [2305, "export { default } from \"./lib.ts\""],
+  [2724, "import { agemt } from \"./long.ts\"; agemt"],
+  [2614, "import { only } from \"./only.ts\"; only"],
+  [2305, "export { gone } from \"./lib.ts\""],
+  [2304, "export { gone }"],
+  [2552, "const agent = 1; export { agemt }"],]
+/** Node reads the file: what the error is about is dropped with the types, or JavaScript allows it. */
+const LOADED: typeof NOT_LOADED = [
+  [1014, "type T = (...a: number[], b: number) => void"],
+  [1014, "declare function h(...a: number[], b: number): void"],
+  [1048, "type T = (...a: number[] = []) => void"],
+  [1049, "interface I { set v() }"],
+  [1054, "interface I { get v(a: number): number }"],
+  [1214, "type static = 1"],
+  [1214, "interface let {}"],
+  [1214, "type T<static> = static"],
+  [1215, "type T = (eval: number) => void"],
+  [1215, "declare const eval: number"],
+  [1215, "type T = (arguments: number) => void"],
+  [1210, "class K { m(eval: number): void; m(): void {} }"],
+  [1213, "class K { m() { type static = 1 } }"],
+  [1172, "interface I extends A extends A {}"],
+  [1172, "interface A {} interface I extends A extends A {}"],
+  [1174, "declare class K extends A, B {}"],
+  [1211, "declare class {}"],
+  [1233, "{ export type { v } from \"./b.ts\" }"],
+  [1341, "declare class K { get constructor(): number }"],
+  [1156, "if (1) type T = 1"],
+  [1156, "if (1) interface T {}"],
+  [18012, "declare class K { #constructor: number }"],
+  [18016, "interface I { #a: number }"],
+  [18016, "type T = { #a: number }"],
+  [18024, "declare enum E { #a = 1 }"],
+  [2699, "class K { declare static prototype: number }"],
+  [1155, "namespace N { export const a }"],
+  [1155, "namespace N { export const a: number }"],
+  [1206, "@((x: any) => x) const a = 1"],
+  [1042, "const o = { public a: 1 }"],
+  [1024, "const o = { readonly m() {} }"],
+  [1263, "let a!: number = 1"],
+  [1192, "import type d from \"./lib.ts\""],
+  [2305, "import type { gone } from \"./lib.ts\""],
+  [2305, "import { type gone, v } from \"./lib.ts\"; v"],
+  [2305, "export type { gone } from \"./lib.ts\""],
+  [2304, "export type { gone }"],
+  [2304, "const a: Gone = 1"],
+  [2307, "import type { v } from \"./gone.ts\""],]
 
-describe("an error of the grammar or a name that is not there, under a comment", () => {
-  const all = [...Object.values(NOT_LOADED), ...Object.values(RUNS)]
-  const files = Object.fromEntries(all.map(([, text], i) => [`p${i}/a.ts`, silenced(text)]))
-  const more = Object.fromEntries(all.flatMap((_, i) => [[`p${i}/lib.ts`, LIB["lib.ts"]], [`p${i}/only.ts`, "const only = 1\nexport default only\n"], [`p${i}/long.ts`, "export const agent = 1\n"]]))
-  const root = projectOf({ ...files, ...more, "tsconfig.json": programConfig({ compilerOptions: OPTIONS, include: ["*/*.ts"] }) })
-  const errors = read(root)
-  // The errors are silenced, so the compiler writes the files and gives 0 or 2.
-  runCommand(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "-p", join(root, "tsconfig.json"), "--noEmit", "false", "--allowImportingTsExtensions", "false", "--rewriteRelativeImportExtensions", "--outDir", join(root, "out"), "--rootDir", root])
-  writeFileSync(join(root, "out/package.json"), '{"type":"module"}')
-  const node = inNode(join(root, "out"), all.map((_, i) => `p${i}/a.js`), "1")
-  const texts = (table: Grammar, from: number) => Object.entries(table).map(([name, [number, , value]], i) => [name, i + from, number, value] as const)
-
-  it.each(texts(NOT_LOADED, 0))("%s", (_name, i, number, value) => {
-    const own = errors.filter(({ file }) => file === `p${i}/a.ts`)
-    expect(own.map(({ code }) => code)).toEqual(own.map(() => "TSL-E013"))
-    expect(own.map(({ typescriptCode }) => typescriptCode)).toContain(number)
-    expect(own[0]!.message).toMatch(/^Silenced error that the program runs into: TS\d+: .* Node does not load a file/)
-    expect(node[`p${i}/a.js`]).toBe(value)
+describe("an error after which Node does not load the file, under a comment", () => {
+  const all = [...NOT_LOADED, ...LOADED]
+  const root = projectOf({
+    ...LIB, "only.ts": "const only = 1\nexport default only\n", "long.ts": "export const agent = 1\n", "b.ts": "export const v = 1\nexport default 5\n",
+    ...Object.fromEntries(all.map(([, text], i) => [`p${i}.ts`, `export const f: any = () => 1\n// @ts-ignore\n${text}\n`])),
+    // The same without the comment, for the numbers of the errors.
+    ...Object.fromEntries(all.map(([, text], i) => [`shown/p${i}.ts`, `export const f: any = () => 1\n${text.replaceAll('"./', '"../')}\n`])),
+    "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, target: "esnext", lib: ["esnext"], noEmit: false, rewriteRelativeImportExtensions: true, outDir: "out", rootDir: "." }, include: ["*.ts"] }),
+    "shown/tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, target: "esnext", lib: ["esnext"] }, include: ["*.ts"] }),
   })
-  it.each(texts(RUNS, Object.keys(NOT_LOADED).length))("is not %s", (_name, i, _number, value) => {
-    expect(errors.filter(({ file }) => file === `p${i}/a.ts`)).toEqual([])
-    expect(node[`p${i}/a.js`]).toBe(value)
+  const errors = read(root)
+  const shown = read(root, "shown/tsconfig.json")
+  runCommand(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "-p", root])
+  writeFileSync(join(root, "out/package.json"), '{"type":"module"}')
+  const node = inNode(join(root, "out"), all.map((_, i) => `p${i}.js`), "")
+
+  it.each(all.map(([code, text], i) => [code, text, i, i < NOT_LOADED.length] as const))("%i: %s", (code, _text, i, isRefused) => {
+    expect(shown.filter(({ file }) => file === `shown/p${i}.ts`).map(({ typescriptCode }) => typescriptCode)).toContain(code)
+    const own = errors.filter(({ file }) => file === `p${i}.ts`)
+    expect(new Set(own.map((error) => error.code))).toEqual(new Set(isRefused ? ["TSL-E013"] : []))
+    expect(node[`p${i}.js`]).toBe(isRefused ? "SyntaxError" : "1")
+    if (!isRefused) return
+    const its = own.find(({ typescriptCode }) => typescriptCode === code)!
+    expect([its.line, its.message]).toEqual([3, expect.stringMatching(/^Silenced error that the program runs into: TS\d+: .* Node does not load a file (?:with it|that imports or exports a name that is not there)\.$/)])
+  })
+  it("has a row for each number of the rule", () => {
+    const [, numbers] = /const NOT_READ[^[]*\[([^\]]*)\]/.exec(readFileSync(join(REPO, "packages/front/src/project.ts"), "utf8"))!
+    const rows = new Set(NOT_LOADED.map(([code]) => code))
+    expect(numbers!.split(",").map(Number).filter((code) => code > 0 && !rows.has(code))).toEqual([])
   })
 })
 

@@ -10,6 +10,7 @@ import { optionProblems } from "./compiler-options.ts"
 import { declaredTwice, type DeclaredTwice } from "./declared-twice.ts"
 import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
+import { hasModifier, isFunctionLike } from "./lower/syntax-shape.ts"
 import { scriptFiles, sharedNames, type ScriptFiles, type SharedName } from "./script-files.ts"
 import {
   compareWithOwn,
@@ -34,6 +35,7 @@ import {
   type SourceFile,
   type TypeScriptDiagnostic,
   isEsLibraryPath,
+  isTypeNode,
 } from "./tsapi.ts"
 
 export interface ProjectInput {
@@ -433,32 +435,43 @@ function declaredTwiceError({ file, name, first, second }: DeclaredTwice, progra
   }
 }
 
-/** The errors of the grammar (1000 to 1999) that change nothing when the program runs: what they are about is dropped with the types, or JavaScript
- * allows it. Each was run in Node (T-P6-685, TypeScript 7.0.2). Any other number of the grammar is refused, also one that was not tried. */
-const GRAMMAR_THAT_RUNS: ReadonlySet<number> = new Set([
-  1016, 1030, 1047, 1052, 1061, 1064, 1089, 1095, 1162, 1164, 1171, 1196, 1206, 1242, 1244, 1245, 1246, 1247, 1338, 1345, 1355, 1358, 1533,
+/** The errors after which JavaScript cannot read the file, whatever the program is: each was run in Node, in several forms (T-P6-685, TypeScript
+ * 7.0.2). An error that Node takes in some forms is not here (a modifier, a regular expression), and one that was not run is not either. A
+ * label or a key that is there twice is TSL-E012. */
+const NOT_READ: ReadonlySet<number> = new Set([
+  1014, 1048, 1049, 1053, 1054, 1091, 1101, 1102, 1103, 1106, 1107, 1108, 1113, 1115, 1123, 1155, 1156, 1163, 1172, 1174, 1182, 1186,
+  1188, 1189, 1190, 1197, 1210, 1211, 1213, 1214, 1215, 1232, 1233, 1258, 1262, 1300, 1308, 1312, 1341, 1344, 1346, 1347, 1359, 1368, 1491, 1492,
+  1493, 1494, 1495, 1547, 1548, 2337, 2462, 2660, 2699, 18011, 18012, 18013, 18016, 18024, 18037, 18038, 18041,
 ])
-const IMPORT_OR_EXPORT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportDeclaration, SyntaxKind.ImportClause, SyntaxKind.NamedImports, SyntaxKind.ExportDeclaration, SyntaxKind.NamedExports])
+/** No export of the other file has the name (1192 for the default, 2305, 2614, 2724), or this file does not have it (2304, 2552). */
+const NOT_THERE: ReadonlySet<number> = new Set([1192, 2305, 2614, 2724])
+const NOT_HERE: ReadonlySet<number> = new Set([2304, 2552])
+
+const IMPORT_OR_EXPORT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportClause, SyntaxKind.ImportSpecifier, SyntaxKind.ExportDeclaration, SyntaxKind.ExportSpecifier])
+
+/** Whether nothing of `node` is left when the types are dropped. */
+function isErased(node: Node): boolean {
+  // What a class extends is a value, and a type node for the API.
+  if ((isTypeNode(node) && node.kind !== SyntaxKind.ExpressionWithTypeArguments) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || hasModifier(node, SyntaxKind.DeclareKeyword)) return true
+  if (isFunctionLike(node)) return (node as Node & { readonly body?: Node }).body === undefined
+  // Asked of these alone: the API reads another flag of an object or a `new.target` under the same name.
+  if (!IMPORT_OR_EXPORT.has(node.kind)) return false
+  const { isTypeOnly, phaseModifier } = node as Node & { readonly isTypeOnly?: boolean; readonly phaseModifier?: SyntaxKind }
+  return isTypeOnly === true || phaseModifier === SyntaxKind.TypeKeyword
+}
 
 /** What a program runs into where a comment silences this error, if it is one that ends the program or takes a value away. */
 function runsInto({ code, pos }: TypeScriptDiagnostic, file: SourceFile): string | undefined {
+  const around: Node[] = []
+  for (let at: Node | undefined = file; at !== undefined; at = at.forEachChild((child) => (child.pos <= pos && pos < child.end ? child : undefined))) around.push(at)
+  if (around.some(isErased)) return undefined
+  const isIn = (...kinds: readonly SyntaxKind[]): boolean => around.some(({ kind }) => kinds.includes(kind))
   // `"v" cannot be used as a value because it was imported (1361) or exported (1362) using a type-only form`.
   if (code === 1361 || code === 1362) return "The program runs without the value, and the checker reads the name as if it were there."
-  if (code >= 1000 && code < 2000) return GRAMMAR_THAT_RUNS.has(code) ? undefined : "It is an error of the grammar, for which Node does not load a file."
-  // The other file does not export the name (2305, 2614, 2724), or this one does not have it (2304, 2552).
-  const own = code === 2304 || code === 2552
-  if (!own && code !== 2305 && code !== 2614 && code !== 2724) return undefined
-  let clause = false
-  let erased = false
-  const visit = (node: Node): void => {
-    if (pos < node.pos || pos >= node.end) return
-    const { isTypeOnly, phaseModifier } = node as Node & { readonly isTypeOnly?: boolean; readonly phaseModifier?: SyntaxKind }
-    clause ||= node.kind === SyntaxKind.ExportSpecifier || (node.kind === SyntaxKind.ImportSpecifier && !own)
-    erased ||= isTypeOnly === true || phaseModifier === SyntaxKind.TypeKeyword
-    if (node === file || IMPORT_OR_EXPORT.has(node.kind)) node.forEachChild(visit)
-  }
-  visit(file)
-  return clause && !erased ? "Node does not load a file that imports or exports a name that is not there." : undefined
+  // A constant that a namespace exports is a property of an object, and needs no value. A private name that its class does not have is a 2339 as any other.
+  if ((NOT_READ.has(code) && !(code === 1155 && isIn(SyntaxKind.ModuleDeclaration))) || (code === 2339 && file.text[pos] === "#")) return "Node does not load a file with it."
+  const names = NOT_THERE.has(code) ? isIn(SyntaxKind.ImportDeclaration, SyntaxKind.ExportDeclaration) : NOT_HERE.has(code) && isIn(SyntaxKind.ExportSpecifier)
+  return names ? "Node does not load a file that imports or exports a name that is not there." : undefined
 }
 
 /** TSL-E013 at each error that a comment silences and the program runs into (T-P6-685).

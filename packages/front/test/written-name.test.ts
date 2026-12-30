@@ -81,14 +81,14 @@ const WRITES: Readonly<Record<string, readonly [string, string]>> = {
   "g += v": ["TypeError", "g += V"], "g++": ["TypeError", "g++"], "--g": ["TypeError", "--g"], "(g)++": ["TypeError", ";(g)++"], "a chain": ["2", "let z: any = 0\nz = g = V"], "in an expression": ["2", "void (g = V)"],
   "[g] = v": ["2", ";[g] = [V]"], "[...g] = v": ["TypeError", ";[...g] = [V]"], "[g = v] = v": ["2", ";[g = V] = []"], "({ g } = v)": ["2", ";({ g } = { g: V })"], "({ k: g } = v)": ["2", ";({ k: g } = { k: V })"],
   "({ g = v } = v)": ["2", ";({ g = V } = {})"], "({ ...g } = v)": ["TypeError", ";({ ...g } = { a: 1 })"], "[{ k: [g] }] = v": ["2", ";[{ k: [g] }] = [{ k: [V] }]"],
-  "for (g of v)": ["2", "for (g of [V]) {}"], "for (g in v)": ["TypeError", "for (g in { a: 1 }) {}"], "for ([g] of v)": ["2", "for ([g] of [[V]]) {}"], "delete g": ["SyntaxError", "delete g"],
+  "for (g of v)": ["2", "for (g of [V]) {}"], "for (g in v)": ["TypeError", "for (g in { a: 1 }) {}"], "for ([g] of v)": ["2", "for ([g] of [[V]]) {}"],
 }
 const LIB = { "lib.ts": "export const v: number = 1\nexport function g(): number { return 1 }" }
 const G = "function g(): number { return 1 }\n", W = "g = (): number => 2"
 const REFUSED: Readonly<Record<string, Row>> = {
   ...Object.fromEntries(Object.entries(KINDS).flatMap(([kind, [declaration, use, value]]) => Object.entries(WRITES).map(([form, [node, text]]) => {
     const isConstant = kind.startsWith("constant")
-    return [`${kind}: ${form}`, row(isConstant && form !== "g ??= v" && node !== "SyntaxError" ? "TypeError" : node, `${declaration}\n${text.replaceAll("V", value)}${F}${use}`)]
+    return [`${kind}: ${form}`, row(isConstant && form !== "g ??= v" ? "TypeError" : node, `${declaration}\n${text.replaceAll("V", value)}${F}${use}`)]
   }))),
   "in a function that is refused": row("2", `${G}export const w = (): void => { ${W} }${F}g()`),
   "in a function that nobody calls": row("1", `${G}const w = (): void => { ${W} }${F}g()`),

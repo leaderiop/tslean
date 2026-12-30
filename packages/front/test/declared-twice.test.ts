@@ -111,7 +111,8 @@ describe("a name that one scope declares twice", () => {
   const twice = Object.entries(TWICE), once = Object.entries(ONCE)
   const files = Object.fromEntries([...twice.map(([, [text]], i) => [`t${i}.ts`, silenced(text)]), ...once.map(([, [text]], i) => [`o${i}.ts`, silenced(text)])])
   const root = projectOf(files)
-  const errors = withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, message, span }) => ({ code, message, file: span.file, line: span.line })))
+  // A silenced error can be there for a rule of its own (TSL-E013), beside the two declarations.
+  const errors = withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, message, span }) => ({ code, message, file: span.file, line: span.line }))).filter(({ code }) => code !== "TSL-E013")
   const node = inNode(root, Object.keys(files))
   /** Each line of the text is the second of two. */
   const line = (written: number | string): number => Number(written) / 2
