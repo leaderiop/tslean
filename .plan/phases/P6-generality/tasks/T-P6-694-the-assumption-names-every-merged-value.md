@@ -3,7 +3,7 @@ id: T-P6-694
 title: "The assumption about a function from outside names every value that the model holds as one"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-30
 size: S
@@ -80,3 +80,16 @@ What the screen says of the assumption, and the docs (question 2 of the coordina
 - Deviations: none
 - Open: T-P6-680 takes `fractions` out of the list, T-P6-683 `zeros`. What the screen says is a task of its own.
 - Next: a value that turns out to be merged is one entry in the list and one row in the test; the types ask for the row.
+
+### 2026-12-30T12:46Z · obj-O1-rev-430 · review → done (head 500dfbbab)
+- **Did:** read 7e6419333 whole, and 500dfbbab, which changes the spec only. Tried two pairs of my own that the list did not have. No code changed by me.
+- **Acceptance:** the first three criteria hold. Whole suites: in the gate. `pnpm check` is left to the sentinel (PROTOCOL §9.2).
+- **Tree:** 500dfbbab on 2b893a7f1 (T-P6-521). The branch has no task file, so this entry is a commit on main, task file only.
+- **Probes:** found by me: how often a handed function calls another one is merged and was in no entry. `f(once) === f(twice)` is `false` in Node for an `f` that counts the calls, and `(A.calls f).run ≠ some (.ok false)` is PROVEN on 5159b0d7c. Main has the same hole and this change does not make it worse; EL-COMP-013 names it now, with how often and in which order a function reads what it is given (found by the author), and T-P6-680 adds both to the list. `n + 1` beside `1 + n`, told apart by handing over a text, is covered by `c:callers`.
+- **Recordings, regenerated artifacts:** by a script of mine, 7e6419333 against 5159b0d7c: 88 files, the old list replaced by the new one in 921 places, are equal but for hashes; no old text is left. The digest differs in the size and the hash of the report.
+- **Commands:** on 5159b0d7c nine test files, 244 passed: `merged-values`, `function-parameter-determinism`, `program-config`, `same-node-guard`, `builtin-facts-guard`, `source-rows-guard`, `import-layers-translate`, `translate-front-free-guard`, `spread-calls`.
+- **By the author, not repeated by me:** 66 files, 3492 passed, `tsc`, `record-tsir --check`, `gen-tsir-goldens --check`, the DRT profile and `verify --gate`, on 5159b0d7c or its tree; static steps and test lists on 500dfbbab; 4 hand mutants, 4 killed.
+- **Not run by me:** any test on 500dfbbab; the whole suites; `pnpm check`. `scale-sweep` is red on this base without the repair of T-P6-554 (4f463b4af or d3b3f438b), so the round needs that repair.
+- **Limits:** the list comes from a search and is no proof that nothing else is merged.
+- **Flakes, baseline-only:** none.
+- **Valid for:** this head, and a move of it whose range-diff shows only "=" in the source, tests and spec. Generated files that are made again on a join are judged by their own checks.
