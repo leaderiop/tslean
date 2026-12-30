@@ -130,3 +130,16 @@ with `n: NaN`. The function is right: no caller can pass `NaN`. The same in a re
 - **Flakes:** none
 - **Open:** the records of an Effect requirement set (`Services`) and of Effect data classes are noted in the same way (`registerAnonymousRecord`, `registerDeclaration`), and no row covers these two. In front of T-P6-681 the limit of a contract behind code or in `/*@ … */` stays; one below a `/** */`, above a class or above the first signature is found now, where the review above says it is not.
 - **Next:** T-P6-681 replaces `placeBelow` in `specs.ts` by `annotation-places.ts`.
+
+### 2026-12-30T11:31Z · obj-O1-rev-430 · done, the repairs after the first approval read (head 0cf157f57)
+- **Did:** read ae4f9c9bc, ccc0dae62, 03d036692 and the handoff. Approved. My first approval (9390e0e16) was too early and I withdrew it: two intersections of one shape shared a record of which only the first use was noted, so a wrong function could be BOUNDED and a right one REFUTED; and a field took the values of the first member alone.
+- **Acceptance:** the first four criteria are met, also for a field of an intersection. Whole suites: in the gate. `pnpm check` stays open (PROTOCOL §9.2).
+- **Tree:** my programs ran on ccc0dae62, the recording check on 0cf157f57, which only adds two rows and the handoff.
+- **Probes:** 25 programs through `analyze`. Seven intersections alone, in both orders: the right ones BOUNDED, the wrong one REFUTED with a value of the type. Pairs with one shared record: `unconfirmed` with the reason, in both orders. Three members, a template text beside `string`, `undefined` in one member: right. A record that both members nest: `unconfirmed`, on the safe side. Six came out `unknown` for another reason (lists, `??`, generic functions, `typeof`) and three were refused, so they say nothing.
+- **Commands:** `tsc -p packages/tsconfig.json --noEmit` on ae4f9c9bc: exit 0. `node scripts/record-tsir.mjs --check` on 0cf157f57: exit 1 with one problem, the unused recording ce6683f3, which T-P6-521 left in the round below; its commit 6269b6dc6 removes it. No recording differs.
+- **By the author, not repeated by me:** 22 test files on ccc0dae62, 1410 passed, the panic sweep whole among them; the gate groups; 12 mutants, 11 killed. `source-readers` is red on ccc0dae62 by two rows of T-P6-521 and green on the round without it (425f3cc5a).
+- **Read of the move to 4f463b4af** (425f3cc5a, range-diff): only an import line around the change differs. That holds too.
+- **Not run by me:** the test files, whole suites, mutants.
+- **Limits:** a contract behind code on its line or in `/*@ … */` is not read; T-P6-681. The records of an Effect requirement set and of Effect data classes are noted the same way, without a row.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 0cf157f57 and 425f3cc5a with 03d036692 and the handoff on it, and a move of them whose range-diff shows only "=" or changed context.
