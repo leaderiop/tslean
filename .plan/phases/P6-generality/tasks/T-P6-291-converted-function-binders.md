@@ -11,6 +11,8 @@ priority: normal
 depends_on: [T-P6-270]
 human_gate: null
 touches:
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
   - "packages/translate/src/convert.ts"
   - "packages/translate/test/converted-function-binders.test.ts"
   - "packages/translate/test/fixtures/converted-function-binders/**"
