@@ -293,8 +293,8 @@ describe("the heavy phase cannot hang on the slot semaphore (non-blocking review
 
   it("a full slot directory times out after TSL_SLOT_WAIT_MIN instead of waiting forever (exit 6, holders named)", async () => {
     const dir = mkdtempSync(path.join(scratch, "slots-"))
-    // A single step stands back (T-P6-447): the place of its own sort is what it waits for.
-    const holder = await acquireSlot({ dir, slots: 1, low: true, owner: { label: "test holder" } })
+    // The run waits for a place of its own sort: one that stands back, or below a gate, which may run these rows, a normal one (T-P6-447). Both are taken.
+    const holders = [await acquireSlot({ dir, slots: 1, low: true, owner: { label: "test holder" } }), await acquireSlot({ dir, slots: 1, owner: { label: "test holder" } })]
     try {
       const started = Date.now()
       const result = heavy({ TSL_SLOT_DIR: dir, TSL_SLOTS: "1", TSL_SLOT_WAIT_MIN: "0.01", TSL_CHECK_SLOT_HELD: "" })
@@ -303,7 +303,7 @@ describe("the heavy phase cannot hang on the slot semaphore (non-blocking review
       expect(`${result.stdout}${result.stderr}`).toContain("test holder")
       expect(Date.now() - started).toBeLessThan(60_000)
     } finally {
-      holder.release()
+      for (const holder of holders) holder.release()
     }
   }, 90_000)
 })
