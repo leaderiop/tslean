@@ -245,8 +245,8 @@ export const evil = (at: string, k: string): void => { const code = "imp" + "ort
     breaks: 'const xs = []; return typeof xs[0] === "number"', words: "assumed to be neither `null` nor `undefined`", why: "the list that the condition speaks of is empty",
   },
   "@ts-ignore": {
-    files: { "a.ts": '// @ts-ignore\nimport { gone } from "./b.ts"\nexport const f = (n: number): number => n + 1\n', "b.ts": "export const other = 1\n" }, holdsWith: { "b.ts": "export const gone = 1\n" },
-    holds: "return M.f(1) === 2", breaks: "return M.f(1) === 2", words: "is assumed not to stop the program", why: "Node loads nothing of a file that imports a name which is not there",
+    files: one('// @ts-ignore\nimport { gone } from "./b.ts"\nexport const f = (n: number): number => n + 1'), holdsWith: { "b.ts": "export const gone = 1\n" },
+    holds: "return M.f(1) === 2", breaks: "return M.f(1) === 2", words: "is assumed not to stop the program", why: "Node loads nothing of a file that imports another which is not there",
   },
   exact: {
     files: one("//@ exact o\nexport function f(o: { readonly v: number }): number { return Object.keys(o).length }"), holds: "return M.f({ v: 1 }) === 1", breaks: "return M.f({ v: 1, w: 2 }) === 1",

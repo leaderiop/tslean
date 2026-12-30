@@ -175,6 +175,7 @@ export const SOURCE_ROWS = new Map([
   ["packages/front/test/missing-answers.test.ts", ["lists each query that may be answered by nothing", "asks the checker nothing outside `contain`"]],
   ["packages/front/test/ownership-local.test.ts", ["the local analysis keeps no member list of its own"]],
   ["packages/front/test/panic-survivors.test.ts", ["each query that the analysis wraps in"]],
+  ["packages/front/test/silenced-errors.test.ts", ["has a row for each number of the rule"]],
   ["packages/front/test/shown-value.test.ts", ["has an answer for every form of expression that the compiler knows"]],
   ["packages/translate/test/codec-block.test.ts", ["the deleted per-file writers survives in the translator source"]],
   ["packages/translate/test/every-test-is-a-boolean.test.ts", ["no other file writes an"]],
