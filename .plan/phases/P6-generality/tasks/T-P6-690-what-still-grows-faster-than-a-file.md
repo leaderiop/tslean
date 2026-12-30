@@ -3,7 +3,7 @@ id: T-P6-690
 title: "Searches that go through the whole file for each declaration: 6 times the steps for 4 times the lines from 240 to 960, and 8 times for constants that call a function"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T13:44Z
 size: M
@@ -69,9 +69,9 @@ Here `r<i>` reaches i constants, so some answers are as long as the square. Say 
 3. The answers stay equal.
 
 ## Acceptance criteria
-- [ ] The seven shapes are counted at 60, 240 and 960 before and after, and what still grows faster is named
-- [ ] The seventh shape is a row of the test
-- [ ] The answers are equal on all our programs and on random ones, JavaScript with JSDoc among them
+- [x] The seven shapes are counted at 60, 240 and 960 before and after, and what still grows faster is named
+- [x] The seventh shape is a row of the test
+- [x] The answers are equal on all our programs and on random ones, JavaScript with JSDoc among them
 
 ## Handoff log
 
@@ -103,3 +103,17 @@ Here `r<i>` reaches i constants, so some answers are as long as the square. Say 
 - **Checks on e0775d3cd:** static steps green; test types ok; the 116 nearest test files of front, translate and tsir, 9,071 of 9,071 tests green; `record-tsir --check`: 524 recordings current.
 - **Not run:** whole suites (in the gate), `pnpm check` (the sentinel's), `calling` before the change without the reference run at 960.
 - **Next:** review. Lands behind T-P6-371, T-P6-663 and T-P6-672.
+
+### 2026-12-30T15:19Z · obj-O1-rev-430 · review → done (head 866481081)
+- **Did:** reviewed e0775d3cd against b43e5a125, and the handoff at 866481081 (the task file only). Each kept answer was read for what it depends on: `closureOf` and `reachesState` with their full walk where state is reached or the way is open, `isModule` per file, `lastNamed`, `membersOfAlias`, `childFields`, `joinedOver`, `placesOf`, `loadOf`, `ownBlocker`, `groupOf`. None is kept longer than what it is asked of. No objection.
+- **What still grows faster is accepted:** `calling` as a whole (7.18 from 240 to 960) is above the five of the goal. That is the reference run, in which the last of n constants makes n calls, so the answer is longer; without that run it is 4.02. Instruction 2 allows a number of its own there; the table has it, and no row is asked for. The two smaller ones are named in the handoff.
+- **Survivor accepted as a limit:** `prototypes` in `closureOf` from the own group only.
+- **Acceptance:** all three met. Whole suites: in the gate.
+- **Tree:** 866481081; its code is that of e0775d3cd.
+- **Probes:** 1,000 random programs of my own, extracted and translated on b43e5a125 and on e0775d3cd: 0 different. 400 calm ones (399 valid, 99 with a read before the initialiser, 188 blocked) and 600 wild ones (398 valid, `TSL-E244` in 279). The names of temporary folders and `contentHash` were taken out before the comparison.
+- **Commands:** `module-state-doubt`, `initialiser-reach`, `graph`, `long-programs`, `same-node-guard`, `import-layers`, `vitest-projects`, `source-rows-guard`, `builtin-facts-guard`: 509 passed on e0775d3cd.
+- **By the author, not repeated by me:** the table of steps, `compare-outputs` (0 of 765 programs changed, on 028f6ee8d), 400 random programs with JSDoc, nine mutants by hand, static steps, test types, 116 test files, `record-tsir --check`.
+- **Not run by me:** whole suites, `pnpm check`.
+- **Limits:** no row holds the growth of the reference run.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** recordings of new test programs only; no other artifact; no flake seen; nothing red.
+- **Valid for:** 866481081 and each move of it whose range-diff shows only equal commits.
