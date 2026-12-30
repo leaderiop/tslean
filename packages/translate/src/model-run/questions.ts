@@ -2,6 +2,7 @@ import { OperationLog } from "../operations.ts"
 import { constantFlows, functionFlows, programFlowContext } from "@ts-lean/tsir"
 import type { DeclFlows, ProgramFlowContext, TsirConst, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
+import type { ConversionOverride } from "../emission.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../lean-names.ts"
 import type { LeanNames } from "../lean-names.ts"
 import type { ProgramIndex } from "../program.ts"
@@ -79,16 +80,17 @@ class HeldTypes extends Map<string, TsirType> {
 
 /** A question to the emission about a part of a program (an expression, a statement, a place), asked at a scope; `otherwise` is the answer where
  * the emission refuses: the declaration has no emission then. It is asked once for each part, whichever constants run it and how often
- * (T-P6-708): a part is in one declaration and has one consumer, and a local is held at one type wherever it runs. */
-export function question<N extends object, A extends readonly unknown[], T>(ask: (part: N, ctx: DeclarationScope, ...more: A) => T, otherwise: (part: N) => T): (run: Run, scope: Scope, part: N, ...more: A) => T {
+ * (T-P6-708): a part is in one declaration and has one consumer, and a local is held at one type wherever it runs. `use` is how that
+ * consumer takes the value. */
+export function question<N extends object, T>(ask: (part: N, ctx: DeclarationScope, use: ConversionOverride) => T, otherwise: (part: N) => T): (run: Run, scope: Scope, part: N, use?: ConversionOverride) => T {
   const programs = new WeakMap<ProgramIndex, WeakMap<N, { readonly answer: T }>>()
-  return (run, scope, part, ...more) => {
+  return (run, scope, part, use = {}) => {
     let known = programs.get(run.program)
     if (known === undefined) programs.set(run.program, (known = new WeakMap()))
     let kept = known.get(part)
     if (kept === undefined) {
       try {
-        kept = { answer: ask(part, questionScope(scope.home, run.program, namesOf(run), new HeldTypes(scope)), ...more) }
+        kept = { answer: ask(part, questionScope(scope.home, run.program, namesOf(run), new HeldTypes(scope)), use) }
       } catch (error) {
         if (!(error instanceof TranslatorRefusal)) throw error
         kept = { answer: otherwise(part) }
