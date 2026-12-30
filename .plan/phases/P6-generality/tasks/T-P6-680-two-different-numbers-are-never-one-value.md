@@ -209,7 +209,7 @@ Two trials on d6d98477e, each a branch that is not for main. A: `tsl/O1-number-i
 - [x] No value of the model is a fraction with an integral, infinite or NaN payload
 - [x] The DRT finds a planted model that answers another fraction
 - [x] Each program above, and one for each place of instruction 3: no silent PROVEN; red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] Hand-applied mutants of each changed rule are killed
 - [x] `MERGED_VALUES` has the two values that the review of T-P6-694 found: how often a function that is handed over calls another one, and how often and in which order it reads what it is given. Each has its row in Node and in Lean; EL-COMP-013 no longer names them as missing
 - [x] The words of the numbers entry are agreed with the author of T-P6-311
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -243,9 +243,16 @@ Arithmetic on fractions (T-P11-02 to T-P11-05), and `-0` as a value (T-P6-683).
 - Tests on 63bf99bc7: the 53 files that the change or the six conflicts touch; vitest ran 52 (`tests/mutation-ledger.test.ts` is left out by its configuration), 1,887 passed, exit 0. The reviewer's 28 statements about zeros: the 20 of proofs3 and the three `c_` of proofs4 have `zeros`, the other five have `stop-unseen`.
 - **Whole suites: in the gate.** No whole suite ran on this head. Before the move: the 109 files of `packages/drt` and `packages/tsir` that read what this task changes, 3,717 passed, on 2952ee286; the 83 of `packages/front` and `tests`, and the 46 of `packages/cli`, on 0b728e453, with 22 red tests in three files, all repaired and green since. The files of `packages/translate` ran to their end on no head but for those among the 53.
 - The files of `packages/cli/test` that read what this task changes, on 0b728e453: `analyze-class-objects`, `analyze`, `claims`, `compiled-fixpoint`, `counted-assumption-owner`, `cross-module-ref`, `dates-against-node`, `drt-blind-spots`, `drt-gate`, `drt-nothing-compared`, `drt-primitive-unions`, `drt`, `function-input-register`, `gave-up`, `kept-library`, `lean-audit`, `lean-comparison`, `lean-compiled-files`, `lean-judge-build`, `lean-scenarios`, `libraries-against-node`, `library-takes-no-part-cli`, `locate-quoted-name`, `merged-values`, `model-stops-join`, `model-stops`, `module-isolation`, `oracle-is-what-its-build-made`, `proven-limits`, `proven-needs-every-step`, `reliance-id-collision`, `replay-target`, `report-size`, `report`, `report-wide`, `schema-domain-report`, `smt-differential`, `statement-assumptions`, `theorem-notes-on-screen`, `two-numbers`, `verdict`, `verify-matcher-deps`, `verify-project`, `verify-shipped-build`, `verify`, `walled-build`.
-- Tree: ec409e64330b467ada77c4aff011fc0ae662f2f5 of 500def106, base 80e1eaa31. 500def106 adds two rows to `two-numbers.test.ts` to 63bf99bc7 and changes nothing else; the 107 tests of that file are green on it. This entry is a commit of its own that changes the task file only.
+- Tree: ea1bafe526d54b2d5ff1835d9a818e3b359bc5fe of 3f19ef00e, base 80e1eaa31. After 63bf99bc7 only `two-numbers.test.ts` changed, by three rows and the definition `ByRec`: 108 tests, green on 3f19ef00e. The commits of this entry change the task file only.
 - Baseline-only: no
-- Probes: 53 hand-applied mutants, 47 in TypeScript and 6 in Lean. **31 killed**: the 6 of the rounding in `Num.lean` (by the library or `GridFraction`), 25 in TypeScript. **19 not run yet, running now** on this branch; their result goes to the reviewer before `done`: z-reads, z-reads-all, z-instance, z-instance-own, z-instance-in, z-class-all, z-silent, z-carries, z-field, z-types, z-proj, z-register, z-names, z-ctor, z-thrown, z-kind, z-former, merged-one, merged-note. **3 survived.** `z-type` and `z-tag-holds` change no answer: `shows` already says yes for a type that holds no number, and `TslValue` holds a `JsNum` through `JsKey`. `z-tag-match` (a match on the tagged form is no reason by itself) is open: also with the new row `a_match_on_any_tag` the claim has `zeros` without that line, and I do not know yet by which way. `z-either` survived at first; the row `shown_first_beside_an_open_call` kills it.
+- Probes: 53 hand-applied mutants, 47 in TypeScript and 6 in Lean: **50 killed**, 3 change no answer.
+  - Lean, the rounding in `Num.lean`: 6 killed, by the library or by `GridFraction`.
+  - Fractions in TypeScript (`value.ts`, `model-run`, `handed.ts`, `print.ts`): 12 killed, by rows of the value, model-run, handed and codec-block tests.
+  - `merged-values.ts`, `external-reads.ts`: 2 killed, by `merged-values.test.ts`.
+  - The rule of `zeros` (`zeros.ts`, `verify.ts`, `theorem-words.ts`): 30 killed, each by a row of `two-numbers.test.ts` with another answer.
+  - No answer changes: `z-type` (`shows` begins with the same question), `z-tag-holds` (`TslValue` holds a `JsNum` through `JsKey`), `z-proj` (`given` asks `asks` first).
+  - Three survived at first and got a row: `shown_first_beside_an_open_call`, `the_recursor_of_the_tag`, `own_equality_in_a_list`. The code was right in each case.
+  - Two kills were not counted, because the mutant broke the Lean text; the mutants ran again in a valid form and were killed.
 - Regenerated artifacts: four goldens, 85 recordings, ten scenarios, the DRT record, the verify report and its digest, the grids, `TsLeanJudge.lean` and `judge-built.ts`; each by its script, none by hand.
 - Flakes: none seen.
 - Evidence: `.reports/tsl/drt/pr.json`, `.reports/tsl/verify/report.json`, 63bf99bc7
