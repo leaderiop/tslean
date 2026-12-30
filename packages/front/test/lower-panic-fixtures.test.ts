@@ -16,7 +16,7 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     const base = await run(target, undefined, true)
     expect(Object.entries(base.outcomes).filter(([decl]) => decl.endsWith("#K")).map(([, outcome]) => outcome)).toEqual([expect.stringContaining("TSL-E244")])
     const failures: string[] = []
-    for (let at = 1; at <= base.keys.length; at++) failures.push(...entryFailures(base, await run(target, at, false)).map((text) => `read ${at}, ${base.keys[at - 1]}: ${text}`))
+    for (let at = 0; at < base.keys.length; at++) failures.push(...entryFailures(base, await run(target, at, false)).map((text) => `read ${at}, ${base.keys[at]}: ${text}`))
     expect(failures).toEqual([])
   }, 300_000)
 
