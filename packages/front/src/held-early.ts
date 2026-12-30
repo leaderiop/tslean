@@ -4,7 +4,7 @@ import { loadOrder, type LoadedProgram, type LoadedUnit, type LoadOrder } from "
 import { isAmbientStatement, isInstantiatedNamespace } from "./lower/module-init.ts"
 import type { DeclarationOutcome } from "./lower/module.ts"
 import { projectCode } from "./lower/project-code.ts"
-import { begunBy, children, hasModifier, holding, isFunctionLike, same, spanWithin, textOf } from "./lower/syntax-shape.ts"
+import { begunBy, children, hasModifier, holderIn, isFunctionLike, same, spanWithin, textOf } from "./lower/syntax-shape.ts"
 import type { LoadedProject } from "./project.ts"
 import { spanOf } from "./span.ts"
 import { bindingKind, CheckerPanicError, certain, SyntaxKind, type CheckerAdapter, type Node, type SourceFile, type VariableStatement } from "./tsapi.ts"
@@ -222,6 +222,7 @@ class Holders {
   private readonly sorted: readonly Unit[]
   private readonly numbers = new Map<Unit, number>()
   private readonly spans = new Map<string, FileSpan>()
+  private readonly unitWith: ReadonlyMap<string, (inner: Node) => Unit | undefined>
   /** The values that can be missing somewhere. */
   private readonly values: Units
   private readonly reached = new Map<Unit, Units>()
@@ -248,6 +249,7 @@ class Holders {
     this.files = files
     this.accessors = accessorNames(files.values())
     for (const [path, file] of files) this.units.set(path, unitsOf(path, file, (member) => this.isField(member)))
+    this.unitWith = new Map([...this.units].map(([path, units]) => [path, holderIn(units, ({ node }) => node)]))
     this.sorted = [...this.units.values()].flat().sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.node.pos - b.node.pos))
     for (const [number, unit] of this.sorted.entries()) {
       this.numbers.set(unit, number)
@@ -275,7 +277,7 @@ class Holders {
   }
 
   private unitAt(path: string, declaration: Node): Unit | undefined {
-    return holding(this.units.get(path) ?? [], ({ node }) => node, declaration)
+    return this.unitWith.get(path)?.(declaration)
   }
 
   /** The first unit of the statement at `at`. */

@@ -113,11 +113,17 @@ export function begunBy<T>(items: readonly T[], posOf: (item: T) => number, at: 
   return from
 }
 
-/** The one of `items` whose node is `inner` or has it inside. They are nodes of one file in the order of the source, and none is in another: a
- * search through all of them for each name costs the square of the file. */
-export function holding<T>(items: readonly T[], nodeOf: (item: T) => Placed, inner: Placed): T | undefined {
-  const item = items[begunBy(items, (each) => nodeOf(each).pos, inner.pos) - 1]
-  return item !== undefined && within(inner, nodeOf(item)) ? item : undefined
+/** Asks for the one of `items` whose node is a given one or has it inside. They are nodes of one file in the order of the source, and none is in
+ * another: a search through all of them for each name costs the square of the file. Whether that holds is asked once, for a search by halves
+ * would find nothing where it does not, and a name would be lost without a word. */
+export function holderIn<T>(items: readonly T[], nodeOf: (item: T) => Placed): (inner: Placed) => T | undefined {
+  for (const [i, item] of items.entries()) {
+    if (i > 0 && nodeOf(item).pos < nodeOf(items[i - 1] as T).end) throw new Error("ts-lean internal error: the nodes to search are not in the order of the source")
+  }
+  return (inner) => {
+    const item = items[begunBy(items, (each) => nodeOf(each).pos, inner.pos) - 1]
+    return item !== undefined && within(inner, nodeOf(item)) ? item : undefined
+  }
 }
 
 /** Whether `a` begins above `b`, in the same file. */
