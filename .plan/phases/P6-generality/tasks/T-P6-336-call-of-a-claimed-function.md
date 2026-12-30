@@ -3,7 +3,7 @@ id: T-P6-336
 title: "A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-30T13:05Z
 size: S
@@ -101,3 +101,20 @@ T-P6-251 refuses the call in the translator (`refuseKind`, the `call` case of `p
 - Deviations: the third row of the table is emitted, where the order asked for a refusal at least.
 - Open: nothing.
 - Next: T-P6-273.
+
+### 2026-12-30T14:03Z · obj-O1-rev-430 · review → done (head 1e41b2136)
+- **Did:** review of 2e10a9d79 and 1e41b2136 on 0dfbf8884, approved.
+- **A write to a field of a union** is emitted only where nothing else ever holds the object, and only at the one variant the checker knows of there. All else keeps its refusal, so a wrong variant or an alias that would show the write has no way into the Lean.
+- **Acceptance:** the first two criteria hold; the 7 mutants are the author's. Whole suites: in the gate.
+- **Tree:** 1e41b2136, worktree /home/yopu/Project/Perso/tsl-O1-rev-448.
+- **Probes, values:** 51 functions of my own that are emitted, each at 0, 1, 3 and -2: 204 of 204 values in real Lean are Node's.
+  - Emitted: narrowed by the first assignment, by the tag (`if`, early `return`, `switch`, a boolean tag), three variants narrowed to one, loops with `break` and `continue`, after a call, in a closure with its own local, `try` and `finally`, an optional field, `null` and `undefined`, a record as the field, `+=`, `++`, `--`, `*=`, `&&=`, `||=`, `??=`, the value of an assignment, `u["f"]`, a write to the tag itself.
+  - Refused at the function: an alias, the object in a list or a record or handed to a function, a write to the local in a closure, narrowed by `in` or by `typeof u.f`, two of three variants with the field at one type, a claimed or a cast variant, a write inside an expression, a parameter.
+- **Probes, the walk:** 95 further programs, each a project of its own (constants, classes, getters, generators, loops over `u.f`, patterns, nested unions; calls of parameters, options, elements, constants, in closures, defaults and with `void`, generic and rest signatures). None that the checker accepts ends the extraction: the front end refuses many at their function, and each claimed call that reaches the translator is refused there. None reaches one of the errors that the table calls a fault of ours.
+- **`analyze`** on the file of the values: no internal error. It walks the program after such a write is a new record, so it needs no `written`.
+- **Commands:** the three test files of the task, `receiver-mutation`, `encode-flows`, `vitest-projects` and seven guards: 13 files, 1439 passed. The static steps of the gate: passed.
+- **By the author, not repeated by me:** the mutants, all of `packages/tsir` and `packages/smt`, `gen-corpus-lean --check`, the 69 translator files.
+- **Not run by me:** `pnpm check`, whole suites.
+- **Limits:** a write to a field that two of three variants share at one type stays refused (`TSL-E314`), though its value would be plain. No wrong answer.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** one new recording, by the author; the rest none.
+- **Valid for:** 1e41b2136, and a move of it whose `git range-diff` shows only equal patches.
