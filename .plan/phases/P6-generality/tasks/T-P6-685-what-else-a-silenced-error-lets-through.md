@@ -27,6 +27,7 @@ touches:
   - "vitest.config.ts"
   - "packages/cli/test/assumption-texts.test.ts"
   - "scripts/lib/gate-rules.mjs"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
