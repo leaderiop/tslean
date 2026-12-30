@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -169,10 +169,11 @@ describe("with-main-lock.mjs", { timeout: 120_000 }, () => {
     ["the lock is somebody else's by now", `${RED}; echo '{"pid": 1}' > .git/tsl-main.lock/next; mv .git/tsl-main.lock/next .git/tsl-main.lock/owner`, "the lock is not held any more"],
     ["a change that is not committed would be lost", `echo 2 > tracked; git add tracked; ${RED}; echo 3 > tracked`, "tracked"],
     ["the error is in a file that is not committed", "echo 2 > tracked; git commit -qam good; echo > stale", "a file that is not committed is not"],
-    ["there is no place for a work copy", `echo > .tmp; ${RED}`, "the commits could not be looked at in a work copy"],
+    ["no work copy can be made", `${RED}; chmod a-w .git/worktrees`, "the commits could not be looked at in a work copy"],
     ["the commits get no name", `git update-ref refs/tsl main; ${RED}`, "git gave the commits no name"],
   ])("main stays, and the plan is said to be red: %s", (_, script, why) => {
     const { before, status, stderr } = after(script)
+    chmodSync(path.join(primary, ".git/worktrees"), 0o755)
     expect(status, stderr).toBe(1)
     expect(stderr).toMatch(/THE PLAN ON IT IS RED\. Repair it now\. It was not taken back: /)
     expect(stderr).toContain(why)

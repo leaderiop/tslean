@@ -40,10 +40,10 @@ On 2026-12-30 a task file with a priority that the plan does not know came to ma
 - [x] No file of the record keys is changed.
 
 ## Handoff log
-### 2026-12-30T16:40Z · obj-O7-rev-421 · claimed → review
+### 2026-12-30T16:50Z · obj-O7-rev-421 · claimed → review
 - **Did:** `scripts/with-main-lock.mjs` takes main back when the command's commits bring an error to the plan. The commits stay as `refs/tsl/taken-back/<commit>`.
 - **How:** `git reset --keep`, never `--hard`: it refuses where a file that is not committed would be written over.
-- **What is judged:** the commits alone, in a work copy below `.tmp`, only when the checkout says red. On a busy machine the copy took 19 s, the check itself 1 s. A plan that is right costs nothing more than before.
+- **What is judged:** the commits alone, in a work copy in the folder of temporary files, only when the checkout says red. On a busy machine the copy took 19 s, the check itself 1 s. A plan that is right costs nothing more than before.
 - **Main stays, and is loudly said to be red,** when: part of it is on origin/main; the checkout is not on main; main does not come after the old one; the lock is not held any more; main has moved since the command; a file that is not committed would be lost; the error is only in such a file; no work copy could be made; the commits got no name. A row for each.
 - **It stays too** when the plan was red before with the same errors: a red plan can be repaired in steps.
 - **Not done: a check before the commits reach main.** A command is promised the primary checkout, on main, and many scripts go there by its whole path; in a work copy their commits would go past the check.

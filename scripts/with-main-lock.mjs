@@ -18,7 +18,7 @@
  * Exit code: that of the command; 128 and the number of the signal when one ended it; 3 when the command did not run.
  */
 import { spawn, spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout as pause } from "node:timers/promises"
@@ -90,20 +90,21 @@ function errorsOfPlan(cwd) {
   const lines = (stderr ?? "").split("\n").filter((line) => line.trim() !== "" && !line.includes(" warning: "))
   return lines.length > 0 ? lines : ["the check of the plan failed, and does not say why"]
 }
-/** The same for commits, in a work copy below the primary checkout, whose installed packages it finds; null when there is none. */
+/** The same for commits, in a work copy of their own with the installed packages of the primary checkout; null when there is none. */
 function errorsAt(primary, commits) {
   let copy
   try {
-    mkdirSync(path.join(primary, ".tmp"), { recursive: true })
-    copy = mkdtempSync(path.join(primary, ".tmp", "plan-of-main-"))
+    copy = mkdtempSync(path.join(os.tmpdir(), "tsl-plan-of-main-"))
   } catch {
-    return null // no room, or no folder
+    return null // no room
   }
   try {
     if (git(primary, "worktree", "add", "-q", "--detach", copy, commits[0]).status !== 0) return null
+    symlinkSync(path.join(primary, "node_modules"), path.join(copy, "node_modules"))
     return commits.map((commit) => (git(copy, "checkout", "-q", "--detach", commit).status === 0 ? errorsOfPlan(copy) : null))
   } finally {
     git(primary, "worktree", "remove", "--force", copy)
+    rmSync(copy, { recursive: true, force: true })
   }
 }
 const holds = (lock) => {
