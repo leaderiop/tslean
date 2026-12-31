@@ -17,6 +17,8 @@ touches:
   - "packages/smt/src/reify.ts"
   - "packages/smt/src/replay-target.ts"
   - "packages/smt/test/made-object.test.ts"
+  - "packages/smt/test/encode-rounding.test.ts"
+  - "packages/smt/test/precision.test.ts"
   - "packages/drt/src/tsrunner.ts"
   - "packages/drt/src/probe.ts"
   - "packages/drt/test/tsrunner.test.ts"
