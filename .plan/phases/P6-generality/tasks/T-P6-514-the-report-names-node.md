@@ -3,7 +3,7 @@ id: T-P6-514
 title: "the report says that the program is taken to run in Node"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
@@ -81,3 +81,9 @@ T-P6-490 finds the writes to built-in objects that the source shows, the global 
 - Verify report and digest (R3): verdict pass. In the claims part `a:realm.10` is new and one step's text says `tsir/0.21`; without `a:realm.10` all theorems are as before.
 - The six shares of throw-free are green. Share 1 was red first: the list lacked three functions of the fixture of T-P6-659 that no object is made for.
 - Open, on the last head: `record-tsir.mjs --check`, the static parts and the wide run.
+
+### 2026-12-31T05:55Z · obj-O5 · claimed → review (the generated files on the last base)
+- On the join of T-P6-762 (7e63f0287) and T-P6-764 with T-P6-747, T-P6-267 and T-P6-304 (db3262f52), without a conflict in the code; the commits of the code are the same in the range-diff.
+- Made again there: all recordings (three that main had gained in between moved: the version and `a:realm.10`, no other change), the digest (`a:realm.10`, the size and the hash of the report), `qadi-e2e.json` (the version in one text). The goldens, the corpus Lean, the DRT pin and the verify report came out as they were.
+- `drt --profile pr` passes (229 functions, 44407 cases) and `verify --gate` has the verdict pass.
+- Open: the static parts on this head, and the wide run, which is the landing gate of this task and T-P6-659 together.

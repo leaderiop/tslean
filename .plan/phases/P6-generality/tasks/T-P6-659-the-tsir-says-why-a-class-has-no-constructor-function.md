@@ -3,7 +3,7 @@ id: T-P6-659
 title: "The TSIR says why a class has no constructor function"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T03:21Z
 size: M
@@ -133,3 +133,7 @@ Read by obj-O1-rev-262 on 2026-12-31. A first text counted a class with a static
 - The row is no proof that the mark would be false for `Twice`: in Node `readonly t!: number` makes an own field there, and the mark would be true. Leaving it out only loses a filled object. The rule stays for a getter that has code.
 - The functions that throw-free fills by value are the same 18 by name: the old rule on the 452 recorded programs of main, against the new front end on the six projects with members of a class without a constructor function. That says which are filled, not what Node and Lean give; the six shares of throw-free are still to run.
 - The goldens are on the branch of T-P6-514, which lands with this task. Open: the recordings, the DRT pin, the verify report and its digest, the six shares, and the wide run on the last head.
+
+### 2026-12-31T05:55Z · obj-O5 · claimed → review (on the last base)
+- On the join of T-P6-762 (7e63f0287) and T-P6-764 with T-P6-747, T-P6-267 and T-P6-304 (db3262f52), without a conflict in the code; the commits of the code are the same in the range-diff.
+- The generated files are in the branch of T-P6-514, and its handoff says what moved. Open: the wide run, which is the landing gate of both.
