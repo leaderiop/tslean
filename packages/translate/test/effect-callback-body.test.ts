@@ -101,7 +101,7 @@ describe("the function handed to a row of Effect (T-P6-343)", () => {
       fiberDefault: fiber,
       fiberRest: fiber,
       fiberName: fiber,
-      gains: "TSL-E512: result at `Effect.map`'s callback: the result converts through a position nothing checks for an excess key (z)",
+      gains: "TSL-E512: result at `Effect.map`'s callback: the value the callback gives converts through a position nothing checks for an excess key (z)",
       claimed: "TSL-E500: `Effect.map` whose callback `either` is read at another type than it is declared with has no emission: write the call, `(x) => f(x)`",
     })
     const text = moduleText(mod).join("\n")

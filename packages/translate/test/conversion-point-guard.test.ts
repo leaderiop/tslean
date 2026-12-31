@@ -135,11 +135,11 @@ const CONVERT = "convert.ts"
 const R1_ALLOWED: readonly string[] = [CONVERT]
 
 /** The expected callers of each conversion API name outside `convert.ts`: `path#function` entries, one per call.
- * `effect.ts#parameterOf` (T-P6-258): the value a row of `Effect` hands to its callback is no expression of the TSIR, so it is at
+ * `effect.ts#handedOver` (T-P6-258, T-P6-343): the value a row of `Effect` hands to its callback is no expression of the TSIR, so it is at
  * no flow site and `emitExpr` never meets it; the one catalogue still says how it converts. `external-operands.ts#checkedOperands`
  * (T-P6-293): an element of a tuple, or a value at an index, that a library member hands to its callback is none either. */
 const R2_EXTERNAL: Readonly<Record<string, readonly string[]>> = {
-  "conversion(": ["effect.ts#parameterOf", "expr/claims.ts#widening", "expr/landing.ts#landingClaims", "external-operands.ts#checkedOperands", "model-run.ts#converts"],
+  "conversion(": ["effect.ts#handedOver", "expr/claims.ts#widening", "expr/landing.ts#landingClaims", "external-operands.ts#checkedOperands", "model-run.ts#converts"],
   "applyConversion(": ["expr/claims.ts#widening", "expr/emit.ts#emitExpr"],
 }
 const R2_BANNED_OUTSIDE = ["coerceValue", "coerceTo", "rebuildRecord"] as const

@@ -145,23 +145,29 @@ function atSuccess(term: string, from: TsirType, to: TsirType, E: TsirType, R: T
   return refuse("TSL-E500", `${what} succeeds with \`${tyOf(from, ctx)}\` where the row's success type is \`${channel(to, EMPTY, ctx)}\`: a success value conversion under the row has no emission in v0 (EL-COMP-011 §4)`)
 }
 
+/** What stands between a value of type `from` and the type `to`, on the way from a row into its callback or back (T-P6-258, T-P6-343);
+ * `null`: nothing. Neither is a flow site, so the front end has not looked for an excess own key of the value: a conversion that fills
+ * a field with `none` is refused, as one that does not exist is. */
+function handedOver(from: TsirType, to: TsirType, rule: "parameter" | "result", what: string, ctx: DeclarationScope): ((term: string) => string) | null {
+  const at = { rule, path: `${what}'s callback`, calling: true } as const
+  const landed = conversion(from, to, at, ctx)
+  if (landed instanceof TranslatorRefusal) throw landed
+  if (landed.k === "identity") return null
+  if (landed.k === "term" && landed.absent.length === 0) return landed.apply
+  return refuse("TSL-E512", `${rule} at ${at.path}: the value ${rule === "parameter" ? "the row hands over" : "the callback gives"} converts through a position nothing checks for an excess key (${landed.k === "term" ? landed.absent.join(", ") : landed.k})`)
+}
+
 /** The value of type `given` that a row hands to its callback, at the parameter `own` the callback declares (T-P6-258): the Lean
  * binder of the callback, and what stands between it and the body. A callback that declares the type it is given binds the value
  * itself; any other binds what the one conversion point makes of it (`convert.ts`), and a rest parameter the list of that one
- * value. The argument of a row is at no flow site, so the front end has not looked for an excess own key of the value: a conversion
- * that fills a field with `none` is refused, as one that does not exist is. */
+ * value. */
 function parameterOf(own: Lambda["params"][number], fn: TsirType, given: TsirType, what: string, ctx: DeclarationScope): { readonly binder: string; readonly landing: string } {
   const name = mangleIdent(ctx.lean.local(String(own.id)) || own.name)
   const elem = fn.k === "fn" && fn.params.length === 1 ? restSplit(fn).elem : undefined
-  const at = { rule: "parameter", path: `${what}'s callback`, calling: true } as const
-  const landed = conversion(given, elem ?? own.type, at, ctx)
-  if (landed instanceof TranslatorRefusal) throw landed
-  if (landed.k === "identity" && elem === undefined) return { binder: `(${name} : ${tyOf(own.type, ctx)})`, landing: "" }
-  if (landed.k !== "identity" && (landed.k !== "term" || landed.absent.length > 0)) {
-    return refuse("TSL-E512", `${at.rule} at ${at.path}: the value the row hands over converts through a position nothing checks for an excess key (${landed.k === "term" ? landed.absent.join(", ") : landed.k})`)
-  }
+  const landed = handedOver(given, elem ?? own.type, "parameter", what, ctx)
+  if (landed === null && elem === undefined) return { binder: `(${name} : ${tyOf(own.type, ctx)})`, landing: "" }
   const handed = ctx.names.fresh("p")
-  const value = landed.k === "identity" ? handed : landed.apply(handed)
+  const value = landed === null ? handed : landed(handed)
   // A value that is not read (`undefined` into an option): `_`, for Lean's unused-variable linter.
   return { binder: `(${value.includes(handed) ? handed : "_"} : ${tyOf(given, ctx)})`, landing: `let ${name} : ${tyOf(own.type, ctx)} := ${elem === undefined ? value : `[${value}]`}; ` }
 }
@@ -170,13 +176,10 @@ function parameterOf(own: Lambda["params"][number], fn: TsirType, given: TsirTyp
  * function that gives nothing has the result `undefined`, where the row succeeds with a `void`. */
 function asSuccess(term: string, given: TsirType, to: { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType }, what: string, ctx: DeclarationScope): string {
   if (sameLean(given, to.A, ctx)) return term
-  const at = { rule: "result", path: `${what}'s callback`, calling: true } as const
-  const landed = conversion(given, to.A, at, ctx)
-  if (landed instanceof TranslatorRefusal) throw landed
-  if (landed.k === "identity") return term
-  if (landed.k !== "term" || landed.absent.length > 0) return refuse("TSL-E512", `${at.rule} at ${at.path}: the result converts through a position nothing checks for an excess key (${landed.k === "term" ? landed.absent.join(", ") : landed.k})`)
+  const landed = handedOver(given, to.A, "result", what, ctx)
+  if (landed === null) return term
   const name = ctx.names.fresh("r")
-  return `${LIB}.mapM (fun ${name} => ${landed.apply(name)}) (${term} : ${LIB}.EffM ${channel(to.R, "Unit", ctx)} ${channel(to.E, EMPTY, ctx)} ${channel(given, EMPTY, ctx)})`
+  return `${LIB}.mapM (fun ${name} => ${landed(name)}) (${term} : ${LIB}.EffM ${channel(to.R, "Unit", ctx)} ${channel(to.E, EMPTY, ctx)} ${channel(given, EMPTY, ctx)})`
 }
 
 /** The function that a row is given, as an arrow (T-P6-343): an arrow and a function expression are one already, and a function of the
