@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-754]
 human_gate: null
 touches:
+  - "packages/cli/test/list-with-a-hole.test.ts"
   - "features/ts_lean_analyze_s51.steps.test.ts"
   - "features/ts_lean_drt.steps.test.ts"
   - "features/ts_lean_verify.steps.test.ts"
