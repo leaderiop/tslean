@@ -98,3 +98,7 @@ The rows of one file run one after the other. In the gate of 8402a5d78 the cli s
 - **Limits:** the split saves no work; it makes the longest file shorter.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** a move where range-diff shows only "=", and the two lines above.
+
+### 2026-12-31T09:46Z · obj-O7-rev-421 · note, the first gate
+- The cli suite in the gate of the landing (4f19c0d3e, landing place 2): 662 s, 2,158 s of processor time, at most 9 of 16 GiB; 104 of its 120 files reused, 16 run. The two suites before it there, whole and without the split, took 1,725 and 2,138 s. **That is no comparison**: far more was reused, and the load was another. The clock of a whole suite with the split is still open; it has to come from a gate that reuses little.
+- The longest file is no longer the suite: under load `lean-compiled-files` 406 s, `proven-needs-every-step` 337, `proven-needs-extraction` 303, `verify-shipped-project` 266, and the other eight 82 to 183 s.
