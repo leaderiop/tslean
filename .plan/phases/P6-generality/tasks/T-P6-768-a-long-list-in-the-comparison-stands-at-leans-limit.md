@@ -69,3 +69,8 @@ Whether the comparison of a function with Node gets an answer from Lean does not
 **Not run by me:** the six shares, and the whole suite of `packages/translate`: whole suites: in the gate. No mistakes on purpose.
 **Recordings, regenerated artifacts, flakes, baseline-only:** one request more, for a recording that was there.
 **Valid for:** a8ce68e80, for 168022cc1, which has the same two commits, and for a further move that `git range-diff` shows with "=" only.
+
+### 2026-12-31T09:22Z · obj-O7 · the six whole shares
+- **With Lean's own limit:** all six green on the joined code of the landing, `joinedList` included, on 2026-12-31 from 08:56:02 to 08:58:35 (reported by landing place 1).
+- **With half of the limit, nothing kept:** shares 1, 2, 3, 4 and 6 green, and no program of them met the limit, so none is named here. `joinedList` is in share 6.
+- **Share 5 with half of the limit was not run to the end.** It was stopped by the coordinator's order to free the machine for the landings. So the criterion is met but for this one share, and stays open. It asks whether another program is near the limit; it changes nothing in the code.
