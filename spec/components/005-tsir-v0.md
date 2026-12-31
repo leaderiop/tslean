@@ -735,6 +735,12 @@ a field of the record, and the key is absent when there is none. The tag of a va
 `tag` of the union has the same value: the list says what a value holds, also where it is read at the record alone, and the union says which
 variant it is. A consumer that builds, reads, compares or writes a value of the record takes all of
 them, not the tag of the union at hand only. The decoder refuses a list that breaks one of these rules.
+From `tsir/0.21`, `noConstruction: true` on the record of a class says that `new C` runs no code that gives a field a value:
+neither the class nor a class that it extends has a constructor or an initialiser. The front end writes it where the class
+has a field, none of its fields is a `declare` field, no accessor has the name of a field, and no interface merges with the
+class or with one that it extends. Absent (never `false`) means "not known", in a document of every version: a consumer MUST NOT read it as "there
+is no such code", nor as "there is". It says nothing of other code that can give the fields values, such as a method, a cast or a decoder.
+The decoder refuses it on a record without a field and beside the function `C.constructor` of the class.
 
 ## 4. Types
 
@@ -1137,6 +1143,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.21` | The mark of a class that `new` gives no values (§3): an optional `noConstruction: true` on a `record`. Refused on a `tsir/0.20` (or older) document; on a record without a field, and beside the constructor of the class, in every version. The goldens differ from their `tsir/0.20` form by the mark and the manifest's `schemaVersion`; no Lean file of the corpus changes. | CCR-EL-648 |
 | `tsir/0.20` | The constants of a record (§3): an optional `constants` on a `record`, `{ name, value }` for each property that every value has with one string or boolean and that the record leaves out. Refused on a `tsir/0.19` (or older) document; an empty list, names that do not ascend, a name that is a field too, and a value that is not the `tag` of a union told apart by that name are refused in every version. The goldens differ from their `tsir/0.19` form by the lists of the variants of their unions and the manifest's `schemaVersion`; no Lean file of the corpus changes. | CCR-EL-425 |
 | `tsir/0.19` | The marker of an optional field that admits a present `undefined` (§3): an optional `admitsUndefined: true` on a field with `optional: true`. Refused on a `tsir/0.18` (or older) document, and on a required field in every version. Two anonymous object types that differ by it are two records. The goldens differ from their `tsir/0.18` form by the marker, the name of an anonymous record that carries it, and the manifest's `schemaVersion`. | CCR-EL-406 |
 | `tsir/0.18` | The record member of a `typeofUnion` (§3): a `ref` to a `record`, last, at most one and never beside an array, where the front end refused `TSL-E103` (`string \| Options`, `string \| Date \| Options`, `Date \| Options`). No key, node or kind is added; the decoder refuses such a member in a `tsir/0.17` (or older) document, and the bump keeps a `tsir/0.17` consumer, whose translator has no record constructor, from reading such a document. A union with a record member has no `tsl-value/0` form (EL-COMP-009). The goldens differ from their `tsir/0.17` form only by the manifest's `schemaVersion`. | CCR-EL-376 |
@@ -1176,15 +1183,15 @@ recorded it with the existing kind `cast`; CCR-EL-235 gives it the kind `exact`,
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.20`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.21`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.20`, `tsir/0.19`, `tsir/0.18`, `tsir/0.17`, `tsir/0.16`, `tsir/0.15`, `tsir/0.14`, `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.21`, `tsir/0.20`, `tsir/0.19`, `tsir/0.18`, `tsir/0.17`, `tsir/0.16`, `tsir/0.15`, `tsir/0.14`, `tsir/0.13`, `tsir/0.12`, `tsir/0.11`, `tsir/0.10`, `tsir/0.9`, `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.21`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.22`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -1213,6 +1220,10 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.20` as `tsir/0.21` is lossless.** The schema differs by one optional key on a `record` (§3). A
+  `tsir/0.20` document does not carry it, so it decodes to the same value, keeps its `schemaVersion` and re-encodes to the
+  same bytes. It does not say of any class whether `new` gives its fields values, and a consumer reads it so. The decoder
+  refuses the key in a document that declares `tsir/0.20` or older.
 - **Reading `tsir/0.19` as `tsir/0.20` is lossless.** The schema differs by one optional key on a `record` (§3). A
   `tsir/0.19` document does not carry it, so it decodes to the same value, keeps its `schemaVersion` and re-encodes to the
   same bytes. The one constant that its records leave out is the tag of a variant, which its union says. The decoder

@@ -59,8 +59,9 @@ export interface OracleEntry {
   readonly exported: boolean
   /** The entry calls a member on an object that the constructor of its class makes (T-P6-610). The first `args` parameters are
    * those of the constructor, the others those of the member after `self`; `rest`: the last of the constructor's is a rest
-   * list. `member`: the declaration it calls, which has an entry of its own under that key. */
-  readonly made?: { readonly member: string; readonly args: number; readonly rest?: true }
+   * list. `member`: the declaration it calls, which has an entry of its own under that key. `filled` (T-P6-659): `new` gives the fields of the
+   * class no values, so the first parameter is a record of it, and the object has these keys, in this order. */
+  readonly made?: { readonly member: string; readonly args: number; readonly rest?: true; readonly filled?: readonly string[] }
   /** The types of the arguments that a request holds (empty for a constant): the parameter types, but for a function the type of
    * its answers ({@link callbacks}). */
   readonly params: readonly TsirType[]
@@ -169,7 +170,7 @@ const takesObject = (fn: TsirFunction, module: string): boolean => {
 /** The class that `fn` is a member of (T-P6-09): the front end names a member `Class.member`, and no module function has a dot in its name. */
 const classOf = (fn: TsirFunction): string | undefined => (fn.name.includes(".") ? fn.name.slice(0, fn.name.indexOf(".")) : undefined)
 
-/** The key of the entry that calls the member `key` on an object that its constructor makes. No declaration has such a key. */
+/** The key of the entry that calls the member `key` on an object that its constructor makes, or whose fields are filled. No declaration has such a key. */
 const madeKey = (key: string): string => `${key} on a new object`
 
 /** What the oracle reads of a translation: the program, the linked refusals and the names. */
@@ -452,21 +453,24 @@ const callbacksOf = (inputs: readonly Input[]): Pick<OracleEntry, "callbacks"> =
 
 /** The entry that calls the member `fn` on an object that the constructor of its class makes (T-P6-610). A caller of TypeScript has no
  * other object of the class, so a record drawn field by field would be an input that no program passes. What the constructor throws
- * is what the call throws. `maker` is the constructor, where the model has one. */
+ * is what the call throws. `maker` is the constructor, where the model has one. Where the TSIR says that `new` gives the fields no value
+ * (`noConstruction`, T-P6-659), a record of the class is as good an object as any, and the entry takes one. */
 function renderMade(fn: TsirFunction, key: string, maker: TsirFunction | undefined, mod: TsirModule, ctx: OracleCtx, view: OracleView, translatorRefused: (id: string) => void): { readonly entry: OracleEntry; readonly body: readonly string[] } {
   const functions = [...(maker === undefined ? [] : [maker]), fn]
-  const params = [...(maker?.params ?? []), ...fn.params.slice(1)].map((p) => inputOf(p.type, ctx))
-  const first = maker?.params.length ?? 0
+  const record = mod.types.find((decl) => decl.id === `t:${mod.path}#${classOf(fn)}`)
+  const filled = maker === undefined && record?.k === "record" && record.noConstruction === true ? record.fields.map((field) => field.name) : undefined
+  const params = [...(maker?.params ?? []), ...fn.params.slice(filled === undefined ? 1 : 0)].map((p) => inputOf(p.type, ctx))
+  const first = filled === undefined ? (maker?.params.length ?? 0) : 1
   const readsClock = functions.some((f) => view.index.clockReaders.has(f.id as string))
   const throwers = functions.map((f) => thrownOf(f, view)).filter((t) => t !== null)
   const base: OracleEntry = {
     key, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported,
-    made: { member: fn.id as string, args: first, ...(maker?.params.at(-1)?.rest === true ? { rest: true as const } : {}) },
+    made: { member: fn.id as string, args: first, ...(maker?.params.at(-1)?.rest === true ? { rest: true as const } : {}), ...(filled === undefined ? {} : { filled }) },
     params: params.map((p) => p.type), ...callbacksOf(params), result: fn.result, throws: throwers[0] ?? null, post: [], reachesExternal: functions.some((f) => view.index.reachesExternal(f.id as string)), refused: null,
     ...(readsClock ? { readsClock: true as const } : {}),
   }
   try {
-    if (maker === undefined) throw new Refused(`the model has no constructor of ${classOf(fn)} (no code gives a field its value, or that code is refused; T-P6-659), so no object to call the member on`)
+    if (maker === undefined && filled === undefined) throw new Refused(`the model has no constructor of ${classOf(fn)}, and the TSIR does not say that \`new\` gives its fields no value, so no object to call the member on`)
     if (functions.some((f) => f.effects.mutatesParams.length > 0)) throw new Refused("the constructor or the member writes an object that it is given, and the answer has no post-state for that")
     for (const f of functions) translatorRefused(f.id as string)
     if (effectChannelsOf(fn.result, ctx) !== undefined) throw new Refused("the member gives an Effect, whose run is asked for a module function only")
@@ -482,13 +486,13 @@ function renderMade(fn: TsirFunction, key: string, maker: TsirFunction | undefin
     const xs = params.map((p, i) => p.term(`x${i}`))
     const external = (f: TsirFunction): string => (view.index.reachesExternal(f.id as string) ? "true" : "false")
     const args = params.map((_, i) => `a${i}`)
+    const observed = (self: string): string => `${O}.observe ${result.enc} ${encErr(fn)} ${external(fn)} (${call(fn, [self, ...xs.slice(first)])})`
     return {
       entry: base,
       body: [
         `  | ${listPattern(args)} => ${O}.runDecoded do`,
         ...forms.map((p, i) => `      let x${i} ← ${p.dec} a${i}`),
-        `      pure (${O}.onMade ${encErr(maker)} ${external(maker)} (${call(maker, xs.slice(0, first))}) fun self =>`,
-        `        ${O}.observe ${result.enc} ${encErr(fn)} ${external(fn)} (${call(fn, ["self", ...xs.slice(first)])}))`,
+        ...(maker === undefined ? [`      pure (${observed(xs[0]!)})`] : [`      pure (${O}.onMade ${encErr(maker)} ${external(maker)} (${call(maker, xs.slice(0, first))}) fun self =>`, `        ${observed("self")})`]),
         `  | args => ${O}.arity ${params.length} args`,
       ],
     }
@@ -551,7 +555,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
       const { entry, body } = renderMade(item.fn, item.id, constructors.get(`${classOf(item.fn)}.constructor`), mod, ctx, view, translatorRefused)
       out.push({
         entry,
-        lines: entry.refused !== null ? refusal(entry.refused) : [`/-- \`${docCommentText(item.fn.id as string)}\` on an object that the constructor makes (T-P6-610). -/`, `def ${name} : ${O}.Entry`, ...body],
+        lines: entry.refused !== null ? refusal(entry.refused) : [`/-- \`${docCommentText(item.fn.id as string)}\` on an object ${entry.made!.filled === undefined ? "that the constructor makes (T-P6-610)" : "whose fields are filled (T-P6-659)"}. -/`, `def ${name} : ${O}.Entry`, ...body],
       })
       return
     }

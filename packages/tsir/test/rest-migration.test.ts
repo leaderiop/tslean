@@ -28,8 +28,9 @@ const withoutInstanceLinks = (module: unknown): unknown => ({ ...(module as Json
 /** A golden module without the marker of an optional field that admits `undefined` (`tsir/0.19`, T-P6-277): refused under
  * every older spelling, like the spans. */
 const withoutUndefinedMarkers = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map((decl) => (decl["k"] !== "record" ? decl : { ...decl, fields: (decl["fields"] as Json[]).map(({ admitsUndefined: _marker, ...field }) => field) })) })
-/** A golden module without the constants of a record (`tsir/0.20`, T-P6-279): refused under every older spelling, like the spans. */
-const withoutConstants = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ constants: _constants, ...decl }) => decl) })
+/** A golden module without the constants of a record (`tsir/0.20`, T-P6-279) and the mark of a class that `new` gives no values (`tsir/0.21`,
+ * T-P6-659): refused under every older spelling, like the spans. */
+const withoutConstants = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ constants: _constants, noConstruction: _mark, ...decl }) => decl) })
 /** A golden without the plain-object marker of a `map` type (`tsir/0.14`, T-P2-158): refused under every older spelling,
  * like the spans; an older producer wrote a `Record<string, V>` as the unmarked `map`. */
 const withoutPlainMarkers = (value: unknown): unknown =>

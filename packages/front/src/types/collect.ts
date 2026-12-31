@@ -19,7 +19,7 @@ import { exactPropertyName } from "./exact-text.ts"
 import { mapAliasTargetNode } from "./alias-target.ts"
 import { orderedProperties } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal, unsettledRecords } from "./structural.ts"
-import { isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./class-shape.ts"
+import { constructsNothing, isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./class-shape.ts"
 import type { RecordClassShape } from "./class-shape.ts"
 import { chooseVariants } from "./map-type.ts"
 import { knowOtherModules } from "./other-modules.ts"
@@ -489,7 +489,7 @@ function collectTypeDeclsOnce(
       const order = recordClass.fields.map((field) => field.key)
       fields.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
     }
-    declareType(ctx, { k: "record", id: entry.id, name: entry.name, fields, exact: true }, entry.declaration, true)
+    declareType(ctx, { k: "record", id: entry.id, name: entry.name, fields, exact: true, ...(recordClass !== undefined && constructsNothing(recordClass) ? { noConstruction: true as const } : {}) }, entry.declaration, true)
     if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)
   }
 

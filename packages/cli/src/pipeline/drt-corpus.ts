@@ -56,12 +56,13 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
     const fn = byId.get(key)
     const maker = e.made === undefined ? undefined : byId.get(`v:${e.module}#${idName(key).split(".")[0]}.constructor`)
     const mutated = new Set<string>(fn?.effects.mutatesParams ?? [])
-    const params = [...(maker?.params ?? []), ...(fn?.params.slice(e.made === undefined ? 0 : 1) ?? [])]
-    // The object of a method is made by the constructor, and is no argument.
-    const places = [...(maker?.params ?? []).map((_, i) => ({ owner: maker!.id, path: [i] })), ...(fn?.params ?? []).map((_, i) => ({ owner: key, path: [i] })).slice(e.made === undefined ? 0 : 1)]
+    // The object of a method is made by the constructor, and is no argument, or it is a record that fills the object (T-P6-659).
+    const from = e.made === undefined || e.made.filled !== undefined ? 0 : 1
+    const params = [...(maker?.params ?? []), ...(fn?.params.slice(from) ?? [])]
+    const places = [...(maker?.params ?? []).map((_, i) => ({ owner: maker!.id, path: [i] })), ...(fn?.params ?? []).map((_, i) => ({ owner: key, path: [i] })).slice(from)]
     return {
       key,
-      ...(e.made === undefined ? {} : { oracleKey: e.key, made: { args: e.made.args, ...(e.made.rest === true ? { rest: true } : {}) } }),
+      ...(e.made === undefined ? {} : { oracleKey: e.key, made: { args: e.made.args, ...(e.made.rest === true ? { rest: true } : {}), ...(e.made.filled === undefined ? {} : { filled: e.made.filled }) } }),
       module: e.module,
       name: e.name,
       exportName: e.exportName,

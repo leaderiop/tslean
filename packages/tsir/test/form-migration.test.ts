@@ -62,8 +62,9 @@ function withoutPlainMarkers(value: unknown): unknown {
 /** A golden module without the marker of an optional field that admits `undefined` (`tsir/0.19`, T-P6-277): refused under
  * every older spelling, like the spans; `optional-undefined-marker.test.ts` pins the marker itself. */
 const withoutUndefinedMarkers = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map((decl) => (decl["k"] !== "record" ? decl : { ...decl, fields: (decl["fields"] as Json[]).map(({ admitsUndefined: _marker, ...field }) => field) })) })
-/** A golden module without the constants of a record (`tsir/0.20`, T-P6-279): refused under every older spelling, like the spans. */
-const withoutConstants = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ constants: _constants, ...decl }) => decl) })
+/** A golden module without the constants of a record (`tsir/0.20`, T-P6-279) and the mark of a class that `new` gives no values (`tsir/0.21`,
+ * T-P6-659): refused under every older spelling, like the spans. */
+const withoutConstants = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ constants: _constants, noConstruction: _mark, ...decl }) => decl) })
 /** A golden module without the seventh to ninth realm assumptions (T-P6-52, T-P6-54, T-P6-322, spec 007 §10) and without those of
  * the constants that no code outside writes (T-P6-302, spec 007 §9), of the keyed reads (T-P6-498), of the declaration files (T-P6-554), of the code that nobody read (T-P6-521) and of the writes that the source does not show (T-P6-490): the pre-bump fixtures were
  * written before they existed; they are statements of the module, not nodes a migration derives (`ownership-realm.test.ts`,

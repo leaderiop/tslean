@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, TSIR_0_18, TSIR_0_19, TSIR_0_20, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, TSIR_0_11, TSIR_0_12, TSIR_0_13, TSIR_0_14, TSIR_0_16, TSIR_0_17, TSIR_0_18, TSIR_0_19, TSIR_0_20, TSIR_0_21, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -265,7 +265,9 @@ const TsirConstantField: Schema.Codec<TsirConstantField> = Schema.Struct({ name:
  * alone mean the same type. */
 interface TypeDeclSpan { readonly span?: SourceSpan }
 export type TsirTypeDecl = TypeDeclSpan & (
-  | { readonly k: "record"; readonly id: TypeId; readonly name: string; readonly fields: ReadonlyArray<TsirField>; readonly exact: boolean; readonly constants?: ReadonlyArray<TsirConstantField> }
+  /** `noConstruction` (`tsir/0.21`, T-P6-659), on the record of a class: `new C` runs no code that gives a field a value, since neither the class nor
+   * a class that it extends has a constructor or an initialiser. Absent: not known. See {@link validateNoConstruction}. */
+  | { readonly k: "record"; readonly id: TypeId; readonly name: string; readonly fields: ReadonlyArray<TsirField>; readonly exact: boolean; readonly constants?: ReadonlyArray<TsirConstantField>; readonly noConstruction?: true }
   | { readonly k: "union"; readonly id: TypeId; readonly name: string; readonly tagField: string; readonly variants: ReadonlyArray<TsirVariant> }
   | { readonly k: "enum"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<string> }
   /** `tsir/0.7` (T-P6-08): a union of primitive members discriminated by `typeof` (`string | number`). Each member is a
@@ -282,7 +284,7 @@ export type TsirTypeDecl = TypeDeclSpan & (
 )
 const declSpan = { span: Schema.optionalKey(SourceSpan) } as const
 export const TsirTypeDecl: Schema.Codec<TsirTypeDecl> = Schema.Union([
-  Schema.Struct({ k: Schema.Literal("record"), id: TypeId, name: Schema.String, fields: Schema.Array(TsirField), exact: Schema.Boolean, constants: Schema.optionalKey(Schema.Array(TsirConstantField)), ...declSpan }),
+  Schema.Struct({ k: Schema.Literal("record"), id: TypeId, name: Schema.String, fields: Schema.Array(TsirField), exact: Schema.Boolean, constants: Schema.optionalKey(Schema.Array(TsirConstantField)), noConstruction: Schema.optionalKey(Schema.Literal(true)), ...declSpan }),
   Schema.Struct({ k: Schema.Literal("union"), id: TypeId, name: Schema.String, tagField: Schema.String, variants: Schema.Array(TsirVariant), ...declSpan }),
   Schema.Struct({ k: Schema.Literal("enum"), id: TypeId, name: Schema.String, members: Schema.Array(Schema.String), ...declSpan }),
   Schema.Struct({ k: Schema.Literal("typeofUnion"), id: TypeId, name: Schema.String, members: Schema.Array(TsirType), ...declSpan }),
@@ -542,6 +544,24 @@ function validateConstants(modules: ReadonlyArray<TsirModule>, version: Accepted
         const own = constants.get(record)?.find((constant) => constant.name === decl.tagField)
         if (own !== undefined && own.value !== tag) throw new Error(`ts-lean/tsir: ${module.path}: ${decl.id}: the variant ${JSON.stringify(tag)} is the record ${record}, whose constant ${JSON.stringify(own.name)} is ${JSON.stringify(own.value)}`)
       }
+    }
+  }
+}
+
+/** `tsir/0.21` adds the mark of a class that `new` gives no values (T-P6-659, CCR-EL-648). A document declaring `tsir/0.20` or older that carries the
+ * key is refused. In every version it contradicts nothing: the record has a field, and its module has no function `C.constructor` of it. */
+function validateNoConstruction(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  const current = versionAtLeast(version, TSIR_0_21)
+  for (const module of modules) {
+    const marked = module.types.filter((decl) => decl.k === "record" && decl.noConstruction === true) as readonly Extract<TsirTypeDecl, { readonly k: "record" }>[]
+    if (marked.length === 0) continue
+    const functions = new Set<string>(module.functions.map((fn) => fn.id))
+    for (const { id, fields } of marked) {
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: \`noConstruction\` of ${id}: ${why}`) }
+      if (!current) fail(`a ${version} document does not carry it (tsir/0.21)`)
+      if (fields.length === 0) fail("the record has no field that could get a value")
+      const maker = `${id.replace(/^t:/, "v:")}.constructor`
+      if (functions.has(maker)) fail(`the module has the constructor ${maker}`)
     }
   }
 }
@@ -832,6 +852,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validatePlainMaps(program.modules, program.schemaVersion)
   validateAdmitsUndefined(program.modules, program.schemaVersion)
   validateConstants(program.modules, program.schemaVersion)
+  validateNoConstruction(program.modules, program.schemaVersion)
   const modules = program.modules.map(openSharedTypes)
   return modules.every((module, i) => module === program.modules[i]) ? program : { ...program, modules }
 }
@@ -861,6 +882,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validatePlainMaps([module], schemaVersion)
   validateAdmitsUndefined([module], schemaVersion)
   validateConstants([module], schemaVersion)
+  validateNoConstruction([module], schemaVersion)
   return openSharedTypes(module)
 }
 

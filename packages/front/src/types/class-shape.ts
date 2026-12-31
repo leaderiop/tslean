@@ -26,13 +26,15 @@ export interface RecordClassMethod {
   readonly inherited: boolean
 }
 
-/** A readonly data field of a record class: its name node, its JavaScript key, whether it is optional, and its initialiser
- * (`readonly k = e`, T-P6-09: part of the constructor's assignments), `undefined` without one. */
+/** A readonly data field of a record class: its name node, its JavaScript key, whether it is optional, its initialiser
+ * (`readonly k = e`, T-P6-09: part of the constructor's assignments), `undefined` without one, and whether it has `declare`, which says
+ * that other code gives it. */
 export interface RecordClassField {
   readonly name: Node
   readonly key: string
   readonly optional: boolean
   readonly initializer: Node | undefined
+  readonly isDeclared: boolean
 }
 
 /** A class inside the record+methods shape: its readonly data fields (the record) and its methods (each a function
@@ -156,7 +158,7 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
       if (base?.fields.some((field) => field.key === key) === true) {
         return { code: "TSL-E121", node: member, detail: `redeclares the inherited field ${key}` }
       }
-      fields.push({ name: memberView.name, key, optional: memberView.postfixToken?.kind === SyntaxKind.QuestionToken, initializer: memberView.initializer })
+      fields.push({ name: memberView.name, key, optional: memberView.postfixToken?.kind === SyntaxKind.QuestionToken, initializer: memberView.initializer, isDeclared: modifiers.has(SyntaxKind.DeclareKeyword) })
       continue
     }
     return { code: "TSL-E121", node: member, detail: `member is ${memberKindPhrase(member, isStatic)}` }
@@ -190,6 +192,16 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
   const inherited = base.methods.filter((method) => !own.has(method.key)).map((method) => ({ ...method, inherited: true }))
   const inheritedGetters = base.getters.filter((getter) => !own.has(getter.key)).map((getter) => ({ ...getter, inherited: true }))
   return { fields: [...base.fields, ...fields], methods: [...methods, ...inherited], getters: [...getters, ...inheritedGetters], statics, ctor, base: extended, merged: ownMerged, chain }
+}
+
+/** Whether `new` of the class certainly runs no code that gives a field a value (`noConstruction` of its record, T-P6-659): neither the class nor
+ * one that it extends has a constructor or an initialiser, also not one that the lowering refuses. `false` where the shape does not decide it:
+ * a `declare` field, an accessor with the name of a field, and an interface that merges with a class of the chain. */
+export function constructsNothing(shape: RecordClassShape): boolean {
+  const classes = (one: RecordClassShape): readonly RecordClassShape[] => [one, ...(one.base === undefined ? [] : classes(one.base.shape))]
+  const fields = new Set(shape.fields.map(({ key }) => key))
+  return fields.size > 0 && classes(shape).every((one) => one.ctor === undefined && !one.merged) &&
+    shape.fields.every(({ initializer, isDeclared }) => initializer === undefined && !isDeclared) && shape.getters.every(({ key }) => !fields.has(key))
 }
 
 /** Whether an interface at the top level of the class's file merges with it: one of its name, or the default export beside a
