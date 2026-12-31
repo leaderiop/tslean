@@ -16,6 +16,9 @@ touches:
   - "tests/declared-inputs.test.ts"
   - "tests/gate-together-made.test.ts"
   - "tests/support/gate-world.ts"
+  - "spec/scripts/extraction-dashboard.ts"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/pipe-11-lean-run.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -36,7 +39,11 @@ The row of `tests/gate-together-made.test.ts` "nothing moves: it ran once, in th
 ## Scope
 1. No key, and the reason said, when files of a view are gone or others took their place at the end of either run.
 2. The row says who started the check, not when.
+3. No check of the gate writes a tracked file while suites run beside it. On 2026-12-31 at 03:28:26 `script-steps-lean` wrote `.reports/data/extraction-dashboard.json` again with the same bytes, and
+   the record of a `cli-suite` of 1,760 s was not kept ("the worktree changed during the run"). The step compares and is red when the file is old; it writes with `--write` only. The rule in `scripts/heavy.mjs` stays.
 
 ## Acceptance criteria
 - [ ] Rows for a view that goes in the first run, for one that loses files in the second, and for one that is exchanged; each has a key on the code before.
 - [ ] The row of the gate is green in every order of the two starts, and red when the check runs before the gate.
+- [ ] The step `extraction-dashboard`, run twice, leaves the file with its time of the last change; another content is red, and the message names the command that writes it.
+- [ ] The entry lists which other checks of the gate write a tracked file while suites run beside them.
