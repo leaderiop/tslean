@@ -210,12 +210,13 @@ const codeOf = (text: string): string =>
 
 /** Tokens of emitted Lean, read by {@link codeOf}: each is an identifier
  * (`«…»` kept whole) with whether it follows a `.` (a
- * projection or a qualified name's tail, never a variable). */
+ * projection or a qualified name's tail, never a variable). A hexadecimal numeral (`0xff`) is read whole: its tail is no name. */
 function tokens(text: string): { readonly name: string; readonly dotted: boolean; readonly field: boolean }[] {
   const clean = codeOf(text)
   const out: { name: string; dotted: boolean; field: boolean }[] = []
-  const re = new RegExp(`«[^»]*»|${COMPONENT}(?:\\.${COMPONENT})*`, "gu")
+  const re = new RegExp(`(0x[0-9a-f]+)|«[^»]*»|${COMPONENT}(?:\\.${COMPONENT})*`, "gu")
   for (let m = re.exec(clean); m !== null; m = re.exec(clean)) {
+    if (m[1] !== undefined) continue
     const before = clean[m.index - 1]
     // A structure-instance field (`{ f := v }`, `{ b with f := v }`) is a
     // field name, not a variable; a `let f :=` is a binder (checked apart).
@@ -440,6 +441,7 @@ describe("validator: invented names never meet source names (T-P2-40)", () => {
       ["two block comments, with a name between them", "f /- a -/ b /- c -/ d", ["f", "b", "d"]],
       ["a comment between two names, with no space", "f/- a -/b", ["f", "b"]],
       ["a qualified name with a quoted component: its head, once", 'M.«f("a -- b.c")».g h', ["M", "h"]],
+      ["a hexadecimal numeral, which is no name, and names that hold its letters", "f 0xdeadbeef xff a0xff 0xffg", ["f", "xff", "a0xff", "g"]],
     ])("tokens: %s", (_, text, expected) => {
       expect(names(text)).toEqual(expected)
     })
