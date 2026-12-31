@@ -3,7 +3,7 @@ id: T-P6-784
 title: "The test of the plan step makes a small plan instead of three copies of the real one"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T15:35Z
 size: S
@@ -70,3 +70,13 @@ No row asks about the real plan. They ask what the adapter and the step do with 
 - Deviations: none
 - Open: T-P6-312 and T-P6-320 have `scripts/lib/gate-rules.mjs` in their touches too; `check-plan` warns of it. Other lines there.
 - Next: run the tests that read `gate-rules.mjs` before the `done`.
+
+### 2026-12-31T15:54Z · obj-O7 · review → done (head e70d43b41)
+- **Verdict:** approved.
+- **No row lost its meaning.** The eleven rows and what they expect are the same. They ask what the adapter and the step do with a plan that passes, one that the loader rejects and one with a stale tracker, and the small plan gives all three through the real `check-plan.mjs`.
+- **The file reads nothing of the plan.** Shown without the recorder of the tests: with `.plan`, `.tasks` and `spec/README.md` of the repository taken away it is green, 11 of 11. A trace of the reads of `node:fs` in all its Node processes shows none of these; the same trace of `check-plan.mjs` on the real plan shows 5,201. The linked `scripts/lib` is no way back: the root of the plan is the folder that the command runs in.
+- **What the test runs still asks for it.** `testsThatName` gives this file for each of `check-plan.mjs`, the modules that it loads, the step, its adapter and `run-command.mjs`, so it is right that it left `READ_THE_FOLDER`.
+- **Faults of mine, each alone, all red:** the step runs in the repository and not in the root it is given (2 rows); it runs in the folder of the process (2 rows); the environment is not handed on (1 row).
+- **Run by me on this head, each file alone through `low.mjs`, all green:** `check-step-10-adapter`, `gate-table` with its changed row, `gate-readers`, `source-rows-guard`, `ci-scope`, `affected-tests`, `declared-inputs`, `run-check-known-failures`, `run-generators`, `made-record`, `take-made`, `tests-of-packages`, `gate`, `gate-stages`, `gate-again`, `gate-landed-before`, `gate-main-moved`, `gate-merge`, `gate-together`, `gate-together-made`, `gates-on-the-repository`; `check-gate-readers.mjs --any`.
+- **Not run:** the other tests that reach `gate-rules.mjs` only through a script that they name, whole suites and `static-steps`: in the gate. `pnpm check`: the sentinel (PROTOCOL §9.2).
+- **Open:** nothing.
