@@ -3,9 +3,9 @@ id: T-P6-347
 title: "A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T20:40Z
 size: S
 priority: normal
 depends_on: [T-P6-287, T-P6-297]
@@ -16,11 +16,15 @@ touches:
   - "packages/front/test/fixtures/field-of-both-sides/**"
   - "packages/translate/test/field-of-both-sides.test.ts"
   - "packages/translate/test/fixtures/field-of-both-sides/**"
-  - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "vitest.config.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/changes/CCR-EL-800.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-800                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-347 — a field that both sides of a conditional spread give
@@ -51,3 +55,6 @@ Refused `TSL-E305`: "the result field `ok` is neither declared by RecordN nor se
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T20:40Z · obj-O5 · claimed
+- One stack with T-P6-346. The program of "Why" is accepted since aea81cb17 (`alwaysWritten`), which no test of this task pins. Open is the second question: a required field of a later spread.

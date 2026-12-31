@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 160 |
-| `claimed` | 20 |
+| `todo` | 158 |
+| `claimed` | 22 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -819,8 +819,8 @@ Sizes: S = 629, M = 524, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-343](phases/P6-generality/tasks/T-P6-343-body-of-an-effect-callback.md) | A callback of an Effect row with a block body, a default, a pattern or a name (`Effect.map(e, f)`) is refused TSL-E500 | translate | S |  | T-P6-258 |  | `claimed` | obj-O5 |
 | [T-P6-344](phases/P6-generality/tasks/T-P6-344-list-built-by-a-callback.md) | A list built by a callback of the library is known by its type alone: `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is refused at records with no tag | front | S |  | T-P6-297 |  | `done` | obj-O5 |
 | [T-P6-345](phases/P6-generality/tasks/T-P6-345-locate-a-quoted-name.md) | A failed proof that names a generic instance is reported with no TypeScript declaration | evidence | S |  | — |  | `done` | obj-O9 |
-| [T-P6-346](phases/P6-generality/tasks/T-P6-346-tag-decided-in-order.md) | A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: "a" } : { k: "b" }) }`) is refused TSL-E214 | translate | M |  | T-P6-287, T-P6-360, T-P6-361, T-P6-362 |  | `todo` | — |
-| [T-P6-347](phases/P6-generality/tasks/T-P6-347-field-of-both-sides.md) | A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305) | front | S |  | T-P6-287, T-P6-297 |  | `todo` | — |
+| [T-P6-346](phases/P6-generality/tasks/T-P6-346-tag-decided-in-order.md) | A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: "a" } : { k: "b" }) }`) is refused TSL-E214 | translate | M |  | T-P6-287, T-P6-360, T-P6-361, T-P6-362 |  | `claimed` | obj-O5 |
+| [T-P6-347](phases/P6-generality/tasks/T-P6-347-field-of-both-sides.md) | A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305) | front | S |  | T-P6-287, T-P6-297 |  | `claimed` | obj-O5 |
 | [T-P6-348](phases/P6-generality/tasks/T-P6-348-search-for-an-unknown-once.md) | `holdsUnknown` walks a declaration again on every path to it: the extraction takes a time exponential in the depth of types that mention others twice | front | S |  | — |  | `done` | wf196-impl-T-P6-348 |
 | [T-P6-349](phases/P6-generality/tasks/T-P6-349-subset-of-a-named-union.md) | An unnamed union whose variants are some of a named union's is the named one in its module and its own type in another: Lean rejects the caller | front | M |  | T-P6-279, T-P6-295 |  | `done` | obj-O5 |
 | [T-P6-350](phases/P6-generality/tasks/T-P6-350-recursive-function-through-a-constant.md) | A constant that calls a recursive function through another constant (`const held = down; const n = held(3)`) is emitted, and Lean rejects the module | translate | S |  | T-P6-259 |  | `done` | obj-O6 |

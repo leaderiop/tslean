@@ -3,27 +3,34 @@ id: T-P6-346
 title: "A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: \"a\" } : { k: \"b\" }) }`) is refused TSL-E214"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T20:40Z
 size: M
 priority: normal
 depends_on: [T-P6-287, T-P6-360, T-P6-361, T-P6-362]
 human_gate: null
 touches:
+  - "packages/front/src/lower/expr/object-type.ts"
+  - "packages/front/src/lower/expr/object.ts"
+  - "packages/front/src/ownership/exact.ts"
   - "packages/translate/src/expr/spread-merge.ts"
   - "packages/translate/src/model-run/expr/spread-merge.ts"
-  - "packages/front/src/lower/expr/object.ts"
-  - "packages/front/src/lower/expr/spread-merge.ts"
+  - "packages/translate/src/held-types.ts"
   - "packages/front/test/conditional-spread-of-literals.test.ts"
   - "packages/translate/test/fixtures/conditional-spread-of-literals/refused.ts"
   - "packages/translate/test/tag-decided-in-order.test.ts"
   - "packages/translate/test/fixtures/tag-decided-in-order/**"
-  - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "vitest.config.ts"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/016-construct-coverage.md"
+  - "spec/changes/CCR-EL-799.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-799                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-346 — a tag decided after a property that may fail
@@ -68,3 +75,8 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/object.ts`, `expr/spread-merge.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-31T20:40Z · obj-O5 · claimed
+- One stack with T-P6-347, branch `tsl/T-P6-346` on T-P6-338 and T-P6-790, by order of the coordinator. Neither of the two serves this task: the literal needs a merge whose type is the union.
+- `literalAtUnion` stays for literals of plain sources: it writes only the conditional that gives the tag twice, and `many-conditional-spreads` has such a literal with 256 ways. The merge takes what it leaves.
+- `exact.ts` is shared with T-P6-786 and `object.ts` with T-P6-330. Their changes are in other functions; the second to land merges.
