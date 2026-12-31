@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 172 |
-| `claimed` | 18 |
+| `todo` | 171 |
+| `claimed` | 19 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1140,7 +1140,7 @@ Sizes: S = 619, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-666](phases/P6-generality/tasks/T-P6-666-sixteen-more-test-files-start-no-command-without-a-limit.md) | Sixteen more test files start no command without a limit | process | S |  | T-P6-507 |  | `done` | obj-O7-rev-421 |
 | [T-P6-667](phases/P6-generality/tasks/T-P6-667-a-noted-extraction-holds-maps-and-sets.md) | A noted extraction can hold a map and a set | process | S | ★ | T-P6-643 |  | `done` | obj-O6 |
 | [T-P6-668](phases/P6-generality/tasks/T-P6-668-the-gate-asks-for-the-tests-of-tests-that-load-packages.md) | The gate asks for a test in tests/ when the code of packages/ that it loads or reads changes | process | M | ★ | T-P6-595 |  | `done` | obj-O6 |
-| [T-P6-669](phases/P6-generality/tasks/T-P6-669-an-overload-set-without-a-name-is-one-declaration.md) | Signatures of a default function without a name and an implementation with one are one overload set, with one outcome | front | S |  | — |  | `todo` | — |
+| [T-P6-669](phases/P6-generality/tasks/T-P6-669-an-overload-set-without-a-name-is-one-declaration.md) | Signatures of a default function without a name and an implementation with one are one overload set, with one outcome | front | S |  | — |  | `claimed` | obj-O1 |
 | [T-P6-670](phases/P6-generality/tasks/T-P6-670-the-generators-of-a-stack-hold-one-slot-together.md) | The generators that a stack asks for hold one slot together, from the first to the last | process | S | ★ | T-P6-662 |  | `done` | obj-O3 |
 | [T-P6-671](phases/P6-generality/tasks/T-P6-671-the-comparison-with-node-says-no-result.md) | A TypeScript server that ends under the comparison with Node stops the generality census | process | S |  | T-P6-314, T-P6-632, T-P6-625 |  | `done` | obj-O7-rev-421 |
 | [T-P6-672](phases/P6-generality/tasks/T-P6-672-a-library-type-of-several-arguments-is-written-once.md) | A library type with several arguments is written once and walked once, as a tuple is | front | M |  | T-P6-665 |  | `done` | obj-O7 |

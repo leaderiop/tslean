@@ -3,9 +3,9 @@ id: T-P6-669
 title: "Signatures of a default function without a name and an implementation with one are one overload set, with one outcome"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-31T11:42Z
 size: S
 priority: normal
 depends_on: []
