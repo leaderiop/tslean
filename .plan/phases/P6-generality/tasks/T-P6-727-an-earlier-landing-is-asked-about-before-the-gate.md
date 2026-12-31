@@ -3,7 +3,7 @@ id: T-P6-727
 title: "Whether an earlier landing is still whole is asked before the gate runs, and what the round itself takes away stands apart from what main has lost"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T22:35Z
 size: S
@@ -83,3 +83,15 @@ So that nobody answers it by habit:
 - **The case of 2026-12-30, replayed** (d038954d3 on cbc272633): the answer takes about 10 s at a load of about 90. The round takes away 17 lines of the output in three landings, answered with three sums. Main had lost what 24 pairs of landing and commit name, in 131 lines; without point 4 there were 151 pairs, 126 of them for `vitest.config.ts`, where nothing was lost.
 - **The new rows on the old gate:** 23 of 46 red. On the new gate all 46 are green.
 - **Checks on c7ae66dc1** (on T-P6-723, 115ba417e): types; gate 30, gate-main-moved 30, gate-table 57, gate-again 4, gate-stages 6, gate-merge 31, gate-landed-before 46 and gate-together 40 tests, all green; check-gate-readers; static-steps, source-readers, guards, source-rows, documents, test-lists.
+
+### 2026-12-31T03:56Z · obj-O1-rev-430 · review → done (head 834c2565c)
+**Did.** Read the whole change and its repair (a file name that git takes for a pattern). Approved.
+**Acceptance.** All eight rows are met. Whole suites: in the gate. `pnpm check` is not claimed.
+**Tree.** 834c2565c on main 9ef2e7cc4. Against 8543843af all three commits are "="; outside `.plan` and `.tasks` only two lines of `spec/CHANGES.md` differ, which are main's own.
+**Probes.** Random histories of git in temporary folders, 2 runs of 250 with the seeds 11 and 977, on 8543843af: 321 losses, 320 asked about. The one without a question gives the same files as a history without a loss, so nothing could tell it. No loss was put under the wrong part. One question in 139 was needless. No mistake was made on purpose in the scripts that end processes.
+**Commands.** On 834c2565c: the static steps, passed. On 8543843af: `tests/gate-landed-before.test.ts`, 47 of 47.
+**By the author, not repeated by me.** On 8543843af, all exit 0: types; the 24 affected test files, 1358 tests; the gate parts static-steps, source-readers, guards, source-rows, documents, test-lists and gate-readers; `check-gate-readers.mjs`, 1238 of 1238 test files have a record that counts. On 834c2565c only check-plan.
+**Not run by me.** The affected test files on the rebased head; whole suites.
+**Limits.** Now and then a needless question comes, as above. An answer is one more line to write for a landing whose lines were changed for good reason.
+**Recordings, regenerated artifacts, flakes, baseline-only.** None.
+**Valid for.** This head, and a rebase whose range-diff shows only "=".
