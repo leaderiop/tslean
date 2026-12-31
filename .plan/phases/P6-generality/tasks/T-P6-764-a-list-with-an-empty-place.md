@@ -3,7 +3,7 @@ id: T-P6-764
 title: "The report says that no caller hands in a list with an empty place"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-31T03:59Z
 size: S
@@ -64,13 +64,23 @@ So it comes from a caller: as a parameter, in a record, in a `Map`, in a list, i
 3. No change of a verdict, of the model or of what is refused.
 
 ## Acceptance criteria
-- [ ] Each row of the table is a test: PROVEN, the answer of Node for both lists, and the theorem rests on `c:callers`; red before the change
-- [ ] A row for each way through a caller, and for the forms from inside that are refused
-- [ ] A declaration that takes nothing, or only numbers, has no new words in its entry of `inputs`
-- [ ] `drt` and `analyze`: a test says that no list they build has an empty place, or the handoff says what shows it
+- [x] Each row of the table is a test: PROVEN, the answer of Node for both lists, and the theorem rests on `c:callers`; red before the change
+- [x] A row for each way through a caller, and for the forms from inside that are refused
+- [x] A declaration that takes nothing, or only numbers, has no new words in its entry of `inputs`
+- [x] `drt` and `analyze`: a test says that no list they build has an empty place, or the handoff says what shows it
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 Two values in the model for the two lists.
 
 ## Handoff log
+
+### 2026-12-31T04:35Z · obj-O1 · claimed → review (code 22cc3dc11, on 0cc153b38)
+- **Changed:** `c:callers` says that no list from a caller has an empty place, and so do the row of a theorem, the last lines on the screen, the docs and EL-COMP-013 §4. EL-COMP-014 §1 names the way in from a caller. CCR-EL-764.
+- **`unknown`:** a declaration that takes one has a row in `inputs` now, with the words "(an `unknown`: only that no list in it has an empty place)". It is not in `state.through` for that alone: no accepted program writes through an `unknown`.
+- **Report on the corpus:** 55 more declarations in `inputs` (191 → 246), `callers` and `assumptions` of 97 theorems. The verdict, the status of each theorem, `state` and every other entry are the same. Made again after the rebase: nothing moved.
+- **Red before the change:** with the old `caller-inputs.ts` and the new tests, 8 rows red. The rows with a declared type stay green there, for `c:callers` was in their list already; what was missing is the text, which has a row of its own.
+- **Hand mistakes:** 12. The first run killed 8; the four that survived got the row "an `unknown` is named beside a number, and in a constant", and it kills them.
+- **Ran:** `tsc`; `check-test-types`; the ten files of `packages/cli/test` that read the entry or the report, and `packages/drt/test/arbitrary.test.ts`: 1029 passed on 13db7f7c4. After that only `list-with-a-hole.test.ts` changed: 32 passed. Gate parts `static-steps`, `test-lists`, `source-readers`, `source-rows` green on 13db7f7c4.
+- **Not run:** the whole suites (`cli-suite`, `drt-suite`, `features`), which are for the gate; `pnpm check`; the DRT mutants: of `packages/drt` only a test changed.
+- **Limits:** "no way in from inside" is a search in 73 forms and by the refusals of the front end, not a proof; nine of the refused ones are test rows. That `drt` and `analyze` build no such list is read in their code and tried: 1200 draws of three types, one counterexample. The words are the same for each `unknown`, also where a declaration never looks into a list.
