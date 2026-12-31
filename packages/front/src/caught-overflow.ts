@@ -39,6 +39,34 @@ function holdsFunction(type: TsirType, types: TypeTable, met: Set<string> = new 
   }
 }
 
+type Lambda = Extract<TsirExpr, { readonly k: "lambda" }>
+/** What a closure leads to that can hold the closure made before it by the same code. */
+const CHAIN = "closures that hold each other"
+
+/** The closures of a body that can come to hold each other, however the program hands them on (a loop, `reduce`, a list, a field, a function that wraps
+ * its argument): each that has a function from around it, `(k) => h(k) + 1`. Not one whose every such function is a `const` that is written as a function,
+ * since the names of that one say what it calls, and none that a built-in only calls (`xs.map((x) => h(x))` of numbers). */
+function chainedClosures(walk: Walk, types: TypeTable): Lambda[] {
+  const written = new Set<string>()
+  const onlyCalled = new Set<TsirExpr>()
+  const lambdas: Lambda[] = []
+  walk({
+    stmt: (s) => void (s.k === "let" && !s.mutable && (s.init?.k === "lambda" || (s.init?.k === "var" && s.init.ref.startsWith("v:"))) && written.add(s.id)),
+    expr: (e) => {
+      if (e.k === "lambda") lambdas.push(e)
+      if ((e.k === "extCall" || e.k === "libCall") && !holdsFunction(e.type, types) && writeCallOf(e) === undefined) for (const arg of e.args) onlyCalled.add(arg)
+    },
+  })
+  return lambdas.filter((lambda) => {
+    if (onlyCalled.has(lambda)) return false
+    const captured = new Set<string>(lambda.captures)
+    let hasOne = false
+    const meets = (name: string): void => void (hasOne ||= captured.has(name) && !written.has(name))
+    inValue(lambda)({ expr: (e) => void (e.k === "call" ? meets(e.callee) : e.k === "var" && holdsFunction(e.type, types) ? meets(e.ref) : undefined) })
+    return hasOne
+  })
+}
+
 /** One thing that can hold code: a declaration, or a local of one that can hold a function. */
 interface Holder {
   readonly names: Set<string>
@@ -59,11 +87,18 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
   ])
   /** A name in the code of `owner`: a local is one of that declaration. */
   const keyIn = (owner: string, name: string): string => (name.startsWith("l:") ? `${owner} ${name}` : name)
+  const chained = new Set<TsirExpr>()
   const add = (key: string, owner: string, walk: Walk): void => {
     const holder = holders.get(key) ?? { names: new Set(), tries: new Set() }
     holders.set(key, holder)
     for (const name of namesOf(walk)) holder.names.add(keyIn(owner, name))
+    walk({ expr: (e) => void (chained.has(e) && holder.names.add(CHAIN)) })
     walk({ stmt: (s) => void (s.k === "try" && swallows(s) && holder.tries.add(s)) })
+  }
+  // Looked for in the whole code of a declaration: a part of it does not show how each name in it is written.
+  for (const { id, walk } of decls) for (const closure of chainedClosures(walk, types)) {
+    chained.add(closure)
+    add(CHAIN, id, inValue(closure))
   }
   for (const { id, isCode, walk } of decls) {
     if (isCode) add(id, id, walk)
@@ -75,6 +110,11 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
       },
       expr: (e) => {
         if (e.k !== "extCall" && e.k !== "libCall") return
+        // The parameter of a callback leads to what the call has beside the callback: `[down].map((h) => h(n))`.
+        for (const callback of e.args) {
+          if (callback.k !== "lambda") continue
+          for (const param of callback.params) if (holdsFunction(param.type, types)) for (const given of [e.receiver ?? null, ...e.args]) if (given !== null && given !== callback) add(keyIn(id, param.id), id, inValue(given))
+        }
         const written = writeCallOf(e)?.operand
         if (written === undefined || written === null) return
         const locals = [...namesOf(inValue(written))].filter((name) => name.startsWith("l:"))
