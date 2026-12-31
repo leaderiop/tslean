@@ -189,7 +189,12 @@ describe.runIf(linux)("what a run leaves", () => {
     put(".lake/build/lib/lean/Gone.olean", "old")
     test(LEAF, '  expect(fs.readFileSync(".lake/build/lib/lean/Gone.olean", "utf8")).toBe("old")')
     expect((await start({ select: (file) => file === LEAF })).alone.size).toBe(1)
-    expect(out[0]).toContain("no key: read a build of Lean that is not made from the sources (.lake/build/lib/lean/Gone.olean)")
+    expect(out[0]).toMatch(/no key: read a build of Lean that is not made from the sources \(\.lake\/build\/lib\/lean\/Gone\.olean\)$/)
+    // It can be chance, so the file is measured again, and the line counts how often that was in vain (T-P6-747).
+    const earlier = readRecord(store, LEAF)!.endedAt
+    expect((await start({ select: (file) => file === LEAF })).alone.size).toBe(1)
+    expect(readRecord(store, LEAF)!.endedAt).toBeGreaterThan(earlier)
+    expect(out[0]).toMatch(/Gone\.olean\) \(2 runs in a row have lost it for such a reason\)$/)
   })
 
   it("packages that change during the run leave no record", async () => {

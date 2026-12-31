@@ -328,7 +328,7 @@ export const deep = 7
       rmSync(path.join(store, LEAF.replaceAll("/", "__")), { recursive: true })
       writeRecord(store, { ...green, key: null, none, inputs: key } as never)
     }
-    for (const none of [lost, "read a build of Lean that is not made from the sources", `${lost}; packages/p changed while it ran`]) {
+    for (const none of [lost, "read a build of Lean that is not made from the sources", "read a build of Lean that is not made from the sources (.lake/build/lib/lean/Gone.olean)", `${lost}; packages/p changed while it ran`]) {
       leaves(none)
       expect(shape(await start(only)), none).toEqual({ vitest: [], reused: [], alone: [LEAF] })
       expect(shape(await start(only)), none).toEqual({ vitest: [], reused: [LEAF], alone: [] })

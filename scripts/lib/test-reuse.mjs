@@ -59,7 +59,7 @@ import { buildTracer, changedParts, commitOf, dropRecord, endingOf, git, keepRed
 import { clearRuns } from "./temporary-room.mjs"
 
 /** Why a green run can have no key and the next one with the same inputs has one: something was made or built at the moment when it was looked at. */
-const CHANCE = /^(?:looks behind mounts at a file whose place here is not known \(.*\)|read a build of Lean that is not made from the sources|.* changed while it ran)$/
+const CHANCE = /^(?:looks behind mounts at a file whose place here is not known \(.*\)|read a build of Lean that is not made from the sources(?: \(.*\))?|.* changed while it ran)$/
 /** Not of a run alone as it is made here: it was green only with another date, or at a later try. */
 const NOT_ALONE = ["depends on the date", "a test was green only at a later try"]
 const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason))
@@ -516,6 +516,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record)}`)
       return
     }
+    // A key that is lost by chance each time costs a traced run in every check: the count shows it.
+    const last = found.get(file)?.known
+    if (record.none !== null && isChance(record.none)) record.lost = 1 + (last !== undefined && last.none !== null && isChance(last.none) ? (last.lost ?? 1) : 0)
     if (plain === undefined) waiting.push(record)
     if (record.provedMs !== undefined) proofs.push(record.provedMs)
     if (Date.now() - keptAt > KEEP_MS) keep()
@@ -523,7 +526,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     const before = peakOf(file)
     size.learn(file, record.memory)
     if (hasGrown(record.memory, before)) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
-    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.provedMs === undefined ? "" : `, and ${Math.round(record.provedMs)}ms a second time with nothing but its declared list`}${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
+    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.provedMs === undefined ? "" : `, and ${Math.round(record.provedMs)}ms a second time with nothing but its declared list`}${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}${record.lost > 1 ? ` (${record.lost} runs in a row have lost it for such a reason)` : ""}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
   }
   const traced = todo.filter(({ plain }) => plain === undefined)
   const prepare = async () => {
