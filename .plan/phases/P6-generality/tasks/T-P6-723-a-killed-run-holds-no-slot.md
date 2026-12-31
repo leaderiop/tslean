@@ -54,6 +54,9 @@ touches:
   - "scripts/lib/gate-rules.mjs"
   - "spec/scripts/extraction-dashboard.ts"
   - "spec/scripts/verification-report.ts"
+  - "tests/lean-canary.test.ts"
+  - "tests/ts-canary.test.ts"
+  - "tests/worker-result.test.ts"
 kpis: []
 adrs: []
 evidence: []
