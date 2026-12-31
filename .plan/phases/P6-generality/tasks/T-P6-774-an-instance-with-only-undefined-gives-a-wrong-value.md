@@ -17,6 +17,7 @@ touches:
   - "packages/translate/test/**"
   - "fixtures/provenance/**"
   - "vitest.config.ts"
+  - "tests/import-layers-translate.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
