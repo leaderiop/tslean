@@ -1,6 +1,7 @@
 import type { TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { describe, expect, it } from "vitest"
+import { encodeFunction } from "../src/encode.ts"
 import { planQueries } from "../src/plan.ts"
 import { replayCounterexample } from "../src/reify.ts"
 import type { ReplayRequest, ReplayRun } from "../src/replay-target.ts"
@@ -87,6 +88,14 @@ describe("the arguments of the constructor (T-P6-782)", () => {
     expect([from.at(-1)! > 10, from.at(-1)! < 11]).toEqual([true, true])
   }, SOLVER_TEST_TIMEOUT_MS)
 
+  it("where the program does not confirm a fraction for the constructor, the usual fractions are tried in its place", async () => {
+    const floor = e({ k: "libCall", model: "lib:es/test#Math.floor", form: "Math.floor", receiver: null, args: [v("n")] })
+    const tsir = program(constructor([when(op("eq", floor, v("n")), [raise]), when(op("gt", v("n"), lit(10)), [made(lit(1))], [raise])]), reads(op("ne", RESULT, lit(1))))
+    const { from } = await asked(tsir, "C.value", () => 2)
+    expect(from[0]).toBeGreaterThan(10)
+    expect(from).toEqual(expect.arrayContaining([0.5, -0.5]))
+  }, SOLVER_TEST_TIMEOUT_MS)
+
   it("arguments that its `requires` forbids are not named", async () => {
     const tsir = program(constructor([made(op("add", v("n"), lit(1)))], [op("ge", v("n"), lit(5))]), reads(op("ge", RESULT, lit(7))))
     expect((await asked(tsir, "C.value", ([n]) => (n as number) + 1)).from).toEqual([5])
@@ -119,7 +128,9 @@ describe("the arguments of the constructor (T-P6-782)", () => {
     const text = JSON.stringify(planQueries(tsir, "C.value", 1))
     expect(text).not.toContain("l:new")
     expect(JSON.stringify(planQueries(tsir, "C.value", 1, undefined, tsir.functions[0]))).toContain("l:new")
-    // An object literal is outside the encoded subset there, as before.
-    expect(planQueries(tsir, "C.constructor", 1).every(({ unsupported }) => unsupported.includes("object literal expression"))).toBe(true)
+    // An object literal and a `throw` are outside the encoded subset there, as before.
+    expect(encodeFunction(tsir, "C.constructor", 1).unsupported).toContain("object literal expression")
+    const throwing = program(constructor([made(v("n"))]), fn("C.value", [["self", OBJ]], NUM, [when(op("lt", N, lit(0)), [raise]), ret(N)], { ensures: [op("ge", RESULT, lit(0))] }))
+    for (const maker of [undefined, throwing.functions[0]]) expect(planQueries(throwing, "C.value", 1, undefined, maker).map(({ unsupported }) => unsupported)).toEqual([["throw statement"], ["throw statement"]])
   })
 })

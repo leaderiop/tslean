@@ -146,6 +146,21 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(await answers()).toMatchObject([unmade("Low.add"), unmade("Low.twice"), { k: "returned", value: -1 }])
   })
 
+  it("the target alone: an object that no known call makes is looked for again with the arguments that the solver names (T-P6-782)", async () => {
+    const { program } = await extract(join(MEMBERS, "tsconfig.json"), MEMBERS)
+    const module = program.modules.find(({ path }) => path === "src/methods.ts")!
+    const target = openReplayTarget({ timeoutMs: 30_000, callableMembers: new Map([[module.path, new Set(["Moved.constructor", "Moved#plus"])]]), classTypes: new Set([`t:${module.path}#Moved`]), plainTypes: new Set(), modules: program.modules, codec: valueCodec(programTypeTable(program.modules)) })
+    const replay = async (from?: readonly unknown[]) => (await target.replay({ module, fn: module.functions.find(({ name }) => name === "Moved.plus")!, modulePath: join(MEMBERS, module.path), args: [{ n: 1 }, 1], ...(from === undefined ? {} : { from }) })).ts
+    try {
+      expect(await replay()).toMatchObject({ k: "unmade" })
+      expect(await replay([11, false])).toEqual({ k: "returned", value: 2 })
+      // The answer for one list of arguments is not the one for another.
+      expect(await replay([5, false])).toMatchObject({ k: "unmade" })
+    } finally {
+      target.close()
+    }
+  })
+
   it("an object that the constructor takes, and one that the member takes, is of its class too (T-P6-637)", async () => {
     const { program } = await extract(join(MEMBERS, "tsconfig.json"), MEMBERS)
     const module = program.modules.find(({ path }) => path === "src/methods.ts")!

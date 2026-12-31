@@ -238,6 +238,12 @@ describe("Math.floor / ceil / trunc / round of one number (item 4)", () => {
     const above = or(op("gt", R, lit(0)), op("gt", op("div", lit(1), R), lit(0)))
     for (const claim of [op("ge", R, lit(0)), same, above]) expect(await specOf(moduleOf("absX", [{ name: "x" }], [ret(abs)], [claim], [nonNaN("x")]))).toMatchObject({ kind: "bounded" })
   }, 120_000)
+  it("an answer that stands on Math.abs of a fraction is exact, one that stands on a rounding is not (T-P6-782)", async () => {
+    const half: TsirExpr = { k: "lit", value: 0.5, type: NUM, span: SP }
+    // `Math.abs(0.5) === x` for x = 1, and `Math.floor(x) === x`, which only a fraction breaks. A fraction is no integer, so no `===` is the failure.
+    expect(await specOf(moduleOf("absHalf", [{ name: "x" }], [ret(math("abs", half))], [op("eq", R, x)], [op("eq", x, lit(1))]))).toMatchObject({ kind: "counterexample", exact: true })
+    expect(await specOf(moduleOf("floorSame", [{ name: "x" }], [ret(math("floor", x))], [op("eq", R, x)], [nonNaN("x")]))).toMatchObject({ kind: "counterexample", exact: false })
+  }, 120_000)
   it("a claim about Math.abs(x) that only NaN breaks, and one that only -0 breaks: the counterexample is that number, and Node confirms it (T-P6-782)", async () => {
     // `Math.abs(x) >= 0`, and `Math.abs(x) !== 0 || 1 / x > 0`.
     const rows = [["absNaN", op("ge", R, lit(0)), NaN], ["absZero", or(op("ne", R, lit(0)), op("gt", op("div", lit(1), x), lit(0))), -0]] as const
