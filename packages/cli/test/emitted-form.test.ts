@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { openTsRunner } from "@ts-lean/drt"
 import { withSchemaDomains } from "../src/pipeline/drt-corpus.ts"
@@ -73,6 +74,19 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
     try {
       const outcomes = await runner.run(["late", "f", "late"].map((exportName) => ({ exportName, kind: "function" as const, async: false, args: [] })))
       expect(outcomes.map((o) => (o.k === "returned" ? o.value : o.k))).toEqual([1, 0, 7])
+    } finally {
+      runner.close()
+    }
+  })
+
+  it("an object of a class that is the default export is made by the constructor in the object of the exports", async () => {
+    const dir = projectOf({ "a.ts": "export default class C { readonly n: number; constructor(n: number) { this.n = n } }\nexport const read = (c: C): number => c.n\n" })
+    const file = (await formOf(dir, ["a.ts"])).fileOf(join(dir, "a.ts"))
+    const runner = openTsRunner(file, { timeoutMs: 5000, isolation: "per-call", settleMs: 5 })
+    try {
+      const call = { moduleUrl: pathToFileURL(file).href, exportName: "default.constructor", args: [6] }
+      const [o] = await runner.run([{ exportName: "read", kind: "function", async: false, args: [{ n: 6 }], objects: [{ path: [0], call }] }])
+      expect(o).toMatchObject({ k: "returned", value: 6 })
     } finally {
       runner.close()
     }
