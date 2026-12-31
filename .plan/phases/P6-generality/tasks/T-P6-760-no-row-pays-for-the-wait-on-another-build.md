@@ -223,3 +223,11 @@ What stays open:
 - **By the author, counted by me in the output files:** 98 files with 2,034 tests on ec74da992, all green, each run alone and none reused. All 96 test files that the branch changes are among them. `static-steps`, `source-readers`, `guards` and `source-rows` green on the same head.
 - **What the check does not see:** a file without a record (65 of 1,338), and one that has the helper from `lean-probe.ts` and builds another target than `TsLean`; none does today.
 - **T-P6-766:** whichever of the two lands second brings `await sharedLean("TsLean")` for `packages/cli/test/optional-null-against-node.test.ts`; without it the check names that file red. The same holds for `packages/cli/test/assumptions-shown.test.ts` of T-P6-312.
+
+### 2026-12-31T14:53Z · obj-O1-rev-430 · review of the repair → done
+- **Approved:** a0df872de. a16a6959638695214, who approved 72e76c3b8, can no longer be reached. I read only the difference to that commit: one path, `tests/support/shared-lean.mjs`, in the `when` of the row `features` in `scripts/lib/gate-rules.mjs`. Ten feature files import it. His entry above holds for the rest; I did not review that again.
+- **Why:** `gate-readers` was red in the gate of place 1. A gate would not have run the features when the helper changes.
+- **By me:** `node scripts/check-gate-readers.mjs --any` names the helper on 72e76c3b8 and no more on a0df872de, where it exits 0 now (1273 of 1273 test files with a record). `tests/gate-table.test.ts` 59 and `tests/gate-readers.test.ts` 35 tests green on a0df872de.
+- **A second finding, gone without a change:** the check also named `scripts/lib/file-time.mjs` for the features. Only their records of a run on ec74da992, together with 88 other files, have it. Those that the author made on a0df872de with the features alone do not, nor did the check of place 1 name it on be857b503. That the mixed run brought it there fits, and is not proven.
+- **By the author:** the 11 test files that read `gate-rules.mjs` 396 tests, the features 231 tests, green; of the 15 feature files 9 ran, 6 were reused, and one of those, `ts_lean_drt`, was measured anew.
+- **Open:** what the entry above leaves to the landing, on the joined head.
