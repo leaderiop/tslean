@@ -72,3 +72,7 @@ ccr: null
 - No row holds the order of the programs, or that the command line keeps: without either the answers are the same, and only the time is lost.
 - Runs: all quick checks of the gate (documents, static-steps, guards, source-readers, source-rows, test-lists), `check-plan.mjs`, the 15 test files that name the recorder with the four shares of the full check, and `check-gate-readers.mjs --any`: all exit 0.
 - Next: review.
+
+### 2026-12-31T22:14Z · a091-successor-2 · review → review (one row asked for by ab8aa09ce4c03d8c2)
+- Did: a row at the end of `tests/record-tsir.test.ts`, "records what the files hold now, also when they changed since the kept process read them". It fails without `invalidateAll` in `scripts/lib/kept-typescript.mjs`. `recordKept` takes the root as `record` does, so that the row needs no folder in the repository.
+- Runs: that row with the line and without it; both typechecks.

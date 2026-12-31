@@ -284,6 +284,21 @@ describe("the recorder with a kept process", { timeout: 120_000 }, () => {
     expect(await recordKept(request, "k")).toEqual({ text: own, restarted: expect.any(String) })
   })
 
+  it("records what the files hold now, also when they changed since the kept process read them", async () => {
+    const root = scratch()
+    writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, target: "es2022", module: "nodenext", allowImportingTsExtensions: true, noEmit: true, types: [] }, files: ["input.ts"] }))
+    writeFileSync(join(root, "package.json"), `{ "type": "module" }`)
+    writeFileSync(join(root, "input.ts"), `import { k } from "./lib.ts"\nexport const f = () => k\n`)
+    const kept = async (lib: string) => {
+      writeFileSync(join(root, "lib.ts"), lib)
+      return (await recordKept({ tsconfig: "tsconfig.json" }, "k", root)).text
+    }
+    const first = await kept("export const k: number = 1\n")
+    const second = await kept(`export const k: string = "x"\n`)
+    expect(second).not.toBe(first)
+    expect(second).toBe(await record({ tsconfig: "tsconfig.json" }, root))
+  })
+
   /** A thread that answers with the key of each program, and dies at `dies` as often as it says. */
   const thread = (dies = "none", times = 0) => {
     const dir = scratch()

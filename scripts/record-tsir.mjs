@@ -108,14 +108,14 @@ export async function record(request, home = REPO) {
 }
 
 /** `record`, with the program opened in the TypeScript process that this thread keeps for `key`. A process that was ended meanwhile, by
- * hand or because the memory ran out, is no answer: the program is recorded again in a process of its own, and `restarted` says why. */
-export async function recordKept(request, key) {
+ * hand or because the memory ran out, is no answer: the program is recorded again in a process of its own, and `restarted` says why. `home` as in `record`. */
+export async function recordKept(request, key, home = REPO) {
   const tsapi = await import("../packages/front/src/tsapi.ts")
   try {
-    return { text: await onKept(tsapi, key, () => record(request)) }
+    return { text: await onKept(tsapi, key, () => record(request, home)) }
   } catch (error) {
     if (key === undefined || !(error instanceof tsapi.CheckerEndedError)) throw error
-    return { text: await record(request), restarted: String(error.cause ?? error) }
+    return { text: await record(request, home), restarted: String(error.cause ?? error) }
   }
 }
 
