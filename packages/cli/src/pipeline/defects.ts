@@ -1,7 +1,6 @@
 import { translate } from "@ts-lean/translate"
 import type { Defect, Translation } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
-import { FolderChanges } from "../lean/settled.ts"
 
 /** T-P6-464: what the commands do with an error of the translator itself, in one declaration (`TSL-E599`) or outside of any. It is no
  * refusal like the others: every command that met one says it on standard error, by itself, and ends with {@link DEFECT_EXIT}, whatever
@@ -17,6 +16,9 @@ export const NO_RESULT_EXIT = 5
 export class NoResult extends Error {
   override readonly name = "NoResult"
 }
+
+/** Is it no result? `FolderChanges` of the Lean module says so of itself: an import of it would bring that module to every test that extracts. */
+const isNoResult = (error: unknown): error is Error => error instanceof NoResult || (error instanceof Error && (error as { readonly noResult?: unknown }).noResult === true)
 
 export const noResultLine = (error: Error): string => `error: no result: ${error.message}`
 
@@ -57,7 +59,7 @@ export function failureOf(error: unknown): TranslatorFailure {
 /** What an error that nobody expected says of a run of `verify`: never exit code 1, which is that of a verdict. One of the system (a file that is gone or
  * cannot be read, a full disk) is no result; any other is ours, and its stack is on standard error for the report of it. */
 export function unexpected(error: unknown): Error {
-  if (error instanceof NoResult || error instanceof FolderChanges || error instanceof TranslatorFailure) return error
+  if (isNoResult(error) || error instanceof TranslatorFailure) return error
   if (error instanceof Error && typeof (error as { readonly syscall?: unknown }).syscall === "string") return new NoResult(error.message)
   if (error instanceof Error && error.stack !== undefined) console.error(error.stack)
   return failureOf(error)
@@ -105,7 +107,7 @@ export const failingOnDefects = <Args extends readonly unknown[]>(run: (...args:
     const code = await run(...args)
     return defectsMet() ? DEFECT_EXIT : code
   } catch (error) {
-    if (error instanceof NoResult || error instanceof FolderChanges) {
+    if (isNoResult(error)) {
       console.error(noResultLine(error))
       return NO_RESULT_EXIT
     }

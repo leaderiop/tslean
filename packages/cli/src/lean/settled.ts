@@ -1,6 +1,8 @@
 /** A folder of compiled files that did not come to rest: what was read of it may be half of one build and half of another. */
 export class FolderChanges extends Error {
   override readonly name = "FolderChanges"
+  /** For `defects.ts`: the run has no result (exit code 5). */
+  readonly noResult = true
   constructor(folder: string, file: string) {
     super(`${folder} changes while it is read (${file}), so what was read does not fit together. Another build is probably writing there: start again when it has ended`)
   }
