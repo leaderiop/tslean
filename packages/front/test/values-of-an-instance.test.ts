@@ -7,7 +7,9 @@ import { extractTypeValid } from "../src/extract.ts"
 import { extractProgram } from "../src/lower/module.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
 import { declaredValues } from "../src/types/declared-values.ts"
+import { below } from "../../../tests/support/random.ts"
 import { onKeptChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-327: what is said of the values that an instance of a generic gets. `1 | 2` and `number` are one type in the TSIR, so one instance has the calls with
  * either, and it may say `1 | 2` only when no call of it, and no call that reaches it through another instance, passes anything else.
@@ -16,7 +18,7 @@ import { onKeptChecker } from "./support/kept-checker.ts"
  * instance says. The random call graphs are followed from each caller, one way at a time, and what arrives is compared with what is said. */
 
 const REPO = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
-const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [] }
+const OPTIONS = { strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }
 
 interface Extracted {
   readonly program: TsirProgram
@@ -41,7 +43,7 @@ async function programOf(files: Readonly<Record<string, string>>, options: objec
   try {
     mkdirSync(dir, { recursive: true })
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...OPTIONS, ...options }, files: Object.keys(files) }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...OPTIONS, ...options }, files: Object.keys(files) }))
     return await extracted(join(dir, "tsconfig.json"), dir)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -206,14 +208,6 @@ export const more = (xs: readonly number[]): readonly number[] => xs.map(g.objec
 })
 
 describe("random call graphs", () => {
-  /** A generator of whole numbers below `n`, the same for the same seed. */
-  function random(seed: number): (n: number) => number {
-    let state = seed
-    return (n) => {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-      return Math.floor((state / 2 ** 32) * n)
-    }
-  }
   /** The types of the callers, with the name that the key of an instance has for each. */
   const TYPES = [["1 | 2", "num"], ["3 | 4", "num"], ["number", "num"], ["boolean", "bool"], ["string", "str"]] as const
   /** What a call in the generic passes that is no type parameter. */
@@ -264,7 +258,7 @@ describe("random call graphs", () => {
   }
 
   it("have what arrives in each instance, no more and no less", async () => {
-    const pick = random(327)
+    const pick = below(327)
     const graphs = Array.from({ length: 120 }, (_, i) => graphOf(i, pick))
     // The callers stand in two modules, in an order that is not that of the graphs.
     const callers = graphs.flatMap((graph) => graph.callers.map((types, i) => ({ text: caller(graph, types, i), order: pick(1000) }))).sort((a, b) => a.order - b.order)
