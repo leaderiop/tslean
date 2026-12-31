@@ -119,3 +119,19 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 - **By me:** the 13 full checks of main from 617dd05ad to c9afb7188, counted with a script of my own. 111 test files without a key were green alone, and 98 of them were also green in vitest in one of these checks. One such file was red alone, once (`verify-shipped-build` in bae6494f3), and that way to vitest stays. I ran no test of the task.
 - **Not shown before the landing:** these files beside the others without the tracer, but for the rows of the task. The gate that lands it runs them so, and its log is the proof: a line ` ✓ … alone, … no key: <reason>` for each, and none ` > … runs in vitest: <reason>` but for the exceptions that the entry of 04:08Z names.
 - **The gain is small today:** 0 to 139 s in the five checks before the landing. That it lands all the same is the coordinator's decision of 2026-12-31. The clock on main is still open, and obj-O3 measures it after the landing.
+
+### 2026-12-31T06:46Z · a091-successor-2 · note: the clock on main
+From the logs of the last two full checks of main before the landing and the first two after it, all green:
+
+| check | test part | files that ran alone | their time together | files in vitest | their time together | clock of vitest |
+|---|---|---|---|---|---|---|
+| a2d64b93c, before | 263 s | 23 | 302 s | 19 | 844 s | 162 s |
+| c4170510b, before | 880 s | 101 | 3,890 s | 21 | 465 s | 91 and 50 s |
+| 7ce07623d, after | 528 s | 67 | 1,865 s | 0 | 0 s | none |
+| 45b3246a9, after | 308 s | 53 | 1,445 s | 0 | 0 s | none |
+
+- Files known to have no key took 0 s in vitest in both checks after the landing. The calculated condition holds.
+- **The whole test part shows no gain by itself:** 263 and 880 s before, 528 and 308 s after. How many files had to run differs too much between the four. What is gone is the part that vitest ran after the others, 162 and 141 s of clock in the two checks before. How much longer the files beside each other take for it is not measured.
+- No file has another result: each file without a key that ran in both ways has a number of tests that was seen both ways, but for `tests/gate-table.test.ts`, whose rows became more between those checks (51 and 52 in vitest on older commits, 57 and 58 alone since).
+- One key was lost for a reason that can be chance (`proven-needs-every-step`, 508 s, in 7ce07623d). None in 45b3246a9.
+- In the gate that landed it, `script-tests` sent 0 of 459 files to vitest; 30 without a key were green alone.
