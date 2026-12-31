@@ -788,6 +788,22 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(names((await start({ ofMain: true })).reused)).toEqual(ALL.filter((file) => file !== GIT))
   })
 
+  it("while the net is open no file is noted as one without a record; the step that makes it full notes each (T-P6-791)", async () => {
+    await recorded()
+    const now = Date.now()
+    put("packages/p/src/deep.ts", "export const deep = 7 // other\n")
+    const record = readRecord(store, DATA)
+    dropRecord(store, DATA)
+    writeRecord(store, { ...record, startedAt: now - 4 * 24 * 3_600_000, endedAt: now - 4 * 24 * 3_600_000 })
+    expect(await (await start({ ofMain: true, now })).settle(green())).toEqual([])
+    expect(readNet(store).full, "the record of DATA is too old").toBeUndefined()
+    expect(readNet(store).files).not.toHaveProperty([LEAF])
+    dropRecord(store, DATA)
+    const later = now + AGAIN_MS
+    expect(await (await start({ ofMain: true, now: later })).settle(green())).toEqual([])
+    expect(readNet(store)).toMatchObject({ full: later, files: { [LEAF]: { runs: later }, [DATA]: { runs: later } } })
+  })
+
   it("a file whose record is too old, or was run again without a green end, holds the net open (T-P6-791)", async () => {
     await recorded()
     const now = Date.now()
