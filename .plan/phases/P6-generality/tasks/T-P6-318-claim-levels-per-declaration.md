@@ -3,9 +3,9 @@ id: T-P6-318
 title: "The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-31T08:12Z
 size: M
 priority: critical-path
 depends_on: [T-P6-314]
@@ -65,3 +65,6 @@ An external Lean knows nothing about and a modelled function look the same today
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T08:12Z · obj-O9 · claimed
+- Branch `tsl/T-P6-318`, on main, on the coordinator's order. Nothing of it was on main or on a branch. First a count of the levels over the scored libraries, then `touches`.

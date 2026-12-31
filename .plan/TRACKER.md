@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 177 |
-| `claimed` | 19 |
+| `todo` | 176 |
+| `claimed` | 20 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -791,7 +791,7 @@ Sizes: S = 614, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-315](phases/P6-generality/tasks/T-P6-315-lean-fixpoint-issue.md) | Lean issue 16887 (compiled `partial_fixpoint` code returns a value where the function never ends) is tested on our version, and `native_decide` is refused | lean | S |  | — |  | `done` | wf194-impl-T-P6-315 |
 | [T-P6-316](phases/P6-generality/tasks/T-P6-316-soundness-gate.md) | Gate 0: no known false statement is open | process | S | ★ | T-P6-308, T-P6-309, T-P6-310, T-P6-311, T-P6-313, T-P6-212, T-P6-243, T-P6-266, T-P6-293, T-P6-297, T-P6-298, T-P6-300, T-P6-301, T-P6-302, T-P6-303, T-P6-337, T-P6-340, T-P6-352, T-P6-384, T-P6-395, T-P6-305, T-P6-388, T-P6-401, T-P6-407, T-P6-421, T-P6-423, T-P6-425, T-P6-430, T-P6-432, T-P6-434, T-P6-440, T-P6-441, T-P6-442, T-P6-449, T-P6-451, T-P6-455, T-P6-457, T-P6-461, T-P6-465, T-P6-466, T-P6-469, T-P6-472, T-P6-474, T-P6-467, T-P6-491, T-P6-499, T-P6-503, T-P6-513, T-P6-515, T-P6-521, T-P6-522, T-P6-539, T-P6-560, T-P6-570, T-P6-571, T-P6-572, T-P6-578, T-P6-588, T-P6-592, T-P6-593, T-P6-609, T-P6-626 |  | `todo` | — |
 | [T-P6-317](phases/P6-generality/tasks/T-P6-317-module-isolation.md) | One module that Lean rejects sets its whole library to 0 in the score and fails `verify` | translate | M | ★ | — |  | `done` | wf200-impl-T-P6-317 |
-| [T-P6-318](phases/P6-generality/tasks/T-P6-318-claim-levels-per-declaration.md) | The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on | evidence | M | ★ | T-P6-314 |  | `todo` | — |
+| [T-P6-318](phases/P6-generality/tasks/T-P6-318-claim-levels-per-declaration.md) | The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on | evidence | M | ★ | T-P6-314 |  | `claimed` | obj-O9 |
 | [T-P6-319](phases/P6-generality/tasks/T-P6-319-fault-on-reach.md) | An unsupported expression refuses its whole function, where only the runs that reach it are unknown | front | L |  | T-P6-318, T-P6-317, T-P6-316, T-P6-360, T-P6-361 |  | `todo` | — |
 | [T-P6-320](phases/P6-generality/tasks/T-P6-320-score-definition.md) | TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32) | evidence | M | ★ | T-P6-318, T-P6-317, T-P6-309, T-P6-310 |  | `todo` | — |
 | [T-P6-321](phases/P6-generality/tasks/T-P6-321-module-state-doubt.md) | Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244) | front | M |  | — |  | `done` | obj-O6 |
