@@ -14,6 +14,9 @@ ccr: CCR-EL-797
 touches:
   - "packages/front/src/type-predicates.ts"
   - "packages/front/src/predicate-proof.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "tests/import-layers.test.ts"
   - "spec/changes/CCR-EL-797.md"
   - "packages/front/test/type-predicates-named.test.ts"
   - "spec/components/013-tsl-report.md"
