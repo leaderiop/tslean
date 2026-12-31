@@ -29,5 +29,5 @@ export const tally = (words: readonly string[]): ReadonlyMap<string, number> => 
   return counts
 }
 
-/** Values that may be `null`: `null` and the absent `undefined` differ, so the call stays an opaque external. */
+/** Values that may be `null`: a stored `null` and an absent key are two values. */
 export const nullable = (m: ReadonlyMap<string, number | null>, k: string): boolean => m.get(k) === undefined

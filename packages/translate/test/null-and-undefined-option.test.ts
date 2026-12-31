@@ -153,14 +153,13 @@ describe("a value of `T | null | undefined` keeps its two nils apart (T-P6-56)",
     const translation = translate([mod])
     const outcome = (f: { readonly id: unknown }) => translation.declarations.get(f.id as string) as { status?: string; code?: string; detail?: string }
     const got = mod.functions.map((f) => [f.name, outcome(f).status, outcome(f).code])
-    expect(got.sort()).toEqual(["againstValue", "andIt", "chainNullField", "concat", "elementAt", "sameNilable", "typeOfIt"].map((name) => [name, "refused", "TSL-E500"]))
+    expect(got.sort()).toEqual(["againstValue", "andIt", "chainNullField", "concat", "sameNilable", "typeOfIt"].map((name) => [name, "refused", "TSL-E500"]))
     // Each by its own reason (`&&` before its result type: the falsy operand is itself one of the two nils).
     const detail = Object.fromEntries(mod.functions.map((f) => [f.name, outcome(f).detail ?? ""]))
     expect(detail["andIt"]).toContain("`&&` whose left operand is `T | null | undefined` has no emission")
     expect(detail["sameNilable"]).toContain("with anything but `null` or `undefined`")
     expect(detail["againstValue"]).toContain("with anything but `null` or `undefined`")
     expect(detail["chainNullField"]).toContain("through an optional chain")
-    expect(detail["elementAt"]).toContain("`null` and the absent `undefined` would become one value")
   })
 
   it("the DRT wire: Lean decodes and re-encodes `{undef}`, `{null}` and a present value exactly as the Node codec writes them", { timeout: 900000 }, async () => {

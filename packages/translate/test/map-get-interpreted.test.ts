@@ -15,8 +15,8 @@ const recorded = recordings(import.meta.url)
 
 /** T-P2-138: `Map#get` / `ReadonlyMap#get` is the library form `Map.get`: `TsLean.JsMap.get` over string and boolean keys,
  * the fallible `getM` over number keys (two `frac` keys are not compared, T-P1-21), the key wrapped in the
- * `JsKey` the map's key type names. A stored `undefined` and an absent key are one JavaScript value: joined. Values that
- * may be `null` keep the opaque external. The expected values are what Node computes, by running the fixture. */
+ * `JsKey` the map's key type names. A stored `undefined` and an absent key are one JavaScript value: joined. Over values that
+ * may be `null` the two are two values (T-P6-792). The expected values are what Node computes, by running the fixture. */
 
 const DIR = "packages/translate/test/fixtures/map-get-interpreted"
 const REL = `${DIR}/input.ts`
@@ -27,13 +27,10 @@ async function fixture(): Promise<TsirModule> {
   return program.modules.find((m) => m.path === REL) as TsirModule
 }
 
-/** The module without `nullable`, whose opaque external belongs to no corpus `External.lean`. */
-const interpreted = (mod: TsirModule): TsirModule => ({ ...mod, functions: mod.functions.filter((f) => f.name !== "nullable"), externals: [] })
-
 function program(mod: TsirModule, guards: readonly string[]): string {
   return [
-    HEADER([interpreted(mod)]),
-    ...moduleText(interpreted(mod)),
+    HEADER([mod]),
+    ...moduleText(mod),
     `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`,
     "def s (x : String) : JsString := JsString.ofUtf16 x",
     "def n (k : Int) : JsNum := JsNum.int k",
@@ -64,12 +61,8 @@ describe("Map#get is a library row (T-P2-138)", () => {
     expect(of("chainStr")).not.toContain("Option.join")
   })
 
-  it("only the map of nullable values keeps the opaque external", async () => {
-    const mod = await fixture()
-    expect(collectExternalSignatures([mod]).map((sig) => sig.id)).toEqual(["x:es/ReadonlyMap#prototype.get"])
-    expect(collectExternalSignatures([interpreted(mod)])).toEqual([])
-    const nullable = moduleText({ ...mod, functions: mod.functions.filter((f) => f.name === "nullable") }).join("\n")
-    expect(nullable).toContain("ext_es_ReadonlyMap_prototype_get_")
+  it("no map keeps the opaque external, one of values that may be `null` neither", async () => {
+    expect(collectExternalSignatures([await fixture()])).toEqual([])
   })
 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {
@@ -84,6 +77,8 @@ describe("Map#get is a library row (T-P2-138)", () => {
       const maybe = new Map<string, number | undefined>([["a", undefined], ["k", 2]])
       guards.push(ok(`maybeStr ${M(strKey, O(N))(maybe)} ${S(k)}`, O(N)(js["maybeStr"]!(maybe, k) as number | undefined)))
       guards.push(ok(`chainMaybe (some ⟨${M(strKey, O(N))(maybe)}⟩) ${S(k)}`, O(N)(js["chainMaybe"]!({ m: maybe }, k) as number | undefined)))
+      const nullable = new Map<string, number | null>([["a", null], ["k", 2]])
+      guards.push(ok(`nullable ${M(strKey, (x: number | null) => (x === null ? "none" : `(some ${N(x)})`))(nullable)} ${S(k)}`, String(js["nullable"]!(nullable, k))))
       const rules = new Map([["a", { level: 7 }]])
       guards.push(ok(`level ${M(strKey, (r: { level: number }) => `⟨${N(r.level)}⟩`)(rules)} ${S(k)}`, O(N)(js["level"]!(rules, k) as number | undefined)))
     }
@@ -129,8 +124,6 @@ describe("a map of options read by a hand-written Map.get (the form never select
     return translateOne({ expr }, { params: { m, k: { k: "str" } } }).outcome
   }
   it.each([
-    [opt({ k: "num" }, "null"), "over a map whose values are `T | null` has no emission"],
-    [opt({ k: "num" }, "both"), "over a map whose values are `T | null | undefined` has no emission"],
     [opt(opt({ k: "num" })), "over a map whose values are options of options has a nested option type"],
   ])("%j", (value, detail) => {
     expect(refusal(value)).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(detail) })

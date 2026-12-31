@@ -167,13 +167,13 @@ describe("the array forms (T-P2-63)", () => {
     expect(outcome("lib:es/Array#prototype.slice", recv(str, []))).toBe("refused: the receiver is not an array value")
   })
 
-  it("at: an array (never a tuple) whose element may be undefined only as one `T | undefined` level", () => {
+  it("at: an array (never a tuple) whose element may be a nil only as one level, `T | undefined`, `T | null` or both", () => {
     const at = (receiver: TsirType | null, args: readonly TsirType[], types: TypeResolver = identity) => outcome("lib:es/Array#prototype.at", recv(receiver, args), types)
     expect(at(arr(num), [num])).toBe("Array.at")
     expect(at(tuple(num), [num])).toBe("refused: the receiver is not an array value")
     expect(at(null, [num])).toBe("refused: the receiver is not an array value")
-    expect(at(arr(opt(num, "null")), [num])).toBe("refused: an element type `T | null` (`null` is not the missing-index `undefined`)")
-    expect(at(arr(opt(num, "both")), [num])).toBe("refused: an element type `T | null` (`null` is not the missing-index `undefined`)")
+    expect(at(arr(opt(num, "null")), [num])).toBe("Array.at")
+    expect(at(arr(opt(num, "both")), [num])).toBe("Array.at")
     expect(at(arr(opt(num)), [num])).toBe("Array.at")
     for (const elem of [undef, voidT, opaque, libT, opt(opt(num)), opt(undef), ref("t:a.ts#Unknown")]) {
       expect(at(arr(elem), [num]), JSON.stringify(elem)).toBe("refused: an element type that may be undefined in a way the one-level join does not cover")

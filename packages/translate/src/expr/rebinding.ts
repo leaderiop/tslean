@@ -92,16 +92,13 @@ export function emitTakenRead(expr: Extract<TsirExpr, { readonly k: "extCall" }>
 
 /** `taken`, the `Option` of an element a taking call reads from a builder of type `builder`, in the carrier of the call's
  * value (T-P6-138). An empty builder hands out `undefined`, the same value as an element `undefined`: over elements
- * `W | undefined` the `Option` is joined ({@link flattenOption}), over elements that are only `undefined` the value is `()`.
- * An element `null` is another value: over elements `W | null` or `W | null | undefined` the call's value is
- * `W | null | undefined`, a `TsLean.Nilable`. */
+ * that may be a nil the two are joined as for every read of an element ({@link flattenOption}), over elements that are only `undefined`
+ * the value is `()`. */
 function joinTaken(taken: LeanDoc, builder: TsirType, types: TypeResolver): LeanDoc {
   const array = chainPayload(builder, types) ?? types.resolve(builder)
   const element = array.k === "array" ? types.resolve(array.elem) : undefined
   if (element === undefined) return refuse("TSL-E500", `an element taken out of a \`${array.k}\` has no emission`)
   if (element.k === "undef") return raw("()")
   if (element.k !== "option") return taken
-  if (element.none === "undef") return flattenOption(taken, element)
-  if (element.none === "both") return raw(`(_root_.Option.getD ${arg(taken)} TsLean.Nilable.undef)`)
-  return raw(`(_root_.Option.elim ${arg(taken)} TsLean.Nilable.undef TsLean.Nilable.ofNullOption)`)
+  return flattenOption(taken, element)
 }

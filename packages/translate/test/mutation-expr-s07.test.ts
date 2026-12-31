@@ -15,7 +15,7 @@ import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
  *   test is refused `TSL-E500` (T-FLOW-32);
  * - a part of a string concatenation is its ToString (ECMA-262 §7.1.17), or refused `TSL-E500` without an exact one;
  * - `a[i]` / `s[i]` (T-BLT-13) is a pure `Option` lookup; an optional-chain receiver short-circuits the index; an element
- *   `undefined` and a missing index are one value (T-BLT-15), any other nested absent value is refused. */
+ *   `undefined` and a missing index are one value (T-BLT-15), an element `null` is another one (T-P6-792), and an option of an option is refused. */
 
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
 const e = (fields: Record<string, unknown>, type: TsirType): TsirExpr => ({ type, span: SPAN, ...fields }) as unknown as TsirExpr
@@ -421,9 +421,20 @@ describe("`a[i]` / `s[i]` is a pure lookup (T-BLT-13)", () => {
     expect(lines(index(v("ys", arr(OPT_NUM)), v("n", NUM), NUM))).toEqual([`let idx_some_1 ← (_root_.Option.join (TsLean.Array.getIndex ys n)).getDM ${FAIL}`, "return idx_some_1"])
   })
 
+  it("an element `null` and a missing index are two values, of a `TsLean.Nilable`, and a type that has one of the nils or none takes that part of it", () => {
+    const BOTH = opt(NUM, "both")
+    const read = (elem: TsirType, type: TsirType): readonly string[] => lines(index(v("ys", arr(elem)), v("n", NUM), type), { ...PARAMS, ys: arr(elem) })
+    const ofNull = "(_root_.Option.elim (TsLean.Array.getIndex ys n) TsLean.Nilable.undef TsLean.Nilable.ofNullOption)"
+    const ofBoth = "(_root_.Option.getD (TsLean.Array.getIndex ys n) TsLean.Nilable.undef)"
+    for (const [elem, joined] of [[opt(NUM, "null"), ofNull], [BOTH, ofBoth]] as const) {
+      expect(read(elem, BOTH)).toEqual([`return ${joined}`])
+      expect(read(elem, NUM)).toEqual([`let idx_some_1 ← (TsLean.Nilable.val? ${joined}).getDM ${FAIL}`, "return idx_some_1"])
+      expect(read(elem, opt(NUM, "null"))).toEqual([`let elem_1 ← (TsLean.Nilable.notUndef? ${joined}).getDM ${FAIL}`, "return elem_1"])
+      expect(read(elem, OPT_NUM)).toEqual([`let elem_1 ← (TsLean.Nilable.notNull? ${joined}).getDM ${FAIL}`, "return elem_1"])
+    }
+  })
+
   it.each([
-    ["`T | null`", opt(NUM, "null"), "an array index read over an array whose elements are `T | null` has no emission: `null` and the absent `undefined` would become one value"],
-    ["`T | null | undefined`", opt(NUM, "both"), "an array index read over an array whose elements are `T | null | undefined` has no emission: `null` and the absent `undefined` would become one value"],
     ["an option of an option", opt(OPT_NUM), "an array index read over an array whose elements are options of options has a nested option type (`Option (Option _)`): `undefined` is one value in JavaScript, so the model has one absent value per type"],
   ] as const)("an element type %s is refused TSL-E500", (_name, elem, detail) => {
     expect(refusal(index(v("ys", arr(elem)), v("n", NUM), NUM), { ...PARAMS, ys: arr(elem) })).toEqual(refused(detail))

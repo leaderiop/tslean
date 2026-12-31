@@ -26,7 +26,6 @@ const get = (receiver: TsirType | null, args: readonly TsirType[], result: TsirT
 const KIND = "a `Map.prototype.get` argument of another kind than the key type"
 const KEY = "a `Map.prototype.get` over a key type that is not string, number or boolean"
 const RESULT = "a `Map.prototype.get` result that is not the map's value type or `undefined`"
-const NULL = "a `Map.prototype.get` over values that may be `null` (`null` and the absent `undefined` would become one value)"
 
 describe("the Map.get form (T-P2-138)", () => {
   it("is selected for a string, number or boolean key on `Map` and `ReadonlyMap`, aliases followed", () => {
@@ -59,10 +58,13 @@ describe("the Map.get form (T-P2-138)", () => {
     expect(get(map(str, num), [str], ref("t:a.ts#Maybe"))).toBe("Map.get")
   })
 
-  it("refuses values that may be null, whatever the result says", () => {
-    expect(get(map(str, opt(num, "null")), [str], opt(num, "both"))).toBe(NULL)
-    expect(get(map(str, opt(num, "both")), [str], opt(num, "both"))).toBe(NULL)
-    expect(get(map(str, ref("t:a.ts#Nullable")), [str], opt(ref("t:a.ts#Nullable")))).toBe(NULL)
+  it("over values that may be `null` the result has both nils, and a result with one of them is refused (T-P6-792)", () => {
+    for (const value of [opt(num, "null"), opt(num, "both"), ref("t:a.ts#Nullable")]) {
+      expect(get(map(str, value), [str], opt(num, "both"))).toBe("Map.get")
+      expect(get(map(str, value), [str], opt(num, "null"))).toBe(RESULT)
+      expect(get(map(str, value), [str], opt(num))).toBe(RESULT)
+    }
+    expect(get(map(str, num), [str], opt(num, "both"))).toBe(RESULT)
   })
 
   it("refuses a receiver that is not a map, another key type, another argument kind and an argument count that is not one", () => {

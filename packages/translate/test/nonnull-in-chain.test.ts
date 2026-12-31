@@ -126,20 +126,4 @@ describe("the TSL-E500 refusals spec 008 lists for the chain lowering (T-BLT-12)
       detail: "the `index` expression has a nested option type (`Option (Option _)`): `undefined` is one value in JavaScript, so the model has one absent value per type",
     })
   })
-
-  it("T-BLT-15: an element read (`xs[i]`, `xs.at(i)`, `xs.find(f)`) of an array whose elements are `T | null`", () => {
-    const xs = v("xs", array(option(NUM, "null")))
-    const params = { xs: array(option(NUM, "null")), i: NUM }
-    const reads: readonly (readonly [string, TsirExpr])[] = [
-      ["an array index read", { k: "index", arr: xs, index: v("i", NUM), type: option(NUM) } as unknown as TsirExpr],
-      ["the library call `lib:es/Array#prototype.at`", { k: "libCall", model: "lib:es/Array#prototype.at", form: "Array.at", receiver: xs, args: [v("i", NUM)], type: option(NUM) } as unknown as TsirExpr],
-      ["the library call `lib:es/Array#prototype.find`", { k: "libCall", model: "lib:es/Array#prototype.find", form: "Array.find", receiver: xs, args: [POSITIVE], type: option(NUM) } as unknown as TsirExpr],
-    ]
-    for (const [construct, read] of reads) {
-      expect(refusal(read, params)).toMatchObject({
-        code: "TSL-E500",
-        detail: `${construct} over an array whose elements are \`T | null\` has no emission: \`null\` and the absent \`undefined\` would become one value`,
-      })
-    }
-  })
 })

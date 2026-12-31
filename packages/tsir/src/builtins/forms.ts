@@ -587,8 +587,7 @@ function sameKeyKind(source: TsirType, result: TsirType, types: TypeResolver): b
 /** Why a `Map#get` call is not the `Map.get` form, or `undefined` (T-P2-138). The key is one the facade wraps (`JsKey`) and
  * the argument a value of that kind (in both places a literal or a string enum included: the same Lean carrier,
  * T-P6-181). The result is the value type or `undefined`, one option: a value `V | undefined` has one absent value in
- * JavaScript, so its option is the result (the emitter joins the two), and a value holding `null` stays opaque (`null`
- * and the absent `undefined` would become one value). */
+ * JavaScript, so its option is the result (the emitter joins the two), and over a value that may be `null` the result has both nils. */
 function mapGetRejection(call: FormCall, types: TypeResolver): string | undefined {
   const map = call.receiver === null ? undefined : types.resolve(call.receiver)
   if (map === undefined || map.k !== "map") return "the receiver is not a map value"
@@ -596,9 +595,9 @@ function mapGetRejection(call: FormCall, types: TypeResolver): string | undefine
   if (kind === undefined) return "a `Map.prototype.get` over a key type that is not string, number or boolean"
   if (call.args[0] === undefined || conversionKind(call.args[0], types) !== kind) return "a `Map.prototype.get` argument of another kind than the key type"
   const value = types.resolve(map.value)
-  if (value.k === "option" && value.none !== "undef") return "a `Map.prototype.get` over values that may be `null` (`null` and the absent `undefined` would become one value)"
+  const nils = value.k === "option" && value.none !== "undef" ? "both" : "undef"
   const result = types.resolve(call.result)
-  return result.k === "option" && result.none === "undef" && sameType(result.some, value.k === "option" ? value.some : value, types) ? undefined : "a `Map.prototype.get` result that is not the map's value type or `undefined`"
+  return result.k === "option" && result.none === nils && sameType(result.some, value.k === "option" ? value.some : value, types) ? undefined : "a `Map.prototype.get` result that is not the map's value type or `undefined`"
 }
 
 /** The name of an argument's kind in a refusal detail (D-03 §4): a string, an iterator, a non-array iterable. */
@@ -984,12 +983,10 @@ const FORMS: Record<FormId, CallForm> = {
     accepts: (call, types) => {
       if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
       // `(W | undefined)[]` is modelled (T-BLT-15): the row's Lean result is `Option (Option W)` and the translator joins it
-      // (`flattenOption`), because an element `undefined` and an index out of range are one JavaScript value. An element
-      // whose absent value is not `undefined` (`W | null`: `null` is not the missing index), an element that may be
-      // `undefined` in another way (`undefined`, `void`, `opaque`, `lib`, an unresolved `ref`) and an option of an option stay
+      // (`flattenOption`), because an element `undefined` and an index out of range are one JavaScript value. So is `(W | null)[]`,
+      // whose `null` stays another value than the missing index (T-P6-792). An element that may be `undefined` in another way (`undefined`, `void`, `opaque`, `lib`, an unresolved `ref`) and an option of an option stay
       // the opaque external.
       const elem = types.resolve(call.receiver.elem)
-      if (elem.k === "option" && elem.none !== "undef") return "an element type `T | null` (`null` is not the missing-index `undefined`)"
       // (`mayHoldUndefined` is true of an option payload: an option of an option is not joined either.)
       const payload = elem.k === "option" ? types.resolve(elem.some) : elem
       if (mayHoldUndefined(payload, types)) return "an element type that may be undefined in a way the one-level join does not cover"

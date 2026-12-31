@@ -4,14 +4,14 @@ import { declResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
 import { arg, bindMonadic, declsOf, indentBlock, render } from "../emission.ts"
 import type { Emission } from "../emission.ts"
-import { app, ident, raw } from "../leandoc.ts"
+import { ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { jsStringTerm } from "../print.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { chainPayload } from "./declared-types.ts"
 import type { MapType } from "./declared-types.ts"
-import { chainOption } from "./optional-chain.ts"
+import { chainOption, flattenOption, withNilsOf } from "./optional-chain.ts"
 
 /** `o[k]`, `o.k`, `o?.[k]`, `o?.k` of a string-keyed plain object (T-P2-158): `TsLean.JsMap.ownGetM`, the own value, a key
  * the object does not own `none` (`undefined`), and a key it does not own that `Object.prototype` defines (`toString`,
@@ -19,14 +19,11 @@ import { chainOption } from "./optional-chain.ts"
  * `noUncheckedIndexedAccess` type, an optional chain, a value type `V | undefined`) keeps the option, joined once when the
  * value is itself an option (one `undefined` in JavaScript); a read typed as the value (the flag off, where the front
  * kept it) narrows it, an absent key a model failure, never a wrong value. With `unwrap` false the option is kept for the
- * caller (`const x = o[k]`). A read at a type narrowed from the value type, and a value `V | null` (whose `null` the absent
- * `undefined` would join), are refused. An optional-chain receiver evaluates the key only when present. */
+ * caller (`const x = o[k]`). A value `V | null` keeps its `null` apart from the absent `undefined` ({@link flattenOption}). A read at a
+ * type narrowed from the value type is refused. An optional-chain receiver evaluates the key only when present. */
 export function emitPlainObjectRead(receiver: TsirExpr, map: MapType, key: { readonly name: string } | { readonly expr: TsirExpr }, readType: TsirType, ctx: DeclarationScope, unwrap: boolean): Emission {
   const decls = declsOf(ctx)
   const value = unaliased(map.value, decls)
-  if (value.k === "option" && value.none !== "undef") {
-    return refuse("TSL-E500", "a property read of a string-keyed plain object whose values are `V | null` has no emission: `null` and the absent `undefined` would become one value")
-  }
   const read = unaliased(readType, decls)
   const readPayload = read.k === "option" ? unaliased(read.some, decls) : read
   const valuePayload = value.k === "option" ? unaliased(value.some, decls) : value
@@ -56,8 +53,9 @@ export function emitPlainObjectRead(receiver: TsirExpr, map: MapType, key: { rea
     ]
     found = own.name
   }
-  const option: LeanDoc = value.k === "option" ? app(ident("_root_.Option.join"), ident(found)) : ident(found)
-  if (!unwrap || read.k === "option") return { bindings, doc: option }
-  const some = bindMonadic("own_some", `${arg(option)}.getDM (${NARROW_FAIL})`, ctx)
-  return { bindings: [...bindings, some.binding], doc: ident(some.name) }
+  const element = value.k === "option" ? value : undefined
+  const option = withNilsOf({ bindings, doc: flattenOption(ident(found), element) }, element, read, !unwrap, types, ctx)
+  if (!unwrap || read.k === "option") return option
+  const some = bindMonadic("own_some", `${arg(option.doc)}.getDM (${NARROW_FAIL})`, ctx)
+  return { bindings: [...option.bindings, some.binding], doc: ident(some.name) }
 }

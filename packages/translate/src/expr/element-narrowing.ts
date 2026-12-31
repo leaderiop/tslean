@@ -60,7 +60,7 @@ interface Narrowing {
  * claim): the row keeps the receiver's elements and the call is typed at the narrowed ones. The step from the row's value
  * to the call's: every element of the kept list, in order, or the element found when there is one, after the callback ran.
  * `undefined` when the call keeps the receiver's element type (T-BLT-34, T-P6-134). `found` is the option `find` returns
- * over elements that are options themselves ({@link elementOptionOf}). */
+ * over elements that are options themselves ({@link readOption}). */
 export function predicateNarrowing(form: FormId, receiverType: TsirType | null, resultType: TsirType, found: TsirType | undefined, ctx: DeclarationScope): NarrowingStep | undefined {
   if (FACADE[form].predicateNarrows !== true || receiverType?.k !== "array") return undefined
   if (FACADE[form].elementResult === true) {

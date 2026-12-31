@@ -12,7 +12,7 @@ import { bothOption, chainPayload, tupleOf } from "./declared-types.ts"
 import type { TupleType } from "./declared-types.ts"
 import { presentNarrowed } from "./narrowing.ts"
 import { emitOperand } from "./operand.ts"
-import { chainOption } from "./optional-chain.ts"
+import { chainOption, withNilsOf } from "./optional-chain.ts"
 
 /* Tuples: a tuple is a Lean product. */
 
@@ -55,16 +55,21 @@ export function emitTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, 
 
 /** `t?.[k]` (T-P6-216), `arr` the value of a receiver that may be `undefined`, `null` or both: the projection of the payload,
  * as for a field of a record (`o?.f`), and `undefined` at either nil. The `undefined` of an optional member and the one of an
- * absent tuple are one value, so such a member is bound. A member that holds `null` would keep it apart from the chain's
- * `undefined`, which the chain's `Option` cannot: refused, as a field and an element are. */
+ * absent tuple are one value, so such a member is bound. A member that may be `null` keeps it apart from the chain's `undefined`: the
+ * read is a `TsLean.Nilable`, as of an element (T-P6-792). A member that is only `null` is refused. */
 function emitChainedTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, arr: Emission, tuple: TupleType, k: number, ctx: DeclarationScope, unwrap: boolean): Emission {
   const types = declResolver(declsOf(ctx))
   const member = types.resolve(tuple.elems[k]!)
-  if (member.k === "null" || (member.k === "option" && member.none !== "undef")) {
-    return refuse("TSL-E500", `a read \`t?.[${k}]\` of a member that holds \`null\` has no emission: \`null\` and the \`undefined\` of an absent tuple would become one value`)
+  if (member.k === "null") {
+    return refuse("TSL-E500", `a read \`t?.[${k}]\` of a member that is only \`null\` has no emission: \`null\` and the \`undefined\` of an absent tuple would become one value`)
   }
   const present = chainOption(arr, expr.arr.type, types)
-  const projection = `(fun o => ${tupleProjection("o", k, tuple.elems.length)})`
+  const component = tupleProjection("o", k, tuple.elems.length)
+  if (member.k === "option" && member.none !== "undef") {
+    const held = raw(`(_root_.Option.elim ${arg(present.doc)} TsLean.Nilable.undef (fun o => ${member.none === "both" ? component : `TsLean.Nilable.ofNullOption ${component}`}))`)
+    return emitAbsentableRead(expr, withNilsOf({ bindings: present.bindings, doc: held }, member, expr.type, !unwrap, types, ctx), ctx, unwrap)
+  }
+  const projection = `(fun o => ${component})`
   const read = member.k === "option" ? `(_root_.Option.bind ${arg(present.doc)} ${projection})` : `(_root_.Option.map ${projection} ${arg(present.doc)})`
   return emitAbsentableRead(expr, { bindings: present.bindings, doc: raw(read) }, ctx, unwrap)
 }

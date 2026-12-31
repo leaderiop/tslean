@@ -1,0 +1,4 @@
+[
+  {"tsconfig":"packages/translate/test/fixtures/element-that-may-be-null-refused/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/element-that-may-be-null/tsconfig.json"}
+]

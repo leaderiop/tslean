@@ -138,14 +138,11 @@ describe("the element a find narrowed (T-P6-161)", () => {
     expect(outcome.status).toBe(0)
   })
 
-  it("a claim the model has no narrowing to, and elements that may be null, are refused", { timeout: 900000 }, async () => {
+  it("a claim the model has no narrowing to is refused", { timeout: 900000 }, async () => {
     const e = await fixture()
     const translation = translate(e.others.filter((m) => m.path === `${DIR}/refused.ts`))
     for (const fn of ["intersection", "intersectionOf"]) {
       expect(translation.declarations.get(`v:${DIR}/refused.ts#${fn}`), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("an intersection of its `A` member with a record the union does not hold") })
-    }
-    for (const fn of ["nulls", "boths"]) {
-      expect(translation.declarations.get(`v:${DIR}/refused.ts#${fn}`), fn).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("`null` and the absent `undefined` would become one value") })
     }
   })
 

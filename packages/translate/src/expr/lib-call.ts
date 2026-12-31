@@ -18,7 +18,7 @@ import { isUnitType } from "../types.ts"
 import { atDeclaredError, emitArgs, refuseDroppedLocalWrite } from "./arguments.ts"
 import { chainPayload, receiverTuple, tupleOf } from "./declared-types.ts"
 import { predicateNarrowing } from "./element-narrowing.ts"
-import { chainOption, elementOptionOf, emitOptionalChainCall, flattenOption, refuseChainOfBothNils } from "./optional-chain.ts"
+import { absentElement, chainOption, elementOptionOf, emitOptionalChainCall, flattenOption, readOption, refuseChainOfBothNils } from "./optional-chain.ts"
 import { emitRebinding } from "./rebinding.ts"
 import { recordTags } from "./type-relations.ts"
 
@@ -59,8 +59,9 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
   }
   const receiver = expr.receiver === null ? null : ctx.emit.expr(expr.receiver, ctx)
   const { bindings, argDocs } = emitArgs(expr.args, ctx, expr)
-  // An element-reading row (`find`, `at`, `Map#get`) over `(W | undefined)[]` returns `Option (Option W)`: joined (T-BLT-15).
+  // An element-reading row (`find`, `at`, `Map#get`) over `(W | undefined)[]` or `(W | null)[]` returns `Option (Option W)`: joined (T-BLT-15).
   const elementOption = FACADE[form].elementResult === true && expr.receiver !== null ? elementOptionOf(expr.receiver.type, types, `the library call \`${expr.model}\``) : undefined
+  const found = elementOption === undefined ? undefined : readOption(elementOption)
   // The row's result type: on a chain the node's type is `U | undefined`, and the member's own result is decided once,
   // by `memberResultOf` (T-BLT-31): the chain wraps a member result that is no option and flattens one that is.
   const resultType = types.resolve(expr.type)
@@ -95,13 +96,14 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
     if (resultType.k !== "option" && !isUnitType(resultType)) {
       return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\`, an option`)
     }
-    refuseChainOfBothNils(resultType, `the library call \`${expr.model}\``)
+    // An element that may be `null` keeps it apart from the `undefined` of an absent receiver: the read has the carrier of both.
+    if (elementOption === undefined) refuseChainOfBothNils(resultType, `the library call \`${expr.model}\``)
     const payload = ctx.names.fresh("v")
     const plain = rowCall(payload)
     const relation = resultType.k !== "option" ? "unit" : wraps ? "wrap" : "flatten"
     // `o?.ys.filter(x => x !== undefined)`: the member's own result is the type predicate's `W[]`, narrowed as below
-    const narrowing = predicateNarrowing(form, receiverType, memberResult, elementOption, ctx)
-    return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args, run }, payload, relation, ctx, elementOption !== undefined, narrowing)
+    const narrowing = predicateNarrowing(form, receiverType, memberResult, found, ctx)
+    return emitOptionalChainCall(chainOption(receiver!, expr.receiver!.type, types), bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args, run }, payload, relation, ctx, elementOption, narrowing, resultType.k === "option" && resultType.none === "both" ? absentElement(elementOption) : "none")
   }
   // The row writes `ROW_RECEIVER` where its receiver goes, and the receiver is put there: only what the row wrote counts
   // as a copy, whatever its arguments name. A row that writes it twice (the absent end of `slice` is its length) has two
@@ -120,7 +122,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
   }
   const bound = bindMonadic(fn.split(".").pop() ?? "lib", run(applied), ctx)
   const value = flattenOption(ident(bound.name), elementOption)
-  const narrowing = predicateNarrowing(form, receiverType, resultType, elementOption, ctx)
+  const narrowing = predicateNarrowing(form, receiverType, resultType, found, ctx)
   if (narrowing !== undefined) {
     // `ys.filter(x => x !== undefined)` over `(W | undefined)[]` typed `W[]`: the callback is a type predicate `x is W`
     // and runs once per element, by the row; what it kept is then narrowed. An element kept by a false written claim

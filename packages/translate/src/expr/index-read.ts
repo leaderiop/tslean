@@ -9,7 +9,7 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { carrierAt, emitAbsentableRead } from "./absentable.ts"
 import { chainPayload, isNumberPayload, mapReceiver, plainObjectOf, presentType, receiverTuple, typeName } from "./declared-types.ts"
-import { chainOption, elementOptionOf, flattenOption } from "./optional-chain.ts"
+import { absentElement, chainOption, elementOptionOf, flattenOption, withNilsOf } from "./optional-chain.ts"
 import { emitPlainObjectRead } from "./plain-object.ts"
 import { emitTupleRead } from "./tuple.ts"
 
@@ -55,7 +55,8 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   }
   const fn = receiver.k === "str" ? "TsLean.JsString.get" : "TsLean.Array.getIndex"
   // `xs: (W | undefined)[]`: `getIndex` is `Option (Option W)`, and an element `undefined` and an index out of range are
-  // one JavaScript value, so the read is joined here, once, for the plain, the chained and the effectful form below.
+  // one JavaScript value, so the read is joined here, once, for the plain, the chained and the effectful form below. An element
+  // `null` stays another value: the read is then a `TsLean.Nilable`, in which an absent receiver is `undefined` too.
   const elementOption = elementOptionOf(expr.arr.type, types, "an array index read")
   const element = (a: LeanDoc, i: LeanDoc): LeanDoc => flattenOption(app(ident(fn), a, i), elementOption)
   let bindings: readonly string[]
@@ -66,7 +67,9 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   } else if (idx.bindings.length === 0) {
     const present = ctx.names.fresh("present")
     bindings = arr.bindings
-    read = app(ident("_root_.Option.bind"), arr.doc, lambda([present], element(ident(present), idx.doc)))
+    const at = lambda([present], element(ident(present), idx.doc))
+    const absent = absentElement(elementOption)
+    read = absent === "none" ? app(ident("_root_.Option.bind"), arr.doc, at) : app(ident("_root_.Option.elim"), arr.doc, ident(absent), at)
   } else {
     // The index has bindings (it can fail): they run only on a present receiver.
     const present = ctx.names.fresh("present")
@@ -76,9 +79,9 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
       `${at.binding}match ${render(arr.doc)} with`,
       `  | some ${present} => do`,
       ...indentBlock([...idx.bindings, `pure ${arg(element(ident(present), idx.doc))}`], 4),
-      "  | none => pure none",
+      `  | none => pure ${absentElement(elementOption)}`,
     ]
     read = ident(at.name)
   }
-  return emitAbsentableRead(expr, { bindings, doc: read }, ctx, unwrap)
+  return emitAbsentableRead(expr, withNilsOf({ bindings, doc: read }, elementOption, expr.type, !unwrap, types, ctx), ctx, unwrap)
 }

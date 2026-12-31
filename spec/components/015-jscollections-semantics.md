@@ -61,7 +61,7 @@ the `Map` rows:
 | Form | Source | Emission |
 | --- | --- | --- |
 | `Map.has` | `m.has(k)`, `m` a `Map`/`ReadonlyMap` whose key type has a kind, `k` of the key's kind, the values of any type | `JsMap.has m (JsKey.<kind> k)`; `JsMap.hasM` when the key is a number (§1) |
-| `Map.get` | `m.get(k)`, `m` a `Map`/`ReadonlyMap` whose key type has a kind (string, number or boolean, below) and whose values are never `null`, `k` of the key's kind | `JsMap.get m (JsKey.<kind> k)`; `JsMap.getM` when the key is a number (§1); joined (`Option.join`) when the value type is `V \| undefined` |
+| `Map.get` | `m.get(k)`, `m` a `Map`/`ReadonlyMap` whose key type has a kind (string, number or boolean, below), `k` of the key's kind | `JsMap.get m (JsKey.<kind> k)`; `JsMap.getM` when the key is a number (§1); joined (`Option.join`) when the value type is `V \| undefined`, and a `Nilable` when it may be `null` |
 | `Map.new` | `new Map()` | `JsMap.empty` |
 | `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` whose keys are of the constructed map's key type, or of its kind | `JsMap.copy m` |
 | `Map.new:entries` | `new Map(entries)`, `entries` an array (or read-only array) of `[K, V]` tuples, `K` of the kind of its key type (string, number or boolean, below) | `JsMap.ofEntries (List.map (Prod.map key id) xs)`; `JsMap.ofEntriesM` when `K` is number (the model does not compare two `frac` keys, §1) |
@@ -76,9 +76,10 @@ record or a `bigint` has none. A key type that has a kind keys a `Map` type
 entry, which `m.get(k)` cannot tell for `undefined` (T-P6-328).
 
 `m.get(k)` (ECMA-262 §24.1.3.6) answers the value stored at the key, or `undefined`. JavaScript
-has one `undefined`, so a stored `undefined` and an absent key are the same result. A value
-that may be `null` would make `null` and the absent `undefined` one Lean value: that call
-stays an opaque external (T-P2-138). The array or record
+has one `undefined`, so a stored `undefined` and an absent key are the same result (T-P2-138). A stored
+`null` is another one: over values that may be `null` the result is a `TsLean.Nilable`, whose `null` is
+the stored one and whose `undef` an absent key or a stored `undefined` (T-P6-792). So are `xs[i]`,
+`xs.at(i)` and `xs.find(f)` over such elements and `r[k]` of a string-keyed plain object of such values. The array or record
 returned is the stored one: writing it in place is governed by EL-COMP-007 §4a (*The write-back
 of a map entry*), which the form does not change.
 
