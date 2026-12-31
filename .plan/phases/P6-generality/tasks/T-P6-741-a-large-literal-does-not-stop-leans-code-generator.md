@@ -3,7 +3,7 @@ id: T-P6-741
 title: "A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: "2026-12-31T02:16Z"
 size: M
@@ -57,12 +57,31 @@ Script: `/tmp/claude-1002/s/246516205687/scratchpad/definition-size/largest-list
 5. Take along (left by T-P6-683, found by its reviewer): the comment at the head of `packages/translate/test/support/value-printer.ts` says that `-0` and `0` have one term. Since T-P6-683 they have two; a missing key and one that holds `undefined` still have one.
 
 ## Acceptance criteria
-- [ ] The table of instruction 1, before and after
-- [ ] A row for each form over its old limit, compiled by Lean, with values that are those of Node; red before
-- [ ] A theorem about a large literal is proven as one about a small one is
-- [ ] The distance of the recorded programs to the limit is given
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] The table of instruction 1, before and after
+- [x] A row for each form over its old limit, compiled by Lean, with values that are those of Node; red before
+- [x] A theorem about a large literal is proven as one about a small one is
+- [x] The distance of the recorded programs to the limit is given
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T05:13Z · obj-O6 · claimed → review
+- **Head:** the code is 6849e0390; the commit after it changes one comment of a test file. The base is `tsl/T-P6-731-join` (44e4ef87c), so T-P6-740, T-P6-751 and T-P6-731 come first.
+- **Cause:** Lean's code generator recurses over the values that one definition allocates. A long flat list is cut already (T-P6-256); a record of records, a record of lists and a tuple were not.
+- **Change:** where the literals of one declaration weigh more than 600 together, the heaviest parts stand in `(TsLean.piece fun _ => …)`, until each literal is at most 256. The body of a lambda counts for itself. `literal-size.ts` chooses them, `scope.ts` keeps them, `expr/emit.ts` writes them.
+- **Change of the library, `lean/TsLean/List.lean`:** `@[noinline] def piece` and `@[simp] theorem piece_eq`. It lands with the other changes of the library that are ready then, after T-P6-740.
+- **The threshold** is half of the least size that stopped Lean (1,200 fractions in a record of lists).
+- **Constants at which Lean stops, before** (the real translator, a constant and a function alike, found to within a twelfth), as integers / fractions / texts: flat list 6,400 or more for each; record of records 2,000 / 1,600 / 3,800; record of lists 1,500 / 1,200 / 2,400. Refused by name before Lean sees them: a flat record over 256 fields (`TSL-E500`), a tuple from about 1,000, and by the limit of 10,000 a list of records (3,200 constants), a dictionary and a Map (1,600 entries).
+- **After:** a record of records with 6,400 integers and with 6,400 fractions, and a record of lists with 6,400 integers, all build; no stop was found. The other kinds were not measured after at that size; the rows build each of them over its old limit. By hand in Lean: a record of records with 16,000 integers takes 62 s, with 30,000 it takes 175 s.
+- **Rows:** `literal-in-pieces.test.ts`, 9 tests. Six forms (record of records and of lists, each with integers, fractions, texts), each just under the threshold, just over it and over the old limit: 18 constants that Lean compiles, all values compared with Node. The control takes the pieces out of the six large ones, and Lean stops at each. Also in a function, a list, several statements, a lambda and a tuple.
+- **Proofs:** `rfl`, `simp`, `decide` and `native_decide` hold on a part in the middle of a large literal as they do for a small one.
+- **Impact, local:** the text of 5 modules changes in 561 recorded programs, all of tests for large literals: `literal-of-many-elements` (`calls`), `constant-kernel-budget` (`input`, `refused`), `concatenation-of-many-parts`, `literal-in-pieces`. `List.lean` itself is read by every Lean build.
+- **Distance of the recorded programs** to the threshold of 600: beside the four fixtures above, one declaration is over it, `wide` of `constant-from-plain-object/refused.ts` (2,404), whose text does not change. Then come fixtures that test size too: a list of 400 numbers (404), `declaration-too-large` and a list of 300 (304 and less). The first other one has 142 (`binder-of-a-number-field`, `runsNil`).
+- **Mutants:** 13 by hand, 13 killed. `all-taken` met the time limit in the whole file, so it ran again with the four unit rows alone: all four are red.
+- **Ran on 6849e0390:** the gate groups `static-steps`, `source-readers`, `guards`, `source-rows`: 0. `check-test-types` ok. All files of `packages/translate/test` and `lean-of-recordings.test.ts`: 434 files, 5,732 tests, 3 red. `record-tsir --check`: 580 recordings unchanged. `run-generators main`: green, nothing changed. `lean-of-recordings`: 830 programs, 43,705 declarations, Lean accepts 820; the other 10 are the large types of T-P6-448, 0 failures (22.1 min at 4 jobs).
+- **The 3 red rows** are those of T-P6-740 on this base (`mutation-expr-s02` twice, `mutation-expr-s08` once). Its author repaired them in bf40c097b, which is not in this base.
+- **Instruction 5:** the comment of `value-printer.ts` is right again. After it only the gate groups ran again.
+- **Not run:** `pnpm check` (the sentinel), the suites of `front`, `cli` and `drt`, the long generators.
+- **Next:** the rebase, when T-P6-751 has its new head.
