@@ -114,3 +114,27 @@ describe("an overload implementation read from its own signature agrees with Nod
     expect(outcome.output).toContain("did not evaluate to `true`")
   })
 })
+
+/** T-P6-669: the signatures of the default function of `other.ts` have no name, and its implementation has one. */
+describe("an overload set whose signatures have no name agrees with Node, called in its file and from another one (T-P6-669)", () => {
+  const UNNAMED = "packages/translate/test/fixtures/overload-without-a-name"
+  const CALLS = ["", "a", "abcdefg"].flatMap((s) => ["far", "both", "here"].map((name) => [name, s] as const))
+
+  it("every caller has the value of Node, and a guard of another value is rejected", { timeout: 900000 }, async () => {
+    const { program, outcomes } = await recorded(`${UNNAMED}/tsconfig.json`)
+    expect(outcomes.map((o) => `${o.decl.split("#")[1]} ${o.status}`).sort()).toEqual(["both extracted", "far extracted", "here extracted", "measure extracted"])
+    const paths = [`${UNNAMED}/other.ts`, `${UNNAMED}/input.ts`]
+    const translation = translate(program.modules)
+    expect(translation.projectRefusals).toEqual([])
+    expect([...translation.declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
+    const texts = paths.map((path) => translation.files[translation.modules.get(path)!.file]!.split("\n").filter((l) => !l.startsWith("import ")).join("\n"))
+    const node: Record<string, Fn> = Object.assign({}, ...(await Promise.all(paths.map((path) => import(pathToFileURL(join(REPO, path)).href)))))
+    const guard = (name: string, s: string, value: number) =>
+      `#guard (match (${namespacePrefix(name === "here" ? paths[0]! : paths[1]!, DEFAULT_LEAN_ROOT)}.${name} (ε := Empty) (TsLean.JsString.ofUtf16 ${JSON.stringify(s)})).run with | some (.ok v) => v == (TsLean.JsNum.int (${value})) | _ => false)`
+    // The two signatures are both called, and the implementation calls itself.
+    expect(CALLS.map(([name, s]) => node[name]!(s))).toEqual([-1000, -98, -97, 8001, 811, 803, 4007, 407, 403])
+    const outcome = await lean([HEADER(program.modules), ...texts, ...CALLS.map(([name, s]) => guard(name, s, node[name]!(s) as number)), guard("far", "a", 1)].join("\n"), { name: "OverloadWithoutAName" })
+    // The false guard is the only error, so every other one holds.
+    expectRejected(outcome, FALSE_GUARD, { times: 1 })
+  })
+})

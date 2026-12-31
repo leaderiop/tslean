@@ -136,7 +136,10 @@ export function moduleDeclId(ctx: LowerContext, node: Node, shorthand?: Node): D
   // The declaration's own name, not `symbol.name`: a default export's symbol
   // is named `default`, while `moduleLevelNames` collects `export default
   // function dflt` as `dflt`.
-  const name = (declaration as unknown as { name?: { text?: string } }).name?.text ?? ctx.adapter.symbolName(symbol)
+  // The first signature of an overload set may have no name where its implementation has one (T-P6-669).
+  const view = (one: Node | undefined) => one as unknown as { readonly name?: { readonly text?: string }; readonly body?: Node } | undefined
+  const implementation = () => view(certain(() => ctx.adapter.declarationsOf(symbol)).find((one) => view(one)?.body !== undefined))
+  const name = (view(declaration)?.name ?? implementation()?.name)?.text ?? ctx.adapter.symbolName(symbol)
   return valueDeclId(ctx.repoRoot, (file as SourceFile).fileName, name)
 }
 

@@ -476,6 +476,17 @@ export function refuseVanished(program: TsirProgram, outcomes: DeclarationOutcom
   }
 }
 
+/** The row of the generic function whose instance `id` names (`v:a.ts#g__str` of `v:a.ts#g`), for an instance without a row: a
+ * generic overload set is refused as one, and no instance of it is lowered (T-P6-669). */
+function rowOfGeneric(rows: ReadonlyMap<string, number>, id: string): number | undefined {
+  if (!id.startsWith("v:")) return undefined
+  for (let end = id.indexOf("__", id.indexOf("#") + 2); end !== -1; end = id.indexOf("__", end + 1)) {
+    const row = rows.get(id.slice(0, end))
+    if (row !== undefined) return row
+  }
+  return undefined
+}
+
 /** A function or constant that mentions a declaration which is not in the
  * program (refused, or never lowered) cannot be emitted: the reference would
  * dangle, and a proof about it would be about a different program. It is
@@ -517,7 +528,7 @@ export function closeOverRefusedDependencies(
     }
   }
   const reason = (id: string): string => {
-    const row = outcomes[rows.get(id) ?? -1]
+    const row = outcomes[rows.get(id) ?? rowOfGeneric(rows, id) ?? -1]
     const codes = row?.status === "refused" ? row.codes : []
     const refusal = refusals.get(id)
     if (row?.status === "typeOnly" && id.startsWith("v:")) return "is a Schema or service declaration, which has no value in the program"
@@ -872,7 +883,17 @@ function overloadRun(nodes: readonly Node[], start: number, nameOf: (node: Node)
 function overloadSet(statements: readonly Node[], start: number): readonly Node[] {
   const first = statements[start]!
   if (first.kind !== SyntaxKind.FunctionDeclaration) return [first]
-  return overloadRun(statements, start, declarationName, isAmbientStatement)
+  return overloadRun(statements, start, (statement) => overloadName(statements, statement), isAmbientStatement)
+}
+
+/** The name of the set that a `function` declaration belongs to. A signature may leave it out where the implementation has one
+ * (`export default function(a: string): string;` before `export default function g(…) {…}`, T-P6-669): it then belongs to the
+ * declaration that follows it, for TypeScript takes no signature that another statement separates from its implementation. */
+function overloadName(statements: readonly Node[], statement: Node): string | undefined {
+  const name = declarationName(statement)
+  if (name !== undefined || hasBody(statement)) return name
+  const next = statements[statements.indexOf(statement) + 1]
+  return next?.kind === SyntaxKind.FunctionDeclaration ? overloadName(statements, next) : undefined
 }
 
 /** The located refusal of an overload set, at its first signature, naming it: the count of call signatures, whether an
@@ -904,7 +925,7 @@ function lowerOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string, 
   if (isAmbientStatement(first)) return refusedAt(lowerAmbient(ctx, first, rel))
   const gap = overloadGap(ctx, run)
   if (gap === undefined) return lowerTopLevel(ctx, run[run.length - 1]!, rel, functions, constants, externals)
-  const name = declarationName(first) ?? "<anonymous>"
+  const name = declarationName(run[run.length - 1]!) ?? "<anonymous>"
   const diagnostic = overloadRefusal(ctx, `function ${name}`, run, gap)
   return refusedAt([{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }])
 }

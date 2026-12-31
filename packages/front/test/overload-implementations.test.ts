@@ -175,3 +175,72 @@ describe("the other readers of a function's own signature (T-P6-93)", () => {
     expect(status(e, "control")).toEqual(["extracted"])
   })
 })
+
+/** T-P6-669: the signatures of a default function may leave its name out where the implementation has one. */
+describe("an overload set whose signatures have no name is the set of the implementation (T-P6-669)", () => {
+  const outcomes = (e: Extraction) => e.outcomes.map((o) => [o.decl.replace("v:src/", ""), o.status, ...o.codes].join(" "))
+  const errors = (e: Extraction) => e.program.diagnostics.filter((d) => d.category === "error").map((d) => `${d.code} ${d.span.file}:${d.span.line}`)
+  /** What `name` calls, or names, of the module `a.ts`. */
+  const uses = (e: Extraction, name: string) => [...new Set(JSON.stringify(named(e, name).body).match(/v:src\/a\.ts#\w+/g))]
+
+  it("a signature that claims more than the body keeps: one refusal, at the signature, and its users go with it", async () => {
+    const e = await project({
+      "a.ts": [
+        "export default function(a: string): string;",
+        "export default function g(a: string | number): string | number { return 1 }",
+        "export const u = (): number => g(\"x\").length",
+      ],
+      "b.ts": ["import h from \"./a.ts\"", "export const far = (): number => h(\"x\").length"],
+    })
+    expect(outcomes(e)).toEqual(["a.ts#g refused TSL-E230", "a.ts#u refused TSL-E217", "b.ts#far refused TSL-E217"])
+    const [set, ...rest] = e.program.diagnostics.filter((d) => d.code === "TSL-E230")
+    expect(rest).toEqual([])
+    expect(set!.span.line).toBe(1)
+    expect(set!.message).toContain("function g is overloaded: 1 call signature and an implementation (lines 1-2); call signature 1 returns `string` where the implementation returns `string | number`")
+  })
+
+  it("a set that fits is extracted, at the implementation, and each use names it, in its file and from others", async () => {
+    const e = await project({
+      "a.ts": [
+        "export default function(a: string): number;",
+        "export default function g(a: string): number { return a.length > 3 ? g(a.slice(1)) : a.length }",
+        "export const called = (s: string): number => g(s)",
+        "export const passed = (xs: readonly string[]): number[] => xs.map(g)",
+        "export const held = (): { readonly g: (a: string) => number } => ({ g })",
+      ],
+      "b.ts": ["import h from \"./a.ts\"", "export { default as again } from \"./a.ts\"", "export const far = (s: string): number => h(s)"],
+      "c.ts": ["import { again } from \"./b.ts\"", "export const farther = (s: string): number => again(s)"],
+    })
+    expect(errors(e)).toEqual([])
+    expect(status(e, "g")).toEqual(["extracted"])
+    expect(e.outcomes.find((o) => o.decl.endsWith("#g"))!.span!.line).toBe(2)
+    expect(e.outcomes.filter((o) => o.decl.includes("<"))).toEqual([])
+    for (const name of ["g", "called", "passed", "held", "far", "farther"]) expect(uses(e, name), name).toEqual(["v:src/a.ts#g"])
+  })
+
+  it.each([
+    ["two signatures without a name", ["(a: string): number", "(a: number): number"], "g(a: string | number): number { return typeof a === \"string\" ? a.length : a }", undefined],
+    ["the second one with a name", ["(a: string): number", " g(a: number): number"], "g(a: string | number): number { return typeof a === \"string\" ? a.length : a }", undefined],
+    ["two, and the second claims another result", ["(a: string): string | number", "(a: number): number"], "g(a: string | number): string | number { return a }", "2 call signatures and an implementation (lines 1-3); call signature 2 returns `number` where the implementation returns `string | number`"],
+    ["more parameters than the implementation", ["(a: string, b?: number): number"], "g(a: string): number { return a.length }", "call signature 1 has 2 parameters where the implementation has 1"],
+    ["a generic one", ["<T>(a: T): \"a\""], "g<T>(a: T): \"a\" | \"b\" { return \"b\" }", "an overload set with type parameters is outside v0"],
+  ] as const)("%s", async (_, signatures, implementation, reason) => {
+    const e = await project({ "a.ts": [...signatures.map((one) => `export default function${one};`), `export default function ${implementation}`, "export const u = () => g(\"x\")"] })
+    expect(outcomes(e)).toEqual(reason === undefined ? ["a.ts#g extracted", "a.ts#u extracted"] : ["a.ts#g refused TSL-E230", "a.ts#u refused TSL-E217"])
+    if (reason === undefined) return
+    expect(errors(e)).toEqual(["TSL-E230 src/a.ts:1", `TSL-E217 src/a.ts:${signatures.length + 2}`])
+    expect(e.program.diagnostics[0]!.message).toContain(reason)
+    // The user is told of the refusal, also where it names an instance that nobody lowered.
+    expect(e.program.diagnostics[1]!.message).toMatch(/u uses v:src\/a\.ts#g\S*, and it is refused \(TSL-E230\)$/)
+  })
+
+  it("a user of a generic set whose own name holds `__` is told of the refusal too", async () => {
+    const e = await project({ "a.ts": ["export function a__b<T>(a: T): T;", "export function a__b<T>(a: T): T { return a }", "export const u = (): number => a__b(3)"] })
+    expect(e.program.diagnostics.map((d) => d.message)).toContainEqual(expect.stringMatching(/u uses v:src\/a\.ts#a__b__\S+, and it is refused \(TSL-E230\)$/))
+  })
+
+  it("without a name in the implementation either, the set is as before", async () => {
+    const e = await project({ "a.ts": ["export default function(a: string): number;", "export default function(a: string): number { return a.length }", "export function after(): number { return 1 }"] })
+    expect(outcomes(e)).toEqual(["a.ts#<anonymous> extracted", "a.ts#after extracted"])
+  })
+})

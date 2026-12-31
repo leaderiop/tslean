@@ -1,3 +1,4 @@
 [
-  {"tsconfig":"packages/front/test/fixtures/overload-implementations/tsconfig.json"}
+  {"tsconfig":"packages/front/test/fixtures/overload-implementations/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/overload-without-a-name/tsconfig.json"}
 ]
