@@ -94,3 +94,13 @@ Programs of a bundler.
 - **Not run:** whole suites, `pnpm check`, Stryker, the DRT mutants.
 - **Join:** `git merge-tree` with T-P6-683 (773c4069c) has no conflict; nothing was run on the join.
 - **Baseline-only:** no. **Flakes:** none seen.
+
+### 2026-12-31T03:53Z · obj-O1 · repairs of the review → review
+- **Commits:** 0042c9a95 to 27d80822c. The last three correct the comment on the options that are set to null, take out `references` and the fallback for a missing `exclude`, which `--showConfig` always says, and add the row on a source in the output folder.
+- **Did:** the output is whole or not used: each file of the program must have an output, else the sources run and both reports say why. The compiler writes nothing into the project (`outFile`, traces). A file outside the folder of the sources is found before anything is written. Scripts, `package.json` with `imports`, `exports` and `main`, and linked packages lie beside the output as they lie beside the sources.
+- **Older compilers:** the files come from `tsc --showConfig`. TypeScript below 5.7 does not rewrite the `.ts` ending of an import, so with `allowImportingTsExtensions` the sources run, and the report says it. `emitted-form.test.ts` passes with 7.0.2 and 6.0.3 in the place of the project's compiler, 28 rows; with 5.9.3 27 of 27, before the last row. With 5.4.5, before the rule for versions below 5.7, 20 of 26 passed; it was not run again.
+- **Hand mistakes:** 18, each on the commit where it was made, before the last rebase. 13 are killed with 7.0.2. `outFile` and `exclude` are killed only with 6.0.3: the gate runs 7.0.2, so it does not see them. `references` went with its line, which did nothing. `declarationDir` and `tsBuildInfoFile` survive: 5.4.5, 5.8.2, 5.9.3, 6.0.3 and 7.0.2 write the same files without them, and only an error line differs.
+- **Wide run:** none of mine on the last code, 27d80822c. By the coordinator's word the gate of the landing is that run (cli, drt, features/), as for T-P6-740, and `done` waits for its result. My own was ended in the queue before a suite had started.
+- **Run on 27d80822c:** `tsc` exit 0; `emitted-form.test.ts` and `packages/drt/test/module-form.test.ts`, 39 passed. On the commits before the last two rebases: eight test files, 334 passed; `drt --profile pr` exit 0; `check-test-types`; the gate parts static-steps, test-lists, source-readers and source-rows green.
+- **Reviewer's:** the sample of DRT mutants on this head is his and stands in his entry.
+- **Not run:** `pnpm check`, Stryker, all DRT mutants.
