@@ -3,7 +3,7 @@ id: T-P6-338
 title: "A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: \"A\" | \"B\"`) is refused TSL-E512 at the union it is a value of"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T20:27Z
 size: M
@@ -124,3 +124,10 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 - **Other checks on d95c6c15b.** Goldens, corpus, spec changes, Lean scenarios, type checks, front hygiene, translate imports; guards and source readers 665 of 666: `test-tree-purity` compares the tree before and after a call, and I was editing two test files in it at that time, which is the likely cause. Alone it is green, 37 of 37.
 - **Not repeated on the new source.** The three censuses, the recordings check and the panic files; they were green on 8e7015c53, and the repair changes no rule, only a pair of parentheses in the Lean text.
 - **Mutants by hand,** again on the rewritten code: 13 of 13 red.
+
+### 2026-12-31T22:29Z · obj-O6 · review → done (head 409917ff2)
+- **Verdict:** approved again. The diff since my first `done` (f7c114fae) is `convert.ts`, four test files and this file. In `convert.ts` the same tests in the same order are printed by `print.ts` now; no rule changed.
+- **The three rows:** right. `booleanTag` and `apartE` have Node's value, compared in Lean by their own tests. `build` is emitted, and the values of its form are compared with Node in `tag-of-a-union-of-literals`.
+- **Run by me on 409917ff2:** my probe again (Node and real Lean, the same values or a model failure, no wrong value), and the five test files of this change and of both reds, 21 of 21.
+- **Missed by me the first time:** the two files that were red then. I had not run the whole suite, nor asked for it.
+- **From the author, not run by me:** the whole suites, the 13 mutants. **Not repeated by anybody on this source:** the censuses, the recordings check and the panic files. **Run by nobody yet:** the gate and `pnpm check`.
