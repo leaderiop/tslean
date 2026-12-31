@@ -82,3 +82,13 @@ export function sortedByOrder(n: number): number {
   const same = (_a: number, _b: number): Order => 0
   return [n, 5, 3].toSorted(same)[0] ?? 0
 }
+type Name = string
+export function namedKeys(n: number): number {
+  const e: ReadonlySet<"a" | "b"> = new Set(n > 0 ? ["a"] : ["a", "b"])
+  const x: ReadonlySet<string> = e
+  const m: ReadonlyMap<Name, number> = new Map([["a", n]])
+  const y: ReadonlyMap<string, number> = m
+  let c = 0
+  for (const k of x) if (k !== "") c++
+  return c + (y.get("a") ?? 0)
+}

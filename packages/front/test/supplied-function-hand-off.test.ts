@@ -74,6 +74,8 @@ describe("a function the caller of an export supplies: a located reliance (D-30 
     suppliedFilter: ["ps.filter(f)"],
     suppliedFallback: ["ps.filter(f ?? (() => true))"],
     suppliedConst: ["ps.filter(g)"],
+    suppliedNamed: ["ps.filter(f)"],
+    suppliedPerhaps: ["ps.filter(f)"],
     suppliedLambda: ["f(p)"],
     suppliedFresh: ["make(s).filter(f)"],
     suppliedField: ["o.parts.filter(o.filter)"],

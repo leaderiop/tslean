@@ -127,3 +127,19 @@ export function mapAsDictionary(n: number): number | undefined {
   const d: Readonly<Record<string, number>> = e
   return d["a"]
 }
+export function numbersAsTexts(n: number): string {
+  const e: ReadonlySet<number> = new Set([n])
+  // @ts-ignore
+  const x: ReadonlySet<string> = e
+  let s = ""
+  for (const k of x) s += k
+  return s
+}
+export function numberKeysAsTexts(n: number): number {
+  const e: ReadonlyMap<number, number> = new Map([[n, 7]])
+  // @ts-ignore
+  const x: ReadonlyMap<string, number> = e
+  let c = 0
+  for (const entry of x) if (entry[0] !== "") c++
+  return c
+}

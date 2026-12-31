@@ -28,6 +28,8 @@ const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly 
   dictionaryAsMap: [NO_CONVERSION, undefined, undefined],
   dictionaryInRecord: [NO_CONVERSION, undefined, undefined],
   mapAsDictionary: [NO_CONVERSION, undefined, undefined],
+  numbersAsTexts: [NO_CONVERSION, "0", "2"],
+  numberKeysAsTexts: [NO_CONVERSION, 1, 1],
   loopOverDictionary: [NO_ITERATION, "TypeError", "TypeError"],
 }
 /** Those the front end refuses: a library call that no modelled form takes, or a read through a value that may be absent. Or the call is an
@@ -47,7 +49,7 @@ const IN_FRONT: Readonly<Record<string, readonly [status: "external" | "refused"
   elementOfAbsent: ["refused", "TypeError", true],
   spreadOfDictionary: ["refused", "TypeError", "TypeError"],
 }
-const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel", "sortedByOrder"]
+const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel", "sortedByOrder", "namedKeys"]
 
 const recorded = recordings(import.meta.url)
 const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules

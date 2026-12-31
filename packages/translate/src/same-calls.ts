@@ -1,5 +1,6 @@
-import { deeper, pushAll, walked } from "@ts-lean/tsir"
+import { deeper, pushAll, unaliased, walked } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
+import { setKey } from "./facade.ts"
 import { resolveTraced } from "./lean-key.ts"
 import type { DeclarationScope } from "./scope.ts"
 
@@ -8,7 +9,8 @@ import type { DeclarationScope } from "./scope.ts"
  * A function that takes a rest list and one that takes a list have the same Lean type, and the callers of the one hand it their
  * arguments one by one, those of the other in one list. So two types of one Lean type are one value only when each function of the one
  * is called as the function at the same place of the other. A `Map` and a dictionary (`Record<string, V>`) have one Lean type too, and
- * JavaScript reads nothing of the one as it reads the other: they are told apart in the same way (T-P6-740).
+ * JavaScript reads nothing of the one as it reads the other; and the Lean type of a map or a set does not say the kind of its keys. They
+ * are told apart in the same way (T-P6-740).
  *
  * The two types are read side by side (T-P6-458). A pair of places that is met again below itself is taken to agree: if the two
  * differ anywhere, the reading finds the place on another path. So a recursive type agrees with the same type written out once more, and
@@ -22,11 +24,11 @@ interface Holder {
   readonly id: string
   readonly decl: Exclude<TsirTypeDecl, { readonly k: "alias" | "enum" }>
 }
-/** A function, with the places of its parameters and of its result, or a map, with those of its keys and its values. */
+/** A function, with the places of its parameters and of its result, or a map or a set, with those of what it holds. */
 interface Call {
   readonly k: "call"
   readonly id: string
-  readonly as: "plain" | "rest" | "map" | "dictionary"
+  readonly as: string
   readonly inner: Place | undefined
 }
 /** Several places, one after the other. */
@@ -84,13 +86,14 @@ class Places {
     switch (type.k) {
       case "fn":
         return { k: "call", id: this.#next(), as: type.rest === true ? "rest" : "plain", inner: yield* this.#row([...type.params, type.result], within) }
-      case "array":
       case "set":
+        return { k: "call", id: this.#next(), as: `set of ${this.#keyOf(type.elem)}`, inner: yield* this.#read(type.elem, within) }
+      case "array":
         return yield* this.#read(type.elem, within)
       case "option":
         return yield* this.#read(type.some, within)
       case "map":
-        return { k: "call", id: this.#next(), as: type.plain === true ? "dictionary" : "map", inner: yield* this.#row([type.key, type.value], within) }
+        return { k: "call", id: this.#next(), as: type.plain === true ? "dictionary" : `map of ${this.#keyOf(type.key)}`, inner: yield* this.#row([type.key, type.value], within) }
       case "tuple":
         return yield* this.#row(type.elems, within)
       // What a library value holds (`Effect<(...xs: number[]) => void>`, T-P6-255).
@@ -107,6 +110,10 @@ class Places {
       default:
         return undefined
     }
+  }
+  /** The kind of the keys of a map or a set, which its Lean type does not say: a loop over it reads the keys of this kind alone. */
+  #keyOf(type: TsirType): string {
+    return setKey(unaliased(type, this.#decls))
   }
   *#row(types: readonly TsirType[], within: Reading): Walk<Place | undefined> {
     const parts: Place[] = []
