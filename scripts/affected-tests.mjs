@@ -17,7 +17,7 @@ import { execFileSync, spawnSync } from "node:child_process"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"
-import { READ_THE_FOLDER, runnable, testsThatName, whyNoTest, withKnownFailures } from "./lib/gate-rules.mjs"
+import { namesInCode, READ_THE_FOLDER, runnable, testsThatName, whyNoTest, withKnownFailures } from "./lib/gate-rules.mjs"
 
 const isHelper = (file) => /^(?:tests|packages\/[^/]+\/test)\/support\//.test(file)
 /** Whether each test file stands in the right project of vitest: a new test, or a script that starts a process now, needs a line in vitest.config.ts. */
@@ -32,10 +32,10 @@ export function sorted(files) {
   return { tests, known, other: rest.filter((file) => !known.includes(file)) }
 }
 
-/** The tests of one file: `near` name it, or a helper that does; `far` reach it through another script. */
-export function readersOf(file) {
-  const near = testsThatName([file], isHelper)
-  return { near, far: testsThatName([file]).filter((test) => !near.includes(test)) }
+/** The tests of one file: `near` name it, or a helper that does; `far` reach it through another script. Who asks about several hands `code` over. */
+export function readersOf(file, code = namesInCode()) {
+  const near = testsThatName([file], isHelper, code)
+  return { near, far: testsThatName([file], undefined, code).filter((test) => !near.includes(test)) }
 }
 
 function changed() {
@@ -48,8 +48,9 @@ function changed() {
 export function answer(changes, all = false) {
   const { tests, known, other } = sorted(changes)
   const [near, far, lines, asked] = [new Set(tests), new Set(), [], []]
+  const code = known.length > 0 ? namesInCode() : undefined
   for (const file of known) {
-    const readers = readersOf(file)
+    const readers = readersOf(file, code)
     lines.push(file)
     if (readers.near.length + readers.far.length === 0) lines.push(whyNoTest(file) === null ? "  NO TEST NAMES IT: none looks at it, or its name is put together from pieces" : `  no test names it, and none has to: ${whyNoTest(file)}`)
     if (readers.near.length > 0) lines.push(`  ${readers.near.length} name it: ${readers.near.join(" ")}`)

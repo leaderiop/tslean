@@ -1,8 +1,7 @@
-import { globSync, readFileSync } from "node:fs"
-import path from "node:path"
+import { globSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { answer, readersOf, run } from "../scripts/affected-tests.mjs"
-import { REASONS, whyNoTest } from "../scripts/lib/gate-rules.mjs"
+import { namesInCode, REASONS, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 
 /** The tests that the author of a changed script runs (T-P6-551). It asks this repository, as tests/gate-table.test.ts does. */
 describe("scripts/affected-tests.mjs", () => {
@@ -46,10 +45,10 @@ describe("scripts/affected-tests.mjs", () => {
 
   it("each script has a test that names or reaches it, or a reason why it needs none, and no reason is left over (T-P6-566)", { timeout: 120_000 }, () => {
     const scripts = globSync("scripts/**/*.{mjs,mts,ts,sh,py}")
-    // `readersOf` takes a fifth of a second, so it is asked only for those whose name stands in the code of no test.
-    const texts = globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]).map((file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, ""))
-    const unnamed = scripts.filter((file) => !texts.some((text) => text.includes(path.basename(file)))).filter((file) => {
-      const { near, far } = readersOf(file)
+    // Read once for all of them. Each script by itself had every test read and searched again, which took over 100 s on a busy machine (T-P6-755).
+    const code = namesInCode()
+    const unnamed = scripts.filter((file) => {
+      const { near, far } = readersOf(file, code)
       return near.length + far.length === 0
     })
     expect(unnamed.filter((file) => whyNoTest(file) === null)).toEqual([])

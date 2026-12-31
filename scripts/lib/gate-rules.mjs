@@ -260,32 +260,47 @@ const PIPELINE = [FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean
 export const READ_THE_FOLDER = ["check-dod-table", "check-step-10-adapter", "longest-first-order", "pipe-11-lean-run"].map((name) => `tests/${name}.test.ts`)
 
 /**
+ * The code of the scripts, the helpers and the tests, as `testsThatName` looks at it. Who asks about many files makes it once and hands it to each question (T-P6-755): to read
+ * and search it all takes longer than to answer. It is not kept for a caller that did not ask for that, as the files can change between two questions.
+ */
+export function namesInCode() {
+  const codeOf = (files) => new Map(files.map((file) => [file, readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")]))
+  /** Which of these files hold a name. Each name is looked for once, however many scripts reach it. */
+  const whoNames = (texts) => {
+    const known = new Map()
+    return (name) => {
+      if (!known.has(name)) known.set(name, [...texts].filter(([, text]) => text.includes(name)).map(([file]) => file))
+      return known.get(name)
+    }
+  }
+  // This table names scripts as the commands of its checks, not as something it reads.
+  const scripts = codeOf(globSync(["scripts/**/*.{mjs,mts,ts}", "{tests,packages/*/test}/support/**/*.{mjs,mts,ts}"]).filter((file) => !file.endsWith("gate-rules.mjs")))
+  const imports = new Map([...scripts].map(([file, text]) => [file, [...text.matchAll(/(?:\bfrom|\bimport|\bimport\()\s*"(\.[^"]+)"/g)].map(([, to]) => path.posix.join(path.posix.dirname(file), to))]))
+  return { imports, scriptsWith: whoNames(scripts), testsWith: whoNames(codeOf(globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]))) }
+}
+
+/**
  * The test files, of every package, that reach one of the changed files of scripts/, tests/ or a package's test/support/: they name it, or
  * one of these that imports it, or one that names one of those in its code. Of the tests with a record (T-P6-375) this misses only those that
  * read the whole repository, or the whole of scripts/ (`READ_THE_FOLDER`).
  *
  * `through`: which of the scripts and helpers may stand between a file and its test. All of them, if it is left out.
  */
-export function testsThatName(files, through = () => true) {
-  const code = (file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")
-  // This table names scripts as the commands of its checks, not as something it reads.
-  const scripts = new Map(globSync(["scripts/**/*.{mjs,mts,ts}", "{tests,packages/*/test}/support/**/*.{mjs,mts,ts}"]).filter((file) => !file.endsWith("gate-rules.mjs") && through(file)).map((file) => [file, code(file)]))
-  const imports = new Map([...scripts].map(([file, text]) => [file, [...text.matchAll(/(?:\bfrom|\bimport|\bimport\()\s*"(\.[^"]+)"/g)].map(([, to]) => path.posix.join(path.posix.dirname(file), to))]))
+export function testsThatName(files, through = () => true, code = namesInCode()) {
+  const between = [...code.imports].filter(([file]) => through(file))
   const withImporters = (found) => {
     for (let size = -1; size !== found.size; ) {
       size = found.size
-      for (const [file, targets] of imports) if (targets.some((target) => found.has(target))) found.add(file)
+      for (const [file, targets] of between) if (targets.some((target) => found.has(target))) found.add(file)
     }
     return found
   }
+  const basenames = (found) => new Set([...found].map((file) => path.basename(file)))
   const own = (file) => (file.startsWith("tests/fixtures/") ? file.split("/").slice(0, 3).join("/") : file)
-  const near = [...withImporters(new Set(files.map(own)))].map((file) => path.basename(file))
-  const reached = withImporters(new Set([...files.map(own), ...[...scripts].filter(([file, text]) => near.includes(path.basename(file)) || near.some((name) => text.includes(name))).map(([file]) => file)]))
-  const names = [...reached].map((file) => path.basename(file))
-  return globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]).filter((file) => {
-    const text = code(file)
-    return names.some((name) => text.includes(name))
-  }).sort()
+  const near = basenames(withImporters(new Set(files.map(own))))
+  const naming = new Set([...near].flatMap(code.scriptsWith))
+  const reached = withImporters(new Set([...files.map(own), ...between.map(([file]) => file).filter((file) => near.has(path.basename(file)) || naming.has(file))]))
+  return [...new Set([...basenames(reached)].flatMap(code.testsWith))].sort()
 }
 
 const NO_TEST_NEEDED = [
