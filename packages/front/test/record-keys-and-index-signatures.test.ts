@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import type { TsirFunction } from "@ts-lean/tsir"
+import { valuePlaceKey, type DeclaredValues, type TsirFunction } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 
 /** T-P6-327: an interface with a string index signature is the dictionary that the type literal of the same members is, and a call that a generic
@@ -7,11 +7,11 @@ import { extractTypeValid } from "../src/extract.ts"
 
 const REPO = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 const DIR = "packages/front/test/fixtures/record-keys-and-index-signatures"
-type Extracted = Awaited<ReturnType<typeof extractTypeValid>>
+type Extracted = Awaited<ReturnType<typeof extractTypeValid>> & { readonly declaredValues: DeclaredValues }
 let extracted: Extracted
 
 beforeAll(async () => {
-  extracted = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+  extracted = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO, schemaDomains: true })
 }, 120000)
 
 const outcomesOf = (file: string): Record<string, string> =>
@@ -54,7 +54,7 @@ describe("an interface with a string index signature", () => {
 
 describe("a generic that calls itself", () => {
   it("calls the same instance with the same type arguments", () => {
-    expect(instancesOf("size")).toEqual(["size__num", "size__str"])
+    expect(instancesOf("size")).toEqual(["size__num", `size__ref(t:${DIR}/other.ts%23Point)`, `size__ref(t:${DIR}/third.ts%23Point)`, "size__str"])
     expect(callees("size__num")).toEqual(["size__num"])
     expect(callees("size__str")).toEqual(["size__str"])
   })
@@ -65,6 +65,31 @@ describe("a generic that calls itself", () => {
     expect(callees("swap__str_num")).toEqual(["swap__num_str"])
     expect(callees("settle__num_str")).toEqual(["settle__str_str"])
     expect(callees("settle__str_str")).toEqual(["settle__str_str"])
+  })
+
+  it("calls one of two instances with the same body, for records of two modules with the same members", () => {
+    expect([outcomesOf("other.ts").sized, outcomesOf("third.ts").sized]).toEqual(["extracted", "extracted"])
+    for (const module of ["other", "third"]) expect(callees(`size__ref(t:${DIR}/${module}.ts%23Point)`)).toEqual([`size__ref(t:${DIR}/other.ts%23Point)`])
+  })
+
+  it("takes a default from the arguments of the call, not of the function around it", () => {
+    expect(instancesOf("turned")).toEqual(["turned__num_str_num", "turned__str_num_str"])
+  })
+
+  it("says of no argument that it is 1 or 2 where another call passes any number", () => {
+    const place = (instance: string, parameter: number): string => valuePlaceKey({ owner: `v:${DIR}/self-calls.ts#${instance}`, path: [parameter] })
+    expect(callees("numbers__num_str")).toEqual(["numbers__str_num"])
+    expect(extracted.declaredValues.get(place("numbers__str_num", 1))).toBeUndefined()
+    expect(extracted.declaredValues.get(place("anyNumber", 1))).toEqual({ k: "values", values: [1, 2] })
+  })
+
+  it("is one in a function inside the generic too", () => {
+    expect(callees("walked__num")).toEqual(["walked__num"])
+  })
+
+  it("can have as many instances as the limit", () => {
+    expect(instancesOf("sixteen").length).toBe(16)
+    expect(outcomesOf("self-calls.ts").all).toBe("extracted")
   })
 
   it("is resolved as before where the call names no type parameter", () => {
@@ -88,6 +113,8 @@ describe("a generic that calls itself", () => {
 
   it("keeps a conditional type of its signature to calls whose type arguments are the same", () => {
     expect(instancesOf("same")).toEqual(["same__num_str"])
+    // Two records with one name in the module of the generic: the conditional type could tell them apart.
+    expect([outcomesOf("other.ts").sameHere, outcomesOf("third.ts").sameHere]).toEqual(["refused TSL-E217", "refused TSL-E217"])
     expect(outcomesOf("self-calls.ts")).toMatchObject({ sameKind: "extracted", "other__num_str": "refused TSL-E122", "other__str_num": "refused TSL-E122", otherKind: "refused TSL-E217" })
   })
 

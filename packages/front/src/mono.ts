@@ -88,8 +88,9 @@ export interface SelfCall {
   /** The symbol ids of the type parameters of the generic, in their order. */
   readonly parameters: readonly number[]
   /** The instance the call stands in → the instance it calls. The first is the whole key ({@link InstanceKey}) of its type arguments as the module of
-   * the generic maps them, which is how they are bound while it is lowered: a record of another module can have another name there. `undefined`
-   * where two instances have one such key and call different ones. */
+   * the generic maps them, which is how they are bound while it is lowered: a record of another module can have another name there. Records of
+   * two modules can have one name there, and then their instances have one body: the call is of the first. `undefined` where a conditional type could tell
+   * them apart. */
   readonly within: ReadonlyMap<string, MonoInstance | undefined>
 }
 
@@ -759,15 +760,23 @@ function planSelfCalls(
       const passed = new Map(generic.typeParamNames.map((name, i) => {
         const binding = tuple.bindings.get(name)!
         // `encoded` can say that only `1 | 2` is passed where another call of this instance passes any number: a copy says nothing of the kind.
-        return [name, { ...binding, encoded: same[i]! ? binding.encoded : structuredClone(binding.encoded), under: binding.under ?? under }] as const
+        return [name, { ...boundWithin(binding, under), encoded: same[i]! ? binding.encoded : structuredClone(binding.encoded) }] as const
       }))
       const instance = instanceFor(generic, { ...tuple, bindings: passed })
       if (!tuples.has(tuple.key)) tuples.set(tuple.key, passed)
       if (tuples.size > cap) return `polymorphic recursion: its calls of itself lead to more than ${cap} different tuples of type arguments`
-      if (instance !== undefined) within.set(here, within.has(here) && within.get(here)?.id !== instance.id ? undefined : instance)
+      if (instance === undefined) continue
+      if (!within.has(here)) within.set(here, instance)
+      else if (conditional && within.get(here)?.id !== instance.id) within.set(here, undefined)
     }
   }
   return undefined
+}
+
+/** A binding made in the body of an instance, whose type parameters are bound to `outer`: its type names them, and that of a default names those of the
+ * call, whose bindings name them. */
+function boundWithin(binding: MonoBinding, outer: ReadonlyMap<number, MonoBinding>): MonoBinding {
+  return { ...binding, under: binding.under === undefined ? outer : new Map([...binding.under].map(([parameter, own]) => [parameter, boundWithin(own, outer)])) }
 }
 
 /** The type of a binding in the module `file`, as the lowering binds it there. */

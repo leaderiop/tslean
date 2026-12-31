@@ -37,3 +37,19 @@ export const otherKindToo = (n: number): number => other("a", n, "text", "other"
 export function clash<A, B>(a: A, b: B, n: number): number { return n <= 0 ? 0 : clash(b, a, n - 1) }
 export const clash__str_num = 1
 export const clashes = (n: number): number => clash(n, "a", n)
+
+// `C` is the first argument of the call, which is the second of the function that makes it.
+export function turned<A, B, C = A>(a: A, b: B, n: number): number { return n <= 0 ? 0 : turned(b, a, n - 1) }
+export const turns = (n: number): number => turned(n, "a", n)
+
+export function walked<T>(xs: readonly T[], n: number): number { return n <= 0 ? 1 : [1, 2].reduce((sum, k) => sum + k + walked(xs, n - 1), 0) }
+export const walks = (xs: readonly number[]): number => walked(xs, 2)
+
+// Eight calls from outside, and eight exchanged ones: as many instances as there can be.
+export function sixteen<A, B>(a: A, b: B, n: number): number { return n <= 0 ? 0 : sixteen(b, a, n - 1) }
+export const all = (n: number, s: string, b: boolean): number =>
+  sixteen(n, s, 1) + sixteen(n, b, 1) + sixteen(n, null, 1) + sixteen(n, undefined, 1) + sixteen(s, b, 1) + sixteen(s, null, 1) + sixteen(s, undefined, 1) + sixteen(b, null, 1)
+
+// The two calls are of one instance. The one it calls gets any number, though the second call here passes 1 or 2.
+export function numbers<A, B>(a: A, b: B, n: number): number { return n <= 0 ? 0 : numbers(b, a, n - 1) }
+export const anyNumber = (n: number, few: 1 | 2): number => numbers(n, "a", 1) + numbers(few, "a", 1)

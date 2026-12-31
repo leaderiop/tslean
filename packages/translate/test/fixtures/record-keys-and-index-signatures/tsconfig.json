@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "files": ["self-calls.ts", "dictionaries.ts", "other.ts"]
+  "files": ["self-calls.ts", "dictionaries.ts", "other.ts", "third.ts"]
 }
