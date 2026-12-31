@@ -23,6 +23,7 @@ touches:
   - "packages/translate/test/**"
   - "packages/drt/test/**"
   - "packages/cli/src/theorem-words.ts"
+  - "packages/cli/src/assumption-families.ts"
   - "packages/cli/test/**"
   - "packages/smt/test/**"
   - "tests/import-layers.test.ts"
