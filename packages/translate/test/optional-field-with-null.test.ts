@@ -2,6 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
+import { withBlocks } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
@@ -44,7 +45,7 @@ describe("an optional field that also admits null (T-P6-766)", () => {
   it("is Node's in the real Lean: read, tested, written, spread and converted", { timeout: 900000 }, async () => {
     const { modules } = await programOf()
     const all = await runs(modules)
-    expect(all).toHaveLength(42 * CASES.length)
+    expect(all).toHaveLength(45 * CASES.length)
     // Each function tells two of the cases apart.
     expect([...new Set(all.map((r) => r.fn))].filter((fn) => new Set(all.filter((r) => r.fn === fn).map((r) => r.value)).size === 1)).toEqual(["missing"])
     const outcome = await lean(textOf(modules, all), { name: "OptionalFieldWithNull" })
@@ -58,6 +59,19 @@ describe("an optional field that also admits null (T-P6-766)", () => {
     expect(all.length).toBeGreaterThan(20)
     const outcome = await lean(textOf(modules, all), { name: "OptionalFieldWithNullControl" })
     expect(outcome.output.match(/did not evaluate to `true`/g)).toHaveLength(all.length)
+  })
+
+  it("the encoder leaves a missing key out, as Node's record does", async () => {
+    const { modules } = await programOf()
+    const { files } = translate(modules)
+    const text = Object.entries(files).find(([path]) => path.endsWith("/OptionalFieldWithNull/Input.lean"))![1]
+    expect(text).toContain('(if TsLean.Nilable.isUndef x.precision then [] else [("precision", (TsLean.Oracle.encNilable TsLean.Oracle.encNum) x.precision)])')
+  })
+
+  it("the search for the blocks of a body passes a `null` label of a `switch`, where it ended in an error of its own", () => {
+    const node = { k: "switch", cases: [{ labels: [null], body: [{ k: "break" }] }] }
+    expect(withBlocks(node, (block) => block)).toBe(node)
+    expect(withBlocks(node, () => [])).toEqual({ k: "switch", cases: [{ labels: [null], body: [] }] })
   })
 
   it("leaves refused what has no meaning in the model, each with its reason", async () => {

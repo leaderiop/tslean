@@ -145,7 +145,7 @@ const NOT_PROBED = new Set(["lambdaDefault"])
 
 /** Typed `T | null | undefined` (the option of both nils since T-P6-56): extracted, and left out of this file's probe
  * (`null-and-undefined-option.test.ts` holds their Node-vs-Lean rows; `mapGetNull` reads `Map#get`, an opaque external). */
-const BOTH = new Set(["bothUndef", "bothNull", "bothEq", "strBothEq", "boolBothEq", "bothRet", "bothOptParam", "bothLocal", "bothCoalesce", "bothTypeof", "bothDefault", "nullDefault", "callNullDefault", "bothField", "bothArray", "bothInfer", "aliasBoth", "mapGetNull", "idxNull", "chainBoth", "nested"])
+const BOTH = new Set(["bothOptField", "bothUndef", "bothNull", "bothEq", "strBothEq", "boolBothEq", "bothRet", "bothOptParam", "bothLocal", "bothCoalesce", "bothTypeof", "bothDefault", "nullDefault", "callNullDefault", "bothField", "bothArray", "bothInfer", "aliasBoth", "mapGetNull", "idxNull", "chainBoth", "nested"])
 
 const load = async () => {
   const { program, outcomes } = await recorded("packages/translate/test/fixtures/null-undef/tsconfig.json")
@@ -154,9 +154,8 @@ const load = async () => {
   return { mod, outcomes }
 }
 
-/** Still refused at extraction: a nil beneath an option's nil (TSL-E123), their callers (TSL-E217), and an optional field
- * that also admits `null` (TSL-E123, the key's absence and the two nils). */
-const REFUSED = new Set(["nestU__opt(num,null)", "nestU__null", "nestN__opt(num,undef)", "nestN__undef", "callNestU", "callNestUNull", "callNestN", "voidNull", "voidNullRet", "bothOptField"])
+/** Still refused at extraction: a nil beneath an option's nil (TSL-E123), and their callers (TSL-E217). */
+const REFUSED = new Set(["nestU__opt(num,null)", "nestU__null", "nestN__opt(num,undef)", "nestN__undef", "callNestU", "callNestUNull", "callNestN", "voidNull", "voidNullRet"])
 
 describe("null and undefined stay distinct in the real compiler (T-P0-37)", () => {
   it("emits the single-absent forms with the exact static answers", async () => {

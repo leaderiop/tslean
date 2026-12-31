@@ -815,7 +815,7 @@ export function spreadReadAt(read: string, source: TsirField, slot: TsirField, s
     throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has only optional sources (the checker rejects a required slot no source always supplies)`)
   }
   // Nothing earlier and nothing to convert: the source's option is the slot's value.
-  if (earlier === undefined && at === null && holdsBothNils(source) === holdsBothNils(slot)) return read
+  if (earlier === undefined && at === null) return read
   const payload = scope.names.fresh("present")
   const value = at === null ? payload : at(payload)
   return `(match ${givenOf(read, source)} with | some ${payload} => ${slot.optional ? presentIn(slot, value) : value} | none => ${earlier ?? absentAt(slot)})`
