@@ -443,7 +443,7 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       "dynkey.ts#top-level@5": ["TSL-E242"],
     })
     expect(anyCode.located(["TSL-E217", "TSL-E242", "TSL-E244"])).toEqual([["dynkey.ts", "TSL-E244", 3, 1], ["dynkey.ts", "TSL-E242", 5, 2], ["dynkey.ts", "TSL-E217", 6, 22]])
-    // And a write through a Proxy, for the same reason (T-P6-497).
+    // And a write through a Proxy of the state.
     const proxy = await fixture(PROXY)
     const f4Val = ((await import(pathToFileURL(join(REPO, PROXY, "proxy.ts")).href)) as Record<string, (n: number) => number>)["f4Val"]!
     expect(f4Val(0)).toBe(5)
