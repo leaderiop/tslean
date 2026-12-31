@@ -660,6 +660,8 @@ export const SPAWNING_TESTS = [
   "tests/same-installation.test.ts",
   // It starts nothing, but loads the declarations of the tests that start the tracer.
   "tests/vitest-projects.test.ts",
+  // Its rows start Lake in small folders of their own, and hold a lock on purpose (T-P6-760).
+  "tests/shared-lean.test.ts",
   "tests/spec-changes.test.ts",
   "tests/spec-gate.test.ts",
   "tests/step-lanes.test.ts",
