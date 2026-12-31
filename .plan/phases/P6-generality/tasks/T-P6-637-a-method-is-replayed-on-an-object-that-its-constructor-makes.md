@@ -12,21 +12,16 @@ depends_on: [T-P6-628]
 human_gate: null
 touches:
   - "packages/front/src/export-names.ts"
-  - "packages/front/src/extract.ts"
   - "packages/front/test/export-names.test.ts"
   - "packages/drt/src/tsrunner.ts"
-  - "packages/drt/src/probe.ts"
   - "packages/cli/src/class-objects.ts"
   - "packages/cli/src/replay-target.ts"
-  - "packages/cli/src/commands/analyze.ts"
-  - "packages/cli/src/pipeline/extract.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
-  - "packages/cli/test/analyze-class-objects.test.ts"
-  - "packages/cli/test/a-method-is-replayed.test.ts"
   - "packages/cli/test/fixtures/analyze-members/**"
   - "spec/components/010-smt-analyzer.md"
   - "spec/changes/CCR-EL-778.md"
-  - "vitest.config.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
