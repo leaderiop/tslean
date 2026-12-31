@@ -18,6 +18,9 @@ touches:
   - "packages/cli/src/lean/source-scan.ts"
   - "tests/check-steps-fail.test.ts"
   - "tests/step-record.test.ts"
+  - "tests/support/command-file.ts"
+  - "tests/command-file.test.ts"
+  - "packages/front/test/overloaded-declaration.test.ts"
 kpis: []
 adrs: []
 evidence: []
