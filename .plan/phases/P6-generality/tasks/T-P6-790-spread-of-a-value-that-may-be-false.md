@@ -28,6 +28,7 @@ touches:
   - "packages/front/test/fixtures/construct-coverage/rows/expressions.ts"
   - "packages/front/test/fixtures/construct-coverage/codes/translator.ts"
   - "packages/front/test/support/unsupported-page.ts"
+  - "packages/translate/test/mutation-expr-s06.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -113,6 +114,9 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 ### 2026-12-31T21:43Z · obj-O5 · back to review: two reds
 - **Two reds after the `done` of 1c909ba1f, my fault.** `mutation-expr-s06.test.ts` and `emission-throw-sweep.test.ts` build a merge by hand that has no source for a required key, and expect the internal error TSL-E599. The task had made each such case the refusal TSL-E500. My related tests were chosen by file name, and these two files were not among them.
 - **Repair, bf985faa0, `spread-merge.ts` only.** The refusal stays where the literal has a conditional spread, which may leave the key out. Without one the checker rejects such a program, so the internal error is back: a refusal there would hide a fault of the front end. No test was changed, and no program gets another value.
+
+### 2026-12-31T21:48Z · obj-O5 · touches: a row on merges built by hand
+- `mutation-expr-s06` was red after the review: it expects an internal error for a required key that no source has. A row there holds where the refusal of this task ends.
 
 ### 2026-12-31T21:56Z · obj-O5 · handoff, second repair
 - **The reviewer's rule, 5f6abe4d2.** bf985faa0 was still too wide: a conditional spread of another key, or the path from nine ways on, still gave the refusal and said something false. At both places the refusal (TSL-E500) is now given only where a conditional spread may give the very key that is missing; every other missing key is the internal error TSL-E599, which no program meets.
