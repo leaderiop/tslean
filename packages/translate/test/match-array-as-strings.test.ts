@@ -15,14 +15,14 @@ const TEXTS = ["", "a", "ab", "aba", "xyz", "aabbab", "b"]
 
 /** The functions that ask for a string where a capture took no part: `(b)?` in these texts. Node gives `undefined` there, or throws at its `length`. */
 const ABSENT = ["a", "aabbab"]
-const ASKS_FOR_STRINGS = ["fieldOr", "member", "inTuples", "captures", "executed", "captureLengths", "captureSizes", "tail", "added"]
+const ASKS_FOR_STRINGS = ["fieldOr", "member", "inTuples", "captures", "executed", "captureLengths", "captureSizes", "tail", "added", "widerCaptures"]
 
 describe("a match array where strings are expected (T-P6-356)", () => {
   it("has Node's value in the real Lean compiler, and is a model failure where a capture that took no part is asked to be a string", { timeout: 900000 }, async () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const mod = program.modules.find((m) => m.path === REL)!
     const names = mod.functions.filter((f) => f.exported)
-    expect(names.length).toBe(62)
+    expect(names.length).toBe(65)
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (s: string) => unknown>
     // Node's own words for the nine: an `undefined` in a list of strings, or a TypeError.
     expect(JSON.stringify([node["captures"]!("a"), node["tail"]!("a")])).toBe('[["a","a",null],["a",null]]')

@@ -259,3 +259,23 @@ export function readsCarrierElement(expr: Extract<TsirExpr, { readonly k: "index
   }
   return isUnknownType(receiver) || (receiver.k === "array" && isUnknownType(unaliased(receiver.elem, decls)))
 }
+
+/** `type` as the library types it where the elements of a match array stand (T-P6-356, EL-COMP-012 *Match arrays*): a text that may be
+ * absent is said to be a text. `undefined` where `type` holds no such list. The checker lets a `(string | undefined)[]` be a `string[]`
+ * only where the library said so of a match array, or a cast or a type predicate did. */
+export function libraryTexts(type: TsirType, decls: TypeDecls): TsirType | undefined {
+  const at = unaliased(type, decls)
+  if (at.k === "option") {
+    const some = libraryTexts(at.some, decls)
+    return some === undefined ? undefined : { ...at, some }
+  }
+  if (at.k !== "array") return undefined
+  const elem = maybeText(at.elem, decls) ? { k: "str" as const } : libraryTexts(at.elem, decls)
+  return elem === undefined ? undefined : { ...at, elem }
+}
+
+/** Is `type` a text that may be absent, as an element of a match array is? */
+export function maybeText(type: TsirType, decls: TypeDecls): boolean {
+  const at = unaliased(type, decls)
+  return at.k === "option" && at.none === "undef" && unaliased(at.some, decls).k === "str"
+}

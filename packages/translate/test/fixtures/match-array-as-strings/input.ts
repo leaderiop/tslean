@@ -16,6 +16,9 @@ export function argumentOr(s: string): number { return total(s.match(/a+/g) ?? [
 export function spread(s: string): readonly string[] { return ["x", ...(s.match(/a/g) ?? []), "y"] }
 export function spreadFound(s: string): readonly string[] { const m = s.match(/a/g); return m === null ? [] : [...m] }
 export function conditional(s: string): readonly string[] { return s.length > 2 ? s.match(/[ab]/g) ?? [] : [s] }
+export function wider(s: string): readonly (string | number)[] { const m = s.match(/[ab]/g); return m === null ? [1] : m }
+export function widerCaptures(s: string): readonly (string | number)[] { const m = s.match(/(a)(b)?/); return m === null ? [1] : m }
+export function listedWider(s: string): readonly (readonly (string | number)[])[] { const m = s.match(/[ab]/g); return m === null ? [] : [m] }
 
 // In a record, a tuple, a list and a dictionary.
 interface Found { readonly words: readonly string[]; readonly n: number }

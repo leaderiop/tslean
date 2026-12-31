@@ -1,13 +1,13 @@
 import { fieldValueType, recordOf, unaliased, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import { applyConversion, conversion, libraryTexts, maybeText, siteOf } from "../convert.ts"
+import { conversion, siteOf } from "../convert.ts"
 import type { ConversionSite } from "../convert.ts"
-import { bindMonadic, declsOf, indentBlock, render } from "../emission.ts"
+import { declsOf } from "../emission.ts"
 import type { ConversionOverride } from "../emission.ts"
-import { ident } from "../leandoc.ts"
 import { valueBranches } from "../held-types.ts"
 import { TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { libraryTexts, maybeText } from "../types.ts"
 import { checkHeldRecord, claimedContainer } from "./claims.ts"
 import { ofPresent, presentType, recordMember } from "./declared-types.ts"
 import { elementNarrowing } from "./element-narrowing.ts"
@@ -16,6 +16,13 @@ import { assignedType, heldRecord } from "./held.ts"
 import { claimsTag, sameLeanType, sameTypeText } from "./type-relations.ts"
 
 /* How a value lands at its flow site: the one answer the emission and the reference run share. */
+
+/** The check of a value that has no conversion as it is. */
+interface Taken {
+  readonly step: NarrowingStep
+  /** The type of the checked value, where it is converted from there; without it, the type of the place. */
+  readonly at?: TsirType
+}
 
 /** How the value `expr` lands at its flow site `site`, and what it is claimed to be there that its Lean value does not say: the one
  * place that is decided. {@link emitExpr} emits the checks, and the reference run of a constant judges the value by the same answer
@@ -33,7 +40,7 @@ interface LandingClaims {
   readonly asserted: TsirType | undefined
   /** The step of a value of `type` that a cast claims to be a part of its type (`s as Circle | Square`, T-P6-576), or that the library
    * does of a match array ({@link textsNarrowing}): asked where {@link converts} is refused. */
-  readonly taken: (type: TsirType) => NarrowingStep | undefined
+  readonly taken: (type: TsirType) => Taken | undefined
 }
 
 export function landingClaims(expr: TsirExpr, site: ReturnType<typeof siteOf>, override: ConversionOverride, ctx: DeclarationScope): LandingClaims {
@@ -53,15 +60,16 @@ export function landingClaims(expr: TsirExpr, site: ReturnType<typeof siteOf>, o
   // A tag that only the place says: a cast asserts it, or the parameter of a function a type predicate or a cast claims takes less.
   // It is checked as one a type predicate claims, where the value has a conversion, which drops the tag.
   const drops = converts !== undefined && landing !== undefined && claimsTag(own.type, landing, ctx) && !(converts(own.type) instanceof TranslatorRefusal)
-  const taken = (type: TsirType): NarrowingStep | undefined => (landing === undefined || converts === undefined ? undefined : ((override.assumed === undefined ? undefined : castNarrowing(type, landing, ctx)) ?? textsNarrowing(type, landing, converts, ctx)))
+  const taken = (type: TsirType): Taken | undefined => (landing === undefined || converts === undefined ? undefined : ((override.assumed === undefined ? undefined : castNarrowing(type, landing, ctx)) ?? textsNarrowing(type, landing, converts, ctx)))
   return { claim, asStored, landing, own, converts, asserted: drops ? assertedType(own.type, landing, ctx) : undefined, taken }
 }
 
 /** A cast claims what a type predicate claims, and its value is checked by the same step. `undefined` where there is none: the cast is refused
  * as one that has no conversion. */
-function castNarrowing(own: TsirType, landing: TsirType, ctx: DeclarationScope): NarrowingStep | undefined {
+function castNarrowing(own: TsirType, landing: TsirType, ctx: DeclarationScope): Taken | undefined {
   try {
-    return elementNarrowing(own, landing, ctx)
+    const step = elementNarrowing(own, landing, ctx)
+    return step === undefined ? undefined : { step }
   } catch (error) {
     if (error instanceof TranslatorRefusal) return undefined
     throw error
@@ -70,18 +78,13 @@ function castNarrowing(own: TsirType, landing: TsirType, ctx: DeclarationScope):
 
 /** The step of a match array where a list of strings is asked for (T-P6-356): each capture is there, as the library's type says, or it is a
  * model failure; the list of texts then lands as any other. */
-function textsNarrowing(own: TsirType, landing: TsirType, converts: NonNullable<LandingClaims["converts"]>, ctx: DeclarationScope): NarrowingStep | undefined {
+function textsNarrowing(own: TsirType, landing: TsirType, converts: NonNullable<LandingClaims["converts"]>, ctx: DeclarationScope): Taken | undefined {
   if (lacksOnlyTexts(own, landing, ctx) === true) return castNarrowing(own, landing, ctx)
-  const texts = libraryTexts(own, ctx)
+  const texts = libraryTexts(own, declsOf(ctx))
   const then = texts === undefined ? undefined : converts(texts)
   if (texts === undefined || then === undefined || then instanceof TranslatorRefusal) return undefined
   const step = elementNarrowing(own, texts, ctx)
-  if (step === undefined || then.k === "identity") return step
-  return (value) => {
-    const bound = bindMonadic("texts", step(value), ctx)
-    const landed = applyConversion({ bindings: [bound.binding], doc: ident(bound.name) }, then, ctx)
-    return ["do", ...indentBlock([...landed.bindings, `pure (${render(landed.doc)})`], 4)].join("\n")
-  }
+  return step === undefined ? undefined : then.k === "identity" ? { step } : { step, at: texts }
 }
 
 /** Is each part of `own` one Lean value with that part of `landing`, but for the match arrays in it, which `landing` types as strings
@@ -89,7 +92,7 @@ function textsNarrowing(own: TsirType, landing: TsirType, converts: NonNullable<
 function lacksOnlyTexts(own: TsirType, landing: TsirType, ctx: DeclarationScope, met: ReadonlySet<string> = new Set()): boolean | undefined {
   const decls = declsOf(ctx)
   const [from, to] = [unaliased(own, decls), unaliased(landing, decls)]
-  if (from.k === "array" && to.k === "array" && maybeText(from.elem, ctx) && unaliased(to.elem, decls).k === "str") return true
+  if (from.k === "array" && to.k === "array" && maybeText(from.elem, decls) && unaliased(to.elem, decls).k === "str") return true
   if (sameLeanType(from, to, ctx)) return claimsTag(from, to, ctx) ? false : undefined
   const all = (pairs: readonly (readonly [TsirType, TsirType])[], inside = met): boolean | undefined => {
     const found = pairs.map(([a, b]) => lacksOnlyTexts(a, b, ctx, inside))

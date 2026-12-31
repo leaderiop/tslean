@@ -120,16 +120,16 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     if (site === undefined || converts === undefined || (site.rule === "thrown" && thrownErrName(ctx) === "TsLean.TslValue")) return typed
     const to = landing ?? site.to
     if (heldNilLands(expr, to, ctx)) return read
-    const converted = converts(from)
-    if (converted instanceof TranslatorRefusal) {
-      const step = taken(from)
-      if (step === undefined) throw converted
-      const bound = bindMonadic("claimed", step(arg(typed.doc)), ctx)
-      return ascribed({ bindings: [...typed.bindings, bound.binding], doc: ident(bound.name) }, to, ctx)
-    }
+    const asItIs = converts(from)
+    const checked = asItIs instanceof TranslatorRefusal ? taken(from) : undefined
+    const bound = checked === undefined ? undefined : bindMonadic("claimed", checked.step(arg(typed.doc)), ctx)
+    const given = bound === undefined ? typed : { bindings: [...typed.bindings, bound.binding], doc: ident(bound.name) }
+    if (checked !== undefined && checked.at === undefined) return ascribed(given, to, ctx)
+    const converted = checked?.at === undefined ? asItIs : converts(checked.at)
+    if (converted instanceof TranslatorRefusal) throw converted
     // `d!` of a constant that is there by its definition assumes nothing (T-P6-353).
     const present = converted.k === "unwrap" && expr.k === "var" ? presentFunction(String(expr.ref), ctx) : undefined
-    const [source, step] = present !== undefined && converted.k === "unwrap" ? [present, converted.then] : [typed, converted]
+    const [source, step] = present !== undefined && converted.k === "unwrap" ? [present, converted.then] : [given, converted]
     const landed = applyConversion(source, step, ctx)
     // A callback of a library call that only throws names no result type, and the row's result has it: it is written at its own
     // parameters and the result it lands at (T-P6-190).
