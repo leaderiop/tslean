@@ -187,22 +187,22 @@ describe("the scripts print lake's failure text through the port (a fake lake th
   it("extraction-dashboard: as a check it leaves its report untouched, twice, and is red when that is another one (T-P6-758)", () => {
     const { root, seen, code } = dashboard({ FAKE_LEAN_OK: "1" })
     expect(code).toBe(0)
-    const file = join(root, ".reports/data/extraction-dashboard.json")
+    const recorded = join(root, ".reports/data/extraction-dashboard.json")
     const state = () => {
-      const { mtimeNs, ctimeNs, ino } = statSync(file, { bigint: true })
-      return [mtimeNs, ctimeNs, ino, readFileSync(file, "utf8")]
+      const { mtimeNs, ctimeNs, ino } = statSync(recorded, { bigint: true })
+      return [mtimeNs, ctimeNs, ino, readFileSync(recorded, "utf8")]
     }
     const check = () => script("spec/scripts/extraction-dashboard.ts", [], { FAKE_LEAN_OK: "1", FAKE_LEAN_SEEN: seen }, root)
     const made = state()
     expect([check().code, check().code]).toEqual([0, 0])
     expect(state()).toEqual(made)
-    writeFileSync(file, readFileSync(file, "utf8").replace('"files": 1', '"files": 2'))
+    writeFileSync(recorded, readFileSync(recorded, "utf8").replace('"files": 1', '"files": 2'))
     const other = state()
     const red = check()
     expect(red.code).toBe(1)
     expect(red.stderr).toContain("run: node --experimental-strip-types spec/scripts/extraction-dashboard.ts --write")
     expect(state()).toEqual(other)
-    rmSync(file)
+    rmSync(recorded)
     expect(check().code, "no report at all").toBe(1)
   })
 })

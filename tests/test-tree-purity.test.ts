@@ -634,12 +634,13 @@ describe("no script writes a repository-relative path (static tripwire over scri
   })
 
   // The el-check-XXXX investigation (T-TRK-08, Deliverable 4): `src/cli.ts check` made its scratch directory in the cwd (the
-  // repository root). It now uses the OS temp root. The one remaining cwd-relative scratch directory is accepted and named.
+  // repository root). It now uses the OS temp root. What is made elsewhere is accepted by name.
   const CWD_SCRATCH_ACCEPTED: readonly { file: string; reason: string }[] = [
     { file: "scripts/g2-pack.mjs", reason: "the G2 evidence pack's diagnostics sample: a transient broken-proof directory at the repository root, removed in the same script, read by nothing; moving it would change the committed .reports/g2/pack-summary.json (the sample quotes the proof path), so it stays until the pack is regenerated (legacy evidence lane, not a test or gate input)" },
+    { file: "scripts/lib/declared-inputs.mjs", reason: "the view of a declared test file: a folder in the folder of records, never in the worktree (startViews refuses a folder of records that lies there); it stands beside the records because the next run finds and removes there what a killed run left (T-P6-756, T-P6-758)" },
   ]
 
-  it("no script, not src/cli.ts and not the spec pass (T-TRK-15) creates a scratch directory outside the OS temp root, except the named exception", () => {
+  it("no script, not src/cli.ts and not the spec pass (T-TRK-15) creates a scratch directory outside the OS temp root, except the named exceptions", () => {
     const offenders: string[] = []
     const files = [...scriptFiles(), path.join(REPO, "src", "cli.ts"), path.join(REPO, "packages", "front", "src", "specs.ts")]
     for (const file of files) {
@@ -651,7 +652,7 @@ describe("no script writes a repository-relative path (static tripwire over scri
     expect(offenders).toEqual([])
     for (const entry of CWD_SCRATCH_ACCEPTED) {
       expect(entry.reason).not.toBe("")
-      expect(readFileSync(path.join(REPO, entry.file), "utf8"), `${entry.file} no longer creates a cwd-relative scratch directory: remove its entry`).toMatch(/mkdtemp(?:Sync)?\(/)
+      expect(readFileSync(path.join(REPO, entry.file), "utf8"), `${entry.file} no longer creates a scratch directory: remove its entry`).toMatch(/mkdtemp(?:Sync)?\(/)
     }
   })
 
