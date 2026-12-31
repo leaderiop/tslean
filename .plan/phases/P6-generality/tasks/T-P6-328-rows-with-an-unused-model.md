@@ -21,6 +21,24 @@ touches:
   - "packages/translate/test/rows-with-an-unused-model.test.ts"
   - "packages/translate/test/fixtures/rows-with-an-unused-model/**"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/test/external-lossy-arguments.test.ts"
+  - "packages/translate/test/number-predicates-interpreted.test.ts"
+  - "packages/translate/test/fixtures/number-predicates-interpreted/**"
+  - "packages/front/test/external-lossy-arguments.test.ts"
+  - "packages/front/test/externals-from-lowered-calls.test.ts"
+  - "packages/front/test/fixtures/externals-from-lowered-calls/**"
+  - "packages/front/test/externals-params.test.ts"
+  - "packages/front/test/fixtures/externals-params/**"
+  - "packages/front/test/externals-register.test.ts"
+  - "packages/front/test/fixtures/externals-register/**"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/fixtures/expr/**"
+  - "packages/front/test/origin.test.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
+  - "packages/cli/test/statement-assumptions.test.ts"
+  - "packages/cli/test/model-stops.test.ts"
+  - "tests/check-builtin-ids.test.ts"
+  - "tests/support/opaque-call.ts"
   - "fixtures/provenance/**"
   - "spec/components/006-jsnum-semantics.md"
   - "spec/components/015-jscollections-semantics.md"
@@ -75,3 +93,8 @@ The row was not joined to the model, so nothing can be proved about a program th
 
 ### 2026-12-31T15:54Z · obj-O1-rev-430 · touches +packages/smt/src/encode.ts
 - Its table must name every form, so the new form `Map.has` needs the one line `"Map.has": null` there. T-P6-782 holds the file too: the coordinator allows this line; T-P6-782 lands after this task and keeps both changes.
+
+### 2026-12-31T16:35Z · obj-O1-rev-430 · touches +12 existing tests and what they read, +tests/support/opaque-call.ts
+- `Number.isSafeInteger` is joined too (instruction 2, study N2), and 9 of these tests used it as their example of an opaque call; the other 3 pin a call of `Map#has` or the forms of the catalogue. Allowed by the coordinator: the files under T-P6-766 are edited only after it is on main; those under T-P6-495 at once.
+- A test that needs just some opaque call takes one that no model can ever give, from the shared helper.
+- `packages/smt/src/encode.ts` gets two lines (`Map.has`, `Number.isSafeInteger`), both allowed.
