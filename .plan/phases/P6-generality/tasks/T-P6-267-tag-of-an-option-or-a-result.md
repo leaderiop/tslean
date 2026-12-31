@@ -16,6 +16,7 @@ touches:
   - "packages/translate/src/expr/held.ts"
   - "packages/translate/src/expr/tag-reads.ts"
   - "packages/translate/src/expr/type-test.ts"
+  - "packages/translate/src/types.ts"
   - "spec/components/011-effect-adapter.md"
   - "spec/changes/CCR-EL-765.md"
   - "packages/translate/test/tag-of-an-option-or-a-result.test.ts"
