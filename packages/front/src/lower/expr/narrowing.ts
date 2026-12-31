@@ -253,11 +253,12 @@ function resultMayBeUndefined(ctx: LowerContext, call: Node, callee: Node): bool
   if (own === undefined || called === undefined) return true
   const written = certain(() => adapter.declaredSignature(own))
   if (written === undefined) return true
-  const given = certain(() => adapter.signatureShape(own)).parameters
-  const shape = certain(() => adapter.signatureShape(written))
+  const given = certain(() => adapter.signatureShape(own).parameters)
+  const count = certain(() => ((shape) => [shape.parameters.length, shape.typeParameters.length] as const)(adapter.signatureShape(written)))
   // The signature of a call in a chain is one of its own, so the overload is known by its numbers. Where two have the same, both count.
-  const overloads = certain(() => adapter.callSignatures(called)).map((signature) => certain(() => adapter.signatureShape(signature)))
-  const taken = overloads.filter(({ parameters, typeParameters }) => parameters.length === shape.parameters.length && typeParameters.length === shape.typeParameters.length)
+  // Each part of a signature is a question to the checker, so all are read inside of `certain`.
+  const overloads = certain(() => adapter.callSignatures(called)).map((signature) => certain(() => (({ parameters, typeParameters, returnType }) => ({ parameters, returnType, typeParameters }))(adapter.signatureShape(signature))))
+  const taken = overloads.filter(({ parameters, typeParameters }) => parameters.length === count[0] && typeParameters.length === count[1])
   return taken.length === 0 || taken.some(({ parameters, returnType }) => {
     if (returnType === undefined) return true
     const at = adapter.typeFacts(returnType).has("typeParameter") ? parameters.findIndex((parameter) => certain(() => adapter.typeOfSymbol(parameter)) === returnType) : -1
