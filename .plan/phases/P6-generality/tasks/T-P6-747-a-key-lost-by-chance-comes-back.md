@@ -3,7 +3,7 @@ id: T-P6-747
 title: "A test file that lost its key by chance gets one again, and the files without a key begin beside the others"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T22:57Z
 size: M
@@ -58,7 +58,7 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 - `scripts/lib/test-reuse.mjs` is in no key. Nothing that is in every key changes here.
 
 ## Acceptance
-- [ ] Why the halves are apart, with the commit
+- [x] Why the halves are apart, with the commit
 - [ ] The race shown, and its repair
 - [ ] Rows: a green run with a reason of chance runs alone again and leaves a key; a lasting reason does not; a red file does not run again by this rule; the files without a key begin beside the others and stay under the limit of memory; a file red alone still goes to vitest
 - [ ] The clock of the test part of a check of main beside the calculated gain. Less than half of it: it does not land
@@ -76,3 +76,22 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 - **Why the halves are apart:** T-P6-375 (7fc44bbb5). A file that was red alone joins the list of the vitest run, so that run begins last. Memory was not the reason given; T-P6-587 counts it since then in each half by itself.
 
 **2026-12-31, a091-successor-2: why `stopped-worker` has no key.** Its row `lookup` asks for the address of `localhost`. The C library finds two and opens a network socket for each to put them in order, and the tracer gives up the key for that. With the name `127.1` Node makes the same request (`GETADDRINFOREQWRAP`), and no socket is opened: shown under the tracer. One line, in this task.
+
+### 2026-12-31T03:18Z · a091-successor-2 · claimed → review
+- Did: a test file that is known to have no key begins beside the measured ones, when it was green alone before; one that is red alone still goes to vitest afterwards. A green run that lost its key for a reason that can be chance (`CHANCE` in `scripts/lib/test-reuse.mjs`) is measured again, and the line says how many runs in a row lost it. `stopped-worker` asks for `127.1` and has a key now. The note of the quick checks goes away in one step. Two rows of `gate-stages` no longer race with the gate that they watch (found by obj-O7).
+- Acceptance: on 993dc4283 449 tests green in ten files, and `source-readers` green. On 0f3856614, which changes one row of `gate-stages` only: that file green, 6 of 6.
+- **`static-steps` is red here** only because T-P6-737 is `done` above T-P6-723, which is `in-progress` in this tree; `check-plan` has one red row for the same reason. Both run again on the round, where T-P6-723 is `done`.
+- **What the files without a key write** (the reviewer's question; the tracer over 33 of them on 993dc4283): 28 write nothing in the worktree or the git folder outside `.tmp`. `run-check` and `step-lanes` make folders with their own process number under `.reports/tmp/` and remove them. `recorded-tsir-faults`, `run-check` and `leftovers` write settings with a time stamp in the name into `node_modules/.vite-temp`; `leftovers` also writes vitest's own list of times. `lean-wall-reach` built the Lean target `TsLeanJudge`, which this tree did not have yet, under the lock that every build takes. So none writes a file that a measured one beside it reads as its input, but for that build, and a key that is lost to a build is measured again.
+- In that trace `suite-record` was red, and this is no fault: my script measured it with the calendar moved 1000 days ahead, and one row compares the date with the time of a file. With the true date it was green twice, 87 of 87.
+- `scripts/lib/test-reuse.mjs` is in no key, so the landing ends no record by it.
+- Kind of change: local, not wide (reviewer a16a6959638695214). In place of a wide run stands the measured test part of a real check of main, in which each file without a key runs beside the measured ones and must give the result that vitest gave before. **That is not shown yet** (Open, 1).
+- Not run: `pnpm check`; the clock measurement.
+- Tree: base 85d4b6251 (T-P6-737). It moves with T-P6-737 onto the round of T-P6-723.
+- Baseline-only: no
+- Probes: none
+- Regenerated artifacts: unchanged
+- Flakes: the two rows of `gate-stages`, seen once by obj-O7 at a load of 84 to 89; repaired
+- Evidence: 0f3856614
+- Deviations: none
+- Open: 1. The clock of the test part of a check of main, 565 s before, calculated 375 to 400 s, with the number of keys lost before and after. It waits for the coordinator's word. Less than half of the gain does not land. 2. `static-steps` on the round.
+- Next: `done` waits for these two.
