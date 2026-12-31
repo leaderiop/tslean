@@ -64,6 +64,7 @@ touches:
   - "tests/drt-ceilings.test.ts"
   - "tests/id-grammar-callers.test.ts"
   - "tests/import-layers-cli.test.ts"
+  - "packages/translate/test/recorded/**"
 kpis: []
 adrs: []
 evidence: []
