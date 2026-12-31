@@ -556,10 +556,11 @@ function validateNoConstruction(modules: ReadonlyArray<TsirModule>, version: Acc
     const marked = module.types.filter((decl) => decl.k === "record" && decl.noConstruction === true) as readonly Extract<TsirTypeDecl, { readonly k: "record" }>[]
     if (marked.length === 0) continue
     const functions = new Set<string>(module.functions.map((fn) => fn.id))
-    for (const { id, fields } of marked) {
+    for (const { id, fields, constants } of marked) {
       const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: \`noConstruction\` of ${id}: ${why}`) }
       if (!current) fail(`a ${version} document does not carry it (tsir/0.21)`)
       if (fields.length === 0) fail("the record has no field that could get a value")
+      if (constants !== undefined) fail("the record has constants, which are not among the fields that a reader fills")
       const maker = `${id.replace(/^t:/, "v:")}.constructor`
       if (functions.has(maker)) fail(`the module has the constructor ${maker}`)
     }

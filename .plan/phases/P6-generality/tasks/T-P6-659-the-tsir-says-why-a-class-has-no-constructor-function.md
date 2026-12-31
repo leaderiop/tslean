@@ -120,3 +120,9 @@ Read by obj-O1-rev-262 on 2026-12-31. A first text counted a class with a static
 - Deviations: none.
 - Open: whether the same functions are filled as before (18 were, by value) is not shown yet; that comparison needs the new recordings.
 - Next: onto main after T-P6-456; then the goldens and recordings, the comparison of the filled functions, the six shares of `throw-free` and the affected suites; then the review by obj-O1-rev-262. T-P6-514 goes on top, so that the recordings are made once.
+
+### 2026-12-31T04:05Z · obj-O5 · claimed → claimed (after the reading of the code)
+- Correction of the entry before: `drt-filled-objects.test.ts` has 2 tests, not 4. The 4 were those of `class-no-construction.test.ts`, read from the same log. Both of the 2 pass on the content of this commit, with the real Lean; the planted fault in `Tag.m` is one of them.
+- obj-O1-rev-262 read the code at d2639d018: yes to the content, no `done`. Two changes from it: the decoder refuses the mark beside `constants`, which are not among the fields that a reader fills; `Twice` and `Reads` of the fixture stand in a file of their own, `accessor.ts`, because T-P6-762 will refuse the declarations of a file with a silenced error.
+- Acceptance: `no-construction.test.ts` and `class-no-construction.test.ts` 33 passed; the recording of the fixture made again.
+- Next: when T-P6-762 is below, `Twice` is refused, so its place in `class-no-construction.test.ts` changes, and the rule about accessors needs another row or goes. The rest as in the entry before.

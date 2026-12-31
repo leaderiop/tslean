@@ -12,5 +12,5 @@
     "types": [],
     "lib": ["es2022"]
   },
-  "files": ["input.ts", "other.ts"]
+  "files": ["input.ts", "other.ts", "accessor.ts"]
 }

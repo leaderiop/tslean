@@ -59,7 +59,7 @@ export class Half {
 }
 export class OfNumbered extends Numbered { readonly o!: number }
 /** Not marked, since the shape does not decide it: other code gives the field, an interface merges with a class of the chain, and an accessor has the name of
- * a field. */
+ * a field (`accessor.ts`). */
 export class Declared {
   readonly a!: number
   declare readonly b: number
@@ -69,11 +69,6 @@ export class Together { readonly t!: number }
 export interface Together { readonly t: number }
 export class OfMerged extends Merged { readonly o!: number }
 export class OfOfMerged extends OfMerged { readonly p!: number }
-export class Reads { get t(): number { return 1 } }
-export class Twice extends Reads {
-  // @ts-expect-error: the base has an accessor of this name
-  readonly t!: number
-}
 /** No class: a type says nothing of `new`. */
 export interface Plain { readonly x: number }
 export type Alias = { readonly x: number; readonly y?: string }
