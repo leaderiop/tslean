@@ -3,7 +3,7 @@ id: T-P6-735
 title: "Four long test files of cli become about thirteen, with the same rows"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T21:18Z
 size: M
@@ -50,7 +50,7 @@ The rows of one file run one after the other. In the gate of 8402a5d78 the cli s
 3. No row changes its name, its body or its timeout.
 
 ## Acceptance
-- [ ] The rows of the four files before and of the new files after, listed by vitest and compared by full name: the same set, each once, none skipped that was not
+- [x] The rows of the four files before and of the new files after, listed by vitest and compared by full name: the same set, each once, none skipped that was not
 - [ ] The clock of the cli suite before and after, measured on one tree with these files not reused, beside the calculated gain. It lands only with at least half of that
 - [ ] `pnpm check` exits 0
 
@@ -60,3 +60,29 @@ The rows of one file run one after the other. In the gate of 8402a5d78 the cli s
 ### 2026-12-31T08:00Z · obj-O7-rev-421 · in-progress, the scope by the coordinator's order
 - A fifth file: `proven-needs-every-step`. In it and in `verify-shipped-build` a result is shared first where the inputs are equal by content, and only what is still too large is split.
 - There is no quiet window for a clock. The task is judged by processor seconds, memory peak and the number of builds and verifies, and by the clock of the first gates after it. This takes the place of the second acceptance line. The run with 24 GiB is dropped with it.
+
+### 2026-12-31T08:23Z · obj-O7-rev-421 · in-progress → review
+- Did: five long test files of cli are now thirteen, with the same rows. `verify-shipped-build` → `-build`, `-again`, `-project`; `walled-build` → itself, `-twice`, `-without`; `lean-compiled-files` → itself, `lean-compiled-refused`; `analyze-lean-replay` → itself, `-build`, `-real`; `proven-needs-every-step` → itself, `proven-needs-extraction`. The common parts lie in `packages/cli/test/support/` (`shipped-build`, `walled-runs`, `compiled-files`, `lean-replay`, `every-step`). `SPAWNING_TESTS`, the rows of `gate-rules.mjs` and the recorded requests of `analyze-lean-replay-real` name the new files.
+- Rows: 93 before and 93 after, the same set by full name, each once, none skipped. Compared by what ran (JSON reporter), since `vitest list` counts an `it.each` once. A comparison by line shows that only imports, helpers and set-up changed.
+- Measured, each file alone, processor seconds / peak in GiB (old on b0e0b1f08, new on e27eaf7af, load 19 to 103):
+
+| File before | Before | After, by file |
+|---|---|---|
+| `proven-needs-every-step` | 331 / 2.5 | 173, 152 / 2.6, 2.7 |
+| `verify-shipped-build` | 295 / 2.9 | 78, 103, 96 / 2.8, 2.7, 2.6 |
+| `walled-build` | 131 / 4.9 | 43, 54, 77 / 0.6, 2.6, 4.9 |
+| `lean-compiled-files` | 269 / 2.6 | 178, 70 / 2.5, 1.7 |
+| `analyze-lean-replay` | 230 / 2.0 | 48, 59, 68 / 1.3, 0.6, 1.4 |
+
+- Together 1,256 s before and 1,199 s after, which is within the spread of one run: the split saves no work. It lets the longest file be 178 s of processor time instead of 331. The heavy Lean runs are the same in number. `lean-compiled-files` has two `lake build` and six modules more, its set-up being made twice.
+- Sharing, looked for first as ordered, and left out: of the four `Introspect.lean` runs of the `--lake-root` row only the last two have equal inputs (about 11 s of 596), and that row tests whether files lying beside them are believed. No two verifies of `proven-needs-every-step` have the same program and proofs.
+- Acceptance: the types of the tests 0; the thirteen files green with records; `check-gate-readers --any` 0; the tests that name the gate table 0; gate parts static-steps, source-readers, guards, source-rows, documents, test-lists, gate-readers 0. Not run: `pnpm check` (the sentinel, PROTOCOL §9.2).
+- Tree: commits ef16ae1dc, bbc21733a, 5af79099b on 1f2117061
+- Baseline-only: no
+- Probes: none (D-21); no row is new
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry
+- Deviations: 1. A fifth file, and the measure without a clock: by the coordinator, entry of 08:00Z.
+- Open: the clock of the cli suite, from the first gates after the landing. `proven-needs-extraction` and `walled-build-twice` get no key for their record ("looks behind mounts at a file whose place here is not known"), so they run in every check; the files they come from lost it for the same reason.
+- Next: whoever changes `import Lean` in `walled-build.test.ts` (obj-O7) or lands second takes that one line over.
