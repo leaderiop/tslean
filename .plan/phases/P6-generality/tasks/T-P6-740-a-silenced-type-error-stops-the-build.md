@@ -150,3 +150,9 @@ The ten programs are examples. The cause is general: an operand, an argument or 
   - The test takes `numberTerm` from `support/scalar-terms.ts` (T-P6-745). Every recording was made again: one moved, unsound-programs.
   - 1,096 of 1,096 tests in 33 files, with the rows of the three tasks that read `eq.ts` and `stmt.ts`; `static-steps` and `source-readers` 0.
 - **On f3995a15e**, open in the handoff: `source-rows` and `guards` 0. Price against ea661168d: 10 of 774 recorded programs changed. Nine are those named above, with the word `Record<…>` or new rows. The tenth is constants-of-a-type: the instance of `id` at a text had the record of `T<"a" | "b">`, the first one, and has `T<string>` now; its suite is green.
+
+### 2026-12-31T01:51Z · obj-O9 · note
+- **Found after the handoff.** The wide list of tests on f3995a15e ended with 3,177 of 3,179 green. The two red rows are real: `lower-panic.test.ts` and `lower-panic-fixtures.test.ts` name `resultMayBeUndefined` (`narrowing.ts`, 766d1c9b8), whose reads of the parts of a signature stood outside of `certain` and were reached by no fixture. PROTOCOL §7 names these files for a front change, and they had not been run on that code before the handoff.
+- **Repaired in d3dd45ce3:** the parts are read inside of `certain`; new fixture `panic-chain-results` with its target and eight pairs in the sweep. The rule is the same.
+- **On d3dd45ce3:** the four `lower-panic` files whole, `deep-types-cost`, `construct-coverage` and the touched tests, 760 of 760 in 12 files; 578 recordings are what the front end gives; `static-steps`, `source-readers`, `source-rows`, `guards` 0; `check-gate-readers` ok.
+- **Open:** one run of all affected suites on the head that stands on the repaired T-P6-683.
