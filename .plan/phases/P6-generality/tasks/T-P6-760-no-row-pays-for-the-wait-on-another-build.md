@@ -197,3 +197,11 @@ What stays open:
 - Evidence: e38d3fc7f
 - Deviations: none
 - Next: T-P6-744 (B).
+
+### 2026-12-31T08:50Z · a091-successor-2 · review, after the first reading
+- 409291429, found by the reviewer a16a6959638695214: `minus-zero-census.test.ts` imported the helper itself, which starts processes, and so fell out of the files that the mutation run keeps. It has it from `lean-probe.ts` now. The list is that of main but for `instance-nils.test.ts`, which this base does not have yet; a line in `tests/stryker-lean-skip.test.ts` holds the file there.
+- The comment of the check names what it does not see: a file that has the helper from `lean-probe.ts` and builds another target than `TsLean`. None does today.
+- On 409291429: the four gate parts green, 65 tests in 5 files: test-reuse-changes 22, recursive 20, stryker-lean-skip 17, shared-lean 5 (from its record of e38d3fc7f), minus-zero-census 1.
+- Before the landing, by obj-O3: `packages/cli/test/optional-null-against-node.test.ts` of T-P6-766 gets `await sharedLean("TsLean")`, and the records are asked once more for files without the helper.
+- Kind of change: wide (the reviewer).
+- Evidence: 409291429
