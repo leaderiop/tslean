@@ -3,7 +3,7 @@ id: T-P6-767
 title: "The body of an instance of a generic function reads its values at the types of the instance: Lean accepts the text"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: "2026-12-31T05:39Z"
 size: M
@@ -103,3 +103,12 @@ TypeScript checks the body of a generic function once, at the constraint of its 
 - **Impact:** of 567 recorded programs only the texts of the two fixtures change against T-P6-774.
 - **Still rejected by Lean, no wrong value; they go to T-P6-773:** the variable of a `for … of` over `number[]` tested for `undefined`, `t?.a` where the field is narrower, a payload that is narrower after a test for a nil (`string | number | undefined` at `number | undefined`), a union that lost a variant at a place of the whole union, a field of a variant that the instance lacks, a literal field at a wider place or under `===`, and `+` in a part that never runs. The last four were found by another agent's search, which found no wrong value.
 - **For the hold (wide):** the whole suites, `lean-of-recordings`, throw-free, and the generators. None of them ran here.
+
+### 2026-12-31T08:32Z · obj-O1-rev-262 · review → done
+- **Approved:** 0e988870a; the code is 8768ed8d5.
+- **Kind of change:** wide (PROTOCOL §9.2): it touches every read in an instance of a generic function. **Open when I write this:** the whole suites of translate, cli and drt, `lean-of-recordings`, the six throw-free shares and the generators. The landing merges only when they are green on the joined head.
+- **Read:** 165bb9e05 and 8768ed8d5 whole. 5500693e7 changes `packages/` as the commits I had read up to 4b44fcb53 do, line by line.
+- **The narrower refusal of `lostNil`:** I compared the reads it leaves out with `claims.ts#readInInstance`. A local, a parameter, a field, a member of a tuple, a call, and an element that is not only a nil are converted from the type of their place. A loop or lambda variable, a read behind `?.`, an element that is only a nil, and a type assertion of what is no nil stay refused.
+- **By me, 147 functions** in four sets, nearly all generic with a nil lost at the type argument (field, parameter, call, tuple, list, map, record in a record, closure, one instance that calls another, assertion, destructuring): 36 are refused by name, 111 are emitted and compared with Node in the real Lean compiler at 0, 1, 2, 3 and 30. 104 agree, 4 call an external member without a model (`Map.get`, `at`), 3 are rejected by Lean. No wrong value. Control: one expected value made wrong turns its line red. On main 1762f48b3 the second set had 15 functions emitted, here 30.
+- **Rejected by Lean, two forms, no wrong value, for T-P6-773:** `t.find((u) => u !== undefined)` at `readonly undefined[]` (rejected on main too), and the default in `const { a: b = 6 } = t` where the constraint has both nils and the argument is `{ a: number | undefined }`.
+- **By the author, not repeated:** both test files, tsc and the layers on 8768ed8d5; the four gate groups on the same commits before the move onto main; 28 mutants of the changed rule; the texts of 567 recorded programs.
