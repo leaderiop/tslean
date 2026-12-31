@@ -11,4 +11,4 @@ CCR-EL-784 — T-P6-320: §2.4 and §4 *The score*: what `verify` prints of the 
 
 ## spec/components/005-tsir-v0.md
 
-CCR-EL-784 — T-P6-320: §8, the optional key `classMembers` of the golden manifest.
+CCR-EL-784 — T-P6-320: §8, the optional keys `classMembers` and `generics` of the golden manifest.

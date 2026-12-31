@@ -99,6 +99,8 @@ export interface DeclarationOutcome {
   /** The first parameter of the extracted function is the object `this` of a method or an accessor (T-P6-469). The TSIR does
    * not say it: a parameter that the program itself names `self` looks the same there. */
   readonly receiver?: true
+  /** Of an instance of a generic function, refused or not: the name of that function in the source (T-P6-320). */
+  readonly instanceOf?: string
 }
 
 export interface ExtractResult {
@@ -1573,7 +1575,7 @@ function lowerGenericInstances(
     if (mappingFailed) {
       const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${instance.name}: a type argument does not map to a verified type`)
       ctx.diagnostics.push(diagnostic)
-      outcomes.push({ decl: instance.id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+      outcomes.push({ decl: instance.id, status: "refused", codes: [diagnostic.code as DiagnosticCode], instanceOf: name })
       continue
     }
     const outerConditional = ctx.types.instantiateConditional
@@ -1586,12 +1588,12 @@ function lowerGenericInstances(
     }
     if ("code" in lowered) {
       ctx.diagnostics.push(lowered)
-      outcomes.push({ decl: instance.id, status: "refused", codes: [lowered.code as DiagnosticCode] })
+      outcomes.push({ decl: instance.id, status: "refused", codes: [lowered.code as DiagnosticCode], instanceOf: name })
       continue
     }
     functions.push(lowered.function)
     pushAll(externals, lowered.externals)
-    outcomes.push({ decl: instance.id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
+    outcomes.push({ decl: instance.id, status: "extracted", codes: uniqueCodes(lowered.diagnostics), instanceOf: name })
   }
   return outcomes
 }

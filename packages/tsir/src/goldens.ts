@@ -69,6 +69,9 @@ export interface GoldenManifest {
   /** The members that hold code of each class that writes some, refused or not: the rows of the class in TSL-C3 (T-P6-320, EL-COMP-013 §4).
    * `within`: the declaration whose definition has the code of a function that a field holds. Absent: none, or an older manifest. */
   readonly classMembers?: readonly { readonly decl: string; readonly members: readonly { readonly id: string; readonly within?: string }[] }[]
+  /** The generic functions and their instances, refused or not: each is one row of TSL-C3 (T-P6-320, EL-COMP-013 §4). `decl`: the id that the
+   * function itself would have. Absent: none, or an older manifest. */
+  readonly generics?: readonly { readonly decl: string; readonly instances: readonly string[] }[]
 }
 
 /** One schema input domain of the manifest: the parameter `param` (named `paramName`) of the function `decl` is
@@ -113,7 +116,7 @@ function decodeManifest(data: unknown): GoldenManifest {
     str(`${path}.file`, o.file)
     for (const k of ["start", "end", "line", "column"]) if (!Number.isInteger(o[k])) fail(`${path}.${k}`, "not an integer")
   }
-  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers", "notEs", "declaredTypes", "classMembers"])
+  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers", "notEs", "declaredTypes", "classMembers", "generics"])
   for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) str(k, m[k])
   arr("modules", m.modules, str)
   arr("refused", m.refused, (p, x) => {
@@ -163,6 +166,11 @@ function decodeManifest(data: unknown): GoldenManifest {
       str(`${q}.id`, member.id)
       if (member.within !== undefined) str(`${q}.within`, member.within)
     })
+  })
+  if (m.generics !== undefined) arr("generics", m.generics, (p, x) => {
+    const o = record(p, x, ["decl", "instances"])
+    str(`${p}.decl`, o.decl)
+    arr(`${p}.instances`, o.instances, str)
   })
   return m as unknown as GoldenManifest
 }

@@ -55,7 +55,7 @@
  */
 
 import { idModule, idName } from "../../packages/tsir/src/ids.ts"
-import { combineTslC3, outcomeDeclarations, realmReliance, realmRelianceFigure, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../../packages/cli/src/tsl-c3.ts"
+import { combineTslC3, outcomeDeclarations, realmReliance, realmRelianceFigure, realmRelianceLine, reportDeclarations, scoreValidity, tslC3, tslC3Line } from "../../packages/cli/src/tsl-c3.ts"
 import { againstNodeLine, againstNodeOf, againstNodeViolations } from "./census-against-node.mjs"
 import { renderScore, scoreOf, scoreViolations, totalScore } from "./census-score.mjs"
 
@@ -337,13 +337,14 @@ export function realmRelianceOf(lib) {
  *   translation: readonly {id: string, kind: string, status: "emitted" | "refused", code?: string, detail?: string}[] | null,
  *   realmReliances: readonly {decl: string, assumption: string}[],  // the located realm reliances of the TSIR manifest extract wrote
  *   classMembers?: readonly import("../../packages/cli/src/tsl-c3.ts").WrittenMembers[],  // the members its classes write, of the same manifest
+ *   generics?: readonly {decl: string, instances: readonly string[]}[],  // its generic functions with their instances, of the same manifest
  *   verify?: {manifest: {refused: {decl: string}[], typeSpans: {decl: string}[]}, declarations: {id: string, extraction: {status: string}, translation: {status: string}, build: string}[], printed: string | null, printedRealm: string | null} | null,
  *                                       // `ts-lean verify --project` on the library: its TSIR manifest, report rows and the
  *                                       // `verify: TSL-C3` and `verify: realm reliances` lines it printed (null: none) (verify null: not run)
  *   againstNode?: object | null,         // what `compareProjectWithNode` says of the library's values (T-P6-314); null: not compared
  * }[]} libraries
  */
-function measureLibraries(libraries) {
+function measureLibraries(libraries, validity) {
   const libs = [...libraries].sort((a, b) => byString(a.name, b.name))
   const groups = new Map()
   const group = (stage, code, construct, consequence) => {
@@ -424,7 +425,7 @@ function measureLibraries(libraries) {
       typeOnly: count("typeOnly"),
       reexport: count("reexport"),
       refused: refusedRows.length,
-      ...scoreOf(lib, compared.againstNode),
+      ...scoreOf(lib, compared.againstNode, validity),
       ...endToEndOf(lib),
       ...realmRelianceOf(lib),
       ...compared,
@@ -485,7 +486,7 @@ function measureLibraries(libraries) {
       libraries: libraryRows.length,
       measured: libraryRows.filter((l) => l.problem === null).length,
       ...totals,
-      score: totalScore(libraryRows),
+      score: totalScore(libraryRows, validity),
       tslC3: measuredC3.length === 0 ? null : combineTslC3(measuredC3),
       endToEndLibraries: measuredC3.length,
       valueTranslationRate: rate(totals.values.emitted, totals.values.extracted),
@@ -593,10 +594,11 @@ export function generalityCensus({ libraries, groups, header, expectedFailures =
   if (both.length > 0) throw new Error(`generalityCensus: ${both.join(", ")} is both scored and a control`)
   const groupOf = (name) => (groups.scored.includes(name) ? "scored" : groups.controls.includes(name) ? "controls" : null)
   const measured = new Set(libraries.map((l) => l.name))
-  const scored = measureLibraries(libraries.filter((l) => groupOf(l.name) === "scored"))
+  const validity = scoreValidity(expectedFailures, null)
+  const scored = measureLibraries(libraries.filter((l) => groupOf(l.name) === "scored"), validity)
   const controlLibs = libraries.filter((l) => groupOf(l.name) === "controls")
   // Controls are never counted (H-15 unit: a declaration of a scored library), whatever their measurement holds.
-  const controls = measureLibraries(controlLibs.map((l) => ({ ...l, verify: null })))
+  const controls = measureLibraries(controlLibs.map((l) => ({ ...l, verify: null })), validity)
   const typeInput = libraries
     .filter((l) => groupOf(l.name) !== null)
     .map((l) => typeInputOf(l, groupOf(l.name)))

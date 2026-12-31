@@ -35,7 +35,7 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     // T-P6-33 (H-15): verify prints TSL-C3 counted the census's way, end to end.
     expect(r.stdout).toContain("verify: TSL-C3 (H-15): 2/2 declarations end to end (100.00 %)")
     // T-P6-320 (D-32): the score stands before it, with what it is worth.
-    expect(r.stdout).toMatch(/verify: TSL-C3 \(D-32\): 0\/2 functions.*; nothing was compared with Node in this run, so none can be at L3\nverify: (?:no suite has|the score is NOT VALID).*\nverify: TSL-C3 \(H-15\)/)
+    expect(r.stdout).toMatch(/verify: TSL-C3 \(D-32\), NOT (?:KNOWN TO BE )?VALID \(.*\): 0\/2 functions.*; nothing was compared with Node in this run, so none can be at L3\nverify: TSL-C3 \(H-15\)/)
     const text = readFileSync(join(out, "a.json"), "utf8")
     const report = JSON.parse(text) as Report & { project: Record<string, unknown> }
     expect(validateReport(report)).toEqual([])

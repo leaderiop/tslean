@@ -143,8 +143,9 @@ below it, and the row says what stops the next one. In a project the highest is 
 
 **The score.** `verify: TSL-C3 (D-32)` says how many of the functions, constants and own members of classes are at `L3` or above. A
 member that a class only inherits, a type and a re-export are not counted, and each member of a refused class is counted as not
-reached. The line after it says `NOT VALID` while ts-lean itself is known to prove a false statement about some program: the
-score then says nothing. The line `TSL-C3 (H-15)` is an older count: what Lean accepted, types included.
+reached. A generic function counts once, at the lowest level of the types it is called with. Before the number the line says
+`NOT VALID` while ts-lean itself is known to prove a false statement about some program: the score then says nothing. `NOT KNOWN
+TO BE VALID` means that `verify` knows of none, and does not read the list of open tasks. The line `TSL-C3 (H-15)` is an older count: what Lean accepted, types included.
 
 **A function that Node refutes.** For the repository's own corpus `verify` reads the DRT report
 `.reports/tsl/drt/pr.json`. Where Node answered otherwise than the model, each theorem that is

@@ -46,7 +46,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { ProjectRefused, leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { NO_RESULT_EXIT } from "../packages/cli/src/pipeline/defects.ts"
-import { realmRelianceFigure, validityLine } from "../packages/cli/src/tsl-c3.ts"
+import { realmRelianceFigure, scoreValidity, shareText } from "../packages/cli/src/tsl-c3.ts"
 import { hasCheckPragma } from "../packages/front/src/project.ts"
 import { withoutDefects } from "../packages/translate/src/index.ts"
 import { GENERALITY_GROUPS, censusCheck, EXTRACTION_FAILED, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
@@ -189,7 +189,7 @@ async function measureLibrary(repoRoot, name, scratch) {
   const againstNode = verify === null ? null : compareLibrary(repoRoot, name, project, scratch)
   console.log(`  ${name}: ${stdout.slice(jsonEnd + 1).trim()}`)
   // T-P6-59: the located realm reliances of this extraction (its own manifest, not verify's).
-  const { realmReliances, classMembers = [] } = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"))
+  const { realmReliances, classMembers = [], generics = [] } = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"))
   const translation = translationsOf(name, outDir)
   return {
     name,
@@ -200,6 +200,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     translation,
     realmReliances: realmReliances.map((r) => ({ decl: r.decl, assumption: r.assumption })),
     classMembers,
+    generics,
     verify,
     againstNode,
     typeInput: { ...typeInput, checkedFiles: checkedFilesOf(repoRoot, project, outcomes) },
@@ -243,6 +244,22 @@ export async function generalityCensusFiles(repoRoot) {
   }
 }
 
+/** What the command prints of the score, of the older count and of each library. The plan is no input of the committed files, so the check of these
+ * (`check`) does not read it, and says so before each number. */
+export function censusLines(census, { repoRoot, check }) {
+  const validity = scoreValidity(census.expectedFailures, check ? null : openFalseStatements(repoRoot))
+  const s = census.summary
+  const c3 = s.tslC3
+  const lines = [`tsl-census --corpus generality: ${scoreLine(census, validity)}`]
+  lines.push(`beside it, the older count: ${c3 === null ? "TSL-C3 (H-15) not measured end to end" : `TSL-C3 (H-15) ${c3.endToEnd}/${c3.declarations} declarations end to end (${(c3.rate * 100).toFixed(2)} %)`} across ${s.endToEndLibraries}/${s.libraries} scored libraries (pre-H-15 definition: ${(census.retired.extractionRate * 100).toFixed(2)} % at ${census.retired.commit}, retired.md)`)
+  lines.push(againstNodeLine(census))
+  const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.score === null ? "" : `${shareText(l.score, validity)} at L3 or above; `}${l.tslC3 === null ? "not measured end to end" : `${l.tslC3.endToEnd}/${l.tslC3.declarations} end to end (${(l.tslC3.rate * 100).toFixed(2)} %)${l.verifyAgrees ? ", verify agrees" : ", VERIFY DISAGREES"}`}; realm-reliant ${realmRelianceFigure(l.realmReliance)}; ${l.extracted} extracted, ${l.typeOnly} type-only, ${l.reexport} re-exports, ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
+  lines.push(...census.libraries.map(line))
+  lines.push(`controls (not scored): ${census.controls.uncheckedExtracted} declarations extracted from unchecked input (expected 0)`)
+  lines.push(...census.controls.libraries.map(line))
+  return lines
+}
+
 /** The CLI entry: writes the census (exit 0), or compares it (`check`: exit 0 fresh, 1 stale). */
 export async function runGeneralityCensus({ repoRoot, check }) {
   let result
@@ -258,17 +275,7 @@ export async function runGeneralityCensus({ repoRoot, check }) {
     return 0
   }
   const { census, files } = result
-  const s = census.summary
-  const c3 = s.tslC3
-  console.log(`tsl-census --corpus generality: ${scoreLine(census)}`)
-  // The plan is no input of the committed files, so the check of these does not read it.
-  console.log(validityLine(census.expectedFailures, check ? null : openFalseStatements(repoRoot)))
-  console.log(`beside it, the older count: ${c3 === null ? "TSL-C3 (H-15) not measured end to end" : `TSL-C3 (H-15) ${c3.endToEnd}/${c3.declarations} declarations end to end (${(c3.rate * 100).toFixed(2)} %)`} across ${s.endToEndLibraries}/${s.libraries} scored libraries (pre-H-15 definition: ${(census.retired.extractionRate * 100).toFixed(2)} % at ${census.retired.commit}, retired.md)`)
-  console.log(againstNodeLine(census))
-  const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.score === null ? "" : `${l.score.tested}/${l.score.rows} at L3 or above (${(l.score.rate * 100).toFixed(2)} %); `}${l.tslC3 === null ? "not measured end to end" : `${l.tslC3.endToEnd}/${l.tslC3.declarations} end to end (${(l.tslC3.rate * 100).toFixed(2)} %)${l.verifyAgrees ? ", verify agrees" : ", VERIFY DISAGREES"}`}; realm-reliant ${realmRelianceFigure(l.realmReliance)}; ${l.extracted} extracted, ${l.typeOnly} type-only, ${l.reexport} re-exports, ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
-  for (const l of census.libraries) console.log(line(l))
-  console.log(`controls (not scored): ${census.controls.uncheckedExtracted} declarations extracted from unchecked input (expected 0)`)
-  for (const l of census.controls.libraries) console.log(line(l))
+  for (const text of censusLines(census, { repoRoot, check })) console.log(text)
   console.log("type input:")
   for (const t of census.typeInput) console.log(`  ${t.name} (${t.group}): strict family ${t.config.strictFamily}; noUncheckedIndexedAccess ${t.config.noUncheckedIndexedAccess ? "on" : "off"}, exactOptionalPropertyTypes ${t.config.exactOptionalPropertyTypes ? "on" : "off"}; tsc errors ${t.tscErrors}; project refusals ${JSON.stringify(t.projectRefusals)}; TSL-E100 ${JSON.stringify(t.anyByOrigin)}; TSL-E246 ${JSON.stringify(t.clauseE)}; unchecked extracted ${t.uncheckedExtracted}`)
   const violations = censusViolations(census)

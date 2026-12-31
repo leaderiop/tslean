@@ -40,7 +40,7 @@ import { evidenceIn, lakeCallProblem, runVerifyPipeline } from "../pipeline/veri
 import type { VerifyEvidence } from "../pipeline/verify.ts"
 import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines, functionInputsText, mergedLines } from "../theorem-words.ts"
 import type { AssumptionKind } from "../theorem-words.ts"
-import { realmReliance, realmRelianceLine, reportDeclarations, restsOnKeyedReads, runningScore, runningScoreLine, tslC3, tslC3Line, validityLine } from "../tsl-c3.ts"
+import { realmReliance, realmRelianceLine, reportDeclarations, restsOnKeyedReads, runningScore, runningScoreLine, scoreValidity, tslC3, tslC3Line } from "../tsl-c3.ts"
 import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
 
 /** `ts-lean verify` (T-P2-10): extract → translate → `lake build` → the
@@ -1101,7 +1101,7 @@ function entryText(statement: string): string {
   return `${statement.slice(0, at)}${places.slice(0, MOST_PLACES).join("; ")}${places.length > MOST_PLACES ? `; and ${places.length - MOST_PLACES} more, which the report lists` : ""}`
 }
 
-export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance, refusals: readonly TranslatorRefusal[] = [], score: readonly string[] = []): string {
+export function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3, realm: RealmReliance, refusals: readonly TranslatorRefusal[] = [], score: string | null = null): string {
   const lines: string[] = []
   const steps = report.steps as readonly ReportStep[]
   for (const s of steps) {
@@ -1193,7 +1193,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   for (const r of reasoned.slice(0, MOST_PLACES)) lines.push(`verify: no Lean for ${r.id}: ${r.code} ${r.message}`)
   if (reasoned.length > MOST_PLACES) lines.push(`verify: no Lean for ${reasoned.length - MOST_PLACES} more, which the report lists by their codes`)
   // TSL-C3 as the generality census counts it: the score of D-32 with what it is worth (T-P6-320), and the older count of H-15 beside it (T-P6-33).
-  pushAll(lines, score.map((text) => `verify: ${text}`))
+  if (score !== null) lines.push(`verify: ${score}`)
   lines.push(`verify: ${tslC3Line(c3)}`)
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.
   lines.push(`verify: ${realmRelianceLine(realm)}`)
@@ -1310,9 +1310,9 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
   const counted = reportDeclarations(evidence.manifest, report.declarations as readonly DeclRow[])
   const refusals = evidence.maps.flatMap((m) => m.refused.flatMap((r) => (r.reporter === "translator" && r.tsirId !== null ? [{ id: r.tsirId, code: r.codes.join(","), message: r.message ?? "" }] : [])))
   const levels = new Map((report.declarations as readonly DeclRow[]).map((d) => [d.id, d.level.reached]))
-  const score = runningScore(counted, evidence.manifest.classMembers ?? [], (id) => levels.get(id), target.layout === CORPUS.layout)
-  const validity = validityLine(readJson(join(root, EXPECTED_FAILURES)) as Readonly<Record<string, readonly string[]>> | null, null)
-  console.log(textSummary(report, args.gate, tslC3(counted), realmReliance(counted, evidence.manifest.realmReliances), refusals, [runningScoreLine(score), validity]))
+  const score = runningScore(counted, evidence.manifest, (id) => levels.get(id), target.layout === CORPUS.layout)
+  const validity = scoreValidity(readJson(join(root, EXPECTED_FAILURES)) as Readonly<Record<string, readonly string[]>> | null, null)
+  console.log(textSummary(report, args.gate, tslC3(counted), realmReliance(counted, evidence.manifest.realmReliances), refusals, runningScoreLine(score, validity)))
   if (target.layout !== CORPUS.layout) console.log("verify: NOT COMPARED WITH NODE: this command never runs the program, so what is proven holds of its Lean model only. `ts-lean analyze --project <tsconfig>` runs the counterexamples it finds on both sides")
   else {
     const compared = readJson(join(root, DRT_EVIDENCE))

@@ -74,6 +74,8 @@ export interface DeclarationOutcome {
   /** The first parameter of the extracted function is the object `this` of a method or an accessor, which the TSIR names
    * `self` like any parameter of that name (T-P6-469). */
   readonly receiver?: true
+  /** Of an instance of a generic function, refused or not: the name of that function in the source (T-P6-320). */
+  readonly instanceOf?: string
 }
 
 /** One declaration's reliance on realm assumption 6 (T-P3-11, spec 007 §6)

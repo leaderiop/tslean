@@ -22,9 +22,9 @@ import {
   tscErrorCount,
   typeInputOf,
 } from "../scripts/lib/census-generality.mjs"
-import { checkedFilesOf } from "../scripts/tsl-census-generality.mjs"
+import { censusLines, checkedFilesOf } from "../scripts/tsl-census-generality.mjs"
 import { levelsOf, type DeclarationLevel, type LevelRow } from "../packages/cli/src/levels.ts"
-import { outcomeDeclarations, realmReliance, realmRelianceLine, reportDeclarations, runningScore, runningScoreLine, tslC3, tslC3Line, type WrittenMembers } from "../packages/cli/src/tsl-c3.ts"
+import { outcomeDeclarations, realmReliance, realmRelianceLine, reportDeclarations, runningScore, runningScoreLine, scoreValidity, tslC3, tslC3Line, type WrittenMembers } from "../packages/cli/src/tsl-c3.ts"
 import { outputOf } from "./support/run-command.mjs"
 import { present } from "./support/present.ts"
 
@@ -53,8 +53,8 @@ function withLevels(r: Row): FullRow {
 }
 
 /** The line of the score that a correct `ts-lean verify` prints. */
-const scoreLineOf = (outcomes: readonly Outcome[], rows: readonly FullRow[], classes: readonly WrittenMembers[]): string =>
-  `verify: ${runningScoreLine(runningScore(outcomeDeclarations(outcomes.map((o) => ({ decl: o.decl, status: o.status })), rows), classes, (id) => rows.find((r) => r.id === id)?.level.reached, false))}`
+const scoreLineOf = (outcomes: readonly Outcome[], rows: readonly FullRow[], classMembers: readonly WrittenMembers[], expected = {}): string =>
+  `verify: ${runningScoreLine(runningScore(outcomeDeclarations(outcomes.map((o) => ({ decl: o.decl, status: o.status })), rows), { classMembers }, (id) => rows.find((r) => r.id === id)?.level.reached, false), scoreValidity(expected, null))}`
 
 /**
  * What `ts-lean verify --project` reports for a library whose build passes
@@ -331,7 +331,7 @@ describe("generalityCensus", () => {
     expect(totals).toEqual({
       libraries: 2,
       measured: 2,
-      score: { definition: "D-32", rows: 3, members: 0, tested: 0, rate: 0, levels: { L0: 2, L1: 0, L2: 1, L3: 0, L4: 0, L5: 0 }, comparedWithNode: true },
+      score: { validity: scoreValidity({}, null), definition: "D-32", rows: 3, members: 0, tested: 0, rate: 0, levels: { L0: 2, L1: 0, L2: 1, L3: 0, L4: 0, L5: 0 }, comparedWithNode: true },
       declarations: 7,
       extracted: 2,
       typeOnly: 3,
@@ -556,19 +556,44 @@ describe("the score of D-32", () => {
     expect(doc.summary.score).toEqual(doc.libraries[0]!.score)
     expect(censusViolations(doc).filter((v) => v.includes("D-32"))).toEqual([])
     const report = renderGeneralityReport(doc)
-    expect(report).toContain("**TSL-C3 (D-32): 1/6 functions, constants and own class members at level L3 or above (16.67 %)")
-    expect(report).toContain("| std-semver@f834d02 | 6 | 1 | 2 | 0 | 3 | 0 | 1 | 0 | 1/6 = 16.67 % | 60.00 %: not reached |")
+    expect(report).toContain("): 1/6 functions, constants and own class members at level L3 or above (16.67 %)")
+    expect(report).toContain("| std-semver@f834d02 | 6 | 1 | 2 | 0 | 3 | 0 | 1 | 0 | NOT KNOWN TO BE VALID: 1/6 = 16.67 % | 60.00 %: not reached |")
     expect(report.indexOf("TSL-C3 (D-32)")).toBeLessThan(report.indexOf("TSL-C3 (H-15)"))
   })
-  it("a program that one of the two suites expects to fail makes the report say not valid", () => {
-    expect(renderGeneralityReport(census(library()))).toContain("**Is it valid?** no suite has a program with a false statement; the score is still not valid while a task about one is open")
-    expect(renderGeneralityReport(census(library(), { "T-P6-1": ["a.ts#f"] }))).toContain("**Is it valid?** the score is NOT VALID: programs with a false statement that the suites expect to fail (T-P6-1: a.ts#f).")
+  it("the report and census.json say with each number what it is worth: not known without the plan, not valid while a program of the suites has a false statement", () => {
+    const red = { "T-P6-1": ["a.ts#f"] }
+    for (const [expected, valid, mark] of [[{}, null, "NOT KNOWN TO BE VALID"], [red, false, "NOT VALID"]] as const) {
+      const doc = census(library(), expected)
+      expect(renderGeneralityReport(doc)).toMatch(new RegExp(`^\\*\\*TSL-C3 \\(D-32\\), ${mark} \\(.*\\): 1/6 `, "m"))
+      expect(renderGeneralityReport(doc)).toContain(`| ${mark}: 1/6 = 16.67 % |`)
+      expect([doc.summary.score, doc.libraries[0]!.score].map((s) => s?.validity.valid)).toEqual([valid, valid])
+    }
+  })
+  it("what the command prints has the mark before each number of the score, and it asks the plan, but for --check", () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), "tsl-census-plan-"))
+    try {
+      const tasks = join(repoRoot, ".plan/phases/P6/tasks")
+      mkdirSync(tasks, { recursive: true })
+      const plan = (status: string) => {
+        writeFileSync(join(tasks, "T-P6-316-gate.md"), "---\nid: T-P6-316\nstatus: todo\ndepends_on: [T-P6-1]\n---\n")
+        writeFileSync(join(tasks, "T-P6-1-false.md"), `---\nid: T-P6-1\nstatus: ${status}\n---\n`)
+      }
+      const printed = (check: boolean, expected = {}) => censusLines(census(library(), expected), { repoRoot, check }).filter((l) => l.includes("1/6"))
+      plan("todo")
+      expect(printed(false)).toEqual([expect.stringMatching(/TSL-C3 \(D-32\), NOT VALID \(open tasks about a false statement \(T-P6-1\)\): 1\/6 /), expect.stringMatching(/^  std-semver@f834d02: NOT VALID: 1\/6 = 16\.67 % at L3 or above; /)])
+      expect(printed(true)).toEqual([expect.stringMatching(/TSL-C3 \(D-32\), NOT KNOWN TO BE VALID \(.*tsl-census\.mjs --corpus generality.*\): 1\/6 /), expect.stringMatching(/^  std-semver@f834d02: NOT KNOWN TO BE VALID: 1\/6 /)])
+      plan("done")
+      expect(printed(false)).toEqual([expect.stringMatching(/TSL-C3 \(D-32\), valid \(/), expect.stringMatching(/^  std-semver@f834d02: valid: 1\/6 /)])
+      expect(printed(false, { "T-P6-2": ["a.ts#f"] })).toEqual([expect.stringContaining(", NOT VALID (programs"), expect.stringContaining(": NOT VALID: 1/6")])
+    } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+    }
   })
   it("fails when ts-lean verify prints another score, or none", () => {
     const l = library()
     const said = (printedScore: string | null) => censusViolations(census({ ...l, verify: { ...l.verify, printedScore } })).filter((v) => v.includes("D-32"))
     expect(said(l.verify.printedScore)).toEqual([])
-    expect(said(l.verify.printedScore!.replace("0/6", "1/6"))).toEqual([expect.stringMatching(/^std-semver@f834d02: ts-lean verify prints "verify: TSL-C3 \(D-32\): 1\/6 .*, but the census counts "verify: TSL-C3 \(D-32\): 0\/6 /)])
+    expect(said(l.verify.printedScore!.replace("0/6", "1/6"))).toEqual([expect.stringMatching(/^std-semver@f834d02: ts-lean verify prints "verify: TSL-C3 \(D-32\), .*: 1\/6 .*, but the census counts "verify: TSL-C3 \(D-32\), .*: 0\/6 /)])
     expect(said(null)).toEqual([expect.stringContaining("ts-lean verify prints no line of the score")])
   })
   it("a library without a comparison has no score, and the line names it", () => {

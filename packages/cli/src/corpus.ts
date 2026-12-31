@@ -128,6 +128,12 @@ export function tsirGoldenFiles(
   const receivers = result.outcomes.filter((o) => o.receiver === true && inScope(o.decl) && extracted.has(o.decl)).map((o) => o.decl).sort()
   // T-P6-320: the rows of the classes in TSL-C3, whether a class is refused or not.
   const classMembers = (result.classMembers ?? []).filter((c) => inScope(c.decl))
+  const generics = new Map<string, string[]>()
+  for (const o of result.outcomes) {
+    if (o.instanceOf === undefined || !inScope(o.decl)) continue
+    const decl = `v:${idModule(o.decl)}#${o.instanceOf}`
+    generics.set(decl, [...(generics.get(decl) ?? []), o.decl])
+  }
   const manifest: GoldenManifest = {
     goldenVersion: GOLDEN_VERSION,
     // The module goldens are envelope-less TSIR modules: this is the version
@@ -146,6 +152,7 @@ export function tsirGoldenFiles(
     ...(result.notEs === undefined ? {} : { notEs: result.notEs }),
     declaredTypes: result.declaredTypes ?? [],
     ...(classMembers.length === 0 ? {} : { classMembers }),
+    ...(generics.size === 0 ? {} : { generics: [...generics].map(([decl, instances]) => ({ decl, instances })) }),
     // The program's content hash is deliberately NOT recorded: it hashes the in-memory program
     // (incl. advisory diagnostics, which depend on the local TypeScript
     // patch, review I4) and would make the committed manifest environment-sensitive.

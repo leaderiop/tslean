@@ -1348,6 +1348,9 @@ other producer or consumer names them through it.
   code, refused or not: `{ decl, members: { id, within? }[] }`, by the path of the file and in the order of the source. `id` is the id that the member has or
   would have as a declaration. `within` names the constructor of the class, for a function that a field holds: its code is there. They
   are the rows of the class in TSL-C3 (EL-COMP-013 §4). Absent: no class has one, or an older manifest.
+- **The golden manifest's generic functions (T-P6-320).** The optional key `generics` lists each generic function that has instances,
+  `{ decl, instances }`: `decl` is the id that the function itself would have, by its name in the source, and `instances` are the ids of
+  all its instances, refused or not, in the order of the outcomes. The function is one row in TSL-C3. Absent: there is none, or an older manifest.
 - **The golden manifest's declaration files (T-P6-554).** The optional key `declaredTypes` lists the declaration files whose
   types the program uses, one row `{ package, files }` for each package: `package` is its name and version
   (`effect@4.0.0-rc.117`), or `null` for the files of the program itself, whose row is the first; `files` are paths from the folder

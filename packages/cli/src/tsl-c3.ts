@@ -165,6 +165,13 @@ export interface WrittenMembers {
   readonly members: readonly { readonly id: string; readonly within?: string }[]
 }
 
+/** What the source says of the rows, and the declarations do not: these two keys of a manifest. */
+export interface SourceRows {
+  readonly classMembers?: readonly WrittenMembers[]
+  /** Each generic function with its instances, refused or not. */
+  readonly generics?: readonly { readonly decl: string; readonly instances: readonly string[] }[]
+}
+
 export const SCORE_DEFINITION = "D-32"
 
 /** The score of D-32 over one library, or over several. */
@@ -185,6 +192,7 @@ export interface RunningScore {
 }
 
 const COUNTED: ReadonlySet<Level> = new Set(["L3", "L4", "L5"])
+const lower = (a: Level, b: Level): Level => (a < b ? a : b)
 
 /**
  * The score of D-32 (pure). `rows`: the declarations as {@link tslC3} takes them. `levelOf`: the level of a declaration that has one.
@@ -192,21 +200,28 @@ const COUNTED: ReadonlySet<Level> = new Set(["L3", "L4", "L5"])
  * A row is a function, a constant or a member that its class writes itself. What a class has without writing it (an inherited member, a constructor
  * that it leaves out, an accessor of a service) is no row, and the members of a refused class are rows at L0: so the denominator stays when a class
  * is accepted, or gets a subclass. A type and a re-export run nothing and are no rows.
+ *
+ * A generic function is one row, however many types it is called with, at the lowest level of its instances. A function that a field holds is at L2 at
+ * most: its code is in the constructor, and a comparison that runs the constructor does not call it.
  */
-export function runningScore(rows: readonly C3Declaration[], classes: readonly WrittenMembers[], levelOf: (id: string) => Level | undefined, comparedWithNode: boolean): RunningScore {
+export function runningScore(rows: readonly C3Declaration[], { classMembers = [], generics = [] }: SourceRows, levelOf: (id: string) => Level | undefined, comparedWithNode: boolean): RunningScore {
   const types = new Set(rows.filter((d) => d.id.startsWith("t:")).map((d) => d.id))
   const ofClass = (id: string): boolean => types.has(`t:${idModule(id)}#${idName(id).split(".")[0]}`) && idName(id).includes(".")
   const conditionOf = new Map(rows.map((d) => [d.id, d.underKeyedReads === true]))
-  const members = classes.flatMap((c) => c.members)
-  const counted = [...rows.filter((d) => d.id.startsWith("v:") && d.extraction !== "reexport" && !ofClass(d.id)), ...members]
+  const members = classMembers.flatMap((c) => c.members)
+  const instances = new Set(generics.flatMap((g) => g.instances))
+  const counted: readonly { readonly id: string; readonly from: readonly string[]; readonly most: Level }[] = [
+    ...rows.filter((d) => d.id.startsWith("v:") && d.extraction !== "reexport" && !ofClass(d.id) && !instances.has(d.id)).map(({ id }) => ({ id, from: [id], most: "L5" as const })),
+    ...generics.map((g) => ({ id: g.decl, from: g.instances, most: "L5" as const })),
+    ...members.map(({ id, within }) => (within === undefined ? { id, from: [id], most: "L5" as const } : { id, from: [within], most: "L2" as const })),
+  ]
   if (new Set(counted.map((d) => d.id)).size !== counted.length) throw new Error("runningScore: a row is counted twice")
   const levels: Record<Level, number> = { L0: 0, L1: 0, L2: 0, L3: 0, L4: 0, L5: 0 }
   let underKeyedReads = 0
   for (const row of counted) {
-    const at = "within" in row && row.within !== undefined ? row.within : row.id
-    const level = levelOf(at) ?? "L0"
+    const level = row.from.map((id) => levelOf(id) ?? "L0").reduce(lower, row.most)
     levels[level] += 1
-    if (COUNTED.has(level) && conditionOf.get(at) === true) underKeyedReads += 1
+    if (COUNTED.has(level) && row.from.some((id) => conditionOf.get(id) === true)) underKeyedReads += 1
   }
   return scoreOf(levels, members.length, comparedWithNode, underKeyedReads)
 }
@@ -227,10 +242,10 @@ export function combineScores(parts: readonly RunningScore[]): RunningScore {
 
 const pct = (r: number): string => `${(r * 100).toFixed(2)} %`
 
-/** The text line of the score (the census's report and `verify`'s summary print it). */
-export function runningScoreLine(s: RunningScore): string {
+/** The text line of the score (the census's report and `verify`'s summary print it). What it is worth stands before the number: whoever quotes the line quotes both. */
+export function runningScoreLine(s: RunningScore, validity: ScoreValidity): string {
   const under = s.underKeyedReads
-  return `TSL-C3 (${s.definition}): ${s.tested}/${s.rows} functions, constants and own class members at level L3 or above (${pct(s.rate)}): Lean accepted it, it reaches no built-in without a model, and Node gave the answers of the model; ${Object.entries(s.levels).map(([level, n]) => `${level} ${n}`).join(", ")}; ${s.members} of them are class members${s.comparedWithNode ? "" : "; nothing was compared with Node in this run, so none can be at L3"}${under === undefined ? "" : `; ${under} of them only under the condition of the keyed reads (a:keyed-reads), ${s.tested - under}/${s.rows} (${pct(rate(s.tested - under, s.rows))}) without it`}`
+  return `TSL-C3 (${s.definition}), ${validityMark(validity)} (${validity.why}): ${s.tested}/${s.rows} functions, constants and own class members at level L3 or above (${pct(s.rate)}): Lean accepted it, it reaches no built-in without a model, and Node gave the answers of the model; ${Object.entries(s.levels).map(([level, n]) => `${level} ${n}`).join(", ")}; ${s.members} of them are class members${s.comparedWithNode ? "" : "; nothing was compared with Node in this run, so none can be at L3"}${under === undefined ? "" : `; ${under} of them only under the condition of the keyed reads (a:keyed-reads), ${s.tested - under}/${s.rows} (${pct(rate(s.tested - under, s.rows))}) without it`}`
 }
 
 /**
@@ -246,13 +261,26 @@ export function notValid(expected: Readonly<Record<string, readonly string[]>>, 
   return why.length === 0 ? null : why.join(" and ")
 }
 
-/** The sentence that stands with each score. */
-export function validityLine(expected: Readonly<Record<string, readonly string[]>> | null, tasks: readonly string[] | null): string {
-  if (expected === null) return "whether the score is valid is not known here: the list of the programs with a false statement is not there"
-  const why = notValid(expected, tasks)
-  if (why !== null) return `the score is NOT VALID: ${why}`
-  return tasks === null ? "no suite has a program with a false statement; the score is still not valid while a task about one is open, which `node scripts/tsl-census.mjs --corpus generality` says" : "the score is valid: no suite has a program with a false statement, and no task about one is open"
+/** What a score is worth. `valid: null`: not known where it was counted. */
+export interface ScoreValidity {
+  readonly valid: boolean | null
+  readonly why: string
 }
+
+/** `expected` and `tasks` as {@link notValid} takes them; `expected: null` where the list is not there. */
+export function scoreValidity(expected: Readonly<Record<string, readonly string[]>> | null, tasks: readonly string[] | null): ScoreValidity {
+  if (expected === null) return { valid: null, why: "the list of the programs with a false statement is not there" }
+  const why = notValid(expected, tasks)
+  if (why !== null) return { valid: false, why }
+  return tasks === null
+    ? { valid: null, why: "it is not while a task about a false statement is open, which `node scripts/tsl-census.mjs --corpus generality` says" }
+    : { valid: true, why: "no suite has a program with a false statement, and no task about one is open" }
+}
+
+export const validityMark = ({ valid }: ScoreValidity): string => (valid === null ? "NOT KNOWN TO BE VALID" : valid ? "valid" : "NOT VALID")
+
+/** The share alone, where the reason stands elsewhere on the page. */
+export const shareText = (s: RunningScore, validity: ScoreValidity): string => `${validityMark(validity)}: ${s.tested}/${s.rows} = ${pct(s.rate)}`
 
 /** The one text line of a TSL-C3 count of H-15 (the census's report and `verify`'s summary print it). */
 export function tslC3Line(c: TslC3): string {
