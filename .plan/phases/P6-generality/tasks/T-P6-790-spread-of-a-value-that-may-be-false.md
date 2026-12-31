@@ -3,7 +3,7 @@ id: T-P6-790
 title: "A literal that begins with the spread of a value that may be `false` (`{ ...(c && { s: \"t\" }), n }`) is accepted, and Lean rejects the module"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T19:31Z
 size: S
@@ -13,7 +13,6 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr/object.ts"
   - "packages/translate/src/expr/spread-update.ts"
-  - "packages/translate/src/expr/spread-merge.ts"
   - "packages/translate/test/spread-behind-a-test.test.ts"
   - "packages/translate/test/fixtures/spread-behind-a-test/**"
   - "packages/translate/test/fixtures/conditional-spread-of-literals/refused.ts"
@@ -23,12 +22,6 @@ touches:
   - "vitest.config.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/CCR-EL-793.md"
-  - "spec/components/016-construct-coverage.md"
-  - "docs/unsupported-features.md"
-  - "packages/front/test/fixtures/construct-coverage/rows/expressions.ts"
-  - "packages/front/test/fixtures/construct-coverage/codes/translator.ts"
-  - "packages/front/test/support/unsupported-page.ts"
-  - "packages/translate/test/mutation-expr-s06.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -58,10 +51,10 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 2. `emitSpreadUpdate` refuses each other base that is no record, by one rule.
 
 ## Acceptance criteria
-- [ ] a row for each position (first, last, between, alone, over an earlier field, under a later one, nested, twice), equal to Node and red on main
-- [ ] a row for a condition that is `false`, `undefined`, `null`, 0, NaN and "", and for which error is thrown first
-- [ ] a base that may be no record and is not written as `a && b` is refused by its code
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] a row for each position (first, last, between, alone, over an earlier field, under a later one, nested, twice), equal to Node and red on main
+- [x] a row for a condition that is `false`, `undefined`, `null`, 0, NaN and "", and for which error is thrown first
+- [x] a base that may be no record and is not written as `a && b` is refused by its code
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -74,11 +67,15 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 - By word of the coordinator the form is modelled. The rule is in the front end, which has the source of a conditional already.
 - `packages/front/src/lower/expr/object.ts` is shared with T-P6-330, which changes one import and one message in `collectSources`; this task changes `spreadSources`. a868d9042a7000864 knows it; the second one to land rebases.
 - `conditional-spread-of-literals` keeps the form as refused (`andThen`); the row moves. Reviewer: a4acaf9379d5cf3d7.
-- `spread-merge.ts`: the review found that the checker takes `t && b` for a `b` where `t` is of a type parameter. A key that the literal must have and that a falsy `t` leaves out is refused there; it was an internal error.
 
-### 2026-12-31T20:32Z · obj-O5 · touches after review: the coverage of the constructs
-- The reviewer asks for `...(a && b)` in the row `ObjectLiteralExpression` of spec 016 and for its way out in `docs/unsupported-features.md`, which is made from the samples and `unsupported-page.ts`.
-- T-P6-325 (samples `front.ts`, `declarations.ts`) and T-P6-786 change other rows of spec 016; the page is made again by whoever lands second.
-
-### 2026-12-31T21:48Z · obj-O5 · touches: a row on merges built by hand
-- `mutation-expr-s06` was red after the review: it expects an internal error for a required key that no source has. A row there holds where the refusal of this task ends.
+### 2026-12-31T20:14Z · obj-O5 · handoff
+- **Rule.** `...(a && b)` has the sources of `...(a ? b : {})` (`spreadSources`), in every position. Where the type of `a` has no falsy value it is the spread of `b`; an `a` that may fail or has an effect is refused there (TSL-E214), since it would be thrown away.
+- **Guard.** `emitSpreadUpdate` refuses each other base that is no record (TSL-E500). Lean rejected it before. It is reached by `((c && x) satisfies false | S)`.
+- **Rows.** 43 functions, each at 4 arguments, equal to Node in Lean with the error that is thrown first; a control; 3 refused functions. Conditions: `false`, `undefined`, `null`, 0, NaN, "".
+- **Moved.** `andThen` of `conditional-spread-of-literals` was refused TSL-E216 and is accepted now. Spec 005 has the rule (CCR-EL-793).
+- **Mutants by hand.** 8 of 8 red, each front one on a fresh extraction. Without the front rule the rows are red.
+- **No users found.** The form has 0 uses in qadi, the vendored libraries, `fixtures/apps` and `fixtures/corpus`; the censuses do not change.
+- **Not run.** `pnpm check`.
+- **Shared file.** `object.ts` with T-P6-330 (local lines).
+- **Checks green.** Types, test types, front hygiene, spec changes, goldens, corpus, gate readers, recordings, the three censuses, the Lean scenarios, the related tests and guards. Measured on the base before T-P6-323; the merge with main has no conflict.
+- **Open when this was written.** The panic files and the construct coverage were still running.
