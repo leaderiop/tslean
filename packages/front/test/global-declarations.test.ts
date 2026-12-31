@@ -158,8 +158,17 @@ const SETTINGS: readonly (Omit<Row, "project"> & { readonly options: object })[]
   { name: "a map, with an older library", types: asks("Over", "export interface Over { value(x: string): Map<string, number> }"), options: ES2022 },
   { name: "a list of bytes, with an older library", types: asks("Over", "export interface Over { value(x: string): Uint8Array }"), options: ES2022 },
   { name: "a list, with an older target and its own library", types: asks("Over", "export interface Over { value(x: string): readonly string[] }"), options: { target: "ES2022", lib: undefined } },
+  { name: "a member that is read under an index", types: asks("Over", "export declare const table: { readonly [k: string]: Tool }\nexport interface Over { value(x: string): typeof table.a }"), options: { noUncheckedIndexedAccess: true } },
   { name: "an optional member that cannot be undefined", types: asks("Over", "export interface Over { value(x: string, y?: { a?: string }): string | undefined }"), options: { exactOptionalPropertyTypes: true } },
 ]
+
+/** Types that have no end when they are written out. Nothing is known of such a method, and the project is read to its end. */
+const NO_END: Readonly<Record<string, string>> = {
+  "a default that names its own function": "type F = <B = F>(x: string) => B",
+  "a default that names its own object": "type F = { <B = F>(x: string): B }",
+  "two defaults that name each other": "type F = <B = G>(x: B) => void\ntype G = <C = F>(x: C) => void",
+  "a type that makes a new one at each step": "type F = Deep<1>\ntype Deep<A> = { readonly next: Deep<[A]> }",
+}
 
 /** Other ways out of the package to its method, which the second program has to find at the same place. */
 const WAYS_OUT: Readonly<Record<string, { readonly types: string; readonly call: string; readonly expected?: string }>> = {
@@ -235,6 +244,11 @@ process.stdout.write(JSON.stringify(out))`
 
   it.each(FILLS_NOTHING_IN)("no package means it: $name", async (row) => {
     expect(await statusOf(project(row.name, NO_ASKING, row))).toBe("extracted")
+  })
+
+  it.each(Object.entries(NO_END))("a type without an end: %s", async (name, type) => {
+    const types = asks("Over", `${type}\nexport interface Over { value(x: string, f?: F): unknown }`)
+    expect(await statusOf(project(`end ${name}`, ASKS, { name, types, project: {} }))).toBe("refused")
   })
 
   it.each(SETTINGS)("the settings of the project: $name", async (row) => {

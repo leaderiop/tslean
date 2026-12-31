@@ -21,6 +21,7 @@ interface Options {
   readonly target?: number
   readonly lib?: readonly string[]
   readonly exactOptionalPropertyTypes?: boolean
+  readonly noUncheckedIndexedAccess?: boolean
   readonly module?: number
   readonly allowJs?: boolean
   readonly types?: readonly string[]
@@ -100,11 +101,12 @@ function shortForm({ files, program, adapter, isInstalled }: Compared, repoRoot:
 
   const config = join(options.configFilePath === undefined ? repoRoot : dirname(options.configFilePath), "tsconfig.ts-lean-packages-alone.json")
   texts.set(config, JSON.stringify({
-    // Of the settings only what says how a package is read at all, what the library declares and what an optional member can be. None says which file an
+    // Of the settings only what says how a package is read at all, what the library declares, and what an optional member and `typeof table.key` can be. None says which file an
     // import means, or what a name means that the project declares.
     compilerOptions: {
       module: MODULE[options.module ?? -1], allowJs: options.allowJs,
       target: targetOf(options.target), lib: options.lib?.map((file) => file.replace(/^lib\.|\.d\.ts$/g, "")), exactOptionalPropertyTypes: options.exactOptionalPropertyTypes,
+      noUncheckedIndexedAccess: options.noUncheckedIndexedAccess,
       strict: true, noEmit: true, skipLibCheck: true, types: (options.types ?? []).filter(isPackageName),
     },
     files: expected.map(({ path }) => path),
@@ -147,8 +149,9 @@ function inSecond(adapter: CheckerAdapter, second: OpenedProject, modules: Reado
 /** The module that a file with JSX imports without a word, by the setting `jsx`: `react-jsx` and `react-jsxdev`. */
 const JSX_FILES: ReadonlyMap<number, string> = new Map([[4, "jsx-runtime"], [5, "jsx-dev-runtime"]])
 
-/** A larger type is not compared. */
+/** A larger or deeper type is not compared: one can make a new type at each step (`type T<A> = { next: T<[A]> }`). */
 const MOST_PARTS = 5_000
+const DEEPEST = 100
 /** Forms that the checker leaves as they are written, until it knows a type parameter: it does not say what they are made of. A mapped type is one, too,
  * and nothing tells one that waits. */
 const WAITS: readonly TypeFact[] = ["conditional", "indexedAccess", "substitution", "templateLiteral", "stringMapping", "mapped"]
@@ -185,14 +188,26 @@ function inWords(adapter: CheckerAdapter, whole: TypeRef | undefined, isFree = f
   }
   /** `= A` of `<B = A>`. The checker has it only as it is written, and not for the type arguments of the object. */
   const withoutArgument = (parameter: SymbolRef | undefined): string => {
+    // A default can name its own type (`type F = <B = F>(x: B) => void`), so none is read in another.
+    if (isFree) isKnown = false
+    if (isFree) return ""
     const declaration = parameter === undefined ? undefined : certain(() => adapter.primaryDeclaration(parameter))
     const written = declaration?.kind === SyntaxKind.TypeParameter ? adapter.typeParameterDefault(declaration) : undefined
     const text = written === undefined ? "" : inWords(adapter, certain(() => adapter.typeAt(written)), true)
-    if (isFree || text === undefined) isKnown = false
+    if (text === undefined) isKnown = false
     return text === undefined || text === "" ? "" : `=${text}`
   }
+  let depth = 0
   const write = (type: TypeRef | undefined): string => {
-    if (type === undefined || seen.size > MOST_PARTS) isKnown = false
+    depth++
+    try {
+      return writeAt(type)
+    } finally {
+      depth--
+    }
+  }
+  const writeAt = (type: TypeRef | undefined): string => {
+    if (type === undefined || seen.size > MOST_PARTS || depth > DEEPEST) isKnown = false
     if (type === undefined || !isKnown) return ""
     const facts = adapter.typeFacts(type)
     if (WAITS.some((fact) => facts.has(fact))) isKnown = false

@@ -400,13 +400,13 @@ a `const` without regard to its type. The project has no say, by a cast, a type 
 
 A package can write its results by what the project declares for all files (`typeof globalThis extends { conf: infer C } ? C : Tool`). So the
 question is asked twice (T-P6-779, T-P6-537): in the program, and in a second one, which opens the packages with nothing of the project but its
-imports of packages, how modules are read (`module`, `allowJs`), the names in `types`, and what says which library there is and what an optional member can be (`target`, `lib`,
-`exactOptionalPropertyTypes`). No setting is named that can lead an import elsewhere, and no name that a package asks for. A member is
+imports of packages, how modules are read (`module`, `allowJs`), the names in `types`, and what says which library there is and what an optional member and `typeof table.key` can be (`target`, `lib`,
+`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`). No setting is named that can lead an import elsewhere, and no name that a package asks for. A member is
 known only where both programs find it at the same declarations, and a method only where it has the same type in both; else a `declare global`, a `declare module "…"`, an
 `export as namespace` or a file that is no module filled something in. One that fills in nothing costs nothing. A type is the same where its
 parts are: type arguments, each overload with its `this`, its parameters, its result and what it says of an argument, and what a type
 parameter extends and what it is without an argument (not compared where a type parameter stands in that). A name alone is never enough. An interface or a class is compared by its declarations and type arguments, and
-its members are not: in `value(x: string): Named` a member of `Named` can have a type that the project decides, and the method counts. A form that waits for a type parameter (a conditional type, `keyof T`, `T["k"]`) is not compared, nor is any mapped type, and the method is
+its members are not: in `value(x: string): Named` a member of `Named` can have a type that the project decides, and the method counts. A form that waits for a type parameter (a conditional type, `keyof T`, `T["k"]`) is not compared, nor is any mapped type, nor a type that has no end (`type T<A> = { next: T<[A]> }`), and the method is
 not known. Where both programs agree, the entry below carries the member, also where the project decides which type of the package stands
 there: the package declares the method itself. No member is known at all where the two programs do not have the same packages. Each file of a package must be in both,
 and each import must lead to the same files, all of them of packages. A declaration file that is in no installed package
