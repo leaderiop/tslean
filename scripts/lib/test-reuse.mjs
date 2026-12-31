@@ -558,8 +558,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   }
   // The longest first, so that none is left running at the end.
   todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))
-  // Before them those that changed themselves, so that a fault of the change is seen early (T-P6-765): no more than there are places. In a check of main nothing has changed.
-  const front = new Set(ofMain ? [] : todo.filter(({ file }) => hasChanged(file)).slice(0, jobs).map(({ file }) => file))
+  // Before them those that changed themselves, so that a fault of the change is seen early (T-P6-765): no more than there are places. In a check of main nothing has changed, and when each file has a place at once there is no order.
+  const front = new Set(ofMain || todo.length <= jobs ? [] : todo.filter(({ file }) => hasChanged(file)).slice(0, jobs).map(({ file }) => file))
   if (front.size > 0) log(`test-reuse: first, because they changed: ${[...front].join(", ")}`)
   // Before all of them those that a gate leaves to the check of main, so that main is red early (T-P6-668).
   const place = ({ file }) => (inView(file) ? 0 : front.has(file) ? 1 : 2)
