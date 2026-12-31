@@ -3,9 +3,9 @@ id: T-P6-320
 title: "TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32)"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-31T12:22Z
 size: M
 priority: critical-path
 depends_on: [T-P6-318, T-P6-317, T-P6-309, T-P6-310]
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-784
 ---
 
 # T-P6-320 — TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32)
