@@ -3,7 +3,7 @@ id: T-P6-737
 title: "A test gets a fixed list of variables, so a stray one neither reaches it nor ends its records"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T21:36Z
 size: M
@@ -74,3 +74,15 @@ Today every variable that is not on a list of exceptions is handed on and is a p
 - Deviations: 1. A row of this task imported `build-lock.ts` past the doors of its module; step 82 was red for it on the head before it. 568f173f3 repairs it: the row reads the text, and `source-rows-guard.test.ts` says why it runs in no first check.
 - Open: 1. The guard folder's modification time moves (175 stamps in 56,433 looks over ten minutes); the list, the mode and the content of `rm` in it stayed the same. 2. In main's check of ed19a8663 the log said "the machine changed" for 59 files, where only the time zone was another one; 61 files (375 s) had such a record. 3. Limit of `whyNoRecord`: marks are kept once for each list, in `<list>.json`. A later run in another time zone with the same looks overwrites them, and the log then says "its newest record is of a run with another time zone". That is true, and it decides nothing. 4. A guard folder without a program still gives another key than a PATH without the folder (the reviewer's remark, no condition).
 - Next: this ends all records, so it lands in one round with T-P6-717, 718, 720 and 723.
+
+### 2026-12-31T01:15Z · obj-O1-rev-262 · review → done
+- Reviewed: 4b4e09470 on `tsl/T-P6-737-round`, code 2b09f0643, on T-P6-717, 718, 720 and 723. **Approved.** No code of mine is on the branch.
+- **The rule:** a test gets a fixed list of variables, alone, in vitest and as a generator, and the key holds the values of the same list. So a variable that no list names can neither change a test nor end its record. `test-variables.test.ts` finds a variable that our sources read and no list has.
+- **The two places merged with T-P6-718 and T-P6-720** in `scripts/lib/test-record.mjs`: the list `scripts` of the shared part holds all ten files and `record-key.mjs`. `whyNoRecord` asks for the mark first, the mark of the whole file too. A run without a key that began before the file was dropped had got another reason; a row holds the order now.
+- **2b09f0643**, in `made-record.test.ts` only: `runRecorded` starts the generator with the list that its key holds, so a stray variable ends no kept answer, and one row shows that the generator does not get it.
+- **Ran by me on 4b4e09470:** the rows that name this task or T-P6-718, the variables, or the weight of a run, in test-record, made-record, test-variables and memory-scope: 54 of 54 green; `static-steps` and `source-readers` exit 0.
+- **On an earlier head** (859738d39, before the merge with T-P6-718 and 720): ten test files, 791 of 793. The two red rows are in `memory-scope.test.ts`; the packages of my worktree were not those of a fresh installation, and `run-check` refused. Both are green on 4b4e09470 with fresh packages.
+- **Not run by me:** `guards`, `source-rows` and the long test files. By the coordinator's order the named test files run once at landing place 2, on the join of the round before its gate, and the rest in the gate. A red one there reopens the task.
+- **The guard folder of the session was not written to.** The rows use a folder of the same form in a place of their own.
+- **For the landing:** the change ends all records, and it is in the key of every `drt-mutation` result; the run of all 717 on `main` comes after it.
+- Whole suites: in the gate.
