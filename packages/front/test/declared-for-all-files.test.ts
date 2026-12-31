@@ -240,7 +240,7 @@ process.stdout.write(JSON.stringify(out))`
     const losing = async (at: number | undefined, fault: "none" | "panic"): Promise<string> => {
       let count = 0
       probeNativeReads(() => {
-        const query = /\b(?:aliasedSymbol|symbolsAt|declaringFilesAt)\b/.exec(new Error().stack ?? "")?.[0]
+        const query = /\b(?:aliasedSymbol|symbolsAt|symbolsAtPlaces)\b/.exec(new Error().stack ?? "")?.[0]
         if (query === undefined) return undefined
         if (at === undefined) asked.push(query)
         if (count++ !== at) return undefined
@@ -250,7 +250,7 @@ process.stdout.write(JSON.stringify(out))`
       return statusOf(dirs.get(name)!).finally(() => probeNativeReads(undefined))
     }
     expect(await losing(undefined, "none")).toBe("refused")
-    expect(new Set(asked)).toEqual(new Set(["aliasedSymbol", "symbolsAt", "declaringFilesAt"]))
+    expect(new Set(asked)).toEqual(new Set(["aliasedSymbol", "symbolsAt", "symbolsAtPlaces"]))
     for (const [at, query] of asked.entries()) for (const fault of ["none", "panic"] as const) expect(await losing(at, fault), `${query}, ${at} of ${asked.length}, ${fault}`).not.toBe("extracted")
   })
 

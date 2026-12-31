@@ -145,10 +145,10 @@ const HAS_ONE: Readonly<Record<string, readonly Question[]>> = {
   nodeText: [({ adapter, at }) => () => adapter.nodeText(at("pair"))],
   parentOf: [({ adapter, at }) => () => adapter.parentOf(at("pair"))],
   sourceFileOf: [({ adapter, at }) => () => adapter.sourceFileOf(at("pair"))],
-  // Of an opened project, not of the adapter. A place without a symbol is an empty list in the answer; the whole answer never lacks.
-  declaringFilesAt: [({ adapter, at }) => {
+  // Of an opened project, not of the adapter. A place without a symbol is `undefined` in the answer; the whole answer never lacks.
+  symbolsAtPlaces: [({ adapter, at }) => {
     const [name, file] = [at("pair"), adapter.sourceFileOf(at("pair"))!]
-    return () => withApi(root, (session) => session.openProject(`${root}/${TSCONFIG}`)!.declaringFilesAt(file.fileName, [name.getStart(file)]))
+    return () => withApi(root, (session) => session.openProject(`${root}/${TSCONFIG}`)!.symbolsAtPlaces(file.fileName, [name.getStart(file)]))
   }],
   decodeTypeFacts: [({ adapter, typeOf }) => { const facts = adapter.typeFacts(typeOf("pair")); return () => facts.has("tuple") }],
 }

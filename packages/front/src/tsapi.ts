@@ -223,6 +223,8 @@ export interface CheckerAdapter {
   primaryDeclaration(symbol: SymbolRef): Node | undefined
   /** The file path of each declaration, in declaration order, without resolving the nodes (the value declaration's when there is no other). */
   declarationPaths(symbol: SymbolRef): readonly string[]
+  /** A text for each declaration that no other one has, the same in each program that holds the file. */
+  declarationPlaces(symbol: SymbolRef): readonly string[]
   /** The owning symbol (the class or namespace a member is declared in). */
   parentSymbol(symbol: SymbolRef): SymbolRef | undefined
   /** The declarations of a member, in declaration order; `[]` for a member nothing declares. Panic-contained: callers ask through
@@ -821,6 +823,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       return handle === undefined ? undefined : contain(() => handle.resolve(), undefined, isNone)
     },
     declarationPaths: (symbol) => declarationPathsOf(unwrapSymbol(symbol)),
+    declarationPlaces: (symbol) => symView(unwrapSymbol(symbol)).declarations.map(({ path, index }) => `${path}#${index}`),
     memberDeclarations: (symbol) =>
       contain(
         () =>
@@ -1148,9 +1151,9 @@ export interface OpenedProject {
   /** What each import of a file means, in the order of the text (`import`, `export … from`, `import()`, an import type);
    * `undefined` when the program does not hold the file. `file` is the file itself, for a caller that has it. */
   importTargets(fileName: string, file?: SourceFile): ReadonlyArray<ImportTarget> | undefined
-  /** For each place in a file of the program the paths of the files that declare what stands there, none where that is unknown. The syntax tree of the
-   * file is not fetched, which is most of the price of a file (T-P6-779). `undefined`: the checker did not answer. */
-  declaringFilesAt(fileName: string, positions: readonly number[]): ReadonlyArray<ReadonlyArray<string>> | undefined
+  /** What stands at each place of a file of the program, for its `adapter`. The syntax tree of the file is not fetched, which is most of the price of
+   * a file (T-P6-779). `undefined`: the checker did not answer. */
+  symbolsAtPlaces(fileName: string, positions: readonly number[]): ReadonlyArray<SymbolRef | undefined> | undefined
 }
 
 /** One import: its text, its place, and the file (or the ambient declarations) that the checker found; without `target` it found none. */
@@ -1305,7 +1308,7 @@ function openedProject(project: Project): OpenedProject {
     program: project.program,
     adapter: checkerAdapter(project.checker),
     rootFiles: project.rootFiles,
-    declaringFilesAt: (fileName, positions) => (positions.length === 0 ? [] : contain(() => project.checker.getSymbolAtPosition(fileName, positions), undefined, isNone))?.map((symbol) => symbol?.declarations.map(({ path }) => path) ?? []),
+    symbolsAtPlaces: (fileName, positions) => (positions.length === 0 ? [] : contain(() => project.checker.getSymbolAtPosition(fileName, positions), undefined, isNone))?.map((symbol) => wrapSymbol(symbol)),
     importTargets(fileName, file = project.program.getSourceFile(fileName)) {
       if (file === undefined) return undefined
       const imports = [...file.imports]

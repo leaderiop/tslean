@@ -1,16 +1,18 @@
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { declarationPackage, isEsLibraryPath } from "../origin.ts"
-import { packagesStandAlone } from "./packages-alone.ts"
+import { withPackagesAlone } from "./packages-alone.ts"
+import type { PackagesAlone } from "./packages-alone.ts"
 import { children, strip, textOf } from "./syntax-shape.ts"
 
 /** Forms of a type that say nothing by themselves: what stands for them, the project can choose (`<A>() => A`). */
 const SAYS_NOTHING = ["typeParameter", "conditional", "indexedAccess", "substitution", "mapped"] as const
 
-/** The statements that give no name to all files, where they stand in a file that is no module. Each other one can: `if (a) { var b: B }`. */
-const NAMES_NOTHING: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ExpressionStatement, SyntaxKind.EmptyStatement, SyntaxKind.EndOfFile])
-
 interface Parts { readonly expression?: Node; readonly name?: Node; readonly initializer?: Node; readonly arguments?: readonly Node[]; readonly moduleSpecifier?: Node; readonly moduleReference?: Node; readonly exportClause?: Node }
+
+type Member = "method" | "other"
+/** Several analyses of one program ask. */
+const ANSWERS = new WeakMap<Program, Map<Node, Map<string, Member | undefined>>>()
 
 /** All of them, where each is known and there is one. */
 const known = <A>(values: readonly (A | undefined)[] | undefined): readonly A[] | undefined => {
@@ -19,14 +21,20 @@ const known = <A>(values: readonly (A | undefined)[] | undefined): readonly A[] 
 }
 
 /** What the declarations of installed packages say of a value that starts at an import, T-P6-498. A type that the project says is never read: no cast, no
- * type of a variable, and no instance of a generic signature, which carries both. So `pkg.identity(x).m` has no member that is known, and `pkg.make().m` has. */
+ * type of a variable, and no instance of a generic signature, which carries both. So `pkg.identity(x).m` has no member that is known, and `pkg.make().m` has.
+ * What the project declares for all files says nothing either: a member counts where the packages without the project (`packages-alone.ts`) have the same
+ * one there. So `typeof globalThis extends { conf: infer C } ? C : Tool` is no `Tool` with a project that declares `conf`, and one that declares another
+ * name costs nothing (T-P6-537). */
 export class PackageTypes {
   private readonly adapter: CheckerAdapter
   /** The files that the program opens, without those of packages (`project.ts`). */
   private readonly opened: readonly SourceFile[]
   private readonly program: Program
   private readonly repoRoot: string
-  private filledIn: boolean | undefined
+  /** The packages without the project, while {@link asking} runs. */
+  private alone: PackagesAlone | "other" | undefined
+  private isAsked = false
+  private readonly answers: Map<Node, Map<string, Member | undefined>>
   /** The value that the project imports from a package, if `name` is one. */
   private readonly imported: (name: Node) => SymbolRef | undefined
 
@@ -36,32 +44,86 @@ export class PackageTypes {
     this.repoRoot = repoRoot
     this.opened = opened
     this.imported = imported
+    this.answers = ANSWERS.get(program) ?? new Map()
+    ANSWERS.set(program, this.answers)
   }
 
-  /** The member `name` of `owner`, where a package declares it for each type that the value can have: as a method in each, or as something else. */
-  member(owner: Node, name: string): "method" | "other" | undefined {
-    const members = this.members(this.typesOf(owner), name)
-    if (members === undefined || (this.filledIn ??= this.fillsIn())) return undefined
-    return members.every((member) => {
-      const facts = this.adapter.symbolFacts(member)
+  /** What `look` finds with the answers of {@link member}. The packages are opened only where it asks for a new one: then it looks a second time. */
+  asking<A>(look: () => A): A {
+    const found = look()
+    if (!this.isAsked) return found
+    return withPackagesAlone(this.opened, this.program, this.adapter, this.repoRoot, (alone) => {
+      this.alone = alone ?? "other"
+      try {
+        return look()
+      } finally {
+        this.alone = undefined
+        this.isAsked = false
+      }
+    })
+  }
+
+  /** The member `name` of `owner`, where a package declares it for each type that the value can have: as a method in each, or as something else.
+   * `undefined`: that is not known. */
+  member(owner: Node, name: string): Member | undefined {
+    if (!this.startsAtPackage(owner)) return undefined
+    const answers = this.answers.get(owner) ?? new Map<string, Member | undefined>()
+    this.answers.set(owner, answers)
+    if (this.alone === undefined) {
+      this.isAsked ||= !answers.has(name)
+      return answers.get(name)
+    }
+    if (!answers.has(name)) answers.set(name, this.alone === "other" ? undefined : this.inBoth(owner, name, this.alone))
+    return answers.get(name)
+  }
+
+  private inBoth(owner: Node, name: string, { adapter, symbolOf }: PackagesAlone): Member | undefined {
+    const placesOf = (types: TypesOfPackages): readonly string[] | undefined => types.members(owner, name)?.flatMap((member) => types.adapter.declarationPlaces(member)).sort()
+    const alone = new TypesOfPackages(adapter, this.adapter, (at) => {
+      const imported = this.imported(at)
+      return imported === undefined ? undefined : symbolOf(imported) ?? "unknown"
+    })
+    const places = placesOf(alone)
+    if (places === undefined || places.join("\n") !== placesOf(new TypesOfPackages(this.adapter, this.adapter, this.imported))?.join("\n")) return undefined
+    return alone.members(owner, name)!.every((member) => {
+      const facts = adapter.symbolFacts(member)
       return facts.has("method") && !facts.has("optional")
     }) ? "method" : "other"
   }
 
-  /** Whether the project can say what a name means that a package writes. What the package writes for a result (`Register extends { cell: infer C } ? C : never`,
-   * `Conf.Held`) can then be the project's to say. It declares something for all files, or it leads an import to another file (`packages-alone.ts`).
-   * A declaration file that is of no installed package counts as the project's (`typeRoots`, `/// <reference …>`). */
-  private fillsIn(): boolean {
-    // Where the file system does not tell the cases apart, a declaration has its path in lower case.
-    const own = new Set(this.opened.map(({ fileName }) => fileName.toLowerCase()))
-    const beside = this.program.getSourceFileNames()
-      .filter((path) => !own.has(path.toLowerCase()) && !isEsLibraryPath(path) && declarationPackage(this.adapter, path) === undefined)
-      .map((path) => this.program.getSourceFile(path))
-    return this.opened.some(declaresForAll) || beside.some((file) => file === undefined || declaresForAll(file))
-      || !packagesStandAlone(this.opened, this.program, this.adapter, this.repoRoot)
+  /** Whether the value is an import of a package, a member of one, what a call of it gives, or a `const` of one of these. */
+  private startsAtPackage(value: Node): boolean {
+    const seen = new Set<Node>()
+    for (let at: Node | undefined = strip(value); at !== undefined && !seen.has(at);) {
+      seen.add(at)
+      if (at.kind === SyntaxKind.Identifier && this.imported(at) !== undefined) return true
+      const next: Node | undefined = at.kind === SyntaxKind.PropertyAccessExpression || at.kind === SyntaxKind.CallExpression ? (at as unknown as Parts).expression : valueOfConst(this.adapter, at)
+      at = next === undefined ? undefined : strip(next)
+    }
+    return false
+  }
+}
+
+/** What the packages of one program write for the values of the project. */
+class TypesOfPackages {
+  readonly adapter: CheckerAdapter
+  /** That of the project's program, which has the code. */
+  private readonly project: CheckerAdapter
+  /** What an import of a package is in the program of `adapter`; `undefined`: `name` is none. */
+  private readonly imported: (name: Node) => SymbolRef | "unknown" | undefined
+
+  constructor(adapter: CheckerAdapter, project: CheckerAdapter, imported: (name: Node) => SymbolRef | "unknown" | undefined) {
+    this.adapter = adapter
+    this.project = project
+    this.imported = imported
   }
 
-  private members(types: readonly TypeRef[] | undefined, name: string): readonly SymbolRef[] | undefined {
+  /** The member `name` of each type that `owner` can have, where a package declares each. */
+  members(owner: Node, name: string): readonly SymbolRef[] | undefined {
+    return this.membersOf(this.typesOf(owner), name)
+  }
+
+  private membersOf(types: readonly TypeRef[] | undefined, name: string): readonly SymbolRef[] | undefined {
     const members = known(types?.map((type) => certain(() => this.adapter.propertyNamed(type, name))))
     return members?.every((member) => this.isOfPackage(member)) === true ? members : undefined
   }
@@ -85,10 +147,12 @@ export class PackageTypes {
     switch (at.kind) {
       case SyntaxKind.Identifier: {
         const imported = this.imported(at)
-        return imported === undefined ? this.typesOfConst(at) : this.typesOfSymbols([imported])
+        if (imported !== undefined) return imported === "unknown" ? undefined : this.typesOfSymbols([imported])
+        const value = valueOfConst(this.project, at)
+        return value === undefined ? undefined : this.typesOf(value)
       }
       case SyntaxKind.PropertyAccessExpression:
-        return this.typesOfSymbols(this.members(this.typesOf(expression!), textOf(name) ?? ""))
+        return this.typesOfSymbols(this.members(expression!, textOf(name) ?? ""))
       case SyntaxKind.CallExpression:
         return this.written(this.typesOf(expression!)?.flatMap((type) => {
           // `update(ref, f)` is not `update(f)(ref)`: a signature that has no place for each argument says nothing of the call.
@@ -106,24 +170,14 @@ export class PackageTypes {
   private typesOfSymbols(symbols: readonly SymbolRef[] | undefined): readonly TypeRef[] | undefined {
     return this.written(symbols?.map((symbol) => certain(() => this.adapter.typeOfSymbol(symbol))))
   }
-
-  private typesOfConst(name: Node): readonly TypeRef[] | undefined {
-    const symbol = certain(() => this.adapter.symbolAt(name))
-    const declaration = symbol === undefined ? undefined : certain(() => this.adapter.primaryDeclaration(symbol))
-    if (declaration?.kind !== SyntaxKind.VariableDeclaration || declaration.parent === undefined || bindingKind(declaration.parent) !== "const") return undefined
-    const { initializer } = declaration as unknown as Parts
-    return initializer === undefined ? undefined : this.typesOf(initializer)
-  }
 }
 
-/** A `declare global`, a `declare module "…"`, an `export as namespace N`, and what a file that is no module declares. */
-function declaresForAll(file: SourceFile): boolean {
-  const statements = children(file)
-  return statements.some((statement) => {
-    const { name } = statement as unknown as Parts
-    return statement.kind === SyntaxKind.NamespaceExportDeclaration
-      || (statement.kind === SyntaxKind.ModuleDeclaration && (name?.kind === SyntaxKind.StringLiteral || textOf(name) === "global"))
-  }) || (file.externalModuleIndicator === undefined && statements.some(({ kind }) => !NAMES_NOTHING.has(kind)))
+/** What a `const` is given, where `name` is one. */
+function valueOfConst(adapter: CheckerAdapter, name: Node): Node | undefined {
+  const symbol = name.kind === SyntaxKind.Identifier ? certain(() => adapter.symbolAt(name)) : undefined
+  const declaration = symbol === undefined ? undefined : certain(() => adapter.primaryDeclaration(symbol))
+  const isConst = declaration?.kind === SyntaxKind.VariableDeclaration && declaration.parent !== undefined && bindingKind(declaration.parent) === "const"
+  return isConst ? (declaration as unknown as Parts).initializer : undefined
 }
 
 /** Whether the import `symbol` gets from the packages what they export under that name. A declaration file of the project that passes it on can give it another

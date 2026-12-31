@@ -693,7 +693,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-module-state": ["resolveAll", "symbolAt", "canonicalSymbol", "typesAt", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "resolvedSignature", "declaredSignature", "parameterType"],
   "panic-module-state-any-code": [],
   "panic-function-key": ["symbolAt", "resolveAll", "typeAt", "unionParts", "callSignatures", "constructSignatures"],
-  "panic-visible-calls/package": ["shorthandValueSymbol", "resolveAll", "typeAt", "symbolAt", "primaryDeclaration", "canonicalSymbol", "typeOfSymbol", "unionParts", "intersectionParts", "callSignatures", "get returnType [as returnType]", "propertyNamed", "get parameters [as parameters]", "get rest [as rest]", "sourceFileOf", "aliasedSymbol", "symbolsAt", "declaringFilesAt"],
+  "panic-visible-calls/package": ["shorthandValueSymbol", "resolveAll", "typeAt", "symbolAt", "primaryDeclaration", "canonicalSymbol", "typeOfSymbol", "unionParts", "intersectionParts", "callSignatures", "get returnType [as returnType]", "propertyNamed", "get parameters [as parameters]", "get rest [as rest]", "sourceFileOf", "aliasedSymbol", "symbolsAt", "symbolsAtPlaces"],
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments", "resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "typeSymbol"],
   "mono-faults": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "mono-inference": ["nonNullable"],

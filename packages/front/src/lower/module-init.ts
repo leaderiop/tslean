@@ -3072,13 +3072,13 @@ class ModuleInitAnalysis {
   }
 
   /** The places that visibly call a value out of data. One refuses, and that there is none proves nothing (`visible-calls.ts`). */
-  private visibleCalls(): VisibleCalls {
+  private visibleCalls(): { readonly find: () => readonly Node[]; readonly askingForFunction: () => readonly Node[] } {
     const types = new PackageTypes(this.adapter, this.program, this.repoRoot, this.opened, (name) => {
       const packages = this.packagesOf(name)
       const symbol = packages.length === 0 || packages.includes(undefined) ? undefined : certain(() => this.adapter.symbolAt(name))
       return symbol === undefined ? undefined : certain(() => this.adapter.canonicalSymbol(symbol))
     })
-    return new VisibleCalls([...this.files.values()], {
+    const calls = (): VisibleCalls => new VisibleCalls([...this.files.values()], {
       // `{ v }` names the member and the variable; the variable counts.
       declarationsAt: (name) => {
         const symbol = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => this.adapter.shorthandValueSymbol(name.parent!)) : undefined
@@ -3100,6 +3100,7 @@ class ModuleInitAnalysis {
         return facts === undefined || facts.has("any") || facts.has("error")
       },
     })
+    return { find: () => types.asking(() => calls().find()), askingForFunction: () => calls().askingForFunction() }
   }
 
   /** The places where the program makes the name under which a read gives Function, and those of which the source does not show that they do not. */
