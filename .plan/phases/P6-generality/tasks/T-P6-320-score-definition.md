@@ -81,7 +81,7 @@ The present number can rise with no better verification and falls when classes s
 - [x] a red row in either suite makes the census print "not valid"
 - [x] `npx vitest run packages/cli/test/score-definition.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -128,3 +128,6 @@ The present number can rise with no better verification and falls when classes s
 - The hold found `gate-readers` red on b9d373163: `verify` reads `expected-failures.json` since this task, and the row `features` of `gate-rules.mjs` did not name it. I had not run the reader gates. 1b5951d76 adds that one path, so the gate only runs more. The row of the census and step 88 name the file already.
 - Run by me on 1b5951d76: `tests/gate-table.test.ts` 59, `tests/gate-readers.test.ts` 35, all green. `check-gate-readers.mjs --any` was run by the author, exit 0.
 - The condition stays: `unsound-programs` and `false-theorems` green in the hold.
+
+### 2026-12-31, the box of the two suites (landing 1)
+Ticked as the review asked, once they were green in the landing (merged as 940d43841): `unsound-programs.test.ts` 26 tests, `false-theorems.test.ts` 11 tests, run at b0f913153, which differs from the merged code only in one line of `scripts/lib/gate-rules.mjs`. The check `outcomes`, what the front end refuses and accepts, was green in the hold too.
