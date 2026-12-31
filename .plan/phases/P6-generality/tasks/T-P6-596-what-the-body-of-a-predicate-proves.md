@@ -72,3 +72,12 @@ T-P6-592 names each predicate whose body is not of a few known forms. In real co
 - **Not run after the rebase.** The comparison with Node, the verify report and the digest: they are of the tree before it. The other 138 related files ran before the last repair, which wraps reads in `certain` and renames two locals.
 - **Not run.** `pnpm check`, whole suites, `check-gate-readers`.
 - **Limits.** `any` is read as `unknown`. The value of an `enum` is never proved by a literal. A callback that is not written at the call proves nothing.
+
+### 2026-12-31T23:01Z · obj-O1 · review → review (the runs that the reviewer asked for)
+- **Whole suite of `packages/front`, on d33c6a29e:** 380 files, 22,589 passed, 7 failed, in three files.
+  - One is a fault of this task: the proof asks the checker five new questions in the fixture `unknown-inspection`, and the list of the panic sweep did not have them. They are in it since 82d24d4da, and the sweep panics in each.
+  - The other six came from my call: `TMPDIR` was not the `.tmp` of the worktree, as the gate sets it. The base fails the same six that way.
+  - With `TMPDIR` set, on the rebased branch: `names-in-paths` and `thrown-type-long-chain` green; `lower-panic-fixtures` and `unknown-inspection`, on 82d24d4da, 380 of 380. The other 377 files were not run again. `packages/front/src` is the same in all these heads.
+- **On the rebased branch** (dcd73f73a; 82d24d4da adds only the list of the sweep): the comparison with Node passes, 229 of 229 functions, 44,407 cases; the verify report passes; report, digest and drt file do not change. The spec checks pass.
+- **Spec:** `c:callers` also says that no list from a caller has an `every` of its own (from the review).
+- **Not run:** `pnpm check`; the suites of cli and drt are left to the gate.
