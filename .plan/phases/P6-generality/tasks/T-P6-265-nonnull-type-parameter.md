@@ -28,6 +28,9 @@ touches:
   - "packages/front/src/lower/expr/spread-merge.ts"
   - "packages/front/test/substitution-base.test.ts"
   - "packages/front/test/fixtures/substitution-base/**"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/translate/test/present-by-claimed-intersection.test.ts"
+  - "packages/translate/test/fixtures/present-by-claimed-intersection/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -86,3 +89,6 @@ Both instances are refused TSL-E108 ("intersection with a non-object member"). `
 
 ### 2026-12-31T17:14Z · obj-O5 · touches
 - `NoInfer<Foo | null>` in an optional field was kept refused by `substitution-base.test.ts` (TSL-E108); its `null` is a value of the field now. `spread-merge.ts`: the rule of T-P6-787, which lands first, asks the argument of a type parameter too.
+
+### 2026-12-31T18:08Z · obj-O5 · touches
+- `lower-panic-sweep.ts` (shared with T-P6-327, local lines): the fixture of this task becomes a target, since no other reaches `boundType`. `present-by-claimed-intersection.test.ts` kept `T | undefined` with a `T` that has `undefined` untranslated (TSL-E500).

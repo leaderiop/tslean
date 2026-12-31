@@ -35,6 +35,7 @@ touches:
   - "packages/front/test/literal-or-record-union.test.ts"
   - "packages/front/test/primitive-or-record-union.test.ts"
   - "packages/front/test/fixtures/primitive-or-record-union/**"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -97,3 +98,6 @@ A type is `any` only where the checker says the value really is.
 
 ### 2026-12-31T17:14Z · obj-O5 · touches
 - `primitive-or-record-union.test.ts` kept `1n | Opts` refused (TSL-E103); it is `bigint | Opts` now.
+
+### 2026-12-31T18:08Z · obj-O5 · touches
+- `lower-panic-sweep.ts` (shared with T-P6-327 and T-P6-265, local lines): the fixture of this task becomes a target.
