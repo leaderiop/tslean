@@ -568,6 +568,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/claimed-rest-parameter.test.ts",
   "packages/translate/test/set-spread-beside-a-nil.test.ts",
   "packages/translate/test/silenced-type-errors.test.ts",
+  "packages/translate/test/small-declarations.test.ts",
   "packages/translate/test/compared-types.test.ts",
   "packages/translate/test/a-name-that-is-no-text.test.ts",
   "packages/translate/test/an-error-in-each-stage.test.ts",

@@ -8,7 +8,7 @@ export { one as reExported } from "./other.ts"
 export function imported(n: number): number { return one + n }
 // ImportDeclaration: refused TSL-E213
 export function importedNamespace(): number { return other.one }
-// ImportDeclaration: refused TSL-E213
+// ImportDeclaration: modelled
 export function importedDefault(n: number): number { return anonymous(n) }
 // ImportEqualsDeclaration: modelled
 export function importedAlias(x: Alias): number { return x.a }
@@ -58,8 +58,12 @@ export class Decorated { readonly a = 1 }
 export const constant = 1 + 2
 // VariableStatement: modelled
 export const constantFails = 1 / 3
-// VariableStatement: refused TSL-E231
+// VariableStatement: modelled
 export let binding = 1
+// VariableStatement: refused TSL-E231
+export let written = 1
+// ExpressionStatement: refused TSL-E215
+export function writesBinding(): void { written = 2 }
 // YieldExpression: refused TSL-E238
 export function* generator(): Generator<number> { yield 1 }
 // FunctionDeclaration: modelled

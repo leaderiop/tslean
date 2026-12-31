@@ -30,7 +30,7 @@ that no sample gives is not in the status: the lowering column may name it.
 | Construct | Status | Opaque | v0 lowering |
 | --- | --- | --- | --- |
 | `EmptyStatement` | modelled | — | no-op; nothing to lower |
-| `VariableStatement` | partial (TSL-E230, TSL-E231, TSL-E245) | — | `let` with initializer; a compound assignment desugars to assign + arithmetic; `var` is TSL-E231, `using` TSL-E245, a rest element of an object pattern TSL-E230 |
+| `VariableStatement` | partial (TSL-E230, TSL-E231, TSL-E245) | — | `let` with initializer; a compound assignment desugars to assign + arithmetic; `var` is TSL-E231, and so is a module-level `let` that something writes; `using` TSL-E245, a rest element of an object pattern TSL-E230 |
 | `ExpressionStatement` | partial (TSL-E215) | — | `expr` statement; assignment forms desugar; a destructuring assignment (`[x, y] = [y, x]`) is TSL-E215 |
 | `IfStatement` | partial (TSL-E242) | — | `if` with then/else statement lists; at module level it is code that runs at load, TSL-E242 |
 | `DoStatement` | modelled | — | `loop` (doWhile) |
@@ -81,8 +81,8 @@ that no sample gives is not in the status: the lowering column may name it.
 | `FunctionDeclaration` | partial (TSL-E230, TSL-E232) | — | module-level function declaration; the body lowers with the statement lowering. Declared with overload signatures it is one function, its implementation, at the signature the implementation writes itself (parameters with default values or binding patterns and an inferred result included, EL-COMP-005 §2; T-P6-85, T-P6-93); a set with an overload that signature does not account for, a generic set, one with a rest parameter, a type predicate or an assertion is TSL-E230 (EL-COMP-008) |
 | `ClassDeclaration` | partial (TSL-E121, TSL-E122, TSL-E213, TSL-E230) | — | a record of its fields and one function for each method, getter and static method; a mutable, private or static field, a parameter property and a static block are TSL-E121, a generic class TSL-E122 and an abstract method TSL-E230; `extends` is accepted; a call of a method is refused, `this.m()`, `super.m()` and `x.m()` from outside of the class alike (TSL-E213), and only a static method can be called |
 | `EnumDeclaration` | partial (TSL-E114, TSL-E213) | — | string enums lower to enum decls; a non-string enum is TSL-E114, and the read of a member (`E.a`) as a value TSL-E213 |
-| `InterfaceDeclaration` | modelled | — | collected as a record decl |
-| `TypeAliasDeclaration` | modelled | — | no declaration of its own: each use has the type that the alias stands for |
+| `InterfaceDeclaration` | modelled | — | collected as a record decl; declared in a body it has no effect there, and a use has its type (T-P6-325) |
+| `TypeAliasDeclaration` | modelled | — | no declaration of its own, in a module or in a body: each use has the type that the alias stands for |
 | `TypeAssertionExpression` | modelled | — | `assumeCast` (cast assumption recorded) |
 | `ParenthesizedExpression` | modelled | — | transparent; lowers the inner expression |
 | `FunctionExpression` | modelled | — | as `ArrowFunction`; the generator that `Effect.gen` takes is its body |
@@ -180,7 +180,7 @@ refused `TSL-E243`, its types stay types.
 
 | Construct | Status | Opaque | v0 lowering |
 | --- | --- | --- | --- |
-| `ImportDeclaration` | partial (TSL-E213) | — | bindings resolved by symbol; no code of its own; a member of a namespace import, or an anonymous default, used as a value is TSL-E213 |
+| `ImportDeclaration` | partial (TSL-E213) | — | bindings resolved by symbol; no code of its own; a member of a namespace import, or an anonymous default that is no function declaration, used as a value is TSL-E213 |
 | `ImportEqualsDeclaration` | modelled | — | an alias; no code of its own |
 | `ExportDeclaration` | modelled | — | a re-export outcome |
 | `ExportAssignment` | partial (TSL-E242) | — | `export default name` re-exports; any other expression is refused TSL-E242 |

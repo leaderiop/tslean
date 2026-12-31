@@ -478,7 +478,6 @@ Instead: Declare the value in the lowered function or at module level.
 
 ```ts
 export function importedNamespace(): number { return other.one }
-export function importedDefault(n: number): number { return anonymous(n) }
 export function namespaceValue(): number { return Values.v }
 export function enumMember(): Colour { return Colour.Red }
 export function enumConst(): string { return Fixed.A }
@@ -522,10 +521,12 @@ export function selfClosing(): JSX.Element { return <b /> }
 Instead: Write the update as its own statement (`x++;`, `x += e;`, also in a `for` update), on a `number` place.
 
 ```ts
+export function writesBinding(): void { written = 2 }
 export function prefixValue(xs: readonly number[]): number { let i = 0; return (xs[++i] ?? 0) + i }
 export function postfixValue(xs: readonly number[]): number { let i = 0; return (xs[i++] ?? 0) + i }
 export function assignValue(n: number): number { let a = 0; return (a = n) + a }
 export function swaps(a: number, b: number): number { let x = a; let y = b; [x, y] = [y, x]; return x - y }
+export function share(): void { shared = 1 }
 ```
 
 ### TSL-E216: An object spread source cannot be merged exactly
@@ -581,7 +582,7 @@ export abstract class Abstract { abstract a(): number }
 Instead: Use `let`, or `const` when never reassigned.
 
 ```ts
-export let binding = 1
+export let written = 1
 export function variableVar(n: number): number { var a = n; return a }
 export let shared = 0
 ```

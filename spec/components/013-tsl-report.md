@@ -45,8 +45,8 @@ outside the accepted range, an undeclared key at any depth (in a module
 document or in the manifest and its rows), or a module document the manifest
 does not name is refused. Modules the generated layout cannot hold are
 refused as a whole (`TSL-E510`, EL-COMP-008: a module name component that is
-not a Lean identifier or is spelled like the root or `TsLean`, a reserved Lean
-module, two modules in one Lean module compared without case), located at
+not a Lean identifier or is spelled like the root or `TsLean`,
+two modules in one Lean module compared without case), located at
 each module, nothing written.
 
 The `<Root>/` tree under `--out` is the translator's. In write mode a file

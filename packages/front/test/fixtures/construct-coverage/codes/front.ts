@@ -12,6 +12,8 @@ export const e251 = (n: number): number => { const g = function* (): Generator<n
 export function e304(xs: readonly { readonly a: number }[], x: { readonly a: number }): boolean { return xs.includes(x) }
 // code: refused TSL-E231
 export let shared = 0
+// code: refused TSL-E215
+export function share(): void { shared = 1 }
 export async function awaited(n: number): Promise<number> { return n }
 // code: refused TSL-E308
 export async function e308(n: number): Promise<number> { const a = shared; await awaited(n); return a + shared }

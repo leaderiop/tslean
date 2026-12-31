@@ -4412,7 +4412,7 @@
       "examples": {
         "zod@ca42965": {
           "decl": "v:src/errors.ts#overrideErrorMap",
-          "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
+          "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state (written at src/errors.ts:8:3) — use a const, or wrap the state in a function"
         }
       },
       "rank": 27
