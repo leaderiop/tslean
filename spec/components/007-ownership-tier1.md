@@ -1713,13 +1713,22 @@ a `catch`, or with a `finally` that always leaves, and
 
 A local that can hold a function leads to what each value that it is given names: `const g = down`,
 `const g = (k) => down(k)`, a list of functions. So it does to what a call puts into it: `l.push(down)`, also
-`unshift` and `splice`, and `m.set("a", down)`. So closures that a loop puts into each other
-(`const h = g; g = (k) => h(k) + 1`), or one after the other into a list, are a recursion too. A number that a recursion gave leads nowhere.
+`unshift` and `splice`, and `m.set("a", down)`. The parameter of a callback leads to what its call has beside it:
+`[down].map((h) => …)`. A number that a recursion gave leads nowhere.
+
+Closures that come to hold each other are a recursion too: a chain of a million of them fills the stack like a function
+that calls itself (`const h = g; g = (k) => h(k) + 1` in a loop, `xs.reduce((acc, _x) => (k) => acc(k) + 1, id)`). The
+program can hand them on in many ways (a loop, `reduce`, `map`, a list, a field, a function that wraps its argument), so the
+way is not followed. Each closure that has a function from around it counts as one that can hold the closure before it, but
+
+- one whose every such function is a `const` that is written as a function, since its text says what it calls, and
+- one that a built-in only calls, where the result can hold no function (`xs.map((x) => h(x))` of numbers).
 
 This can name a `try` too many: a recursion that always ends early has an entry too, and so has a local
 that is given itself with more and never calls itself (`l = [...l, h]`): `g = wrap(g)` in a loop looks the same
-and fills the stack. No entry of its own have
-a recursion through a function that is given, to a function or to a callback in it, a deep value that a
+and fills the stack. So has a closure that wraps a function once (`const twice = (h) => (k) => h(h(k))`). No entry of its own have
+a recursion or a chain that is given to a declared function whose own `try` catches (`run(n, down)`, also where a built-in calls that
+function back, `[down].map(run)`; T-P6-796), a deep value that a
 built-in walks (`JSON.stringify`), an error that an Effect catches, and a list pattern (`const [a, b] = xs`)
 in a function that a recursion calls: Node calls the iterator there, and the TSIR has reads of the places. The module-wide entry covers them.
 
