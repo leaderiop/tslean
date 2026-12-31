@@ -72,7 +72,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
 ]
 
 /** An id that several modules have ends with the module that each entry is of. */
-const withoutModule = (id: string): string => (id.startsWith("a:") ? id.replace(/@.*$/, "") : id)
+export const withoutModule = (id: string): string => (id.startsWith("a:") ? id.replace(/@.*$/, "") : id)
 
 /** The family of an entry of the report; `undefined`: the table does not know it. */
 export function familyOf(id: string, kind: string): AssumptionFamily | undefined {

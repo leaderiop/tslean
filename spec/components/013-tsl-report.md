@@ -1110,8 +1110,8 @@ is never `false` in Lean, and is `false` in Node for an `f` that reads the order
 the keys. `MERGED_VALUES` (`packages/tsir/src/merged-values.ts`) is the one list
 (T-P6-694), and each entry is run in Node and in Lean. The list comes from a search
 and is no proof that the model merges nothing else. The printed report names the
-function in the row of each theorem that rests on such an entry (`` `f` must answer
-equal calls equally and tell apart nothing that the model holds as one ``), and the
+function in the row of each theorem that rests on such an entry (`` `f` of g must
+answer equal calls equally and tell apart nothing that the model holds as one ``), and the
 list once, in gate mode too (T-P6-716). The entries:
 
 | The call | Entry |

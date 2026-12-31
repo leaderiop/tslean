@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import { MERGED_VALUES, type MergedValue } from "@ts-lean/tsir"
-import { mergedLines } from "../src/theorem-words.ts"
+import { functionInputsText, mergedLines } from "../src/theorem-words.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
@@ -195,7 +195,8 @@ describe("values that the model holds as one", () => {
     }
   })
   it.each(merged)("%s: the row names the function that is given, and the screen has the words", (name, pair) => {
-    expect(rowOf(name)).toContain(` · \`f\` ${GIVEN}`)
+    // Beside its own, `functionCalls` rests on what the two functions that it hands over are given.
+    expect(rowOf(name)).toContain(` · \`f\` of ${name}${name === "functionCalls" ? ", `k` of once, `k` of twice" : ""} ${GIVEN}`)
     const lists = printed.split("\n").filter((line) => line.startsWith("verify: the model holds as one: "))
     expect(lists).toHaveLength(1)
     expect(lists[0]).toContain(MERGED_VALUES[pair.entry ?? (name as MergedValue)])
@@ -212,6 +213,11 @@ describe("values that the model holds as one", () => {
     expect(mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.zeros"))).toEqual([])
     expect(rowOf("zeros")).toBeDefined()
     expect(rowOf("zeros")).not.toContain(GIVEN)
+  })
+  it("a call without a name, and an id that two modules have", () => {
+    const note = "function input (EL-COMP-013 §3, ASSUMED): the function value"
+    const statements = new Map([["a:function-input.g.1@a.ts", `${note} \`f\`, whose body …`], ["a:function-input.g.2@a.ts", `${note}, which \`xs.map\` calls …`]])
+    expect(functionInputsText([...statements.keys()], statements)).toBe(` · \`f\` of g, a function of g ${GIVEN}`)
   })
   it("each has words of its own", () => {
     expect(new Set(Object.values(MERGED_VALUES)).size).toBe(Object.keys(MERGED).length)

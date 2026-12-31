@@ -1,5 +1,5 @@
 import { mergedValuesInWords, type Assumption } from "@ts-lean/tsir"
-import { familyOf } from "./assumption-families.ts"
+import { familyOf, namedBy, withoutModule } from "./assumption-families.ts"
 import type { CALLERS_KIND } from "./caller-inputs.ts"
 import type { INPUT_DOMAIN_KIND, TheoremBoundary } from "./claims.ts"
 
@@ -65,9 +65,9 @@ export function boundaryLines(command: string, theorems: readonly { readonly nam
 const isFunctionInput = (id: string): boolean => familyOf(id, "external")?.name === "function-input"
 
 /** The functions that the entries `ids` of the register speak of (`a:function-input`), each once, by the name that the source has at the call: a parameter, a
- * field, the operation of a port. One that has none is told as that. */
+ * field, the operation of a port; and the declaration that has the call. */
 function functionInputs(ids: readonly string[], statementOf: ReadonlyMap<string, string>): string[] {
-  return [...new Set(ids.filter(isFunctionInput).map((id) => /ASSUMED\): (?:the|an) [^`,]*(`[^`]+`)/.exec(statementOf.get(id)!)?.[1] ?? "a function that it is given"))]
+  return [...new Set(ids.filter(isFunctionInput).map((id) => `${/ASSUMED\): (?:the|an) [^`,]*(`[^`]+`)/.exec(statementOf.get(id)!)?.[1] ?? "a function"} of ${namedBy(withoutModule(id))!.decl}`))]
 }
 
 /** What the row of a theorem says of the functions that it is given (T-P6-716). {@link mergedLines} has the list. */
