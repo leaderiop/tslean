@@ -621,6 +621,7 @@ export const SPAWNING_TESTS = [
   "tests/id-grammar-callers.test.ts",
   "tests/mutation-gate.test.ts",
   "tests/import-reader.test.ts",
+  "tests/import-layers-cli.test.ts",
   "tests/mutation-guard-census.test.ts",
   "tests/mutation-enumerate.test.ts",
   "tests/mutation-equivalents.test.ts",
