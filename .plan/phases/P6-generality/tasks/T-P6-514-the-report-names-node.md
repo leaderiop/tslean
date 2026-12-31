@@ -63,3 +63,12 @@ T-P6-490 finds the writes to built-in objects that the source shows, the global 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T04:04Z · obj-O5 · claimed → claimed (the code is written; the recordings are open)
+- Did: the tenth realm assumption, `a:realm.10`, "the program runs in Node" (`realm.ts`), and the texts of EL-COMP-007 §10, EL-COMP-013, BEH-EL-016 and INV-EL-015 (CCR-EL-689). The table of the report (`assumption-families.ts`) knew the numbers 1 to 9 only, so the report wrote `a:realm.10@src/a.ts`, as if the entry were of one place; it knows 10 now. That table came onto main after the first version of this commit, and the join with it showed the fault.
+- Acceptance, on c6cd64a52: `npx vitest run` of `assumption-texts`, `reliance-id-collision` and `report` in packages/cli/test, 124 passed. A row of the first shows a program for which the assumption is false: a write through `top`, which is the global object only in a browser. The gate's parts static-steps, guards, source-readers, source-rows, test-lists and documents exit 0. The tests of packages/front that this task changed passed on 7dda7d241, the commit before.
+- Red until the recordings are made again: the two rows of packages/tsir/test on the version in the manifest of the goldens. They come from T-P6-659, which lies below.
+- Regenerated artifacts: one new recording, for the new row. The goldens, all other recordings, the verify report and its digest are not made again yet.
+- Probes: none by hand.
+- Shares its regeneration with: T-P6-659 (`tsir/0.21`).
+- Next: onto the last head of T-P6-659, then the recordings of both at once; then the review.
