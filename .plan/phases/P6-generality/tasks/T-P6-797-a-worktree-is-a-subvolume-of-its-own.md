@@ -18,6 +18,7 @@ touches:
   - "scripts/same-installation.mjs"
   - "scripts/hand-mutants.mjs"
   - "tests/same-installation.test.ts"
+  - "tests/source-rows-guard.test.ts"
   - "tests/hand-mutants-file.test.ts"
 kpis: []
 adrs: []
