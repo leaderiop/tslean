@@ -154,11 +154,14 @@ export const more = (xs: readonly number[]): readonly number[] => xs.map(g.objec
   }
   const CLAIM = 'few__num,0] {"k":"values","values":[1,2]}'
 
+  /** V8's limit on the frames of a stack (undeclared without Node's types). */
+  const stacks = Error as unknown as { stackTraceLimit: number }
+
   /** What is said with the read `at` of the planner lost, and the line that asks, for each read that it has. */
   async function losing(at: number | undefined, fault: "panic" | "none"): Promise<{ readonly said: readonly string[]; readonly reads: readonly string[] }> {
     const reads: string[] = []
-    const depth = Error.stackTraceLimit
-    Error.stackTraceLimit = 40
+    const depth = stacks.stackTraceLimit
+    stacks.stackTraceLimit = 40
     probeNativeReads(() => {
       const line = /\/src\/(mono\.ts:\d+)/.exec(new Error().stack ?? "")?.[1]
       if (line === undefined || reads.push(line) - 1 !== at) return undefined
@@ -169,7 +172,7 @@ export const more = (xs: readonly number[]): readonly number[] => xs.map(g.objec
       return { said: saidOf(await onKeptChecker(() => programOf(FILES))), reads }
     } finally {
       probeNativeReads(undefined)
-      Error.stackTraceLimit = depth
+      stacks.stackTraceLimit = depth
     }
   }
 
