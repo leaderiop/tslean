@@ -31,6 +31,7 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-780.md"
+  - ".plan/mutation-scope.json"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/census-generality.mjs"
   - "tests/census-generality.test.ts"
