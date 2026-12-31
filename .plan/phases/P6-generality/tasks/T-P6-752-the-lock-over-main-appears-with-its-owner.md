@@ -72,3 +72,10 @@ Each red: the older copy in its place (six rows); taken by the rename of a folde
 
 **Run, green:** on 8ce25ea20: static-steps and source-readers; types of the tests; `check-slots`, `with-main-lock`, `gate-merge`, `gate-main-moved` and `fetch-nightly-report` with their records (182 rows); the row of `gate-together` on the lock; `check-gate-readers` (1,234 of 1,234).
 **Not run:** `affected-tests.mjs --run`, the full check, and the lock with the real sentinel beside it.
+
+### 2026-12-31T01:18Z · obj-O7 · review → review
+**After the review of 8644559893 (obj-O1-rev-430)**, two faults of a takeover in a lock without `owner`, each with a row that was red before:
+- *Two holders were possible.* An older copy that had moved the dead owner could write its own, start its command and be killed, all after this copy had seen no owner. This copy then wrote over that owner, whose command lived. Now the first owner of a lock that has none is put there with a link, which fails when one has appeared, and this copy goes back to waiting. The takeover that moved the owner itself uses the same way.
+- *A stack trace in place of waiting,* when an older copy put a living owner back between two lists of the lock. The lock is listed once now, and an empty list means waiting.
+
+**Run, green,** on a28f2d540: static-steps and source-readers; types of the tests; `with-main-lock` and `gate-merge` with their records (99 rows); `check-gate-readers` (1,234 of 1,234).
