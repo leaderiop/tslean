@@ -3,7 +3,7 @@ id: T-P6-753
 title: "A red run says at once what is wrong: a missing report shows how the command ended, and forbidden words in Lean are found before the build"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T01:36Z
 size: M
@@ -46,7 +46,24 @@ Who reads a red run knows why it is red without starting it again, and does not 
 2. The part of the Lean audit that reads only text comes before the build, names all its findings, and is one of the static steps too. The audit after the build stays whole: it also reads the sources of the modules that a library imports from outside.
 
 ## Acceptance criteria
-- [ ] A row shows the text for a command that ended without its file: the code, the signal and the output are in it.
-- [ ] No other test of the command line reads such a file without that function, and what was looked at is named here.
-- [ ] A source with two forbidden words: both are named, with file and line, and no build has begun.
-- [ ] The static steps are red for it, in seconds.
+- [x] A row shows the text for a command that ended without its file: the code, the signal and the output are in it.
+- [x] No other test of the command line reads such a file without that function, and what was looked at is named here.
+- [x] A source with two forbidden words: both are named, with file and line, and no build has begun.
+- [x] The static steps are red for it, in seconds.
+
+### 2026-12-31T02:27Z · obj-O7 · claimed → review
+**A missing report.** `jsonFrom(run, path)` and `textFrom` in `tests/support/command-file.ts`: when the file is missing, cut off or cannot be read, the test says so, with the exit code and all output of the command. A command that a signal or the time limit ended never gets there: `runCommand` throws, and names it with the output.
+- Used in 16 test files that read a file before they had judged how the command ended: `compiled-fixpoint`, `cross-module-ref`, `drt-gate`, `every-name-has-an-owner`, `gave-up`, `merged-values`, `module-isolation`, `proven-limits`, `proven-needs-every-step`, `statement-assumptions`, `theorem-notes-on-screen`, `two-numbers`, `unread-annotations`, `verify-project`, `verify-shipped-build` of the command line, and `overloaded-declaration` of the front end. `zones-against-node` names the signal, the exit code and both outputs itself.
+- Looked at and left, because the exit code is asserted with the output first: `analyze*`, `model-stops`, `verify-interrupt`, `lean-wall-reach`, `library-takes-no-part-cli`, `schema-domain-report`, `drt-module-form`, `effect-gate-corpus`, `a-defect-is-loud`, `kept-library`, `tsl-census-readonly`, `stryker-lean-skip`, and the other places of `verify-project` and `verify-shipped-build`. `worker-result` gives the missing file as null beside the whole result.
+- Why `verify` ended without a report on 2026-12-31 at 02:10 is still not known. The next time the test says it.
+
+**Forbidden words before the build.** `check-lean-axioms.mjs --text <library>…` reads the sources only and names every finding with its file and line. The new check-step `15-lean-words` runs it for the five audited libraries, and the static steps have it; check-step 51 runs it for `TsLean` before its build. The audits after the builds are as before.
+- **Found:** the scan took 29 s for 225 files (7.3 MB), nearly all of it in seven grids of 0.2 to 1 MB: at each `r` and `'` it copied the whole text read so far. It keeps the last 128 to 256 characters beside the text now and takes 0.9 s. The audits use the same scan and gain as much.
+- The answers of the old and the new scan are equal on all 307 Lean files of the repository and on 60,000 random texts, 107 of which are refused.
+- `TsLeanJudge` is not in the list: it is the program that judges, it uses `unsafe` and `setEnv`, and no audit reads it today either.
+- CCR-EL-740: the table of the gates has row 61 for the step, and row 21 names the look before the build.
+
+**Mistakes made on purpose**, 9, each red: the whole text copied each time; only the kept end looked at; the first finding only; a library without sources green; no look before the build in step 51; a library less in step 15; no exit code in the message; no standard error; a JSON error as it comes.
+
+**Run, green:** on 429e4b3af the static steps, source-readers, the types of the packages and of the tests, check-gate-readers (1,225 of 1,235 files have a record that counts). Records: `check-steps-fail`, `command-file`, `drt-gate`, `gave-up`, `unread-annotations`; on 078ef868d, with the same text of these files, `step-record`, `axiom-audit`, `overloaded-declaration`, `proven-needs-every-step`, `two-numbers`, `merged-values`, `zones-against-node`.
+**Not run:** the other changed test files of the command line (`compiled-fixpoint`, `cross-module-ref`, `every-name-has-an-owner`, `module-isolation`, `proven-limits`, `statement-assumptions`, `theorem-notes-on-screen`, `verify-project`, `verify-shipped-build`): long runs of Lean in which only the reading of the report changed; their types are checked, and the gate runs them. No whole suite and no `pnpm check` (§9.2).
