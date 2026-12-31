@@ -100,6 +100,15 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
     expect(await answer(form.fileOf(join(dir, "app/a.ts")))).toBe(6)
   })
 
+  // TypeScript 5 and 6 say the patterns of the config, and they find it where the output folder is not left out.
+  it("a source that lies in the output folder of the project is no file of the program", async () => {
+    const dir = projectOf({ "package.json": '{ "type": "module" }', "dist/old.ts": "export const old = 1\n", "a.ts": "const top: unknown = this as unknown\nexport const f = (): number => (top === undefined ? 1 : 2)\n" }, { module: "commonjs", moduleResolution: "bundler", outDir: "dist" })
+    const form = await formOf(dir, ["a.ts"])
+    expect(form.sourcesRan).toBeUndefined()
+    expect(form.fileOf(join(dir, "dist/old.ts"))).toBe(join(dir, "dist/old.ts"))
+    expect(await answer(form.fileOf(join(dir, "a.ts")))).toBe(2)
+  })
+
   it("under `module: commonjs` a package of `type: module` gives no ES module out of the output", async () => {
     const dir = projectOf({ "package.json": '{ "type": "module" }', "a.ts": "const top: unknown = this as unknown\nexport const f = (): number => (top === undefined ? 1 : 2)\n" })
     expect(await answer((await formOf(dir, ["a.ts"])).fileOf(join(dir, "a.ts")))).toBe(2)
