@@ -205,3 +205,12 @@ What stays open:
 - Before the landing, by obj-O3: `packages/cli/test/optional-null-against-node.test.ts` of T-P6-766 gets `await sharedLean("TsLean")`, and the records are asked once more for files without the helper.
 - Kind of change: wide (the reviewer).
 - Evidence: 409291429
+
+### 2026-12-31T14:25Z · a091-successor-2 · review, on the main with T-P6-735 and T-P6-778
+- Did: the ten commits stand on main c641c0b5f, without the copies of T-P6-744, 749 and 765 that were below them. Eight more test files have the helper. Seven were split off by T-P6-735: `analyze-lean-replay-build` and `analyze-lean-replay-real` (`tsl-oracle`), `proven-needs-extraction`, `walled-build-twice` and `walled-build-without` (`TsLean`, `TsLeanJudge`), `verify-shipped-again` and `verify-shipped-project` (all four targets). One came to main with T-P6-318: `declaration-levels` (`TsLean`, `TsLeanJudge`). The table above holds them; it is made from the files themselves.
+- The records, asked once more on 2026-12-31 at 15:07: 1,338 test files on main, 1,273 with a record, none builds in the shared folder without the helper. Of the 65 without a record this says nothing.
+- `optional-null-against-node.test.ts` of T-P6-766 is not on main yet, so it is not in this branch, though its path stands in `touches` and in the entry of 08:50Z. Whichever of the two tasks lands second brings `await sharedLean("TsLean")` for it; else the check of this task names the file red. Its author ae7abec53ee039d37 has the lines.
+- Acceptance on ec74da992: the four gate parts green, and 2,034 tests in 98 files green. These are all test files that the branch changes, and those of the check. All 98 ran alone, none was reused, none was red.
+- Not run: `pnpm check`, no gate of the merged tree.
+- Tree: ec74da992 before this entry; base c641c0b5f
+- Evidence: ec74da992
