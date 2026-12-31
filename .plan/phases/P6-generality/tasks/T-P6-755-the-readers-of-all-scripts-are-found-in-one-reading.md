@@ -3,7 +3,7 @@ id: T-P6-755
 title: "The tests that name or reach a script are found in one reading of the code, also when somebody asks about every script"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T01:47Z
 size: S
@@ -57,3 +57,15 @@ The row "each script has a test that names or reaches it" (T-P6-566) went over i
 
 - **Limit:** the row keeps its 120 s.
 - **Run on a6ad6060f, green:** `affected-tests` (8 rows) and `gate-table` (57), the types of the tests, static-steps, source-rows, source-readers. **Not run by me:** the other tests that name `gate-rules.mjs`, check-gate-readers, and the whole suites: left to the gate.
+
+### 2026-12-31T01:58Z · obj-O1-rev-430 · review → done (head 2f18b7e18)
+- **Did:** read the whole change and compared the old and the new answers with a program of my own. No reader is missed and none is added. Approved.
+- **Acceptance:** all three criteria hold; the seconds are the author's measurements. Whole suites: in the gate.
+- **Tree:** 2f18b7e18 on db1f965c1, detached in a worktree of mine; the code is that of a6ad6060f.
+- **Probes:** the scripts of db1f965c1 and those of this head, both on the files of this head. `readersOf` for 440 files (every tracked file of `scripts/`, `tests/` and the packages' `test/support/`, the folders of `tests/fixtures/`, two names that do not exist): 9905 readers, `near` and `far` the same for each. `testsThatName` for 60 mixed groups of one to six files, about two thirds of them with a filter `through`, with the reading handed over and without: the same. `answer` for 15 of these groups: the same. By reading: the row may drop its filter by name, since a file's own name is always among those looked for.
+- **Commands:** the 11 test files that name `gate-rules.mjs` or `affected-tests.mjs`: 380 of 381 rows green, one red (below). `static-steps`: passed. `check-gate-readers --any --since 0`: ok.
+- **By the author, not repeated by me:** the measurements of time.
+- **Not run by me:** the whole suites.
+- **Limits:** who hands a reading over gets answers as old as that reading. Both callers make it and use it at once.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** one flake, not of this task: `tests/gate-together-made.test.ts`, "nothing moves: it ran once, in the gate and not before it, and they land", was red once in the run of the 11 files and green three times alone. Its line 118 wants "start late" after "start slow-quick", but both steps begin with the gate as processes of their own, so nothing fixes their order. The line is the same on main. No recording and no generated file changes.
+- **Valid for:** a6ad6060f and each rebase whose range-diff shows only "=".
