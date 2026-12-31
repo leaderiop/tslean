@@ -3,7 +3,7 @@ id: T-P6-769
 title: "The six cli test files with the highest memory take 5 to 7 GiB, because a small Lean program in them loads all of Lean, or asks eleven questions in one process"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T06:43Z
 size: S
@@ -71,3 +71,13 @@ Each file alone, processor seconds and peak of the whole process tree, sampled e
 - **Rows, all green:** verdict 75, kept-library 11, library-takes-no-part-cli 1, lean-wall 31, lean-wall-reach 1, walled-build 22, lean-judge-build 14, verify-matcher-deps 9, derived-field-names 4, derived-instance-names 3, json-parse-in-a-carrying-try 3, minus-zero-census 1, union-helper-names 5. Types and test types.
 - **The table of memory** needs no change by hand, as I read `test-reuse.mjs` (`peakOf`): it takes the newest record of a file, whatever that was made of. So the first gate still places these files by their old peaks, and the next one by the new. Not seen in a run; the criterion stays open.
 - **Not run:** whole suites, `affected`, static-steps, source-readers.
+
+### 2026-12-31T07:55Z · obj-O1-rev-430 · review → done (head e177be1b2)
+- **Did:** read the whole change. Test files and their helpers load `Lean.Elab.Command` in place of all of `Lean`; `verdict` asks its eleven questions in four programs and still holds each answer against that of the program read as text.
+- **Acceptance:** the first two rows. The number of tests in each of the 13 files is the one that the handoff gives. The peaks and seconds are the author's; I did not measure them again. Two rows stay open until a gate has run on main: the new peaks in the table of memory, and the elapsed time of the first gate.
+- **Commands, on e177be1b2, one file at a time:** verdict 75, kept-library 11, library-takes-no-part-cli 1, lean-wall 31, lean-wall-reach 1, walled-build 22, lean-judge-build 14, verify-matcher-deps 9, derived-field-names 4, derived-instance-names 3, json-parse-in-a-carrying-try 3, minus-zero-census 1, union-helper-names 5, all green. `static-steps`: the partial run passed.
+- **A red of my own worktree:** kept-library had 1 of 11 red where no built Lean library stood. In a worktree with one it was green, 11 of 11.
+- **Not run by me:** whole suites: in the gate. `affected`, source-readers, deliberate mistakes.
+- **Limits:** the author shows no gain in seconds; the gain is the peak of memory.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** a move where range-diff shows only "=".
