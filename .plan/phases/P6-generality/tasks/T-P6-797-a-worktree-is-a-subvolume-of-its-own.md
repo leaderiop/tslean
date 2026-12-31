@@ -12,15 +12,10 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/new-worktree.mjs"
-  - "scripts/lib/package-store.mjs"
+  - ".gitignore"
   - "scripts/hand-mutants.mjs"
-  - "scripts/gate-together.mjs"
-  - "scripts/lib/output-baseline.mjs"
   - "tests/same-installation.test.ts"
   - "tests/hand-mutants-file.test.ts"
-  - "tests/hand-mutants.test.ts"
-  - "tests/gate-together.test.ts"
-  - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
 evidence: []
