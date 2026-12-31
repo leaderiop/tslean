@@ -888,12 +888,13 @@ function overloadSet(statements: readonly Node[], start: number): readonly Node[
 
 /** The name of the set that a `function` declaration belongs to. A signature may leave it out where the implementation has one
  * (`export default function(a: string): string;` before `export default function g(…) {…}`, T-P6-669): it then belongs to the
- * declaration that follows it, for TypeScript takes no signature that another statement separates from its implementation. */
+ * declaration that follows it, if that is the default export as well. Another function there is a declaration of its own: TypeScript
+ * reports it, and a comment can silence that. */
 function overloadName(statements: readonly Node[], statement: Node): string | undefined {
   const name = declarationName(statement)
   if (name !== undefined || hasBody(statement)) return name
   const next = statements[statements.indexOf(statement) + 1]
-  return next?.kind === SyntaxKind.FunctionDeclaration ? overloadName(statements, next) : undefined
+  return next?.kind === SyntaxKind.FunctionDeclaration && isDefaultExport(next) ? overloadName(statements, next) : undefined
 }
 
 /** The located refusal of an overload set, at its first signature, naming it: the count of call signatures, whether an

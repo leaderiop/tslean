@@ -234,6 +234,18 @@ describe("an overload set whose signatures have no name is the set of the implem
     expect(e.program.diagnostics[1]!.message).toMatch(/u uses v:src\/a\.ts#g\S*, and it is refused \(TSL-E230\)$/)
   })
 
+  it.each(["string", "number"])("a signature that TypeScript finds no implementation for, silenced by a comment, keeps its own refusal: %s", async (result) => {
+    const signature = ["// @ts-ignore", `export default function  (a: string): ${result};`]
+    const other = await project({ "a.ts": [...signature, "// @ts-ignore", "function other(a: string): number { return a.length }", "export const u = () => other('x')"] })
+    expect(outcomes(other)).toEqual(["a.ts#<anonymous> refused TSL-E230", "a.ts#other refused TSL-E254", "a.ts#u refused TSL-E217"])
+    expect(errors(other)).toContain("TSL-E230 src/a.ts:2")
+  })
+
+  it("the same comment before a set that fits changes nothing", async () => {
+    const e = await project({ "a.ts": ["// @ts-ignore", "export default function  (a: string): number;", "export default function other(a: string): number { return a.length }", "export const u = () => other('x')"] })
+    expect(outcomes(e)).toEqual(["a.ts#other extracted", "a.ts#u extracted"])
+  })
+
   it("a user of a generic set whose own name holds `__` is told of the refusal too", async () => {
     const e = await project({ "a.ts": ["export function a__b<T>(a: T): T;", "export function a__b<T>(a: T): T { return a }", "export const u = (): number => a__b(3)"] })
     expect(e.program.diagnostics.map((d) => d.message)).toContainEqual(expect.stringMatching(/u uses v:src\/a\.ts#a__b__\S+, and it is refused \(TSL-E230\)$/))
