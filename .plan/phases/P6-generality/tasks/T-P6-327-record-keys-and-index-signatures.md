@@ -21,6 +21,8 @@ touches:
   - "packages/front/test/fixtures/mono-defaults/input.ts"
   - "packages/front/test/fixtures/mutation-mono/input.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/fixtures/mono-faults/input.ts"
   - "packages/front/test/record-keys-and-index-signatures.test.ts"
   - "packages/front/test/fixtures/record-keys-and-index-signatures/**"
   - "packages/translate/test/record-keys-and-index-signatures.test.ts"
@@ -90,3 +92,6 @@ The two forms extract like their accepted twins.
 ### 2026-12-31T16:47Z · obj-O7 · plan amendment (allowed by the coordinator)
 - Split: instruction 1 is T-P6-786, which depends on T-P6-328, and gate 1 (T-P6-332) depends on it. The two other forms do not wait for it.
 - `touches` += `lower-panic-sweep.ts`, which T-P6-312, T-P6-537 and T-P6-785 hold too: a self-call asks the checker five questions that the sweep of `mono-defaults` did not list. They rebase over it.
+
+### 2026-12-31T18:08Z · obj-O7 · plan amendment (allowed by the coordinator)
+- `touches` has two more paths, `lower-panic.test.ts` and `fixtures/mono-faults/input.ts`: each new `certain` of `mono.ts` needs a named kill or an argued entry there. T-P6-785 has the first file too, and rebases over this.
