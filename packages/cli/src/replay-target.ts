@@ -205,13 +205,13 @@ export interface ReplayTargetOptions {
 /** How both sides are called. The Lean entry of a member has the arguments of the constructor in place of the object (`made`, T-P6-610), so where the
  * constructor made the object, both sides make it from these (T-P6-637). An object that came another way is made in Node alone. */
 function calledAs(entry: DrtFunction, plain: DrtFunction, input: InputOfCalls, isOnObject: boolean): { readonly fn: DrtFunction; readonly args: readonly unknown[]; readonly calls: readonly ObjectAt[]; readonly skip?: string } {
-  const isObject = ({ path }: ObjectAt): boolean => path.length === 1 && path[0] === 0
-  const object = input.calls.find(isObject)?.call
+  const standsForIt = ({ path }: ObjectAt): boolean => path.length === 1 && path[0] === 0
+  const object = input.calls.find(standsForIt)?.call
   if (object === undefined || (entry.made === undefined && !isOnObject)) return { fn: entry, args: input.args, calls: input.calls }
   if (entry.made?.args !== object.args.length || !object.exportName.endsWith(".constructor")) {
     return { fn: isOnObject ? { ...plain, onObject: true } : plain, args: input.args, calls: input.calls, skip: "not replayed: the constructor did not make the object, and the Lean side makes one by the constructor only" }
   }
-  const others = input.calls.filter((at) => !isObject(at)).map(({ path: [arg, ...path], call }) => ({ path: [(arg as number) - 1 + object.args.length, ...path], call }))
+  const others = input.calls.filter((at) => !standsForIt(at)).map(({ path: [arg, ...path], call }) => ({ path: [(arg as number) - 1 + object.args.length, ...path], call }))
   return { fn: entry, args: [...object.args, ...input.args.slice(1)], calls: [...(object.objects ?? []), ...others] }
 }
 
