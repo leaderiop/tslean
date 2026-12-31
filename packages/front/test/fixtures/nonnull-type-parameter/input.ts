@@ -69,3 +69,8 @@ export const onlyOver = (x: string | undefined): boolean => over<string | undefi
 export const overBox = (x: string | undefined): string => { const b: Box<string | undefined> = { f: x }; const r = { f: "d", ...b }; return r.f ?? "none" }
 export const overAlias = (x: string | undefined): string => { const b: Alias<string | undefined> = { f: x }; const r = { f: "d", ...b }; return r.f ?? "none" }
 export const assigned = (x: string | undefined): string => { const b: Box<string | undefined> = { f: x }; const r = Object.assign({ f: "d" }, b); return r.f ?? "none" }
+/* A call of itself: `B | undefined` with a `B` that has `undefined` is `B`, so the arguments have an end. */
+const again = <A, B>(a: A, b: B, n: number): number => (n <= 0 ? (a === undefined ? 1 : b === null ? 2 : 0) : again<B | undefined, string>(b, "x", n - 1))
+const chain = <T>(x: T, n: number): number => (n <= 0 ? (x === undefined ? 1 : 0) : chain<T | undefined>(x, n - 1))
+export const againAll = (x: number | undefined, n: number): number => again<string, number | undefined>("a", x, n)
+export const chainAll = (x: number, n: number): number => chain<number>(x, n)

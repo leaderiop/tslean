@@ -58,6 +58,13 @@ describe("a type parameter without its nils (T-P6-265)", () => {
     expect(outcomes.find((o) => o.decl.endsWith("#overText"))?.status).toBe("extracted")
   })
 
+  it("a call of itself with `B | undefined` ends where `B` has `undefined`", async () => {
+    const { program } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
+    const instances = (name: string): readonly string[] => program.modules[0]!.functions.map((fn) => fn.name).filter((fn) => fn.startsWith(`${name}__`)).sort()
+    expect(instances("again")).toEqual(["again__opt(num,undef)_str", "again__opt(str,undef)_str", "again__str_opt(num,undef)"])
+    expect(instances("chain")).toEqual(["chain__num", "chain__opt(num,undef)"])
+  })
+
   it("a `null` or an `undefined` within a `NoInfer` is a value of the optional field", async () => {
     const { program } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
     const [module] = program.modules
