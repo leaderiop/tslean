@@ -149,7 +149,7 @@ export function lowerCall(ctx: LowerContext, node: Node): Lowered {
   }
 
   // A call of a user function whose signature has a REST parameter packs its trailing arguments into the one list the
-  // function takes (`tsir/0.6`, T-CHK-25): here and nowhere else. Every other call lowers its arguments one for one.
+  // function takes (`tsir/0.6`, T-CHK-25): as a port operation and a static accessor do (`adapters/effect.ts`). Every other call lowers its arguments one for one.
   const restCall = isNew || (origin !== undefined && origin.k !== "local") || callee.kind !== SyntaxKind.Identifier ? undefined : restCallOf(ctx, node)
   const args: TsirExpr[] = []
   if (restCall !== undefined) {

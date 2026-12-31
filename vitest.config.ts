@@ -384,6 +384,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/record-claimed-as-text.test.ts",
   "packages/translate/test/call-of-a-claimed-function.test.ts",
   "packages/translate/test/port-operation-argument.test.ts",
+  "packages/translate/test/port-operation-spread.test.ts",
   "packages/translate/test/narrowed-to-some-variants.test.ts",
   "packages/translate/test/accepted-then-rejected.test.ts",
   "packages/translate/test/undefined-as-an-argument.test.ts",

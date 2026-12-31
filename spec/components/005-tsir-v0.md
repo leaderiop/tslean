@@ -1035,7 +1035,7 @@ enclosing context:
 | `parameter` | `call.args`, callee `v:` | the declared parameter of the program's function (or of a function-valued constant) |
 | | `call.args`, callee `l:` | `params[i]` of the local's `fn` type |
 | | `call.args`, a local or constant whose declared type is no `fn` | no site: a type predicate can claim that the value is a function, and the translator refuses the call at its function (`TSL-E500`) |
-| | `libCall.args` of a port operation (`pkg:effect/Context#Service.op`, EL-COMP-011 §10) | `params[i]` of the `fn` type of the call's `receiver`, the operation called; from a rest parameter on, the element of its list (the arguments are the call's own, not packed); an **opaque site** when there is none |
+| | `libCall.args` of a port operation (`pkg:effect/Context#Service.op`, EL-COMP-011 §10) | `params[i]` of the `fn` type of the call's `receiver`, the operation called; the arguments from a rest parameter on are one `array`, as in a `call` (T-P6-249), whose items and spreads are its `element` sites; an **opaque site** when there is none |
 | | any other `libCall.args`, `extCall.args` | `LibraryFlowFacts.parameterTypes(call)[i]`; an argument the facts do not type is an **opaque site** |
 
 An argument past the end of a signature (an omitted optional parameter) has no

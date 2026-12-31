@@ -1,11 +1,12 @@
-import { pushAll } from "@ts-lean/tsir"
-import type { TsirExpr } from "@ts-lean/tsir"
+import { pushAll, unaliased } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { localWriteOf } from "../builders.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { storesArgument } from "../library-args.ts"
 import { handsFunctionOn } from "../open-functions.ts"
 import { inSource, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { undefinedAt } from "../types.ts"
 
 /* What every kind of call shares: its arguments, the error type it runs at, the write of a local it may not drop. */
 
@@ -31,6 +32,22 @@ export function emitArgs(
     argDocs.push(emitted.doc)
   })
   return { bindings, argDocs }
+}
+
+/** What stands at a parameter of type `type` that is given nothing: `undefined` there. It is at no flow site, so it is no conversion.
+ * No value for a type that has none. */
+export function absentArgument(type: TsirType, ctx: DeclarationScope): string | undefined {
+  return unaliased(type, ctx.program.facts.types).k === "void" ? "TsLean.JsVoid.dropped" : undefinedAt(type, ctx.program.facts.types)
+}
+
+/** The arguments that a call of a function with the parameters `params` leaves out, of which it passes the first `given` (T-FLOW-27,
+ * C01.21; D-02 Decision 6: padded from the declared signature, nothing left to Lean's unification). TypeScript lets a call omit trailing
+ * optional parameters and trailing required ones of type `void`: each is the absent value `none` of its `Option` type, or the one value of
+ * a type that has one (`x?: undefined`, `x?: void`: no option, T-P6-155, T-P6-165; a required `x: void`, T-P6-199). A rest parameter is
+ * never omitted (the front packs the trailing arguments into its list, possibly empty). An omitted parameter of any other type
+ * (type-checked TypeScript has none) is refused rather than emitted as a short (partial) application; `call` names the call. */
+export function omittedArguments(params: readonly TsirType[], given: number, call: () => string, ctx: DeclarationScope): readonly string[] {
+  return params.slice(given).map((type, k) => absentArgument(type, ctx) ?? refuse("TSL-E500", `${call()} omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`))
 }
 
 /** The application of `expr`, a call that can fail. In a block of a carrying `try`, whose steps run at the error type

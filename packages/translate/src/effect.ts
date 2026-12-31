@@ -2,15 +2,15 @@ import { recordOf, restSplit, unaliased } from "@ts-lean/tsir"
 import type { LocalId, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import type { DeclarationScope } from "./scope.ts"
 import { conversion } from "./convert.ts"
+import { absentArgument, omittedArguments } from "./expr/arguments.ts"
 import { calleeType } from "./expr/claims.ts"
 import { channel, channelsOf, embedTerm, EMPTY, isEffectScope, LIB, sameLean } from "./effect-types.ts"
 import { rebindStatements } from "./builders.ts"
 import { ident, paren, raw } from "./leandoc.ts"
-import { listItem, listTerm } from "./literal-size.ts"
 import { print } from "./print.ts"
 import { mangleIdent, projName } from "./names.ts"
 import { inSource, refuse, TranslatorRefusal } from "./refusal.ts"
-import { isNeverType, undefinedAt } from "./types.ts"
+import { isNeverType } from "./types.ts"
 import { asFnName, unionOf } from "./unions.ts"
 import { errorTypeOfDeclaration } from "./scope.ts"
 import { tyOf, indentBlock, renderDoc } from "./emission.ts"
@@ -261,26 +261,16 @@ function operand(expr: TsirExpr | undefined, what: string, ctx: DeclarationScope
 
 const ascribed = (term: string, type: TsirType, ctx: DeclarationScope): string => `(${term} : ${tyOf(type, ctx)})`
 
-/** The absent value of a parameter of type `type` that the call of a port operation omits, by the rule of a call of the program
- * (`expr/call.ts#omittedArguments`): it is at no flow site, so it is no conversion. `undefined` for a type that has none. */
-function absentArgument(type: TsirType, ctx: DeclarationScope): string | undefined {
-  return unaliased(type, ctx.program.facts.types).k === "void" ? "TsLean.JsVoid.dropped" : undefinedAt(type, ctx.program.facts.types)
-}
-
 /** The arguments of a port operation of type `type`, as its Lean function takes them (T-P6-240). Each argument of the call is
- * converted at its flow site (`flows.ts#parameter`). JavaScript passes the arguments one by one, and TSIR keeps them so; the Lean
- * function takes every parameter it declares: an omitted one is `undefined` at the parameter's type, and the arguments from a rest
- * parameter on are its list. A function of no parameter takes `()`. */
+ * converted at its flow site (`flows.ts#parameter`), the list of a rest parameter too, which the front-end packs (T-P6-249). The Lean
+ * function takes every parameter it declares: an omitted one is `undefined` at the parameter's type, as in every call. A function of no
+ * parameter takes `()`. */
 function operationArguments(args: readonly TsirExpr[], type: TsirType, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly terms: readonly string[] } {
   const fn = unaliased(type, ctx.program.facts.types)
   if (fn.k !== "fn") return refuse("TSL-E500", "a port operation whose value is no function has no emission (EL-COMP-011 §10)")
-  const { fixed, elem } = restSplit(fn)
-  if (elem === undefined && args.length > fixed.length) return refuse("TSL-E500", `a port operation of ${fixed.length} parameters called with ${args.length} arguments has no emission (EL-COMP-011 §10)`)
+  if (args.length > fn.params.length) return refuse("TSL-E500", `a port operation of ${fn.params.length} parameters called with ${args.length} arguments has no emission (EL-COMP-011 §10)`)
   const given = args.map((a) => ctx.emit.expr(a, ctx))
-  const omitted = fixed.slice(args.length).map((to, k) => absentArgument(to, ctx) ?? refuse("TSL-E500", `a port operation called without its parameter ${args.length + k + 1} of ${fixed.length}, which is not optional, has no emission (a non-optional parameter has no absent value to pass)`))
-  const passed = given.slice(0, fixed.length).map((e) => print(paren(e.doc)))
-  const list = elem === undefined ? [] : [listTerm(given.slice(fixed.length).map((e, i) => listItem(args[fixed.length + i]!, print(e.doc))), ctx.cutsLists, (elements) => `[${elements}]`)]
-  const terms = [...passed, ...omitted, ...list]
+  const terms = [...given.map((e) => print(paren(e.doc))), ...omittedArguments(fn.params, args.length, () => "the call of a port operation", ctx)]
   return { bindings: given.flatMap((e) => e.bindings), terms: terms.length === 0 ? ["()"] : terms }
 }
 

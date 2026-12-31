@@ -38,6 +38,7 @@ import { typeArgumentsOf } from "../types/substitution.ts"
 import type { LowerContext } from "../lower/context.ts"
 import type { LibraryApplications } from "../function-sources.ts"
 import { freshAssumption, localOf, lowerExpr, refuseExpr, valueDeclId } from "../lower/context.ts"
+import { lowerRestArguments, restCallOf } from "../lower/expr/arguments.ts"
 import { qualifiedText } from "../lower/expr/syntax.ts"
 import type { Lowered } from "../lower/expr/lowered.ts"
 import { lowerOpaqueCall } from "../lower/call-flows.ts"
@@ -355,6 +356,13 @@ function lowerArgs(ctx: LowerContext, args: readonly Node[]): TsirExpr[] | Diagn
   return out
 }
 
+/** The arguments of a call of a function that the program declares, an operation of a port or a static accessor, as that function takes
+ * them: those from a rest parameter on are its one list, as in every call of the program (`lowerRestArguments`, T-P6-249). */
+function lowerDeclaredArgs(ctx: LowerContext, node: Node, callee: Node, args: readonly Node[]): TsirExpr[] | Diagnostic {
+  const rest = restCallOf(ctx, node)
+  return rest === undefined ? lowerArgs(ctx, args) : lowerRestArguments(ctx, node, args, rest, adapterCalleeName(callee))
+}
+
 function lowerTagMember(ctx: LowerContext, node: Node, callee: Node, port: ServicePort, member: string, args: readonly Node[]): Lowered {
   if (member === "use" || member === "useSync") {
     // Context.js: `use(f) = withFiber(fiber => f(get(fiber.context, this)))` —
@@ -371,7 +379,7 @@ function lowerTagMember(ctx: LowerContext, node: Node, callee: Node, port: Servi
     return lowerOpaqueCall(ctx, { call: node }, { libCall: { model, form: null, receiver: null, args: [read, f], type } }, node, adapterCalleeName(callee))
   }
   if (port.form === "class" && port.accessors.has(member) && port.className !== undefined) {
-    const lowered = lowerArgs(ctx, args)
+    const lowered = lowerDeclaredArgs(ctx, node, callee, args)
     if (!Array.isArray(lowered)) return lowered as Diagnostic
     const type = typeAtNode(ctx, node)
     if (isLowerRefusal(type)) return type
@@ -394,7 +402,7 @@ function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receive
   const fnType = typeAtNode(ctx, callee)
   if (isLowerRefusal(fnType)) return fnType
   if (fnType.k !== "fn") return refuseExpr(ctx, "TSL-E403", callee, `${member} is not an operation (a function-typed member) of the port`)
-  const lowered = lowerArgs(ctx, args)
+  const lowered = lowerDeclaredArgs(ctx, node, callee, args)
   if (!Array.isArray(lowered)) return lowered as Diagnostic
   const type = typeAtNode(ctx, node)
   if (isLowerRefusal(type)) return type
@@ -404,9 +412,14 @@ function lowerPortOperation(ctx: LowerContext, node: Node, callee: Node, receive
   // the assumption register; R-External applies the contract only to a call that carries this record. Like a cast's, the
   // record stays when the call is refused below (`TSL-E305`): its declaration is refused with it, and an assumption of a
   // refused declaration supports no claim.
-  if (lowered.some((arg) => mayHoldSlot(arg.type))) freshAssumption(ctx, node, "external", portContractNote([...new Set((table.byShapeIdentity.get(identity) ?? []).map((port) => `${port.key}.${member}`))].sort()))
+  // The list of a rest parameter is made for this call, so a handler can write only what its elements hold.
+  const handed = lowered.flatMap((arg, i) => (fnType.rest !== true || i !== fnType.params.length - 1 ? [arg.type] : arg.k === "array" && arg.items.length === 0 ? [] : [restElement(arg.type)]))
+  if (handed.some(mayHoldSlot)) freshAssumption(ctx, node, "external", portContractNote([...new Set((table.byShapeIdentity.get(identity) ?? []).map((port) => `${port.key}.${member}`))].sort()))
   return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: PORT_OP, form: null, receiver: field, args: lowered, type } }, node, adapterCalleeName(callee))
 }
+
+/** What the elements of the list that a rest parameter takes are declared as. */
+const restElement = (list: TsirType): TsirType => (list.k === "array" ? list.elem : list)
 
 /** Whether a value of this type might hold a slot a callee could write: a superset of R-External's own test
  * (`ownership/external.ts#holdsWritable`, which also resolves references), so a port operation call R-External would

@@ -11,13 +11,12 @@ import { ident } from "../leandoc.ts"
 import { assignPlace } from "../place-text.ts"
 import { inSource, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { atDeclaredError, emitArgs } from "./arguments.ts"
+import { atDeclaredError, emitArgs, omittedArguments } from "./arguments.ts"
 import { calleeType, claimedResult } from "./claims.ts"
 import { bothOption, localType, presentType } from "./declared-types.ts"
 import { holdsCarrier } from "./fallible.ts"
 import { optionRef } from "./narrowing.ts"
 import { refuseKind } from "./type-relations.ts"
-import { undefinedAt } from "../types.ts"
 
 /** The call of a function of the program, or of a function value. */
 export function emitCall(expr: Extract<TsirExpr, { readonly k: "call" }>, ctx: DeclarationScope): Emission {
@@ -51,7 +50,7 @@ export function emitCall(expr: Extract<TsirExpr, { readonly k: "call" }>, ctx: D
   // (a module function of no parameter is a `def` with no binder, called as it is; T-P2-38, T-P6-259).
   // A trailing parameter the call omits is passed as its absent value (T-FLOW-27, `omittedArguments`): the
   // Lean function takes every declared parameter, and a short application is a partial one Lean rejects.
-  const omitted = omittedArguments(callee, expr.args.length, ctx)
+  const omitted = omittedArguments(calleeType(callee, ctx)?.params ?? [], expr.args.length, () => `the call of ${inSource([callee])}`, ctx)
   // Inside an Effect computation a JavaScript exception is a defect (EL-COMP-011 §2): the call is lifted, or refused
   // when its exception could not be routed there (`effect.ts`, T-P5-03b).
   const effectLift = isEffectScope(ctx) ? effectCallLift(callee, ctx) : null
@@ -105,22 +104,6 @@ function assertCalleeApplicable(id: string, unwrapped: boolean, ctx: Declaration
   if (head.k === "option") {
     throw new Error(`ts-lean internal error: the call of ${id} applies a value of an Option type${unwrapped ? " (an option of an option)" : " without unwrapping it"}`)
   }
-}
-
-/** The arguments a program call omits (T-FLOW-27, C01.21; D-02 Decision 6: padded from the callee's declared
- * signature, nothing left to Lean's unification). TypeScript lets a call omit trailing optional parameters and trailing
- * required ones of type `void`: each is the absent value `none` of its `Option` type, or the one value of a type that has
- * one (`x?: undefined`, `x?: void`: no option, T-P6-155, T-P6-165; a required `x: void`, T-P6-199). A rest parameter is never omitted (the front packs the trailing arguments into its list, possibly
- * empty). An omitted parameter of any other type (type-checked TypeScript has none) is refused rather than emitted as a
- * short (partial) application. */
-function omittedArguments(callee: string, given: number, ctx: DeclarationScope): readonly string[] {
-  const params = calleeType(callee, ctx)?.params
-  if (params === undefined || given >= params.length) return []
-  const types = declResolver(declsOf(ctx))
-  return params.slice(given).map((type, k) => {
-    if (types.resolve(type).k === "void") return "TsLean.JsVoid.dropped"
-    return undefinedAt(type, ctx.program.facts.types) ?? refuse("TSL-E500", `the call of ${inSource([callee])} omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
-  })
 }
 
 /** A call of a backward function (T-OUT-03, `backward-mode.ts`): `TsLean.Backward.settle` turns its completion and its

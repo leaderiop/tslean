@@ -476,13 +476,6 @@ const EFFECT_TYPE_MODEL = "pkg:effect/Effect#Effect"
  *  signature, so no library fact is asked for it (T-P6-240). */
 const PORT_OPERATION_MODEL = "pkg:effect/Context#Service.op"
 
-/** The type the argument `index` of a call of `fn` lands at, the arguments as JavaScript passes them: from the rest parameter on, an
- *  element of its list. `undefined` past the end of the signature. */
-function argumentTarget(fn: FunctionType, index: number): TsirType | undefined {
-  const { fixed, elem } = restSplit(fn)
-  return fixed[index] ?? elem
-}
-
 type Entry = Readonly<Record<string, unknown>>
 
 interface Context {
@@ -699,11 +692,12 @@ class Enumeration {
     return to === undefined ? [] : [{ k: "site", to, rule: "parameter", checkOnly: false }]
   }
 
-  /** The type the argument `index` of a port operation lands at: the parameter of the operation, a function value. `undefined` for an
-   *  operation that is not there or no function (no front end writes one): its arguments stay opaque. */
+  /** The type the argument `index` of a port operation lands at: the parameter of the operation, a function value (the arguments from
+   *  a rest parameter on are its one list, T-P6-249). `undefined` past the last parameter, and for an operation that is not there or no
+   *  function (no front end writes one): such an argument stays opaque. */
   private operationParameter(operation: TsirExpr | null, index: number): TsirType | undefined {
     const fn = operation === null ? undefined : this.shape(operation.type)
-    return fn?.k === "fn" ? argumentTarget(fn, index) : undefined
+    return fn?.k === "fn" ? fn.params[index] : undefined
   }
 
   /** The type behind `type`, aliases resolved; a `ref` to a declaration stays a `ref`. */
