@@ -278,8 +278,14 @@ const running = new Set()
 let ownStress = null
 /** The gate of the merged tree, which this one has started. It ends its own checks, and what it has begun of a merge it finishes: its group holds the git of that merge. */
 let second = null
+/** A signal ends this gate. It goes only when what it started is gone: until then nobody else may begin in this worktree, and no further command starts. */
+let isEnding = false
+const hasExited = (child) => new Promise((resolve) => (child === null || child.exitCode !== null || child.signalCode !== null ? resolve() : child.on("exit", resolve)))
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-  process.on(signal, () => {
+  process.on(signal, async () => {
+    if (isEnding) return
+    isEnding = true
+    const groups = [...running].map(({ pid }) => pid)
     for (const { pid } of running) {
       try {
         process.kill(-pid, signal === "SIGINT" ? "SIGTERM" : signal) // its whole group: a build of Lean outlives the step that started it
@@ -289,6 +295,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     }
     second?.kill("SIGTERM")
     ownStress?.kill("SIGTERM") // a gate itself: it ends its check, or has ended
+    if (groups.length > 0 || second !== null || ownStress !== null) await Promise.all([...groups.map(groupGone), hasExited(second), hasExited(ownStress)])
     process.exit(128 + os.constants.signals[signal])
   })
 }
@@ -349,6 +356,7 @@ async function groupGone(pid) {
 /** Runs one command, with what it says in the open file `log`, and resolves to its exit code; null when it did not start or was ended. */
 function runCommand([program, ...args], log, together = new Together()) {
   return new Promise((resolve) => {
+    if (isEnding) return
     const child = spawn("sh", ["-c", TIMED, "sh", program, ...args], { cwd: root, env: environment(args), stdio: ["ignore", log, log], detached: true })
     if (child.pid !== undefined) {
       running.add(child)
@@ -363,7 +371,7 @@ function runCommand([program, ...args], log, together = new Together()) {
       together.delete(child)
       if (together.ended) await groupGone(child.pid)
       running.delete(child)
-      resolve(code)
+      if (!isEnding) resolve(code)
     })
   })
 }

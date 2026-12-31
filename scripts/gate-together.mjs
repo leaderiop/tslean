@@ -79,10 +79,13 @@ function options() {
 // --- children ----------------------------------------------------------------
 
 const running = new Set()
+/** The exit code once a signal ends this. It goes only when the gate that it started is gone: until then the lock holds, and no second one stacks other branches under the checks. */
+let ending = null
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
+    ending ??= 128 + os.constants.signals[signal]
     for (const child of running) child.kill("SIGTERM") // a gate ends its checks itself
-    process.exit(128 + os.constants.signals[signal])
+    if (running.size === 0) process.exit(ending)
   })
 }
 /** Resolves to the exit code. What it prints goes to our own output. */
@@ -90,10 +93,12 @@ function run([program, ...args]) {
   mkdirSync(path.join(root, ".tmp"), { recursive: true })
   const child = spawn(program, args, { cwd: root, env: { ...process.env, TMPDIR: path.join(root, ".tmp") }, stdio: ["ignore", "inherit", "inherit"] })
   running.add(child)
+  if (ending !== null) child.kill("SIGTERM")
   return new Promise((resolve, reject) => {
     child.on("error", reject)
     child.on("exit", (code) => {
       running.delete(child)
+      if (ending !== null) return void (running.size === 0 && process.exit(ending))
       resolve(code ?? 1)
     })
   })

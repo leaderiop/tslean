@@ -420,11 +420,14 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     const head = git(made.joint, "rev-parse", "HEAD")
     expect(made.together("--merge", ...all(a))).toEqual({ status: 3, out: expect.stringContaining("another one runs in this worktree") })
     expect(git(made.joint, "rev-parse", "HEAD")).toBe(head)
+    writeFileSync(path.join(made.dir, "lingers-b"), "") // it needs a while to end
     child.kill("SIGTERM")
-    expect(await ended).not.toBe(0)
+    expect(await ended).toBe(143)
+    const lines = made.ran()
+    expect(lines, "the first is gone only when its checks are: another one may begin now").toContain("ended b")
+    expect(lines).not.toContain("end b")
     rmSync(path.join(made.dir, "hold-b"))
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    expect(made.ran()).not.toContain("end b")
+    rmSync(path.join(made.dir, "lingers-b"))
     expect(made.landed()).toEqual([""])
     // It left its mark, which holds up nobody: its process is gone.
     expect(land(made, a, b).status).toBe(0)

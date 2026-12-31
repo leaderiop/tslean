@@ -51,6 +51,10 @@ const uses = process.env.GATE_NOTES + "/uses-" + name
 if (existsSync(uses)) console.log(readFileSync(uses, "utf8"))
 if (name === "a") console.log("LEFT TO THE CHECK OF MAIN, a.test.ts")
 if (slow && name === "lean-build") while (process.cpuUsage().user < 1_000_000) for (let i = 0; i < 1e6; i++);
+process.on("SIGTERM", () => {
+  if (!existsSync(process.env.GATE_NOTES + "/lingers-" + name)) process.exit(143)
+  setTimeout(() => (appendFileSync(process.env.GATE_NOTES + "/ran.txt", "ended " + name + "\\n"), process.exit(143)), 1500)
+})
 while (existsSync(process.env.GATE_NOTES + "/hold-" + name)) await new Promise((done) => setTimeout(done, 50))
 const waits = process.env.GATE_NOTES + "/after-" + name
 const met = ([file, text]) => existsSync(file) && readFileSync(file, "utf8").includes(text)
