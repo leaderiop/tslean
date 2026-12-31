@@ -11,20 +11,33 @@ priority: normal
 depends_on: [T-P6-326]
 human_gate: null
 touches:
-  - "packages/translate/src/convert.ts"
+  - "packages/tsir/src/builtins/regex.ts"
+  - "packages/front/src/value-sources.ts"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/lower/stmt.ts"
   - "packages/front/src/lower/receiver-mutation.ts"
+  - "packages/front/src/lower/expr/ext-call.ts"
+  - "packages/front/src/lower/expr/lambda.ts"
+  - "packages/front/src/lower/expr/lib-call.ts"
+  - "packages/front/src/lower/expr/unknown-elements.ts"
+  - "packages/front/src/lower/expr/var.ts"
   - "packages/front/test/match-array-as-strings.test.ts"
+  - "packages/front/test/fixtures/match-array-as-strings/**"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/expr/landing.ts"
   - "packages/translate/test/match-array-as-strings.test.ts"
   - "packages/translate/test/fixtures/match-array-as-strings/**"
   - "packages/translate/test/comments-and-checker-panic.test.ts"
   - "packages/translate/test/fixtures/comments-and-checker-panic/**"
-  - "fixtures/README.md"
-  - "spec/README.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/components/012-jsstring-semantics.md"
+  - "spec/changes/CCR-EL-801.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-801
 ---
 
 # T-P6-356 — a match array where strings are expected
