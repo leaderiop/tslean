@@ -1,5 +1,5 @@
-import { addReaching, idName, stronglyConnected, walkExpr, walkStmts } from "@ts-lean/tsir"
-import type { SourceSpan, TsirExpr, TsirProgram, TsirStmt, TsirVisitor } from "@ts-lean/tsir"
+import { addReaching, idName, partsOfType, programTypeTable, stronglyConnected, walkExpr, walkStmts } from "@ts-lean/tsir"
+import type { SourceSpan, TsirExpr, TsirProgram, TsirStmt, TsirType, TsirVisitor, TypeTable } from "@ts-lean/tsir"
 import { REALM_ASSUMPTIONS } from "./ownership/realm.ts"
 import type { DateReliance } from "./ownership/realm.ts"
 import { completesNormally } from "./tsir-completion.ts"
@@ -20,21 +20,66 @@ const namesOf = (walk: Walk): Set<string> => {
 /** Whether the statement answers for an error of its body: it has a `catch`, or a `finally` that always leaves. */
 const swallows = (s: Extract<TsirStmt, { readonly k: "try" }>): boolean => s.handler !== null || (s.finalizer !== null && !completesNormally(s.finalizer))
 
-/** Every `try` that can answer for a full stack, by declaration in source order. The stack can be full in its body where a call of the body leads
- * to a function that calls itself, or where the declaration itself runs inside such a function, at any depth: then any call can be the one too many.
- * A function that is only mentioned counts as called. A function of a body that calls itself is refused (TSL-E213, TSL-E214, TSL-E232), so only declarations can. */
+/** Whether a value of the type can hold a function: a read of a number that a recursion gave does not run it again. */
+function holdsFunction(type: TsirType, types: TypeTable, met: Set<string> = new Set()): boolean {
+  const part = (of: TsirType): boolean => holdsFunction(of, types, met)
+  if (type.k === "fn") return true
+  if (type.k !== "ref") return partsOfType(type).some(part)
+  if (met.has(type.decl)) return false
+  met.add(type.decl)
+  const decl = types.decl(type.decl)
+  switch (decl?.k) {
+    case "alias": return part(decl.target)
+    case "record": return decl.fields.some((field) => part(field.type))
+    case "union": return decl.variants.some((variant) => part({ k: "ref", decl: variant.record }))
+    case "typeofUnion": return decl.members.some(part)
+    default: return false
+  }
+}
+
+/** One thing that can hold code: a declaration, or a local of one that can hold a function. */
+interface Holder {
+  readonly names: Set<string>
+  /** Each `try` in its code that can answer for a full stack. */
+  readonly tries: Set<TsirStmt>
+}
+
+/** Every `try` that can answer for a full stack, by declaration in source order. The stack can be full in its body where the body names something that
+ * leads to a function that calls itself, or where its code runs inside such a function, at any depth: then any call can be the one too many, and
+ * `for...of` over a list calls its iterator. A function that is only named counts as called. A local that can hold a function leads to what each value
+ * that it is given names, so closures that a loop puts into each other are a recursion too. Two locals of one name count as one. */
 export function caughtOverflows(program: TsirProgram): DateReliance[] {
+  const types = programTypeTable(program.modules)
+  const holders = new Map<string, Holder>()
   const decls = program.modules.flatMap((module) => [
-    ...module.functions.map((fn) => ({ id: fn.id, walk: inBody(fn.body) })),
-    ...module.constants.map((constant) => ({ id: constant.id, walk: inValue(constant.value) })),
+    ...module.functions.map((fn) => ({ id: fn.id, isCode: true, walk: inBody(fn.body) })),
+    ...module.constants.map((constant) => ({ id: constant.id, isCode: holdsFunction(constant.type, types), walk: inValue(constant.value) })),
   ])
-  const mentions = new Map(decls.map(({ id, walk }): [string, ReadonlySet<string>] => [id, namesOf(walk)]))
-  const next = (id: string): ReadonlySet<string> => mentions.get(id) ?? new Set()
-  const recursive = new Set(stronglyConnected(mentions.keys(), next).filter((group) => group.length > 1 || next(group[0]!).has(group[0]!)).flat())
-  const leads = addReaching(new Set(recursive), mentions.keys(), next)
+  /** A name in the code of `owner`: a local is one of that declaration. */
+  const keyIn = (owner: string, name: string): string => (name.startsWith("l:") ? `${owner} ${name}` : name)
+  const add = (key: string, owner: string, walk: Walk): void => {
+    const holder = holders.get(key) ?? { names: new Set(), tries: new Set() }
+    holders.set(key, holder)
+    for (const name of namesOf(walk)) holder.names.add(keyIn(owner, name))
+    walk({ stmt: (s) => void (s.k === "try" && swallows(s) && holder.tries.add(s)) })
+  }
+  for (const { id, isCode, walk } of decls) {
+    if (isCode) add(id, id, walk)
+    walk({
+      stmt: (s) => {
+        if (s.k === "let" && s.init !== null && holdsFunction(s.type, types)) add(keyIn(id, s.id), id, inValue(s.init))
+        else if (s.k === "assign" && s.target.k === "local" && holdsFunction(s.value.type, types)) add(keyIn(id, s.target.local), id, inValue(s.value))
+        else if (s.k === "forOf" && holdsFunction(s.iterable.type, types)) add(keyIn(id, s.binding), id, inValue(s.iterable))
+      },
+    })
+  }
+  const next = (key: string): ReadonlySet<string> => holders.get(key)?.names ?? new Set()
+  const recursive = new Set(stronglyConnected(holders.keys(), next).filter((group) => group.length > 1 || next(group[0]!).has(group[0]!)).flat())
+  const leads = addReaching(new Set(recursive), holders.keys(), next)
   // A set is walked with what is added to it on the way.
   const inside = new Set(recursive)
-  for (const id of inside) for (const called of next(id)) if (mentions.has(called)) inside.add(called)
+  for (const key of inside) for (const called of next(key)) if (holders.has(called)) inside.add(called)
+  const triesInside = new Set([...inside].flatMap((key) => [...holders.get(key)!.tries]))
 
   const out: DateReliance[] = []
   for (const { id, walk } of decls) {
@@ -43,14 +88,16 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
       stmt: (s) => {
         if (s.k !== "try" || !swallows(s)) return
         let first: { readonly span: SourceSpan; readonly what: string } | undefined
+        const oneTooMany = (span: SourceSpan): void => {
+          if (triesInside.has(s)) first ??= { span, what: "it runs inside a function that calls itself, so any call can be the one too many" }
+        }
         inBody(s.body)({
+          stmt: (inner) => void (inner.k === "forOf" && oneTooMany(inner.iterable.span)),
           expr: (e) => {
             const name = e.k === "call" ? e.callee : e.k === "var" ? e.ref : undefined
-            const isRecursion = name !== undefined && leads.has(name)
-            const isCall = e.k === "call" || e.k === "libCall" || e.k === "extCall"
-            if (!isRecursion && !(isCall && inside.has(id))) return
-            if (first !== undefined) return
-            first = { span: e.span, what: isRecursion ? `\`${idName(name as never)}\` ${recursive.has(name) ? "" : "leads to a function that "}can call itself without a bound that the program shows` : "it runs inside a function that calls itself, so any call can be the one too many" }
+            const key = name === undefined ? undefined : keyIn(id, name)
+            if (key !== undefined && leads.has(key)) first ??= { span: e.span, what: `\`${idName(name as never)}\` ${recursive.has(key) && !name!.startsWith("l:") ? "" : "leads to a function that "}can call itself without a bound that the program shows` }
+            else if (e.k === "call" || e.k === "libCall" || e.k === "extCall") oneTooMany(e.span)
           },
         })
         if (first !== undefined) found.push(first)

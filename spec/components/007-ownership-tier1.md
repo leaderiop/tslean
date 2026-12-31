@@ -1708,11 +1708,17 @@ record in `realmReliances` (`caughtOverflows`, `packages/front/src/caught-overfl
 a `catch`, or with a `finally` that always leaves, and
 
 - a function that its body calls or mentions can lead to one that calls itself, or
-- its function is one that calls itself, or can be called from one, and the body calls anything.
+- its function is one that calls itself, or can be called from one, and the body calls anything or walks a
+  list with `for...of`, which calls the iterator of the list.
+
+A local that can hold a function leads to what each value that it is given names: `const g = down`,
+`const g = (k) => down(k)`, a list of functions. So closures that a loop puts into each other
+(`const h = g; g = (k) => h(k) + 1`) are a recursion too. A number that a recursion gave leads nowhere.
 
 This can name a `try` too many: a recursion that always ends early has an entry too. No entry of its own have
-a recursion through a function that is given, a deep value that a built-in walks (`JSON.stringify`) and an
-error that an Effect catches. The module-wide entry covers them.
+a recursion through a function that is given, to a function or to a callback in it, a deep value that a
+built-in walks (`JSON.stringify`), an error that an Effect catches, and a list pattern (`const [a, b] = xs`)
+in a function that a recursion calls: Node calls the iterator there, and the TSIR has reads of the places. The module-wide entry covers them.
 
 The ninth (T-P6-322) is about the engine, as the fifth is, and it is module-wide only. In
 the model a text, a list, a `Map`, a `Set` and a `bigint` have any size. An engine has a greatest one:
