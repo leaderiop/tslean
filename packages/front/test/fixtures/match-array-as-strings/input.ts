@@ -36,3 +36,8 @@ export function folded(m: RegExpMatchArray): string { return m.reduce((acc, x) =
 export function sorted(m: RegExpMatchArray): number { return m.slice(1).sort((a, b) => (a ?? "").length - (b ?? "").length).length }
 export function flattened(m: RegExpMatchArray): number { return m.slice(1).map((x) => x.length).length }
 export function joined(m: RegExpMatchArray): string { return m.slice(1).join("-") }
+export function andTested(s: string): number { const m = s.match(/(a)(b)?/); if (m && s.length < 9) { m.shift(); return m.length } return -1 }
+export function nullFirst(s: string): number { const m = s.match(/(a)(b)?/); if (null === m) return -1; m.shift(); return m.length }
+export function named(m: RegExpMatchArray): number { const xs = m.slice(1); return xs.map((y) => (y ?? "").length).length }
+export function namedRead(m: RegExpMatchArray): number { const xs = m.slice(1); return xs.length }
+export function declaredMapped(m: RegExpMatchArray): number { const xs: readonly string[] = m.slice(1); return xs.map((y) => y.length).length }

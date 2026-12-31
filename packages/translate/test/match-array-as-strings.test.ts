@@ -22,7 +22,7 @@ describe("a match array where strings are expected (T-P6-356)", () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const mod = program.modules.find((m) => m.path === REL)!
     const names = mod.functions.filter((f) => f.exported)
-    expect(names.length).toBe(65)
+    expect(names.length).toBe(66)
     const node = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (s: string) => unknown>
     // Node's own words for the nine: an `undefined` in a list of strings, or a TypeError.
     expect(JSON.stringify([node["captures"]!("a"), node["tail"]!("a")])).toBe('[["a","a",null],["a",null]]')

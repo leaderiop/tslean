@@ -250,7 +250,7 @@ or a `try`'s state like any assigned local), when all of these hold:
   (`out.length`, `out[0]`), the receiver of a built-in that returns a value, a fresh copy or a part
   (`m.get(k)`, `m.has(k)`, `xs.slice()`), an array spread item (`[...out]`), the iterable of a
   `for…of` whose body does not update it (JavaScript's iteration is live, §7), a test of whether it is there (T-P6-356: `m === null`,
-  `!m`, `if (m)`, `m && c` as a condition; `const n = m && m` and `m ?? []` give it a second name), and `return out`,
+  `!m`, `if (m)`; an operand of `&&`, `||` or `??` may be the value of the whole, so `if (m && c)`, `const n = m && m` and `m ?? []` give it a second name), and `return out`,
   which moves it out, all in the local's own frame. `return Object.freeze(out)` is the same move, as are
   `Object.seal(out)`, `Object.preventExtensions(out)`, one around another, and a cast of any of these (T-P6-299): the
   call returns its operand (ECMA-262 §20.1.2.6, §20.1.2.20, §20.1.2.22), and no statement of the frame runs after it but those of

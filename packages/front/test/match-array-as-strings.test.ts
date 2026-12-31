@@ -12,14 +12,14 @@ const REL = `${DIR}/input.ts`
 /** The writes of a match array that has a second name, or is not the program's own. */
 const REFUSED: Readonly<Record<string, string>> = {
   alias: "TSL-E313", aliasOr: "TSL-E313", aliasNullish: "TSL-E313", aliasAnd: "TSL-E313", aliasChosen: "TSL-E313", aliasHeld: "TSL-E313", later: "TSL-E313", given: "TSL-E313",
-  other: "TSL-E102",
+  other: "TSL-E102", andTested: "TSL-E313",
 }
 
 it("a match array is written where it has no second name, and a test for its absence is none", async () => {
   const { outcomes } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
   const refused = outcomes.filter((o) => o.status === "refused").map((o) => [o.decl.split("#")[1], o.codes[0]])
   expect(Object.fromEntries(refused)).toEqual(REFUSED)
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "extracted").length).toBe(21)
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "extracted").length).toBe(25)
 })
 
 const TEXT: TsirType = { k: "str" }
@@ -32,6 +32,8 @@ it.each<[string, { readonly gives?: TsirType; readonly takes?: TsirType }]>([
   ["concatenated", { gives: MAYBE }],
   ["copied", { gives: MAYBE }],
   ["joined", { gives: MAYBE }],
+  ["named", { gives: MAYBE, takes: MAYBE }],
+  ["declaredMapped", { gives: MAYBE, takes: TEXT }],
   ["sorted", { gives: MAYBE, takes: MAYBE }],
   ["mapped", { takes: MAYBE }],
   ["ownTexts", { gives: TEXT, takes: TEXT }],
@@ -65,7 +67,9 @@ it("a list of the program's own that says `undefined` gives, after its own test,
 it.each<[string, readonly TsirType[]]>([
   ["readInCallback", [MAYBE, TEXT]],
   ["readInLoop", [MAYBE, TEXT]],
-])("%s: an element is read as it is where `undefined` is taken, and as a string elsewhere", async (name, reads) => {
+  ["namedRead", [{ k: "array", elem: MAYBE, readonly: false }]],
+  ["declaredMapped", [{ k: "array", elem: TEXT, readonly: true }]],
+])("%s: what a name of an element, or of a list of them, is read as", async (name, reads) => {
   const { program } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
   const fn = program.modules.find((m) => m.path === REL)!.functions.find((f) => f.name === name)!
   const found: TsirType[] = []

@@ -29,6 +29,8 @@ export function listed(s: string): readonly (readonly string[])[] { const m = s.
 export function inTuples(s: string): readonly (readonly [string, readonly string[]])[] { const m = s.match(/(a)(b)?/); return m === null ? [] : [["k", m]] }
 const wordsOf = (words: Readonly<Record<string, readonly string[]>>): number => (words["k"] ?? []).length
 export function valueOf(s: string): number { const m = s.match(/[ab]/g); return m === null ? -1 : wordsOf({ k: m }) }
+const wordsIn = (words: ReadonlyMap<string, readonly string[]>): number => (words.get("k") ?? []).length
+export function valueOfMap(s: string): number { const m = s.match(/[ab]/g); if (m === null) return -1; const held = new Map([["k", m]]); return wordsIn(held) }
 
 // A callback, and the members that give an element.
 export function lengths(s: string): readonly number[] { const m = s.match(/a+/g); return m === null ? [] : m.map((x) => x.length) }

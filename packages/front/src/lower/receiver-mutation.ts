@@ -630,12 +630,11 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
       else visitExpr(part as TsirExpr, frame)
     }
   }
-  /** The tests of `test`: a local that is only asked for its presence (`x === null`, `!x`, `x && x.length > 0` as a condition) gets no second name. */
+  /** The tests of `test`: a local that is only asked for its presence (`if (x)`, `x === null`, `!x`) gets no second name. */
   const visitTest = (test: TsirExpr, frame: Frame): void => {
     const asked = localOf(test)
     if (asked !== undefined) occurrences.push({ local: asked, frame })
     else if (test.k === "not") visitTest(test.arg, frame)
-    else if (test.k === "logic" && test.op !== "nullish") for (const side of [test.l, test.r]) visitTest(side, frame)
     else visitExpr(test, frame)
   }
   const visitExpr = (e: TsirExpr, frame: Frame): void => {
