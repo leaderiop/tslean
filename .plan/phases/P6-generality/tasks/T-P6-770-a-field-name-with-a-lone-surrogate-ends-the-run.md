@@ -14,15 +14,18 @@ touches:
   - "packages/translate/src/print.ts"
   - "packages/translate/src/refusal.ts"
   - "packages/translate/src/oracle.ts"
-  - "packages/translate/src/codec.ts"
   - "packages/translate/src/translation.ts"
   - "packages/translate/src/defects.ts"
   - "packages/translate/test/a-name-that-is-no-text.test.ts"
+  - "packages/translate/test/fixtures/a-name-that-is-no-text/**"
+  - "packages/translate/test/recorded/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-770.md"
   - "vitest.config.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-770
 ---
 
 # T-P6-770 — A field name with a lone surrogate ends the translation of the whole project
