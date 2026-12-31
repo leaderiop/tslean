@@ -9,7 +9,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { leanTerm } from "./support/value-printer.ts"
+import { leanTerm, resultGuard } from "./support/value-printer.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -129,11 +129,12 @@ describe("an overload set whose signatures have no name agrees with Node, called
     expect([...translation.declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
     const texts = paths.map((path) => translation.files[translation.modules.get(path)!.file]!.split("\n").filter((l) => !l.startsWith("import ")).join("\n"))
     const node: Record<string, Fn> = Object.assign({}, ...(await Promise.all(paths.map((path) => import(pathToFileURL(join(REPO, path)).href)))))
-    const guard = (name: string, s: string, value: number) =>
-      `#guard (match (${namespacePrefix(name === "here" ? paths[0]! : paths[1]!, DEFAULT_LEAN_ROOT)}.${name} (ε := Empty) (TsLean.JsString.ofUtf16 ${JSON.stringify(s)})).run with | some (.ok v) => v == (TsLean.JsNum.int (${value})) | _ => false)`
+    const mod = program.modules[0]!
+    const guard = (name: string, s: string, value: unknown) =>
+      resultGuard(`${namespacePrefix(name === "here" ? paths[0]! : paths[1]!, DEFAULT_LEAN_ROOT)}.${name} (ε := Empty) ${leanTerm(s, { k: "str" }, mod)}`, value, { k: "num" }, mod)
     // The two signatures are both called, and the implementation calls itself.
     expect(CALLS.map(([name, s]) => node[name]!(s))).toEqual([-1000, -98, -97, 8001, 811, 803, 4007, 407, 403])
-    const outcome = await lean([HEADER(program.modules), ...texts, ...CALLS.map(([name, s]) => guard(name, s, node[name]!(s) as number)), guard("far", "a", 1)].join("\n"), { name: "OverloadWithoutAName" })
+    const outcome = await lean([HEADER(program.modules), ...texts, ...CALLS.map(([name, s]) => guard(name, s, node[name]!(s))), guard("far", "a", 1)].join("\n"), { name: "OverloadWithoutAName" })
     // The false guard is the only error, so every other one holds.
     expectRejected(outcome, FALSE_GUARD, { times: 1 })
   })

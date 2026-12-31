@@ -479,9 +479,11 @@ export function refuseVanished(program: TsirProgram, outcomes: DeclarationOutcom
 /** The row of the generic function whose instance `id` names (`v:a.ts#g__str` of `v:a.ts#g`), for an instance without a row: a
  * generic overload set is refused as one, and no instance of it is lowered (T-P6-669). */
 function rowOfGeneric(rows: ReadonlyMap<string, number>, id: string): number | undefined {
-  if (!id.startsWith("v:")) return undefined
-  for (let end = id.indexOf("__", id.indexOf("#") + 2); end !== -1; end = id.indexOf("__", end + 1)) {
-    const row = rows.get(id.slice(0, end))
+  const module = idModule(id)
+  if (module === undefined || !id.startsWith("v:")) return undefined
+  const name = idName(id)
+  for (let end = name.indexOf("__", 1); end !== -1; end = name.indexOf("__", end + 1)) {
+    const row = rows.get(`v:${module}#${name.slice(0, end)}`)
     if (row !== undefined) return row
   }
   return undefined

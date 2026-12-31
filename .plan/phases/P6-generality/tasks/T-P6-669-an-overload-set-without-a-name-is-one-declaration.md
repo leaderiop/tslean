@@ -80,3 +80,8 @@ TypeScript takes this without an error. `overloadRun` (`lower/module.ts`) puts t
 ### 2026-12-31T12:30Z · obj-O1 · third round (tests only)
 - **The sweep of lost checker reads reaches the new question** (`declarationsOf` in `moduleDeclId`), asked by the reviewer: fixture `panic-nameless-signature`, a set that fits and is used, a set that is refused and is used, and a use of that use. A panic at any of its reads accepts nothing that is refused without it.
 - **Ran:** `lower-panic-fixtures` and both files `overload-implementations`, 312 passed. No source file changed.
+
+### 2026-12-31T12:57Z · obj-O1 · fourth round (two guards were red at the landing)
+- **`id-grammar-guard`:** `rowOfGeneric` cut an id by hand. It reads the module and the name with `idModule` and `idName` now.
+- **`value-printer-guard`:** the test of `overload-without-a-name` wrote its Lean values itself. It uses `support/value-printer.ts` now.
+- **Ran:** `tsc`, `check-test-types`, both files `overload-implementations` and all 24 files `*guard*` of `tests` and `packages`: 26 files, 579 passed.
