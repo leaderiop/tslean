@@ -41551,7 +41551,7 @@
   ],
   "format": "tsl-report/1",
   "project": {
-    "auditProgram": "text",
+    "auditProgram": "compiled",
     "claimLevels": {
       "ASSUMED": "a trust point from the assumption register that the claims beside it rest on; listed with the property, never a headline",
       "BOUNDED": "every query of the spec was answered unsat within depth N; a statement about inputs up to that bound, not a proof",
