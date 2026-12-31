@@ -359,3 +359,15 @@ Arithmetic on fractions (T-P11-02 to T-P11-05).
 - **The wide run** is the gate of landing place 1 on 930019bbd, this stack on the main that has T-P6-754, `features/` included. I started one on 4c12b1645; it refused, since main had moved, and I did not run the same again beside that gate.
 - **Not run by me:** `library` as a gate check, step 88, `features/`, `check-gate-readers`: they belong to that gate. The census file was made by `tsl-census.mjs --corpus generality`.
 - **Baseline-only:** no. **Flakes:** none seen.
+
+### 2026-12-31T02:55Z · obj-O1-rev-262 · reds of the landing: review, approved; done
+
+- **Approved:** 930019bbd with the entry of 7a69be675. The `done` of 00:55Z was too early: `library` had not run, and I did not ask for it. This entry takes its place.
+- **Kind of change:** wide (PROTOCOL §9.2). The whole run is the gate of landing place 1 on 930019bbd: green on 2026-12-31, exit 0, all 30 checks, by the word of ab0b6d688e5b7ff60. Test files run and reused: `cli` 65 and 42, `translate` 22 and 407 with `minus-zero-census` run, `front` 11 and 358, `drt` 5 and 46, `tsir` 0 and 61, `smt` 0 and 23, the scripts 62 and 44, `features` 12 and 3. `library`, `generality-census` (step 88), `throw-free`, `drt-mutation` and `gate-readers` (1,235 of 1,235) are green. `analyze-lean-replay` was red once, while its Lean build waited for the one of `library`, and green in the run alone, 38 of 38. After `cli-suite` the queue wrote that the worktree had changed during the run and kept no record of it; the tracked files are unchanged, and what it saw is not known.
+- **Read:** the whole difference from 04fdb5040. No file of `packages/*/src` changed. `check-lean-axioms.mjs` is as it was; the census of the functions without a theorem left the library and keeps its rule, apart from `JsNum.fold` and `Unknown.fold`, the tools of the theorems themselves.
+- **Each changed row** says what Node does with -0 (`case 0`, the truth tests), or asks for the property and not for the value that the solver happens to take. `farWrong` leaves only 100 as an allowed input that breaks its promise.
+- **The limit in `report-size`, 3 to 4 million characters: accepted.** The row is there to catch an input whose equal parts are not shared. One such input has 1.1 million, and the report has two for each of thirty rows.
+- **Seen by a user:** `1 / 0` in a constant is emitted as Infinity, where it was refused. I had checked that text on 1,500 random constants: 1,023 are emitted, and each of them has Node's value in Lean. The report of `analyze` can grow.
+- **`check-gate-readers.mjs --any` on 7a69be675:** exit 0, run by me and by the author after his entry was written; 1,224 of 1,235 test files had a record that counts at that moment, while the gate still ran.
+- **Mistakes by hand:** three by the author, each killed. None by me.
+- **After the landing:** the mutants of T-P6-717 that the change of the library calls for run on `main` within 24 h, by a868d9042a7000864 (§9).
