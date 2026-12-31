@@ -12,14 +12,16 @@ depends_on: [T-P6-329]
 human_gate: null
 touches:
   - "packages/front/src/lower/module-init.ts"
-  - "packages/front/test/construct-coverage.test.ts"
-  - "packages/front/test/fixtures/construct-coverage/**"
+  - "packages/front/test/a-proxy-beside-a-class.test.ts"
+  - "packages/front/test/fixtures/construct-coverage/classes/input.ts"
   - "spec/components/016-construct-coverage.md"
+  - "spec/changes/CCR-EL-776.md"
   - "docs/unsupported-features.md"
+  - "vitest.config.ts"
 kpis: [TSL-C4]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-776
 ---
 
 # T-P6-631 — A Proxy beside a class
