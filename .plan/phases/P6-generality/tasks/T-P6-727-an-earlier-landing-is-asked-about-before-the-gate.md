@@ -3,7 +3,7 @@ id: T-P6-727
 title: "Whether an earlier landing is still whole is asked before the gate runs, and what the round itself takes away stands apart from what main has lost"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T22:35Z
 size: S
@@ -62,14 +62,24 @@ So that nobody answers it by habit:
 6. An answer without a reason does not count. The gate never writes one by itself. An answer that cannot be read counts as none.
 
 ## Acceptance criteria
-- [ ] First, before the change: rows for a real loss (a revert on main, a loss by hand, a rebase of another task that lost it, a loss in the round itself) are refused, and they still are after it.
-- [ ] A row: the question comes before any check has run.
-- [ ] A row: main loses the landing while the checks run; the merge is refused.
-- [ ] A row: an answer that was given at the start is not asked for again at the merge, and does not cover a loss that came later.
-- [ ] Rows: a written answer with its reason is not asked for again, also by the next round; it is asked for again when a further change touches the landing, or when the landing is another; without a reason, or unreadable, it does not count.
-- [ ] A row: a written answer about main does not cover what the round itself takes away.
-- [ ] A row: what the round takes away stands first, apart from what main had lost.
-- [ ] The case of 2026-12-30, replayed in a worktree of its own without its checks: the time until the answer, and how many lines are left in each part.
+- [x] First, before the change: rows for a real loss (a revert on main, a loss by hand, a rebase of another task that lost it, a loss in the round itself) are refused, and they still are after it.
+- [x] A row: the question comes before any check has run.
+- [x] A row: main loses the landing while the checks run; the merge is refused.
+- [x] A row: an answer that was given at the start is not asked for again at the merge, and does not cover a loss that came later.
+- [x] Rows: a written answer with its reason is not asked for again, also by the next round; it is asked for again when a further change touches the landing, or when the landing is another; without a reason, or unreadable, it does not count.
+- [x] A row: a written answer about main does not cover what the round itself takes away.
+- [x] A row: what the round takes away stands first, apart from what main had lost.
+- [x] The case of 2026-12-30, replayed in a worktree of its own without its checks: the time until the answer, and how many lines are left in each part.
 
 ### 2026-12-30T22:35Z · obj-O7-rev-421 · todo → in-progress
 - Written on top of T-P6-723, branch tsl/T-P6-727. The written answers get a file of their own, .plan/LANDED-BEFORE.md.
+
+## Handoff log
+
+### 2026-12-31T02:29Z · obj-O7-rev-421 · in-progress → review
+- **What it does:** `landingQuestion` in `scripts/lib/gate-rebase.mjs` asks for each earlier landing what is not whole, and puts each loss under the commit of main that made it, or under the round itself. `gate.mjs` asks before its first check and again at the merge; `gate-together.mjs` asks when it puts a branch in place, and its gate asks for all of them together before the checks.
+- **Answers:** what the round takes away is answered with `--without <landing>:<sum>`; the sum is made of all lines that are lost, so more of them is another sum. What main has lost is answered with a line in `.plan/LANDED-BEFORE.md` on main: landing, later commit, reason. The old form, `--without <landing>` alone, is refused as a usage error, since it covered what came later too.
+- **Fewer questions (point 4 of the scope):** a file that is only in conflict raises none when git shows that every line of the landing is in it. A file without lines, or one that a merge would change back, still does.
+- **The case of 2026-12-30, replayed** (d038954d3 on cbc272633): the answer takes about 10 s at a load of about 90. The round takes away 17 lines of the output in three landings, answered with three sums. Main had lost what 24 pairs of landing and commit name, in 131 lines; without point 4 there were 151 pairs, 126 of them for `vitest.config.ts`, where nothing was lost.
+- **The new rows on the old gate:** 23 of 46 red. On the new gate all 46 are green.
+- **Checks on c7ae66dc1** (on T-P6-723, 115ba417e): types; gate 30, gate-main-moved 30, gate-table 57, gate-again 4, gate-stages 6, gate-merge 31, gate-landed-before 46 and gate-together 40 tests, all green; check-gate-readers; static-steps, source-readers, guards, source-rows, documents, test-lists.
