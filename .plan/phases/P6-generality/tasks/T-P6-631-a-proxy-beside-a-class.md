@@ -3,7 +3,7 @@ id: T-P6-631
 title: "A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T08:57Z
 size: M
@@ -48,9 +48,9 @@ A class is an object that others can write (`Fields.prototype.doubled = …`), a
 5. Change *Refused for good* in EL-COMP-016, with a sample for a class beside a proxy.
 
 ## Acceptance criteria
-- [ ] Each way of step 2 is a row with Node's answer, and the class stays refused in it
-- [ ] An unrelated class beside `new Proxy` is accepted, red before the change
-- [ ] Hand-applied mutants of each new condition are killed
+- [x] Each way of step 2 is a row with Node's answer, and the class stays refused in it
+- [x] An unrelated class beside `new Proxy` is accepted, red before the change
+- [x] Hand-applied mutants of each new condition are killed
 - [ ] The unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -59,3 +59,20 @@ A class is an object that others can write (`Fields.prototype.doubled = …`), a
 
 ### 2026-12-31T08:57Z · obj-O9 · claimed
 - Branch `tsl/T-P6-631`, on main, on the coordinator's order. Nothing of it was on main or on a branch. Counted first: no file of the scored libraries has `Proxy`, `WeakRef` or `eval`, and the 2 `TSL-E244` there have other causes, so it brings 0 declarations of them. First slice: `new Proxy` with a handler that is written in place.
+
+### 2026-12-31T10:34Z · obj-O9 · claimed → review
+- Did: `new Proxy(target, { … })` leaves the classes of the program alone when the handler is an object literal written in place, each trap a function written there, only `get`, `set`, `has`, `deleteProperty`, `apply`, `construct`, and no `this` or `super` in a trap. The function with the proxy stays refused (`TSL-E310`). EL-COMP-016 *Refused for good*, a sample beside a class, `docs/unsupported-features.md`.
+- Brings 0 declarations of std-semver, tempo, zod and `fixtures/apps`: none of their files has `Proxy`, `WeakRef` or `eval`.
+- Refused as before, by name: a handler from a variable, a caller or a spread, with a computed name or with `__proto__`; `ownKeys`, `getOwnPropertyDescriptor` and the other five traps; `Proxy.revocable`; `Proxy` under another name or handed on; `globalThis.Proxy`; `Reflect.get(t, k, receiver)` in a trap, which refuses every class without a proxy too; `eval`; `import(x)` of a computed text. `new WeakRef` already left the classes alone.
+- Found by the rows and mutants: `super.valueOf()` in a trap gives the handler back, which the first version accepted; closed. A limit on the parameters of a trap was superfluous: what a trap is given is judged where it is handed over (8 probes with the limit off, all refused).
+- Two programs, `module-statements-proxy` (its recording is made again) and `ownership-realm`, lose the assumption about unread code (`a:unread-code.debugger`), since such a proxy makes no code out of a text. The state of the first is written through the proxy and stays refused, same codes and places. The comment of the fixture gave the old reason and is changed
+- To check: a caller outside the program can hand `Object.prototype` to `Object.assign(x, { ownKeys, getOwnPropertyDescriptor })`, and then every handler has these traps. The class stays accepted there, as it does today for `Object.assign(x, { doubled })` with its prototype and no proxy. The same write inside the program is refused, with a row.
+- Acceptance at 3d964c866: `module-statements`, `construct-coverage` and the new file 52 of 52; PROTOCOL §7: `static-steps`, `source-readers`, `source-rows`, `guards`, `check-gate-readers --any --since 0`, `record-tsir --check` exit 0; `compare-outputs --package front` against 2ac76b952: 4 of 784 programs, no Lean and no outcome of a declaration that was there (the new sample, a changed comment, two texts of one assumption). At 7d839ee91, with the same source: 17 files of the front suite, `lower-panic*`, `deep-types-cost` and `construct-coverage` among them, 4434 of 4434
+- Baseline-only: no; `pnpm check` is the sentinel's
+- Not run: the unsound suite and the false-theorems suite (their box is open), the whole front suite
+- Probes: 17 mutants by hand against the new file, all killed, three after a better row
+- Evidence: `packages/front/test/a-proxy-beside-a-class.test.ts`: 35 programs that Node runs, 4 where the class stays, 31 where it changes
+- Deviations: `built-in-unshown.ts` did not change: it asks about built-ins, and a list beside a proxy stays as it was
+- To check: `PLAIN_TRAPS` is a list of names that built-ins have too, so `tests/builtin-facts-guard.test.ts` has an exception for it, with the reason: they name functions of a handler that the program writes
+- Flakes: the row "are one changed line each" of `gates-on-the-repository` met its limit of 60 s once at a load over 100; green alone and in the second run of the part
+- Open: no row has a value out of a package that nobody read. The rule does not look at where a target comes from, and `module-state-package` (code of packages) is green
