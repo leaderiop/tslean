@@ -3,7 +3,7 @@ id: T-P6-723
 title: "A run of the queue that was killed outright holds no slot, and no script loses the end of its output"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T19:06Z
 size: M
@@ -128,3 +128,15 @@ T-P6-714 repaired the loss in the scripts that print a report. `low.mjs` had it 
 - **On the join c73686d3c** (on T-P6-720 ba6be5da1 and T-P6-718 b7a480775): by the reviewer made-record, declared-inputs and handed-over (71 tests) and the static steps, green; by me nothing has ended yet.
 - **Not ended at this handoff, run by place 2 on the join or by its gate:** test-record and source-readers on this head.
 - **Not run by me:** the other 97 affected files. I ended that run on the coordinator's order, without a red. The named files run once on the join of the round (place 2), the others in its gate.
+
+### 2026-12-31T01:22Z · obj-O1-rev-430 · review → done (head 87be322cb)
+  - **Did:** read the eleven commits: how a slot names the scope of its command, when the watchdog or a waiting run may end that scope, what a waiting run says, the one way to end a script after its output, the static row with its exceptions, and the rows. Approved.
+  - **Acceptance:** criteria 2, 3, 4, 6 and 7 are met. Criteria 1 and 5 stay unticked in one half each: the case and the loss are shown on the base in the closed box by a script, but the rows themselves have not run on the old `heavy.mjs`. The box has no systemd, and nobody runs the old `heavy.mjs` with a real scope outside it; the coordinator has agreed to that for criterion 1. Whole suites: in the gate. The test files that count or list what the round changes run once on its join, at landing place 2.
+  - **Tree:** code c73686d3c on T-P6-720; its commits are equal by range-diff to those I read. 87be322cb changes the task file only.
+  - **Probes:** none in code that ends processes, as the task asks.
+  - **Commands:** on 699665564: heavy-killed, handed-over, heavy-queue, heavy-guards, check-slots, script-limits, blocking-calls-guard and memory-scope, 322 tests. On 173ffbd7f: lean-canary, ts-canary and worker-result, 72 tests. On c73686d3c: made-record, declared-inputs and handed-over, 71 tests. All exit 0. Static steps on all three: the partial run passed.
+  - **By the author, not repeated by me:** all runs in the closed box, `check-gate-readers` and the gate parts on 699665564, source-readers on 173ffbd7f, the first seven of the affected files.
+  - **Not run by me:** test-record and source-readers on c73686d3c, which had not ended at the author either: test-record runs on the join, source-readers in the gate. The other 97 affected files; the whole suites; `pnpm check`.
+  - **Limits:** without a known scope, a slot whose run and watchdog are both killed stays held, and is named. If nobody waits, what a killed run left stays until somebody does.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+  - **Valid for:** 87be322cb, and each rebase of it whose range-diff shows only equal commits.
