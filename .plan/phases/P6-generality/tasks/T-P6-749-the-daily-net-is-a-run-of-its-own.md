@@ -130,3 +130,18 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 - Deviations: none
 - Open: 1. The real part. 2. Clock and processor time of one real day before and after: measured by obj-O3 after the landing.
 - Next: T-P6-765 stands on this branch.
+
+### 2026-12-31T08:11Z · a091-successor-2 · review, after the first reading
+- Three commits since the entry above:
+  1. 57b62da2e, a fault that the reviewer a16a6959638695214 found: when the process of a running file died while another file was held back, the part never ended. vitest reports a dead process only after all files have ended, and the held one is among them. Now each file writes its process number, and the reporter looks every second whether it lives; after two looks without it the part ends, is red, and nothing of it counts.
+  2. 2f040c76f, a fault that the fourth real part showed: the file whose age let the part start beside a landing was not among those that ran before it gave way, for vitest runs `features/` after all others. Now a part that starts beside a landing takes only what has waited 36 hours, the longest wait first, at most four files, which begin at once; a file of `features/` goes alone.
+  3. e6596250e: two type errors of 2f040c76f, and the name of the row of 57b62da2e in the guard of the source rows. Both were red in the gate parts first.
+- **The real part of files, fourth try** (code of be453b4b0, main 80d5f6629, seed 1759659821): 8 of 39 files compared, 0 records wrong. It gave way because a landing had waited longer than 60 s; a commit of main came while it stood in the queue, and it kept its place. 1,966 s on the clock, 1,456 s of them in the queue; 879 s user and 190 s system time; at most 6.8 GiB.
+- **The real part of files with the new rule** (code of 2f040c76f, which differs from e6596250e only in `null` for `0`; main c18502b22, seed 1620051890): the late file `features/authorization.steps.test.ts` went alone and was compared, 1 of 1, 0 wrong. Three commits of main came while it stood in the queue beside a landing, and it kept its place. 696 s on the clock, 683 s of them in the queue; 16 s user and 20 s system time; at most 0.8 GiB. It was not asked to give way.
+- **The real part of the check-steps** (code of be453b4b0, main a30e74fa9): 103 of 103 ran and passed, nothing reused. 2,876 s on the clock, 1,035 s of them in the queue; 2,790 s user and 465 s system time; at most 12.8 GiB. The three later commits change nothing in such a part: they touch the choice of test files (`nextPart`) and how the reporter of vitest holds files back; the branch of `scripts/net.mjs` for the check-steps and what it takes from `run-marks.mjs` (`begunOf`, `doneOf`, `STOP`) are the same.
+- In these trials I set the age of one file, or of the check-steps, by hand, so that the part was late. The state file of the trials is removed.
+- Acceptance on e6596250e: `static-steps`, `source-readers`, `guards` and `source-rows` green; 1,098 tests in 12 files: test-record 262, check-plan 270, test-reuse 115, heavy-guards 91 (from its record of be453b4b0), suite-record 87, memory-scope 79, heavy-queue 63, kept-results 43, declared-inputs 32, run-check 29, test-reuse-commands 19, net 8.
+- Red before: the row of 2f040c76f with `scripts/lib/net.mjs` of 57b62da2e, 1 of 8 red, that one. The row of the dead process was seen to hang with a first form of the repair; I did not run it on 40e4c5a50.
+- Open: one real day of clock and processor time, before and after, by obj-O3 after the landing. The sentinel lines go in after the landing, by the coordinator.
+- Evidence: e6596250e
+- Not run: `pnpm check`.
