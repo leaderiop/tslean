@@ -8,9 +8,9 @@ export function bigint(a: bigint): bigint { return a * 2n }
 export function bigintAdd(a: bigint): bigint { return a + 2n }
 // BigIntLiteral: refused TSL-E212
 export function bigintLess(a: bigint): boolean { return a < 2n }
-// BigIntLiteral: refused TSL-E100
+// BigIntLiteral: modelled
 export function bigintValue(): bigint { return 2n }
-// BigIntLiteral: refused TSL-E303
+// BigIntLiteral: modelled
 export function bigintEqual(a: bigint): boolean { return a === 2n }
 // StringLiteral: modelled
 export function string(): string { return "a" }

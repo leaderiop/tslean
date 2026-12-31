@@ -56,7 +56,7 @@ that no sample gives is not in the status: the lowering column may name it.
 | Construct | Status | Opaque | v0 lowering |
 | --- | --- | --- | --- |
 | `NumericLiteral` | partial (TSL-E218) | — | `lit` (number); one past the double range (`1e999`) is TSL-E218 |
-| `BigIntLiteral` | refused (TSL-E100, TSL-E212, TSL-E303) | — | the type `bigint` is mapped and a value of it can be passed on; an operation with a literal, or a literal that is returned, is refused |
+| `BigIntLiteral` | partial (TSL-E212) | — | a literal can be returned, passed on and compared by `===`; arithmetic and an order comparison on a `bigint` are refused |
 | `StringLiteral` | modelled | — | `lit` (string) |
 | `RegularExpressionLiteral` | partial (TSL-E247) | — | the modelled regular expression (EL-COMP-012 §6.1); a pattern or a flag outside its subset is TSL-E247 |
 | `TemplateHead` | modelled | — | strConcat part |

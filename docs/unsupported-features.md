@@ -190,7 +190,6 @@ export const v = 1
 Instead: Replace `any` with the concrete type the value carries.
 
 ```ts
-export function bigintValue(): bigint { return 2n }
 export async function awaitsForeign(p: Promise<number>): Promise<number> { return await p }
 export function anyType(x: any): number { return 1 }
 export async function importCall(s: string): Promise<number> { await import(s); return 1 }
@@ -836,7 +835,6 @@ export function arrowWrites(xs: readonly number[]): number { let n = 0; xs.forEa
 Instead: Compare a primitive key (an id field), or restructure the check.
 
 ```ts
-export function bigintEqual(a: bigint): boolean { return a === 2n }
 export function objectEqual(a: P, b: P): boolean { return a === b }
 export function unionLiteralObject(x: "a" | { readonly a: number }): number { return x === "a" ? 0 : x.a }
 ```

@@ -8,3 +8,7 @@ CCR-EL-790 — T-P6-323 (TSL-C3): a bigint literal type is `bigint`, `new Map()`
 ## spec/components/008-tsl-diagnostics.md
 
 CCR-EL-790 — T-P6-323: the row of `TSL-E100`, and the block on the three forms that are no `any`.
+
+## spec/components/016-construct-coverage.md
+
+CCR-EL-790 — T-P6-323: the row of `BigIntLiteral` is partial: a literal is returned, passed on and compared.
