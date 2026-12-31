@@ -187,9 +187,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2464343,
+    "bytes": 2532139,
     "format": "tsl-report/1",
-    "sha256": "a0b09148100721557596e19b988da53558f13a2e3af004265164916e0dbeb52f"
+    "sha256": "ab6adda69aeafc8c8a3121b3f6d8a06ab38cd9459a4116264bb03159fbb0bd83"
   },
   "steps": {
     "audit": "pass",
@@ -199,6 +199,12 @@
     "translate": "pass"
   },
   "summary": {
+    "L0": 7,
+    "L1": 0,
+    "L2": 28,
+    "L3": 134,
+    "L4": 37,
+    "L5": 58,
     "built": 462,
     "declarations": 470,
     "declarationsWithProvenTheorems": 267,
