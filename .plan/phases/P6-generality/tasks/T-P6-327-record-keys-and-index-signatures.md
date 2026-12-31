@@ -3,7 +3,7 @@ id: T-P6-327
 title: "An interface with a string index signature, and a generic function that calls itself are refused"
 phase: P6
 lane: front
-status: done
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T15:58Z
 size: M
@@ -137,3 +137,31 @@ The two forms extract like their accepted twins.
 - **Not run by me:** the mutants of the author, the gates, the other suites, the recordings and the census. They are in the handoff or in the hold.
 - **No result from the author either** for `static-steps`, `source-readers` and the whole translate suite, with `unsound-programs` and `false-theorems`: he stopped them before they started. Place 2 runs them on the join, which is the head that lands.
 - **After the rebase over T-P6-320** the new recording is made again. The command under "Next" of the handoff does not do that: `record-tsir.mjs <test file>` keeps a recording that exists. Delete the old file first, or use `--all` (found by place 2, told by the author). A change of code there needs a new look.
+
+### 2026-12-31T20:24Z · obj-O7 · handoff of the values of an instance, → review
+- **Head of the code:** 46c693c6f, 18 commits and one on 5da9b7504. This entry changes the task file only. The `done` above was for 1c993951c and does not cover this head.
+- **The rule is turned round.** An instance says which values a type parameter gets only when its plan has every call of the generic. In each other case the values are open:
+  - the generic is named anywhere but in a planned call;
+  - an object with a module's exports goes anywhere (`import * as`, `module`, `exports`, `import … = require`);
+  - the program has an `import(…)`, or a name that ends in "require": then this holds for every instance of the program;
+  - the generic is declared in a script file, whose functions are members of the global object;
+  - an answer of the checker is lost on the way.
+- **`lower/package-types.ts`.** A lost list of parameters let a signature of a package drop out, and a function that must be refused was extracted. Repaired; the row was red before.
+- **Reads of the checker in `mono.ts`.** I looked at each one. Every question is asked inside `certain`; outside it are only the id, the facts and the name of an answer that is there already. A search by script over `packages/front/src` for the same slip as in `package-types.ts` (a lazy part read outside `certain`) found no other.
+- **Cost, measured with the rule before the last three code commits of this task and T-P6-265's:** over 797 projects (67 refused whole) 690 instances and 4 claims, the same 4 before and after; qadi core 1 instance and no claim. No claim is lost, but the sample of claims is small. The later commits can only take claims away; they were not measured on their own.
+- **Checks, with the head they ran on:**
+
+| Head | Check | Result |
+|---|---|---|
+| 46c693c6f | types; front hygiene | green |
+| 46c693c6f, before its commit | `values-of-an-instance`, the 3 rows with `require` | green |
+| 197898452 | `lower-panic-fixtures` | 288 green |
+| before 197898452 | `values-of-an-instance`, whole, in two parts | green |
+| 812fd9331, on an older base | `lower-panic` 154, guards 538, `source-readers` 375, documents, `record-keys-and-index-signatures` 17, `mono` 10, `mono-defaults` 25, `mono-inference` 8, `mutation-mono` 60 | green |
+
+- **Open: the full list was not finished on any head.** The run on 197898452 was stopped after its first file, when the hygiene step was found red. It runs again on 46c693c6f, and the merge waits for these: `lower-panic`, `lower-panic-fixtures`, `lower-panic-classes`, `lower-panic-queries`; documents, guards, source-readers, static-steps; the front tests `record-keys-and-index-signatures`, `mono`, `mono-defaults`, `mono-inference`, `mutation-mono`, `memo-in-tests`, `instance-names`, `catch-panic-not-defect`, `construct-coverage`, `nonnull-type-parameter`, `values-of-an-instance`, `declared-for-all-files`, `values-of-a-package`, `keyed-reads-of-the-project`, `scope`; the translate tests `record-keys-and-index-signatures`, `nonnull-type-parameter`, `false-theorems`, `unsound-programs`; `source-rows-guard`, `mutation-scope`, `unsound-programs-open-tasks`; `check-gate-readers --any`; `record-tsir --check`.
+- **Not run and not planned here:** `pnpm check`, the censuses.
+- **Mutants by hand of the new rule:** 9; 8 killed (two after a new row), among them one that knows only `require`. One survives: a call whose instance is lost in one caller still counts as planned. It shows only with a lost answer or in a caller that is refused, so no wrong claim comes of it that I found.
+- **Limits.** The brute-force check compares claims with the calls of 7 fixtures and 120 random call graphs; it proves nothing about other programs. A loader under a name that does not end in "require", made without that word, is not seen.
+- **Base.** Place 1 joins on main without T-P6-786 and T-P6-789. Nothing here needs them, but my runs on 197898452 and 46c693c6f have both below.
+- **Included:** the commit of T-P6-265 (rows for a call of itself with `B | undefined`), which closes the first open point of the earlier handoff.
