@@ -28,6 +28,7 @@ touches:
   - "spec/components/014-jsarray-semantics.md"
   - "spec/changes/CCR-EL-804.md"
   - "vitest.config.ts"
+  - "packages/translate/test/facade.test.ts"
   - "packages/translate/test/array-sort.test.ts"
   - "packages/translate/test/array-to-sorted.test.ts"
   - "packages/translate/test/empty-list-below-an-operator.test.ts"
