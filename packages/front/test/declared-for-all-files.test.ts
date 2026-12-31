@@ -63,6 +63,8 @@ const WAYS: readonly Way[] = [
   { name: "a module declared in a script", type: 'import("virtual:conf").Held', files: { "conf.d.ts": `declare module "virtual:conf" { export ${HELD} }\n` } },
   { name: "a global declaration in a module", type: "Held", files: { "conf.ts": `export {}\ndeclare global { ${HELD} }\n` } },
   { name: "a module that adds to a type of the package", type: 'Open["held"]', files: { "conf.ts": `export {}\ndeclare module "pkg" { interface Open { readonly held: ${CELL} } }\n` } },
+  // No import leads to that module: the package has it by its global name, the project by a reference.
+  { name: "a module that adds to a package with a global name", type: 'Dep.Open["held"]', files: { "node_modules/dep/package.json": '{ "name": "dep", "version": "1.0.0", "types": "./index.d.ts" }', "node_modules/dep/index.d.ts": "export interface Open {}\nexport as namespace Dep\n", "conf.ts": `/// <reference types="dep" />\nexport {}\ndeclare module "dep" { interface Open { readonly held: ${CELL} } }\n` } },
   { name: "a file that a reference by its path takes in", type: "Held", files: { "conf.ts": '/// <reference path="./more/held.d.ts" />\nexport {}\n', "more/held.d.ts": `${HELD}\n` } },
   { name: "a file beside the project that a reference takes in", type: "Held", files: { "conf.ts": '/// <reference path="../beside/one/held.d.ts" />\nexport {}\n', "../beside/one/held.d.ts": heldBeside("a file beside the project that a reference takes in", "../..") } },
   { name: "a folder of types of the project", type: "Held", files: { "more/held/index.d.ts": `${HELD}\n` }, options: { typeRoots: ["./more"], types: ["held"] } },
