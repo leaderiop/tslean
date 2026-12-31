@@ -13,14 +13,27 @@ human_gate: null
 touches:
   - "packages/translate/src/translation.ts"
   - "packages/translate/src/defects.ts"
-  - "packages/translate/src/types.ts"
   - "packages/translate/src/codec.ts"
-  - "packages/translate/test/a-defect-refuses-one-declaration.test.ts"
+  - "packages/translate/src/large-types.ts"
+  - "packages/translate/src/shapes.ts"
+  - "packages/translate/src/type-decls.ts"
+  - "packages/translate/src/externals.ts"
+  - "packages/translate/src/monotone.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/translate/src/lean-names.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/refusal.ts"
+  - "packages/translate/test/an-error-in-each-stage.test.ts"
+  - "packages/translate/test/support/planted.ts"
+  - "packages/cli/test/a-defect-is-loud.test.ts"
+  - "vitest.config.ts"
+  - "docs/cli.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-772.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-772
 ---
 
 # T-P6-772 — An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project
