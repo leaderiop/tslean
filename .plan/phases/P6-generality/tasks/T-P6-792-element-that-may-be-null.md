@@ -28,6 +28,7 @@ touches:
   - "packages/translate/test/fixtures/element-that-may-be-null/**"
   - "packages/translate/test/mutation-expr-s07.test.ts"
   - "packages/translate/test/narrowing-find.test.ts"
+  - "packages/translate/test/nested-option.test.ts"
   - "packages/translate/test/nonnull-in-chain.test.ts"
   - "packages/translate/test/null-and-undefined-option.test.ts"
   - "packages/translate/test/fixtures/element-that-may-be-null-refused/**"
