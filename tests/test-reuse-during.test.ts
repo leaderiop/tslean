@@ -60,24 +60,24 @@ describe.runIf(linux)("what a run leaves", () => {
 
   it("what a killed check left in the worktree is removed, and not what another one uses", async () => {
     const gone = spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
-    for (const pid of [gone, process.pid]) for (const name of [MEASURE, "tsl-measure-"]) put(`.tmp/${name}${pid}-abc/t/x`, "")
+    for (const pid of [gone, process.pid]) for (const name of [MEASURE, "tsl-measure-"]) put(`.tmp/${name}${pid}-abcdef/t/x`, "")
     put(".tmp/tsl-measure-notes/x", "")
     await start({ select: () => false })
-    expect(readdirSync(path.join(root, ".tmp")).sort()).toEqual([`${MEASURE}${process.pid}-abc`, `tsl-measure-${process.pid}-abc`, "tsl-measure-notes"])
+    expect(readdirSync(path.join(root, ".tmp")).sort()).toEqual([`${MEASURE}${process.pid}-abcdef`, `tsl-measure-${process.pid}-abcdef`, "tsl-measure-notes"])
   })
 
   it("a read-only folder in what a killed check left is removed too, and what cannot be removed is named and never switches the reuse off (T-P6-709)", async () => {
     const gone = spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
     const select = (file: string) => file === LEAF
     expect((await start({ select })).alone.size).toBe(1)
-    const deep = `.tmp/tsl-measure-${gone}-abc/t/of-a-test/entries`
+    const deep = `.tmp/tsl-measure-${gone}-abcdef/t/of-a-test/entries`
     put(`${deep}/x`, "")
     symlinkSync(root, path.join(root, `${deep}/link`))
     chmodSync(path.join(root, deep), 0o500)
     expect((await start({ select })).reused.size).toBe(1)
     expect(readdirSync(path.join(root, ".tmp"))).toEqual([])
 
-    put(`.tmp/tsl-measure-${gone}-def/x`, "")
+    put(`.tmp/tsl-measure-${gone}-ghijkl/t/x`, "")
     chmodSync(path.join(root, ".tmp"), 0o500)
     const lines: string[] = []
     try {
@@ -85,7 +85,7 @@ describe.runIf(linux)("what a run leaves", () => {
     } finally {
       chmodSync(path.join(root, ".tmp"), 0o700)
     }
-    expect(lines.filter((line) => line.includes("cannot be removed and stays"))).toEqual([expect.stringContaining(`.tmp/tsl-measure-${gone}-def: EACCES`)])
+    expect(lines.filter((line) => line.includes("cannot be removed and stays"))).toEqual([expect.stringContaining(`.tmp/tsl-measure-${gone}-ghijkl: EACCES`)])
     expect(lines.join("\n")).not.toContain("every test file runs in vitest")
   })
 

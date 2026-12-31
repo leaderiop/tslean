@@ -100,11 +100,12 @@ export function littleRoom({ folders = [os.tmpdir(), "/tmp"], statfs = statfsSyn
 
 /** The folder of a plain run of vitest. Short: the path of a local socket has room for 108 characters. */
 const RUN = "tr"
-/** The folders whose name says whose they are: of a plain run, of a test file that runs alone (`MEASURE` in test-record.mjs), and that one's name before T-P6-699. */
-const OF_A_RUN = /^(?:tr|tm|tsl-measure-)(\d+)-/
+/** The folders whose name says whose they are: of a plain run, of a test file that runs alone (`MEASURE` in test-record.mjs), and that one's name before T-P6-699.
+ * Whole, with the six letters of `mkdtemp`: a folder of the user can be called `tr2024-notes`. */
+const OF_A_RUN = /^(?:tr|tm|tsl-measure-)(\d+)-[A-Za-z0-9]{6}$/
 /** The folder that scripts/run-check.mjs makes for a check, and removes. */
 const OF_A_CHECK = /^check-\d+$/
-/** In the folder of a plain run: the temporary files, and the list of `goesWithRun`. */
+/** In the folder of a run: the temporary files, without which it is not taken for one; in that of a plain run also the list of `goesWithRun`. */
 const [FILES, LIST] = ["t", "beside"]
 /** The name of a folder that vitest makes for itself. */
 const OF_VITEST = /^[\w-]{21}$/
@@ -116,21 +117,25 @@ const mayClear = (folder) => process.env.VITEST_WORKER_ID === undefined || !REAL
 
 /**
  * The processes of the machine: the numbers that live, each also with those that it has in a container, and for those of this user what tells where they work.
- * Null where not all can be seen, as in a container.
+ * Null where not all of it can be told: in a container, on a system without /proc, or after any error that is not the end of a process.
  */
 function living() {
+  try {
+    return readLiving()
+  } catch {
+    return null
+  }
+}
+
+function readLiving() {
+  if (readlinkSync("/proc/self/ns/pid") !== "pid:[4026531836]") return null
+  readFileSync("/proc/1/status") // a system can hide the processes of others
   const numbers = new Set()
   const mine = []
   const user = process.getuid()
   // Seconds since 1970, by the clock that gives a new file its time. Not `Date`: a measurement of test-record.mjs moves that by 1000 days, in the programs that a
   // test starts too, and then the folder of every live run looked old.
   const booted = Number(/^btime (\d+)$/m.exec(readFileSync("/proc/stat", "utf8"))?.[1])
-  try {
-    if (readlinkSync("/proc/self/ns/pid") !== "pid:[4026531836]") return null
-    readFileSync("/proc/1/status") // a system can hide the processes of others
-  } catch {
-    return null
-  }
   for (const name of readdirSync("/proc")) {
     if (!/^\d+$/.test(name)) continue
     const of = (file) => readFileSync(`/proc/${name}/${file}`, "latin1")
@@ -214,7 +219,7 @@ export function clearRuns(folder, log) {
   for (const left of places) {
     const pid = Number(OF_A_RUN.exec(path.basename(left))[1])
     try {
-      if (pid > 0 && !processes.numbers.has(pid) && isOurs(left) && isLeft(left, processes)) removeRun(left, (place) => isLeft(place, processes))
+      if (pid > 0 && !processes.numbers.has(pid) && isOurs(left) && isOurs(path.join(left, FILES)) && isLeft(left, processes)) removeRun(left, (place) => isLeft(place, processes))
     } catch (error) {
       if (error.code !== "ENOENT") log(`what a killed run left cannot be removed and stays: ${left}: ${error.message}`)
     }

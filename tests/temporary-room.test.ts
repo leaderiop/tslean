@@ -109,23 +109,25 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
   const names = () => readdirSync(base).sort()
   const none = (line: string) => expect(line).toBe("")
 
-  it("what a run of this user left goes, all three kinds; what has another name, is a file or a link, or is of another user stays", () => {
+  it("what a run of this user left goes, all three kinds; what has another name, is a file or a link, has no `t` in it, or is of another user stays", () => {
     const pid = gone()
-    const others = ["tsl-walled-x", `x-tr${pid}-a`, `tr${pid}`, "tr-1-a", "tr0-a"]
-    for (const name of [`tr${pid}-a`, `tm${pid}-a`, `tsl-measure-${pid}-a`, ...others]) mkdirSync(path.join(base, name, "t"), { recursive: true })
-    writeFileSync(path.join(base, `tr${pid}-file`), "")
-    symlinkSync(os.homedir(), path.join(base, `tr${pid}-link`))
+    const others = ["tsl-walled-x", `x-tr${pid}-aaaaaa`, `tr${pid}`, "tr-1-aaaaaa", "tr0-aaaaaa", `tr${pid}-a`, `tr${pid}-report-x`, `tr${pid}-aaaaaaa`]
+    for (const name of [`tr${pid}-aaaaaa`, `tm${pid}-aaaaaa`, `tsl-measure-${pid}-aaaaaa`, ...others]) mkdirSync(path.join(base, name, "t"), { recursive: true })
+    for (const kind of ["tr", "tm", "tsl-measure-"]) others.push(`${kind}${pid}-notest`)
+    for (const name of others.slice(-3)) mkdirSync(path.join(base, name))
+    writeFileSync(path.join(base, `tr${pid}-afile1`), "")
+    symlinkSync(path.join(base, "tsl-walled-x"), path.join(base, `tr${pid}-alink1`))
     const all = names()
     vi.spyOn(process, "getuid").mockReturnValue(process.getuid!() + 1)
     clearRuns(base, none)
     expect(names()).toEqual(all)
     vi.restoreAllMocks()
     clearRuns(base, none)
-    expect(names()).toEqual([...others, `tr${pid}-file`, `tr${pid}-link`].sort())
+    expect(names()).toEqual([...others, `tr${pid}-afile1`, `tr${pid}-alink1`].sort())
   })
 
   it("in any doubt it stays: a number that lives, in a container too; a process that names it or works in it; an odd time of birth", async () => {
-    const left = (name = `tr${gone()}-a`) => (mkdirSync(path.join(base, name)), name)
+    const left = (name = `tr${gone()}-aaaaaa`) => (mkdirSync(path.join(base, name, "t"), { recursive: true }), name)
     const stays = (name: string, why: string) => {
       clearRuns(base, none)
       expect(names(), why).toEqual([name])
@@ -141,15 +143,15 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
       }
     }
     const says = ["-c", "echo up; exec sleep 600"]
-    stays(left(`tr${process.pid}-a`), "this process")
-    stays(left("tr1-a"), "a process of another user")
+    stays(left(`tr${process.pid}-aaaaaa`), "this process")
+    stays(left("tr1-aaaaaa"), "a process of another user")
     // The highest number of a container that has started a few hundred: here it is of nobody.
     const inside = `for i in $(seq 1 700); do (:) & done; wait; sh -c 'echo $$; exec sleep 600'`
     let number = 0
     const box = spawn("bwrap", ["--dev-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "--die-with-parent", "sh", "-c", inside], { stdio: ["ignore", "pipe", "ignore"] })
     try {
       number = await new Promise<number>((resolve) => box.stdout.once("data", (text) => resolve(Number(text))))
-      stays(left(`tm${number}-a`), "a process of a container")
+      stays(left(`tm${number}-aaaaaa`), "a process of a container")
     } finally {
       box.kill("SIGKILL")
     }
@@ -168,7 +170,8 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
       const { readFileSync, lstatSync } = fs
       fs.readFileSync = (file, ...rest) => {
         if (file === "/proc/" + closed + "/environ") throw Object.assign(new Error("closed"), { code: "EACCES" })
-        return file === "/proc/stat" && stat !== "" ? stat : readFileSync(file, ...rest)
+        if (file === "/proc/uptime" && stat === "UPTIME") throw new Error("a system without it")
+        return file === "/proc/stat" && stat !== "UPTIME" && stat !== "" ? stat : readFileSync(file, ...rest)
       }
       if (birth !== "") fs.lstatSync = (...args) => Object.assign(lstatSync(...args), { birthtimeMs: Number(birth) })
       syncBuiltinESMExports()
@@ -176,7 +179,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
       clearRuns(base, console.log)`
     const under = (moved: string, birth = "", closed = 0) => expect(runCommand(process.execPath, ["--input-type=module", "-e", program, base, moved, birth, String(closed)], {})).toEqual({ code: 0, stdout: "", stderr: "" })
     const days = 1000 * 86_400
-    for (const [why, moved, birth] of [["born before the machine started", stat(days), ""], ["born in the future", stat(-days), ""], ["no time of birth", "", "0"], ["a time that is no number", "", "NaN"], ["no start of the machine", "cpu 1\n", ""]] as const) {
+    for (const [why, moved, birth] of [["born before the machine started", stat(days), ""], ["born in the future", stat(-days), ""], ["no time of birth", "", "0"], ["a time that is no number", "", "NaN"], ["no start of the machine", "cpu 1\n", ""], ["no time since the start", "UPTIME", ""]] as const) {
       under(moved, birth)
       expect(names(), why).toEqual([name])
     }
@@ -184,7 +187,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     expect(names(), "a process that cannot be asked began after it").toEqual([name])
     // Under the date of a measurement nothing is different (test-record-clock.mjs).
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 * days })
-    const live = left(`tr${process.pid}-b`)
+    const live = left(`tr${process.pid}-bbbbbb`)
     clearRuns(base, none)
     expect(names(), "and without a doubt it goes").toEqual([live])
   })
@@ -195,6 +198,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     symlinkSync("/tmp", path.join(base, "link"))
     expect(() => clearRuns(path.join(base, "link"), none)).toThrow("a test does not clear")
     const left = mkdtempSync(`/tmp/tr${gone()}-`)
+    mkdirSync(path.join(left, "t"))
     try {
       for (const folder of [base, "/tmp"]) {
         vi.stubEnv("TMPDIR", folder)
@@ -210,8 +214,8 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
   })
 
   it("a folder that nobody may read goes too when it is of this user; else it stays, and that is said", () => {
-    const place = path.join(base, `tr${gone()}-a`)
-    const closed = path.join(place, "0/work/work")
+    const place = path.join(base, `tr${gone()}-aaaaaa`)
+    const closed = path.join(place, "t/0/work")
     const close = () => {
       mkdirSync(path.join(closed, "in"), { recursive: true })
       chmodSync(closed, 0)
@@ -223,7 +227,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     // Of this user are the processes, the folder of the run and what is above the closed one; the closed one is not.
     const mine = process.getuid!()
     const asked = vi.spyOn(process, "getuid").mockReturnValue(mine + 1)
-    for (let above = 0; above < 5; above++) asked.mockReturnValueOnce(mine)
+    for (let above = 0; above < 6; above++) asked.mockReturnValueOnce(mine)
     const said: string[] = []
     clearRuns(base, (line: string) => said.push(line))
     vi.restoreAllMocks()
@@ -233,7 +237,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
   })
 
   it("a process that sees not all others removes nothing and makes no folder", () => {
-    mkdirSync(path.join(base, `tr${gone()}-a`))
+    mkdirSync(path.join(base, `tr${gone()}-aaaaaa/t`), { recursive: true })
     const before = names()
     const program = `import { clearRuns, ownFolder } from ${JSON.stringify(path.resolve("scripts/lib/temporary-room.mjs"))}; clearRuns(process.env.TMPDIR, console.log); console.log(String(ownFolder()))`
     const { code, stdout } = runCommand("bwrap", ["--dev-bind", "/", "/", "--unshare-pid", "--proc", "/proc", process.execPath, "--input-type=module", "-e", program], { env: { ...process.env, TMPDIR: base } })
@@ -248,7 +252,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     expect(names()).toEqual([path.basename(own)])
     expect(path.basename(own)).toMatch(new RegExp(`^tr${process.pid}-`))
     expect(ownFolder(none)).toBeUndefined()
-    for (const inside of ["check-12", "tm12-a/t"]) {
+    for (const inside of ["check-12", "tm12-aaaaaa/t"]) {
       vi.stubEnv("TMPDIR", path.join(base, inside))
       expect(ownFolder(none)).toBeUndefined()
     }
