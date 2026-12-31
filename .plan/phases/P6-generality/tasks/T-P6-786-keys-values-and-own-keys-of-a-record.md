@@ -3,7 +3,7 @@ id: T-P6-786
 title: "`Object.keys`, `Object.values` and `Object.hasOwn` of a `Record` are refused"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T17:14Z
 size: M
@@ -107,5 +107,25 @@ Later the same day, allowed by the coordinator:
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
-### 2026-12-31T20:16Z · landing-2 · touches
-- `.reports/tsl/census/qadi.json` and `qadi-e2e.json` (allowed by the coordinator): three functions of qadi stay refused with another first code, found by the gate.
+### 2026-12-31T19:40Z · obj-O7-rev-421 · claimed → review
+- **Look here first, it takes an assumption out of the report:** `no-prototype.ts`, `ownKeyReads`. A read `d[k]` asks nothing of the prototype of `d` where `k` is an element of `Object.keys(d)`, as it was for the key of an entry of `Object.entries(d)`. Followed only where the `for…of` or the callback stands directly on the call, and neither `d` nor `k` gets another value.
+  - Rows in `dictionary-prototype.test.ts` where the assumption stays, 12 of them with a call for which Node breaks the claim: another dictionary, in a loop and in a callback; `d` or `k` with a new value; `k + "x"`, `k.trim()`; a deeper object; a value taken as a key; the key after the loop; keys mapped, concatenated or spread with another text. The assumption also stays, though it is not needed, for `k + ""`, another name of `k`, and keys kept in a variable, sorted, filtered or folded.
+  - A key deleted in the loop is refused: directly and through another name (TSL-E214), in a function of the program (TSL-E217); rows in `keys-of-a-record.test.ts`.
+  - **A deletion inside a function given from outside rests on another assumption: that nothing writes `d`.** It is in the report of such a program as `a:unwritten.deletedByGiven.1`; the row "a given function that deletes the key breaks another entry" asserts that id and shows that Node answers 5 where the model says 1.
+- Did: three call forms, `Object.keys:record`, `Object.values:record`, `Object.hasOwn:record` (`forms.ts`, `es/object.ts`), with their emission (`facade.ts`), their reference rows (`model-run/library/keyed.ts`, `table.ts`) and one `null` line each in `smt/src/encode.ts`. The Lean library is unchanged: `keys` and `values` are the two parts of `JsMap.ownEntries`, `hasOwn` is `JsMap.has`.
+- `hasOwn` sees a key that is not enumerable, which the model does not hold. It is accepted only for an object that the program made, by a literal or `Object.fromEntries`, and that is only read: the call itself, or a local or module constant that is used for nothing but a read by key and these four calls (`exact.ts`). An argument, an answer, another name, a part of another value, a constant that is another name: all refused, TSL-E305. An exported constant counts as read by the program only; spec 007 §6 says so.
+- An object with more keys than its type, which becomes a `Record`: refused for all four calls, `keys`, `values` and `entries` by the translator (TSL-E512), `hasOwn` by the front end (TSL-E305). Rows in `packages/translate/test/keys-of-a-record.test.ts`, with Node's answer beside them.
+- Five unsound programs changed their place of refusal, not their verdict: `h10a`, `h10a2`, `h10p`, `h10pD`, `h10m` are extracted now and refused by the translator (TSL-E512, TSL-E507), as `Object.entries` of the same object was before. Their recording is made again.
+- Compared with Node, before the rebase and with the same emission: 14 functions and constants equal, 0 differing, 2 outside the model. The two are `isKey` and `keysOf`: they call `includes` and `join` on the list of texts, which are externals without a model; the three forms are not the reason.
+- Sentences changed in `spec/components/007-ownership-tier1.md`, which T-P6-312 holds: §6, the end of "A string-keyed plain object (T-P6-46)" (`Object.keys` and `Object.values` … keep the rule) and one new paragraph after it on `hasOwn`; §10, the item "the key is an own key of the same dictionary". Also 015 §5, one cell of 016, CCR-EL-791.
+- Acceptance, on 3e3e62795 over b87e53c69:
+  - `packages/front/test/keys-of-a-record.test.ts` 38, `packages/translate/test/keys-of-a-record.test.ts` 7 (real Lean), `dictionary-prototype` 88, `unsound-programs` 26, `false-theorems` 11, `lower-panic-fixtures` 272, `nonnull-type-parameter` 2, `vitest-projects` 13, `spec-changes` 60: all exit 0
+  - `node scripts/record-tsir.mjs --check` → exit 0, 596 recordings; `node scripts/lean-scenarios.mjs --check` → exit 0, 12 scenarios
+  - `typecheck:packages`, `check-test-types`, `check-builtin-ids`, `--touches-diff` → exit 0
+- Acceptance, on 4c798142a, before the rebase over T-P6-265: 59 test paths, one at a time, all exit 0, among them `construct-coverage` 9, `lower-panic-fixtures` 274, `lean-scenarios` 31, `unsound-programs` 26, `false-theorems` 11, all of `packages/tsir/test`; `typecheck:packages`, `check-test-types`, `check-builtin-ids`, `check-gate-readers --any` exit 0.
+- Red before the change: 27 of the first 29 rows of `packages/front/test/keys-of-a-record.test.ts`.
+- Probes: 22 hand mutants of the changed rules. 20 were killed at once; "any constant is kept" and "one walk of the pairs" survived, got a row each, and are killed now.
+- The reference rows bound what Lean's kernel takes: the largest module constants that they accept (136 calls of `keys` or `values` in a row, 241 of `hasOwn`, objects of 298 keys) all build in Lean and equal Node.
+- Searched for the three names as an example of something refused: two rows held it, `object-entries-records.test.ts` and `dictionary-prototype.test.ts`; both changed.
+- Deviations: none. The full `pnpm check` is left to the sentinel (PROTOCOL §9.2).
+- Open: an old fault found beside it, a `Record` of only nils that Lean rejects, is T-P6-788.
