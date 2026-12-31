@@ -1,7 +1,8 @@
 /**
  * What the net under the records has compared, and when (T-P6-749). The net is: every test file whose record is in use runs once in `FULL_MS` with nothing kept
  * and no shared work (`FRESH_TESTS` of test-reuse.mjs), and gives what its record says. A file counts from the run that compared it. A new record alone does not
- * count: the run that made it may have used what was kept.
+ * count: the run that made it may have used what was kept. The time belongs to the file and not to its record: when a file changes, its new record keeps the time
+ * of the last comparison, and is compared itself when the file is due again.
  *
  * `scripts/net.mjs` runs the net in parts. When it has not been full for `LATE_MS`, the next check of a commit of main is the complete one.
  */
