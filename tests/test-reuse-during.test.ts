@@ -58,11 +58,19 @@ describe.runIf(linux)("what a run leaves", () => {
     expect((await start({ select })).reused.size, "a file in that place is an input").toBe(0)
   })
 
+  /** Starts again until what a killed run left is gone: a look at a moment when a new process of this user cannot be asked leaves it (temporary-room.test.ts). */
+  const startUntil = async (done: () => boolean, options: Parameters<typeof start>[0]) => {
+    for (let tries = 1; ; tries++) {
+      const started = await start(options)
+      if (done() || tries === 10) return started
+    }
+  }
+
   it("what a killed check left in the worktree is removed, and not what another one uses", async () => {
     const gone = spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
     for (const pid of [gone, process.pid]) for (const name of [MEASURE, "tsl-measure-"]) put(`.tmp/${name}${pid}-abcdef/t/x`, "")
     put(".tmp/tsl-measure-notes/x", "")
-    await start({ select: () => false })
+    await startUntil(() => readdirSync(path.join(root, ".tmp")).length === 3, { select: () => false })
     expect(readdirSync(path.join(root, ".tmp")).sort()).toEqual([`${MEASURE}${process.pid}-abcdef`, `tsl-measure-${process.pid}-abcdef`, "tsl-measure-notes"])
   })
 
@@ -74,14 +82,20 @@ describe.runIf(linux)("what a run leaves", () => {
     put(`${deep}/x`, "")
     symlinkSync(root, path.join(root, `${deep}/link`))
     chmodSync(path.join(root, deep), 0o500)
-    expect((await start({ select })).reused.size).toBe(1)
-    expect(readdirSync(path.join(root, ".tmp"))).toEqual([])
+    try {
+      expect((await startUntil(() => readdirSync(path.join(root, ".tmp")).length === 0, { select })).reused.size).toBe(1)
+      expect(readdirSync(path.join(root, ".tmp"))).toEqual([])
+    } finally {
+      // Else nothing can remove the folder of this test, and the runner says only that.
+      if (existsSync(path.join(root, deep))) chmodSync(path.join(root, deep), 0o700)
+    }
 
     put(`.tmp/tsl-measure-${gone}-ghijkl/t/x`, "")
     chmodSync(path.join(root, ".tmp"), 0o500)
     const lines: string[] = []
     try {
-      expect((await start({ select, log: (line: string) => lines.push(line) })).reused.size).toBe(1)
+      const said = () => lines.some((line) => line.includes("cannot be removed and stays"))
+      expect((await startUntil(said, { select, log: (line: string) => lines.push(line) })).reused.size).toBe(1)
     } finally {
       chmodSync(path.join(root, ".tmp"), 0o700)
     }

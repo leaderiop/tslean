@@ -108,6 +108,15 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
   const gone = () => spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
   const names = () => readdirSync(base).sort()
   const none = (line: string) => expect(line).toBe("")
+  /** Clears again until it is done, as the next runs do: a program that `systemd --user` starts cannot be asked for its first milliseconds (measured: 0.1 to
+   * 132 ms, about ten in 40 s), and a look at that moment leaves everything. */
+  const until = (done: () => boolean, clear = () => clearRuns(base, none)) => {
+    for (let tries = 0; tries < 20; tries++) {
+      clear()
+      if (done()) return
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
+    }
+  }
 
   it("what a run of this user left goes, all three kinds; what has another name, is a file or a link, has no `t` in it, or is of another user stays", () => {
     const pid = gone()
@@ -122,7 +131,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     clearRuns(base, none)
     expect(names()).toEqual(all)
     vi.restoreAllMocks()
-    clearRuns(base, none)
+    until(() => names().length === others.length + 2)
     expect(names()).toEqual([...others, `tr${pid}-afile1`, `tr${pid}-alink1`].sort())
   })
 
@@ -188,7 +197,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     // Under the date of a measurement nothing is different (test-record-clock.mjs).
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 * days })
     const live = left(`tr${process.pid}-bbbbbb`)
-    clearRuns(base, none)
+    until(() => names().length === 1)
     expect(names(), "and without a doubt it goes").toEqual([live])
   })
 
@@ -221,16 +230,18 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
       chmodSync(closed, 0)
     }
     close()
-    clearRuns(base, none)
+    until(() => names().length === 0)
     expect(names()).toEqual([])
     close()
     // Of this user are the processes, the folder of the run and what is above the closed one; the closed one is not.
     const mine = process.getuid!()
-    const asked = vi.spyOn(process, "getuid").mockReturnValue(mine + 1)
-    for (let above = 0; above < 6; above++) asked.mockReturnValueOnce(mine)
     const said: string[] = []
-    clearRuns(base, (line: string) => said.push(line))
-    vi.restoreAllMocks()
+    until(() => said.length > 0, () => {
+      const asked = vi.spyOn(process, "getuid").mockReturnValue(mine + 1)
+      for (let above = 0; above < 6; above++) asked.mockReturnValueOnce(mine)
+      clearRuns(base, (line: string) => said.push(line))
+      vi.restoreAllMocks()
+    })
     expect(said).toEqual([expect.stringMatching(new RegExp(`^what a killed run left cannot be removed and stays: ${place}: EACCES`))])
     expect(existsSync(closed)).toBe(true)
     chmodSync(closed, 0o700)
@@ -314,7 +325,7 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     expect(left.filter((name) => name.startsWith(`tr${killed.pid}-`))).toHaveLength(1)
     expect(left.length, "vitest has made folders of its own beside it").toBeGreaterThan(1)
     for (const name of ["a", "b"]) test(name, "expect(1).toBe(1)")
-    expect(run()).toBe(0)
+    until(() => readdirSync(temporary).length === 0, () => expect(run()).toBe(0))
     expect(readdirSync(temporary)).toEqual([])
   })
 })
