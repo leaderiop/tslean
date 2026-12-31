@@ -1,6 +1,7 @@
 import { resolve } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
+import { forEachNode } from "@ts-lean/tsir"
 import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-249: a call of a port operation packs the arguments of its rest parameter as a call of a function of the program does
@@ -55,8 +56,18 @@ describe("the rest parameter of a port operation (T-P6-249)", () => {
     expect(omitted).toHaveLength(3)
   })
 
+  it("is packed in a call of a static accessor too", () => {
+    const calls: TsirExpr[] = []
+    forEachNode(mod.functions.find((f) => f.name === "accessor")!.body, (node) => {
+      if ((node as unknown as TsirExpr).k === "call") calls.push(node as unknown as TsirExpr)
+    })
+    const [call] = calls as readonly Extract<TsirExpr, { readonly k: "call" }>[]
+    expect(call!.args.map((arg) => (arg.k === "array" ? itemsOf(arg) : arg.k))).toEqual(["lit", [["spread", "var"], ["item", "lit"]]])
+    expect(diagnostics.get("accessor")).toEqual([])
+  })
+
   // The list is the call's own: a handler could write only what its elements are (EL-COMP-011 §5).
-  it.each([["packed", 0], ["empty", 0], ["omitted", 0], ["setInRest", 0], ["items", 1], ["spreads", 1], ["functions", 0]] as const)("%s: the call assumes the contract of the port for %i call", (name, count) => {
+  it.each([["packed", 0], ["empty", 0], ["omitted", 0], ["setInRest", 0], ["items", 1], ["spreads", 1], ["functions", 0], ["lastList", 1]] as const)("%s: the call assumes the contract of the port for %i call", (name, count) => {
     expect(diagnostics.get(name)).toEqual([])
     const { file, start } = operationsOf(name)[0]!.span
     expect(mod.assumptions.filter((assumption) => /^a:external\.\d+$/.test(assumption.id) && assumption.span.file === file && assumption.span.start === start)).toHaveLength(count)
