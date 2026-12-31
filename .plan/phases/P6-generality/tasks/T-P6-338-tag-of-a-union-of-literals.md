@@ -3,7 +3,7 @@ id: T-P6-338
 title: "A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: \"A\" | \"B\"`) is refused TSL-E512 at the union it is a value of"
 phase: P6
 lane: translate
-status: done
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T20:27Z
 size: M
@@ -25,6 +25,10 @@ touches:
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-796.md"
+  - "packages/translate/test/every-test-is-a-boolean.test.ts"
+  - "packages/translate/test/field-added-by-predicate.test.ts"
+  - "packages/translate/test/contradicting-constants.test.ts"
+  - "packages/translate/test/refused-owner.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -94,3 +98,29 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 - **Found:** two mutants that the author had called without effect. With `.some(() => false)` in `claimsRecordTag` a false cast to one variant gives a wrong value; with `some` in place of `every` in `tagsOfRecord` a claimed variant of three tags is refused. Both have a row now (9b3a9b0d9).
 - **Run by me, exit 0:** both tag tests, `tag-of-a-claimed-variant` and `import-layers-translate`, 32 of 32, on 8e7015c53; both tag tests, 14 of 14, on 9b3a9b0d9.
 - **From the author, not run by me:** the 13 mutants on the last rows, the censuses, the corpus, the Lean scenarios, the panic files, the recordings and the guards. **Run by nobody yet:** the gate (the landing) and `pnpm check` (the sentinel).
+
+### 2026-12-31T21:24Z · obj-O5 · touches: two tests that were red after the review
+- `every-test-is-a-boolean` names the files that say of a term that it decides; `convert.ts` is one now, with its reason.
+- `field-added-by-predicate`: the row `booleanTag` expected a model failure for a false claim about a boolean tag. The value of the tag decides now, and the answer is Node's.
+
+### 2026-12-31T21:33Z · obj-O5 · touches: two more rows that were refused
+- `contradicting-constants`, row `apartE`: a true claim about a record whose tag decides has Node's value now.
+- `refused-owner`, row `build`: a literal tagged by a union value is what this task serves; it is emitted.
+
+### 2026-12-31T22:27Z · obj-O5 · handoff after two reds
+- **Reds after the review, all mine.** My related tests were chosen by file name, so four test files were not among them. The whole suite of `packages/translate` ran this time.
+- **Three older rows whose answer changed, for the reviewer to judge:**
+
+  | Row | Old answer | New answer in Lean | Node |
+  | --- | --- | --- | --- |
+  | `field-added-by-predicate`, `booleanTag({ ok: false, v: 1 })`: a predicate claims `ok: true` falsely, and the value goes to a function of the union | model failure | `false` | `false` |
+  | `contradicting-constants`, `apartE()`: a record with `type: "add" \| "del"` is cast to the union of both, which is true | refused, TSL-E512 | `"del"` | `"del"` |
+  | `refused-owner`, `build(b, n)`: `{ kind: t, x: n }` with `t: "a" \| "b"` | refused, TSL-E512 | emitted; this test does not run it | `n` or `-n` |
+
+  The first two are compared with Node in Lean by their own tests. `build` has the form of `declared` in `fixtures/tag-of-a-union-of-literals`, which `tag-of-a-union-of-literals.test.ts` compares with Node in Lean at both tags.
+- **The rule about an `if`** (`every-test-is-a-boolean`, found by landing place 2). `convert.ts` wrote its `if` as text. The tests are terms that decide now, printed by `print.ts`, and the file is in the list of that test with its reason. The Lean text has one more pair of parentheses around each such `if`.
+- **Last source change: d95c6c15b.** c4897ded8 after it changes two test files only.
+- **Whole suites.** `packages/translate` on d95c6c15b: 5778 of 5780; the two red ones are the rows `apartE` and `build` of the table, and both files are green on c4897ded8 (9 of 9). `packages/cli`, `packages/drt` and `packages/tsir` on c4897ded8: 236 files, 6861 tests passed, 1 skipped.
+- **Other checks on d95c6c15b.** Goldens, corpus, spec changes, Lean scenarios, type checks, front hygiene, translate imports; guards and source readers 665 of 666: `test-tree-purity` compares the tree before and after a call, and I was editing two test files in it at that time, which is the likely cause. Alone it is green, 37 of 37.
+- **Not repeated on the new source.** The three censuses, the recordings check and the panic files; they were green on 8e7015c53, and the repair changes no rule, only a pair of parentheses in the Lean text.
+- **Mutants by hand,** again on the rewritten code: 13 of 13 red.
