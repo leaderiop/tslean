@@ -3,7 +3,7 @@ id: T-P6-718
 title: "The gate keeps the answer of a generator by the content of what it reads"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T19:27Z
 size: S
@@ -136,3 +136,15 @@ Two comments that said "task files alone" are corrected for T-P6-724, on the coo
 **Mistakes made on purpose** after the first handoff, nine more, each red: a path not refused that the row does not name; a folder of the row not counted as named; the end of a link forgotten; builds of Lean, packages, or the own folder counted as written; the packages not read again after an installation; the answer asked for before it; the records asked with other packages.
 
 **Run on baaeed332, green:** static-steps and source-readers; types of the tests; the six changed test files with their records (404 rows); `check-gate-readers` over all 1,235 records. `affected-tests.mjs --run` was still under way when this was written. **Not run:** a gate with real branches and the replay on this head, the full check.
+
+### 2026-12-31T00:59Z · obj-O1-rev-430 · review → done (head 18ff515b8)
+  - **Did:** read the change and its repairs after my first round (what a run wrote, the cost of a recorded run, the header), the join with T-P6-738, and the new drop and write of the test records with their marks. Approved.
+  - **Acceptance:** five of six criteria are met. The last one, the generators at a second start of a real round, stays open and unticked: the first round with this task on main gives the figure. Whole suites: in the gate.
+  - **Tree:** baaeed332 on 08b3cb064, own worktrees; 18ff515b8 changes the task file only.
+  - **Probes:** programs in a temporary folder that drop and write one record folder at the same time, to see how the removal behaves; Node 26.13 tries it again at once, without waiting. No mistake planted.
+  - **Commands:** on 01c1b3753 (the same code but for `dropRecord`): the tests of the gate with handed-over, declared-inputs, script-limits, blocking-calls-guard and source-rows-guard: 431 of 432 green. On 09212a560: made-record and test-record, 289 green. On baaeed332: made-record, 30 green. Static steps on 09212a560 and baaeed332: the partial run passed.
+  - **By the author, not repeated by me:** source-readers, `check-gate-readers` (1,235 of 1,235 test files with a record), the types of the tests, the six changed test files with their records (404 rows), the times, the mistakes made on purpose. `affected-tests.mjs --run` had not ended when I wrote this; the author reports a red file to the landing place.
+  - **Not run by me:** a gate with real branches, the replay on this head, the whole suites; `pnpm check`.
+  - **Limits:** a removal that is not tried again is seen by no row. Old answers are not cleared away. The digest and the tests of tsir are always asked again.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** the one red was a fault of timing in `tests/gate-stages.test.ts`, "the queue knows of the quick checks while they run, and no longer" (ENOENT of `owner.json`). It comes from T-P6-733 and is on main too; the file was green three times of three on baaeed332. T-P6-747 repairs it.
+  - **Valid for:** 18ff515b8, and each rebase of it whose range-diff shows only equal commits.
