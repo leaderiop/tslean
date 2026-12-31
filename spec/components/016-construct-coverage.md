@@ -203,14 +203,14 @@ any other refused function. A method of a class counts as such state.
 which makes code out of a text, and such code can write any class. A class of the program stays accepted beside one only where the source
 excludes that: `new Proxy(target, { … })` with the handler written in place, each trap a function written there under its name, and
 
-- only the traps `get`, `has` and `deleteProperty` with at most two parameters, and `set` with at most three. `ownKeys` and
-  `getOwnPropertyDescriptor` decide which members there are; `apply`, `construct` and the parameter `receiver` are given an object that
-  the call or the read began at, which can be the class;
-- no rest parameter, no `this`, no `super` and no `arguments` in a trap: they are the handler, which could get more traps, or what the parameters leave out.
+- only the traps `get`, `set`, `has`, `deleteProperty`, `apply` and `construct`: `ownKeys` and `getOwnPropertyDescriptor` decide which members
+  there are, and the other five are left out with them;
+- no `this` and no `super` in a trap: they are the handler, which could get more traps.
 
 A target or a trap that names the class, an instance or the namespace object of its module, and a trap that makes code, refuse the class as they do in
-any other function. Everything else that has to do with `Proxy` refuses every class of the program: a handler in a variable or with a spread,
-`Proxy.revocable`, `Proxy` under another name.
+any other function, and so does the class given to a trap by a call or a read. `Reflect.get(t, k, receiver)` in a trap refuses every class,
+as it does without a proxy. So does everything else that has to do with `Proxy`: a handler in a variable or with a spread, `Proxy.revocable`,
+`Proxy` under another name.
 
 `new WeakRef` leaves the classes alone: it gives its target back and runs nothing. `import(x)` of a computed text and `eval` cannot be
 narrowed: they run code that nobody has read.

@@ -4112,12 +4112,11 @@ function givesTheMember(callee: Node): boolean {
   return (description as unknown as { readonly properties: readonly { readonly name?: Node }[] }).properties.some(({ name }) => name !== undefined && ["value", "get"].includes(textOf(name) ?? ""))
 }
 
-/** How many arguments each trap may name (T-P6-631): the next one is the object that the read or the write began at, which can be any that has the proxy
- * as its prototype. A trap that is not here decides which members the proxy shows, or is given the `this` of a call. */
-const TRAPS: Readonly<Record<string, number>> = { get: 2, has: 2, deleteProperty: 2, set: 3 }
+/** The traps that do not decide which members a proxy shows (T-P6-631). */
+const PLAIN_TRAPS: ReadonlySet<string | undefined> = new Set(["get", "set", "has", "deleteProperty", "apply", "construct"])
 
 /** `new Proxy(target, { get(t, k) { … } })` (T-P6-631): the handler is written in place and nobody else holds it, so it has these traps for good, and the
- * proxy shows the members of its target. What the traps do is judged where they stand, as any code. */
+ * proxy shows the members of its target. What the traps do is judged where they stand, and what they are given where it is handed over, as for any code. */
 function showsWhatItsTargetHas(proxy: Node): boolean {
   const made = proxy.parent as unknown as { readonly kind: SyntaxKind; readonly expression: Node; readonly arguments?: readonly Node[] }
   if (made.kind !== SyntaxKind.NewExpression || !same(made.expression, proxy) || made.arguments?.length !== 2 || made.arguments[0]!.kind === SyntaxKind.SpreadElement) return false
@@ -4125,18 +4124,14 @@ function showsWhatItsTargetHas(proxy: Node): boolean {
   if (handler.kind !== SyntaxKind.ObjectLiteralExpression) return false
   return (handler as unknown as { readonly properties: readonly Node[] }).properties.every((property) => {
     const { name, initializer } = property as unknown as { readonly name?: Node; readonly initializer?: Node }
-    const trap = property.kind === SyntaxKind.MethodDeclaration ? property : property.kind === SyntaxKind.PropertyAssignment ? initializer : undefined
-    if (trap === undefined || name?.kind !== SyntaxKind.Identifier || !Object.hasOwn(TRAPS, textOf(name)!)) return false
-    if (trap !== property && trap.kind !== SyntaxKind.ArrowFunction && trap.kind !== SyntaxKind.FunctionExpression) return false
-    const { parameters } = trap as unknown as { readonly parameters: readonly { readonly dotDotDotToken?: Node }[] }
-    return parameters.length <= TRAPS[textOf(name)!]! && parameters.every((p) => p.dotDotDotToken === undefined) && !namesItsCall(trap)
+    const trap = property.kind === SyntaxKind.MethodDeclaration ? property : initializer
+    return trap !== undefined && PLAIN_TRAPS.has(textOf(name)) && [SyntaxKind.MethodDeclaration, SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression].includes(trap.kind) && !namesItsObject(trap)
   })
 }
 
-/** `this`, `super` or `arguments` anywhere in it: the handler (`super.valueOf()` gives it back), or what a parameter does not name. */
-function namesItsCall(node: Node): boolean {
-  if (node.kind === SyntaxKind.ThisKeyword || node.kind === SyntaxKind.SuperKeyword || (node.kind === SyntaxKind.Identifier && textOf(node) === "arguments")) return true
-  return node.forEachChild((child) => namesItsCall(child) || undefined) === true
+/** `this` or `super` anywhere in it: the handler, which can get more traps (`super.valueOf()` gives it back). */
+function namesItsObject(node: Node): boolean {
+  return node.kind === SyntaxKind.ThisKeyword || node.kind === SyntaxKind.SuperKeyword || node.forEachChild((child) => namesItsObject(child) || undefined) === true
 }
 
 /** Why one of {@link SHOWS_MEMBERS} refuses the state, and what ends it: a row of `members-given.ts` each. */

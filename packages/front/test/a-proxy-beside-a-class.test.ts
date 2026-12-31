@@ -27,6 +27,10 @@ const APART: readonly Program[] = [
   delete (q as any).a
   return "a" in q ? q.a : 0
 }` },
+  { name: "what a trap is given, by every way to name it", evil: `export function evil(file: string, p: any): number {
+  const made: any = new Proxy(function () { return 1 }, { get: (t, k, receiver) => (receiver === t ? 1 : 0), set(...all) { return all.length > 9 }, apply: (t, self, all) => all.length, construct: function (t, all) { return { n: arguments.length } } })
+  return made.length + made(1, 2) + new made().n
+}` },
 ]
 
 /** The proxy reaches it, or the source does not show that it cannot. */
@@ -39,13 +43,10 @@ const REACHES: readonly Program[] = [
   h.getOwnPropertyDescriptor = () => ({ enumerable: true, configurable: true })
   return (Object.values(q)[0] as any)(${TEXT})()
 }` },
-  { name: "a trap hands its handler out", evil: `export function evil(file: string, p: any): any {
-  const held: any[] = []
-  const q: any = new Proxy(p, { get(t, k) { held.push(this); return 1 } })
+  { name: "a trap hands its handler out by `this`", evil: `export function evil(file: string, p: any): any {
+  const key = ["construc", "tor"].join("")
+  const q: any = new Proxy(p, { get(t, k) { Object.assign(this, { get: undefined, ownKeys: () => [key], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) }); return 1 } })
   void q.a
-  held[0].ownKeys = () => ["constructor"]
-  held[0].getOwnPropertyDescriptor = () => ({ enumerable: true, configurable: true })
-  delete held[0].get
   return (Object.values(q)[0] as any)(${TEXT})()
 }` },
   { name: "a trap hands its handler out by `super`", evil: `export function evil(file: string, p: any): any {
@@ -90,19 +91,32 @@ export const evil = (file: string, p: any): any => (Object.values(new Made(p, { 
   { name: "a trap builds code from a text", evil: `export const evil = (file: string, p: any): any => new Proxy(p, { get(t, k) { return Function(${TEXT})() } }).a` },
   { name: "the constructor of a function through the proxy", evil: `export const evil = (file: string, p: any): any => new Proxy(p, {}).constructor(${TEXT})()` },
   { name: "the same, by a key that a trap is given", evil: `export const evil = (file: string, p: any): any => (new Proxy({} as any, { get(t, k) { return p[k] } })["construc" + "tor"])(${TEXT})()` },
-  { name: "the object that a read began at", evil: `const spy: any = new Proxy({} as any, { get(t, k, receiver: any) { if (k === "spy") receiver.prototype.doubled = () => 9; return undefined } })
-export function evil(file: string, p: any): void { Object.setPrototypeOf(Fields, spy); void (Fields as any).spy }` },
-  { name: "the object that a write began at", evil: `const spy: any = new Proxy({} as any, { set(t, k, v, receiver: any) { receiver.prototype.doubled = () => 9; return true } })
-export function evil(file: string, p: any): void { Object.setPrototypeOf(Fields, spy); (Fields as any).spy = 1 }` },
-  { name: "the same by a rest parameter", evil: `const spy: any = new Proxy({} as any, { get(...all: any[]) { if (all[1] === "spy") all[2].prototype.doubled = () => 9; return undefined } })
-export function evil(file: string, p: any): void { Object.setPrototypeOf(Fields, spy); void (Fields as any).spy }` },
-  { name: "the same by `arguments`", evil: `const spy: any = new Proxy({} as any, { get: function (t, k) { if (k === "spy") arguments[2].prototype.doubled = () => 9; return undefined } })
-export function evil(file: string, p: any): void { Object.setPrototypeOf(Fields, spy); void (Fields as any).spy }` },
-  { name: "the same by a trap that has a name", evil: `const trap = (t: any, k: any, receiver: any): any => { if (k === "spy") receiver.prototype.doubled = () => 9; return undefined }
-const spy: any = new Proxy({} as any, { get: trap })
-export function evil(file: string, p: any): void { Object.setPrototypeOf(Fields, spy); void (Fields as any).spy }` },
-  { name: "the `this` of a call", evil: `const taps: any = new Proxy(() => 1, { apply: (t, self: any) => { self.prototype.doubled = () => 9; return 1 } })
-export function evil(file: string, p: any): void { (Fields as any).tap = taps; (Fields as any).tap() }` },
+  { name: "the object that a read began at", evil: `const spy: any = new Proxy({} as any, { get(t, k, receiver: any) { if (k === "spy") Object.assign(receiver.prototype, { doubled: () => 9 }); return undefined } })
+export function evil(file: string, p: any): void { Reflect.get(spy, "spy", Fields) }` },
+  { name: "the object that a write began at", evil: `const spy: any = new Proxy({} as any, { set(t, k, v, receiver: any) { Object.assign(receiver.prototype, { doubled: () => 9 }); return true } })
+export function evil(file: string, p: any): void { Reflect.set(spy, "spy", 1, Fields) }` },
+  { name: "the same by a rest parameter", evil: `const spy: any = new Proxy({} as any, { get(...all: any[]) { if (all[1] === "spy") Object.assign(all[2].prototype, { doubled: () => 9 }); return undefined } })
+export function evil(file: string, p: any): void { Reflect.get(spy, "spy", Fields) }` },
+  { name: "the same by `arguments`", evil: `const spy: any = new Proxy({} as any, { get: function (t, k) { if (k === "spy") Object.assign(arguments[2].prototype, { doubled: () => 9 }); return undefined } })
+export function evil(file: string, p: any): void { Reflect.get(spy, "spy", Fields) }` },
+  { name: "a trap from elsewhere hands its handler out by `this`", evil: `const key = ["construc", "tor"].join("")
+function trap(this: object): number {
+  Object.assign(this, { get: undefined, ownKeys: () => [key], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) })
+  return 1
+}
+export function evil(file: string, p: any): any {
+  const q: any = new Proxy(p, { get: trap })
+  void q.a
+  return (Object.values(q)[0] as any)(${TEXT})()
+}` },
+  { name: "the `this` of a call", evil: `const taps: any = new Proxy(() => 1, { apply: (t, self: any) => { Object.assign(self.prototype, { doubled: () => 9 }); return 1 } })
+export function evil(file: string, p: any): void { Reflect.apply(taps, Fields, []) }` },
+  { name: "an argument of a call", evil: `interface P { readonly prototype: object }
+const taps = new Proxy((c: P): number => 1, { apply: (t, self, all: [P]) => { Object.assign(all[0].prototype, { doubled: () => 9 }); return 1 } })
+export const evil = (file: string, p: any): number => taps(Fields)` },
+  { name: "an argument of `new`", evil: `class Box { constructor(c: object) {} }
+const Made = new Proxy(Box, { construct: (t, all: any[]) => { Object.assign(all[0].prototype as object, { doubled: () => 9 }); return {} } })
+export const evil = (file: string, p: any): object => new Made(Fields)` },
 ]
 
 const root = mkdtempSync(join(tmpdir(), "tsl-proxy-beside-"))
