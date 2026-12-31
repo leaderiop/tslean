@@ -3,7 +3,7 @@ id: T-P6-789
 title: "A gate can be told to take whole suites: the cli and drt suites of a wide task no longer wait behind the gate"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-landing-1
 claimed_at: 2026-12-31T18:58Z
 size: S
@@ -80,3 +80,10 @@ A changed path asks for the checks of the gate. A change of `packages/front` alo
 - Did: a row for the reviewer's fault that survived, a new ask that forgets what another task was asked for; it is red with that fault. `--only` no longer hands the suites to `pick` for its message: an asked suite always has a job, so that line never saw one. `.plan/TRACKER.md` is as on main.
 - Acceptance: the four test files of the gate → exit 0. Rebased onto main.
 - Next: the reviewer.
+
+### 2026-12-31T19:25Z · landing-2 · review → done (head 96063d98d)
+- **Verdict:** approved. I read the whole change at a97821ab8, and of 96063d98d the difference: the new row, and the `suites` that `only` no longer takes. The tracker is off the branch.
+- **The three choices** (`--suite front` with the stress part; what was asked stays in the worktree; `--merge --suite` keeps the name and then refuses) can only make a landing stricter. Agreed.
+- **Mutants of mine:** nine at a97821ab8, seven killed. `...kept` left out of `keepSuites` survived: a gate for one task forgot what another one was asked for. The new row kills it. The other one was the dead argument in `only`, now gone. At 96063d98d the four of the kept suites ran again, all killed.
+- **Run by me on 96063d98d, exit 0:** `gate`, `gate-merge`, `gate-table`, `gate-together` (170 tests), `check-plan.test.ts`, `check-gate-readers --any`, `check-test-types`, `check-plan --touches-diff` (10 paths, all inside). `--list --suite cli --suite drt` on the real table names both suites.
+- **From the author, not run by me:** the other test files of the gate and the readers of `gate-rules.mjs`, the quick checks. **Run by nobody yet:** a real landing with the option, the gate of this branch, and `pnpm check` (the sentinel, PROTOCOL §9.2).
