@@ -526,8 +526,8 @@ export const CHECKS = [
     run: [suite("tsir")], why: "The suite of a package the change touches. It holds Tests/Value.lean against what packages/tsir writes.",
   },
   {
-    name: "smt-suite", seconds: 12, when: ["packages/smt/src/", "packages/smt/test/"], reads: CODE,
-    run: [suite("smt")], why: "The suite of a package the change touches.",
+    name: "smt-suite", seconds: 25, when: ["packages/smt/src/", "packages/smt/test/", TSIR], reads: CODE,
+    run: [suite("smt")], why: "The suite of a package the change touches; packages/smt is built on packages/tsir (T-P6-765).",
   },
   {
     name: "features", seconds: 360, builds: true, reads: CODE,
@@ -565,7 +565,7 @@ export const CHECKS = [
 ]
 
 /** Whose tests use the source of a package, beside its own: from the records of what each test file reads (T-P6-375). */
-const USED_BY = { cli: [], drt: ["cli"], front: ["cli"], smt: ["cli"], translate: ["cli", "drt"], tsir: ["cli", "drt", "smt"] }
+const USED_BY = { cli: [], drt: ["cli"], front: ["cli"], smt: ["cli"], translate: ["cli", "drt"], tsir: ["cli", "drt"] }
 
 /**
  * THE KNOWN GAP, for whoever uses the command: `[]`, or one sentence that names the tests that use what the change edits and that the

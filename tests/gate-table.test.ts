@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
@@ -500,6 +500,25 @@ describe("the table (T-P6-385)", () => {
     expect(left("packages/front/src/a.ts", "packages/cli/src/a.ts")).toEqual([])
     expect(left("packages/front/test/a.test.ts", "scripts/gate.mjs", "lean/TsLean/Num.lean")).toEqual([])
     expect(left("packages/translate/src/a.ts", "pnpm-lock.yaml")).toEqual([])
+  })
+
+  it("a package that is built on another one has its suite in the gate when that one changes, or the gate names the gap (T-P6-765)", () => {
+    const folders = readdirSync(path.join(ROOT, "packages"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name)
+    const declared = folders.flatMap((name) => {
+      const { dependencies = {}, devDependencies = {}, peerDependencies = {} } = JSON.parse(readFileSync(path.join(ROOT, "packages", name, "package.json"), "utf8")) as Record<string, Record<string, string>>
+      return Object.keys({ ...dependencies, ...devDependencies, ...peerDependencies }).filter((other) => other.startsWith("@ts-lean/")).map((other): [string, string] => [name, other.slice("@ts-lean/".length)])
+    })
+    const unknown = (uses: readonly (readonly [string, string])[]): string[] =>
+      uses.flatMap(([name, other]) => {
+        const paths = [`packages/${other}/src/a.ts`]
+        const jobs = pick(paths).map(({ check }) => check)
+        const isNamed = leftToTheSentinel(paths, jobs).some((line) => new RegExp(`the tests of [^]*packages/${name}\\b[^]* that use`).test(line))
+        return jobs.some((job) => job.name === `${name}-suite`) || isNamed ? [] : [`${name}-suite does not know packages/${other}, on which packages/${name} is built: put it into \`when\`, or into USED_BY`]
+      })
+    expect(declared).toContainEqual(["smt", "tsir"])
+    expect(unknown(declared)).toEqual([])
+    expect(unknown([["tsir", "smt"]]), "a new dependency").toHaveLength(1)
+    expect(names("packages/tsir/src/a.ts")).toContain("smt-suite")
   })
 
   it("what makes a result old: a path of the row, a path nobody knows, but not a document of the plan", () => {
