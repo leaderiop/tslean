@@ -15,7 +15,7 @@
  * A new commit of main does not wait for a part: the test files that run then end, no other begins, and what was compared counts. A part that still waits in the queue ends at once.
  * When the check-steps were red and main then gets a commit, the second try can end before the red step runs again: the part ends with 3, the step stays open, and the next part reports it.
  *
- * Exit codes: 0 the net is full; 3 it is open, and the part was green, or gave way; 6 it is open, and no part started; 5 no result: nothing was compared, or the reuse is off; 1 red; 2 usage, or not a commit of main.
+ * Exit codes: 0 the net is full; 3 it is open, and the part was green, or gave way; 6 it is open, and no part started; 5 no result: nothing was compared, no record counts here, or the reuse is off; 1 red; 2 usage, or not a commit of main.
  * With `--state`: 0 full, 3 open, 4 something waits for `LATE_MS` or longer.
  */
 import { spawn, spawnSync } from "node:child_process"
@@ -23,7 +23,7 @@ import { randomInt } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
+import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, whyNoRecord, worktree } from "./lib/test-record.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
 import { landingIsHere } from "./lib/check-slots.mjs"
 import { DUE_MS, FULL_MS, LATE_MS, neighbours, nextPart, readNet, stateOf, writeNet } from "./lib/net.mjs"
@@ -57,6 +57,8 @@ async function filesNow(directory, now) {
     inUse: found.filter(([, { record }]) => record !== undefined).map(([file]) => file),
     unknown: found.filter(([, { record, none }]) => record === undefined && none === undefined).map(([file]) => file),
     never: found.filter(([, { none }]) => none !== undefined).length,
+    /** Of the first file whose record does not count. The variables of this shell are in every key: with others than those of the check, no record counts. */
+    why: found.filter(([, { record, none }]) => record === undefined && none === undefined).map(([, { known }]) => whyNoRecord(directory, known, keyOf))[0],
   }
 }
 
@@ -142,6 +144,10 @@ if (commitOf("main") !== HEAD) {
   conclude()
   say("no part: main has a newer commit")
   process.exit(NO_PART)
+}
+if (files.inUse.length === 0) {
+  conclude()
+  fail(NO_ROOM, `NO RESULT: no file has a record that counts here, so there is nothing to compare${files.why === undefined ? "" : `. Of the first one: ${files.why}`}`)
 }
 const late = stateOf(net, files, now).isLate
 const beside = landingIsHere()

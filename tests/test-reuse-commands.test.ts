@@ -174,7 +174,10 @@ describe.runIf(linux)("the commands", () => {
     expect(check().text).toContain("THE REUSE IS OFF")
   })
 
-  const net = (...args: string[]) => node(["scripts/net.mjs", ...args], { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_MIN_FREE_GB: "0" })
+  /** The check that makes the records has the variables of the net, as with the sentinel: they are in every key. */
+  const shell = () => ({ TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_MIN_FREE_GB: "0" })
+  const net = (...args: string[]) => node(["scripts/net.mjs", ...args], shell())
+  const makeRecords = () => node(["scripts/test-record.mjs", "run", "packages/"], shell())
   /** The steps of the real repository have nothing to judge here: they were made an hour ago. */
   const installNet = (workers = 1) => {
     install()
@@ -194,7 +197,7 @@ describe.runIf(linux)("the commands", () => {
   }`
     for (const file of [LEAF, DATA]) test(file, slow)
     commit("two files")
-    expect(run("packages/")).toMatchObject({ status: 0 })
+    expect(makeRecords()).toMatchObject({ status: 0 })
     const part = net()
     expect(part, part.text).toMatchObject({ status: 3 })
     expect(part.text).toContain("net: main has a new commit: the part ends after what runs now")
@@ -225,7 +228,7 @@ describe.runIf(linux)("the commands", () => {
   }`
     for (const file of [LEAF, DATA, PACKAGE]) test(file, body)
     commit("three files")
-    expect(run("packages/")).toMatchObject({ status: 0 })
+    expect(makeRecords()).toMatchObject({ status: 0 })
     const part = net()
     expect(part, part.text).toMatchObject({ status: 3 })
     expect(part.text).toContain("test-reuse: GAVE WAY after 2 of 3 test files: the others did not run")
@@ -242,9 +245,13 @@ describe.runIf(linux)("the commands", () => {
   it("the net in parts: a part compares the files that are due and says which shared a process; a wrong record makes it red with both values (T-P6-749)", () => {
     installNet()
     const none = net()
-    expect(none, none.text).toMatchObject({ status: 6 })
+    expect(none, none.text).toMatchObject({ status: 5 })
+    expect(none.text).toContain("net: NO RESULT: no file has a record that counts here, so there is nothing to compare")
     expect(none.text).toContain("have no record of this tree")
-    expect(run("packages/")).toMatchObject({ status: 0 })
+    expect(makeRecords()).toMatchObject({ status: 0 })
+    const other = node(["scripts/net.mjs"], { ...shell(), TSL_MIN_FREE_GB: "1" })
+    expect(other, other.text).toMatchObject({ status: 5 })
+    expect(other.text).toContain("Of the first one: the environment (TSL_MIN_FREE_GB) changed")
     // A landing waits: no part, until something waits for 36 hours.
     const ticket = path.join(dir, "slots", "wait-a")
     put(path.relative(root, ticket), JSON.stringify({ kind: "suite", train: true, token: "a", pid: process.pid, startedAt: Date.now() }))
