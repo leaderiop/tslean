@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { runCommand } from "../../../tests/support/run-command.mjs"
@@ -9,6 +9,8 @@ import { CLI, ENV, REPO, removeScratch, tempDir, testStore, tsProject } from "./
 
 const BUILT = join(REPO, ".lake/build")
 const OLEAN = join(BUILT, "lib/lean/TsLean/Array.olean")
+
+const existsSync = (path: string): boolean => statSync(path, { throwIfNoEntry: false }) !== undefined
 
 const BESIDE = `
 import fs from "node:fs"
