@@ -3,7 +3,7 @@ id: T-P6-707
 title: "A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T01:19Z
 size: M
@@ -99,3 +99,14 @@ The check before it, in the same wrapper: /tmp had 0 names; a file made there un
 **Limits.** As the author names them under "What stays by design". The rows of today's version have been seen green only: no planted mistake shows that they can be red.
 **Recordings, regenerated artifacts, flakes, baseline-only.** None.
 **Valid for.** This head, and a rebase whose range-diff shows only "=" and in which the blob of `scripts/lib/temporary-room.mjs` is the same.
+
+### 2026-12-31T10:57Z · obj-O7 · done → review: a repair of the row "no test clears the real folders, nor does what it starts"
+**Red** alone at landing place 1 on 2026-12-31: `ENOENT … lstat '/tmp/tr1948117-0UJTQI'`. The row put a folder of a dead process into the real /tmp and expected it to stay.
+**Cause.** That folder is just what the start of a real run clears in /tmp, from any worktree (`ownFolder`), and it is right to. By trial: a folder made in /tmp in the same way was gone within 49 seconds while runs of vitest started on this machine, one of them mine; I did not remove it. Which run took the folder at place 1 is not known.
+**Repaired** in 642dd598a, in the test alone; the clearing code is as it was. The programs of the row see a /tmp of their own (`bwrap`, as in the row below it), so no other run reaches the folder.
+- Started as from a test, with `TMPDIR` beside it and as /tmp itself: the folder stays.
+- **New:** the same start without the mark of a test (`VITEST_WORKER_ID`) clears it. So the row shows that the folder is one that would go, and that a test that lost its mark would be found.
+- The worker itself no longer calls `ownFolder`. That it refuses the real folders is still asked of `clearRuns` in the worker, by four paths.
+- No mistake was planted in the clearing code.
+
+**Run, green:** on that commit the whole file (29) in vitest, and alone; `static-steps`; test types. **Not run:** whole suites.
