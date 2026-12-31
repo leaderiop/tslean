@@ -49,11 +49,11 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     put("packages/q/src/new.ts", "export {}\n")
     commit("2")
     const two = await start()
-    expect(shape(two)).toEqual({ vitest: [GIT], reused: ALL.filter((file) => file !== GIT), alone: [] })
+    expect(shape(two)).toEqual({ vitest: [], reused: ALL.filter((file) => file !== GIT), alone: [GIT] })
     expect(two.reused.get(LEAF)).toMatchObject({ passed: 1, failed: 0 })
     expect(out).toContain(` = |unit| ${LEAF} (1 tests) reused from ${first}`)
-    expect(out).toContain(` > |unit| ${GIT} runs in vitest: asks git about this repository`)
-    expect(out.at(-1)).toBe("test-reuse: 5 test files: 4 reused, 0 ran alone, 1 run in vitest")
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ \u2713 \\|unit\\| ${GIT} \\(1 tests\\) \\d+ms alone, .*no key: asks git about this repository$`)))
+    expect(out.at(-1)).toBe("test-reuse: 5 test files: 4 reused, 1 ran alone, 0 run in vitest")
     expect(await two.settle(green())).toEqual([])
   })
 
@@ -73,7 +73,8 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     expect(after.vitest).toContain(file)
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ > \\|unit\\| ${file} runs in vitest: it was red alone after \\d+ms, its output is in [^:]*: FAIL .*Error: `)))
     // Every test shares the installed packages, also the reason of one that has no key; of the others only this one read the file.
-    expect(names(after.vitest)).toEqual((file === PACKAGE ? [file] : [file, GIT]).sort())
+    expect(after.vitest).toEqual([file])
+    expect(after.alone.has(GIT)).toBe(true)
     if (file === PACKAGE) expect(after.reused.size).toBe(0)
     else expect(names(after.reused)).toEqual(ALL.filter((each) => each !== file && each !== GIT))
     git("checkout", "-q", ".")
@@ -293,21 +294,81 @@ export const deep = 7
   it("the reason why a file has no key is in the code it runs: when that changes, the file is tried alone again and gets its key", async () => {
     const only = { select: (file: string) => file === LEAF }
     const asks = (text: string) => put("packages/p/src/deep.ts", `import fs from "node:fs"\n${text}\nexport const deep = 7\n`)
-    const why = ` > |unit| ${LEAF} runs in vitest: reads how busy the machine is (/proc/loadavg)`
+    const why = expect.stringMatching(/ alone, .*no key: reads how busy the machine is \(\/proc\/loadavg\)$/)
+    /** Without the tracer: the record of the run that found the reason stays. */
+    const measuredAt = () => readRecords(store, LEAF)[0]!.endedAt
     asks('fs.readFileSync("/proc/loadavg")')
     expect(shape(await start(only)).alone).toEqual([LEAF])
-    expect(shape(await start(only)), "the same inputs").toEqual({ vitest: [LEAF], reused: [], alone: [] })
-    expect(out).toContain(why)
+    const first = measuredAt()
+    expect(shape(await start(only)), "the same inputs").toEqual({ vitest: [], reused: [], alone: [LEAF] })
+    expect(out).toContainEqual(why)
+    expect(measuredAt()).toBe(first)
     // Not an input of this file.
     put("packages/q/src/new.ts", "export {}\n")
-    expect(shape(await start(only)).vitest).toEqual([LEAF])
+    expect(shape(await start(only)).alone).toEqual([LEAF])
+    expect(measuredAt()).toBe(first)
     asks('fs.readFileSync("/proc/loadavg", "utf8")')
     expect(shape(await start(only)).alone, "changed, and the reason is still there").toEqual([LEAF])
-    expect(shape(await start(only)).vitest).toEqual([LEAF])
+    const second = measuredAt()
+    expect(second).toBeGreaterThan(first)
+    expect(shape(await start(only)).alone).toEqual([LEAF])
+    expect(measuredAt()).toBe(second)
     asks("fs.existsSync(\"package.json\")")
     expect(shape(await start(only)).alone).toEqual([LEAF])
     expect(readRecord(store, LEAF)).toMatchObject({ none: null, key: expect.any(String) })
     expect(shape(await start(only)).reused).toEqual([LEAF])
+  })
+
+  it("a key that a green run lost by chance comes back: the next check measures the file again (T-P6-747)", async () => {
+    const only = { select: (file: string) => file === LEAF }
+    await start(only)
+    const { key, ...green } = readRecord(store, LEAF) as Record<string, unknown>
+    const lost = "looks behind mounts at a file whose place here is not known (/w/0/.lake/build/ir)"
+    const leaves = (none: string) => {
+      rmSync(path.join(store, LEAF.replaceAll("/", "__")), { recursive: true })
+      writeRecord(store, { ...green, key: null, none, inputs: key } as never)
+    }
+    for (const none of [lost, "read a build of Lean that is not made from the sources", `${lost}; packages/p changed while it ran`]) {
+      leaves(none)
+      expect(shape(await start(only)), none).toEqual({ vitest: [], reused: [], alone: [LEAF] })
+      expect(shape(await start(only)), none).toEqual({ vitest: [], reused: [LEAF], alone: [] })
+    }
+    // One reason that stays is enough: no second look at what the tracer has said.
+    leaves(`${lost}; connects (family:2)`)
+    expect(shape(await start(only)).alone).toEqual([LEAF])
+    expect(shape(await start(only)).alone).toEqual([LEAF])
+    // Green only in another way than a run alone is made here.
+    for (const none of ["depends on the date", "a test was green only at a later try; connects (family:2)"]) {
+      leaves(none)
+      expect(shape(await start(only)), none).toEqual({ vitest: [LEAF], reused: [], alone: [] })
+    }
+  })
+
+  it("a file without a key that is red now runs once: it was green alone with the same inputs (T-P6-747)", async () => {
+    const quiet = { select: (file: string) => file === GIT, loadNow: () => 0 }
+    test(GIT, '  expect(execFileSync("git", ["tag"], { encoding: "utf8" })).toBe("")')
+    expect(shape(await start(quiet)).alone).toEqual([GIT])
+    git("tag", "x")
+    const now = await start(quiet)
+    expect(shape(now)).toEqual({ vitest: [], reused: [], alone: [] })
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ × \\|unit\\| ${GIT} RED after \\d+ms alone, its output is in `)))
+    expect(await now.settle(null)).toEqual([`${GIT} is red: it failed alone, see above`])
+  })
+
+  it("the files without a key run in the same queue as the others: the longest first, and only beside what the memory allows (T-P6-747)", async () => {
+    await recorded()
+    const [asks] = readRecords(store, GIT)
+    // As long as nothing else here, and as large as the room.
+    writeRecord(store, { ...asks, key: null, ms: 900_000, memory: 3060 })
+    put("packages/p/src/deep.ts", "export const deep = 7 // seven\n")
+    put("packages/p/test/fixtures/more.json", "7\n")
+    const began: string[] = []
+    const run = await start({ jobs: 3, memoryLimit: 4, sayMs: 5, log: (line: string) => { out.push(line); if (line.startsWith("test-reuse: running alone: ")) began.push(line) } })
+    expect(shape(run)).toMatchObject({ vitest: [], alone: [DATA, LEAF, GIT] })
+    const withGit = began.filter((line) => line.includes(GIT))
+    expect(withGit.length).toBeGreaterThan(0)
+    for (const line of withGit) expect(line, "alone in the room").not.toMatch(/\), /)
+    expect(began.findIndex((line) => line.includes(GIT))).toBe(0)
   })
 
   it("a record that does not say with which inputs its reason was found counts for nothing: the file is tried alone once", async () => {
@@ -318,7 +379,7 @@ export const deep = 7
     writeRecord(store, old as never)
     expect(readRecord(store, GIT)).not.toHaveProperty("inputs")
     expect(shape(await start(only)).alone).toEqual([GIT])
-    expect(shape(await start(only)).vitest).toEqual([GIT])
+    expect(readRecord(store, GIT), "measured again").toHaveProperty("inputs")
   })
 
   it("the log names the files that run, while they run", async () => {
@@ -601,7 +662,7 @@ describe.runIf(linux)("a run without reuse", () => {
     await recorded()
     const now = Date.now()
     const daily = "test-reuse: every test file runs in vitest: once a day the check of main reuses nothing"
-    expect(await start({ now })).toMatchObject({ vitest: [GIT], env: {} })
+    expect(await start({ now })).toMatchObject({ vitest: [], env: {} })
     const crashed = await start({ ofMain: true, now })
     expect([crashed.vitest, out]).toEqual([null, [daily]])
     expect(await crashed.settle(null)).toEqual([])
@@ -612,7 +673,7 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(whole.env, "the tests share no work").toEqual({ TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "again", TSL_TEST_MARKS: expect.any(String) })
     expect(await whole.settle(green())).toEqual([])
     expect(out).toContain("test-reuse: 4 records would have been used, 0 of them wrong")
-    expect((await start({ ofMain: true, now: now + DAILY_MS - 1 })).vitest).toEqual([GIT])
+    expect((await start({ ofMain: true, now: now + DAILY_MS - 1 })).vitest).toEqual([])
     expect((await start({ ofMain: true, now: now + DAILY_MS })).vitest).toBeNull()
     writeFileSync(path.join(store, "daily.json"), "damaged")
     expect((await start({ ofMain: true, now })).vitest).toBeNull()
@@ -678,7 +739,7 @@ if (how === "one more") it("one more", () => {})
       steered(LEAF)
       steered(DATA)
       commit("steered")
-      expect(names((await start()).alone)).toEqual([DATA, LEAF])
+      expect(names((await start()).alone)).toEqual([DATA, LEAF, GIT])
       return start({ fresh: "--fresh", loadNow })
     }
     /** LEAF was red in the whole run, and another file for a real reason; `then` comes before LEAF runs again. */
@@ -701,7 +762,7 @@ if (how === "one more") it("one more", () => {})
       const lean = path.join(dir, "lean")
       test(LEAF, `  if (fs.existsSync(${JSON.stringify(lean)})) fs.appendFileSync(${JSON.stringify(lean)}, String(process.env.TSL_LEAN_PROBE_CACHE) + ",")\n  expect(process.env.TSL_TEST_FRESH).toBe(undefined)`)
       commit("about the reuse")
-      expect(names((await start()).alone)).toEqual([LEAF])
+      expect(names((await start()).alone)).toEqual([LEAF, GIT])
       const now = Date.now()
       const { settle } = await start({ ofMain: true, now })
       writeFileSync(lean, "")
@@ -721,7 +782,7 @@ if (how === "one more") it("one more", () => {})
       const how = path.join(dir, "how")
       put(LEAF, `import fs from "node:fs"\nimport { expect, it } from "vitest"\nconst how = ${JSON.stringify(how)}\nit("t", () => expect(process.env.TSL_TEST_FRESH).toBe(undefined))\n${more}\n`)
       commit("about the reuse")
-      expect(names((await start()).alone)).toEqual([LEAF])
+      expect(names((await start()).alone)).toEqual([LEAF, GIT])
       const { settle } = await start({ fresh: "--fresh" })
       writeFileSync(how, "")
       then()
@@ -825,7 +886,7 @@ describe.runIf(linux)("a test file that was live when the kernel ended a process
     expect(names((await start({ jobs: 1, kills })).alone)).toEqual(ALL)
     expect(out).toContainEqual(expect.stringMatching(new RegExp(`${LEAF} .*no record: the kernel ended a process for its memory while it ran`)))
     expect(out.filter((line) => line.includes("no record: "))).toHaveLength(1)
-    expect(shape(await start({ jobs: 1 }))).toEqual({ vitest: [GIT], reused: ALL.filter((file) => file !== GIT && file !== LEAF), alone: [LEAF] })
+    expect(shape(await start({ jobs: 1 }))).toEqual({ vitest: [], reused: ALL.filter((file) => file !== GIT && file !== LEAF), alone: [LEAF, GIT] })
   })
 
   it("nobody can count the deaths, or the group is another one at the end: no file has a record", async () => {

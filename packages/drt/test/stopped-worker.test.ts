@@ -140,7 +140,8 @@ export const subtle = () => { void crypto.subtle.digest("SHA-256", new Uint8Arra
 export const zips = () => { zlib.gzip(new Uint8Array(30_000_000), boom("zips")); return 7 }
 export const reads = () => { fs.readFile(here, boom("reads")); return 7 }
 export const readsAsPromise = () => { void fs.promises.readFile(here).then(boom("readsAsPromise")); return 7 }
-export const lookup = () => { dns.lookup("localhost", boom("lookup")); return 7 }
+// A number for the C library and no address for Node: the same request, without the sockets that sort the addresses of a name (T-P6-747: they take the key of this file).
+export const lookup = () => { dns.lookup("127.1", boom("lookup")); return 7 }
 export const sleeps = () => { void sleep(20).then(boom("sleeps")); return 7 }
 export const aborts = () => { AbortSignal.timeout(20).onabort = boom("aborts"); return 7 }
 export const letGo = () => { setTimeout(boom("letGo"), 20).unref(); return 7 }

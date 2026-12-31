@@ -136,7 +136,7 @@ describe.runIf(linux)("a reason that is waived", () => {
     test(DATA, '  fs.readFileSync("/proc/loadavg")\n  expect(1).toBe(1)\n})\nit.skipIf(true)("s", () => {')
     const how = at(DATA, { waives: ["reads how busy the machine is (/proc/loadavg)"] })
     expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [DATA] })
-    expect(shape(await start(how))).toEqual({ vitest: [DATA], reused: [], alone: [] })
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [DATA] })
     expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining(SKIPPED) })
     for (const [file, how] of Object.entries(DECLARED)) expect("waives" in how ? how.waives : [], file).not.toContain(SKIPPED)
   })
@@ -146,7 +146,7 @@ describe.runIf(linux)("a reason that is waived", () => {
     const how = at(GIT, { waives: ["reads how busy the machine is (/proc/loadavg)"] })
     expect(shape(await start(how)).alone).toEqual([GIT])
     expect(readRecord(store, GIT)).toMatchObject({ key: null, none: expect.stringContaining("asks git about this repository") })
-    expect(shape(await start(how))).toEqual({ vitest: [GIT], reused: [], alone: [] })
+    expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [GIT] })
   })
 })
 

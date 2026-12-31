@@ -7,10 +7,11 @@
  * - **alone**: it runs in a process of its own under the tracer. That one run is the test, and the measurement that lets the
  *   next check reuse it. The modules that several of these files import are translated once for all of them (`shared-modules.mjs`); when those are not
  *   as they were made at the end, the check is red and nothing is recorded.
- * - **vitest**: it runs in the ordinary vitest run, with the others that can have no key (they ask git, the load, the date, a
- *   network), those `tests/known-failures.json` names, and a file that was red alone, when the way it ran alone can be the reason:
- *   another date, the tracer, or a load above the guard of the load flakes (load-flakes.mjs). Vitest and the rules of the caller judge it.
- *   Such a reason counts for the inputs it was found with; after a change of one of them the file is tried alone again.
+ *   One that was green alone with the inputs it has now and can have no key (it asks git, the load, a network) runs here too, without the tracer
+ *   (T-P6-747): vitest begins last, so 21 such files were a second half of the check. A reason that can be chance (`CHANCE`) is measured again.
+ *   Such a reason counts for the inputs it was found with; after a change of one of them the file is measured again.
+ * - **vitest**: it runs in the ordinary vitest run, after the others: those `tests/known-failures.json` names, and a file that was red alone, when the way it ran
+ *   alone can be the reason: another date, the tracer, or a load above the guard of the load flakes (load-flakes.mjs). Vitest and the rules of the caller judge it.
  *
  * Of the files that run alone, the next one starts only when the memory it took the last time fits beside that of those that run (`file-memory.mjs`, T-P6-587).
  *
@@ -54,8 +55,14 @@ import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, endingOf, git, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
 import { clearRuns } from "./temporary-room.mjs"
+
+/** Why a green run can have no key and the next one with the same inputs has one: something was made or built at the moment when it was looked at. */
+const CHANCE = /^(?:looks behind mounts at a file whose place here is not known \(.*\)|read a build of Lean that is not made from the sources|.* changed while it ran)$/
+/** Not of a run alone as it is made here: it was green only with another date, or at a later try. */
+const NOT_ALONE = ["depends on the date", "a test was green only at a later try"]
+const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason))
 
 /** Begins the line of a run that reuses nothing at all and leaves no record. scripts/gate.mjs looks for it and says it in its own lines. */
 const NOTHING_REUSED = "test-reuse: every test file runs in vitest: "
@@ -374,6 +381,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const reused = new Map()
   const alone = new Map()
   const vitest = []
+  /** `plain`: why it can have no key. It was green alone with these inputs, so the tracer has nothing to tell. */
   const todo = []
   const line = (file, counts, how) => log(` ${how.startsWith("reused") ? "=" : "✓"} |${files.get(file).project}| ${file} (${testsIn(counts)} tests) ${how}`)
   /** A run alone of these can be red for the way it ran: no such run with this text was ever green. */
@@ -385,6 +393,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       reused.set(file, record.counts)
       noteTaken("test files")
       line(file, record.counts, `reused from ${record.commit}`)
+    } else if (none !== undefined && newest?.ms > 0 && none !== RED_ALONE && !inView(file) && !none.split("; ").some((reason) => NOT_ALONE.includes(reason))) {
+      // Red now, it is as red as one with a key: the way it runs alone is no reason.
+      todo.push({ file, ms: newest.ms, ...(isChance(none) ? {} : { plain: none }) })
     } else if (none !== undefined && none !== RED_ALONE) {
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: ${none}`)
@@ -463,10 +474,15 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     }
   }
   let views = null
-  const run = async ({ file }) => {
+  /** A run without the tracer, in the form that `measureFile` gives. It leaves no record: the one that says why there is no key stays. */
+  const runPlain = async (file, none) => {
+    const { green, output, spent, ms, counts, memory, ended } = await runAlone({ root, file, settings: files.get(file), env, signal, clock: declared[file]?.clock !== true, limitMs: limitOf(longestOf(file)) })
+    return { file, ms, counts, memory, none, ...(green ? {} : { red: output.slice(-4000), output, spent, ending: endingOf({ ended, counts }) }) }
+  }
+  const run = async ({ file, plain }) => {
     running.set(file, Date.now())
-      const earlier = readRecords(directory, file, now)
-    const once = () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, limitMs: limitOf(longestOf(file)), declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const earlier = readRecords(directory, file, now)
+    const once = plain !== undefined ? () => runPlain(file, plain).catch((error) => ({ red: error.message })) : () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, limitMs: limitOf(longestOf(file)), declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const record = await once()
     const since = running.get(file)
     const took = Date.now() - since
@@ -474,7 +490,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     signal?.throwIfAborted()
     times.set(file, took)
     const { output = record.red, ...rest } = record
-    const row = compare(file, earlier, { ...rest, red: record.red !== undefined })
+    const row = plain !== undefined ? null : compare(file, earlier, { ...rest, red: record.red !== undefined })
     if (row !== null && hasToRunAgain(row)) {
       row.output = record.red
       log(`test-reuse: SHADOW: ${file} runs twice again, only to say whether it is a miss for T-P6-580`)
@@ -500,7 +516,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record)}`)
       return
     }
-    waiting.push(record)
+    if (plain === undefined) waiting.push(record)
     if (record.provedMs !== undefined) proofs.push(record.provedMs)
     if (Date.now() - keptAt > KEEP_MS) keep()
     alone.set(file, record.counts)
@@ -509,8 +525,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (hasGrown(record.memory, before)) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
     line(file, record.counts, `${Math.round(record.ms)}ms alone${record.provedMs === undefined ? "" : `, and ${Math.round(record.provedMs)}ms a second time with nothing but its declared list`}${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
   }
+  const traced = todo.filter(({ plain }) => plain === undefined)
   const prepare = async () => {
-    const made = await prepareModules({ root, modules: sharedBy(tree, todo.map(({ file }) => file)), settings: files.get(todo[0].file), tracer, env, signal })
+    const made = await prepareModules({ root, modules: sharedBy(tree, traced.map(({ file }) => file)), settings: files.get(traced[0].file), tracer, env, signal })
     if (signal?.aborted) made.remove?.()
     signal?.throwIfAborted()
     if (made.none !== undefined) return log(`test-reuse: each file translates its modules itself: ${made.none}`)
@@ -526,7 +543,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   try {
     // Also the gherkin files, which vitest.config.ts runs one at a time: each has a process and a temporary folder of its own here.
     await withScratch(root, async () => {
-      if (todo.length >= leastForModules) await prepare()
+      if (traced.length >= leastForModules) await prepare()
       try {
         await eachOf(todo, jobs, run, ({ file }, beside) => fitsBeside(beside.map((one) => size.of(one.file)), size.of(file), room))
         spoiled()

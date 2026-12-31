@@ -33,12 +33,12 @@ describe.runIf(linux)("the commands", () => {
     expect(two.text).toContain("test-reuse: 4 test files: 3 reused, 1 ran alone, 0 run in vitest")
     expect(greenCounts(two.text)).toEqual({ files: "4 passed (4)", tests: "4 passed (4)" })
     expect(two.text).toContain("test-record: 3 of the files reused, not run\n")
-    // Now git's file goes to vitest, and its tests are in the sum.
-    const three = run(LEAF, GIT)
+    // Git's file can have no key: it runs alone each time (T-P6-747). A known failure goes to vitest, and the tests of all three are in the sum.
     put("tests/known-failures.json", JSON.stringify([{ id: `${LEAF} > t` }]))
-    expect(run(LEAF).text).toContain("runs in vitest: it is in the list of known failures")
-    expect(three.text).toContain("1 reused, 0 ran alone, 1 run in vitest")
-    expect(greenCounts(three.text)).toEqual({ files: "2 passed (2)", tests: "2 passed (2)" })
+    const three = run(LEAF, DATA, GIT)
+    expect(three.text).toContain(`${LEAF} runs in vitest: it is in the list of known failures`)
+    expect(three.text).toContain("1 reused, 1 ran alone, 1 run in vitest")
+    expect(greenCounts(three.text)).toEqual({ files: "3 passed (3)", tests: "3 passed (3)" })
     for (const [args, extra] of [[["--fresh"], {}], [[], { TSL_CHECK_FRESH: "1" }]] as const) {
       const fresh = node(["scripts/test-record.mjs", "run", ...args, LEAF], extra)
       expect(fresh, fresh.text).toMatchObject({ status: 0 })
@@ -154,10 +154,16 @@ describe.runIf(linux)("the commands", () => {
     expect(next, next.text).toMatchObject({ status: 0 })
     expect(next.text).toContain("0 reused, 5 ran alone, 0 run in vitest")
     const third = check()
-    expect(third.text).toContain("4 reused, 0 ran alone, 1 run in vitest")
+    expect(third.text).toContain("4 reused, 1 ran alone, 0 run in vitest")
     expect(third.text).not.toContain("every check-step runs")
-    expect(third.text, "vitest gets the one file").toMatch(/ Test Files {2}1 passed \(1\)/)
-    expect(readFileSync(path.join(dir, "fresh"), "utf8"), "the daily run, a run alone, one in vitest").toBe("1,undefined,undefined,")
+    expect(readFileSync(path.join(dir, "fresh"), "utf8"), "the daily run, then two alone: its file can have no key").toBe("1,undefined,undefined,")
+    put("tests/known-failures.json", JSON.stringify([{ id: `${LEAF} > t` }]))
+    commit("one known failure")
+    const fourth = check()
+    expect(fourth.text).toContain("3 reused, 1 ran alone, 1 run in vitest")
+    expect(fourth.text, "vitest gets the one file").toMatch(/ Test Files {2}1 passed \(1\)/)
+    put("tests/known-failures.json", "[]\n")
+    commit("none")
     // An input no list holds: only the run without reuse can find it.
     const record = readRecord(store, LEAF)!
     writeRecord(store, { ...record, counts: { passed: 2, failed: 0, skipped: 0 } })

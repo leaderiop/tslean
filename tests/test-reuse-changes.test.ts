@@ -129,7 +129,7 @@ describe.runIf(linux)("a record counts only for the inputs it was made with", ()
       says: "alone",
     },
     { name: "a variable of the environment", file: LEAF, before: () => test(LEAF, "  expect(process.env.QADI_PIN).toBeUndefined()"), plant: () => {}, options: () => ({ env: environment({ QADI_PIN: "1" }) }) },
-    { name: "the state of git", file: GIT, before: () => test(GIT, '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" }).trim().split("\\n")).toHaveLength(2)'), plant: () => git("commit", "-q", "--allow-empty", "-m", "3"), says: "runs in vitest: asks git about this repository" },
+    { name: "the state of git", file: GIT, before: () => test(GIT, '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" }).trim().split("\\n")).toHaveLength(2)'), plant: () => git("commit", "-q", "--allow-empty", "-m", "3"), options: () => ({ loadNow: () => 0 }), says: "RED after" },
   ]
   it.each(plants)("not reused after a change of $name", async ({ file, before, plant, options, says }) => {
     before?.()
@@ -144,6 +144,6 @@ describe.runIf(linux)("a record counts only for the inputs it was made with", ()
     const two = await start({ select, ...options?.() })
     expect(two.reused.size).toBe(0)
     if (says === "alone") expect(names(two.alone)).toEqual([file])
-    else expect(out).toContainEqual(expect.stringContaining(` > |unit| ${file} ${says ?? "runs in vitest: it was red alone"}`))
+    else expect(out).toContainEqual(expect.stringContaining(` ${says === undefined ? ">" : "×"} |unit| ${file} ${says ?? "runs in vitest: it was red alone"}`))
   })
 })
