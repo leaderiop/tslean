@@ -3,28 +3,33 @@ id: T-P6-323
 title: "A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T15:59Z
 size: M
 priority: normal
 depends_on: [T-P6-361]
 human_gate: null
 touches:
-  - "packages/front/src/types/naming.ts"
   - "packages/front/src/types/map-type.ts"
-  - "packages/front/src/lower/expr/lit.ts"
+  - "packages/front/src/lower/expr/lib-call.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/expr/var.ts"
+  - "packages/front/src/lower/expr/narrowing.ts"
   - "packages/front/test/false-any.test.ts"
   - "packages/front/test/fixtures/false-any/**"
+  - "packages/front/test/any-typed-boundaries.test.ts"
   - "packages/translate/test/false-any.test.ts"
   - "packages/translate/test/fixtures/false-any/**"
-  - "fixtures/README.md"
-  - "spec/components/006-jsnum-semantics.md"
-  - "spec/README.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-790.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-790
 ---
 
 # T-P6-323 — A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100)
@@ -72,3 +77,8 @@ A type is `any` only where the checker says the value really is.
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/lit.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-31T15:59Z · obj-O5 · todo → claimed
+- Branch `tsl/T-P6-323`, on the head of T-P6-265, which changes the same type mapper.
+- All three forms are still refused on the code of today (a probe of 37 functions). `touches` narrowed to what they need: `naming.ts` and `expr/lit.ts` are not among it.
+- Arithmetic, `<` and `switch` on a `bigint` (TSL-E212, E235) are not of this task: only the literal is.
