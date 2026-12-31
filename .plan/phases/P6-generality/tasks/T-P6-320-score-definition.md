@@ -3,7 +3,7 @@ id: T-P6-320
 title: "TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32)"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T12:22Z
 size: M
@@ -113,3 +113,13 @@ The present number can rise with no better verification and falls when classes s
 - Deviations: 1. `generics` in the manifest and `instanceOf` in the outcome were not in the task (asked by the review; CCR-EL-784). 2. `lower/module.ts` in the touches (allowed by the coordinator). 3. The committed census says NOT KNOWN TO BE VALID and the command NOT VALID (T-P6-474), because the file does not depend on the plan. 4. `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
 - Open: T-P6-327 makes instances by self-calls: whoever lands second makes the recordings of the new programs again. T-P6-325 rebases on `lower/module.ts`.
 - Next: the reviewer sets `done` after the hold of place 1.
+
+### 2026-12-31T16:55Z · obj-O7 · review → done (head 4966b1528)
+- **Verdict:** approved. The merge waits for the hold: the box of the unsound and the false-theorems suite stays open here, because I did not run them on this head. If either is red, this `done` does not hold.
+- **My four objections are met:** a generic function is one row at its lowest instance; a function in a field is at L2 at most; what the score is worth stands before each number; a test covers the printed lines.
+- **The last two commits hold no code.** The seven commits before them are the ones that I read. In the 41 recordings of b0f913153, parsed and compared field by field, the only difference is `instanceOf`, added to 592 outcomes. The manifest gets the one generic function of the goldens.
+- **The numbers add up:** 81 + 123 + 351 = 555 rows, 262 of them class members; 24 + 56 + 5 = 85 at L3 or above; the levels add up to 555. My own count of the rows with another parser, made before the generics were joined, agreed with the census of that time.
+- **Run by me on b0f913153, each file alone, all green:** `score-definition` 15, `census-generality` 58, `census-generality-fresh` 4, `open-false-statements` 3, `worker-result` 22, `check-test-types.mjs` exit 0.
+- **Not run by me:** the generators with `--check`, `static-steps`, the reader gates, the whole suites, the mutants of the author. They are in the hold or in the handoff. `pnpm check`: the sentinel (PROTOCOL §9.2).
+- **Inferred, not measured:** "95 by function" for the 97 of the study, as the handoff says. No score depends on it.
+- **Open:** the score is NOT VALID while T-P6-474 is open. That is what the task asks for.
