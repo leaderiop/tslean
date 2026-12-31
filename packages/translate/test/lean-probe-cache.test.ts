@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LeanToolchainError, LeanToolchainTimeout } from "../../cli/src/lean/start.ts"
 import { HEADER, LEAN_PROBE_ENV, REPO, lean } from "./support/lean-probe.ts"
 import type { LeanOptions } from "./support/lean-probe.ts"
-import { LEAN_PROBE_CACHE_ENV, harnessFiles, markRecorded, probeCacheDirectory, printsText, probeKey, readRecorded, record } from "./support/lean-probe-cache.ts"
+import { LEAN_PROBE_CACHE_ENV, harnessFiles, markRecorded, probeCacheDirectory, printsText, probeKey, readRecorded, record, timeNow } from "./support/lean-probe-cache.ts"
 import type { ProbeRequest } from "./support/lean-probe-cache.ts"
 
 // The Node functions of this file that the workspace's small ambient stubs do not declare.
@@ -488,16 +488,18 @@ describe("the entries", () => {
       vi.useRealTimers()
     }
   }
+  /** The time of the machine, also when these rows run alone and `Date` is moved already. */
+  const now = (): number => performance.timeOrigin + performance.now()
   const begun = (entry: string): number => (JSON.parse(readFileSync(entry, "utf8")) as { readonly startedAt: number }).startedAt
 
   it("an answer that is made or used under a moved date has the time of the machine, and a mark ends it (T-P6-763)", async () => {
     await ahead(run)
     const [entry] = entries()
-    expect(Math.abs(begun(entry!) - Date.now())).toBeLessThan(600_000)
+    expect(Math.abs(begun(entry!) - now())).toBeLessThan(600_000)
     utimesSync(entry!, new Date(0), new Date(0))
     await ahead(run)
     expect(elaborations()).toBe(1)
-    expect(Math.abs(statSync(entry!, { throwIfNoEntry: false })!.mtimeMs - Date.now())).toBeLessThan(600_000)
+    expect(Math.abs(statSync(entry!, { throwIfNoEntry: false })!.mtimeMs - now())).toBeLessThan(600_000)
     // The mark of a run that was ended, made under the right date and under the moved one: both end what was there, and nothing that comes later.
     for (const [starts, marked] of [[2, async (work: () => Promise<unknown>) => work()], [3, ahead]] as const) {
       await marked(async () => markRecorded(cacheDir(), entry!.slice(cacheDir().length + 1, -".json".length)))
@@ -516,7 +518,7 @@ describe("the entries", () => {
     expect(readRecorded(cacheDir(), key)).toBeNull()
     expect((await run()).output).toBe("")
     expect(elaborations()).toBe(2)
-    expect(begun(entry!)).toBeLessThanOrEqual(Date.now())
+    expect(Math.abs(begun(entry!) - now())).toBeLessThan(600_000)
   })
 
   it("a last use in the future is no use later than the kernel saw it", async () => {
@@ -642,7 +644,7 @@ describe("a run that asks again (T-P6-589)", () => {
     elaboration(`ls '${join(cacheDir(), "marks")}' > '${dir}/marks'\nexit 0\n`)
     await again(run)
     expect(readFileSync(join(dir, "marks"), "utf8")).toMatch(/^[0-9a-f]{64}\.\d+\.\S+\n$/)
-    const before = Date.now() - 1
+    const before = Math.floor(timeNow()) - 1
     const unmark = markRecorded(cacheDir(), key)
     record(cacheDir(), key, { status: 0, output: "" }, before)
     expect(readRecorded(cacheDir(), key)).toBeNull()
