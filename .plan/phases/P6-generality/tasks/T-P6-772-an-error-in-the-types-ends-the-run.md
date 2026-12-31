@@ -100,3 +100,7 @@ An error in the body of a function or a constant (T-P6-464) or in its entry of t
 - **`blamedOnce`:** its `undefined` is reached only for a declaration that is refused for a defect already. In the external calls the signature is then missing that this function alone needed; another function with the same call meets the error itself. In the recursive functions each other member asks again and meets it too.
 - **By the author:** on 24745024a, which differs from this head in `.plan/` and `spec/CHANGES.md` alone: 27 test files (733 tests), the four gate parts, the gate readers, 585 recordings. On this head: tsc and the new test file (21). The 20 mutants ran before two late repairs and not again.
 - **All errors are planted.** No real program is known that meets one.
+
+### 2026-12-31T08:48Z · obj-O1-rev-262 · done → done
+- **Approved:** 95b2c8750, one commit on the entry above. It adds `an-error-in-each-stage` to the readers of `fixtures/golden/tsir/` in `DATA_READERS`. The test reads that folder, and I had missed that the row did not name it; the hold of landing place 1 was red in `gate-readers` for it, and in nothing else that it reported.
+- **By me on 95b2c8750:** `check-gate-readers.mjs --any --since 0` exits 0, with a record for 1,254 of 1,256 test files; `gate-table.test.ts`, 58 tests, green.
