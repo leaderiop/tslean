@@ -15,7 +15,7 @@ import { CALLERS_ID } from "./caller-inputs.ts"
 import { stopsProblems } from "./model-stops.ts"
 import { BOUNDARY_WORDS } from "./theorem-words.ts"
 import type { ModelStop } from "./model-stops.ts"
-import { DRT_REPORT_FORMAT, ORACLE_RECORD, pendingModule } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT, ORACLE_RECORD, pendingModule } from "@ts-lean/drt/without-runner"
 import { idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { ALLOWED_AXIOMS } from "./lean/judge.ts"
 

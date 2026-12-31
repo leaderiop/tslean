@@ -10,8 +10,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 import { whenEnded } from "../src/left-threads.ts"
 import { openDifferentialProbe } from "../src/probe.ts"
-import { generateCases, mergeReports, openCaseProbe, runDrt } from "../src/run.ts"
-import type { DrtFunction, DrtOptions, DrtReport } from "../src/run.ts"
+import { generateCases, openCaseProbe, runDrt } from "../src/run.ts"
+import { mergeReports } from "../src/report.ts"
+import type { DrtFunction, DrtOptions } from "../src/run.ts"
+import type { DrtReport } from "../src/report.ts"
 
 /* T-P6-281: what the DRT gate reports when the runner's worker gets no processor time. A park (`Atomics.wait` with a
  * bound) is such a worker on any machine. The gate agrees when the worker comes back, and when it does not the run has

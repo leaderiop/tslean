@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import type { DrtChild } from "node:child_process"
-import type { DrtZone } from "./run.ts"
+import type { DrtZone } from "./run-zone.ts"
 
 /* T-P6-77 — the zones of a DRT run (realm.8, EL-COMP-007 §10 *The DRT rule*): the pinned matrix, and a zone's offset
  * table derived from Node. The derivation reads the zone of the process it runs in, and realm.8 excludes a process whose

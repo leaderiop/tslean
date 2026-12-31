@@ -6,7 +6,8 @@ import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { openDifferentialProbe } from "../src/probe.ts"
 import type { ProbeEnv } from "../src/probe.ts"
-import { ORACLE_START_FAILURE, makeCase, oracleStartFailure } from "../src/run.ts"
+import { makeCase } from "../src/run.ts"
+import { ORACLE_START_FAILURE, oracleStartFailure } from "../src/report.ts"
 import type { DrtFunction, OracleCommand } from "../src/run.ts"
 
 /* T-RUN-03 (D-06 Decision 6): the differential probe, one input on both sides, against a hand-written fake

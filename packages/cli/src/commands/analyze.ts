@@ -4,7 +4,7 @@ import { REPORTED_CHARS, RESULT_LOCAL, cutText, cutTo, idModule, idName, moduleH
 import { solveQueries } from "@ts-lean/smt"
 import { replayCounterexample, type ReplayEvidence, type ReplayStatus } from "@ts-lean/smt/reify.ts"
 import type { LeanReplay, MadeInput, ReplayFault, ReplayFinding, ReplayTarget } from "@ts-lean/smt"
-import { ORACLE_START_FAILURE, leftEnded } from "@ts-lean/drt"
+import { ORACLE_START_FAILURE, leftEnded } from "@ts-lean/drt/without-runner"
 import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
 import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
 import { emittedForm, sourcesRanLine, type EmittedForm } from "../pipeline/emitted-form.ts"

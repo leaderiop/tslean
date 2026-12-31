@@ -7,7 +7,8 @@ import type { TslValue, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { ERROR_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { classify, verdictLabel } from "../src/compare.ts"
 import type { CompareSignature, JsErrorInfo, LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { captureNode, describeNode, runDrt } from "../src/run.ts"
+import { captureNode, runDrt } from "../src/run.ts"
+import { describeNode } from "../src/report.ts"
 import type { DrtCase, DrtFunction, DrtOptions } from "../src/run.ts"
 
 /* T-P6-43: the DRT compares a Node-thrown `Error` (constructor, name, message) with the Lean error record

@@ -147,8 +147,8 @@ export interface CorpusResult {
  * (`outside-drift`, the outside pin of EL-COMP-009 §8.6); the rest is uncompared, outside-only or survived. `declarations`:
  * those that can reach the mutant's own (null: it is judged on its modules alone). */
 export function judgeCorpusRun(
-  report: import("../packages/drt/src/run.ts").DrtReport,
-  baseline: import("../packages/drt/src/run.ts").DrtReport | null,
+  report: import("../packages/drt/src/report.ts").DrtReport,
+  baseline: import("../packages/drt/src/report.ts").DrtReport | null,
   modules: readonly string[],
   declarations?: readonly string[] | null,
 ): CorpusResult & { readonly status: "killed" | "error" | "uncompared" | "outside-only" | "survived" }

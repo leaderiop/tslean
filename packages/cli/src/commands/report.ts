@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT } from "@ts-lean/drt/without-runner"
 import { pushAll, toCanonicalJson } from "@ts-lean/tsir"
 import { MAX_DOCUMENT_ARRAY, MAX_DOCUMENT_DEPTH, NOT_COMPARED_BOUNDARY, combineClaims, claimInvariants, excessiveDepth, leanReplayProblem, oversizedArray, unsupportedDocument } from "../claims.ts"
 import { boundaryLines } from "../theorem-words.ts"

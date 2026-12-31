@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { ZONE_ENV, zoneOf } from "@ts-lean/drt"
+import { ZONE_ENV, zoneOf } from "@ts-lean/drt/without-runner"
 import type { ComparedWithNode } from "../src/pipeline/against-node.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")

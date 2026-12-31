@@ -90,6 +90,12 @@ export const CONFIRMED_ENDLESS = 3
 /** The full limit of a case over the short one. */
 export const SHORT_FRACTION = 10
 
+/** A timed-out or crashed case is re-run once with this many times the budget. */
+export const RETRY_FACTOR = 6
+
+/** The default settle bound (ms) of the TypeScript runner. A timer armed with a delay below it is observed; one above it is not (see `TsRunner.faults`). */
+export const DEFAULT_SETTLE_MS = 100
+
 /** The short limit that belongs to the per-call limit `timeoutMs`. */
 export const shortLimit = (timeoutMs: number): number => timeoutMs / SHORT_FRACTION
 

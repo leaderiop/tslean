@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import type { DrtReport } from "../packages/drt/src/run.ts"
+import type { DrtReport } from "../packages/drt/src/report.ts"
 
 /* T-P6-411: how much of the corpus was never compared with Node is held to one committed file, in both directions. */
 

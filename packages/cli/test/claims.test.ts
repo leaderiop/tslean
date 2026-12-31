@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { decodeNumber, fromJson } from "@ts-lean/tsir"
 import { describe, expect, it } from "vitest"
-import { pendingWarning } from "@ts-lean/drt"
+import { pendingWarning } from "@ts-lean/drt/without-runner"
 
 import { HASH_A, STOP, build, combine, plain, resum, world } from "./support/claims-world.ts"
 import type { TheoremEvidence } from "../src/claims.ts"

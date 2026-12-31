@@ -7,7 +7,8 @@ import { FORM_REFUSALS, TslValueError, UNKNOWN_TYPE, decodeTsirModule, fromJson,
 import type { TsirModule, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec } from "@ts-lean/tsir"
 import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, DEPTH_LIMIT, finiteRanks, shallowerDepth, SPECIAL_NUMBERS, VALUE_LIMIT } from "../src/index.ts"
 import { callsMade } from "../../front/test/support/calls-made.ts"
-import { caseArbitrary, functionSeed, literalPools, makeCase } from "../src/run.ts"
+import { caseArbitrary, functionSeed, makeCase } from "../src/run.ts"
+import { literalPools } from "../src/pools.ts"
 import type { DrtFunction } from "../src/run.ts"
 
 // Recorded per PROTOCOL §11.5: every run uses this fixed seed and logs it

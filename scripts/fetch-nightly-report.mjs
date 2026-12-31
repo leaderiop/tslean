@@ -28,7 +28,7 @@ export const REPORT = ".reports/tsl/drt/nightly.json"
 export const WORKFLOW = ".github/workflows/nightly.yml"
 /** `NIGHTLY_MIN_TOTAL` of packages/cli/src/pipeline/drt-corpus.ts (TSL-S3); a test compares them. */
 export const MIN_CASES = 1_000_000
-/** `DRT_REPORT_FORMAT` of packages/drt/src/run.ts, the one that the readers on `main` know; a test compares them. */
+/** `DRT_REPORT_FORMAT` of packages/drt/src/report.ts, the one that the readers on `main` know; a test compares them. */
 export const FORMAT = "tsl-drt-report/2"
 /** How old the report may be at a phase exit or a release. No document gave a number: 7 is the choice of T-P6-501, agreed with the coordinator on 2026-12-28. */
 export const MAX_AGE_DAYS = 7

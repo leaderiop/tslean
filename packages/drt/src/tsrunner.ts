@@ -6,7 +6,7 @@ import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { JsErrorInfo } from "./compare.ts"
 import { holdCompileCache, releaseCompileCache } from "./compile-cache.ts"
-import { judgeCase } from "./given-time.ts"
+import { DEFAULT_SETTLE_MS, judgeCase } from "./given-time.ts"
 import { EFFECT_WORKER_SOURCE } from "./effect.ts"
 import { atWork, stopBusy, whenEnded } from "./left-threads.ts"
 import type { EffectCall, EffectExit, EffectOutcome, PortCall } from "./effect.ts"
@@ -260,8 +260,6 @@ export interface TsRunner {
 }
 
 export const DEFAULT_LOAD_TIMEOUT_MS = 60000
-/** The default settle bound (ms). A timer armed with a delay below it is observed; one above it is not (see `TsRunner.faults`). */
-export const DEFAULT_SETTLE_MS = 100
 /** The default patience (ms): what a healthy worker may lose to a busy machine, as `DEFAULT_LOAD_TIMEOUT_MS` is for an import. */
 export const DEFAULT_PATIENCE_MS = 60000
 /** Slack (ms) on top of the settle bound before the runner stops waiting for a worker that is blocked

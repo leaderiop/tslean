@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { modulesNotCompared, wasCompared } from "../../packages/drt/src/run.ts"
+import { modulesNotCompared, wasCompared } from "../../packages/drt/src/report.ts"
 
 /** T-P6-411 (EL-COMP-009 §8.6, TSL-S3): how much of the corpus was never compared with Node, held to one committed file.
  *

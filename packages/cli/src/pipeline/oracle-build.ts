@@ -1,6 +1,6 @@
 import { rmSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { dropCompileCache } from "@ts-lean/drt"
+import { dropCompileCache } from "@ts-lean/drt/without-runner"
 import type { OracleCommand } from "@ts-lean/drt"
 import { declarationsAt } from "@ts-lean/translate"
 import type { Translation } from "@ts-lean/translate"

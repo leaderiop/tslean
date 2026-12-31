@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { DRT_REPORT_FORMAT, mergeReports, modulesNotCompared } from "@ts-lean/drt"
+import { DRT_REPORT_FORMAT, mergeReports, modulesNotCompared } from "@ts-lean/drt/without-runner"
 import type { DrtReport, FunctionReport, NotRun } from "@ts-lean/drt"
 import { describe, expect, it, vi } from "vitest"
 import { NOT_COMPARED_BOUNDARY, claimInvariants, notComparedDeclarations, testedDeclarations } from "../src/claims.ts"

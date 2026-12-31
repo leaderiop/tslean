@@ -2,7 +2,7 @@ import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wri
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { ZONES, ZONE_ENV, offsetTable, outsideDrift, tableText, zoneOf } from "@ts-lean/drt"
+import { ZONES, ZONE_ENV, offsetTable, outsideDrift, tableText, zoneOf } from "@ts-lean/drt/without-runner"
 import type { DrtReport } from "@ts-lean/drt"
 import { translate } from "../../translate/src/index.ts"
 import { runDrtCommand, parseDrtArgs } from "../src/commands/drt.ts"

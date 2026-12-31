@@ -1,34 +1,32 @@
-import { fitted, idModule, isUnknownType, programTypeTable, pushAll, maxOf, minOf, forEachNode } from "@ts-lean/tsir"
-import { GLOBAL_OWNER, builtinRef } from "@ts-lean/tsir/builtins"
+import { fitted, fromJson, isStackLimit, jsonText, minOf, pushAll, reportedData, reportedJson, reportedText, STACK_LIMIT, toJson, TslValueError } from "@ts-lean/tsir"
+import type { DeclaredValues, EncodeResult, TsirType, TslValue, ValueCodec, ValuePlace } from "@ts-lean/tsir"
 import { spawn } from "node:child_process"
-import type { DrtChild, DrtSpawn } from "node:child_process"
 import * as fc from "fast-check"
-import { STACK_LIMIT, TslValueError, fromJson, isStackLimit, jsonText, reportedData, reportedJson, reportedText, toJson } from "@ts-lean/tsir"
-import type { DeclaredValues, EncodeResult, TslValue, TsirModule, TsirType, TypeTable, ValueCodec, ValuePlace } from "@ts-lean/tsir"
-import { argumentsArbitrary, DEFAULT_MAX_DEPTH, DEPTH_LIMIT, shallowerDepth, VALUE_LIMIT } from "./arbitrary.ts"
-import { CALL_SITUATIONS, INPUT_SITUATIONS, calledWith, inputSituations, notComparedOf } from "./as-called.ts"
+import type { DrtChild, DrtSpawn } from "node:child_process"
+import { argumentsArbitrary, DEPTH_LIMIT, shallowerDepth } from "./arbitrary.ts"
+import type { LiteralPools } from "./arbitrary.ts"
+import { CALL_SITUATIONS, calledWith, inputSituations, notComparedOf } from "./as-called.ts"
 import type { CallSituation, InputSituation } from "./as-called.ts"
-import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
-import type { SchemaParam } from "./schema.ts"
-import type { LeafPool, LiteralPools } from "./arbitrary.ts"
-import { declsOf } from "./handed.ts"
-import { DEFAULT_PATIENCE_MS, DEFAULT_SETTLE_MS, openTsRunner } from "./tsrunner.ts"
-import type { Erased, MadeObject, TsCall, TsCallback, TsFault, TsOutcome, TsRunner, TsRunnerOptions } from "./tsrunner.ts"
-import { CLOCK_READ, classify, parseLeanLine, recordClassPaths, stuckText, undeclaredFields, verdictLabel } from "./compare.ts"
-import { CONFIRMED_ENDLESS, CaseBudget, judgeCase, processTime, shortLimit } from "./given-time.ts"
+import { classify, parseLeanLine, recordClassPaths, undeclaredFields } from "./compare.ts"
+import type { CompareSignature, DivergenceKind, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
+import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, isNever, makeEffectCase, requiredData } from "./effect-gate.ts"
+import type { DrtEffect, EffectCase, EffectSample } from "./effect-gate.ts"
+import { CaseBudget, CONFIRMED_ENDLESS, judgeCase, processTime, RETRY_FACTOR } from "./given-time.ts"
 import type { ProcessTime } from "./given-time.ts"
+import { declsOf } from "./handed.ts"
 import { helperEnded, helperStarted } from "./helper-watch.ts"
 import { openDifferentialProbe, patienceOf } from "./probe.ts"
 import type { ProbeEnv } from "./probe.ts"
-import type { CompareSignature, DivergenceKind, JsErrorInfo, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
-import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, isNever, makeEffectCase, requiredData } from "./effect-gate.ts"
-import type { DrtEffect, EffectCase, EffectSample } from "./effect-gate.ts"
+import { byKey, describeLean, describeNode, describeUndecided, FAULT_WARNING, finalizeReport, ORACLE_RECORD, ORACLE_START_FAILURE, pendingWarning, sortedRecord, tooManyLines, withZone } from "./report.ts"
+import type { DivergenceRecord, DrtInputDomain, DrtModuleHash, DrtReport, FunctionReport, HarnessRecord, NotRun, SituationCount, SourcesRan } from "./report.ts"
+import { hostZoneName, zonelessProblem, zoneProblem } from "./run-zone.ts"
+import type { DrtZone } from "./run-zone.ts"
+import { dischargeInputDomain, schemaArgumentsArbitrary } from "./schema.ts"
+import type { SchemaParam } from "./schema.ts"
+import { DEFAULT_PATIENCE_MS, openTsRunner } from "./tsrunner.ts"
+import type { Erased, MadeObject, TsCall, TsCallback, TsFault, TsOutcome, TsRunner, TsRunnerOptions } from "./tsrunner.ts"
 
 export type { DrtEffect, DrtPort, DrtPortOp, EffectCase } from "./effect-gate.ts"
-// Effect Schema input domains (T-P5-07): the CLI loads a domain's schema (`loadSchema`); `schema.ts` stays the one
-// module importing Effect's unstable arbitrary.
-export { inSchemaDomain, loadSchema } from "./schema.ts"
-export type { InputSchema, SchemaParam } from "./schema.ts"
 
 /* T-P4-05 — the DRT run: generate → Node (the real TypeScript) → Lean (the
  * `tsl-oracle`) → compare, per exported function, seeded and deterministic
@@ -139,55 +137,6 @@ export interface OracleCommand {
   readonly cwd: string
 }
 
-/** One TSIR module the run read: its path and `moduleHash` (EL-COMP-009 §8.6). */
-export interface DrtModuleHash {
-  readonly path: string
-  readonly tsirHash: string
-}
-
-/** The variable the translated oracle's `main` reads its zone from (`TsLean.JsDate.Zone.ofEnv`,
- * `lean/TsLean/Lib/DateZone.lean`): an offset table `o0;t1:o1;…` (ms), followed by `|start|table` when the zone still
- * changes its offset after the table ends (`zoneText`, `./zones.ts`); UTC when unset. */
-export const ZONE_ENV = "TSL_ZONE"
-
-/** The zone of a run (realm.8, spec 007 §10, T-P6-54): its IANA name, which is the Node side's (`TZ`), and its offset
- * table at ms precision in the {@link ZONE_ENV} form, which the oracle instantiates `TsLean.JsDate.Zone` from (a DRT
- * rule for building the test model, never a proof premise). Both are the PROCESS's: the Node workers and the oracle
- * read them from the environment the run started in, which realm.8 says does not change during the run, so a run of
- * another zone is another process. */
-export interface DrtZone {
-  readonly name: string
-  readonly table: string
-}
-
-/** Why `env` is not the environment of a run in `zone` (`TZ` must be its name, {@link ZONE_ENV} its table), or `null`. */
-export function zoneProblem(zone: DrtZone, env: Readonly<Record<string, string | undefined>>): string | null {
-  if (env.TZ !== zone.name) return `a run in zone ${zone.name} must run in a process whose TZ is ${zone.name} (TZ is ${env.TZ === undefined ? "unset" : env.TZ}): the Node side reads its zone from the process, which realm.8 does not let change during the run`
-  if (env[ZONE_ENV] !== zone.table) return `a run in zone ${zone.name} must run in a process whose ${ZONE_ENV} is its offset table (the oracle reads it from the environment it inherits)`
-  return null
-}
-
-/** The IANA names Node resolves a zone of offset 0 at every instant to (`Intl.DateTimeFormat().resolvedOptions()`:
- * `TZ=UTC`, `Etc/UTC`, `Etc/GMT`, `Universal`, … give `UTC`; `TZ=GMT` gives `+00:00`). */
-const UTC_ZONES: ReadonlySet<string> = new Set(["UTC", "Etc/UTC", "Etc/GMT", "GMT", "+00:00"])
-
-/** Why a run that states no zone cannot run `functions` in a process whose environment is `env` and whose resolved zone
- * is `hostZone`, or `null` (realm.8, spec 007 §10 *The DRT rule*). A program that reads local time has an oracle whose
- * `main` instantiates the zone from {@link ZONE_ENV} and falls back to UTC when it is unset, while the Node side answers
- * in the process's zone: without a stated zone ({@link DrtOptions.zone}, checked by {@link zoneProblem}) the two agree
- * only when the process is in UTC and {@link ZONE_ENV} is unset; any other host would report one spurious divergence
- * per local-time function. A program that reads no local time runs in any zone. */
-export function zonelessProblem(functions: readonly DrtFunction[], env: Readonly<Record<string, string | undefined>>, hostZone: string): string | null {
-  const local = functions.find((f) => f.readsLocalTime === true)
-  if (local === undefined) return null
-  if (env[ZONE_ENV] !== undefined) return `${local.key} reads local time (realm.8) and the run states no zone, but ${ZONE_ENV} is set: the oracle would read that table while nothing checks that Node's zone is its; state the run's zone (ts-lean drt --zone, DrtOptions.zone) or unset ${ZONE_ENV} and run in UTC`
-  if (!UTC_ZONES.has(hostZone)) return `${local.key} reads local time (realm.8) and the run states no zone: the oracle answers in UTC (${ZONE_ENV} unset) while Node answers in the process's zone ${hostZone}; run it in a process with TZ=UTC, or state the zone (ts-lean drt --zone <name>; DrtOptions.zone with TZ and ${ZONE_ENV} set)`
-  return null
-}
-
-/** The zone Node resolves for this process (`TZ`, or the host's). */
-export const hostZoneName = (): string => new Intl.DateTimeFormat().resolvedOptions().timeZone
-
 const hostEnv = (): Readonly<Record<string, string | undefined>> => (globalThis as unknown as { readonly process: { readonly env: Readonly<Record<string, string | undefined>> } }).process.env
 
 export interface DrtOptions {
@@ -234,227 +183,6 @@ export interface DrtOptions {
   readonly sourcesRan?: SourcesRan
   /** Progress lines (stderr in the CLI); never part of the report. */
   readonly log?: (line: string) => void
-}
-
-const numberKey = (x: number): string => (Object.is(x, -0) ? "-0" : String(x))
-const sortNumbers = (xs: Iterable<number>): number[] => [...xs].sort((a, b) => (numberKey(a) < numberKey(b) ? -1 : numberKey(a) > numberKey(b) ? 1 : 0))
-
-interface PoolSets {
-  readonly strings: Set<string>
-  readonly numbers: Set<number>
-  readonly texts: Set<string>
-}
-
-const newPool = (): PoolSets => ({ strings: new Set(), numbers: new Set(), texts: new Set() })
-/** A string that equals none of `pool`'s: the directed pool's "no literal
- * matched" entry, so the fall-through branch after a chain of literal tests
- * (`op` not "Eq", "Neq" or "Gte") is drawn as often as each literal. */
-const missing = (pool: ReadonlySet<string>): string => {
-  let miss = ""
-  while (pool.has(miss)) miss += "_"
-  return miss
-}
-
-const freeze = (p: PoolSets): LeafPool => ({
-  ...(p.strings.size > 0 ? { strings: [...p.strings, missing(p.strings)].sort() } : {}),
-  ...(p.numbers.size > 0 ? { numbers: sortNumbers(p.numbers) } : {}),
-  ...(p.texts.size > 0 ? { texts: [...p.texts].sort() } : {}),
-})
-
-/** The literal a comparison holds on one side, and the other side. */
-const COMPARISONS: ReadonlySet<string> = new Set(["lt", "le", "gt", "ge", "eq", "ne", "neq"])
-
-/** At most so many forms of one type ({@link jsonForms}), and so many types within each other. */
-const MAX_FORMS = 12
-const FORM_LEVELS = 3
-
-/** Values that `JSON.parse` may give and that are of the type `ty`, one for each thing that a reader must keep apart (T-P6-696): `null` or
- * another, there or not, empty or not. The first is the plainest. Of a value typed `unknown`: one of each kind that JSON has. */
-function jsonForms(ty: TsirType, types: TypeTable, levels = FORM_LEVELS): readonly unknown[] {
-  if (isUnknownType(ty)) return [null, true, 0, "", [], {}, [null], { a: null }]
-  switch (ty.k) {
-    case "num": return [1, 0]
-    case "str": return ["a", ""]
-    case "bool": return [true, false]
-    case "option": return [...jsonForms(ty.some, types, levels), ...(ty.none === "undef" ? [undefined] : [null])]
-    case "array": return [...(levels === 0 ? [] : jsonForms(ty.elem, types, levels - 1).slice(0, 1).filter((x) => x !== undefined).map((x) => [x])), []]
-    case "map": return ty.plain === true ? [{}] : []
-    case "ref": {
-      const resolved = types.resolve(ty)
-      if (resolved.k === "type") return jsonForms(resolved.ty, types, levels)
-      if (resolved.k !== "decl") return []
-      const { decl } = resolved
-      if (decl.k === "enum") return [...decl.members]
-      if (decl.k !== "record" || levels === 0) return []
-      const fields = decl.fields.map((f) => ({ name: f.name, forms: [...jsonForms(f.type, types, levels - 1), ...(f.optional ? [undefined] : [])] }))
-      if (fields.some((f) => f.forms.length === 0)) return []
-      const plainest = Object.fromEntries(fields.map((f) => [f.name, f.forms[0]]))
-      return [plainest, ...fields.flatMap((f) => f.forms.slice(1).map((form) => ({ ...plainest, [f.name]: form })))].slice(0, MAX_FORMS)
-    }
-    default: return []
-  }
-}
-
-/** At most so many questions of one branch are kept, the last ones: each is written into a set with those before it, so all of a long chain
- * would cost the square of its length. */
-const ASKED_AT_ONCE = 8
-
-/** The literals that one branch of a module asks of several fields of one variable (T-P6-696), each set once, in the order of the code:
- * `if (self.tag === "compare") { if (self.op === "Gte") …`, and `self.tag === "compare" && self.op === "Gte"`. Drawn field by field, such
- * a pair is as rare as the product of the two. With each set stands the one whose last text is none that the module asks of that field:
- * what the code does after the last question. */
-function askedTogether(mod: TsirModule, fields: ReadonlyMap<string, PoolSets>): readonly Readonly<Record<string, string | number>>[] {
-  type Asks = readonly { readonly ref: string; readonly name: string; readonly value: string | number }[]
-  const found = new Map<string, Readonly<Record<string, string | number>>>()
-  /** Each `a && b` that is read already, with the whole that it is a part of. */
-  const chained = new Set<unknown>()
-  /** What `cond` being true says of fields, beside `outer`; each set of two or more is kept. */
-  const asksOf = (cond: unknown, outer: Asks): Asks => {
-    let asks = outer
-    // The parts of `a && b && c`, from left to right, without a stack as deep as they are many.
-    const open: unknown[] = [cond]
-    while (open.length > 0) {
-      const c = open.pop() as { k?: unknown; op?: unknown; negate?: unknown; l?: unknown; r?: unknown; args?: unknown } | null
-      if (c?.k === "logic" && c.op === "and") {
-        chained.add(c)
-        open.push(c.r, c.l)
-        continue
-      }
-      const sides = c?.k === "eq" && c.negate !== true ? [c.l, c.r] : c?.k === "num" && c.op === "eq" && Array.isArray(c.args) ? c.args : []
-      const literal = sides.find((x) => (x as { k?: unknown }).k === "lit") as { value?: unknown } | undefined
-      const field = sides.find((x) => (x as { k?: unknown }).k === "field") as { name?: unknown; obj?: { k?: unknown; ref?: unknown } } | undefined
-      if (field?.obj?.k !== "var" || (typeof literal?.value !== "string" && typeof literal?.value !== "number")) continue
-      const ref = String(field.obj.ref)
-      const name = String(field.name)
-      asks = [...asks.filter((a) => a.ref !== ref || a.name !== name), { ref, name, value: literal.value }].slice(-ASKED_AT_ONCE)
-      const own = asks.filter((a) => a.ref === ref)
-      if (own.length < 2) continue
-      const set = Object.fromEntries(own.map((a) => [a.name, a.value]))
-      found.set(JSON.stringify(set), set)
-      const pool = fields.get(name)
-      if (typeof literal.value === "string" && pool !== undefined) {
-        const none = { ...set, [name]: missing(pool.strings) }
-        found.set(JSON.stringify(none), none)
-      }
-    }
-    return asks
-  }
-  const seen = new Set<unknown>()
-  const open: { readonly node: unknown; readonly asks: Asks }[] = mod.functions.map((fn) => ({ node: fn.body, asks: [] })).reverse()
-  while (open.length > 0) {
-    const { node, asks } = open.pop()!
-    if (node === null || typeof node !== "object" || seen.has(node)) continue
-    seen.add(node)
-    const o = node as Record<string, unknown>
-    const test = o["k"] === "if" ? o["cond"] : o["k"] === "cond" ? o["test"] : undefined
-    const inner = test === undefined ? asks : asksOf(test, asks)
-    if (o["k"] === "logic" && !chained.has(o)) asksOf(o, asks)
-    for (const [key, x] of Object.entries(o).reverse()) open.push({ node: x, asks: key === "then" ? inner : asks })
-  }
-  return [...found.values()]
-}
-
-/** Whether `node` is a call of a static of `Number`, or of a global function, that answers yes or no of a number: is it finite, `NaN`, an integer? */
-function asksOfNumber(node: Readonly<Record<string, unknown>>): boolean {
-  if (node["k"] !== "libCall" || (node["type"] as TsirType | undefined)?.k !== "bool") return false
-  const called = builtinRef(String(node["model"]))
-  return (called?.owner === "Number" || called?.owner === GLOBAL_OWNER) && (node["args"] as readonly { readonly type?: TsirType }[])[0]?.type?.k === "num"
-}
-
-/** The directed pools of a module (T-P4-07): for every comparison of a
- * record field or a parameter with a literal (`self.tag === "compare"`,
- * `op === "Eq"`, `t.level >= 3`), the literal is added to that field's
- * (by field name) or that parameter's pool, a number with its neighbours
- * ±1 (the boundary of `<`/`<=`). */
-function directedPools(mod: TsirModule, types: TypeTable): { fields: Map<string, PoolSets>; params: Map<string, Map<number, PoolSets>>; compared: Set<string> } {
-  const fields = new Map<string, PoolSets>()
-  const compared = new Set<string>()
-  const params = new Map<string, Map<number, PoolSets>>()
-  const addTo = (pool: PoolSets, lit: unknown): void => {
-    if (typeof lit === "string") pool.strings.add(lit)
-    else if (typeof lit === "number") {
-      pool.numbers.add(lit)
-      pool.numbers.add(lit + 1)
-      pool.numbers.add(lit - 1)
-    }
-  }
-  for (const fn of mod.functions) {
-    const index = new Map<string, number>(fn.params.map((p, i) => [p.id as string, i] as const))
-    const pair = (a: unknown, b: unknown): void => {
-      for (const [lit, other] of [[a, b], [b, a]] as const) {
-        const l = lit as { k?: unknown; value?: unknown }
-        const o = other as { k?: unknown; name?: unknown; ref?: unknown }
-        if (l?.k !== "lit" || o === null || typeof o !== "object") continue
-        if (typeof l.value === "string") compared.add(l.value)
-        if (o.k === "field" && typeof o.name === "string") {
-          if (!fields.has(o.name)) fields.set(o.name, newPool())
-          addTo(fields.get(o.name)!, l.value)
-        } else if (o.k === "var" && typeof o.ref === "string" && index.has(o.ref)) {
-          const byIndex = params.get(fn.id) ?? new Map<number, PoolSets>()
-          params.set(fn.id, byIndex)
-          const i = index.get(o.ref)!
-          if (!byIndex.has(i)) byIndex.set(i, newPool())
-          addTo(byIndex.get(i)!, l.value)
-        }
-      }
-    }
-    forEachNode(fn.body, (v) => {
-      const o = v as { k?: unknown; op?: unknown; l?: unknown; r?: unknown; args?: unknown }
-      if (o.k === "eq") pair(o.l, o.r)
-      const read = (o.k === "assumeCast" ? (v as { arg?: unknown }).arg : v) as { k?: unknown; model?: unknown; args?: readonly { k?: unknown; ref?: unknown }[] } | undefined
-      const called = read?.k === "libCall" ? builtinRef(String(read.model)) : undefined
-      if (read !== undefined && called?.owner === "JSON" && called.member === "parse" && read.args?.[0]?.k === "var" && index.has(String(read.args[0].ref))) {
-        const byIndex = params.get(fn.id) ?? new Map<number, PoolSets>()
-        params.set(fn.id, byIndex)
-        const i = index.get(String(read.args[0].ref))!
-        if (!byIndex.has(i)) byIndex.set(i, newPool())
-        const as = (v as { to?: TsirType; type?: TsirType }).to ?? (v as { type: TsirType }).type
-        for (const form of jsonForms(as, types)) if (form !== undefined) byIndex.get(i)!.texts.add(JSON.stringify(form))
-      }
-      if (o.k === "num" && typeof o.op === "string" && COMPARISONS.has(o.op) && Array.isArray(o.args) && o.args.length === 2) pair(o.args[0], o.args[1])
-    })
-  }
-  return { fields, params, compared }
-}
-
-/** The string and number literals of a module's code and types, plus
- * boundary values: mixed into `str`/`num` leaves so literal-guarded branches
- * (`tag === "compare"`) are reached; and the directed pools of its fields
- * and parameters (`directedPools`). Sorted, so pools are deterministic. */
-export function literalPools(mod: TsirModule, types: TypeTable = programTypeTable([mod])): LiteralPools {
-  // "NaN", "+Inf", "-Inf" and "Infinity": strings spelled like the number
-  // sentinels of tsl-value/0 (T-P4-12) are exercised in every run; "～"
-  // against "😀" orders differently by code unit and by code point (EV-11).
-  const strings = new Set<string>(["", "a", "b", "x.y", "a.b.c", "é", "😀", "～", "\uD800", "NaN", "+Inf", "-Inf", "Infinity"])
-  const numbers = new Set<number>([0, -0, 1, -1, 2, 3, 5, 7, 42, -5, 9007199254740991, 9007199254740992, 0.5, -2.5, NaN, Infinity, -Infinity])
-  forEachNode([mod.functions, mod.constants, mod.types], (o) => {
-    if (o["k"] === "lit" && typeof o["value"] === "string") strings.add(o["value"])
-    if (o["k"] === "lit" && typeof o["value"] === "number") {
-      numbers.add(o["value"])
-      numbers.add(o["value"] + 1)
-      numbers.add(o["value"] - 1)
-    }
-    if (o["k"] === "enum" && Array.isArray(o["members"])) for (const m of o["members"]) strings.add(String(m))
-  })
-  let asksFinite = false
-  forEachNode(mod.functions, (o) => {
-    if (asksOfNumber(o)) asksFinite = true
-  })
-  const directed = directedPools(mod, types)
-  const together = askedTogether(mod, directed.fields)
-  const byName = <T>(m: ReadonlyMap<string, T>): [string, T][] => [...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-  return {
-    strings: [...strings].sort(),
-    numbers: sortNumbers(numbers),
-    compared: [...directed.compared].sort(),
-    ...(together.length > 0 ? { together } : {}),
-    ...(asksFinite ? { asksFinite } : {}),
-    fields: Object.fromEntries(byName(directed.fields).map(([name, pool]) => [name, freeze(pool)] as const)),
-    params: Object.fromEntries(byName(directed.params).map(([fn, byIndex]) => {
-      const n = maxOf(byIndex.keys()) + 1
-      return [fn, Array.from({ length: n }, (_, i) => (byIndex.has(i) ? freeze(byIndex.get(i)!) : null))] as const
-    })),
-  }
 }
 
 /** The per-function seed: FNV-1a of the declaration id mixed with the run
@@ -545,13 +273,6 @@ const START_MS = 60_000
 const PIPE_MS = 2000
 /** The least wait (ms) before the time of the process is read again. */
 const RECHECK_MS = 10
-
-/** The text a crash answer starts with when the oracle executable could not be started at all (missing, not
- * executable): the model did not leave its fragment, there was no model to ask (T-RUN-03 review F2). */
-export const ORACLE_START_FAILURE = "oracle could not start: "
-
-/** The start failure carried by a `crash` answer (`oracle could not start: <message>`), or `null`. */
-export const oracleStartFailure = (answer: LeanAnswer): string | null => (answer.k === "crash" && answer.detail.startsWith(ORACLE_START_FAILURE) ? answer.detail : null)
 
 /** A long-lived `tsl-oracle` process answering pipelined requests in order.
  * A request at the head of the queue that has used its limit of processor time
@@ -1097,214 +818,6 @@ export const signatureOf = (fn: DrtFunction): CompareSignature => ({
   mutated: [...new Set(fn.mutatesParams)].sort((a, b) => a - b).flatMap((index) => (fn.params[index] === undefined ? [] : [{ index, type: fn.params[index]! }])),
 })
 
-/* ---------------- the report ---------------- */
-
-/** The DRT evidence of one schema input domain (T-P5-12): raw facts, no claim level (D-08: the DRT report is raw
- * evidence). `drawn`: `schema` when the run drew the parameter from its loaded schema, `type` when the schema did not
- * load (not exported, or not an Effect schema) and the parameter was drawn from its TSIR type. `cases`: the cases whose
- * argument was checked against the schema's validator (`Schema.is`; 0 when drawn from the type or not run); `outside`:
- * how many of them it rejected. */
-export interface DrtInputDomain {
-  readonly decl: string
-  readonly param: number
-  readonly schemaId: string
-  readonly drawn: "schema" | "type"
-  readonly cases: number
-  readonly outside: number
-}
-
-export interface FunctionReport {
-  readonly key: string
-  readonly seed: number
-  readonly cases: number
-  /** Of these, how many were given and not drawn ({@link DrtOptions.given}), and how many of them agreed on a value. Absent: none was given. */
-  readonly given?: { readonly cases: number; readonly ok: number }
-  /** How many different answers the cases in `ok` gave: the result, and what the call left in the arguments it writes. Only with {@link DrtOptions.countAnswers},
-   * and of no Effect function. */
-  readonly answers?: number
-  readonly distinctInputs: number
-  /** Agreeing normal completions and agreeing throws. */
-  readonly ok: number
-  readonly throw: number
-  /** The agreeing cases in which a place of type `void` held a value in Node (T-P6-262): that value was not compared.
-   * Absent: none. */
-  readonly dropped?: number
-  readonly outOfModel: number
-  readonly outside: Readonly<Record<string, number>>
-  readonly outOfModelRatio: number
-  readonly divergences: number
-  readonly harness: number
-  /** Of the cases with no answer, how many got no full limit, because {@link CONFIRMED_ENDLESS} others of the declaration had
-   * none within it (T-P6-408, EL-COMP-009 §8.5). They are in `outside` or `divergences` as well. Absent: none. */
-  readonly cutShort?: number
-  /** The parameters whose values were drawn less deep than those of other types, since further ones are too large or too deep, each with the
-   * depth; -1: its smallest values only (`shallowerDepth`, T-P6-448, T-P6-496). Absent: none. */
-  readonly shallower?: readonly { readonly param: number; readonly depth: number }[]
-  /** The same of what the ports of an Effect function give, by its name (`Db.get`, T-P6-496). Absent: none. */
-  readonly shallowerReplies?: readonly { readonly of: string; readonly depth: number }[]
-  /** How many cases were in each situation, and how many of them are in {@link outside} and compare nothing (T-P6-313). Absent: none. */
-  readonly situations?: Readonly<Record<string, SituationCount>>
-  /** What no case of this function shows ({@link notComparedOf}, T-P6-610). Absent: nothing beyond the blind spots of the run. */
-  readonly notCompared?: readonly string[]
-}
-
-/** The cases in a situation that a defect may need (T-P6-313): when all of them are outside the model, the situation is a blind spot. */
-export interface SituationCount {
-  readonly cases: number
-  readonly outside: number
-}
-
-export interface DivergenceRecord {
-  readonly key: string
-  readonly kind: DivergenceKind
-  readonly functionSeed: number
-  readonly caseIndex: number
-  /** How many of the function's cases diverged with this kind. */
-  readonly occurrences: number
-  readonly input: readonly unknown[]
-  /** How Node was called with that input and with the minimal one ({@link CALL_SITUATIONS}): neither shows it. Absent: as they stand. */
-  readonly calledWith?: readonly string[]
-  readonly detail: string
-  /** `confirmed`: the re-run on a fresh worker and oracle reproduced it;
-   * `flaky`: it did not (a harness defect: the gate fails either way). */
-  readonly status: "confirmed" | "flaky"
-  readonly minimal: {
-    readonly input: readonly unknown[]
-    readonly calledWith?: readonly string[]
-    readonly detail: string
-    readonly node: string
-    readonly lean: string
-    readonly shrinks: number
-    readonly path: string
-  } | null
-  /** Why a smaller input was not looked for to the end (T-P6-496): the engine had no stack left for a step, which another run may have. */
-  readonly shrinkEnded?: string
-  readonly replay: string
-}
-
-export interface HarnessRecord {
-  readonly key: string
-  readonly caseIndex: number
-  readonly input: readonly unknown[]
-  readonly detail: string
-}
-
-/** `/2` (T-P6-411): the verdict `nothing-compared`, `totals.exported` and `totals.compared`, and `exported` of an entry of
- * `notRun`. */
-export const DRT_REPORT_FORMAT = "tsl-drt-report/2"
-
-/** A declaration that was not run. `exported`: a caller outside the module can call it, so the run owed it a comparison. */
-export interface NotRun {
-  readonly key: string
-  readonly exported: boolean
-  readonly reason: string
-}
-
-/** Whether at least one case of a function was compared with Node: both sides answered, and agreed or did not. */
-export const wasCompared = (f: Pick<FunctionReport, "ok" | "throw" | "divergences">): boolean => f.ok + f.throw + f.divergences > 0
-
-/** The modules that export a function of which none was compared, sorted. */
-export function modulesNotCompared(report: Pick<DrtReport, "functions" | "notRun">): string[] {
-  const compared = new Map<string, boolean>()
-  const see = (key: string, was: boolean): void => {
-    const module = idModule(key) ?? key
-    compared.set(module, (compared.get(module) ?? false) || was)
-  }
-  for (const f of report.functions) see(f.key, wasCompared(f))
-  for (const n of report.notRun) if (n.exported) see(n.key, false)
-  return [...compared].filter(([, was]) => !was).map(([m]) => m).sort()
-}
-
-export interface DrtReport {
-  readonly format: typeof DRT_REPORT_FORMAT
-  /** The TSIR modules the run read, sorted by path. */
-  readonly modules: readonly DrtModuleHash[]
-  readonly profile: string
-  readonly seed: number
-  readonly casesPerFunction: number
-  readonly timeoutMs: number
-  /** `nothing-compared`: nothing failed, and of the exported functions none was compared, so there is no agreement either
-   * (T-P6-411, EL-COMP-009 §8.6). A program without an exported function has nothing to compare and passes. */
-  readonly verdict: "pass" | "fail" | "nothing-compared"
-  readonly totals: {
-    /** The exported functions (and constants) of the run, and those of them with a compared case ({@link wasCompared}). */
-    readonly exported: number
-    readonly compared: number
-    /** The declarations that ran. */
-    readonly functions: number
-    readonly cases: number
-    readonly agree: number
-    readonly ok: number
-    readonly throw: number
-    /** The sum of `FunctionReport.dropped`; absent: 0. */
-    readonly dropped?: number
-    readonly outOfModel: number
-    readonly outside: Readonly<Record<string, number>>
-    /** The sums of `FunctionReport.situations`: every situation a run counts, one that no case was in too. */
-    readonly situations: Readonly<Record<string, SituationCount>>
-    readonly divergences: number
-    readonly flaky: number
-    readonly harness: number
-  }
-  readonly functions: readonly FunctionReport[]
-  readonly notRun: readonly NotRun[]
-  /** One record per schema input domain of a declaration the run read (T-P5-12, EL-COMP-011 §6), sorted by
-   * declaration then parameter: raw evidence (how the parameter was drawn, how many arguments were checked against
-   * the schema and how many it rejected), never a level; `claims.judgeInputDomain` in the CLI decides whether it
-   * discharges the input-domain assumption. Every report this module writes has it; absent (a report from before
-   * T-P5-12): no domain was recorded. */
-  readonly inputDomains?: readonly DrtInputDomain[]
-  /** The zone the run was in (`DrtOptions.zone`'s name, T-P6-54): a Date program's local-time answers are this zone's.
-   * `UTC` for a run that states no zone of a program that reads local time (admitted only in UTC, `zonelessProblem`).
-   * Absent: the run stated none and the program reads no local time. */
-  readonly zone?: string
-  /** Set where the sources ran although TypeScript writes another module form for some of them (`DrtOptions.sourcesRan`, T-P6-627). */
-  readonly sourcesRan?: SourcesRan
-  /** The files of `DrtOptions.notEs` that this run loaded as ES modules, sorted; `blindSpots` says what that hides (T-P6-626). Absent: none. */
-  readonly ranAsEs?: readonly string[]
-  /** Those of which Node did not say it: it has no hook for that (before 22.15), or could not read the file (T-P6-626). Absent: none. */
-  readonly mayHaveRunAsEs?: readonly string[]
-  readonly warnings: readonly string[]
-  readonly blindSpots: readonly string[]
-  readonly divergences: readonly DivergenceRecord[]
-  readonly harness: readonly HarnessRecord[]
-}
-
-const sortedRecord = <T>(m: ReadonlyMap<string, T>): Record<string, T> => Object.fromEntries([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-
-/** The blind spots every report states (ADR-EL-014: "reports state … known
- * blind spots"), among them the two generator properties the ADR does not
- * promise since CCR-EL-284 (function-typed inputs; what is shared). */
-export const BLIND_SPOTS: readonly string[] = [
-  "record field order of an answer: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected; the arguments of a call are given in both orders, and the report counts those cases (key-order, §8.7)",
-  "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",
-  "an optional record field that is absent and one holding undefined compare equal (EL-COMP-009 §7.4)",
-  "a value at a place of type void: the model drops it (TsLean.JsVoid), so it is not compared, and an agreeing case where Node held one is counted (dropped)",
-  "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
-  `deep values: a generated value has at most ${DEPTH_LIMIT} levels, and behind ${DEFAULT_MAX_DEPTH} references to a declaration only the smallest value of the declaration stands, so a type that holds itself has far fewer: a defect that needs a deeper value is not found; a declaration whose smallest input has more than ${DEPTH_LIMIT} is not run, and a type that would have more is drawn less deep, with a warning; a parameter drawn from its Effect schema is as deep as Effect draws it (EL-COMP-009 §8.7)`,
-  "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
-  "only exported declarations run: the rest are reached only through the exported ones",
-  "class members: a method and a get accessor run on an object that the constructor of the class has just made (T-P6-610); where `new` gives the fields no value (the class and those that it extends have no constructor and no initialiser, T-P6-659), the object is made without `new`: its fields are filled with drawn values (the situation fields-filled), and that other code gives them only values that belong together (a method, a cast, a decoder) is not seen, so an input may be one that no program makes; none runs where the model has no constructor and the TSIR does not say so, where the class is not exported, or where the member writes the object; each case makes an object of its own and calls one member once, and a write to a private #field of it is not seen: a defect there shows only through a module function that uses the class",
-  "an extra own property of a plain object at a declared plain record type (an interface, an alias, an object type) in the result or the thrown value is not compared: structural typing lets a value that is not a fresh literal hold more keys, the translation converts it to the record, and verified code never reads the others (R-Exact, EL-COMP-007 §6); an instance of a class admitted as a record and an argument after the call are still held to their declared keys (T-P6-69)",
-  "an instance of a class admitted as a record is compared by its own enumerable data properties where the declared type reads that class's record; the prototype is checked by the class name, not by identity; the facts inside the instance (a nested instance, an accessor, symbol keys, a hole) are still reported (T-P6-49, T-P6-63)",
-  "what the copy from the worker leaves out of a result: a missing prototype (the copy has Object.prototype), a named property of an array and a property that is not enumerable (EL-COMP-009 §4, T-P6-421)",
-  "argument aliasing: a request is a tree; in every second case Node is called with equal objects of the arguments made one object, and the report counts those cases (aliases). Not shared: an argument the declaration writes, which its caller owes unshared (R-UniqueParam), and what a port stub answers (EL-COMP-009 §8.7, ADR-EL-014)",
-  "functions that a caller hands in: a parameter that is a function gets one that gives one of three answers, by all its arguments, never throws, and writes an object that it is given or reads further arguments only where no entry a:function-input assumes that it does not; what no case shows of a declaration stands beside it (notCompared); a function inside a record, a list or another value is not drawn, and the declaration is listed under notRun (EL-COMP-009 §8.7)",
-  "a function or a port operation that answers two equal calls differently: no case holds one (a function that is handed in answers by its arguments, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
-  "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)",
-]
-
-/** The sources ran and not the output of the project's compiler: why, and the files that TypeScript does not take for ES modules (T-P6-627). */
-export interface SourcesRan {
-  readonly why: string
-  readonly files: readonly string[]
-}
-
-/** What a run does not show of files that Node ran as ES modules and TypeScript takes for CommonJS modules, or for either (T-P6-626). `unsure`: Node did not
- * say in which form it ran them. */
-export const otherFormBlindSpot = (files: readonly string[], unsure = false): string =>
-  `the module form: TypeScript does not take these files for ES modules, and this run ${unsure ? "may have" : "has"} loaded them as such: ${files.join(", ")}. Nobody can write the exports of an ES module, so an agreement says nothing about code that writes an export of one of them, which an entry a:unwritten excludes`
-
 /* ---------------- the run ---------------- */
 
 export interface FunctionRun {
@@ -1405,9 +918,6 @@ export function outOfStep(probe: { matches(a: LeanAnswer): boolean }, last: Lean
 /** Not an answer that the oracle gave: it had none, and its process was replaced or never started. */
 const ended = (a: LeanAnswer): boolean => a.k === "timeout" || a.k === "stuck" || a.k === "crash" || a.k === "unstarted"
 
-/** An oracle that wrote `n` lines more than it was asked for. */
-export const tooManyLines = (n: number): string => `the oracle wrote ${n} answer line(s) with no request pending: answers cannot be paired with requests (EL-COMP-009 §7.1)`
-
 /** The verdicts of a chunk of an Effect function (T-P5-11, `effect-gate.ts`): Node runs first, with the sampled replies
  * as its stubs; the oracle is then asked with the services script built from the port calls Node made, every
  * operation argument-checked (EL-COMP-009 §7.6 Decision 2). */
@@ -1480,11 +990,6 @@ export function describeFault({ message, afterCall, call }: Pick<PlacedFault, "m
   return `the module left a runner fault: ${JSON.stringify(message)} (${from})`
 }
 
-/** The report's wording of a settle the runner gave up (T-P6-281): no statement about the module, so no `fault`. */
-export function describeUndecided(message: string, afterCall: number): string {
-  return `whether the module leaves a runner fault is undecided: ${JSON.stringify(message)} (after call ${afterCall})`
-}
-
 /** How many harness records of one declaration carry their input. */
 const HARNESS_WITH_INPUT = 20
 /** Add a harness failure of a case; beyond the first `HARNESS_WITH_INPUT` it is counted without its input. */
@@ -1492,32 +997,6 @@ function pushHarness(records: HarnessRecord[], fn: DrtFunction, c: DrtCase, deta
   if (records.length < HARNESS_WITH_INPUT) records.push({ key: fn.key, caseIndex: c.index, input: inputOf(fn, c), detail: reportedText(detail) })
   else records.push({ key: fn.key, caseIndex: c.index, input: [], detail: "(further harness errors elided)" })
 }
-
-/** The prefix of the warning a fault becomes when `FAULT_SEVERITY` is `warning` (`mergeReports` keeps them). */
-const FAULT_WARNING = "runner fault: "
-
-/** The warning for a module that still held timers or requests when the runner's settle gave up (T-RUN-03 gap A): a fault
- * they raise later is not observable, so the run says so, deterministically, once per module. */
-export function pendingWarning(module: string, pending: number): string {
-  return `${module}: still holds ${pending} pending timer(s)/request(s) after the ${DEFAULT_SETTLE_MS} ms settle bound; a fault they raise later is not observable`
-}
-
-const seconds = (ms: number): string => `${ms / 1000} s`
-
-/** The warning for a declaration with cases that were cut short (T-P6-408). */
-export function cutShortWarning(key: string, cut: number, timeoutMs: number): string {
-  const one = cut === 1
-  return `${key}: ${CONFIRMED_ENDLESS} cases had no end within ${seconds(timeoutMs * RETRY_FACTOR)}, so the others were not given that long: ${cut} more had no end and ${one ? "was" : "were"} stopped early (after ${seconds(shortLimit(timeoutMs))}, or ${seconds(timeoutMs)} at most). ${one ? "It counts" : "They count"} as having no end, though a slow answer is possible. To give every case the full time: ts-lean drt --only ${key} --full-limits`
-}
-
-/** The `key` of a harness record about the oracle and not about one function. */
-export const ORACLE_RECORD = "(oracle)"
-
-/** The module of a {@link pendingWarning}, or null: what its functions did after the bound nobody saw, so no reader counts them as compared (T-P6-607). */
-export const pendingModule = (warning: string): string | null => /^(.*): still holds \d+ pending timer\(s\)\/request\(s\) after the \d+ ms settle bound;/.exec(warning)?.[1] ?? null
-
-/** Whether a warning is one of the two observability warnings (a runner fault under FAULT_SEVERITY `warning`, a pending module): `mergeReports` keeps them. */
-export const isObservabilityWarning = (w: string): boolean => w.startsWith(FAULT_WARNING) || pendingModule(w) !== null
 
 /** The number of cases a function gets (one for a nullary function or a
  * constant: it has exactly one input). */
@@ -1560,8 +1039,6 @@ function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions
 }
 
 const CHUNK = 2000
-/** A timed-out or crashed case is re-run once with this many times the budget. */
-export const RETRY_FACTOR = 6
 
 const timeSensitive = (v: Verdict): boolean =>
   // A Node timeout against any Lean answer: `timeout/ok`, `timeout/throw`, and an Effect run's `timeout/<channel>`.
@@ -1721,44 +1198,6 @@ export function syncProbe(key: string, start: number): { readonly request: strin
   return {
     request: JSON.stringify({ fn: id, args: [] }),
     matches: (a) => a.k === "error" && a.message.includes(id),
-  }
-}
-
-/** What the functions that were handed in got: a case does not show why they gave their answers. */
-const gotText = (got: readonly string[] | undefined): string => (got === undefined ? "" : ` (it called ${got.map((call) => reportedText(call)).join(", ")})`)
-
-/** ` post [..]` for a capture that has a post-state; nothing for a forward declaration (the text is unchanged). */
-const postText = (post: readonly TslValue[]): string => (post.length === 0 ? "" : ` post ${JSON.stringify(post.map((v) => reportedJson(v)))}`)
-
-export const describeNode = (n: NodeCapture): string => {
-  switch (n.k) {
-    case "ok": return `ok ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}${gotText(n.got)}`
-    case "throw": return `throw ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}${gotText(n.got)}`
-    case "error": return `threw ${n.error.ctor}: ${JSON.stringify(reportedText(n.error.message))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}${gotText(n.got)}`
-    case "stack": return "RangeError: call stack exhausted"
-    case "clock": return "(the run read the host clock: not compared)"
-    case "timeout": return `timeout after ${n.ms} ms`
-    case "unencodable": return `unencodable ${n.what}: ${n.message}`
-    case "harness": return `runner error: ${n.message}`
-  }
-}
-
-export const describeLean = (a: LeanAnswer): string => {
-  switch (a.k) {
-    case "ok": return a.post === undefined ? `{"ok":${JSON.stringify(reportedJson(a.value))}}` : `{"okPost":${JSON.stringify([reportedJson(a.value), a.post.map((v) => reportedJson(v))])}}`
-    case "throw": return a.post === undefined ? `{"throw":${JSON.stringify(reportedJson(a.value))}}` : `{"throwPost":${JSON.stringify([reportedJson(a.value), a.post.map((v) => reportedJson(v))])}}`
-    case "success":
-    case "failure":
-    case "defect": return `{"${a.k}":${JSON.stringify(reportedJson(a.value))}}`
-    case "unscripted": return `{"unscripted":${JSON.stringify(reportedJson(a.call))}}`
-    case "fail": return `{"fail":${JSON.stringify(a.reason)}}`
-    case "none": return `{"none":${JSON.stringify(a.reason)}}`
-    case "error": return `{"error":${JSON.stringify(a.message)}}`
-    case "timeout": return `(no answer within ${a.ms} ms)`
-    case "stuck": return `(${stuckText(a)})`
-    case "unstarted": return `(${a.detail})`
-    case "crash": return `(crash: ${a.detail})`
-    case "garbled": return `(garbled: ${a.problem})`
   }
 }
 
@@ -2104,219 +1543,3 @@ export async function runDrt(opts: DrtOptions): Promise<DrtReport> {
   const inputDomains = [...ran.flatMap((f) => runs.get(f.key)!.inputDomains), ...sorted.filter((f) => notRunKeys.has(f.key)).flatMap((f) => inputDomainsOf(f, [], opts.codec))]
   return withZone(finalizeReport(opts, functions, notRun, divergenceRecords, harness, faultWarnings, inputDomains, ranAsEs, mayHaveRunAsEs), zone)
 }
-
-/** The report with its zone recorded after `inputDomains` (none when the run stated none). */
-function withZone(report: DrtReport, zone: string | undefined): DrtReport {
-  if (zone === undefined) return report
-  const { warnings, blindSpots, divergences, harness, ...head } = report
-  return { ...head, zone, warnings, blindSpots, divergences, harness }
-}
-
-/** The modules as the report records them: sorted by path, each a fresh `{path, tsirHash}` record. */
-const sortedModules = (modules: readonly DrtModuleHash[]): readonly DrtModuleHash[] =>
-  modules.map((m) => ({ path: m.path, tsirHash: m.tsirHash })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-
-const byKey = <T extends { readonly key: string }>(a: T, b: T): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
-
-/** The report's statement of the paths this run says nothing about (H-18, T-P6-60; EL-COMP-009 §8.6, EL-COMP-013 §7). */
-export const clockWarning = (key: string, excluded: number, cases: number): string =>
-  `${key}: ${excluded} of ${cases} case(s) read the host clock (\`new Date()\` / \`Date.now()\`) and are excluded from the comparison: those paths are PROVEN-only (a theorem over every clock can cover them, differential testing does not)`
-
-/** The report from its parts: totals, warnings and the verdict are derived,
- * never carried, so a merged report equals the single-process one. */
-function finalizeReport(
-  opts: Pick<DrtOptions, "profile" | "seed" | "casesPerFunction" | "timeoutMs" | "modules" | "sourcesRan">,
-  functions: readonly FunctionReport[],
-  notRun: readonly NotRun[],
-  divergences: readonly DivergenceRecord[],
-  harness: readonly HarnessRecord[],
-  faultWarnings: readonly string[] = [],
-  inputDomains: readonly DrtInputDomain[] = [],
-  otherForm: Iterable<string> = [],
-  perhaps: Iterable<string> = [],
-): DrtReport {
-  const ranAsEs = [...new Set(otherForm)].sort()
-  const mayHaveRunAsEs = [...new Set(perhaps)].filter((file) => !ranAsEs.includes(file)).sort()
-  const outside = new Map<string, number>()
-  for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
-  const sum = (pick: (f: FunctionReport) => number): number => functions.reduce((a, f) => a + pick(f), 0)
-  const warnings: string[] = []
-  for (const f of functions) {
-    const clock = f.outside[CLOCK_READ] ?? 0
-    if (clock > 0) warnings.push(clockWarning(f.key, clock, f.cases))
-    if (f.outOfModelRatio > 0.5) warnings.push(`${f.key}: ${Math.round(f.outOfModelRatio * 100)} % of the cases are outside the model (${Object.entries(f.outside).map(([r, c]) => `${r} ${c}`).join(", ")}): add preconditions or SMT inputs (T-PS-05)`)
-    const drawn = [...(f.shallower ?? []).map(({ param, depth }) => [`parameter ${param + 1}`, depth] as const), ...(f.shallowerReplies ?? []).map(({ of, depth }) => [`what ${of} gives`, depth] as const)]
-    for (const [what, depth] of drawn) warnings.push(`${f.key}: ${what} is not compared with Node beyond ${VALUE_LIMIT} parts or ${DEPTH_LIMIT} levels of a value: ${depth < 0 ? "only the smallest values of its type were drawn" : `its values were drawn to depth ${depth}`}`)
-    if (f.cutShort !== undefined) warnings.push(cutShortWarning(f.key, f.cutShort, opts.timeoutMs))
-    if (!wasCompared(f)) warnings.push(`${f.key}: no case agreed on a value (nothing was compared)`)
-  }
-  pushAll(warnings, [...faultWarnings].sort())
-  const flaky = divergences.filter((d) => d.status === "flaky").length
-  const totals = {
-    exported: functions.length + notRun.filter((n) => n.exported).length,
-    compared: functions.filter(wasCompared).length,
-    functions: functions.length,
-    cases: sum((f) => f.cases),
-    agree: sum((f) => f.ok + f.throw),
-    ok: sum((f) => f.ok),
-    throw: sum((f) => f.throw),
-    ...(functions.some((f) => f.dropped !== undefined) ? { dropped: sum((f) => f.dropped ?? 0) } : {}),
-    outOfModel: sum((f) => f.outOfModel),
-    outside: sortedRecord(outside),
-    situations: Object.fromEntries([...Object.keys(CALL_SITUATIONS), ...INPUT_SITUATIONS].sort().map((s) => [s, { cases: sum((f) => f.situations?.[s]?.cases ?? 0), outside: sum((f) => f.situations?.[s]?.outside ?? 0) }])),
-    divergences: sum((f) => f.divergences),
-    flaky,
-    harness: harness.length,
-  }
-  // A `fault` divergence belongs to no case, so the case counts stay as they were and the record itself fails the gate.
-  const pass = divergences.length === 0 && totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + sum((f) => f.harness)
-  return {
-    format: DRT_REPORT_FORMAT,
-    modules: sortedModules(opts.modules),
-    profile: opts.profile,
-    seed: opts.seed,
-    casesPerFunction: opts.casesPerFunction,
-    timeoutMs: opts.timeoutMs,
-    verdict: !pass ? "fail" : totals.exported > 0 && totals.compared === 0 ? "nothing-compared" : "pass",
-    totals,
-    functions,
-    notRun,
-    inputDomains: [...inputDomains].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.param - b.param)),
-    ...(opts.sourcesRan === undefined ? {} : { sourcesRan: opts.sourcesRan }),
-    ...(ranAsEs.length === 0 ? {} : { ranAsEs }),
-    ...(mayHaveRunAsEs.length === 0 ? {} : { mayHaveRunAsEs }),
-    warnings,
-    blindSpots: [...BLIND_SPOTS, ...(ranAsEs.length === 0 ? [] : [otherFormBlindSpot(ranAsEs)]), ...(mayHaveRunAsEs.length === 0 ? [] : [otherFormBlindSpot(mayHaveRunAsEs, true)])],
-    divergences,
-    harness,
-  }
-}
-
-/** Merge the reports of disjoint shards of one run (`--jobs` processes)
- * into the report one process would have written. */
-export function mergeReports(parts: readonly DrtReport[]): DrtReport {
-  const first = parts[0]
-  if (first === undefined) throw new Error("drt: no shard reports to merge")
-  for (const p of parts) {
-    if (p.profile !== first.profile || p.seed !== first.seed || p.casesPerFunction !== first.casesPerFunction || p.timeoutMs !== first.timeoutMs || p.zone !== first.zone || JSON.stringify(p.modules) !== JSON.stringify(first.modules)) throw new Error("drt: shard reports of different runs")
-  }
-  const functions = parts.flatMap((p) => p.functions).sort(byKey)
-  if (new Set(functions.map((f) => f.key)).size !== functions.length) throw new Error("drt: shards overlap")
-  const notRun = [...new Map(parts.flatMap((p) => p.notRun).map((n) => [n.key, n] as const)).values()].sort(byKey)
-  const divergences = parts.flatMap((p) => p.divergences).sort((a, b) => byKey(a, b) || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0))
-  const order = new Map(functions.map((f, i) => [f.key, i] as const))
-  const harness = parts.flatMap((p) => p.harness).map((h, i) => [h, i] as const)
-    .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
-  // A not-run declaration's discharge is in every shard's report (each lists the whole notRun): one per domain.
-  const inputDomains = [...new Map(parts.flatMap((p) => p.inputDomains ?? []).map((d) => [`${d.decl}\u0000${d.param}`, d] as const)).values()]
-  // Each shard compiles for itself, so one alone can have run the sources.
-  const why = [...new Set(parts.flatMap((p) => p.sourcesRan?.why ?? []))].sort().join("; ")
-  const files = [...new Set(parts.flatMap((p) => p.sourcesRan?.files ?? []))].sort()
-  const { sourcesRan: _, ...head } = first
-  return withZone(finalizeReport(why === "" ? head : { ...head, sourcesRan: { why, files } }, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains, parts.flatMap((p) => p.ranAsEs ?? []), parts.flatMap((p) => p.mayHaveRunAsEs ?? [])), first.zone)
-}
-
-/* ---------------- the outside pin (T-P4-13) ---------------- */
-
-/** The outside reasons the pin does not hold (EL-COMP-009 §8.6): a timeout (`div?`), a dead oracle (`crash`) and a
- * Node stack overflow (`node-stack`) depend on the machine's load and on engine limits, not only on the seed and the
- * corpus, so a rise of one is not a signal. Sorted. */
-export const OUTSIDE_PIN_EXEMPT: ReadonlySet<string> = new Set(["crash", "div?", "node-stack"])
-
-/** One declaration's outside count of one reason above its pin. */
-export interface OutsideRise {
-  readonly key: string
-  readonly reason: string
-  readonly pinned: number
-  readonly now: number
-}
-
-/** A module whose TSIR the pin does not hold (T-P4-14): its `tsirHash` changed (both set), the run has a module the
- * pin lacks (`pinned: null`) or the pin a module the run lacks (`now: null`). */
-export interface StaleModule {
-  readonly path: string
-  readonly pinned: string | null
-  readonly now: string | null
-}
-
-/** One declaration's cases that were cut short (T-P6-408): in the pin, and now. */
-export interface CutCases {
-  readonly key: string
-  readonly pinned: number
-  readonly now: number
-}
-
-/** A run's outside counts against its pin: `compared` declarations were held to their pinned counts, `rises` are the
- * counts above them (in report order, then by reason), `unpinned` the declarations of the run the pin cannot speak for,
- * `stale` the modules whose TSIR the pin does not hold (sorted by path). A rise, a stale module and a declaration in
- * `undecided` each fail the gate. */
-export interface OutsideDrift {
-  readonly compared: number
-  readonly rises: readonly OutsideRise[]
-  readonly unpinned: readonly { readonly key: string; readonly why: string }[]
-  readonly stale: readonly StaleModule[]
-  /** The held declarations with more cases that were cut short than their pin has (T-P6-408): such a case might have had an
-   * answer outside the model, so a rise may be hidden there. */
-  readonly undecided: readonly CutCases[]
-  /** The held declarations whose pin has cases that were cut short, no fewer than now: one of them may be a case of the
-   * higher count, so a rise up to that many cases is none. */
-  readonly loose: readonly CutCases[]
-}
-
-/** EL-COMP-009 §8.6, the outside pin: a translation defect whose only effect is a model failure where the translator
- * used to answer (a narrowing that falls through to `failModel unsupported`) changes nothing but the outside counts,
- * which §8.1 does not compare. The report is deterministic for a seed and corpus, so the committed report of the same
- * run parameters (`pin`) is a baseline: a declaration whose outside count of a reason RISES above it is drift, and the
- * gate fails on it. A declaration is held to the pin only when the pin has it, at the same case count, and its module's
- * TSIR hash is the pinned one (a changed module draws other inputs, so its counts are not comparable: it is unpinned).
- * The pin is FRESH only when its `modules` are the run's, path for path and hash for hash (T-P4-14): a module whose TSIR
- * changed, a new module and a removed one are each `stale`, and the gate fails on them, so a change that changes the
- * corpus TSIR re-pins in the same change instead of leaving its declarations unpinned for every later change. (The
- * `modules` are the corpus scope whatever `--only` selects, §8.6, so `--only` never makes a pin stale.) The
- * {@link OUTSIDE_PIN_EXEMPT} reasons are not held. A case that was cut short in the pinned run may be one of the higher count
- * now, so a rise is one above both together (`loose`); a declaration with more such cases than the pin has is `undecided`. A pin of other run parameters is refused (the string says why). */
-export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | string {
-  if (pin.format !== DRT_REPORT_FORMAT) return `the pin is not a ${DRT_REPORT_FORMAT} report (regenerate it: ts-lean drt --profile pr)`
-  for (const field of ["profile", "seed", "casesPerFunction", "timeoutMs"] as const) {
-    if (pin[field] !== report[field]) return `the pin is of another run: ${field} ${String(pin[field])}, this run ${String(report[field])}`
-  }
-  // Another zone is another offset function (realm.8): its outside counts are not this run's.
-  if (pin.zone !== report.zone) return `the pin is of another run: zone ${pin.zone ?? "none"}, this run ${report.zone ?? "none"}`
-  const pinnedHash = new Map(pin.modules.map((m) => [m.path, m.tsirHash] as const))
-  const hash = new Map(report.modules.map((m) => [m.path, m.tsirHash] as const))
-  const pinned = new Map(pin.functions.map((f) => [f.key, f] as const))
-  const rises: OutsideRise[] = []
-  const unpinned: { key: string; why: string }[] = []
-  const undecided: CutCases[] = []
-  const loose: CutCases[] = []
-  let compared = 0
-  for (const f of report.functions) {
-    const p = pinned.get(f.key)
-    // A key that names no module is in no pin module: it is unpinned like a changed one.
-    const module = idModule(f.key) ?? ""
-    if (p === undefined) unpinned.push({ key: f.key, why: "not in the pin" })
-    else if (pinnedHash.get(module) === undefined || pinnedHash.get(module) !== hash.get(module)) unpinned.push({ key: f.key, why: "its module's TSIR changed since the pin" })
-    else if (p.cases !== f.cases) unpinned.push({ key: f.key, why: `${p.cases} cases in the pin, ${f.cases} now` })
-    else {
-      compared += 1
-      const cut: CutCases = { key: f.key, pinned: p.cutShort ?? 0, now: f.cutShort ?? 0 }
-      if (cut.now > cut.pinned) undecided.push(cut)
-      else if (cut.pinned > 0) loose.push(cut)
-      for (const reason of Object.keys(f.outside).sort()) {
-        const now = f.outside[reason]!
-        const before = p.outside[reason] ?? 0
-        if (!OUTSIDE_PIN_EXEMPT.has(reason) && now > before + cut.pinned) rises.push({ key: f.key, reason, pinned: before, now })
-      }
-    }
-  }
-  const stale: StaleModule[] = []
-  for (const path of [...new Set([...pinnedHash.keys(), ...hash.keys()])].sort()) {
-    const before = pinnedHash.get(path) ?? null
-    const now = hash.get(path) ?? null
-    if (before !== now) stale.push({ path, pinned: before, now })
-  }
-  return { compared, rises, unpinned, stale, undecided, loose }
-}
-
-/** The one-line label of a verdict (re-exported for the CLI table). */
-export { verdictLabel }

@@ -1260,7 +1260,7 @@ reason. A held declaration with more such cases than its pin has is therefore
 numbers and names `--full-limits`, which decides. With no more than the pin has,
 the declaration is held, and a count above the pinned one by more than the cases
 the pin cut is a rise; the run says how many those are.
-The pin is checked by `outsideDrift` (`packages/drt/src/run.ts`). Blind spots of the pin: a defect that turns an
+The pin is checked by `outsideDrift` (`packages/drt/src/report.ts`). Blind spots of the pin: a defect that turns an
 outside case of one reason into another reason whose pinned count was
 higher; a defect whose only effect is a timeout; and a defect made in the
 same change that moves its module's TSIR: that change re-pins (the stale pin

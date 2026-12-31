@@ -7,8 +7,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { argumentsArbitrary } from "../src/arbitrary.ts"
-import { caseArbitrary, functionSeed, generateCases, inputDomainsOf, loadSchema, makeCase, mergeReports, runDrt } from "../src/run.ts"
-import type { DrtFunction, DrtInputDomain, DrtReport, SchemaParam } from "../src/run.ts"
+import { caseArbitrary, functionSeed, generateCases, inputDomainsOf, makeCase, runDrt } from "../src/run.ts"
+import { loadSchema } from "../src/schema.ts"
+import { mergeReports } from "../src/report.ts"
+import type { DrtFunction } from "../src/run.ts"
+import type { SchemaParam } from "../src/schema.ts"
+import type { DrtInputDomain, DrtReport } from "../src/report.ts"
 
 /** T-P5-12 — the DRT run draws a schema input domain from its schema, and its report records one evidence record per
  * domain (raw facts: how it was drawn, how many arguments the schema's validator checked and rejected; the CLI's

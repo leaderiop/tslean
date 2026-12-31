@@ -6,8 +6,10 @@ import { FORM_REFUSALS, exportNameOf, typeTable, valueCodec } from "@ts-lean/tsi
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { OUTSIDE_PIN_EXEMPT, captureNode, caseOf, classifyCase, functionSeed, generateCases, makeCase, mergeReports, outsideDrift, placeFaults, runDrt, signatureOf } from "../src/run.ts"
-import type { CallLedger, DrtCase, DrtFunction, DrtOptions, DrtReport, FunctionReport } from "../src/run.ts"
+import { captureNode, caseOf, classifyCase, functionSeed, generateCases, makeCase, placeFaults, runDrt, signatureOf } from "../src/run.ts"
+import { OUTSIDE_PIN_EXEMPT, mergeReports, outsideDrift } from "../src/report.ts"
+import type { CallLedger, DrtCase, DrtFunction, DrtOptions } from "../src/run.ts"
+import type { DrtReport, FunctionReport } from "../src/report.ts"
 
 /* T-P4-05: Node-side observations against a hand-written fake oracle, and
  * `captureNode`. Nothing here needs the corpus or the real `tsl-oracle`; the

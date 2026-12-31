@@ -4,7 +4,8 @@
 // seed, cases, timeout, zone). Writes the report JSON on stdout.
 import { readFileSync } from "node:fs"
 import { programTypeTable, valueCodec } from "@ts-lean/tsir"
-import { literalPools, runDrt } from "../../../src/run.ts"
+import { runDrt } from "../../../src/run.ts"
+import { literalPools } from "../../../src/pools.ts"
 
 const input = JSON.parse(readFileSync(process.argv[2]!, "utf8"))
 const codec = valueCodec(programTypeTable(input.tsir))

@@ -3,7 +3,7 @@ import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { enumerateFile, enumerateModel, judgeCorpusRun, MODEL_MUTANTS, MUTANT_LEAN, reachers } from "../../../scripts/drt-mutation.mjs"
-import type { DrtReport, FunctionReport } from "../src/run.ts"
+import type { DrtReport, FunctionReport } from "../src/report.ts"
 
 /* T-P4-07: the mutant enumeration of `scripts/drt-mutation.mjs` (the run
  * itself rebuilds the oracle per mutant and is the P4-EXIT measurement, not

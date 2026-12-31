@@ -6,7 +6,8 @@ import { UNKNOWN_TYPE, decodeTsirModule, programTypeTable, typeTable, valueCodec
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { DEPTH_LIMIT, correlateAsked, correlateKeys, textWeight } from "../src/arbitrary.ts"
 import type { Asked, KeyTie, LiteralPools } from "../src/arbitrary.ts"
-import { caseArbitrary, functionSeed, literalPools } from "../src/run.ts"
+import { caseArbitrary, functionSeed } from "../src/run.ts"
+import { literalPools } from "../src/pools.ts"
 import type { DrtFunction } from "../src/run.ts"
 
 /* T-P6-696: values of one call that are related to each other and to what the source asks. Drawn one by one they meet in one case of some

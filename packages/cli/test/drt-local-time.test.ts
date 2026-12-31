@@ -1,6 +1,6 @@
 import { resolve } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
-import { zonelessProblem } from "@ts-lean/drt"
+import { zonelessProblem } from "@ts-lean/drt/without-runner"
 import type { TsirModule } from "@ts-lean/tsir"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"

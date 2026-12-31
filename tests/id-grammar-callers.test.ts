@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { combineClaims } from "../packages/cli/src/claims.ts"
 import { assembleReport } from "../packages/cli/src/commands/verify.ts"
 import { readTsirGoldens } from "../packages/cli/src/corpus.ts"
-import { outsideDrift, type DrtReport, type FunctionReport } from "../packages/drt/src/run.ts"
+import { outsideDrift, type DrtReport, type FunctionReport } from "../packages/drt/src/report.ts"
 import { programNames } from "../scripts/lib/census-generality.mjs"
 
 /* T-TRK-47 (C05.3): the callers that read ids of documents from outside (a report, a pin, a list of outcomes) go through
