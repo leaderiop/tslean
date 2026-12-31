@@ -8,6 +8,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { scalarTerm } from "./support/scalar-terms.ts"
+import { ENDS, endGuard } from "./support/value-printer.ts"
 
 /** T-P6-338: a record whose tag is typed as several literals (`{ _tag: k }` with `k: "A" | "B"`, `{ ok: b }`) lands at a tagged union as
  * the variant that the value of its tag names. A text that is none of them, which a cast claims, is a model failure. */
@@ -48,8 +49,8 @@ describe("a tag that is typed as several literals (T-P6-338)", () => {
     // Each function tells its two tags apart.
     for (const name of new Set(all.map((c) => c.name))) expect(new Set(all.filter((c) => c.name === name).map((c) => c.value)).size, name).toBeGreaterThan(1)
     const guards = all.map((c) => `#guard (match ${run(c.name, c.args)} with | some (.ok v) => v == ${scalarTerm(c.value)} | _ => false) -- ${c.name}`)
-    // A claimed text that is neither tag: no value.
-    guards.push(`#guard (match ${run("castUnion", ["Q"])} with | some (.ok _) => false | _ => true)`)
+    // A claimed text that is neither tag: a failure of the model.
+    guards.push(endGuard(`(castUnion (ε := Empty) ${scalarTerm("Q")})`, ENDS.modelFails("unsupported")))
     guards.push(`#guard constantB == ${scalarTerm("b1")}`, "#guard (match trueUnion with | .B _ => true | _ => false)")
     const outcome = await lean(linesOf(guards).join("\n") + "\n", { name: "TagOfAUnionOfLiterals" })
     expect(outcome.output).not.toContain("error")
