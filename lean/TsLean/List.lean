@@ -5,6 +5,12 @@ literal `[a, b]` to `TsLean.List.ofArray [a, b]`.
 -/
 namespace TsLean
 
+/-- A part of a large literal, which the compiler makes a function of its own (T-P6-741): its code generator recurses over the values that
+one definition allocates, and does not take a record of some thousand numbers. It must not be inlined. -/
+@[noinline] def piece {α : Type u} (value : Unit → α) : α := value ()
+
+@[simp] theorem piece_eq (value : Unit → α) : piece value = value () := rfl
+
 namespace List
 
 /-- JS array literal `[e₀, …, eₙ]` (ECMA-262 §13.2.4): the dense array of the

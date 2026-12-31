@@ -152,6 +152,10 @@ function resultOf(type: TsirType, to: TsirType, ctx: DeclarationScope): TsirType
   return own.k === "fn" && at.k === "fn" ? { ...own, result: at.result } : type
 }
 
+/** The literal `expr`, a function of its own where the declaration is too large for Lean without that (`literal-size.ts`, T-P6-741). */
+const inPiece = (expr: TsirExpr, e: Emission, ctx: DeclarationScope): Emission =>
+  ctx.pieces.has(expr) ? { bindings: e.bindings, doc: raw(`(TsLean.piece fun _ => ${render(e.doc)})`) } : e
+
 /** The value of `expr`, at the type it is held at, before it lands: one function per kind of expression, each in a module of its own. */
 export function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
   switch (expr.k) {
@@ -184,13 +188,13 @@ export function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
     case "extCall":
       return emitExtCall(expr, ctx)
     case "object":
-      return emitObject(expr, ctx)
+      return inPiece(expr, emitObject(expr, ctx), ctx)
     case "spreadUpdate":
       return emitSpreadUpdate(expr, ctx)
     case "spreadMerge":
       return emitSpreadMerge(expr, ctx)
     case "array":
-      return emitArray(expr, ctx)
+      return inPiece(expr, emitArray(expr, ctx), ctx)
     case "lambda":
       return emitLambda(expr, ctx)
     case "typeTest":

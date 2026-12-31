@@ -12,8 +12,9 @@ import type { TsirExpr, TsirPart, TsirStmt } from "@ts-lean/tsir"
 
 /** What a list or an object weighs beside its parts; any other value weighs 1. */
 export const CONTAINER_WEIGHT = 4
-/** The list literals of a declaration are written whole up to this weight, all together. */
-export const WHOLE_WEIGHT = 1200
+/** The literals of a declaration are written whole up to this weight, all together: half of the least that Lean was seen to stop at, a record
+ * of lists of 1200 fractions (T-P6-741). */
+export const WHOLE_WEIGHT = 600
 /** The weight of a piece. An element that weighs more is a piece alone. */
 export const PIECE_WEIGHT = 256
 /** The most that the list literals of a declaration may weigh: 140000 thousand heartbeats at 14 for each unit. */
@@ -36,6 +37,8 @@ const own = (e: TsirExpr): number =>
 /** Is `e` a list in Lean, or a library call whose arguments are one there (`push`, `splice`, `Math.max`)? A call of few arguments has no long one. */
 const writesList = (e: TsirExpr): boolean => e.k === "array" || ((e.k === "libCall" || e.k === "extCall") && e.args.length > CONTAINER_WEIGHT)
 
+const writesLiteral = (e: TsirExpr): boolean => e.k === "object" || writesList(e)
+
 /** What `part` weighs, the bodies of its functions included. */
 export function literalWeight(part: TsirPart): number {
   return isExpr(part) ? own(part) + sum(exprParts(part), literalWeight) : inStatements(part, literalWeight)
@@ -47,9 +50,59 @@ export function listsWeight(part: TsirPart): number {
   return writesList(part) ? literalWeight(part) : sum(exprParts(part), listsWeight)
 }
 
+/** What the literals in `part` weigh, all together: its lists, objects and tuples, with all that is in them. */
+export function literalsWeight(part: TsirPart): number {
+  if (!isExpr(part)) return inStatements(part, literalsWeight)
+  return writesLiteral(part) ? literalWeight(part) : sum(exprParts(part), literalsWeight)
+}
+
 /** What a computed constant of the value `part` weighs: all of it but the statements, of which only the lists count. */
 export function computedWeight(part: TsirPart): number {
   return !isExpr(part) || writesList(part) ? listsWeight(part) : own(part) + sum(exprParts(part), computedWeight)
+}
+
+/** What stands in one definition of Lean: its weight, and the literals in it that can be taken out, the outermost ones. */
+interface InPlace {
+  readonly weight: number
+  readonly open: readonly { readonly literal: TsirExpr; readonly weight: number }[]
+}
+
+/** The literals of a declaration that become pieces, functions of their own (`TsLean.piece`, T-P6-741), so that no definition holds more than
+ * Lean's code generator takes: records of lists of 1300 fractions, of records of 2100 numbers, of 3900 texts it does not. `roots` are the
+ * bodies of the declaration, or the value of a constant. A literal is written in the piece it stands in, and the heaviest ones in it are taken out until it is no more than
+ * {@link PIECE_WEIGHT}. A long list is cut between its elements ({@link listTerm}); `isTuple` says which array is none. */
+export function pieces(root: TsirPart, isTuple: (e: TsirExpr) => boolean): ReadonlySet<TsirExpr> {
+  const out = new Set<TsirExpr>()
+  if (literalsWeight(root) <= WHOLE_WEIGHT) return out
+  const lightened = (parts: readonly InPlace[], own: number, most: number): InPlace => {
+    let weight = own + parts.reduce((all, part) => all + part.weight, 0)
+    const open = parts.flatMap((part) => part.open).sort((a, b) => b.weight - a.weight)
+    let taken = 0
+    for (; weight > most && taken < open.length; taken++) {
+      out.add(open[taken]!.literal)
+      weight -= open[taken]!.weight - 1
+    }
+    return { weight, open: open.slice(taken) }
+  }
+  const inPlace = (part: TsirPart, inLiteral: boolean): InPlace => {
+    if (!isExpr(part)) return lightened(part.flatMap(stmtParts).map((p) => inPlace(p, inLiteral)), 0, Infinity)
+    const inside = inLiteral || writesLiteral(part)
+    const parts = exprParts(part).map((p) => inPlace(p, inside))
+    // The body of a function is a definition of its own.
+    if (part.k === "lambda") {
+      lightened(parts, 0, WHOLE_WEIGHT)
+      return { weight: inLiteral ? 1 : 0, open: [] }
+    }
+    if (part.k !== "object" && part.k !== "array") return lightened(parts, inside ? own(part) : 0, Infinity)
+    if (part.k === "array" && !isTuple(part) && literalWeight(part) > PIECE_WEIGHT) {
+      for (const element of parts) lightened([element], 0, PIECE_WEIGHT)
+      return { weight: CONTAINER_WEIGHT, open: [] }
+    }
+    const { weight } = lightened(parts, own(part), PIECE_WEIGHT)
+    return { weight, open: [{ literal: part, weight }] }
+  }
+  lightened([inPlace(root, false)], 0, WHOLE_WEIGHT)
+  return out
 }
 
 /** What of `part` is written at its place in a declaration that cuts its lists: a list of more than one piece and a function are taken out of it. */

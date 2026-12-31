@@ -286,6 +286,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/constant-names-function.test.ts",
   "packages/translate/test/constant-depth.test.ts",
   "packages/translate/test/constant-kernel-budget.test.ts",
+  "packages/translate/test/literal-in-pieces.test.ts",
   "packages/translate/test/literal-of-many-elements.test.ts",
   "packages/translate/test/concatenation-of-many-parts.test.ts",
   "packages/translate/test/constant-long-text.test.ts",
