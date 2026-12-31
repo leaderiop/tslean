@@ -42,9 +42,15 @@ describe("a type parameter without its nils (T-P6-265)", () => {
     expect(record?.k === "record" ? record.fields : type).toEqual([{ name: "g", type: str, optional: true }])
   })
 
+  it("`{}` takes nothing from a type with no nil", async () => {
+    const { program } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
+    const params = (name: string): unknown => program.modules[0]!.functions.find((fn) => fn.name === name)?.params.map((p) => p.type)
+    expect(params("plainNumber")).toEqual([{ k: "num" }, { k: "bool" }])
+  })
+
   it("more than `{}` beside the parameter, and an argument with no value but a nil, stay refused", async () => {
     const { outcomes } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
     const codes = Object.fromEntries(outcomes.flatMap((o) => (o.status === "refused" ? [[o.decl.slice(o.decl.indexOf("#") + 1).split("__")[0]!, o.codes] as const] : [])).filter(([name]) => !name.startsWith("only")))
-    expect(codes).toEqual({ putNull: ["TSL-E123"], putUndefined: ["TSL-E108"], beside: ["TSL-E103"], either: ["TSL-E103"], taken: ["TSL-E103"], something: ["TSL-E108"], more: ["TSL-E108"], anyObject: ["TSL-E108"], never: ["TSL-E108"] })
+    expect(codes).toEqual({ putNull: ["TSL-E123"], putUndefined: ["TSL-E108"], beside: ["TSL-E103"], besideLiteral: ["TSL-E103"], either: ["TSL-E103"], taken: ["TSL-E103"], something: ["TSL-E108"], more: ["TSL-E108"], anyObject: ["TSL-E108"], never: ["TSL-E108"] })
   })
 })

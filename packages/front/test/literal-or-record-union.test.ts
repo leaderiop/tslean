@@ -101,9 +101,9 @@ describe("what stays refused (T-P6-109)", () => {
     expect(outcome(e, "callsGeneric")).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
   })
 
-  it("`number & {}` keeps TSL-E108, and `===` of the sum TSL-E303", async () => {
+  it("`number & {}` is `number` (T-P6-265), and `===` of the sum keeps TSL-E303", async () => {
     const e = await extracted()
-    expect(outcome(e, "numberAndEmpty")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+    expect(outcome(e, "numberAndEmpty")).toMatchObject({ status: "extracted" })
     expect(outcome(e, "literalTest")).toMatchObject({ status: "refused", codes: ["TSL-E303"] })
   })
 })

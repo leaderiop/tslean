@@ -29,3 +29,5 @@ export const onlyEither = (x: string | null, y: number | null): number => either
 export const onlySomething = (y: unknown): number => something<unknown>(1, y)
 export const narrowed = (x: { readonly g?: string }, y: string | undefined): number => narrow<string | undefined>(x, y)
 export const onlyTaken = (x: string | null, y: number | null): number => taken({ e: 1 }, x, y)
+export const plainNumber = (x: number & {}, y: boolean & {}): number => (y ? x : 0)
+export const besideLiteral = (x: 1 | (number & {})): number => x
