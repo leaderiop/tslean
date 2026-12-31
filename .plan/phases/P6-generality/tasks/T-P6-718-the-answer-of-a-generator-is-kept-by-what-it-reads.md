@@ -92,7 +92,7 @@ On 2026-12-30 the round of nine tasks (T-P6-597 to T-P6-709) was refused at 18:5
 - `run-generators.mjs` for the changes since 97f1409da~1: four generators, 384 s (349 s of it `record-tsir --all`). Again in the same worktree: 2 s. In another worktree with one more file that nobody reads: 4 s.
 - With these real answers, one line added and taken back: `packages/front/src/extract.ts` ends all four; `packages/translate/src/program.ts` all but `record-tsir`; `packages/cli/test/cast-assumption-report.test.ts` and `scripts/record-tsir.mjs` only `record-tsir`; `docs/unsupported-features.md` only its generator; `.plan/TRACKER.md` none.
 - Before, from the logs: the start of 19:19:27 on 2026-12-30 took 10 min 52 s to its first check, with five runs of `record-tsir --all` (522 s, 45 min of processor time) whose content had all been asked at 19:04. The run ahead of round 3 at 21:20:46 had three of them, 271 s.
-- **Open:** the generators of round 3, layer by layer, twice. It waits in the queue behind the landing, and the figures follow here.
+- The generators of round 3 over its five layers, and all of it once more (digest and tests of tsir left out): 1,400 s the first time, when 19 of 22 questions were run; 50 s the second time, when none was. At low weight, on a full machine.
 
 **Mistakes made on purpose**, twelve, each red at its own row: the written files or folders not in the key; a file that another process read left out; an answer kept though files moved, though an input changed, though it cannot have a key; an older answer left after a red run; the row of the table not in the name; the gate or `run-generators` asks no answer; the gate writes none; the records not asked first.
 
@@ -101,3 +101,38 @@ On 2026-12-30 the round of nine tasks (T-P6-597 to T-P6-709) was refused at 18:5
 **For the landing:** `test-record.mjs` exports one more function, and its text is in the key of each test record, so all of them end once. T-P6-720 does the same and T-P6-717 ends them too: they belong in one round.
 
 Two comments that said "task files alone" are corrected for T-P6-724, on the coordinator's word.
+
+### 2026-12-31T00:58Z · obj-O7 · review → review
+**After the review of 8f5e13079 (obj-O1-rev-430)**
+- **Point 1, repaired.** `readLog` also returns the paths that the run wrote. When one of them is not in the row of the table, nothing is kept: also with the same content, when git ignores it, and when the run removed it again. `.lake` and installed packages are left out. There is a row for each. All eight real generators still keep their answers.
+- **Point 2, the cost of a recorded run.** `record-tsir --all` twice in one slot of the queue, right after each other, same weight, at f78e05f1f (load about 60; not measured again on the head):
+
+| | wall | processor (user and system) |
+|---|---|---|
+| recorded | 194.46 s | 484.8 s |
+| plain | 168.85 s | 440.1 s |
+| ratio | 1.15 | 1.10 |
+
+  One pair, so a few percent are uncertain. With a cost ratio r, keeping answers is a gain on the whole when more than (r - 1) / r of the questions are answered from a kept one: 13 % by wall time, 9 % by processor time. The earlier times (427 s plain, then 357 s recorded) were under changing load and measure nothing.
+- **Point 3.** The header says that the day is in no key. Old answers are still not removed; that is open.
+- **The packages in the key.** The same inputs with another lock file make the command run again; a row holds it. `make` installs the packages before it asks.
+- **What this does not save.** `verify`, the digest, never gets a key. `record-tsir` reads the test files and the lists of requests, so a layer that repairs a test under `packages/translate/test` makes it run on that layer.
+- **The declared lists.** `scripts/required-tools.mjs` starts `scripts/same-installation.mjs` since T-P6-729, and the declared lists did not name it. T-P6-733 (on main) puts it into `TOOLS`, which all of them take; the same line of this branch is dropped. Of the files with a declared list only `tests/test-reuse-commands.test.ts` had lost its record; the others stayed green alone.
+
+- **Records that one run drops while another one writes them**, found in the look at the other locks for T-P6-750. The records are in one folder for all worktrees. `dropRecord` removed a folder where it stood: in a loop it ended with ENOTEMPTY 601 times, and `writeRecord` ended with ENOENT 1,266 times of 3,000. Now the folder gets another name in one step and is removed there, and a write that finds no folder makes it again.
+  1. *Nothing that lands in the moved folder is a record:* the readers go by the name of the test file, and nothing reads under `dropped-…`.
+  2. *No record from before a drop counts again, also when its writer tries again:* the drop puts a mark on the file first (`marks.mjs`), and `isUnmarked` refuses each record whose run began up to then. Main had no such mark: a green run that was still on its way could bring a wrong record back after `made-record.mjs` or `test-record.mjs` had dropped it. The records go also when no mark can be written.
+  3. *The removal has an end:* Node tries it again at once, three times. What remains then ends no run, and `pruneRecords` clears it.
+- **Five rows** hold that. Red with a mistake: the old code of both; the old drop alone; a record written once only; written at its place; leftovers not cleared; no mark; a removal that gives up with an error; a mark that cannot be written keeps the record. **Not seen by a row:** a removal that is not tried again.
+- The first of the rows was red twice on good code, because it did not allow a folder that is left. It now clears first, and was green in the runs after that.
+
+- **Still open: the last criterion**, the generators at a second start of one real round, before and after. The replay of round 3 (1,400 s, then 50 s, at 8f5e13079) shows what a second start asks, but it is no start of a gate. The first round that has this task on main gives the figure.
+
+**With T-P6-738, which is on main**
+- It lets a branch that changes the packages stand in a shared gate. The kept answers were asked for before its installation, and what is installed was read once for the whole run. When main got other packages during a gate, an answer made with the old ones could have counted.
+- Now the packages of a tree are installed before the question and before the records are asked, and what is installed is read again after each installation. A row holds it.
+- One row of T-P6-738 now expects `start early` at the second start, because the records are asked at each start.
+
+**Mistakes made on purpose** after the first handoff, nine more, each red: a path not refused that the row does not name; a folder of the row not counted as named; the end of a link forgotten; builds of Lean, packages, or the own folder counted as written; the packages not read again after an installation; the answer asked for before it; the records asked with other packages.
+
+**Run on baaeed332, green:** static-steps and source-readers; types of the tests; the six changed test files with their records (404 rows); `check-gate-readers` over all 1,235 records. `affected-tests.mjs --run` was still under way when this was written. **Not run:** a gate with real branches and the replay on this head, the full check.
