@@ -87,3 +87,8 @@ export const hiddenUndef = (k: number): number => { const b: { readonly g?: NoIn
 /* A spread of a field that has no `undefined`. */
 function overridden<T>(x: Box<T>, d: T): T { const b: Box<T> = x.f === undefined ? {} : { f: x.f }; const r = { f: d, ...b }; return r.f }
 export const overriddenText = (k: number): string => overridden<string>(text(k), "d")
+
+/* `T | undefined` of a parameter, with a `T` that has `undefined`: one option. */
+function elseParam<T>(e: T | undefined, d: T): T { return e !== undefined ? e : d }
+export const paramUndef = (k: number): string => elseParam<string | undefined>(k === 0 ? undefined : k === 1 ? "" : "t", k === 3 ? undefined : "d") ?? "undefined"
+export const paramUndefTwice = (k: number): string => elseParam<string | undefined>(k === 0 ? undefined : k === 1 ? "" : "t", undefined) ?? "undefined"

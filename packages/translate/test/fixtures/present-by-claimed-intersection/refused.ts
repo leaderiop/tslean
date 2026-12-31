@@ -7,7 +7,7 @@ export function unknownItem(xs: readonly unknown[]): string { return isAnyText(x
 export function unknownBang(x: unknown): string { return isAnyText(x) ? x! : "" }
 export function variants(o: V): number { return isText(o.f) ? o.f.length : 0 }
 export function keys(a: string | undefined, k: "a" | "b"): number { const o: { readonly a: string | undefined; readonly b: string } = { a, b: "xy" }; return isText(o[k]) ? o[k].length : 0 }
-// The option of an option has no emission, whatever the claim leaves out of it.
+// One option, though `undefined` is named twice (T-P6-265).
 function orElse<T>(e: T | undefined, d: T): T { return e !== undefined ? e : d }
 export function nested(e: string | undefined): string | undefined { return orElse<string | undefined>(e, "d") }
 // Both nils of a member read through a chain.

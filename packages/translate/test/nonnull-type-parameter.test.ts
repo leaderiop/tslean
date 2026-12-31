@@ -44,7 +44,7 @@ describe("a type parameter without its nils (T-P6-265)", () => {
   it("is Node's in the real Lean, for an argument without and with nils", { timeout: 900000 }, async () => {
     const { modules } = await programOf()
     const all = await runs(modules)
-    expect(all).toHaveLength(45 * CASES.length)
+    expect(all).toHaveLength(47 * CASES.length)
     // Each function tells two of the cases apart, but the one that takes none.
     expect([...new Set(all.map((r) => r.fn))].filter((fn) => new Set(all.filter((r) => r.fn === fn).map((r) => r.value)).size === 1)).toEqual([])
     const outcome = await lean(textOf(modules, all), { name: "NonnullTypeParameter" })

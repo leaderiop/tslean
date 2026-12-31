@@ -131,6 +131,7 @@ describe("a place that a type predicate claims present by an intersection (T-P6-
     expect(mod.functions.find((f) => f.name === "chainedNull")!.body[0]).toMatchObject({ value: { then: { type: { k: "option", some: { k: "str" }, none: "both" } } } })
     const untranslated = [...translate([mod]).declarations].flatMap(([id, d]) => (d.status === "emitted" ? [] : [[id.split("#")[1], d]] as const))
     // An element of a list of `unknown` values is the carrier, as a name declared `unknown` is (T-P6-215): no conversion to the claimed type.
-    expect(untranslated).toEqual([["chainedNull", expect.objectContaining({ code: "TSL-E500" })], ["nested", expect.objectContaining({ code: "TSL-E507" })], ["orElse__opt(str,undef)", expect.objectContaining({ code: "TSL-E500", detail: expect.stringContaining("nested option type") })], ["unknownItem", expect.objectContaining({ code: "TSL-E512" })]])
+    // `T | undefined` with `T` a `string | undefined` is one option (T-P6-265), so `nested` and the instance it calls are not among them.
+    expect(untranslated).toEqual([["chainedNull", expect.objectContaining({ code: "TSL-E500" })], ["unknownItem", expect.objectContaining({ code: "TSL-E512" })]])
   })
 })
