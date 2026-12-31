@@ -3,7 +3,7 @@ id: T-P6-782
 title: "`ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T14:14Z
 size: M
@@ -97,3 +97,24 @@ export class Flag {
 ### 2026-12-31T14:14Z · obj-O9 · claimed
 - Branch `tsl/T-P6-782`, on main with T-P6-637, on the coordinator's order. No task in work names a file of `packages/smt/src`, and no branch has this number.
 - Taken along, from the review of T-P6-637: the reason in the row when Node cannot load the module, and what `calledAs` says when only the number of arguments differs.
+
+### 2026-12-31T21:14Z · obj-O9 · claimed → review
+- **What it does:** where no call is known that makes the object of a counterexample, the solver is asked again with the arguments of the constructor as the inputs (`make` in `encode.ts`, `makerOf` in `reify.ts`). Its answer is the first call that is tried (`from` in `class-objects.ts`). Only the run in Node confirms, and Lean gets the same arguments. That query is never BOUNDED and says nothing when it has no model. EL-COMP-010 §7, CCR-EL-785.
+- **An exact model is taken first,** then one of the havoc tier, up to three rounds. A constructor that code outside cannot call is not asked for (`canMake`), so the answer of `Closed.value` does not change.
+- **Now REFUTED, and Lean agrees:** `Far.above` (`new Far(NaN)`), `Far.nonZero` (`new Far(-0)`), `Flag.falseOk` (`new Flag(0)`), `Moved.plus` (`new Moved(11, false)`). Still unconfirmed, as they have to be: `Far.value`, `Moved.value`, `Never.value`, `Closed.value`.
+- **The example of the task was wrong:** `Far.value` with `__result >= 0` is false for `new Far(NaN)`. The row has `!(__result < 0)` now.
+- **`Math.abs` is encoded for every function,** exact on every number. Compared with Node on 25 numbers, with a claim that only NaN breaks and one that only -0 breaks (`1 / x`), both confirmed in Node.
+- **Answers that change with it,** asked of all recorded programs, `fixtures` and `.reports` (1154 files, 12 functions with `Math.abs`, depth 3). Each was `unknown`:
+  - `magnitudeBy` and `flooredMagnitudeBy` (`constant-kernel-budget`): `no-fail` is BOUNDED. Node gives 4 for each of four lists.
+  - `magnitudes` (`constant-kernel-budget`): counterexample `([], Infinity)`, in Node `Infinity`.
+  - `arg` (`cast-option-unwrap`): counterexample `([-31891.75], -0)`, in Node `31891.75`, no safe integer.
+  - `f` (`a.ts` of a recorded program about a changed `Math.abs`): counterexample `(-Infinity)`, in Node `Infinity`. Run with the built-in `Math.abs`.
+  - The other seven have no query or stay `unknown` for another reason. No golden, census or report holds one of these answers.
+- **From the review of T-P6-637:** the row says why Node ran none of the calls (the module does not load, the time was up), also for an object inside another one. When only the number of arguments differs, `calledAs` says that.
+- **Mutants by hand:** 24, all killed (`.tmp/hm782.txt`, `.tmp/hm782b.txt`). Six lived in the first run and have rows now.
+- **Pinned scripts:** four hashes in `string-bound.test.ts` change. Without the line of `numAbs` each script has its old hash.
+- **Ran, exit 0:** type check; every test file of `packages/smt`; `tsrunner.test.ts`; `analyze-bigint`, `-call-of-another-module`, `-class-objects`, `-declared-values`, `-lean-replay-build`. `analyze-lean-replay-real`: 13 of 13 tests pass, but the file was red for two recordings of older forms of the fixture that its list still named. They are dropped in the next commit, and it runs again.
+- **Still runs,** and its result follows as a message to the reviewer: the other `analyze` files, `smt-differential`, `lean-comparison`, `gave-up`, `report`, `pipeline`, `a-defect-is-loud`, `two-numbers`, `import-layers`, `mutation-scope`, four gate parts, `check-gate-readers`, `record-tsir --check`.
+- **Base:** main at 3c5ca51ef. The first commit holds the work of the stopped agent as it was left; it has been read whole and has no mutant in it.
+- **Limits:** a constructor with a call, a `try` or a list literal is not asked for, nor is an object in a parameter, inside another object, or one that only a static method makes.
+- **Not run:** whole suites, `pnpm check`. They run at the landing.
