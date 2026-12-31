@@ -3,7 +3,7 @@ id: T-P6-495
 title: "64 calls in 25 test files still start a command without a limit"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T11:57Z
 size: M
@@ -83,3 +83,12 @@ A fourth slice is a task of its own, T-P6-776: 21 calls in 7 files. This task ke
 - Acceptance: on 7bcd3b789, `npx vitest run tests/blocking-calls-guard.test.ts` exit 0, 38 passed; `node scripts/check-test-types.mjs` exit 0. The gates of the entry above were not run again: one test file changed.
 - Probes: 4 hand mutants, 4 killed by the new row: the two of the review (the test for a name turned round; the lines thrown away), the root not used for reading, no files of packages.
 - Next: the reviewer's `done`.
+
+### 2026-12-31T17:25Z · obj-O7 · review → done (head 4802777eb)
+- **Verdict:** approved after one change. With `LEFT` gone, the guard was green when its scan found nothing. The new row runs the scan on a folder of its own and expects the file and line of each bare call; the two mutants of mine that had survived are red on it.
+- **The converted calls:** a command that is ended by a signal, or at its limit, throws now, where `lean-toolchain` had answered -1 and `heavy-queue` had no limit. `gonePid` gives the number of a process that has ended, as before. The step list of `gate-table` is sorted, as `ls` did it.
+- **The three direct calls that stay** are right: `heavy()` has to see the signal and throws at its limit, `check` in `test-reuse` is red without an output, and the build of `L` throws.
+- **Run by me, all green:** the guard, 38 of 38, on 4802777eb; on 979151a81, which has the same four other files, `gate-table` 59, `lean-toolchain` 173 and `heavy-queue` 63. A bare `spawnSync` put back into `test-reuse` is found.
+- **`test-reuse`:** the two rows that changed are green on 4802777eb. The whole file has no result from me: my own limit of 560 s ended it at a load of about 100. The author had 117 green before the rebase; the gate runs it.
+- **Not run by me:** the gates. After 92d843b44 only the guard's test file changed, and nobody has run `source-readers` and `static-steps` since. `pnpm check`: the sentinel (PROTOCOL §9.2).
+- **Open:** nothing.
