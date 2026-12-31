@@ -104,3 +104,11 @@ An error in the body of a function or a constant (T-P6-464) or in its entry of t
 ### 2026-12-31T08:48Z · obj-O1-rev-262 · done → done
 - **Approved:** 95b2c8750, one commit on the entry above. It adds `an-error-in-each-stage` to the readers of `fixtures/golden/tsir/` in `DATA_READERS`. The test reads that folder, and I had missed that the row did not name it; the hold of landing place 1 was red in `gate-readers` for it, and in nothing else that it reported.
 - **By me on 95b2c8750:** `check-gate-readers.mjs --any --since 0` exits 0, with a record for 1,254 of 1,256 test files; `gate-table.test.ts`, 58 tests, green.
+
+### 2026-12-31T09:32Z · obj-O1-rev-262 · done → done: the row of an unknown kind
+- **Approved:** 542dbedda, one commit on 40c621888, one test file and no code. 40c621888 is not to land.
+- **What was red:** `mutation-type-decls-audit.test.ts` still expected a throw for a declaration of an unknown kind. The task changes that on purpose, and I had missed the row in my review.
+- **Read:** the row now asks for the refusal `TSL-E599`, for exactly one defect with its id and its message, and that the declaration beside it is emitted. So it still names the kind, and asks more than before.
+- **By the author:** that file 19 of 19 and the type check. The 64 translate files with `toThrow` or "internal error" and three cli files (`model-stops-join`, `verdict`, `scale-bound`): 67 files, 1,663 of 1,663, exit 0. So no other row of this kind is left.
+- **As landing place 1 has it, told to me by the author:** with 40c621888 joined with T-P6-767 and 775 this row was the only red of the whole translate suite (437 other files green); with T-P6-774 the whole cli suite was green (112 files, 2,913 tests).
+- **Open when I write this:** the whole suites of front, translate, cli and drt on the joined head. The landing merges only when they are green.
