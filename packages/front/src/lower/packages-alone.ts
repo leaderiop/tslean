@@ -14,7 +14,13 @@ import type { CheckerAdapter, Node, OpenedProject, Program, SignatureRef, Source
 /** `ModuleKind` by its numbers, from which the module resolution follows: a tsconfig has the names, and a number in it is dropped without a word. */
 const MODULE: Readonly<Record<number, string>> = { 1: "CommonJS", 5: "ES2015", 6: "ES2020", 7: "ES2022", 99: "ESNext", 100: "Node16", 101: "Node18", 102: "Node20", 199: "NodeNext", 200: "Preserve" }
 
+/** `ScriptTarget`: 9 is ES2022. */
+const targetOf = (target: number | undefined): string | undefined => (target === undefined ? undefined : target === 99 ? "ESNext" : `ES${2013 + target}`)
+
 interface Options {
+  readonly target?: number
+  readonly lib?: readonly string[]
+  readonly exactOptionalPropertyTypes?: boolean
   readonly module?: number
   readonly allowJs?: boolean
   readonly types?: readonly string[]
@@ -94,10 +100,12 @@ function shortForm({ files, program, adapter, isInstalled }: Compared, repoRoot:
 
   const config = join(options.configFilePath === undefined ? repoRoot : dirname(options.configFilePath), "tsconfig.ts-lean-packages-alone.json")
   texts.set(config, JSON.stringify({
-    // Of the settings only what says how a package is read at all, and not which file an import means.
+    // Of the settings only what says how a package is read at all, what the library declares and what an optional member can be. None says which file an
+    // import means, or what a name means that the project declares.
     compilerOptions: {
       module: MODULE[options.module ?? -1], allowJs: options.allowJs,
-      target: "ESNext", strict: true, noEmit: true, skipLibCheck: true, types: (options.types ?? []).filter(isPackageName),
+      target: targetOf(options.target), lib: options.lib?.map((file) => file.replace(/^lib\.|\.d\.ts$/g, "")), exactOptionalPropertyTypes: options.exactOptionalPropertyTypes,
+      strict: true, noEmit: true, skipLibCheck: true, types: (options.types ?? []).filter(isPackageName),
     },
     files: expected.map(({ path }) => path),
   }))
@@ -150,6 +158,12 @@ const HAS_A_WORD: readonly TypeFact[] = ["any", "error", "unknown", "never", "vo
 /** The type of `member` as a text that is the same in two programs only where the type is: by its declarations, and never by a name alone, which can mean
  * another type in each. `undefined`: it has a part that cannot be compared. */
 export function typeInWords(adapter: CheckerAdapter, member: SymbolRef): string | undefined {
+  const text = inWords(adapter, certain(() => adapter.typeOfSymbol(member)))
+  return text === undefined ? undefined : `${[...adapter.declarationPlaces(member)].sort().join(",")} ${text}`
+}
+
+/** `isFree`: a type parameter in it makes it one that cannot be compared. */
+function inWords(adapter: CheckerAdapter, whole: TypeRef | undefined, isFree = false): string | undefined {
   const seen = new Map<number, number>()
   let isKnown = true
   const placesOf = (symbol: SymbolRef | undefined): string => (symbol === undefined ? "" : [...adapter.declarationPlaces(symbol)].sort().join(","))
@@ -169,6 +183,14 @@ export function typeInWords(adapter: CheckerAdapter, member: SymbolRef): string 
     const indexes = certain(() => adapter.indexInfos(type)).map(({ keyType, value }) => `[${write(keyType)}]:${write(value)}`)
     return `{${[...members, ...calls, ...makes, ...indexes].join("|")}}`
   }
+  /** `= A` of `<B = A>`. The checker has it only as it is written, and not for the type arguments of the object. */
+  const withoutArgument = (parameter: SymbolRef | undefined): string => {
+    const declaration = parameter === undefined ? undefined : certain(() => adapter.primaryDeclaration(parameter))
+    const written = declaration?.kind === SyntaxKind.TypeParameter ? adapter.typeParameterDefault(declaration) : undefined
+    const text = written === undefined ? "" : inWords(adapter, certain(() => adapter.typeAt(written)), true)
+    if (isFree || text === undefined) isKnown = false
+    return text === undefined || text === "" ? "" : `=${text}`
+  }
   const write = (type: TypeRef | undefined): string => {
     if (type === undefined || seen.size > MOST_PARTS) isKnown = false
     if (type === undefined || !isKnown) return ""
@@ -184,7 +206,7 @@ export function typeInWords(adapter: CheckerAdapter, member: SymbolRef): string 
     if (facts.has("intersection")) return `&${all(certain(() => adapter.intersectionParts(type)))}`
     if (facts.has("enum") && symbol !== undefined) return `enum${at}`
     if (facts.has("literal")) return JSON.stringify(certain(() => adapter.stringLiteralText(type))) ?? certain(() => adapter.typeText(type))
-    if (facts.has("typeParameter")) return `parameter${at}${certain(() => adapter.declaresConstraint(type)) === true ? all([certain(() => adapter.baseConstraint(type))]) : ""}`
+    if (facts.has("typeParameter")) return `parameter${at}${withoutArgument(symbol)}${certain(() => adapter.declaresConstraint(type)) === true ? all([certain(() => adapter.baseConstraint(type))]) : ""}`
     const parts = certain(() => (facts.has("tuple") ? adapter.tupleElements(type) : undefined))
     if (parts !== undefined) return `tuple ${certain(() => adapter.typeText(type)).startsWith("readonly ")} ${parts.map(({ kind, type: part }) => `${kind} ${write(part)}`).join(";")}`
     if (facts.has("reference")) return `${at}${all(certain(() => adapter.typeArguments(type)) ?? [undefined])}`
@@ -198,6 +220,6 @@ export function typeInWords(adapter: CheckerAdapter, member: SymbolRef): string 
     // `typeof C` has the declarations of `C`.
     return isNamed && certain(() => adapter.constructSignatures(type)).length === 0 ? at : `in place${at}${inPlace(type)}`
   }
-  const text = `${[...adapter.declarationPlaces(member)].sort().join(",")} ${typeOf(member)}`
+  const text = write(whole)
   return isKnown ? text : undefined
 }

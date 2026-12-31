@@ -44,7 +44,12 @@ export const evil = (at: string): void => { const code = "imp" + "ort(" + JSON.s
 const ASKS = program(`pkg.register(pkg.ref(${F})); f = asked().value(code)`)
 const NO_ASKING = program(`void asked; void pkg.plain().use(at); void [${F}]`)
 
-interface Row { readonly name: string; readonly types: string; readonly project: Readonly<Record<string, string>> }
+interface Row {
+  readonly name: string
+  readonly types: string
+  readonly project: Readonly<Record<string, string>>
+  readonly options?: object
+}
 const CELL = 'import("pkg").Cell'
 const MARKED = 'import("pkg").Marked'
 const asks = (type: string, before = ""): string => `${before}\nexport declare const asked: () => ${type}\n`
@@ -104,6 +109,9 @@ const ANOTHER_TYPE: readonly Row[] = [
   { name: "the type of this", types: asks("Over<typeof globalThis extends { readonly conf: infer C } ? C : unknown>", over("value(this: A, x: string): unknown")), project: forAll("var conf: object") },
   { name: "one of two overloads", types: asks(`Over<${CONF}>`, over("value(x: string): unknown; value(x: A): number")), project: forAll("var conf: 1") },
   { name: "what a type parameter extends", types: asks("Over<1>", over("value<B extends Conf>(x: string, y?: B): unknown")), project: forAll("type Conf = 1") },
+  { name: "what a type parameter extends, by the object", types: asks(`Over<${CONF}>`, over("value<B extends A>(x: string, y?: B): unknown")), project: forAll("var conf: 1") },
+  { name: "what a type parameter is without an argument", types: asks("Over<1>", over("value<B = Conf>(x: string): B")), project: forAll("type Conf = 1") },
+  { name: "a default that waits for the argument of the object", types: asks(`Over<${CONF}>`, over("value<B = A>(x: string): B")), project: forAll("var conf: 1") },
   { name: "what the method says of its argument", types: asks("Over<1>", over("value(x: unknown): x is Conf")), project: forAll('type Conf = "a"') },
   { name: "a name that the project declares", types: asks("Over<1>", over("value(x: string): Conf")), project: forAll("interface Conf { readonly a: 1 }") },
   { name: "a name in a type that waits for its argument", types: asks("Over<1>", over("value<B>(x: string, y?: B): B extends Conf ? 1 : 2")), project: forAll("type Conf = 1") },
@@ -143,6 +151,16 @@ const FILLS_NOTHING_IN: readonly Row[] = [
   { name: "a module of the project", types: "", project: { "own.ts": "export interface Own { readonly a: number }\n", "more.ts": "export {}\ndeclare module \"./own.ts\" { interface Own { readonly b: number } }\n" } },
 ]
 
+/** Settings that say what the library declares and what an optional member can be: the type of a method is the same with the second program only if they are. */
+const ES2022 = { target: "ES2022", lib: ["ES2022"] }
+const SETTINGS: readonly (Omit<Row, "project"> & { readonly options: object })[] = [
+  { name: "a list, with an older library", types: asks("Over", "export interface Over { value(x: string): readonly string[] }"), options: ES2022 },
+  { name: "a map, with an older library", types: asks("Over", "export interface Over { value(x: string): Map<string, number> }"), options: ES2022 },
+  { name: "a list of bytes, with an older library", types: asks("Over", "export interface Over { value(x: string): Uint8Array }"), options: ES2022 },
+  { name: "a list, with an older target and its own library", types: asks("Over", "export interface Over { value(x: string): readonly string[] }"), options: { target: "ES2022", lib: undefined } },
+  { name: "an optional member that cannot be undefined", types: asks("Over", "export interface Over { value(x: string, y?: { a?: string }): string | undefined }"), options: { exactOptionalPropertyTypes: true } },
+]
+
 /** Other ways out of the package to its method, which the second program has to find at the same place. */
 const WAYS_OUT: Readonly<Record<string, { readonly types: string; readonly call: string; readonly expected?: string }>> = {
   "a name behind letters that are more than one byte": { types: "/** \u00e9 \u20ac \ud834\udd1e */ export declare const after: () => Tool; /* \ud834\udd1e */ export declare const last: () => Tool", call: "pkg.last().use(at)" },
@@ -163,10 +181,10 @@ const write = (name: string, files: Readonly<Record<string, string>>): string =>
   }
   return dir
 }
-const project = (name: string, text: string, { types, project: own }: Row): string => write(name, {
+const project = (name: string, text: string, { types, project: own, options }: Row): string => write(name, {
   "a.ts": text,
   ...own,
-  "tsconfig.json": programConfig({ compilerOptions: OPTIONS, include: ["*.ts"] }),
+  "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, ...options }, include: ["*.ts"] }),
   "node_modules/pkg/package.json": JSON.stringify({ name: "pkg", version: "1.0.0", type: "module", main: "./index.js", types: "./index.d.ts" }),
   "node_modules/pkg/index.js": PACKAGE_JS,
   "node_modules/pkg/index.d.ts": PACKAGE_TYPES + (types.includes("asked") ? types : types + asks("Tool")),
@@ -217,6 +235,10 @@ process.stdout.write(JSON.stringify(out))`
 
   it.each(FILLS_NOTHING_IN)("no package means it: $name", async (row) => {
     expect(await statusOf(project(row.name, NO_ASKING, row))).toBe("extracted")
+  })
+
+  it.each(SETTINGS)("the settings of the project: $name", async (row) => {
+    for (const own of [{}, forAll("var __own: number | undefined")]) expect(await statusOf(project(`set ${row.name} ${Object.keys(own).length}`, ASKS, { ...row, project: own }))).toBe("extracted")
   })
 
   it.each(Object.entries(WAYS_OUT))("the way out of the package: %s", async (name, { types, call, expected = "extracted" }) => {
