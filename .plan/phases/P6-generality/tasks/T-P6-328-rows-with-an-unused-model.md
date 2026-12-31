@@ -14,6 +14,7 @@ touches:
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/src/builtins/es/number.ts"
   - "packages/tsir/src/builtins/es/collections.ts"
+  - "packages/smt/src/encode.ts"
   - "packages/translate/src/facade.ts"
   - "packages/translate/src/model-run/library/keyed.ts"
   - "packages/translate/src/model-run/library/table.ts"
@@ -71,3 +72,6 @@ The row was not joined to the model, so nothing can be proved about a program th
 - On the coordinator's order. Branch `tsl/T-P6-328`. Hub `forms.ts` shared 2/2 (with T-P6-766), hub `facade.ts` shared 1/2.
 - T-P6-766 holds `packages/translate/test/**`; this task names only new files there. Tests of others that change are added by name when they are known.
 - A new form needs one line in `packages/smt/src/encode.ts`, which T-P6-782 holds. It is not in `touches` until the coordinator has decided that.
+
+### 2026-12-31T15:54Z · obj-O1-rev-430 · touches +packages/smt/src/encode.ts
+- Its table must name every form, so the new form `Map.has` needs the one line `"Map.has": null` there. T-P6-782 holds the file too: the coordinator allows this line; T-P6-782 lands after this task and keeps both changes.
