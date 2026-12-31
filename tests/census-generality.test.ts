@@ -24,7 +24,7 @@ import {
 } from "../scripts/lib/census-generality.mjs"
 import { censusLines, checkedFilesOf } from "../scripts/tsl-census-generality.mjs"
 import { levelsOf, type DeclarationLevel, type LevelRow } from "../packages/cli/src/levels.ts"
-import { outcomeDeclarations, realmReliance, realmRelianceLine, reportDeclarations, runningScore, runningScoreLine, scoreValidity, tslC3, tslC3Line, type WrittenMembers } from "../packages/cli/src/tsl-c3.ts"
+import { outcomeDeclarations, realmReliance, realmRelianceLine, reportDeclarations, runningScore, runningScoreLine, scoreValidity, tslC3, tslC3Line, type ScoreValidity, type WrittenMembers } from "../packages/cli/src/tsl-c3.ts"
 import { outputOf } from "./support/run-command.mjs"
 import { present } from "./support/present.ts"
 
@@ -566,7 +566,7 @@ describe("the score of D-32", () => {
       const doc = census(library(), expected)
       expect(renderGeneralityReport(doc)).toMatch(new RegExp(`^\\*\\*TSL-C3 \\(D-32\\), ${mark} \\(.*\\): 1/6 `, "m"))
       expect(renderGeneralityReport(doc)).toContain(`| ${mark}: 1/6 = 16.67 % |`)
-      expect([doc.summary.score, doc.libraries[0]!.score].map((s) => s?.validity.valid)).toEqual([valid, valid])
+      expect([doc.summary.score, doc.libraries[0]!.score].map((s) => (s as { readonly validity: ScoreValidity } | null)?.validity.valid)).toEqual([valid, valid])
     }
   })
   it("what the command prints has the mark before each number of the score, and it asks the plan, but for --check", () => {
