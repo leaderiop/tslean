@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 177 |
-| `claimed` | 27 |
-| `in-progress` | 3 |
+| `claimed` | 24 |
+| `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 1 |
-| `done` | 1025 |
+| `done` | 1029 |
 | `dropped` | 37 |
 | **total** | **1286** |
 
@@ -1098,7 +1098,7 @@ Sizes: S = 609, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-624](phases/P6-generality/tasks/T-P6-624-the-age-of-a-file-by-the-clock-of-files.md) | Two stores of kept results measure the age of a file by the clock of the files, not by that of the process | process | S |  | — |  | `done` | obj-O3-375 |
 | [T-P6-625](phases/P6-generality/tasks/T-P6-625-a-server-that-ended-stops-the-generality-census.md) | the generality census stops when the TypeScript server of a library was ended, and writes no row for it | evidence | S |  | T-P6-602 |  | `done` | obj-O7-rev-421 |
 | [T-P6-626](phases/P6-generality/tasks/T-P6-626-the-report-names-files-of-another-module-form.md) | The DRT report names the files that Node runs as ES modules though the project says CommonJS | drt | S | ★ | T-P6-609 |  | `done` | obj-O1 |
-| [T-P6-627](phases/P6-generality/tasks/T-P6-627-the-comparison-runs-the-module-form-of-the-project.md) | The comparison runs a file in the module form that the project states | drt | M |  | T-P6-626 |  | `claimed` | obj-O1 |
+| [T-P6-627](phases/P6-generality/tasks/T-P6-627-the-comparison-runs-the-module-form-of-the-project.md) | The comparison runs a file in the module form that the project states | drt | M |  | T-P6-626 |  | `done` | obj-O1 |
 | [T-P6-628](phases/P6-generality/tasks/T-P6-628-a-counterexample-of-a-method-is-no-fault-of-ts-lean.md) | `ts-lean analyze` calls a counterexample of a method a fault of ts-lean | drt | S |  | T-P6-610 |  | `done` | obj-O6 |
 | [T-P6-629](phases/P6-generality/tasks/T-P6-629-the-list-of-open-test-files-is-empty.md) | 49 of the 61 test files with type errors have none, and the three known failures are gone | process | M |  | T-P6-606 |  | `done` | obj-O7-rev-421 |
 | [T-P6-630](phases/P6-generality/tasks/T-P6-630-the-last-twelve-test-files-with-type-errors.md) | The last eight test files have no type error, and the list is empty | process | M |  | T-P6-629, T-P6-447, T-P6-452, T-P6-456, T-P6-512, T-P6-520, T-P6-573, T-P6-584, T-P6-587, T-P6-595, T-P6-599, T-P6-603, T-P6-613, T-P6-614, T-P6-622, T-P6-624, T-P6-329, T-P6-638, T-P6-645, T-P6-651 |  | `claimed` | obj-O7-rev-421 |
@@ -1178,7 +1178,7 @@ Sizes: S = 609, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `done` | obj-O5 |
 | [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `done` | obj-O5 |
 | [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `done` | obj-O7-rev-421 |
-| [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `claimed` | obj-O7 |
+| [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `done` | obj-O7 |
 | [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `done` | obj-O7 |
 | [T-P6-709](phases/P6-generality/tasks/T-P6-709-low-runs-weigh-as-much-as-one.md) | All runs that stand back are in one slice, so that ten of them weigh as much as one | process | S | ★ | T-P6-706 |  | `done` | obj-O7-rev-421 |
 | [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `done` | obj-O7-rev-421 |
@@ -1198,7 +1198,7 @@ Sizes: S = 609, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-724](phases/P6-generality/tasks/T-P6-724-a-change-of-the-protocol-alone-needs-no-full-check.md) | A change of PROTOCOL.md alone runs the checks of the plan, not the full check | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-725](phases/P6-generality/tasks/T-P6-725-a-record-holds-the-answer-of-git.md) | Ten test files leave no record only because they ask git about this repository: a record can hold the question and its answer | process | M |  | — |  | `dropped` | — |
 | [T-P6-726](phases/P6-generality/tasks/T-P6-726-a-stale-list-of-the-program-index-is-seen.md) | A kept list of the program index is compared with a fresh one | translate | S |  | T-P6-711 |  | `done` | obj-O7 |
-| [T-P6-727](phases/P6-generality/tasks/T-P6-727-an-earlier-landing-is-asked-about-before-the-gate.md) | Whether an earlier landing is still whole is asked before the gate runs, and what the round itself takes away stands apart from what main has lost | process | S | ★ | T-P6-723 |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-727](phases/P6-generality/tasks/T-P6-727-an-earlier-landing-is-asked-about-before-the-gate.md) | Whether an earlier landing is still whole is asked before the gate runs, and what the round itself takes away stands apart from what main has lost | process | S | ★ | T-P6-723 |  | `done` | obj-O7-rev-421 |
 | [T-P6-728](phases/P6-generality/tasks/T-P6-728-the-notes-of-extractions-go.md) | The notes of extractions, their shadow mode and their door are removed: no test is skipped by them, and every check pays for them | process | S |  | T-P6-720 |  | `todo` | — |
 | [T-P6-729](phases/P6-generality/tasks/T-P6-729-old-packages-are-said-before-a-check.md) | A check says before it runs anything that its installed packages are not those of a fresh installation; a gate and main's check stop there | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-730](phases/P6-generality/tasks/T-P6-730-a-gate-says-why-a-check-runs-again.md) | A gate keeps the logs of the runs before, and says of each check that runs again what is different | process | S | ★ | — |  | `done` | obj-O3 |
@@ -1229,7 +1229,7 @@ Sizes: S = 609, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-756](phases/P6-generality/tasks/T-P6-756-a-clearing-that-meets-another-run-goes-on.md) | Clearing what a killed run left ends no run, and takes nothing away that a living one uses | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-757](phases/P6-generality/tasks/T-P6-757-a-build-beside-it-does-not-end-verify-without-a-word.md) | A build beside it does not end verify without a word: a file that goes or changes while it reads the compiled files is said, and no verdict is given from half a folder | process | M |  | — |  | `claimed` | obj-O7 |
 | [T-P6-758](phases/P6-generality/tasks/T-P6-758-no-key-from-a-view-that-did-not-stay.md) | A test file whose view did not stay as it was made gets no key, and a row of the gate rests on no order | process | S |  | T-P6-756 |  | `in-progress` | obj-O7-rev-421 |
-| [T-P6-759](phases/P6-generality/tasks/T-P6-759-the-list-of-lost-lines-reads-each-content-once.md) | The list of the lost lines reads each content once and in parts, so that a branch that was often laid anew is judged | process | S |  | — |  | `claimed` | obj-O5 |
+| [T-P6-759](phases/P6-generality/tasks/T-P6-759-the-list-of-lost-lines-reads-each-content-once.md) | The list of the lost lines reads each content once and in parts, so that a branch that was often laid anew is judged | process | S |  | — |  | `done` | obj-O5 |
 | [T-P6-760](phases/P6-generality/tasks/T-P6-760-no-row-pays-for-the-wait-on-another-build.md) | No test row pays from its own time limit for the wait on another build of the shared Lean folder | process | S | ★ | T-P6-754 |  | `claimed` | obj-O3 |
 | [T-P6-761](phases/P6-generality/tasks/T-P6-761-a-true-reason-for-a-refused-comparison.md) | The reason of a refused comparison is true for every program | translate | S |  | T-P6-740, T-P6-751 |  | `claimed` | obj-O9 |
 | [T-P6-762](phases/P6-generality/tasks/T-P6-762-a-silenced-error-refuses-its-declaration.md) | A declaration with an error of TypeScript that a comment silences is refused | front | M | ★ | — |  | `claimed` | obj-O9 |
