@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { extracted, FORMS, readerOf } from "./support/members-handed-on.ts"
+
+shareChecker()
 
 /** T-P6-449: a member of a built-in that writes counts as handed on wherever it is not called at once on an object the code made. A
  * pattern in an assignment took one unseen, `({ assign: p } = Object); p(K, { x: 2 })`, and the read of `K` stayed proven. */

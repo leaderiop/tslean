@@ -9,8 +9,11 @@ import { builtInWrites } from "../src/lower/changed-built-in.ts"
 import { NODE_GLOBALS, NODE_GLOBALS_ELSEWHERE, nodeGlobal } from "../src/lower/node-globals.ts"
 import { withProject } from "../src/project.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
 import { realmEntries } from "./support/unshown-entry.ts"
+
+shareChecker()
 
 /** T-P6-533 (EL-COMP-005 §2.1): Node loads modules with the classes of its global object, so a program that writes to one of them can get other
  * code than was read. Every row that is refused for the state runs in Node: `read` gives 2 there. */

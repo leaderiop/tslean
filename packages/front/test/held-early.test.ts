@@ -7,7 +7,10 @@ import { extractTypeValid } from "../src/extract.ts"
 import { heldEarlyAssumptions, running, RUNS_NOTHING } from "../src/held-early.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError, SyntaxKind, type Node } from "../src/tsapi.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P6-640: the model reads a module's constant as its value; in Node a function that is called before the line of the constant has run, or
  * after the loading has thrown above it, finds none. Each such function has an entry. Every program is compiled and run in Node: `limit` is

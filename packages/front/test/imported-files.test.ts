@@ -8,7 +8,10 @@ import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
 import { FILES_ID } from "../src/imported-files.ts"
 import { withProject } from "../src/project.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P6-546 (ADR-EL-006): a result is about the file that runs, or the report names the import where it may not be. How Node
  * resolves is `node-file.test.ts`. */

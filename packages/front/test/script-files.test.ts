@@ -12,7 +12,10 @@ import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { SCRIPT_FILES_ID } from "../src/script-files.ts"
 import { probeNativeReads } from "../src/tsapi.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P6-563 (ADR-EL-006): what a file without import and export declares is global for the checker and local for Node. */
 

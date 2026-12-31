@@ -73,7 +73,7 @@ export const DATA_READERS = [
   ["fixtures/ownership/", named("packages/front/test", "lib-anonymous-param ownership-corpus")],
   ["fixtures/test262/", named("tests", "pipe-11-lean-run")],
   // The foreign projects as they are; their census and their proofs are checks of their own.
-  ["fixtures/generality/tempo*/", [...named("packages/front/test", "changed-built-in keyed-reads-of-the-project overloaded-functions"), ...named("packages/translate/test", "one-lean-type")]],
+  ["fixtures/generality/tempo*/", [...named("packages/front/test", "changed-built-in-package keyed-reads-of-the-project overloaded-functions"), ...named("packages/translate/test", "one-lean-type")]],
   ["fixtures/generality/std-semver*/", [...named("packages/cli/test", "libraries-against-node"), ...named("packages/translate/test", "one-lean-type"), ...named("tests", "generality-proofs-step")]],
   [".reports/tsl/drt/*.json", [...named("tests", "drt-ceilings drt-mutation-fresh drt-mutation-survivors"), ...named("packages/tsir/test", "value")]],
   ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared lean-wall lean-wall-reach model-stops module-isolation oracle-build schema-domain-report verify verify-shipped-again verify-shipped-build")]),

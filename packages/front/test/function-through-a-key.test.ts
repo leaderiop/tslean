@@ -5,10 +5,13 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { BUILT_FIRST, PROGRAMS } from "./support/function-keys.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { BUILT_INS } from "./support/members-given.ts"
 import { programConfig } from "./support/program-config.ts"
 import { askedRows } from "../../../tests/support/asked-rows.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
+
+shareChecker()
 
 /** T-P6-461: what is read under a key that the source does not fix can be Function, and a call of it runs any text. Node runs each program,
  * all in one process: no accepted one changes what `read` gives. */

@@ -5,7 +5,10 @@ import { afterAll, describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
 import { NODE_GLOBAL_MEMBERS } from "../src/lower/node-global-members.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /* T-P6-521 (EL-COMP-005 §2.1, *Code that nobody read*): a package, the code behind a declaration of the project, a global of the host, another process or
  * thread. Such code needs no name of what it writes, and no type stops it: a text that a package runs calls `L.push(3)` on a `readonly` list. So a claim

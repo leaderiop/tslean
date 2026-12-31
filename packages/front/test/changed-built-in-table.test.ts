@@ -7,7 +7,10 @@ import { builtInAssumptions, builtInWrites, runsOneOf, usersOf, type BuiltInChan
 import { withProject } from "../src/project.ts"
 import { children } from "../src/lower/syntax-shape.ts"
 import { probeNativeReads, type Node } from "../src/tsapi.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P6-490 (EL-COMP-007 §10): exactly which members a piece of code writes to, and exactly who uses a member. `changed-built-in.test.ts`
  * compares the answers with Node; here a row that finds too much fails too. */

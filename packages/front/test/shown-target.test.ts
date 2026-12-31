@@ -9,8 +9,11 @@ import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { fileOf, Source } from "../src/lower/built-in-source.ts"
 import { TO_AN_ARGUMENT, TO_THE_RECEIVER, TO_WHAT_IT_MAKES, unshownWrites } from "../src/lower/built-in-unshown.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { ALTERED, COMPILED, ENDS, GOES_ON, MORE_TARGETS, READERS, SEEN, SHOWN_TARGETS, UNSHOWN } from "./support/shown-target-programs.ts"
 import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P6-490 (EL-COMP-007 §10): a write is silent only where the source shows that the program made its target. */
 

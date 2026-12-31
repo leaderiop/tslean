@@ -8,7 +8,10 @@ import { moduleInitRefusals } from "../src/lower/module-init.ts"
 import { handsOutLoader, isDebugger, isDecided, memberOfNode } from "../src/lower/node-modules.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError } from "../src/tsapi.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P6-522: some modules of Node run a text or load a file in the process (`node:vm`, `createRequire` of `node:module`). Such code reaches
  * the state of a module that nobody named, so `read` of a constant is refused as with `eval`. Every FALSE row is run in Node: it reads 2. */

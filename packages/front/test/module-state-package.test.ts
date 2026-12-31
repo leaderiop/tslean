@@ -7,7 +7,10 @@ import { outputOf } from "../../../tests/support/run-command.mjs"
 import { fileNodeLoads } from "../src/adapters/node-resolve.ts"
 import { extractTypeValid } from "../src/extract.ts"
 import type { Extraction } from "./support/extract-cache.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
 
 /** T-P6-467: a constant that code of the program hands to code nobody shows, a package or something under `declare`, is refused where some
  * code of the program could write it. The package below does nothing wrong: it keeps functions and values, calls the one with the other

@@ -3,8 +3,11 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
+import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
+
+shareChecker()
 
 /** A type that the program makes up hands no kept constant to code that writes it (T-P6-560).
  *
