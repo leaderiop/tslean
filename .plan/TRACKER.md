@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 181 |
-| `claimed` | 26 |
-| `in-progress` | 6 |
+| `claimed` | 25 |
+| `in-progress` | 5 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 2 |
-| `done` | 1006 |
+| `done` | 1008 |
 | `dropped` | 36 |
 | **total** | **1273** |
 
@@ -1175,7 +1175,7 @@ Sizes: S = 599, M = 512, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-701](phases/P6-generality/tasks/T-P6-701-two-builds-one-library.md) | Two builds that write into one library run one after the other, also when they start in different folders | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-702](phases/P6-generality/tasks/T-P6-702-the-same-question-to-the-judge-is-asked-once.md) | The tests keep the answer of a judge run under everything it reads, and the full check of main compares each kept answer with a fresh one | process | M |  | T-P6-688, T-P6-701 |  | `dropped` | obj-O3 |
 | [T-P6-703](phases/P6-generality/tasks/T-P6-703-a-landing-uses-the-machine.md) | A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor | process | M | ★ | — |  | `done` | obj-O7-rev-421 |
-| [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
+| [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `done` | obj-O5 |
 | [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
 | [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `done` | obj-O7-rev-421 |
 | [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `claimed` | obj-O7 |
@@ -1190,7 +1190,7 @@ Sizes: S = 599, M = 512, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-716](phases/P6-generality/tasks/T-P6-716-the-report-says-which-values-a-claim-holds-equal.md) | The report and the docs say which values a claim holds equal, and what a function handed in must not do | evidence | S |  | T-P6-680, T-P6-694 |  | `claimed` | obj-O1 |
 | [T-P6-717](phases/P6-generality/tasks/T-P6-717-the-notice-on-minimatch-is-closed.md) | The security notice on minimatch below Stryker is closed | process | S |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-718](phases/P6-generality/tasks/T-P6-718-the-answer-of-a-generator-is-kept-by-what-it-reads.md) | The gate keeps the answer of a generator by the content of what it reads | process | S |  | T-P6-738 |  | `claimed` | obj-O7 |
-| [T-P6-719](phases/P6-generality/tasks/T-P6-719-the-script-tests-of-a-landing-have-eight-places.md) | The script tests of a landing run eight at a time | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-719](phases/P6-generality/tasks/T-P6-719-the-script-tests-of-a-landing-have-eight-places.md) | The script tests of a landing run eight at a time | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-720](phases/P6-generality/tasks/T-P6-720-the-proof-of-a-list-does-not-hold-up-a-landing.md) | The lists of declared inputs hold no front end and no tsir, so a change there does not run the tests of our tools twice | process | S |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-721](phases/P6-generality/tasks/T-P6-721-an-eval-that-only-reads.md) | An eval whose text only reads a name does not refuse the functions of its file | front | S |  | T-P6-682, T-P6-687 |  | `done` | obj-O9 |
 | [T-P6-722](phases/P6-generality/tasks/T-P6-722-a-closure-is-written-with-the-type-its-place-wants.md) | A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated | translate | M | ★ | T-P6-354 |  | `claimed` | obj-O6 |
