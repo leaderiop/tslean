@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -124,23 +124,48 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     expect(names()).toEqual([...others, `tr${pid}-file`, `tr${pid}-link`].sort())
   })
 
-  it("the folder of a live process stays; one whose number now belongs to a later process goes", () => {
+  it("the folder of a live process stays, under any date; one whose number now belongs to a later process goes", async () => {
+    // The number is known after the folder is made, so it gets its name later.
+    mkdirSync(path.join(base, "early"))
+    await new Promise((resolve) => setTimeout(resolve, 3_000))
     const child = spawn("sleep", ["600"], { stdio: "ignore" })
     try {
-      const name = `tr${child.pid}-a`
-      mkdirSync(path.join(base, name))
+      const [early, own] = [`tr${child.pid}-early`, `tr${child.pid}-own`]
+      renameSync(path.join(base, "early"), path.join(base, early))
+      mkdirSync(path.join(base, own))
       clearRuns(base, none)
-      expect(names()).toEqual([name])
-      // The folder is as old as the process. With this clock it is a day old, and the process, which the kernel measures, is not.
-      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 300_000 })
+      expect(names(), "three seconds can come from a clock that was set").toEqual([early, own])
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 * 86_400_000 })
       clearRuns(base, none)
-      expect(names(), "a clock that was set by five minutes").toEqual([name])
-      vi.setSystemTime(Date.now() + 86_400_000)
-      clearRuns(base, none)
-      expect(names()).toEqual([])
+      expect(names(), "a date that a test has moved").toEqual([early, own])
+      clearRuns(base, none, 1_500)
+      expect(names()).toEqual([own])
     } finally {
       child.kill("SIGKILL")
     }
+  })
+
+  it("a folder that nobody may read goes too when it is of this user; else it stays, and that is said", () => {
+    const place = path.join(base, `tr${gone()}-a`)
+    const closed = path.join(place, "0/work/work")
+    const close = () => {
+      mkdirSync(path.join(closed, "in"), { recursive: true })
+      chmodSync(closed, 0)
+    }
+    close()
+    clearRuns(base, none)
+    expect(names()).toEqual([])
+    close()
+    // The folder of the run and what is above the closed one are of this user, the closed one is not.
+    const mine = process.getuid!()
+    const asked = vi.spyOn(process, "getuid").mockReturnValue(mine + 1)
+    for (let above = 0; above < 4; above++) asked.mockReturnValueOnce(mine)
+    const said: string[] = []
+    clearRuns(base, (line) => said.push(line))
+    vi.restoreAllMocks()
+    expect(said).toEqual([expect.stringMatching(new RegExp(`^what a killed run left cannot be removed and stays: ${place}: EACCES`))])
+    expect(existsSync(closed)).toBe(true)
+    chmodSync(closed, 0o700)
   })
 
   it("a process that sees not all others removes nothing and makes no folder", () => {

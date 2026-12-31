@@ -114,8 +114,9 @@ function seesAll() {
   }
 }
 
-/** The age of a process in ms, null when it is gone. */
-function ageOf(pid) {
+/** When a process began, in ms by the clock of the files, null when it is gone. Without `Date`: a measurement of test-record.mjs moves that by 1000 days, in the
+ * programs that a test starts too, and then the folder of every live run looked old. */
+function beganAt(pid) {
   let stat
   try {
     stat = readFileSync(`/proc/${pid}/stat`, "utf8")
@@ -125,21 +126,24 @@ function ageOf(pid) {
   }
   // The name of the program can hold spaces and brackets. Linux counts these ticks as 100 in a second on every machine.
   const [state, ...rest] = stat.slice(stat.lastIndexOf(")") + 2).split(" ")
-  return state === "Z" ? null : (Number(readFileSync("/proc/uptime", "utf8").split(" ")[0]) - Number(rest[18]) / 100) * 1000
+  const started = Number(/^btime (\d+)$/m.exec(readFileSync("/proc/stat", "utf8"))?.[1]) * 1000 // when the machine did
+  return state === "Z" ? null : started + Number(rest[18]) * 10
 }
 
 /** A folder that is so much older than the process of its number is of an earlier process: numbers are given again. The clock can be set meanwhile, so it is not little. */
 const OLDER_MS = 600_000
 
-function isLeft(place, pid) {
-  const age = ageOf(pid)
-  if (age === null) return true
+function isLeft(place, pid, older) {
+  const began = beganAt(pid)
+  if (began === null) return true
   const { birthtimeMs } = lstatSync(place)
-  return birthtimeMs > 0 && Date.now() - birthtimeMs > age + OLDER_MS
+  return birthtimeMs > 0 && began - birthtimeMs > older
 }
 
-/** Makes `folder` and every folder in it writable; a link is not followed. A test can leave one that is read-only, and then nothing in it can be removed. */
+/** Opens `folder` and every folder in it that is of this user; a link is not followed. A test can leave one that is read-only, an overlay one that nobody may read
+ * (`work/work`), and then nothing in it can be removed. */
 function openAll(folder) {
+  if (!isOurs(folder)) return
   chmodSync(folder, 0o700)
   for (const entry of readdirSync(folder, { withFileTypes: true })) if (entry.isDirectory()) openAll(path.join(folder, entry.name))
 }
@@ -173,13 +177,13 @@ function removeRun(folder) {
  * Removes what killed runs of this user left in `folder`: only what has the name of a run. What cannot be removed is named and stays: clearing up is never a reason
  * to run without keys. On 2026-12-30 one such folder made every suite of a landing run whole, without a record (T-P6-709).
  */
-export function clearRuns(folder, log) {
+export function clearRuns(folder, log, older = OLDER_MS) {
   if (!seesAll()) return
   for (const name of existsSync(folder) ? readdirSync(folder) : []) {
     const pid = Number(OF_A_RUN.exec(name)?.[1])
     const left = path.join(folder, name)
     try {
-      if (pid > 0 && isOurs(left) && isLeft(left, pid)) removeRun(left)
+      if (pid > 0 && isOurs(left) && isLeft(left, pid, older)) removeRun(left)
     } catch (error) {
       if (error.code !== "ENOENT") log(`what a killed run left cannot be removed and stays: ${left}: ${error.message}`)
     }
