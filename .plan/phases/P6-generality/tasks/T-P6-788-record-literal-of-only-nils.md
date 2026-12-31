@@ -3,7 +3,7 @@ id: T-P6-788
 title: "A local that holds a `Record` literal of only `undefined` or `null` is emitted as Lean that does not build"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T18:31Z
 size: S
@@ -69,9 +69,9 @@ A third probe (21 functions) found the same fault with no local: `Object.entries
 - A row for each position: a local, inside another container, no local.
 
 ## Acceptance criteria
-- [ ] each rejected shape builds and equals Node, and one row shows a local with a known value that has no ascription
-- [ ] `npx vitest run packages/translate/test/nil-record-local.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] each rejected shape builds and equals Node, and one row shows a local with a known value that has no ascription
+- [x] `npx vitest run packages/translate/test/nil-record-local.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -90,3 +90,11 @@ A third probe (21 functions) found the same fault with no local: `Object.entries
 - Probes: 3 hand mutants of the rule, all killed (no rule, every call, every argument in place of one). A fourth condition, "the result is a map", could not be told from its absence by any form, so it was taken out.
 - Deviations: instruction 1 is replaced, see the amendment. The full `pnpm check` is left to the sentinel (PROTOCOL §9.2).
 - Open: none.
+
+### 2026-12-31T20:23Z · obj-O6 · review → done (head 6a4696a60)
+- **Verdict:** approved. I read the source, the rows, the fixture and this log. The two moved functions differ from the old ones by `export` alone (their lines compared, removed against added).
+- **A probe of my own**, translated with the rule and with the code of main, both put through real Lean with `External.lean`: 26 definitions, among them `concat`, `find`, `flatMap`, `map` and `reduce` with nils as arguments, `Object.fromEntries`, a dictionary in a field, in an accumulator of `reduce`, of tuples, of lists, of functions, of a union and of `null` beside `undefined`. Main: 23 errors. The branch: none. So the branch that binds an effect needs no rule: the declaration of the external names the type. I compared no values with Node there; an ascription changes none.
+- **Seen, no fault:** where the `let` has a type already, as for a dictionary of functions, the type now stands there twice.
+- **Mutants**, in a worktree of its own: `every` in place of `some`, no rule, the rule for every call: 3 of 3 killed by the expected value.
+- **Run by me, exit 0, on 6a4696a60:** `nil-record-local` and `nil-container-local`, 29 of 29. It joins 5da9b7504 (place 1) without a conflict.
+- **From the author, not run by me:** the 4,400 unchanged files and the other test files. **Run by nobody yet:** the gate (the landing) and `pnpm check` (the sentinel).
