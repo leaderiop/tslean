@@ -39,6 +39,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { first } from "./helper.mjs"
 if (first === "fails\\n") process.exit(7)
+if (first === "variables\\n" && (process.env.QADI_PIN !== "1" || process.env.TSL_MADE_WITH !== undefined)) process.exit(8)
 const second = execFileSync("cat", ["in/b"], { encoding: "utf8" })
 mkdirSync("out", { recursive: true })
 if (first === "renames\\n") {
@@ -75,7 +76,7 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
   })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  const run = (of = maker) => runRecorded({ root, command: insideSlot(of.run), patterns: of.writes.map(([pattern]) => pattern as string), env })
+  const run = (of = maker, variables = env) => runRecorded({ root, command: insideSlot(of.run), patterns: of.writes.map(([pattern]) => pattern as string), env: variables })
   const known = (of = maker, variables = env) => madeAnswers(root, variables)(of) !== undefined
 
   it("is kept for the same content, and the list has what it read by an import and in another process", async () => {
@@ -117,11 +118,20 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     expect(known()).toBe(false)
   })
 
+  it("is that of a run with a variable that no list names, which the generator does not get, and not of one with another value of a variable that it gets (T-P6-737)", async () => {
+    put(root, "in/a", "variables\n")
+    put(root, "out/list", "variables\nb\n")
+    const given = { ...env, QADI_PIN: "1" }
+    const stray = { ...given, TSL_MADE_WITH: "1" }
+    expect(await run(maker, stray)).toEqual({ code: 0, kept: true })
+    expect([known(maker, stray), known(maker, given), known()]).toEqual([true, true, false])
+  })
+
   it("is not that of another command, of another row of the table, of other packages or of another environment, and is not asked with TSL_CHECK_FRESH", async () => {
     expect((await run()).kept).toBe(true)
     expect(known({ ...maker, run: ["node", "generate.mjs", "--more"] })).toBe(false)
     expect(known({ ...maker, writes: [["out/", null], ["more/", null]] })).toBe(false)
-    expect(known(maker, { ...env, TSL_MADE_WITH: "1" })).toBe(false)
+    expect(known(maker, { ...env, QADI_PIN: "1" })).toBe(false)
     expect(known(maker, { ...env, TSL_CHECK_FRESH: "1" })).toBe(false)
     expect(known(maker, { ...env, TSL_HEAVY_TOKEN: "a place in the queue" })).toBe(true)
     put(root, "node_modules/.pnpm/lock.yaml", "2")
