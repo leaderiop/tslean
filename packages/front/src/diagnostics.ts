@@ -199,7 +199,7 @@ export const CODES = {
   "TSL-E232": {
     block: "stmt",
     title: "Function declaration inside a block",
-    hint: "Declare at module level (P0-08) or bind an arrow to a const.",
+    hint: "Declare at module level or bind an arrow to a const.",
   },
   "TSL-E233": {
     block: "stmt",
