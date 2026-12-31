@@ -4,8 +4,8 @@ title: "Five harmless declarations are refused: a constructor default, an anonym
 phase: P6
 lane: front
 status: claimed
-owner: obj-O3
-claimed_at: 2026-12-31T15:54Z
+owner: obj-O1-rev-430
+claimed_at: 2026-12-31T18:36Z
 size: M
 priority: normal
 depends_on: []
@@ -21,6 +21,13 @@ touches:
   - "packages/translate/test/small-declarations.test.ts"
   - "packages/translate/test/fixtures/small-declarations/**"
   - "packages/translate/test/layout-problems.test.ts"
+  - "fixtures/provenance/packages_front_test_fixtures_small-declarations.md"
+  - "fixtures/provenance/packages_translate_test_fixtures_small-declarations.md"
+  - "packages/front/src/adapters/async.ts"
+  - "spec/changes/CCR-EL-788.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/components/016-construct-coverage.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -73,3 +80,8 @@ let limit = 10                          // never written: E231
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T18:36Z · obj-O3 → obj-O1-rev-430 · claimed, taken over by order of the coordinator
+- obj-O3 waits for T-P6-785 and reviews this task now. The work starts from its interim commit 9136ddcd4, on the branch `tsl/T-P6-325b` and a worktree of its own; `tsl/T-P6-325` stays as it is.
+- Open there: the front test and the layout test have never run, the mutants, the type checks, the older tests that expect `<anonymous>` or TSL-E510, and one commit for each form.
+- `touches` + the 7 files that the interim commit changes besides.
