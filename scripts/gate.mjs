@@ -565,11 +565,11 @@ async function only(values) {
     process.exit(2)
   }
   requireCommitted(root)
-  const { paths, suites, jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
+  const { paths, jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
   const job = [...jobs, STRESS].find(({ name }) => name === values.only)
   if (job?.name === "front-suite" && values.front === "first") job.commands = FRONT_SUITE.first
   if (job === undefined) {
-    const asks = pick(paths, CHECKS, undefined, suites).some(({ check }) => check.name === values.only)
+    const asks = pick(paths).some(({ check }) => check.name === values.only)
     say(`NOTHING RAN: ${asks ? `${values.only} has no command on this tree` : `none of the ${paths.length} changed path(s) asks for ${values.only}`}. This is no green result (exit code ${NOTHING_RAN})`)
     process.exitCode = NOTHING_RAN
     return

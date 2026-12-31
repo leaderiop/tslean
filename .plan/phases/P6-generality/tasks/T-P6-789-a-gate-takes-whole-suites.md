@@ -75,3 +75,8 @@ A changed path asks for the checks of the gate. A change of `packages/front` alo
 - Deviations: none
 - Open: T-P6-312 and T-P6-785 have `scripts/lib/gate-rules.mjs` in their touches too.
 - Next: review by a7951d5ea849e3dc6 (landing place 2).
+
+### 2026-12-31T19:20Z · obj-landing-1 · changes requested → review
+- Did: a row for the reviewer's fault that survived, a new ask that forgets what another task was asked for; it is red with that fault. `--only` no longer hands the suites to `pick` for its message: an asked suite always has a job, so that line never saw one. `.plan/TRACKER.md` is as on main.
+- Acceptance: the four test files of the gate → exit 0. Rebased onto main.
+- Next: the reviewer.

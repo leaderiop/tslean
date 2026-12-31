@@ -444,6 +444,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate("--task", "T-P0-02", "--list").out, "another task in this worktree").not.toContain("cli-suite")
     expect(gate("--task", "T-P0-02", "--task", "T-P0-03", "--suite", "cli").status).toBe(0)
     expect(gate("--task", "T-P0-03", "--list").out, "each task of a slice").toContain("cli-suite")
+    expect(gate("--list").out, "the first task, after others were asked for").toMatch(/cli-suite: asked for by --suite\n/)
   })
 
   it("`--suite front` is the whole suite, also when the merge could go without its stress part (T-P6-789)", () => {
