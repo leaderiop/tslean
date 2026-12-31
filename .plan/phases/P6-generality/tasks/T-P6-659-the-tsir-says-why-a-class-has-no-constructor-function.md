@@ -30,6 +30,7 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/009-drt-encoding.md"
   - "spec/changes/CCR-EL-648.md"
+  - "vitest.config.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
