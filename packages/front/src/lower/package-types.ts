@@ -10,7 +10,7 @@ const SAYS_NOTHING = ["typeParameter", "conditional", "indexedAccess", "substitu
 /** The statements that give no name to all files, where they stand in a file that is no module. Each other one can: `if (a) { var b: B }`. */
 const NAMES_NOTHING: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ExpressionStatement, SyntaxKind.EmptyStatement, SyntaxKind.EndOfFile])
 
-interface Parts { readonly expression?: Node; readonly name?: Node; readonly initializer?: Node; readonly arguments?: readonly Node[] }
+interface Parts { readonly expression?: Node; readonly name?: Node; readonly initializer?: Node; readonly arguments?: readonly Node[]; readonly moduleSpecifier?: Node; readonly moduleReference?: Node; readonly exportClause?: Node }
 
 /** All of them, where each is known and there is one. */
 const known = <A>(values: readonly (A | undefined)[] | undefined): readonly A[] | undefined => {
@@ -125,3 +125,47 @@ function declaresForAll(file: SourceFile): boolean {
       || (statement.kind === SyntaxKind.ModuleDeclaration && (name?.kind === SyntaxKind.StringLiteral || textOf(name) === "global"))
   }) || (file.externalModuleIndicator === undefined && statements.some(({ kind }) => !NAMES_NOTHING.has(kind)))
 }
+
+/** Whether the import `symbol` gets from the packages what they export under that name. A declaration file of the project that passes it on can give it another
+ * name than the file that runs does (`export { made as asked } from "pkg"`), so each step on the way stands in a source of the project, up to a package.
+ * From there on the packages say it (`packages-alone.ts`). */
+export function comesFromPackage(adapter: CheckerAdapter, symbol: SymbolRef, isInstalled: (path: string) => boolean): boolean {
+  const isSource = (path: string): boolean => !isInstalled(path) && !DECLARATION_FILE.test(path)
+  const isAll = (of: SymbolRef | undefined, is: (path: string) => boolean): of is SymbolRef => {
+    const paths = of === undefined ? [] : adapter.declarationPaths(of)
+    return paths.length > 0 && paths.every(is)
+  }
+  /** A package, or a source of the project whose every `export * from` leads to one: that form leaves no step. */
+  const passesOn = (specifier: Node, seen: ReadonlySet<string> = new Set()): boolean => {
+    const module = certain(() => adapter.symbolAt(specifier))
+    if (isAll(module, isInstalled)) return true
+    if (!isAll(module, isSource)) return false
+    const key = adapter.declarationPaths(module).join("\n")
+    return seen.has(key) || certain(() => adapter.declarationsOf(module)).every((file) => children(file).every((statement) => {
+      const { exportClause, moduleSpecifier } = statement as unknown as Parts
+      return statement.kind !== SyntaxKind.ExportDeclaration || exportClause !== undefined || moduleSpecifier === undefined || passesOn(moduleSpecifier, new Set([...seen, key]))
+    }))
+  }
+  /** `undefined`: the next step stands in the same file. */
+  const specifierOf = (declaration: Node): Node | "unknown" | undefined => {
+    let at: Node | undefined = declaration
+    while (at !== undefined && !STEPS.has(at.kind)) at = at.parent
+    if (at === undefined) return "unknown"
+    const { moduleSpecifier, moduleReference, expression } = at as unknown as Parts
+    if (at.kind === SyntaxKind.ImportEqualsDeclaration) return (moduleReference as unknown as Parts).expression ?? "unknown" // `import a = b.c`: nobody asked where `b` is from.
+    return at.kind === SyntaxKind.ExportAssignment ? (expression?.kind === SyntaxKind.Identifier ? undefined : "unknown") : moduleSpecifier
+  }
+
+  const seen = new Set<number>()
+  for (let at: SymbolRef | undefined = symbol; at !== undefined && !seen.has(adapter.symbolId(at)); at = adapter.aliasedSymbol(at)) {
+    if (isAll(at, isInstalled)) return true
+    if (!isAll(at, isSource) || !adapter.symbolFacts(at).has("alias")) return false
+    seen.add(adapter.symbolId(at))
+    const alias = at
+    const specifiers = certain(() => adapter.declarationsOf(alias)).map(specifierOf)
+    if (specifiers.some((specifier) => specifier === "unknown" || (specifier !== undefined && !passesOn(specifier)))) return false
+  }
+  return false
+}
+const DECLARATION_FILE = /\.d\.(?:[^/]+\.)?[cm]?ts$/i
+const STEPS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportDeclaration, SyntaxKind.ExportDeclaration, SyntaxKind.ImportEqualsDeclaration, SyntaxKind.ExportAssignment])

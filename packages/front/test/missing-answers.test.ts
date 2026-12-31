@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { afterAll, describe, expect, it } from "vitest"
 import { withProject } from "../src/project.ts"
-import { SyntaxKind, certain, probeNativeReads } from "../src/tsapi.ts"
+import { SyntaxKind, certain, probeNativeReads, withApi } from "../src/tsapi.ts"
 import type { CheckerAdapter, Node, SignatureRef, SymbolRef, TypeRef } from "../src/tsapi.ts"
 import { closeKeptChecker } from "./support/kept-checker.ts"
 import { entryFailures, run } from "./support/lower-panic-sweep.ts"
@@ -12,6 +12,7 @@ import type { Target } from "./support/lower-panic-sweep.ts"
  * `MAY_BE_NONE`, with a place of a program that type-checks where it has nothing. */
 
 const root = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+const TSCONFIG = "packages/front/test/fixtures/missing-answers/tsconfig.json"
 const FIXTURE: Target = { fixture: "missing-answers" }
 afterAll(closeKeptChecker)
 
@@ -27,7 +28,7 @@ interface Program {
 type Question = (program: Program) => () => unknown
 
 function inProgram<A>(use: (program: Program) => A): A {
-  return withProject({ repoRoot: root, tsconfig: "packages/front/test/fixtures/missing-answers/tsconfig.json" }, ({ adapter, sourceFiles, errors }) => {
+  return withProject({ repoRoot: root, tsconfig: TSCONFIG }, ({ adapter, sourceFiles, errors }) => {
     expect(errors).toEqual([])
     const input = sourceFiles.find(({ fileName }) => fileName.endsWith("/missing-answers/input.ts"))!
     const at = (text: string, kind: SyntaxKind = SyntaxKind.Identifier, nth = 0): Node => {
@@ -96,6 +97,7 @@ const HAS_ONE: Readonly<Record<string, readonly Question[]>> = {
   symbolsAt: [({ adapter, at }) => () => adapter.symbolsAt([at("either"), at("pair")])],
   shorthandValueSymbol: [({ adapter, at }) => () => adapter.shorthandValueSymbol(at("a", SyntaxKind.ShorthandPropertyAssignment))],
   canonicalSymbol: [({ adapter, symbolOf }) => { const other = symbolOf("Other"); return () => adapter.canonicalSymbol(other) }],
+  aliasedSymbol: [({ adapter, symbolOf }) => { const other = symbolOf("Other"); return () => adapter.aliasedSymbol(other) }],
   resolveAll: [({ adapter, symbolOf }) => { const rec = symbolOf("pair"); return () => adapter.declarationsOf(rec) }, ({ adapter, symbolOf }) => { const rec = symbolOf("Either"); return () => adapter.declarationsOf(rec) }],
   primaryDeclaration: [({ adapter, symbolOf }) => { const rec = symbolOf("pair"); return () => adapter.primaryDeclaration(rec) }],
   parentSymbol: [
@@ -143,6 +145,11 @@ const HAS_ONE: Readonly<Record<string, readonly Question[]>> = {
   nodeText: [({ adapter, at }) => () => adapter.nodeText(at("pair"))],
   parentOf: [({ adapter, at }) => () => adapter.parentOf(at("pair"))],
   sourceFileOf: [({ adapter, at }) => () => adapter.sourceFileOf(at("pair"))],
+  // Of an opened project, not of the adapter. A place without a symbol is an empty list in the answer; the whole answer never lacks.
+  declaringFilesAt: [({ adapter, at }) => {
+    const [name, file] = [at("pair"), adapter.sourceFileOf(at("pair"))!]
+    return () => withApi(root, (session) => session.openProject(`${root}/${TSCONFIG}`)!.declaringFilesAt(file.fileName, [name.getStart(file)]))
+  }],
   decodeTypeFacts: [({ adapter, typeOf }) => { const facts = adapter.typeFacts(typeOf("pair")); return () => facts.has("tuple") }],
 }
 

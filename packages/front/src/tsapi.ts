@@ -212,6 +212,8 @@ export interface CheckerAdapter {
   shorthandValueSymbol(node: Node): SymbolRef | undefined
   /** Follows aliases (ADR-EL-005); cycle-safe. */
   canonicalSymbol(symbol: SymbolRef): SymbolRef
+  /** What an alias names in its own file, one step of `canonicalSymbol`: an alias again, or not. An `export *` on the way is no step. */
+  aliasedSymbol(symbol: SymbolRef): SymbolRef | undefined
   symbolName(symbol: SymbolRef): string
   symbolId(symbol: SymbolRef): number
   symbolFacts(symbol: SymbolRef): SymbolFacts
@@ -808,6 +810,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       }
       return wrapSymbol(symbol)
     },
+    aliasedSymbol: (symbol) => wrapSymbol(contain(() => checker.getImmediateAliasedSymbol(unwrapSymbol(symbol)), undefined, isNone)),
     symbolName: (symbol) => unwrapSymbol(symbol).name,
     symbolId: (symbol) => unwrapSymbol(symbol).id,
     symbolFacts: (symbol) => decodeSymbolFacts(unwrapSymbol(symbol)),

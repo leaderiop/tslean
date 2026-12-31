@@ -9,7 +9,7 @@ import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** T-P6-779: each way in which a project says for all files what a name means, for the types of a package too (`lower/package-types.ts`, `fillsIn`). */
 
-const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] as string[] }
+const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, types: [] as string[] }
 
 const PACKAGE_JS = `let kept
 export const register = (v) => { kept = v }
@@ -41,7 +41,7 @@ const ASKS = program(`pkg.register(pkg.ref(${F})); f = asked().value(code)`)
 /** Only a method that the package itself declares is called. */
 const ASKS_NOTHING = program(`void pkg.plain().use(at); void [${F}]`)
 
-interface Way { readonly name: string; readonly type: string; readonly files: Readonly<Record<string, string>>; readonly options?: object; readonly linked?: string; readonly from?: string; readonly named?: readonly string[] }
+interface Way { readonly name: string; readonly type: string; readonly files: Readonly<Record<string, string>>; readonly options?: object; readonly linked?: string; readonly from?: string; readonly asked?: string; readonly named?: readonly string[] }
 const CELL = 'import("pkg").Cell'
 const HELD = `type Held = ${CELL}`
 /** The same type, said by a file that stands beside the project `name`, where the name of the package leads nowhere. */
@@ -124,14 +124,14 @@ const HARMLESS: readonly Way[] = [
 const root = mkdtempSync(join(tmpdir(), "tsl-all-files-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-const project = (name: string, text: string, { type, files, options, linked, named, from = "pkg" }: Way): string => {
+const project = (name: string, text: string, { type, files, options, linked, named, from = "pkg", asked = "" }: Way): string => {
   const dir = join(root, folderOf(name))
   const all = {
-    "a.ts": text.replaceAll(`from "pkg"`, `from "${from}"`),
+    "a.ts": text.replace(`import { asked } from "pkg"`, (line) => asked || line).replaceAll(`from "pkg"`, `from "${from}"`),
     "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, ...options }, include: ["*.ts", "*.js"], ...(named === undefined ? {} : { files: named }) }),
     "node_modules/pkg/package.json": JSON.stringify({ name: "pkg", version: "1.0.0", type: "module", main: "./index.js", types: "./index.d.ts" }),
     "node_modules/pkg/index.js": PACKAGE_JS,
-    "node_modules/pkg/index.d.ts": `${PACKAGE_TYPES}declare global { namespace PkgAll { namespace ByProject { type Held = Cell } } }\nexport declare const asked: () => ${type}\n`,
+    "node_modules/pkg/index.d.ts": `${PACKAGE_TYPES}declare global { namespace PkgAll { namespace ByProject { type Held = Cell } } }\nexport declare const asked: () => ${type}\nexport declare const made: () => Cell\n`,
     ...files,
   }
   for (const [file, content] of Object.entries(all)) {
@@ -147,10 +147,42 @@ const statusOf = async (dir: string): Promise<string> => {
   return status === "refused" && !diagnostics.some(({ code, message }) => code === "TSL-E244" && message.includes("The program calls a value that the source does not show, at ")) ? "refused for another reason" : status
 }
 
+/** The package says the truth. What the project imports as `asked` goes through a file of the project on the way: a declaration file says another thing there than the
+ * file beside it, which is what runs. */
+const SHIM = { "shim.js": 'export * from "pkg"\n' }
+const through = (specifier: string): string => `import { asked } from "${specifier}"`
+const PASSED_ON: readonly Way[] = [
+  { name: "export { a as b } from", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export { made as asked } from "pkg"\n' }, asked: through("./shim.js") },
+  { name: "a declaration file that the settings do not take in", type: "Fn", files: { "t/shim.js": SHIM["shim.js"], "t/shim.d.ts": 'export { made as asked } from "pkg"\n' }, asked: through("./t/shim.js") },
+  { name: "an import and an export", type: "Fn", files: { ...SHIM, "shim.d.ts": 'import { made } from "pkg"\nexport { made as asked }\n' }, asked: through("./shim.js") },
+  { name: "two declaration files", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export { asked } from "./more.js"\n', "more.d.ts": 'export { made as asked } from "pkg"\n' }, asked: through("./shim.js") },
+  { name: "paths to a declaration file", type: "Fn", files: { "t/shim.d.ts": 'export { register, ref, plain, made as asked } from "../node_modules/pkg/index.js"\n' }, options: { paths: { pkg: ["./t/shim.d.ts"] } } },
+  { name: "the own name of the project", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export { made as asked } from "pkg"\n', "package.json": JSON.stringify({ name: "self", type: "module", exports: { ".": { types: "./shim.d.ts", default: "./shim.js" } } }) }, asked: through("self") },
+  { name: "another package", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export { asked } from "other"\n', "node_modules/other/index.d.ts": AS_PKG }, asked: through("./shim.js") },
+  { name: "export *", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export * from "other"\n', "node_modules/other/index.d.ts": AS_PKG }, asked: through("./shim.js") },
+  { name: "export * in a source, of a declaration file", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export * from "other"\n', "node_modules/other/index.d.ts": AS_PKG, "re.ts": 'export * from "./shim.js"\n' }, asked: through("./re.ts") },
+  { name: "export * in two sources, of a declaration file", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export * from "other"\n', "node_modules/other/index.d.ts": AS_PKG, "re.ts": 'export * from "./on.ts"\n', "on.ts": 'export * from "./shim.js"\n' }, asked: through("./re.ts") },
+  { name: "export { a } in a source, of a declaration file", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export { made as asked } from "pkg"\n', "re.ts": 'export { asked } from "./shim.js"\n' }, asked: through("./re.ts") },
+  { name: "import a = b.c", type: "Fn", files: { ...SHIM, "shim.d.ts": 'import * as all from "pkg"\nexport import asked = all.made\n' }, asked: through("./shim.js") },
+  { name: "a default export", type: "Fn", files: { "shim.js": 'export { asked as default } from "pkg"\n', "shim.d.ts": 'export { made as default } from "pkg"\n' }, asked: 'import asked from "./shim.js"' },
+  { name: "export =", type: "Fn", files: { "shim.cjs": 'module.exports = require("pkg").asked\n', "shim.d.cts": 'import { made } from "pkg"\nexport = made\n' }, asked: 'import asked from "./shim.cjs"' },
+  { name: "a namespace", type: "Fn", files: { "shim.js": 'export * as all from "pkg"\n', "shim.d.ts": 'export * as all from "other"\n', "node_modules/other/index.d.ts": AS_PKG }, asked: 'import { all } from "./shim.js"\nconst asked = all.asked' },
+  { name: "a type alias", type: "Fn", files: { ...SHIM, "shim.d.ts": `type Made = ${CELL}\nexport declare const asked: () => Made\n` }, asked: through("./shim.js") },
+]
+/** Each step stands in a source, which runs as it is written; or the declaration file passes on no value. */
+const PASSED_ON_BY_SOURCES: readonly Way[] = [
+  { name: "export { a } from", type: "Tool", files: { "re.ts": 'export { asked } from "pkg"\n' }, asked: through("./re.ts") },
+  { name: "export *", type: "Tool", files: { "re.ts": 'export * from "pkg"\n' }, asked: through("./re.ts") },
+  { name: "export * in a circle", type: "Tool", files: { "re.ts": 'export * from "./on.ts"\nexport * from "pkg"\n', "on.ts": 'export * from "./re.ts"\n' }, asked: through("./re.ts") },
+  { name: "an import and an export", type: "Tool", files: { "re.ts": 'import { asked as it } from "pkg"\nexport { it as asked }\n' }, asked: through("./re.ts") },
+  { name: "a default export", type: "Tool", files: { "re.ts": 'import { asked } from "pkg"\nexport default asked\n' }, asked: 'import asked from "./re.ts"' },
+  { name: "a declaration file that takes a type only", type: "Tool", files: { ...SHIM, "shim.d.ts": 'import type { Tool } from "pkg"\nexport type More = Tool\n', "conf.ts": 'import type { More } from "./shim.js"\nexport type Most = More\n' } },
+]
+
 describe("what a project declares for all files", () => {
   const dirs = new Map<string, string>()
   beforeAll(() => {
-    for (const way of WAYS) dirs.set(way.name, project(way.name, ASKS, way))
+    for (const way of [...WAYS, ...PASSED_ON.map((way) => ({ ...way, name: `passed on: ${way.name}` }))]) dirs.set(way.name, project(way.name, ASKS, way))
   })
 
   it("changes the state in Node, where a package has its type from there", { timeout: 60_000 }, () => {
@@ -164,7 +196,7 @@ for (const at of JSON.parse(process.argv[1])) {
 process.stdout.write(JSON.stringify(out))`
     const { code, stdout, stderr } = runCommand(process.execPath, ["--no-warnings", "--input-type=module", "--eval", script, JSON.stringify([...dirs.values()].map((dir) => pathToFileURL(join(dir, "a.ts")).href))])
     expect(code, stderr).toBe(0)
-    expect(JSON.parse(stdout)).toEqual(WAYS.map(() => 2))
+    expect(JSON.parse(stdout)).toEqual([...dirs].map(() => 2))
   })
 
   it.each(WAYS)("counts: $name", async ({ name }) => {
@@ -189,5 +221,13 @@ process.stdout.write(JSON.stringify(out))`
 
   it.each(HARMLESS)("does not count: $name", async (way) => {
     expect(await statusOf(project(`harmless ${way.name}`, ASKS_NOTHING, way))).toBe("extracted")
+  })
+
+  it.each(PASSED_ON)("the project says it, on the way from the package: $name", async ({ name }) => {
+    expect(await statusOf(dirs.get(`passed on: ${name}`)!)).toBe("refused")
+  })
+
+  it.each(PASSED_ON_BY_SOURCES)("the package says it, through sources: $name", async (way) => {
+    expect(await statusOf(project(`by sources ${way.name}`, program(`void asked().use(at); void [${F}]`), way))).toBe("extracted")
   })
 })

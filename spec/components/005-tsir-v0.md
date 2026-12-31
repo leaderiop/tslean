@@ -402,7 +402,10 @@ can say what a name of a package means, since a package can write its results by
 or it leads an import to another file than the packages do without it. That is asked of the checker, and no setting is named: it opens the packages a
 second time with nothing of the project but its imports of packages, how modules are read (`module`, `allowJs`)
 and the names in `types`. Each file of a package must be in both programs, and each import must lead to the same files, all of them of packages. A declaration file that is in no installed package
-counts as the project's, wherever it stands (`typeRoots`, `/// <reference …>`). A property (`r.value(x)`) holds a value and is no method, nor is one read under a key or taken off its object; `call`, `apply`
+counts as the project's, wherever it stands (`typeRoots`, `/// <reference …>`). An import is of a package only where each step from it to the
+declaration stands in a source of the project, which runs as it is written, or in a file of a package: a declaration file of the project that passes
+an export on (`export { made as asked } from "pkg"`, `export *`, `export =`) can give it another name than what runs. What a package itself writes is
+believed: one that says what is not so, and a type that it writes over `lib` or over an option of the checker (`typeof globalThis extends { document: unknown }`). A property (`r.value(x)`) holds a value and is no method, nor is one read under a key or taken off its object; `call`, `apply`
 and `bind` run what they stand on. What `bind` gives is shown where its function is and the `bind` is the library's: the TypeScript library declares it
 for the type, and the program puts nothing under that name. The same question says whose `map` it is: a list or a promise that a package made calls its callback as one of the
 program does (`pkg.list(x).map(f)`).

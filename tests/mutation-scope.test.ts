@@ -70,6 +70,7 @@ const FRONT_CORE = front([
   "lower/node-globals.ts",
   "lower/node-modules.ts",
   "lower/package-types.ts",
+  "lower/packages-alone.ts",
   "lower/project-code.ts",
   "lower/receiver-mutation.ts",
   "lower/shown-value.ts",

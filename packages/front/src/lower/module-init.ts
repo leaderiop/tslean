@@ -18,7 +18,7 @@ import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclar
 import { inertEvalCall } from "./written-names.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
-import { PackageTypes } from "./package-types.ts"
+import { PackageTypes, comesFromPackage } from "./package-types.ts"
 import { projectCode } from "./project-code.ts"
 import { TextMakers } from "./text-makers.ts"
 import type { TextPlaces } from "./text-makers.ts"
@@ -468,6 +468,8 @@ class ModuleInitAnalysis {
   private readonly absent: ReadonlySet<string>
   /** What the program opens but the standard library and imported packages: declaration files of the project too. */
   private readonly opened: readonly SourceFile[]
+  private readonly givenByPackage = new Map<number, boolean>()
+  private ownFiles: ReadonlySet<string> | undefined
   private readonly foreign: CodeOnBuiltIn | undefined
   private readonly loading: readonly Node[]
 
@@ -3141,6 +3143,18 @@ class ModuleInitAnalysis {
     return type === undefined ? undefined : this.adapter.typeFacts(type)
   }
 
+  /** One answer for each import (`comesFromPackage`). */
+  private isGivenByPackage(symbol: SymbolRef): boolean {
+    const id = this.adapter.symbolId(symbol)
+    let given = this.givenByPackage.get(id)
+    if (given === undefined) {
+      this.ownFiles ??= new Set(this.opened.map(({ fileName }) => fileName.toLowerCase()))
+      given = comesFromPackage(this.adapter, symbol, (path) => !this.ownFiles!.has(path.toLowerCase()) && declarationPackage(this.adapter, path) !== undefined)
+      this.givenByPackage.set(id, given)
+    }
+    return given
+  }
+
   /** For each declaration of what `name` is an import of, the installed package it stands in; `undefined`: another place. A type is no value. */
   private packagesOf(name: Node): readonly (string | undefined)[] {
     const symbol = certain(() => this.adapter.symbolAt(name))
@@ -3148,6 +3162,7 @@ class ModuleInitAnalysis {
     const target = certain(() => this.adapter.canonicalSymbol(symbol))
     const facts = this.adapter.symbolFacts(target)
     if (!(["function", "variable", "class", "enum", "valueModule"] as const).some((fact) => facts.has(fact))) return []
+    if (!this.isGivenByPackage(symbol)) return [undefined]
     return this.adapter.declarationPaths(target).map((path) => {
       const from = declarationPackage(this.adapter, path)
       return from?.manifest?.name ?? from?.installedAs
