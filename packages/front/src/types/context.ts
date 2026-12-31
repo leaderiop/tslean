@@ -422,6 +422,9 @@ class TypeMapCaches {
   /** The registered declarations of generic instantiations (T-P0-31): {@link instanceHandle} → declaration id, so a
    * later mention of the same instantiation is a `ref`, never a second expansion. */
   readonly instances: Map<string, TypeId> = new JournaledMap<string, TypeId>(this.#journal)
+  /** A number for the arguments of each instance that was lowered, for {@link instanceHandle}. Not journaled: a rollback forgets no number,
+   * so none is given twice. */
+  readonly bindingNumbers: Map<object, number> = new Map()
   /** What the collection chose for each tagged union an alias of the module declares, by the alias's name, before any field maps
    * (T-P6-208): the record of the variant of each tag (`chooseVariants`). */
   readonly chosenVariants: Map<string, ReadonlyMap<TsirTag, { readonly id: TypeId; readonly name: string }>> = new JournaledMap(this.#journal)
@@ -841,17 +844,15 @@ export const declaredSince = (ctx: TypeMapContext, checkpoint: TypeMapCheckpoint
  * function of the program alone, so it is never rolled back with a module's caches. */
 export const importedRecordClasses = new WeakMap<CheckerAdapter, Map<string, RecordClassMembers>>()
 
-const bindingNumbers = new WeakMap<object, number>()
-let bindingCount = 0
-
 /** What tells an instantiation from another: the checker's type, and the arguments of the function whose instance is being lowered. The
  * checker has one type for the `Box<T>` that `<T>(held: T): Box<T>` returns, whatever `T` is at a call (T-P6-740). */
 export function instanceHandle(ctx: TypeMapContext, type: CheckerType): string {
   const id = String(ctx.adapter.typeId(type))
   const { typeBindings } = ctx
   if (typeBindings === undefined) return id
-  let bindings = bindingNumbers.get(typeBindings)
-  if (bindings === undefined) bindingNumbers.set(typeBindings, (bindings = bindingCount++))
+  const { bindingNumbers } = caches(ctx)
+  const bindings = bindingNumbers.get(typeBindings) ?? bindingNumbers.size
+  bindingNumbers.set(typeBindings, bindings)
   return `${id} ${bindings}`
 }
 

@@ -192,6 +192,7 @@ it("each instance of a generic function has the instantiations of its own argume
   expect(boxes("open")).toEqual(each("open", "Box", all))
   const two = ["dict(str,num)", "map(str,num)"]
   expect(boxes("twice")).toEqual(each("twice", "Pair", two))
+  expect(boxes("both")).toEqual(each("both", "Pair", two))
   expect(boxes("chain")).toEqual(each("chain", "Chain", two))
   expect(new Set(Object.values(boxes("nest"))).size).toBe(2)
   const held = new Map(module?.types.map((d) => [nameOf({ k: "ref", decl: d.id }), d.k === "record" ? d.fields[0]?.type : undefined]))
