@@ -3,7 +3,7 @@ id: T-P6-749
 title: "The daily run without reuse is a run of its own, goes on where it was ended, and counts only what it compared"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-30T23:41Z
 size: M
@@ -74,10 +74,10 @@ Processor time a day, beside today's. Today the complete run takes the place of 
 A wrong record can let something through to GitHub for up to 30 hours and the length of a run, where it is about 23 hours now. The commit on which the complete run finds something is pushed already.
 
 ## Acceptance
-- [ ] The answers above are in the log, each from the code
-- [ ] Rows: a check of main reuses while the net is full; after 36 hours it is the complete one; a run without records to compare fills no net; a run that was ended goes on with the files that are left; a wrong record in a part turns the reuse off and is red
+- [x] The answers above are in the log, each from the code
+- [x] Rows: a check of main reuses while the net is full; after 36 hours it is the complete one; a run without records to compare fills no net; a run that was ended goes on with the files that are left; a wrong record in a part turns the reuse off and is red
 - [ ] The lines for the sentinel are handed to the coordinator
-- [ ] PROTOCOL §9.2 says where the complete run is
+- [x] PROTOCOL §9.2 says where the complete run is
 - [ ] Clock and processor time of one real day, before and after
 - [ ] `pnpm check` exits 0
 
@@ -107,3 +107,26 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T06:50Z · a091-successor-2 · claimed → review
+- Did: `node scripts/net.mjs` runs one part of the net under the records, some test files or all check-steps, with nothing kept, and compares; `--state` says how it stands, `--again <mix> <file>` runs the files that shared a process together again. The state is in `net.json` beside the records (`scripts/lib/net.mjs`). When the net was not full for 36 hours, the next check of main compares everything itself. A part gives way (`scripts/lib/run-marks.mjs`, `live-reporter.mjs`, `leftovers-setup.mjs`): the files that run then end and count, the others do not begin.
+- **Two faults that only the real part showed, both repaired:**
+  1. A plan commit ended a part that waited in the queue. In 48 hours, 90 % of the gaps between commits of main were 203 s or less, so hardly any part would have begun. Now a commit of plan documents alone ends no part, a part that is late keeps its place in the queue, and the net runs in a worktree of its own beside the sentinel, so no check waits for it. `isPlanDocument` moved to `scripts/lib/plan-paths.mjs`, or the net would load the table of the gate.
+  2. The queue ended a part for a landing that waited longer than 60 s (T-P6-662) and started it again later. A part keeps no records, so 30 green files were lost. Now the queue asks it to stop, once something of it has begun, and it does not start again. The price: it can stay beside the landing, at low weight, as long as its running files take.
+- Acceptance: on be453b4b0 the gate parts `static-steps`, `source-readers`, `guards` and `source-rows` green, and 676 tests in 9 files, none in vitest: test-reuse-commands 18, declared-inputs 32, net (from its record), heavy-queue 63, heavy-guards 91, memory-scope 79, suite-record 87, run-check 29, check-plan 270. On 701fd47c8, before the change of the queue: 824 tests in 16 files, with test-reuse 115, made-record 32, gate-table 58, gate-readers 35, ci-scope 48, gate-together 40, gate-together-made 37.
+- Red before: the rows of the plan commit and of the late part with the net as it was, the row of the queue with `scripts/heavy.mjs` as it was.
+- **The real part is not shown yet.** Three tries on main, each beside landings, compared 0 files: the first two for fault 1, the third for fault 2. The third ran 30 files green and none red before it was ended; no record was found wrong. The fourth, with both repairs, waits in the queue. Its numbers follow here (the coordinator, 2026-12-31: the green rows are enough for the review, the real part may come during it). It runs with main's own `record-key.mjs`, `leftovers-setup.mjs` and `declared-inputs.mjs`, or no record would count; so the file that says who shared a process is empty there, and that a file is held back is shown by the rows alone.
+- Cost: a complete run used 33,898 s of processor time (3a0486f44), an ordinary check 2,324 s (b06676280). The parts do the same work spread over 30 hours, and what is lost when a part is killed comes on top.
+- The first check of main after the landing is a complete one: the net has no state yet, and `record-key.mjs` and `leftovers-setup.mjs` are in every key. So it does not land right before other landings.
+- The lines for the sentinel are with the coordinator. They come in after the landing. Tried with a stand-in for the net (exit codes 3, 6 and 1; one part at a time; the lock of the sentinel is not inherited), not in the real sentinel.
+- Kind of change: local, not wide (a16a6959638695214).
+- Not run: `pnpm check`.
+- Tree: be453b4b0 before this entry; base 45b3246a9
+- Baseline-only: no
+- Probes: none
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: be453b4b0
+- Deviations: none
+- Open: 1. The real part. 2. Clock and processor time of one real day before and after: measured by obj-O3 after the landing.
+- Next: T-P6-765 stands on this branch.
