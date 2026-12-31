@@ -3,7 +3,7 @@ id: T-P6-744
 title: "The verify report of the corpus has a key, so that an unchanged input is not judged again"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T22:24Z
 size: S
@@ -84,3 +84,14 @@ T-P6-718 keeps no answer of it, because the run reads the load of the machine an
 - Evidence: 9fcdfa233
 - Deviations: none
 - Open: none
+
+### 2026-12-31T09:43Z · obj-O1-rev-262 · review → done
+- **Approved:** e5de71412; the code is 9fcdfa233.
+- **Kind of change:** local (PROTOCOL §9.2): how a generator starts and when its answer is kept. For the tests nothing changes, for their records name no output. **Open when I write this:** on the joined head with T-P6-749, which changes `test-record.mjs` too, the eight test files of the author's entry and the four gate parts, and the digest made once by the new command.
+- **The removal of an output, for every generator and not for the digest alone:** right. The patterns that let a removal through are those whose files and folders are compared before and after the run and are in the key. A read of the old output before its removal is covered by the same key. So I ask for no binding to the digest.
+- **By me on 9fcdfa233, twelve generators of my own that try to win an answer wrongly:** kept are only the two that give everything back (a folder removed whole and made again, dot file and sub folder too; an old output read, removed and made again), and the answer ends with a change of an output, of an ignored dot file in the folder, or a new file there. Not kept: a dot file or a sub folder that does not come back, another mode, a link in place of the file, an output moved outside and back, a removed input or neighbour that is made again with the same content.
+- **A limit that was there before:** a file that begins with a dot, that git ignores and that only a pattern with `*` names is in no key (`globSync` skips it). No generator makes one and the repository has none.
+- **Time limits, read in `pipeline/verify.ts`:** a Lean call that passes its limit is a failure of its step in the build, the audits, the introspection and the module folders. If the joint run of audits and introspection passes it, each is asked alone. `GAVE_UP` has only limits that Lean counts itself.
+- **The start without pnpm:** the script `ts-lean` of `package.json` is the same command.
+- **By me:** `tests/made-record.test.ts`, 37 of 37. **By the author, not repeated:** the other seven files, the eleven kinds of input, three loads, two real pairs of commits.
+- **Said, not asked for:** `spec/components/013-tsl-report.md` still names the command with pnpm. It gives the same files, but no kept answer.
