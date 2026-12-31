@@ -3,7 +3,7 @@ id: T-P6-752
 title: "A holder of the lock over main that is killed at any moment leaves a lock that the next one can take over"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T00:25Z
 size: M
@@ -79,3 +79,15 @@ Each red: the older copy in its place (six rows); taken by the rename of a folde
 - *A stack trace in place of waiting,* when an older copy put a living owner back between two lists of the lock. The lock is listed once now, and an empty list means waiting.
 
 **Run, green,** on a28f2d540: static-steps and source-readers; types of the tests; `with-main-lock` and `gate-merge` with their records (99 rows); `check-gate-readers` (1,234 of 1,234).
+
+### 2026-12-31T01:21Z · obj-O1-rev-430 · review → done (head da81ea122)
+  - **Did:** read the new `main-lock.mjs` whole against the old one, and followed each order of steps between two copies of the new code, and between a new and an older copy, with a kill at each step. Approved after one round.
+  - **Acceptance:** all four criteria are met. Whole suites: in the gate.
+  - **Tree:** a28f2d540 on dc7184144, own worktrees; da81ea122 changes the task file only.
+  - **Probes:** none run. Two faults of 8644559893 found by reading: a takeover could write over the owner of an older copy that appeared meanwhile and whose command lived, so two would have held the lock; and a TypeError when an owner was put back between two lists. Both are repaired, with a row each that the author saw red. No mistake planted.
+  - **Commands:** on 8644559893: with-main-lock, check-slots and gate-merge, 118 tests, exit 0. On da81ea122: with-main-lock and gate-merge, 99 tests, exit 0. Static steps on both: the partial run passed.
+  - **By the author, not repeated by me:** source-readers, the types of the tests, check-gate-readers (1,234 of 1,234), the mistakes made on purpose, the other test files with their records.
+  - **Not run by me:** the lock beside the real sentinel; I read the line of its script that asks for the folder, and it follows the link. The whole suites; `pnpm check`.
+  - **Limits:** an older copy that is killed between making the folder and writing its owner, or while it removes them, still leaves a lock that nobody takes over. This ends when no worktree has the older copy.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+  - **Valid for:** da81ea122, and each rebase of it whose range-diff shows only equal commits.
