@@ -36,6 +36,9 @@ touches:
   - "packages/front/test/object-entries-records.test.ts"
   - "vitest.config.ts"
   - "spec/components/007-ownership-tier1.md"
+  - "spec/components/016-construct-coverage.md"
+  - "packages/front/test/dictionary-prototype.test.ts"
+  - "packages/front/test/fixtures/dictionary-prototype/input.ts"
   - "spec/changes/CCR-EL-791.md"
 kpis: [TSL-C3]
 adrs: []
@@ -77,6 +80,11 @@ Ten paths are added to the touches, allowed by the coordinator:
 - `object-entries-records.test.ts`: its row says that `Object.keys` of a `Record` is refused.
 - `vitest.config.ts`: one line of `SPAWNING_TESTS`, for the test that runs Lean.
 - `spec/components/007-ownership-tier1.md`: only the sentences of section 6 on the keys and the values of a `Record`. T-P6-312 holds the file, and the handoff names the sentences.
+
+Later the same day, allowed by the coordinator:
+- `dictionary-prototype.test.ts` and its `input.ts`: a row says that a loop over `Object.keys(d)` is refused.
+- section 10 of `spec/components/007-ownership-tier1.md` and `no-prototype.ts`: an element of `Object.keys(d)` is an own key of `d`, so a read by it asks nothing of the prototype. Rows show each case where that is not so, or is not followed.
+- `spec/components/016-construct-coverage.md`: one cell, which lists the calls that have a form.
 
 ## Acceptance criteria
 - [ ] `keys` and `values` equal Node, also with integer-like keys, `__proto__` and no key at all
