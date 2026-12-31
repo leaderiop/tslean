@@ -108,6 +108,13 @@ const STATED: Readonly<Record<string, readonly [lean: string, equates: boolean]>
   below_a_quantifier: [": ∀ n : Nat, ∃ xs : List Nat, xs = [n] := fun n => ⟨[n], rfl⟩", true],
   behind_a_definition: ["(xs : List JsNum) : Same xs := rfl", true],
   in_a_condition: ["(xs : List JsNum) (_ : xs = []) : (1 : Nat) = 1 := rfl", true],
+  run_that_throws_nothing: ["{ε : Type} (r : JsResult ε JsNum) : r.run = r.run := rfl", false],
+  a_choice_of_names: ["(c : Colour) : c = c := rfl", false],
+  an_error_beside_a_list: ["(r : Except JsNum (List JsNum)) (_ : r = .error .nan) : (1 : Nat) = 1 := rfl", false],
+  a_number_beside_an_error: ["(r : Except One JsNum) (_ : r = .ok .nan) : (1 : Nat) = 1 := rfl", false],
+  two_lists_that_differ: ["(xs ys : List JsNum) (_ : xs ≠ ys) : (1 : Nat) = 1 := rfl", true],
+  two_lists_of_any_type: ["(xs ys : List JsNum) (_ : HEq xs ys) : (1 : Nat) = 1 := rfl", true],
+  behind_an_inductive_definition: ["(xs : List JsNum) (_ : SameList xs) : (1 : Nat) = 1 := rfl", true],
   no_equality: ["(xs : List Nat) : 0 ≤ xs.length := Nat.zero_le _", false],
 }
 
@@ -147,6 +154,11 @@ namespace HidProofs
 structure One where
   a : JsNum
 def Same (xs : List JsNum) : Prop := xs = xs
+inductive Colour where
+  | red
+  | blue
+inductive SameList : List JsNum → Prop where
+  | intro (xs ys : List JsNum) : xs = ys → SameList xs
 ${Object.entries(STATED).map(([name, [lean]]) => `theorem stated_${name} ${lean}`).join("\n")}
 theorem eq_self {ε : Type} (v : JsNum) (h : v ≠ .nan) : (JsNum.strictEq v v : JsResult ε Bool).run ≠ some (.ok false) := by
   cases v <;> first | exact absurd rfl h | (intro h; simp [JsNum.strictEq, failModel] at h; try cases h)
