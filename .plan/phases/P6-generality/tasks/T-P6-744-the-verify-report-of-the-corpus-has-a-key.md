@@ -13,6 +13,11 @@ human_gate: null
 touches:
   - "scripts/lib/made-record.mjs"
   - "tests/made-record.test.ts"
+  - "scripts/lib/generators.mjs"
+  - "scripts/check-plan.mjs"
+  - "tests/run-generators.test.ts"
+  - "packages/cli/test/verify.test.ts"
+  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
@@ -45,3 +50,5 @@ T-P6-718 keeps no answer of it, because the run reads the load of the machine an
 - [ ] The report made again beside the kept answer, at two different loads of the machine: the same text
 - [ ] The clock on one real round, before and after. Less than half of the calculated gain: it does not land
 - [ ] `pnpm check` exits 0
+
+**2026-12-31, a091-successor-2: where the reads come from.** Traced with the tracer of the test records: `pnpm exec true` alone reads `/proc/stat` and the settings of the name resolver, and pnpm asks its registry once a day whether there is a newer pnpm. `node --experimental-strip-types packages/cli/src/main.ts --help` reads none of these. So the generator starts without pnpm. Still to show: a trace of a whole run of `verify`, and what it does at a time limit.

@@ -22,6 +22,7 @@ touches:
   - "scripts/lib/live-reporter.mjs"
   - "scripts/lib/leftovers-setup.mjs"
   - "tests/net.test.ts"
+  - "tests/run-check.test.ts"
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "tests/heavy-queue.test.ts"
@@ -84,7 +85,7 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 
 *Why three of five runs compared nothing.* They ran on a commit whose files had no record yet. The net runs on the newest main that an ordinary check has found green, so that check has just written the records. A file without a record for that tree is not compared, is named in the log, and keeps the net from being full, unless it can have no key.
 
-*Processor time.* The complete run of 3a0486f44 was green at 02:17:21. It used 33,898 s (last reading 02:17:20), on a busy machine. 1,168 records would have been used, and 0 of them were wrong. The figure of an ordinary check follows.
+*Processor time.* The complete run of 3a0486f44 was green at 02:17:21. It used 33,898 s (last reading 02:17:20), on a busy machine. 1,168 records would have been used, and 0 of them were wrong. An ordinary check (b06676280, 02:23, with 1,171 of 1,234 test files reused) used 2,324 s, a fourteenth of that.
 
 **2026-12-31, the coordinator agrees to the design, with four conditions.**
 1. A file that is red in a part runs once more alone in the same mode first. Only a second red, or a red with another value than the record, stops the sentinel; a mere time limit under load does not. A wrong record is always reported, with both values, and dropped.
@@ -93,6 +94,8 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 4. Which files share a process in a part is written down, or follows from a seed that is, so that a red which comes only from that mix can be made again.
 
 **What this loses against the complete run of today:** test files share a process only with files of their own part. A fault that needs two files of different parts in one process is found only on a day when both are in one part.
+
+**2026-12-31, the coordinator adds a condition.** A part must not hold up the check of a new commit of `main`, because that check decides the push. When a new commit comes, the part stops after the test files that run then, keeps what it compared, and gives way.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
