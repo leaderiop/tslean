@@ -3,7 +3,7 @@ id: T-P6-775
 title: "An error of Lean that has a name keeps its place and its severity when Lean's output is read"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T08:17Z
 size: S
@@ -66,11 +66,41 @@ Lean 4.34.0 writes the name of an error behind its severity: `A.lean:4:21: error
 4. A text of a program that looks like a header is not settled by the text. Say what stays open, or read `--json`, which has `severity`, `pos` and `kind`.
 
 ## Acceptance criteria
-- [ ] The answer to the question, by reader, in the handoff
-- [ ] A row for each shape above, from recorded output of the pinned Lean and Lake; those with a name are red before
-- [ ] A named error after a warning, after another error, and with nothing before it: one diagnostic with its own place each
-- [ ] A named error beside an allowed one makes `lean-of-recordings` red
+- [x] The answer to the question, by reader, in the handoff
+- [x] A row for each shape above, from recorded output of the pinned Lean and Lake; those with a name are red before
+- [x] A named error after a warning, after another error, and with nothing before it: one diagnostic with its own place each
+- [x] A named error beside an allowed one makes `lean-of-recordings` red
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T08:35Z · obj-O7-rev-421 · in-progress → review
+- **Landing: only together with T-P6-767** (a7fb9eca0ca867727), in its wide run, by the coordinator's order of 2026-12-31. `diagnostics.ts` is in the key of every kept answer of Lean, so each probe of the translator's tests asks Lean once more after this lands. Nobody lands it earlier.
+- Did: `parseLeanDiagnostics` reads `error(lean.x):` and `warning(lean.x):`, and the end of a place (`-4:25`). The name is a field of its own, `LeanDiagnostic.name`; the message stays what Lake says of the same error. Its readers: a recorded scenario keeps it, and the three places that write a run as text (`audit.ts`, `scripts/lib/lean-run.mjs`, `lean-probe.ts`) print it behind the severity as Lean does. `lean-of-recordings.mjs` has no reading of its own any more.
+- **Can an unread name make a verdict better than it is? No verdict of the product, asked again on e51567bf7.** With real Lean 4.34.0 through the port, five modules, three with a named error: `lake build` prints no name, and errors, failed modules and the state per module were right; `elaborate` and `inspect` misread the name but ended with exit 1, `inspect` without a report. By reader:
+
+| Reader | What it takes for good |
+|---|---|
+| `pipeline/verify.ts`, `oracle-build.ts`, `drt-corpus.ts` | exit 0 of a build |
+| `module-builds.ts` | a build with exit 0 of the modules that are left |
+| `locate.ts` (`gaveUpIn`, `lakeFailures`) | nothing; they read failed builds, where Lake prints no name |
+| `audit.ts`, `introspect.ts`, `verdict.ts` | exit 0 and a whole report |
+| `tslean-imports.mjs`, `gen-lean-tokens.mjs`, `test262-subset.mjs`, `extraction-dashboard.ts` | exit 0 |
+| `old-compiled.mjs` | reads `lake build --no-build`; an error there throws |
+| `lean-probe.ts`, `rejected.ts` | give exit and text to the test; `rejected.ts` reads names itself |
+| `lean-probe-cache.ts` (`isVerdict`) | erred to the safe side: an answer with only a named error was not kept, now it is |
+| `lean-of-recordings.mjs` | **the gap**: a named error behind an allowed one was not shown |
+
+- **Does `diagnostics.ts` have to be in the key of the kept answers? Yes, so the key is unchanged.** A kept answer is not Lean's raw output. It is the text written from the parsed run (`renderRun`), and `isVerdict` decides on the parsed run whether it is kept at all. With the reader out of the key, an answer written by the old reader would go on counting after a change of it. To keep the raw output instead, the port would have to give it out and `isVerdict` would have to be asked at each reading; that is another design, not made here.
+- Acceptance: the seven test files of the change: 7 rows red before, 314 of 314 green after, among them the program with a named error beside an allowed one, in real Lean. The outputs in the rows are from runs of the pinned Lean and Lake, except the end of a place, which is from Lean's source.
+- On 1482ddd2e: `node scripts/lean-of-recordings.mjs --only large-types` 0 (20 programs, the 10 allowed ones refused, 0 failures); seven more test files of the readers 0 (317 rows); types 0; gate parts static-steps, source-readers, guards, source-rows, documents, test-lists 0. Not run: the whole of `lean-of-recordings`, the cli and drt suites (all in the shared run of the landing), `pnpm check` (the sentinel, PROTOCOL §9.2).
+- Tree: 1482ddd2e on 110684ce7
+- Baseline-only: no
+- Probes: none (D-21)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this entry
+- Deviations: 1. More files than filed, because the name is a field (plan commit 45612cce7). 2. The caption of a message has no row: no run printed one.
+- Open: a text that a program prints in the shape of a header is still read as an error or a warning, and a second line of a message that begins with `error: ` is still a line of its own. Only `--json` can tell them apart. No verdict rests on it, for the same reason as above; the note stands in `diagnostics.ts`.
+- Next: land it with T-P6-767.
