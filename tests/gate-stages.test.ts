@@ -57,7 +57,7 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
     const ended = new Promise((resolve) => child.on("exit", resolve))
     const slots = path.join(other.dir, "slots")
     await until(() => existsSync(slots) && readdirSync(slots).some((name) => name.startsWith("beside-")))
-    await until(() => other.ran().includes("start slow-quick"))
+    await until(() => other.soFar().includes("start slow-quick"))
     renameSync(slots, `${slots}-gone`) // in one step: the gate writes into it meanwhile
     for (const file of ["hold-slow-quick", "hold-a"]) rmSync(path.join(other.dir, file))
     expect(await ended).toBe(0)
@@ -132,18 +132,18 @@ describe("the check that leads (T-P6-794)", { timeout: 200_000 }, () => {
   })
 
   it.each([["compile Lean", "compiles"], ["make files", "makes"]])("two that %s, a short one and one that waits for the lead, still go one after the other", async (_, what) => {
-    const { dir, start, ran } = world({ [`leads/${what}/x`]: "1" })
+    const { dir, start, soFar } = world({ [`leads/${what}/x`]: "1" })
     writeFileSync(path.join(dir, `hold-${what}-for-60`), "")
     const child = start()
     const ended = new Promise((resolve) => child.on("exit", resolve))
-    const lines: string[] = []
-    const seen = (): string[] => (lines.push(...ran()), lines) // `ran` gives each line once
-    await until(() => seen().includes("end long")) // the lead is green, so what waited for it may go
-    expect(lines).toContain(`start ${what}-for-60`)
-    expect(lines).not.toContain(`start ${what}-for-130`)
+    await until(() => soFar().includes("end long")) // the lead is green, so what waited for it may go
+    expect(soFar()).toContain(`start ${what}-for-60`)
+    expect(soFar()).not.toContain(`start ${what}-for-130`)
     rmSync(path.join(dir, `hold-${what}-for-60`))
     expect(await ended).toBe(0)
-    expect(seen().indexOf(`start ${what}-for-130`)).toBeGreaterThan(lines.indexOf(`end ${what}-for-60`))
+    const lines = soFar()
+    expect(lines).toContain(`end ${what}-for-60`)
+    expect(lines.indexOf(`start ${what}-for-130`)).toBeGreaterThan(lines.indexOf(`end ${what}-for-60`))
   })
 
   it("`--prepare` runs it alone, and the gate of another worktree takes the result, also when the plan has changed since, and lands with it", () => {

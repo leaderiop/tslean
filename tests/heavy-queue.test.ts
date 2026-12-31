@@ -347,7 +347,7 @@ describe("heavy.mjs: a suite of a task gives way to a landing (T-P6-662)", () =>
     for (const slot of [held, maker]) slot.release()
   })
 
-  it.each([["done", true], ["review", false]])("what runs ahead of a gate says that it prepares a round when each task of the tree is done: %s (T-P6-794)", async (status, prepares) => {
+  it.each([["done", true], ["review", false], ["no task", false]])("what runs ahead of a gate says that it prepares a round when the tree has tasks and each is done: %s (T-P6-794)", async (status, prepares) => {
     const repository = path.join(dir, "repository")
     const git = (...args: string[]) => outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: repository })
     const task = (name: string, is: string) => writeFileSync(path.join(repository, ".plan/phases/P0/tasks", `${name}-x.md`), `---\nid: ${name}\nstatus: ${is}\n---\nstatus: done\n`)
@@ -357,8 +357,8 @@ describe("heavy.mjs: a suite of a task gives way to a landing (T-P6-662)", () =>
     git("add", "-A")
     git("commit", "-q", "-m", "0")
     git("switch", "-q", "-c", "round")
-    task("T-P0-02", "done")
-    task("T-P0-03", status)
+    if (status === "no task") writeFileSync(path.join(repository, ".plan/phases/P0/notes.md"), "")
+    else for (const [name, is] of [["T-P0-02", "done"], ["T-P0-03", status]] as const) task(name, is)
     git("add", "-A")
     git("commit", "-q", "-m", "1")
     const proc = path.join(dir, "proc")

@@ -233,6 +233,8 @@ export interface World {
   readonly after: (name: string, ...wanted: readonly (string | readonly [file: string, text: string])[]) => void
   /** What ran since the last call. */
   readonly ran: () => string[]
+  /** The lines so far, and none is taken away: `ran` reads and then removes the file, so a line that a check writes in between is lost. For whoever asks while checks run. */
+  readonly soFar: () => string[]
   readonly commit: (cwd: string, files: Record<string, string>) => string
 }
 
@@ -300,6 +302,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
     },
     said: (text) => until(() => existsSync(path.join(dir, "said.txt")) && readFileSync(path.join(dir, "said.txt"), "utf8").includes(text)),
     after: (name, ...wanted) => writeFileSync(path.join(dir, `after-${name}`), JSON.stringify(wanted.map((each) => (typeof each === "string" ? [path.join(dir, "ran.txt"), `${each}\n`] : each)))),
+    soFar: () => (existsSync(path.join(dir, "ran.txt")) ? readFileSync(path.join(dir, "ran.txt"), "utf8").trim().split("\n") : []),
     ran: () => {
       const notes = path.join(dir, "ran.txt")
       if (!existsSync(notes)) return []
