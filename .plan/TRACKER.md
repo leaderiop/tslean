@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 164 |
-| `claimed` | 17 |
+| `todo` | 163 |
+| `claimed` | 18 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -816,7 +816,7 @@ Sizes: S = 628, M = 522, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-340](phases/P6-generality/tasks/T-P6-340-tag-of-a-decoded-record.md) | `JSON.parse(s) as A` decodes a record without its tag: a text with `"_tag":"Q"`, or with no tag, is the variant `A` in Lean, a silent wrong value | translate | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-340 |
 | [T-P6-341](phases/P6-generality/tasks/T-P6-341-spread-of-a-variant.md) | The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws | translate | S |  | T-P6-243, T-P6-360, T-P6-274 |  | `done` | obj-O5 |
 | [T-P6-342](phases/P6-generality/tasks/T-P6-342-flow-sites-of-an-effect-row.md) | The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused | translate | S |  | T-P6-243, T-P6-258 |  | `todo` | — |
-| [T-P6-343](phases/P6-generality/tasks/T-P6-343-body-of-an-effect-callback.md) | A callback of an Effect row with a block body, a default, a pattern or a name (`Effect.map(e, f)`) is refused TSL-E500 | translate | S |  | T-P6-258 |  | `todo` | — |
+| [T-P6-343](phases/P6-generality/tasks/T-P6-343-body-of-an-effect-callback.md) | A callback of an Effect row with a block body, a default, a pattern or a name (`Effect.map(e, f)`) is refused TSL-E500 | translate | S |  | T-P6-258 |  | `claimed` | obj-O5 |
 | [T-P6-344](phases/P6-generality/tasks/T-P6-344-list-built-by-a-callback.md) | A list built by a callback of the library is known by its type alone: `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is refused at records with no tag | front | S |  | T-P6-297 |  | `done` | obj-O5 |
 | [T-P6-345](phases/P6-generality/tasks/T-P6-345-locate-a-quoted-name.md) | A failed proof that names a generic instance is reported with no TypeScript declaration | evidence | S |  | — |  | `done` | obj-O9 |
 | [T-P6-346](phases/P6-generality/tasks/T-P6-346-tag-decided-in-order.md) | A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: "a" } : { k: "b" }) }`) is refused TSL-E214 | translate | M |  | T-P6-287, T-P6-360, T-P6-361, T-P6-362 |  | `todo` | — |

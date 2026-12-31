@@ -3,9 +3,9 @@ id: T-P6-343
 title: "A callback of an Effect row with a block body, a default, a pattern or a name (`Effect.map(e, f)`) is refused TSL-E500"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T19:47Z
 size: S
 priority: normal
 depends_on: [T-P6-258]
@@ -18,12 +18,14 @@ touches:
   - "packages/translate/test/effect-callback-parameter.test.ts"
   - "packages/translate/test/fixtures/effect-callback-parameter/refused.ts"
   - "spec/components/011-effect-adapter.md"
-  - "spec/README.md"
-  - "fixtures/README.md"
+  - "spec/changes/CCR-EL-794.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-794                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-343 — body of an Effect callback
@@ -62,3 +64,6 @@ Each is refused `TSL-E500`: "whose callback is not an arrow of at most one param
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T19:47Z · obj-O5 · claimed
+- The comparison with Node shows that `Effect.flatMap` hands its fiber to a function whose `length` is 1: `(x, y = 60)` gets no 60. So a further parameter is absent for `map`, `catch` and `catchTag`, and is refused for `flatMap`.
