@@ -23,7 +23,7 @@
  * This file is part of the keys of the declared files only: a change here ends no other record.
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -246,8 +246,18 @@ function inUse(folder) {
 }
 
 /**
+ * What lies below the folders `layers`: each path with its inode and the time of its last change. A run changes nothing there, since the view takes its
+ * writes. When it is another text after the run, somebody took files of the view away or put others in their place.
+ */
+const layersNow = (layers) =>
+  layers.flatMap((layer) => [layer, ...readdirSync(layer, { recursive: true }).map((name) => path.join(layer, name))].map((each) => {
+    const { ino, ctimeNs } = lstatSync(each, { bigint: true })
+    return `${each} ${ino} ${ctimeNs}`
+  })).sort().join("\n")
+
+/**
  * Views of the worktree for one test file each: `view(file, list, { alone })` gives the command to put before the run, `spoiled`, the
- * number of files that are not to be read, and `remove`. `textOf(file)` is what a file outside the list says. With `alone` git and `.lake` are empty too; with `gone` nothing is there that is not on the list, but for the installed packages.
+ * number of files that are not to be read, `whole()`, whether the view is still the one that was made, and `remove`. `textOf(file)` is what a file outside the list says. With `alone` git and `.lake` are empty too; with `gone` nothing is there that is not on the list, but for the installed packages.
  */
 export function startViews(root, directory, textOf = () => SPOILED) {
   // The layers of an overlay may not lie in one another.
@@ -255,7 +265,6 @@ export function startViews(root, directory, textOf = () => SPOILED) {
   const tracked = git(root, ["ls-files", "-z"]).split("\0").filter((file) => file !== "")
   const folders = new Set()
   for (const file of tracked) for (let dir = path.dirname(file); dir !== "." && !folders.has(dir); dir = path.dirname(dir)) folders.add(dir)
-  const place = path.join(directory, `prove-${process.pid}`)
   // What cannot be removed stays for the next run, which finds it as one that a killed run left: it makes no run red (T-P6-756).
   const remove = (folder) => {
     // The kernel leaves a folder without rights in the work folder of an overlay.
@@ -272,10 +281,11 @@ export function startViews(root, directory, textOf = () => SPOILED) {
   }
   // What a killed run left.
   for (const name of readdirSync(directory)) {
-    const [, pid] = /^prove-(\d+)$/.exec(name) ?? []
+    const [, pid] = /^prove-(\d+)(?:-|$)/.exec(name) ?? []
     if (pid !== undefined && !existsSync(`/proc/${pid}`) && !inUse(path.join(directory, name))) remove(path.join(directory, name))
   }
-  mkdirSync(place)
+  // The letters after the number: a left folder of an earlier process with this very number may still be there.
+  const place = mkdtempSync(path.join(directory, `prove-${process.pid}-`))
   const spoiled = path.join(place, "spoiled")
   const other = path.join(place, "git")
   try {
@@ -287,6 +297,7 @@ export function startViews(root, directory, textOf = () => SPOILED) {
     remove(place)
     throw error
   }
+  const shared = layersNow([spoiled])
   let number = 0
   return {
     view(file, { looks, lists }, { alone = false, gone = false } = {}) {
@@ -316,10 +327,18 @@ export function startViews(root, directory, textOf = () => SPOILED) {
       const own = temporary.startsWith(`${root}/`) ? ["--bind", temporary, temporary] : []
       const layers = gone ? [real] : [root, spoiled, real]
       const packages = gone ? ["", ...readdirSync(path.join(root, "packages")).map((name) => `packages/${name}/`)].map((dir) => path.join(root, `${dir}node_modules`)).filter((dir) => existsSync(dir)).flatMap((dir) => ["--bind", dir, dir]) : []
+      const made = layersNow([real])
       return {
         wrap: ["bwrap", "--dev-bind", "/", "/", ...layers.flatMap((layer) => ["--overlay-src", layer]), "--overlay", upper, work, root, "--ro-bind", used, used, ...empty, ...packages, ...own, "--chdir", root],
         spoiled: tracked.filter((name) => !mine.includes(name)).length,
         known,
+        whole: () => {
+          try {
+            return layersNow([spoiled]) === shared && layersNow([real]) === made
+          } catch {
+            return false // Something of it is gone.
+          }
+        },
         remove: () => remove(view),
       }
     },
@@ -338,10 +357,13 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   const before = worktree(root)
   const names = before.names("")
   const list = declaredList(root, before, file, declared, env, settings)
+  let whole = true
   const inView = async (how, clock) => {
     const view = views.view(file, list, { alone: true, ...how })
     try {
-      return await runAlone({ root, file, settings, env, signal, wrap: view.wrap, clock, limitMs })
+      const run = await runAlone({ root, file, settings, env, signal, wrap: view.wrap, clock, limitMs })
+      whole &&= view.whole()
+      return run
     } finally {
       view.remove()
     }
@@ -360,6 +382,8 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   if (gone.spent !== null) return { file, red: gone.output.slice(-4000), output: gone.output, ending: endingOf(gone), spent: gone.spent, ms: ms + gone.ms, read }
   if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ending: endingOf(gone), ms: ms + gone.ms, read }
   if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
+  // The files beneath showed through, or files of the list were missing: neither run says what the list is worth.
+  if (!whole) none.push("its view was changed while it ran")
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
   if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")
   const memory = Math.max(run.memory ?? 0, gone.memory ?? 0) || undefined

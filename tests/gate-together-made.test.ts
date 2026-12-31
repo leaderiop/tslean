@@ -113,9 +113,7 @@ describe("a check that makes its files itself, for minutes, is the only run of t
     const { status, out } = land(made, ...branches)
     expect(out).toContain(`MERGED ${A}, ${B}, ${C}`)
     expect(status).toBe(0)
-    const ran = made.ran()
-    expect(runs(ran)).toBe(1)
-    expect(ran.indexOf("start late")).toBeGreaterThan(ran.indexOf("start slow-quick"))
+    expect(started(made.ran()).filter((name) => name.startsWith("late"))).toEqual(["late"])
   })
 
   it("a file moves: nobody goes out, the others run on and stay green; with --moved it lands behind the topmost branch that asks for it, and only its check runs again", () => {

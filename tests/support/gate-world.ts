@@ -170,11 +170,11 @@ const SAME = `
 import { existsSync } from "node:fs"
 process.exit(process.argv[2] === "--just-installed" && existsSync(process.env.GATE_NOTES + "/others-packages") ? 3 : 0)
 `
-/** A check that makes its files itself (T-P6-684): a line for each file of `slow/` but those that begin with `quiet`. When the list is old it leaves the new one, and is red. */
+/** A check that makes its files itself (T-P6-684): a line for each file of `slow/` but those that begin with `quiet`. When the list is old it leaves the new one, and is red. Only the gate gives `--kept`: a run before it is noted as such. */
 const LATE = `
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs"
 import { clearLeft, leave } from "./scripts/lib/left-files.mjs"
-appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start late\\n")
+appendFileSync(process.env.GATE_NOTES + "/ran.txt", "start late" + (process.argv.includes("--kept") ? "" : " NOT BY THE GATE") + "\\n")
 const names = existsSync("slow") ? readdirSync("slow").sort() : []
 const text = names.filter((name) => !name.startsWith("quiet")).map((name) => name + "\\n").join("")
 clearLeft(process.cwd(), "late")

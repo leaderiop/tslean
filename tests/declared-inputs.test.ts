@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it, vi } from "vitest"
@@ -390,6 +390,42 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(readRecord(store, DATA)).toMatchObject({ key: null, none: "the names in the root changed while it ran" })
   })
 
+  /** Green with the text of a file that its list leaves out, and green without that file: only the spoiled text tells. */
+  const FORGIVING = '  expect(["export const deep = 7\\n", null]).toContain(fs.existsSync("packages/p/src/deep.ts") ? fs.readFileSync("packages/p/src/deep.ts", "utf8") : null)'
+  const taken = (view: string) => rmSync(view, { recursive: true, force: true })
+  /** The same files with the same texts and times, made again. */
+  const exchanged = (view: string) => {
+    cpSync(view, `${view}-copy`, { recursive: true, preserveTimestamps: true })
+    taken(view)
+    renameSync(`${view}-copy`, view)
+  }
+  it.each([
+    ["the spoiled files go in the first run", FORGIVING, 1, "spoiled", taken],
+    ["the files of the list go in the second run", '  expect(["7\\n", null]).toContain(fs.existsSync("packages/p/test/fixtures/in.json") ? "7\\n" : null)', 2, "2/real/packages", taken],
+    ["others with the same texts take the place of the spoiled files", "  expect(1).toBe(1)", 1, "spoiled", exchanged],
+  ] as const)("a file whose view does not stay as it was made has no key: %s (T-P6-758)", async (_, body, run, part, change) => {
+    const [begun, go] = ["begun-", "go-"].map((name) => path.join(path.dirname(root), name))
+    test(DATA, `  const n = fs.existsSync(${JSON.stringify(`${begun}1`)}) ? 2 : 1
+  fs.writeFileSync(${JSON.stringify(begun)} + n, "")
+  while (!fs.existsSync(${JSON.stringify(go)} + n)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+${body}`)
+    const met = new Set<number>()
+    const watch = setInterval(() => {
+      for (const n of [1, 2]) if (!met.has(n) && existsSync(`${begun}${n}`)) {
+        met.add(n)
+        if (n === run) change(path.join(store, readdirSync(store).find((name) => name.startsWith("prove-"))!, part))
+        writeFileSync(`${go}${n}`, "")
+      }
+    }, 20)
+    try {
+      expect(shape(await start(at(DATA, list(FIXTURES)))).alone).toEqual([DATA])
+    } finally {
+      clearInterval(watch)
+    }
+    expect([...met]).toEqual([1, 2])
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: "its view was changed while it ran" })
+  })
+
   it("leaves nothing behind: no view among the records, also not that of a killed run, and the worktree as it was", async () => {
     put("../cache/tslean/test-record/prove-999999999/1/x", "")
     await start(at(DATA, list(FIXTURES)))
@@ -418,6 +454,13 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     expect(readdirSync(store).filter((name) => name.startsWith("prove-"))).toEqual([])
   })
 
+  it("a left view of an earlier process with the number of this one is not in the way, and stays for another run (T-P6-758)", () => {
+    const own = `prove-${process.pid}`
+    put(`../cache/tslean/test-record/${own}/1/x`, "")
+    clear()
+    expect(readdirSync(store).filter((name) => name.startsWith("prove-"))).toEqual([own])
+  })
+
   it("the view of a test file that still runs stays, though its maker was killed, and goes when that has ended (T-P6-756)", async () => {
     const program = `
       import { spawn } from "node:child_process"
@@ -428,7 +471,7 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
         process.stdout.write(String(run.pid), () => process.kill(process.pid, "SIGKILL"))
       })`
     const maker = spawnSync(process.execPath, ["--input-type=module", "-e", program], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
-    const [run, view] = [Number(maker.stdout), path.join(store, `prove-${maker.pid}`)]
+    const [run, view] = [Number(maker.stdout), path.join(store, readdirSync(store).find((name) => name.startsWith(`prove-${maker.pid}`)) ?? "none")]
     expect([maker.signal, Number.isInteger(run) && run > 1], maker.stderr).toEqual(["SIGKILL", true])
     try {
       clear()

@@ -237,10 +237,11 @@ async function prove() {
     await eachOf(todo, jobs, async (file) => {
       // Of a declared file the declaration counts, also where it says that git is no input.
       const declared = Object.hasOwn(DECLARED, file) ? DECLARED[file] : null
-      const { wrap, known, spoiled, remove } = views.view(file, records.get(file), { alone: declared !== null && (declared.reads !== undefined || declared.waives.some((reason) => reason.startsWith("asks git"))) })
+      const { wrap, known, spoiled, whole, remove } = views.view(file, records.get(file), { alone: declared !== null && (declared.reads !== undefined || declared.waives.some((reason) => reason.startsWith("asks git"))) })
       const run = await runAlone({ root, file, settings: files.get(file), wrap, clock: false })
+      const kept = whole()
       remove()
-      const same = run.green && JSON.stringify(run.counts) === JSON.stringify(records.get(file).counts)
+      const same = kept && run.green && JSON.stringify(run.counts) === JSON.stringify(records.get(file).counts)
       const applied = [...edits.keys()].filter((name) => !known.has(name)).length
       results.push({ file, same, ms: run.ms, applied, spoiled, output: same ? undefined : run.output.slice(-4000) })
       console.log(`  ${same ? "same" : "MISSED"} ${file} ${seconds(run.ms)}, ${spoiled} files spoiled`)
