@@ -38,6 +38,9 @@ touches:
   - "tests/check-fixture-provenance.test.ts"
   - "tests/check-steps-fail.test.ts"
   - "fixtures/README.md"
+  - "packages/front/test/literal-at-a-union.test.ts"
+  - "packages/translate/test/literal-at-a-union.test.ts"
+  - "packages/translate/test/fixtures/literal-at-a-union/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -95,3 +98,6 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 ### 2026-12-31T21:04Z · obj-O5 · touches: where the ways of a merge are read, and the check of the provenance files
 - The ways of a merge at a union are read in one place, `packages/tsir/src/union-merge.ts`, by the front end, the translator and the model.
 - By the coordinator's word a quick check comes with this slice: every new fixture folder has its file in `fixtures/provenance/`, and the sources that such a file names are there. The folders that are older stand in one list, which only gets shorter.
+
+### 2026-12-31T23:01Z · obj-O5 · touches: the seven refused literals of T-P6-462 that this task admits
+- `literal-at-a-union/refused.ts` held seven literals with a call in a source. The front end takes them now, so they move to `input.ts`, where the test compares them with Node.
