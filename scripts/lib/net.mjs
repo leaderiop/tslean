@@ -35,7 +35,11 @@ export function readNet(directory) {
   return { files: {} }
 }
 
-/** Two at once can lose the notes of one of them: these files are compared once more. */
+/**
+ * Two at once can lose the notes of one of them: these files are compared once more.
+ *
+ * @param {string} directory @param {(net: any) => unknown} change
+ */
 export function writeNet(directory, change) {
   const net = readNet(directory)
   change(net)
@@ -56,6 +60,8 @@ const age = (at, now) => (at !== undefined && now >= at ? now - at : Infinity)
 /**
  * How the net stands for the files `inUse`, whose records a check would use now. `unknown` are those without a record of this tree that could have one: they keep it
  * open too. `open` has the files and "the check-steps" that nobody compared within `FULL_MS`; `oldest` is the longest wait, of a file that was never compared since it was first missed.
+ *
+ * @param {any} net @param {{ inUse: string[], unknown?: string[] }} files @param {number} now
  */
 export function stateOf(net, { inUse, unknown = [] }, now) {
   const ageOf = (file) => age(net.files[file]?.at, now)
