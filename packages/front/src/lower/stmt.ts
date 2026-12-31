@@ -5,7 +5,7 @@ import type { BindingKind, Node, SymbolRef, TypeRef, VariableDeclaration, Variab
 import { exactPropertyName, mapType } from "../types.ts"
 import { bindCarrierName, bindLocal, bindPartName, bindTextName, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, lowerExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
 import { absentElementType, provenPresent, recordElementKey, refuseImplicitToString, refuseAddedIterator } from "./expr.ts"
-import { withItsTexts } from "./expr/unknown-elements.ts"
+import { saysAbsent, withItsTexts } from "./expr/unknown-elements.ts"
 import { isMaybeTextList } from "@ts-lean/tsir/builtins"
 import { recordWrittenValue } from "./receiver-mutation.ts"
 import { forAwaitRefusal } from "../adapters/async.ts"
@@ -925,7 +925,7 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
       const binding = bindLocal(ctx, nameNode, (nameNode as unknown as { text: string }).text)
       // An item of a list of `unknown` values, whose checker type may be `any` (T-P0-79).
       if (iterable.type.k === "array" && isUnknownType(iterable.type.elem)) bindCarrierName(ctx, binding, iterable.type.elem)
-      if (isMaybeTextList(iterable.type)) bindPartName(ctx, binding)
+      if (isMaybeTextList(iterable.type) && !saysAbsent(ctx, view.expression)) bindPartName(ctx, binding)
       return { binding, body: lowerBody(ctx, view.statement) }
     }),
   )

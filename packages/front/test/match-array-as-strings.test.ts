@@ -19,7 +19,7 @@ it("a match array is written where it has no second name, and a test for its abs
   const { outcomes } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
   const refused = outcomes.filter((o) => o.status === "refused").map((o) => [o.decl.split("#")[1], o.codes[0]])
   expect(Object.fromEntries(refused)).toEqual(REFUSED)
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "extracted").length).toBe(13)
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "extracted").length).toBe(15)
 })
 
 const TEXT: TsirType = { k: "str" }
@@ -34,16 +34,28 @@ it.each<[string, { readonly gives?: TsirType; readonly takes?: TsirType }]>([
   ["mapped", { takes: MAYBE }],
   ["ownTexts", { gives: TEXT, takes: TEXT }],
   ["ownMapped", { takes: TEXT }],
+  ["claimed", { gives: TEXT, takes: MAYBE }],
 ])("%s: the elements are those of the list it is called on", async (name, said) => {
   const { program } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
   const fn = program.modules.find((m) => m.path === REL)!.functions.find((f) => f.name === name)!
   const gives: TsirType[] = []
   const takes: TsirType[] = []
   forEachNode(fn.body, (node) => {
-    const call = node as TsirExpr
+    const call = node as unknown as TsirExpr
     if (call.k === "lambda" && call.type.k === "fn") takes.push(call.params[0]!.type, call.type.params[0]!)
     if ((call.k === "libCall" || call.k === "extCall") && call.type.k === "array" && call.type.elem.k !== "num") gives.push(call.type.elem)
   })
   expect([...new Set(gives.map((t) => JSON.stringify(t)))]).toEqual(said.gives === undefined ? [] : [JSON.stringify(said.gives)])
   expect([...new Set(takes.map((t) => JSON.stringify(t)))]).toEqual(said.takes === undefined ? [] : [JSON.stringify(said.takes)])
+})
+
+it("a list of the program's own that says `undefined` gives, after its own test, strings", async () => {
+  const { program } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
+  const fn = program.modules.find((m) => m.path === REL)!.functions.find((f) => f.name === "claimedMapped")!
+  const takes: TsirType[] = []
+  forEachNode(fn.body, (node) => {
+    const lambda = node as unknown as TsirExpr
+    if (lambda.k === "lambda") takes.push(lambda.params[0]!.type)
+  })
+  expect(takes.toSorted((a, b) => a.k.localeCompare(b.k))).toEqual([MAYBE, TEXT])
 })

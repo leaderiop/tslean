@@ -248,6 +248,27 @@ carries a symbol id that changes from run to run, reaches no declaration name an
 `replace`, `match` or `search` therefore keeps the catalogue's write (`TSL-E313`), and one of `split` is the opaque
 external.
 
+**A match array where strings are expected (T-P6-356).** The checker takes a match array for a `string[]`. The model takes it
+for one too, and checks each element where the list lands at a place that asks for strings: a result, a declared local, an
+argument, a spread item, and a field, a member or a value of a record, a tuple, a list or a dictionary around it. A capture that took no part
+is a model failure `unsupported` there, never a string; JavaScript has `undefined` in the list. Other parts of the value must be
+one Lean value with the place: a match array in a record that lands at one with an optional field, at a recursive record, or
+at a union with an array member is refused `TSL-E512`.
+
+Until then the elements keep the type that they have, whatever the checker calls them:
+
+- `m.slice(1)`, `m.filter(f)`, `m.concat(xs)`, `Array.from(m)` and each other member that gives a list of the elements give a
+  `(string | undefined)[]`, and so holds a local that is declared without a type (`const rest = m.slice(1)`). So `rest.length` has
+  the value of JavaScript, and an external for a member without a model is typed by what JavaScript returns.
+- The parameter of a callback written at the call (`m.map((x) => …)`, `filter`, `reduce`, …) and the binding of `for (const x of m)`
+  hold a `string | undefined`. A use that JavaScript defines on `undefined` (`x === undefined`, `x ?? "-"`, `!x`, `typeof x`,
+  `` `${x}` ``) has its value; any other (`x.length`) reads a string, and is a model failure on an absent one, where JavaScript throws or goes on with `undefined`.
+- A function that is named at the call (`m.map(size)`) and takes a `string` is given one, or the call is a model failure.
+
+A match array is new at each call of `match` and `exec` (§22.2.7.2 step 22, §22.2.6.8 step 6.e), so a local that holds one is a builder
+(EL-COMP-007 §4a): `m.shift()` is admitted where `m` has no second name. This is said of the forms with a regular expression; `s.match(o)` gives what the
+`Symbol.match` of `o` returns.
+
 **`matchAll` and a function replacement (T-P6-73).** `s.matchAll(re)` returns an iterator (RegExp.prototype[@@matchAll]
 §22.2.6.9, %RegExpStringIteratorPrototype%.next §22.2.9.2.1), which TSIR has no value for, and an iterator is spent by
 its one pass. The front end therefore types the call as the list of its match arrays (`REGEXP_MATCH_LIST_TYPE`,

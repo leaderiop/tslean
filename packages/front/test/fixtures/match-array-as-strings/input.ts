@@ -24,3 +24,7 @@ export function mapped(m: RegExpMatchArray): number { return m.map((x) => x.leng
 export function ownTexts(xs: readonly string[]): number { return xs.slice(1).filter((x) => x !== "a").length }
 export function ownMapped(xs: readonly string[]): number { return xs.map((x) => x.length).length }
 export function declared(m: RegExpMatchArray): number { const rest: readonly string[] = m.slice(1); return rest.length }
+
+// A list that the program itself declares so: a type predicate about it is a claim of the program, and keeps its own rule.
+export function claimed(xs: readonly (string | undefined)[]): number { return xs.filter((x): x is string => x !== undefined).length }
+export function claimedMapped(xs: readonly (string | undefined)[]): number { return xs.filter((x): x is string => x !== undefined).map((x) => x.length).length }

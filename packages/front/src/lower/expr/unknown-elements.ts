@@ -63,6 +63,15 @@ export const MAYBE_TEXT: TsirType = { k: "option", some: { k: "str" }, none: "un
 /** The members of a list that give a list with elements of it. */
 const GIVES_ITS_ELEMENTS: ReadonlySet<string> = new Set(["concat", "copyWithin", "fill", "filter", "reverse", "slice", "sort", "splice", "toReversed", "toSorted", "toSpliced", "with"])
 
+/** Does the checker itself say that an element of `list` may be `undefined`? Such a list is the program's own (`(string | undefined)[]`), and what
+ * the program claims of it (`xs.filter((x): x is string => …)`) is a claim of the program, with its own rules. */
+export function saysAbsent(ctx: LowerContext, list: Node): boolean {
+  const type = certain(() => ctx.adapter.typeAt(list))
+  const there = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
+  const element = there === undefined ? undefined : arrayElementType(ctx, there)
+  return element !== undefined && certain(() => ctx.adapter.admitsUndefined(element))
+}
+
 /** The list that a member of a match array gives of its elements (`m.slice(1)`), and `Array.from(m)` (T-P6-356): the checker types them `string`, and
  * a capture that took no part is among them (EL-COMP-012 §6.1). It keeps the type that the match array has, so it is checked only where strings are
  * asked for. `undefined` for every other call. */
@@ -70,7 +79,8 @@ export function keptTextsType(ctx: LowerContext, node: Node, ref: BuiltinRef, re
   if (ref.owner !== "Array" && ref.owner !== "ReadonlyArray") return undefined
   const copied = ref.placement === "static" && ref.member === "from" && args.length === 1
   const of = copied ? args[0]! : ref.placement === "instance" && GIVES_ITS_ELEMENTS.has(ref.member) ? receiver : null
-  if (of === null || isTypeDiagnostic(of.type)) return undefined
+  const call = node as unknown as { expression: Node; arguments: readonly Node[] }
+  if (of === null || isTypeDiagnostic(of.type) || saysAbsent(ctx, copied ? call.arguments[0]! : (call.expression as unknown as { expression: Node }).expression)) return undefined
   const typed = typeAt(ctx, node)
   const texts = isMaybeTextList(presentType(ctx, of.type)) && "type" in typed ? withItsTexts(ctx, typed.type) : undefined
   return texts === undefined ? undefined : { type: texts }
@@ -80,7 +90,7 @@ export function keptTextsType(ctx: LowerContext, node: Node, ref: BuiltinRef, re
 function yieldsTexts(ctx: LowerContext, list: Node): boolean {
   const node = stripParens(list)
   const typed = typeAt(ctx, node)
-  if ("type" in typed && isMaybeTextList(presentType(ctx, typed.type))) return true
+  if ("type" in typed && isMaybeTextList(presentType(ctx, typed.type))) return !saysAbsent(ctx, node)
   const local = node.kind === SyntaxKind.Identifier ? localOf(ctx, node) : undefined
   if (local !== undefined) return isTextName(ctx, local)
   if (node.kind !== SyntaxKind.CallExpression) return false
