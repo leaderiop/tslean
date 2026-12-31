@@ -56,6 +56,33 @@ export class Far {
     return this.n
   }
 }
+/** The field has another type than what the constructor is given (T-P6-782). */
+export class Flag {
+  readonly ok: boolean
+  constructor(n: number) {
+    this.ok = n > 0
+  }
+  //@ ensures __result === true
+  falseOk(): boolean {
+    return this.ok
+  }
+}
+/** The constructor throws below 10 and changes the rest; the method has a parameter of the same name. */
+export class Moved {
+  readonly n: number
+  constructor(n: number, up: boolean) {
+    if (!(n >= 10)) throw new Error("below 10")
+    this.n = up ? n : n - 10
+  }
+  //@ ensures __result >= 0
+  value(): number {
+    return this.n
+  }
+  //@ ensures __result >= 5
+  plus(n: number): number {
+    return n > 0 ? this.n + n : 5
+  }
+}
 /** Nobody outside the class can make an object of it. */
 export class Closed {
   readonly n: number

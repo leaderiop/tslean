@@ -795,7 +795,7 @@ async function analyzeModule(
     try {
       const solved = await solveQueries(mod, fn.name, depth, { timeoutMs, ...(declared === undefined ? {} : { declared }) })
       const replay = (s: SolverCounterexample): Promise<ReplayEvidence> =>
-        replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, replayRequestOf(s), { target, ...(declared === undefined ? {} : { declared }) })
+        replayCounterexample(resolve(repoRoot, mod.path), mod, fn.name, replayRequestOf(s), { target, depth, ...(declared === undefined ? {} : { declared }) })
       parts = []
       evidence = []
       for (const s of solved) {

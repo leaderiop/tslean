@@ -18,6 +18,8 @@ export interface ClassProgram {
   readonly classes: ReadonlySet<string>
   /** The class of the object that a member is called on (T-P6-637): that one is of the class, whatever else the TSIR has under its id. */
   readonly calledOn?: string
+  /** The arguments with which its constructor should make that object, by the solver (T-P6-782). */
+  readonly from?: readonly unknown[]
   /** What the declared types have where the TSIR has a wider type (T-P6-678). */
   readonly declared: DeclaredValues
   /** `unreadRequires` of the front end. A call of such a member may break what its author requires, and refutes nothing (T-P6-678). */
@@ -156,7 +158,7 @@ function makersOf(program: ClassProgram, id: string): readonly { readonly module
 
 function madeBy(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | Search> {
   if (depth > MOST_DEPTH) return Promise.resolve(NOTHING)
-  const key = `${depth} ${program.calledOn === object.decl ? "on " : ""}${object.decl} ${sourceOf(object.value)}`
+  const key = `${depth} ${program.calledOn === object.decl ? `on ${sourceOf(program.from ?? null)} ` : ""}${object.decl} ${sourceOf(object.value)}`
   const found = program.known.get(key) ?? lookFor(program, object, depth)
   program.known.set(key, found)
   return found
@@ -194,7 +196,7 @@ function contractIn(program: ClassProgram, fn: TsirFunction): { readonly runs: s
   return found === undefined ? undefined : { runs: found.name, requires: program.unreadRequires.get(found.id) ?? "`//@ requires`" }
 }
 
-const withoutObject = ({ calledOn: _, ...program }: ClassProgram): ClassProgram => program
+const withoutObject = ({ calledOn: _, from: __, ...program }: ClassProgram): ClassProgram => program
 
 /** The call that makes `object`, or what was looked for. */
 async function lookFor(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | Search> {
@@ -220,7 +222,8 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
     const calls: Tried[] = []
     let isBarred = false
     const bounds = boundsOf(fn)
-    for (const args of choicesOf(fn.params.map((param, i) => valuesFor(param.name, param.type, { owner: fn.id, path: [i] }, want, decl.fields, program, bounds)))) {
+    const asked = program.from === undefined || program.calledOn !== object.decl || !fn.name.endsWith(".constructor") ? [] : [program.from]
+    for (const args of [...asked, ...choicesOf(fn.params.map((param, i) => valuesFor(param.name, param.type, { owner: fn.id, path: [i] }, want, decl.fields, program, bounds)))]) {
       const found = await inputOf(withoutObject(program), fn.params.map(({ type }) => type), args, depth + 1)
       const search = "unknown" in found ? found : found.near
       for (const { maker, requires } of search?.unread ?? []) unread.set(maker, requires)

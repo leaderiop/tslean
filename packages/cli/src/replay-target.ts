@@ -252,7 +252,7 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       plain,
       open: options.openTypes ?? new Set(),
       classes: options.classTypes ?? new Set(),
-      ...(self?.k === "ref" ? { calledOn: self.decl } : {}),
+      ...(self?.k === "ref" ? { calledOn: self.decl, ...(request.from === undefined ? {} : { from: request.from }) } : {}),
       declared: options.declared ?? new Map(),
       unreadRequires: options.unreadRequires ?? new Map(),
       nameOf: (of, maker) => (noValue({ module: of, fn: maker }, options.callableMembers?.get(of.path)) !== undefined || options.callableMembers?.get(of.path)?.has(maker.name) !== true ? undefined : nodeNameOf({ module: of, fn: maker }, options.listedExports)),

@@ -583,11 +583,15 @@ export function encodeFunction(
   depth: number,
   specs?: EncodeSpecs,
   declared: DeclaredValues = new Map(),
+  maker?: TsirFunction,
 ): EncodeResult {
   const fn = tsir.functions.find((f) => f.name === fnName)
   if (fn === undefined) throw new Error(`encode: function ${fnName} not found`)
-  return new Encoder(tsir, depth, declared).run(fn, specs)
+  return new Encoder(tsir, depth, declared).run(fn, specs, maker)
 }
+
+/** `maker` with the inputs of a query that starts with its call (T-P6-782): a parameter of it can have the name of one of the member that is called next. */
+export const askedOf = (maker: TsirFunction): TsirFunction => ({ ...maker, params: maker.params.map((param) => ({ ...param, id: `l:new ${param.id}` as typeof param.id })) })
 
 class Encoder {
   private readonly declarations: string[] = []
@@ -609,6 +613,8 @@ class Encoder {
   /** `rule@path` of the sites already reported: one entry per site, whichever check finds it first. */
   private readonly reportedSites = new Set<string>()
   private resultSort = ""
+  /** While the constructor is encoded that makes the object (T-P6-782): the constant of the object, and the guards of the paths that return one. */
+  private making: { readonly object: string; readonly sort: string; readonly returned: string[] } | undefined
   private counter = 0
   /** Number inputs, and those already read (see `expr`, case "var"). */
   private readonly numInputs = new Set<string>()
@@ -628,20 +634,20 @@ class Encoder {
     this.stringBound = depth
   }
 
-  run(fn: TsirFunction, specs: EncodeSpecs | undefined): EncodeResult {
-    const strings = stringBound(fn, specs, this.depth, this.types, this.declared)
-    this.stringBound = strings.bound
-    for (const reason of strings.reasons) this.reportUnsupported(reason)
+  run(fn: TsirFunction, specs: EncodeSpecs | undefined, maker?: TsirFunction): EncodeResult {
+    const strings = [stringBound(fn, specs, this.depth, this.types, this.declared), ...(maker === undefined ? [] : [stringBound(maker, maker.specs ?? undefined, this.depth, this.types, this.declared)])]
+    this.stringBound = Math.max(...strings.map(({ bound }) => bound))
+    for (const reason of strings.flatMap(({ reasons }) => reasons)) this.reportUnsupported(reason)
     const env = new Map<string, Val>()
     for (const [i, param] of fn.params.entries()) env.set(param.id, this.declareParam(param.id, param.type, { owner: fn.id, path: [i] }))
     this.resultSort = this.sortOf(fn.result) ?? ""
     this.declarations.push(`(declare-const result ${this.resultSort === "" ? JS_NUM : this.resultSort})`)
     this.declarations.push("(declare-const bound-exceeded Bool)")
     this.assertions.push("(assert (not bound-exceeded))")
+    const requires: string[] = maker === undefined ? [] : [...this.make(maker, env.get(fn.params[0]!.id)!)]
     this.checkFlowSorts(fn)
     this.execBlock(fn.body, { g: "true", env })
 
-    const requires: string[] = []
     const ensures: string[] = []
     if (specs !== undefined) {
       // Specs read the parameters' entry values and the reserved result.
@@ -672,6 +678,21 @@ class Encoder {
       escapes: [...new Set(this.escapes)],
       mayFail: this.failTerms.length > 0,
     }
+  }
+
+  /** The call of `maker` that makes `object`, with new inputs for its arguments; its `requires` over them. Arguments for which it throws make no object. */
+  private make(maker: TsirFunction, object: Val): readonly string[] {
+    if (object.s === "") this.reportUnsupported(`an object of ${maker.name}, whose type is outside the encoded subset`)
+    const env = new Map<string, Val>()
+    for (const [i, param] of askedOf(maker).params.entries()) env.set(maker.params[i]!.id, this.declareParam(param.id, param.type, { owner: maker.id, path: [i] }))
+    const start: Path = { g: "true", env }
+    this.checkFlowSorts(maker)
+    const returned: string[] = []
+    this.making = { object: object.t, sort: object.s, returned }
+    this.execBlock(maker.body, start)
+    this.making = undefined
+    this.assertions.push(`(assert ${orAll(returned)})`)
+    return (maker.specs?.requires ?? []).map((requires) => this.truthy(this.expr(requires, start), "requires"))
   }
 
   // --- declarations ---------------------------------------------------------
@@ -934,10 +955,12 @@ class Encoder {
       case "return": {
         if (statement.value !== null) {
           const value = this.expr(statement.value, path)
-          if (value.s === "" || this.resultSort === "") {
+          const [into, sort] = this.making === undefined ? ["result", this.resultSort] : [this.making.object, this.making.sort]
+          if (value.s === "" || sort === "") {
             this.reportUnsupported("return of a value outside the encoded subset")
-          } else if (value.s === this.resultSort) {
-            this.assertions.push(`(assert (=> ${path.g} (= result ${value.t})))`)
+          } else if (value.s === sort) {
+            this.assertions.push(`(assert (=> ${path.g} (= ${into} ${value.t})))`)
+            this.making?.returned.push(path.g)
           }
           // A different sort is a flow entry (the `result` site, checked on the encoded term in `expr`): no equation is built.
         }
@@ -964,7 +987,7 @@ class Encoder {
       case "continue":
         return { normal: null, breaks: [], continues: [{ label: statement.label, path }] }
       case "throw":
-        this.reportUnsupported("throw statement")
+        if (this.making === undefined) this.reportUnsupported("throw statement")
         return ended
       case "try":
         this.reportUnsupported("try statement")
@@ -1487,9 +1510,20 @@ class Encoder {
       case "typeTest":
         this.reportUnsupported(`type test ${expr.op}`)
         return OPAQUE
-      case "object":
-        this.reportUnsupported("object literal expression")
-        return OPAQUE
+      case "object": {
+        // Only in the constructor of a query that asks for its arguments: nothing is BOUNDED by that query, so no other answer changes.
+        const record = this.making === undefined ? undefined : this.records.get(String(expr.decl))
+        const values = record?.fields.map((field) => {
+          const given = expr.fields.find(({ name }) => name === field.name)
+          return given === undefined ? undefined : this.expr(given.value, path)
+        })
+        if (record === undefined || values === undefined || values.some((value, i) => value?.s !== record.fields[i]!.sort)) {
+          this.reportUnsupported("object literal expression")
+          return OPAQUE
+        }
+        const maker = recordCtorSymbol(record.id)
+        return { t: values.length === 0 ? maker : `(${maker} ${values.map((value) => value!.t).join(" ")})`, s: record.sort }
+      }
       case "spreadUpdate":
         this.reportUnsupported("spread update expression")
         return OPAQUE

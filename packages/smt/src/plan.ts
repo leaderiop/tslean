@@ -26,7 +26,7 @@
 // means the script does not encode the function, and the driver reports
 // `unknown` without solving.
 
-import type { DeclaredValues, TsirModule } from "@ts-lean/tsir"
+import type { DeclaredValues, TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { encodeFunction } from "./encode.ts"
 
 export interface PlanQuery {
@@ -60,17 +60,20 @@ const NO_FAIL_DISJUNCTION =
   ` (or (> p ${MAX_SAFE_INT}) (< p (- ${MAX_SAFE_INT}))))))`
 
 /** Plan the bounded queries for one function. Pure and deterministic: the
- * same module, name and depth always produce byte-identical queries. */
+ * same module, name and depth always produce byte-identical queries.
+ * `maker`: the constructor whose call makes the object that the function is called on. The inputs are its arguments then (T-P6-782), so an
+ * unsat answer says nothing of an object that came another way. */
 export function planQueries(
   tsir: TsirModule,
   fnName: string,
   depth: number,
   declared?: DeclaredValues,
+  maker?: TsirFunction,
 ): readonly PlanQuery[] {
   const fn = tsir.functions.find((f) => f.name === fnName)
   if (fn === undefined) throw new Error(`plan: function ${fnName} not found`)
   const specs = fn.specs ?? { requires: [], ensures: [] }
-  const base = encodeFunction(tsir, fnName, depth, specs, declared)
+  const base = encodeFunction(tsir, fnName, depth, specs, declared, maker)
   const requireLines = base.requires.map((term) => `(assert ${term})`)
   const contextScript = [base.script, ...requireLines].join("\n")
   const common = { unsupported: base.unsupported, depth, escapes: base.escapes, mayFail: base.mayFail, contextScript }

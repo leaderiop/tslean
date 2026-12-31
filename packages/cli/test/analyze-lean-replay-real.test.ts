@@ -105,6 +105,10 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(rowIn("methods", "Pair.least", "spec")).toMatchObject(refuted(["self", /^new Pair\(new Kept\(/], ["other", /^new Kept\(/]))
     // The constructor throws below 0, so 0 is the one number that breaks the claim.
     expect(rowIn("methods", "Never.above", "spec")).toMatchObject(refuted(["self", /^new Never\(-?0\)$/]))
+    // These constructors compute the field, so the solver is asked for their arguments (T-P6-782).
+    expect(rowIn("methods", "Far.above", "spec")).toMatchObject(refuted(["self", /^new Far\(-?0\)$/]))
+    expect(rowIn("methods", "Flag.falseOk", "spec")).toMatchObject({ ...refuted(["self", /^new Flag\(/]), result: { actual: false } })
+    expect(rowIn("methods", "Moved.plus", "spec")).toMatchObject(refuted(["self", /^new Moved\(1\d(\.\d+)?, false\)$/]))
   })
 
   it("no object that the class does not give refutes a method, and no member that other code cannot call is called (T-P6-637)", () => {
@@ -119,8 +123,7 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     for (const fn of ["Never.value", "Far.value"]) expect(reasonOf(fn)).toContain(`${unmade(fn.split(".")[0]!)} (none of the 3 calls that were tried gives it)`)
     expect(reasonOf("Closed.value")).toContain(`${unmade("Closed")} (3 further`)
     for (const fn of ["Kept.hidden", "Kept.near"]) expect(reasonOf(fn)).toBe(`not replayed: the input is an object of the class \`Kept\`, and nothing says that code outside the class can call \`${fn}\` on one`)
-    // Limit: `new Far(0)` breaks this claim, but the arguments that are tried are the fields of the model.
-    expect(reasonOf("Far.above")).toContain(unmade("Far"))
+    expect(reasonOf("Moved.value")).toContain(unmade("Moved"))
     expect(r.report.functions.filter((row) => row.fn === "Written.next")).toEqual([])
   })
 

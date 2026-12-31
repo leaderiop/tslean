@@ -31,7 +31,7 @@
 // All unsat → bounded. `bounded` is NEVER reported when unsupported forms
 // were met: the driver refuses to trust any answer from such a script.
 
-import type { DeclaredValues, TsirModule } from "@ts-lean/tsir"
+import type { DeclaredValues, TsirFunction, TsirModule } from "@ts-lean/tsir"
 import { runCheck, type CheckResult } from "./check.ts"
 import { planQueries, type PlanQuery } from "./plan.ts"
 
@@ -193,8 +193,10 @@ export async function solveBlocked(
   blocks: readonly string[],
   timeoutMs = 5000,
   declared?: DeclaredValues,
+  /** The constructor whose arguments are asked for (`planQueries`). */
+  maker?: TsirFunction,
 ): Promise<string | undefined> {
-  const query = planQueries(tsir, fnName, depth, declared).find((q) => q.name === queryName)
+  const query = planQueries(tsir, fnName, depth, declared, maker).find((q) => q.name === queryName)
   if (query === undefined || query.unsupported.length > 0) return undefined
   const answer = await runTier({ ...query, script: [query.script, ...blocks].join("\n") }, "havoc", timeoutMs)
   return answer.kind === "sat" ? answer.model : undefined

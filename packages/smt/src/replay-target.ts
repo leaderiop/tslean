@@ -22,6 +22,8 @@ export interface ReplayRequest {
   readonly modulePath: string
   /** The reified JS values (bigint allowed), one per parameter. */
   readonly args: readonly unknown[]
+  /** Arguments with which the constructor of its class should make the object that `fn` is called on, by the solver (T-P6-782): the call to try first. */
+  readonly from?: readonly unknown[]
 }
 
 /**
