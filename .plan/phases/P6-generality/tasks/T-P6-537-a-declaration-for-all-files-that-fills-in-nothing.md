@@ -17,6 +17,7 @@ touches:
   - "fixtures/golden/tsir/"
   - "packages/translate/test/recorded/"
   - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/front/src/lower/visible-calls.ts"
   - "packages/front/src/lower/module-init.ts"
