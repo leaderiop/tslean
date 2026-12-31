@@ -3,7 +3,7 @@ id: T-P6-630
 title: "The last eight test files have no type error, and the list is empty"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T18:56Z
 size: M
@@ -49,10 +49,27 @@ The four files that no other task holds (`compare-outputs`, `spec-changes`, `ste
 The other seven files were cleared on main by the tasks that changed them; `test-record.test.ts` with 42 errors is the last. With it the list is empty and goes away, with `--write` and all that reads it: from then on any type error in a test is red. So `check-test-types.mjs`, its test, the title of step 61 and the row of the gate table (CCR-EL-782) change too.
 
 ## Acceptance criteria
-- [ ] The list is empty, and the check needs it no longer or says why it stays
-- [ ] Every changed test file was run
-- [ ] The handoff names each test that did not test what it says, or that there was none
+- [x] The list is empty, and the check needs it no longer or says why it stays
+- [x] Every changed test file was run
+- [x] The handoff names each test that did not test what it says, or that there was none
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T12:16Z · obj-O7-rev-421 · in-progress → review
+- **Landing:** `scripts/lib/test-record.mjs` changes, in comments only, and its text is in the key of every test record. So every test file runs once more after this lands. It belongs in a hold that runs everything anyway.
+- Did: `test-record.test.ts`, the last file, has no type error (42 → 0 errors, 1 → 0 files in the list). Seven files of the task were cleared on main by others. The repairs are types: the parameters of `staticImports`, rows with names, a `null` that is written as a type, and `green`, which ends a row with the output of a run that was red where the row reads the record of a green one. No cast, no `any`, no `!`, no hiding comment.
+- The list is gone: `tests/type-errors-open.json`, `--write` and `lowered`. Any type error in `tests/`, `features/` or `vitest.config.ts` is red (CCR-EL-782). `check-test-types.test.ts` has three tests in the place of seven about the numbers of the list; the eleven rows on "no answer" stay.
+- From T-P6-495: the comment of `runEnvironment` names `TSL_TEST_COMMAND` as the one variable that a test gets and no key holds. From the review of T-P6-776: the command of the row "a program that is killed while it looks" has 55 s, below the 60 s of its row.
+- A test that did not test what it says: none in this file.
+- Acceptance: `node scripts/check-test-types.mjs` 0; one at a time, each 0: `check-test-types`, `test-record` (262 rows), `gates-on-the-repository`, `run-command`, `check-steps-fail`, `check-dod-table`, `spec-changes`, `test-variables`; the three checks of `spec/scripts/` and `spec-changes.mjs --check` 0; gate parts static-steps, guards, source-readers, documents, test-lists 0. Not run: the other test files that reach `test-record.mjs`, whose code is the same (they run at the landing), and `pnpm check` (the sentinel, PROTOCOL §9.2).
+- Tree: a08395a5c on 7a4aca026, rebased since onto main without a conflict
+- Baseline-only: no
+- Probes: none (D-21)
+- Regenerated artifacts: unchanged
+- Flakes: none. By hand with the temporary folder in `/tmp`, 23 rows of `test-record.test.ts` are red ("looks behind mounts at a file whose place here is not known"), on main's version too (one row tried). With the folder in the worktree, as a gate has it, they are green.
+- Evidence: this entry
+- Deviations: 1. The list is taken away and does not stay empty.
+- Open: 423 type errors are in files that this check does not judge, as before (`packages/` has step 60; `../qadi`, `src/`).
+- Next: T-P6-495 has 17 calls in 4 files left, and no half sentence any more.
