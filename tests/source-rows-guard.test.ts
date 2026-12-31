@@ -31,7 +31,7 @@ const LATER: Readonly<Record<string, readonly (readonly [string, string])[]>> = 
   ].map((name) => [name, KEYS]),
   "tests/gate-main-moved.test.ts": [["the gate of the merged tree judges it", "it runs the gate in a repository of its own"]],
   "tests/spec-gate.test.ts": [["blocks an unwitnessed contract", "it starts Lean"], ["passes the same contract with a proven witness", "it starts Lean"]],
-  "tests/test-reuse-commands.test.ts": [["other rules of the key end the records", "it runs tests in a repository of its own"], ["a file that is red alone and does not run again", "it runs tests in a repository of its own"], ...["a new commit of main does not wait for a part", "a file is held back until the one beside it", "the net in parts"].map((name) => [name, "it runs the net in a repository of its own, which gets a copy of the file"] as const)],
+  "tests/test-reuse-commands.test.ts": [["other rules of the key end the records", "it runs tests in a repository of its own"], ["a file that is red alone and does not run again", "it runs tests in a repository of its own"], ...["a new commit of main does not wait for a part", "commits of plan documents alone do not end a part", "a part whose file waits for", "a file is held back until the one beside it", "the net in parts"].map((name) => [name, "it runs the net in a repository of its own, which gets a copy of the file"] as const)],
   "tests/test-record.test.ts": [["asks no user database for the names of the owners", "it starts the program whose text it reads"]],
 }
 
