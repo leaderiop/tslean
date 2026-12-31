@@ -52,6 +52,45 @@ A class without the function `C.constructor` in the TSIR is one of two things: n
 3. `throw-free` takes the marker in place of its reading of the source, which goes away.
 4. The oracle and the runner of `drt` get the filled object: `Object.create` on the prototype, then the own fields in the order of their declaration. The report counts it as a kind of its own, "fields filled", never as made by `new`.
 
+## Design (written before the code, 2026-12-31)
+**The field.** `noConstruction?: true` on a `record` declaration, from `tsir/0.21` on. It says: no code of the class or of a class that it extends gives a field of the instance a value. Any other value than `true` is refused.
+
+**When the front end writes it.** Only for a class that it admits as a record, and only when all of this holds for the class and for each class that it extends, read from the shape of the class (`RecordClassShape`), not from the text again:
+1. no constructor, also not one that the front end refuses;
+2. no field with an initialiser, also not one that it refuses;
+3. no static method. A static method can make an object of the class and give it values (`Object.create`, `Object.assign`), and nothing here looks into it;
+4. no field with `declare`, which says that other code gives the value;
+5. no interface that merges with the class, so that the fields are not all in its body;
+6. no accessor with the name of a field;
+7. there is at least one field.
+
+What refuses the class as a whole (a decorator, a private name, a set accessor, a static field or block, a base that is not of the program) leaves no record, so nothing is said. A class of the adapter (`Data`, `Schema`), an interface and an alias never have the field.
+
+**What its absence means:** not known. There is no value for "some code gives them", so that no reader can take one for the other.
+
+| Document | Reads as |
+|---|---|
+| up to `tsir/0.20`, without the field | not known. It is never read as "no code gives a value" |
+| up to `tsir/0.20`, with the field | refused, as with each new key |
+| `tsir/0.21`, without the field | not known: there is such code, or the front end does not say |
+| `tsir/0.21`, `noConstruction: true` | no code of the class or its bases gives a value |
+
+The decoder also refuses `noConstruction` on a record without a field, and beside a function `C.constructor` of the same class: the two contradict each other.
+
+**What `drt` does with a method or a get accessor of an exported class:**
+
+| The TSIR has | `drt` |
+|---|---|
+| the function `C.constructor` | as today: the constructor makes the object |
+| no such function, `noConstruction: true` | draws a record of the class. In Node the object is `Object.create(C.prototype)` with the fields as own properties, in the order of their declaration; an optional field that is absent has no key. Lean gets the record. Counted apart, as "fields filled" |
+| neither | runs no such member. The reason: the model has no constructor of `C`, and the TSIR does not say that no code gives its fields a value |
+
+Everything that refuses an entry today still does: a member that writes an object, an Effect, a type without a codec. Statics and `C.constructor` do not change.
+
+**What an agreement on a filled object says.** The model claims the member for each record of the type, so a difference on a drawn one is a difference of that claim. Code outside the class can still give the fields values that belong together (a cast and a write, a decoder); then `drt` runs also on objects that no program makes. That goes into the blind spots of the report.
+
+**`throw-free`** takes the field in place of its reading of the source (`throw-free-classes.ts`, which goes away). It has two reasons for "no object" today, "the constructor is refused" and "the class is not read". They become one, since the TSIR does not tell them apart. The functions that are filled have to be the same as before; one that is not is named in the handoff.
+
 ## Acceptance criteria
 - [ ] The marker is on each class of the first kind and on none of the second; a row for each cause of the second.
 - [ ] The reading of the source in `throw-free` is gone, and the same functions are filled as before.
