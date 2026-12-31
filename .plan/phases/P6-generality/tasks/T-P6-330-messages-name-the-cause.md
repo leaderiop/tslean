@@ -3,26 +3,35 @@ id: T-P6-330
 title: "Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-rev-430
+claimed_at: 2026-12-31T18:09Z
 size: M
 priority: normal
 depends_on: [T-P6-321, T-P6-322, T-P6-323, T-P6-252]
 human_gate: null
 touches:
   - "packages/front/src/diagnostics.ts"
-  - "packages/front/src/types/classes.ts"
-  - "packages/front/src/types/collect.ts"
-  - "packages/front/src/mono.ts"
+  - "packages/front/src/types/codes.ts"
+  - "packages/front/src/types/class-shape.ts"
   - "packages/front/src/lower/receiver-mutation.ts"
+  - "packages/front/src/lower/expr/binary.ts"
+  - "packages/front/src/lower/expr/lower.ts"
+  - "packages/front/src/lower/expr/object.ts"
+  - "packages/front/src/lower/expr/unary.ts"
+  - "packages/front/src/lower/expr/constant-value.ts"
+  - "packages/front/src/lower/expr/syntax.ts"
+  - "packages/front/src/throws.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/src/lower/unknown-uses.ts"
+  - "packages/front/src/external-reads.ts"
+  - "packages/front/src/compiler-options.ts"
   - "packages/front/test/messages-name-the-cause.test.ts"
-  - "spec/components/008-tsl-diagnostics.md"
-  - "spec/README.md"
+  - "spec/changes/CCR-EL-792.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-792
 ---
 
 # T-P6-330 — Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …)
@@ -66,3 +75,7 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T18:09Z · obj-O1-rev-430 · todo → claimed
+- By order of the coordinator, before T-P6-323 has landed: branch `tsl/T-P6-330` starts on cd0a0b482 (T-P6-323 over T-P6-265 and T-P6-787) and is rebased when it lands. Reviewer: obj-O5.
+- `touches` narrowed to the files that no active task holds. `classes.ts` is now `class-shape.ts`. Messages in files that are held: `types/collect.ts`, `types/structural.ts`, `mono.ts`, `lower/expr/call.ts` (T-P6-327); `lower/expr/var.ts`, `lower/expr/lib-call.ts`, `spec/components/008-tsl-diagnostics.md` (T-P6-323); `types/naming.ts` (T-P6-265); `lower/module.ts` (T-P6-325); `lower/claimed-results.ts`, `ownership/exact.ts` (T-P6-786). They are added when the holder has landed or the coordinator allows it.
