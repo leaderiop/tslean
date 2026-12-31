@@ -1,0 +1,5 @@
+# `packages/front/test/fixtures/effect-type-alias/**` (`tsconfig.json`, `input.ts`, `other.ts`, `refused.ts`), `packages/translate/test/fixtures/effect-type-alias/**` (`tsconfig.json`, `input.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/front/test/fixtures/effect-type-alias/**` (`tsconfig.json`, `input.ts`, `other.ts`, `refused.ts`), `packages/translate/test/fixtures/effect-type-alias/**` (`tsconfig.json`, `input.ts`) | test fixture | T-P6-237 (KPI TSL-C3) | hand-written (not upstream code): functions that name an `Effect`, a `Result` or an `Option` of `effect` by an alias (plain, of an alias, generic, of another module) as a result, a parameter, a local, a record field, an array element, a parameter of a function type and a channel of another; the same beside `undefined` and `null`; a type parameter named like an alias; an alias that is a variant of a union, where it is named; `refused.ts`: unions with members of `effect` that are no `Option` and no `Result`, `Exit`, and channels with no model; read by the `effect-type-alias.test.ts` of each package | delivered (T-P6-237) |

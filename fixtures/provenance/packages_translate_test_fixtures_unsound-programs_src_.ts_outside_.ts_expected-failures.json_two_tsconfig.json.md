@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/unsound-programs/**` (`src/*.ts`, `outside/*.ts`, `expected-failures.json`, two `tsconfig.json`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/unsound-programs/**` (`src/*.ts`, `outside/*.ts`, `expected-failures.json`, two `tsconfig.json`) | test fixture | T-P6-309 (KPI TSL-S2; CCR-EL-416) | hand-written, no vendored code: the probe programs of the coverage study of 2026-12-26 (its file 7 and its appendix A, S1 to S13), a declaration a line. `h01`…`h27` are its 27 unsound programs with their variants, `r1`…`r8`, `z1` and `z2` its variants of S1 to S13, `s03`…`s11` and `n01` the programs of S3 to S13 and of T-P6-308, `l01` to `l03` those of T-P6-407 (a value read from a claimed literal type), `t395` that of T-P6-395, `t427` 39 forms of a predicate that claims what is false. `outside/callers.ts` calls the functions as code outside the project may. `packages/translate/test/unsound-programs.test.ts` runs all of them in Node and in Lean; `expected-failures.json` names the open task of each that is wrong today | delivered (T-P6-309) |

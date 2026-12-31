@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/fresh-container-targets/**` (`tsconfig.json`, `input.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/fresh-container-targets/**` (`tsconfig.json`, `input.ts`) | test fixture | T-P6-174 | hand-written (not upstream code): module-level code that stores a constant into an element of a container it allocates by a destructuring target (list, object, default, nested, rest), a for-of head, a target in parentheses or under a type assertion, or a property named `length` or `size`, and then writes the element: Node reads the written value, so the constant is refused; controls that were refused before (`c["push"]`, a method that stores through `this`, a callback that stores through its array argument, a getter, an inherited field, a conditional `new`, a class that shadows `Map`), two stores of the code's own values refused all the same (for-in, object rest), and reads and a store of a new object that stay extracted and are `#guard`ed on the emitted Lean | delivered (T-P6-174) |

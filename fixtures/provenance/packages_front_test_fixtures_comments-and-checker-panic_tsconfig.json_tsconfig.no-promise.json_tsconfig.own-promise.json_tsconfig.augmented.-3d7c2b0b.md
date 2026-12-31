@@ -1,0 +1,5 @@
+# `packages/front/test/fixtures/comments-and-checker-panic/**` (`tsconfig.json`, `tsconfig.no-promise.json`, `tsconfig.own-promise.json`, `tsconfig.augmented.json`, `comments.ts`, `queries.ts`, `lists.ts`, `no-promise.ts`, `own-promise.ts`, `augmented.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/front/test/fixtures/comments-and-checker-panic/**` (`tsconfig.json`, `tsconfig.no-promise.json`, `tsconfig.own-promise.json`, `tsconfig.augmented.json`, `comments.ts`, `queries.ts`, `lists.ts`, `no-promise.ts`, `own-promise.ts`, `augmented.ts`) | test fixture | T-P6-326 (KPI TSL-C3) | hand-written (not upstream code): comments with the tag of another tool beside specifications; each place where the TypeScript 7.0.2 checker panics on the type of `[]`; an empty list beside an array, two arrays, a tuple, a record and a subclass; the panic under a `lib` that writes no type `[]`, and one where the program writes it; a match array the program has given a member | delivered (T-P6-326) |

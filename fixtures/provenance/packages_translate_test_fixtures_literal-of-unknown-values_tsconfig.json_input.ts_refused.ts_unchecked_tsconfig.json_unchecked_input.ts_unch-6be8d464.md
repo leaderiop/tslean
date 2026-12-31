@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/literal-of-unknown-values/**` (`tsconfig.json`, `input.ts`, `refused.ts`, `unchecked/tsconfig.json`, `unchecked/input.ts`, `unchecked/refused.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/literal-of-unknown-values/**` (`tsconfig.json`, `input.ts`, `refused.ts`, `unchecked/tsconfig.json`, `unchecked/input.ts`, `unchecked/refused.ts`) | test fixture | T-P6-218 (KPI TSL-C3) | hand-written (not upstream code): object and list literals at a place typed `unknown` or a list of `unknown` values, their members `unknown` values tested or not, or values of their own kinds, spread, nested and in a conditional, or tested for several kinds or for a list of one kind; each run in Node by the test and `#guard`ed on the emitted Lean; `unchecked/` is the same with `noUncheckedIndexedAccess` off; `refused.ts` holds the objects that are no such literal, which stay refused | delivered (T-P6-218) |

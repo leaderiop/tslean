@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/false-theorems/**` (`theorems.ts`, `src/controls.ts`, `tsconfig.json`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/false-theorems/**` (`theorems.ts`, `src/controls.ts`, `tsconfig.json`) | test fixture | T-P6-310 (KPI TSL-S2) | hand-written, no vendored code: the 26 false statements that Lean proved in the coverage study of 2026-12-26 (its files 5 and 7, S1 to S13), with their proofs, four values that were wrong the same way (S3, S4, T-P6-308), and three statements over a claimed literal type (T-P6-407). The programs are those of `unsound-programs/`; `src/controls.ts` holds a neighbour of each for which the same statement is true and has the same proof. `packages/translate/test/false-theorems.test.ts` tries every proof in Lean; a false one that still holds is excused by the `expected-failures.json` of `unsound-programs/`, and by no list of its own | delivered (T-P6-310) |

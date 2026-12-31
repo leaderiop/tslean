@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/constant-holding-a-declared-thrower/**` (`tsconfig.json`, `elsewhere.ts`, `input.ts`, `untyped.ts`, `fields.ts`, `refused.ts`, `backward.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/constant-holding-a-declared-thrower/**` (`tsconfig.json`, `elsewhere.ts`, `input.ts`, `untyped.ts`, `fields.ts`, `refused.ts`, `backward.ts`) | test fixture | T-P6-351 (KPI TSL-C3) | hand-written (not upstream code): module constants that hold a function which throws a declared type. `input.ts`: a constant of a plain, an optional and a nullable function type, an alias, a list, a map, one of another module, in every place of a function; each export is run in Node by the test and `#guard`ed on the emitted Lean, its throw included. `fields.ts` (T-P6-722): such a function in a record field, or beside one that is read. `refused.ts`: constants whose functions throw at two types, a record field being one, and controls. `backward.ts`: functions that write their parameter, which the front end refuses (the test builds their TSIR) | delivered (T-P6-351) |

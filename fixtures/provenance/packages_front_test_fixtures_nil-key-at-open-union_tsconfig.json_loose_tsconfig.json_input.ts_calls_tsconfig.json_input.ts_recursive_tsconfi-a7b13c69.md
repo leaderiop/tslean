@@ -1,0 +1,5 @@
+# `packages/front/test/fixtures/nil-key-at-open-union/**` (`tsconfig.json`, `loose/tsconfig.json`, `input.ts`, `calls/{tsconfig.json,input.ts}`, `recursive/{tsconfig.json,input.ts}`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/front/test/fixtures/nil-key-at-open-union/**` (`tsconfig.json`, `loose/tsconfig.json`, `input.ts`, `calls/{tsconfig.json,input.ts}`, `recursive/{tsconfig.json,input.ts}`) | test fixture | T-P6-297 (KPI TSL-S2) | hand-written (not upstream code): records that may hold a key with `undefined` or `null`, at every kind of flow into a union of records with no tag, and the ones that hold a value whenever the key is there; read with the two optional flags on and off; `calls/`: declared parameter types the type mapper does not take whole, for the rules that relate a library argument; `recursive/`: recursive tagged unions of 2 to 12 variants flowing into a copy of themselves (the first set from the review, the two larger ones from a seeded script), whose walk took all time or memory | delivered (T-P6-297) |

@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/constant-held-function-call/**` (`tsconfig.json`, `input.ts`, `elsewhere.ts`, `effects.ts`, `backward.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/constant-held-function-call/**` (`tsconfig.json`, `input.ts`, `elsewhere.ts`, `effects.ts`, `backward.ts`) | test fixture | T-P6-259 (KPI TSL-C3) | hand-written (not upstream code): calls of a function that a module constant holds, most with no argument. `input.ts`: in a constant and in every place of a function, over constants of a plain, an optional and a nullable function type, two of another module (`elsewhere.ts`). `effects.ts`: in an Effect computation, where a throw is a defect. `backward.ts`: in functions that write their parameter, which the front end refuses (the test builds their TSIR). Each export is run in Node by the test and `#guard`ed on the emitted Lean, except `refusedSync`, `lateWrite` and `lateWriteAsk`, refused `TSL-E500` | delivered (T-P6-259) |

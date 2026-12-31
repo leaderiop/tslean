@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/constant-from-plain-object/**` (`tsconfig.json`, `tsconfig.unchecked.json`, `tsconfig.refused.json`, `input.ts`, `unchecked.ts`, `refused.ts`, `sorted.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/constant-from-plain-object/**` (`tsconfig.json`, `tsconfig.unchecked.json`, `tsconfig.refused.json`, `input.ts`, `unchecked.ts`, `refused.ts`, `sorted.ts`) | test fixture | T-P6-209 (KPI TSL-C3) | hand-written (not upstream code): module constants that read a string-keyed plain object, directly, through a function, through another constant and through a receiver with nils, its entries, the `size` of an ES `Map` or `Set` and of a plain object that owns that key, and trimmed texts (with `noUncheckedIndexedAccess` on and off), each run in Node by the test and `#guard`ed on the emitted Lean; for its refusals, inherited keys, objects, maps, sets and texts past what the translator leaves to Lean, and readers of a sorted list | delivered (T-P6-209) |

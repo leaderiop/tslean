@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/reads-of-an-absent-tuple/**` (`tsconfig.json`, `tsconfig.unchecked.json`, `tsconfig.refused.json`, `tsconfig.lies.json`, `input.ts`, `unchecked.ts`, `refused.ts`, `lies.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/reads-of-an-absent-tuple/**` (`tsconfig.json`, `tsconfig.unchecked.json`, `tsconfig.refused.json`, `tsconfig.lies.json`, `input.ts`, `unchecked.ts`, `refused.ts`, `lies.ts`) | test fixture | T-P6-216 (KPI TSL-C3) | hand-written (not upstream code): members and the length of tuples that may be `undefined`, `null` or both, read through `?.` (members of one kind, of several, optional, tagged, `unknown`, functions), returned, tested, bound, narrowed, in a longer chain and read by a constant (with `noUncheckedIndexedAccess` on and off), each run in Node by the test and `#guard`ed on the emitted Lean; false claims of a type predicate about such a member; for its refusals, members that hold `null`, a computed index and a method | delivered (T-P6-216) |

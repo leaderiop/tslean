@@ -1,0 +1,5 @@
+# `packages/translate/test/fixtures/record-claimed-as-text/**` (`tsconfig.json`, `input.ts`, `refused.ts`)
+
+| Fixture | Kind | Owning IDs | Determinism notes | Born via |
+| --- | --- | --- | --- | --- |
+| `packages/translate/test/fixtures/record-claimed-as-text/**` (`tsconfig.json`, `input.ts`, `refused.ts`) | test fixture | T-P6-251 (KPI TSL-C3) | hand-written (not upstream code): functions over a record (`{ length: number }`, `{ size: number }`, one with no field or an optional one), a union of kinds with one, `{}`, a plain object, a `Date` or an `Effect`, which a written type predicate claims is a text, a literal, a number, a list, a set, a map, a function, a `Date` or an `Effect`. `input.ts` asks what kind of value it is (`typeof`, `Array.isArray`, its truthiness, a nil test): each function is run in Node by the test and `#guard`ed on the emitted Lean. `refused.ts` reads the value at the kind claimed in every way (a field, an argument, a name, an element, an operand, a call, a module constant): each is refused `TSL-E500` and the rest of the module elaborates | delivered (T-P6-251) |
