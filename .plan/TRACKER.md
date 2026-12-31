@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 175 |
-| `claimed` | 20 |
+| `claimed` | 18 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1046 |
+| `done` | 1048 |
 | `dropped` | 37 |
 | **total** | **1298** |
 
@@ -1233,13 +1233,13 @@ Sizes: S = 617, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-760](phases/P6-generality/tasks/T-P6-760-no-row-pays-for-the-wait-on-another-build.md) | No test row pays from its own time limit for the wait on another build of the shared Lean folder | process | S | ★ | T-P6-754 |  | `claimed` | obj-O3 |
 | [T-P6-761](phases/P6-generality/tasks/T-P6-761-a-true-reason-for-a-refused-comparison.md) | The reason of a refused comparison is true for every program | translate | S |  | T-P6-740, T-P6-751 |  | `done` | obj-O9 |
 | [T-P6-762](phases/P6-generality/tasks/T-P6-762-a-silenced-error-refuses-its-declaration.md) | A declaration with an error of TypeScript that a comment silences is refused | front | M | ★ | — |  | `done` | obj-O9 |
-| [T-P6-763](phases/P6-generality/tasks/T-P6-763-a-kept-answer-of-lean-has-the-time-of-the-machine.md) | A kept answer of Lean has the time of the machine: a record run dates it 1000 days ahead, so it is never dropped and no mark ends it, and the others are gone within hours | process | S |  | — |  | `claimed` | obj-O7 |
+| [T-P6-763](phases/P6-generality/tasks/T-P6-763-a-kept-answer-of-lean-has-the-time-of-the-machine.md) | A kept answer of Lean has the time of the machine: a record run dates it 1000 days ahead, so it is never dropped and no mark ends it, and the others are gone within hours | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-764](phases/P6-generality/tasks/T-P6-764-a-list-with-an-empty-place.md) | The report says that no caller hands in a list with an empty place | evidence | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-765](phases/P6-generality/tasks/T-P6-765-a-file-red-alone-keeps-its-time.md) | In a suite the changed test files go first, then the longest, also one that was red alone | process | S | ★ | — |  | `claimed` | obj-O3 |
 | [T-P6-766](phases/P6-generality/tasks/T-P6-766-optional-field-that-admits-null.md) | An optional field that also admits null (`precision?: number \| null`) is refused TSL-E123, and with it each function that takes the record | front | M |  | — |  | `claimed` | obj-O5 |
 | [T-P6-767](phases/P6-generality/tasks/T-P6-767-the-body-of-a-generic-instance-has-the-types-of-the-instance.md) | The body of an instance of a generic function reads its values at the types of the instance: Lean accepts the text | translate | M |  | T-P6-741 |  | `claimed` | obj-O6 |
 | [T-P6-768](phases/P6-generality/tasks/T-P6-768-a-long-list-in-the-comparison-stands-at-leans-limit.md) | A long list in the comparison with Node stands at Lean's limit: the same text was green once and red once | process | S |  | — |  | `done` | obj-O7 |
-| [T-P6-769](phases/P6-generality/tasks/T-P6-769-the-cli-test-files-with-the-highest-memory-take-less.md) | The six cli test files with the highest memory take 5 to 7 GiB, because a small Lean program in them loads all of Lean, or asks eleven questions in one process | process | S |  | — |  | `claimed` | obj-O7 |
+| [T-P6-769](phases/P6-generality/tasks/T-P6-769-the-cli-test-files-with-the-highest-memory-take-less.md) | The six cli test files with the highest memory take 5 to 7 GiB, because a small Lean program in them loads all of Lean, or asks eleven questions in one process | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-770](phases/P6-generality/tasks/T-P6-770-a-field-name-with-a-lone-surrogate-ends-the-run.md) | A field name with a lone surrogate ends the translation of the whole project | translate | S |  | — |  | `done` | obj-O9 |
 | [T-P6-771](phases/P6-generality/tasks/T-P6-771-the-compiled-fixpoint-waits-out-recursions.md) | The test of the compiled fixpoint waits out 250 processor seconds of recursions that never end | process | S |  | — |  | `claimed` | obj-O7 |
 | [T-P6-772](phases/P6-generality/tasks/T-P6-772-an-error-in-the-types-ends-the-run.md) | An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project | translate | M |  | T-P6-770 |  | `claimed` | obj-O9 |
