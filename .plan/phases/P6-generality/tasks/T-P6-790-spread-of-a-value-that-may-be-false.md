@@ -3,7 +3,7 @@ id: T-P6-790
 title: "A literal that begins with the spread of a value that may be `false` (`{ ...(c && { s: \"t\" }), n }`) is accepted, and Lean rejects the module"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T19:31Z
 size: S
@@ -102,3 +102,10 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 - **Open when this was written.** The qadi census, the Lean scenarios and the panic files were still running on 018c1374b; they were green on b65d93905, before the repair of the rule. The result goes to the reviewer and to the landing place.
 - **Not run.** `pnpm check`.
 - **Shared file.** `object.ts` with T-P6-330 (local lines).
+
+### 2026-12-31T20:58Z · obj-O1 · review → done
+- **Verdict.** Accepted: code at 018c1374b, tests and provenance at 472a2a026, handoff at 3dc361408. The first version (b65d93905) was returned: with `t: T` it kept a key that Node leaves out.
+- **Own comparison with Node, on 199063a26.** 450 functions made by a program, `t && b` for each kind of `T` and each position: 108 equal in 4,320 cases, 0 different, the others refused. The 33 programs that showed the fault: 20 equal, 13 refused, each of the 13 lacks the key in Node. 018c1374b changes no code of the front end or the translator after that.
+- **Read.** The rule, the guard of `spreadUpdate`, spec 005 and 016, the page for users, the change record.
+- **Run on 472a2a026.** `spread-behind-a-test.test.ts` and `conditional-spread-of-literals.test.ts`: 24 passed.
+- **Not shown on the final code.** The qadi census, the Lean scenarios and the panic files: the author's run was not finished. They were green on b65d93905. A red one stops the landing.
