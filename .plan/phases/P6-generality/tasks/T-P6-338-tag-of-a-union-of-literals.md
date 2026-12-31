@@ -27,6 +27,8 @@ touches:
   - "spec/changes/CCR-EL-796.md"
   - "packages/translate/test/every-test-is-a-boolean.test.ts"
   - "packages/translate/test/field-added-by-predicate.test.ts"
+  - "packages/translate/test/contradicting-constants.test.ts"
+  - "packages/translate/test/refused-owner.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -81,3 +83,7 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 ### 2026-12-31T21:24Z · obj-O5 · touches: two tests that were red after the review
 - `every-test-is-a-boolean` names the files that say of a term that it decides; `convert.ts` is one now, with its reason.
 - `field-added-by-predicate`: the row `booleanTag` expected a model failure for a false claim about a boolean tag. The value of the tag decides now, and the answer is Node's.
+
+### 2026-12-31T21:33Z · obj-O5 · touches: two more rows that were refused
+- `contradicting-constants`, row `apartE`: a true claim about a record whose tag decides has Node's value now.
+- `refused-owner`, row `build`: a literal tagged by a union value is what this task serves; it is emitted.
