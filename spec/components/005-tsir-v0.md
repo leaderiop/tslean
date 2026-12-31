@@ -400,7 +400,7 @@ a `const` without regard to its type. The project has no say, by a cast, a type 
 can say what a name of a package means, since a package can write its results by that (T-P6-779): a file of it, a declaration file too, has a
 `declare global`, a `declare module "…"` or an `export as namespace`, or is no module and holds more than expressions (a `@typedef` of JavaScript is more);
 or it leads an import to another file than the packages do without it. That is asked of the checker, and no setting is named: it opens the packages a
-second time with nothing of the project but its imports of packages, how modules are read (`module`, `moduleResolution`, `allowJs`, `resolveJsonModule`)
+second time with nothing of the project but its imports of packages, how modules are read (`module`, `allowJs`)
 and the names in `types`. Each file of a package must be in both programs, and each import must lead to the same files, all of them of packages. A declaration file that is in no installed package
 counts as the project's, wherever it stands (`typeRoots`, `/// <reference …>`). A property (`r.value(x)`) holds a value and is no method, nor is one read under a key or taken off its object; `call`, `apply`
 and `bind` run what they stand on. What `bind` gives is shown where its function is and the `bind` is the library's: the TypeScript library declares it

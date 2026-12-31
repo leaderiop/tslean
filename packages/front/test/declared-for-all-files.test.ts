@@ -52,6 +52,7 @@ const TRUTH = 'export type Held = { readonly value: import("pkg").Fn }\n'
 /** An installed package that says the truth, and others that do not. */
 const DEP = { "node_modules/dep/package.json": '{ "name": "dep", "version": "1.0.0", "types": "./index.d.ts" }', "node_modules/dep/index.d.ts": TRUTH }
 const OTHER = { "node_modules/other/index.d.ts": `export ${HELD}\n` }
+const BOTH = (name: string): string => `import type {} from "./node_modules/${name}/index.js"\nimport type {} from "./node_modules/other/index.js"\nexport {}\n`
 /** It says for `asked` what `pkg` does not. */
 const AS_PKG = `export { register, ref, plain } from "../pkg/index.js"\nexport declare const asked: () => import("../pkg/index.js").Cell\n`
 const BY_CONDITION = { "node_modules/dep/lie.d.ts": `export ${HELD}\n`, "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", exports: { mine: { types: "./lie.d.ts" }, types: "./index.d.ts" } }) }
@@ -85,8 +86,23 @@ const WAYS: readonly Way[] = [
   { name: "a name in the manifest of the project", type: "Fn", files: { "package.json": JSON.stringify({ name: "own", type: "module", imports: { "#pkg": { types: "other", default: "pkg" } } }), "node_modules/other/package.json": '{ "name": "other", "types": "./index.d.ts" }', "node_modules/other/index.d.ts": AS_PKG }, from: "#pkg" },
   { name: "rootDirs: a folder of the project that has a node_modules", type: 'import("./gone.js").Held', files: { "types/node_modules/pkg/gone.d.ts": `export type Held = import("../../../node_modules/pkg/index.js").Cell\n` }, options: { rootDirs: [".", "./types"] } },
   { name: "paths: a rooted text", type: 'import("/dep").Held', files: OTHER, options: { paths: { "/*": ["./node_modules/other/index.d.ts"] } } },
+  { name: "a file under node_modules that the settings name, and that imports nothing", type: 'import("mine").Held', files: { "node_modules/mine/package.json": '{ "name": "mine", "types": "./index.d.ts" }', "node_modules/mine/index.d.ts": "export interface Held { value(x: string): unknown }\n" }, named: ["node_modules/mine/index.d.ts"] },
+  { name: "a name in the manifest of the project, beside imports of both packages", type: "Fn", files: { "package.json": JSON.stringify({ name: "own", type: "module", imports: { "#pkg": { types: "other", default: "pkg" } } }), "node_modules/other/package.json": '{ "name": "other", "types": "./index.d.ts" }', "node_modules/other/index.d.ts": AS_PKG, "conf.ts": 'import type {} from "pkg"\nimport type {} from "other"\nexport {}\n' }, from: "#pkg" },
+  { name: "types: a path to a file of a package", type: "Held", files: { "node_modules/other/held.d.ts": `${HELD}\n` }, options: { types: ["./node_modules/other/held.d.ts"] } },
+  { name: "a reference by a path to a file of a package", type: "Held", files: { "conf.ts": '/// <reference types="./node_modules/other/held" />\nexport {}\n', "node_modules/other/held.d.ts": `${HELD}\n` } },
+  // Both programs have the same files here: only where an import leads tells them apart.
+  { name: "paths: a package for another one, both of them used", type: 'import("dep").Held', files: { ...DEP, ...OTHER, "conf.ts": BOTH("dep") }, options: { paths: { dep: ["./node_modules/other/index.d.ts"] } } },
+  { name: "paths: another package for that of the project, both of them used", type: "Fn", files: { "node_modules/other/index.d.ts": AS_PKG, "conf.ts": BOTH("pkg") }, options: { paths: { pkg: ["./node_modules/other/index.d.ts"] } } },
+  // And here no import does: the type stands in a file without one.
+  { name: "typeRoots in a package, a type that needs no import", type: "Held", files: { "node_modules/pkg/refers.d.ts": '/// <reference types="held" />\nexport {}\n', "conf.ts": 'import type {} from "pkg/refers.js"\n', "node_modules/other/held/index.d.ts": "interface Held { value(x: string): unknown }\n" }, options: { typeRoots: ["./node_modules/other"] } },
 ]
 
+const NODE_TYPES = { "node_modules/@types/held/index.d.ts": "declare const held: 1\n" }
+const JSX = "export namespace JSX { interface Element { readonly a: 1 } interface IntrinsicElements { a: object } }\nexport declare const jsx: unknown, jsxs: unknown, jsxDEV: unknown, Fragment: unknown\n"
+const jsxOf = (name: string): Way["files"] => ({
+  [`node_modules/${name}/package.json`]: JSON.stringify({ name, version: "1.0.0", exports: { "./jsx-runtime": { types: "./jsx-runtime.d.ts" }, "./jsx-dev-runtime": { types: "./jsx-dev-runtime.d.ts" } } }),
+  [`node_modules/${name}/jsx-runtime.d.ts`]: JSX, [`node_modules/${name}/jsx-dev-runtime.d.ts`]: JSX,
+})
 /** The same projects without the declaration. */
 const HARMLESS: readonly Way[] = [
   { name: "a module without export as namespace", type: "Tool", files: { "conf.d.ts": `export ${HELD}\n` } },
@@ -98,6 +114,11 @@ const HARMLESS: readonly Way[] = [
   { name: "paths for the files of the project", type: 'import("dep").Held', files: { ...DEP, ...OTHER, "src/own.ts": `export ${HELD}\n`, "conf.ts": 'import type { Held } from "@/own.ts"\nexport type More = Held\n' }, options: { paths: { "@/*": ["./src/*"], "./*": ["./src/*"] } } },
   { name: "settings that choose nothing", type: 'import("dep").Held', files: { ...DEP, ...BY_CONDITION }, options: { moduleSuffixes: [""], customConditions: [], resolvePackageJsonExports: true, libReplacement: false, rootDirs: [".", "./src"], typeRoots: ["./node_modules/@types"] } },
   { name: "a condition of the package itself, as the module kind reads it", type: 'import("dep").Held', files: { ...DEP, "package.json": '{ "type": "module" }', "node_modules/dep/node.d.ts": "export type Held = 1\n", "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", type: "module", exports: { node: { types: "./node.d.ts" }, types: "./index.d.ts" } }) }, options: { module: "NodeNext", moduleResolution: "NodeNext" } },
+  { name: "types by their name", type: "Tool", files: NODE_TYPES, options: { types: ["held"] } },
+  { name: "a reference to types by their name", type: "Tool", files: { ...NODE_TYPES, "conf.ts": '/// <reference types="held" />\nexport {}\n' } },
+  { name: "JSX", type: "Tool", files: { "c.tsx": "export const c = <a />\n", ...jsxOf("react") }, options: { jsx: "react-jsx" }, named: ["c.tsx"] },
+  { name: "JSX of another package", type: "Tool", files: { "c.tsx": "export const c = <a />\n", ...jsxOf("preact") }, options: { jsx: "react-jsx", jsxImportSource: "preact" }, named: ["c.tsx"] },
+  { name: "JSX for development", type: "Tool", files: { "c.tsx": "export const c = <a />\n", ...jsxOf("react") }, options: { jsx: "react-jsxdev" }, named: ["c.tsx"] },
 ]
 
 const root = mkdtempSync(join(tmpdir(), "tsl-all-files-"))

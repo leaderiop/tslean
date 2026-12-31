@@ -10,15 +10,12 @@ import type { CheckerAdapter, Node, Program, SourceFile } from "../tsapi.ts"
  * No list of them is kept here. The checker opens the packages a second time, with nothing of the project but its imports of packages, where they
  * stand. Each file of a package must be in both programs, and each import must lead to the same files in both. */
 
-/** `ModuleKind` and `ModuleResolutionKind` by their numbers: a tsconfig has the names, and a number in it is dropped without a word. */
+/** `ModuleKind` by its numbers, from which the module resolution follows: a tsconfig has the names, and a number in it is dropped without a word. */
 const MODULE: Readonly<Record<number, string>> = { 1: "CommonJS", 5: "ES2015", 6: "ES2020", 7: "ES2022", 99: "ESNext", 100: "Node16", 101: "Node18", 102: "Node20", 199: "NodeNext", 200: "Preserve" }
-const RESOLUTION: Readonly<Record<number, string>> = { 3: "Node16", 99: "NodeNext", 100: "Bundler" }
 
 interface Options {
   readonly module?: number
-  readonly moduleResolution?: number
   readonly allowJs?: boolean
-  readonly resolveJsonModule?: boolean
   readonly types?: readonly string[]
   readonly jsx?: number
   readonly jsxImportSource?: string
@@ -72,7 +69,7 @@ function compared(files: readonly SourceFile[], program: Program, adapter: Check
   alone.set(config, JSON.stringify({
     // Of the settings only what says how a package is read at all, and not which file an import means.
     compilerOptions: {
-      module: MODULE[options.module ?? -1], moduleResolution: RESOLUTION[options.moduleResolution ?? -1], allowJs: options.allowJs, resolveJsonModule: options.resolveJsonModule,
+      module: MODULE[options.module ?? -1], allowJs: options.allowJs,
       target: "ESNext", strict: true, noEmit: true, skipLibCheck: true, types: (options.types ?? []).filter(isPackageName),
     },
     files: [...expected.keys()],
@@ -82,10 +79,8 @@ function compared(files: readonly SourceFile[], program: Program, adapter: Check
     if (second === undefined) return false
     const paths = installed(program)
     if (paths.join("\n") !== installed(second.program).join("\n")) return false
-    const same = (path: string, positions: readonly number[], before: readonly string[]): boolean => {
-      const after = second.declaringFilesAt(path, positions)
-      return after?.length === before.length && after.every((paths, index) => asText(paths) === before[index])
-    }
+    const same = (path: string, positions: readonly number[], before: readonly string[]): boolean =>
+      second.declaringFilesAt(path, positions)?.every((paths, index) => asText(paths) === before[index]) === true
     return [...expected].every(([path, { positions, leads }]) => same(path, positions, leads)) && paths.every((path) => {
       const file = program.getSourceFile(path)
       if (file === undefined) return false
