@@ -196,6 +196,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-exports-object" },
   // T-P6-521: what the search for code that nobody read asks.
   { fixture: "panic-unread-code" },
+  // T-P6-669: an overload set whose signature has no name, used, and one that is refused, so a lost read of the declarations of the name lets no use through.
+  { fixture: "panic-nameless-signature" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -707,6 +709,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-changed-built-in/given": ["propertyNamed", "baseConstraint", "isAssignable", "indexInfos", "tupleElements", "typeArguments", "properties", "resolveAll", "literalsAsKinds", "primitiveType", "nonNullable", "typeSymbol"],
   "panic-exports-object": ["resolveAll", "symbolAt", "canonicalSymbol", "shorthandValueSymbol", "typeOfSymbol", "properties", "typesAt", "unionParts", "typeSymbol"],
   "panic-unread-code": ["canonicalSymbol", "resolveAll", "symbolAt", "typeAt", "unionParts", "callSignatures"],
+  "panic-nameless-signature": ["resolveAll"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

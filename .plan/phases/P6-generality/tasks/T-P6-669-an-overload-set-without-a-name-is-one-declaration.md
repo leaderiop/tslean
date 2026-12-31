@@ -76,3 +76,7 @@ TypeScript takes this without an error. `overloadRun` (`lower/module.ts`) puts t
 - **Rows:** the program of the reviewer with a result that fits and one that does not, and the same comment before a set that fits.
 - **Hand mistakes** on the changed lines: 3, all killed. The other 5 of the first round are in lines that did not change.
 - **Ran:** `tsc`, `check-test-types`, `overload-implementations` of the front end, 38 passed. `overloaded-declaration` and `overloaded-functions` passed on the same source, before the last edit of the test file.
+
+### 2026-12-31T12:30Z · obj-O1 · third round (tests only)
+- **The sweep of lost checker reads reaches the new question** (`declarationsOf` in `moduleDeclId`), asked by the reviewer: fixture `panic-nameless-signature`, a set that fits and is used, a set that is refused and is used, and a use of that use. A panic at any of its reads accepts nothing that is refused without it.
+- **Ran:** `lower-panic-fixtures` and both files `overload-implementations`, 312 passed. No source file changed.
