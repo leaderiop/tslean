@@ -9,7 +9,8 @@ import { arbitraryFor } from "../../../drt/src/arbitrary.ts"
 import { ANSWERS, declsOf } from "../../../drt/src/handed.ts"
 import type { TsOutcome } from "../../../drt/src/tsrunner.ts"
 import { REPO } from "./lean-probe.ts"
-import { stringTerm, thrownTest, valuePrinter } from "./value-printer.ts"
+import { stringTerm } from "./scalar-terms.ts"
+import { thrownTest, valuePrinter } from "./value-printer.ts"
 
 /** T-P6-704: functions that the comparison hands in, also inside a record, a list or an answer. In Node such a function picks one of its drawn answers by its arguments,
  * and may throw. What it was called with is recorded, in the order of the calls of all of them. In Lean it is the table of that record. The

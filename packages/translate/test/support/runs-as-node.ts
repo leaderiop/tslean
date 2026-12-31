@@ -4,7 +4,7 @@ import { expect } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { type Translation, translate } from "../../src/translation.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
-import { numberTerm } from "./value-printer.ts"
+import { numberTerm } from "./scalar-terms.ts"
 
 /** Every exported function `(n: number) => number | boolean` of some modules of a program, run in Node and `#guard`ed in the emitted
  * Lean of the whole program. */
