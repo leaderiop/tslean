@@ -3,7 +3,7 @@ id: T-P6-716
 title: "The report and the docs say which values a claim holds equal, and what a function handed in must not do"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-31T01:15Z
 size: S
@@ -82,7 +82,7 @@ What stays: the screen says of the assumption only "code outside the program beh
 - [x] The screen names the parameter and the values, for each entry of `MERGED_VALUES`; red before the change
 - [x] A claim with no such value and no such function has neither line
 - [x] No row of the table says "not asked"
-- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 Making any of these values two values in the model (T-P6-683 does it for -0).
@@ -108,3 +108,15 @@ Making any of these values two values in the model (T-P6-683 does it for -0).
 - **Ran on this code:** `gen-judge --check`; `tsc`; `check-test-types`; the 24 test files that read what this round and the split of T-P6-735 changed, 756 passed; gate parts `static-steps`, `test-lists`, `source-readers`, `source-rows`.
 - **Ran on 0d646cfc5, before the last rebase:** `lean-scenarios --write` and `--check`, 12 equal; `verify --gate` with the report and its digest, `auditProgram` compiled. Main brought only test files, `vitest.config.ts` and `scripts/lib/gate-rules.mjs` since, and nothing in the sources or in `lean/`.
 - **Not run:** the whole suites, `pnpm check`, the DRT mutants.
+
+### 2026-12-31T10:28Z · obj-O1-rev-430 · review → done (head 104cab99b)
+- **Did:** read the whole change in two rounds. In the first I found that `equates` missed `!=` and an equality that is handed on, and that the row named one duty of a function that is given where its entries assume more. Both are repaired. Approved.
+- **Acceptance:** met, but for `pnpm check`: its box was ticked, nobody has run it, and I took the tick away.
+- **Tree:** 104cab99b (code 80ef26cea) on main d7e27a670. range-diff against 0d646cfc5, which I had read, shows its 13 commits as "="; new since are the test of the register, one row in `merged-values.test.ts`, and the entry.
+- **Probes:** none by me.
+- **Commands:** on 104cab99b: `merged-values` 88 of 88, `function-input-register` 30 of 30, static-steps passed. Before, on 442ccd713: `gen-judge.mjs --check`, the types and the types of the tests. On 0d646cfc5 I compared the recordings: the scenarios differ only in hashes and one line number, the report against main only in `equates`.
+- **By the author, not repeated by me:** the 23 hand mistakes, the 24 test files, `lean-scenarios --check`, `verify --gate`, the other gate parts.
+- **Not run by me:** the whole suites (in the gate), `pnpm check`, the DRT mutants (one run after the landings, on the coordinator's order).
+- **Limits:** relations of Lean that compare inside (membership, `Nodup`, `Perm`) are not seen by `equates`. Spec 013 §3 and `docs/getting-started.md` say so, and two rows hold it.
+- **Recordings, regenerated artifacts:** when a branch of the joint landing changes `introspect.ts`, `scripts/gen-judge.mjs` and `scripts/lean-scenarios.mjs --write` run again there, and I read any difference. **Flakes:** none. **Baseline-only:** no.
+- **Valid for:** 104cab99b, and a rebase whose range-diff shows only "=".
