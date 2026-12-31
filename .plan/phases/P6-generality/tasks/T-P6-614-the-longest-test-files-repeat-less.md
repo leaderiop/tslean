@@ -156,3 +156,13 @@ Where another machine makes other bytes, it only loses the gain; look at GitHub'
 - **`test-tree-purity`:** `gen-judge.mjs` wrote into the repository without a `--check`. It has one now: it builds the text again, writes no file of the repository, and ends with 1 where `lean/TsLeanJudge.lean` or `judge-built.ts` is not what it would write. It stands in `SCRIPT_ALLOWED` with its reason and that code; the row names three generators. Both modes build in a temporary folder with the settings of the repository, so the compiled file of the repository is no longer removed under a run beside it.
 - **`translate-front-free-guard`:** `verify-shipped-build.test.ts` stands in `KEEP_FRONT`. Its rows run the whole of `verify`: two on new projects by the command line, the others on the corpus in this process, with one extraction. A recording is no way out: it holds no schema domains, so the extraction step would fail, and each `exit 1` of those rows would be there for another reason than the compiled file.
 - **By hand:** `--check` on the committed files: 0. A line more in `TsLeanJudge.lean`: 1, that file named. Another hash in `judge-built.ts`: 1, that file named; then the write mode gives back the committed bytes.
+
+### 2026-12-31T06:56Z · obj-O7 · what a user gains per `verify`, by processor time
+There is no quiet window, so this is processor time (user + system) and not the clock. Before is 4c6d03511, after is 0054a3e26, in turns, on a loaded machine; the first run of each, which fills the caches, does not count.
+
+| `verify` of | before, two runs | after, two runs | gain, mean |
+| --- | --- | --- | --- |
+| a small project with a proof library | 25.2 and 31.8 s | 17.1 and 19.1 s | 10 s of 28 |
+| the corpus | 49.8 and 64.7 s | 49.2 and 54.0 s | 6 s of 57 |
+
+For the small project each run after is below each run before. For the corpus they are not apart: one pair differs by half a second only, so its gain is likely and not shown.

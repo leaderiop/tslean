@@ -120,3 +120,8 @@ On the coordinator's order. The code of obj-O2 is ported onto T-P6-703 (`tsl/T-P
 - **Lands with T-P6-703 or after it, never before.**
 - **Not run:** `pnpm check`. Whole suites: in the gate.
 - **Valid for:** c17775d73, and a move of it whose range-diff shows only "=".
+
+### 2026-12-31T06:56Z · obj-O7 · the criteria that needed a quiet machine
+- **Dropped, by the coordinator's decision of 2026-12-31:** the elapsed time of a cli suite beside one with 4 files and no rule at a like load. There is no quiet window, and the clock under load says nothing about the rule.
+- **Memory, counted:** the cli suite of a landing at place 2 on 2026-12-31, 11.4 GiB at the most of the 13.6 that the criterion allows. I did not check that it ran every file of the suite.
+- **Open:** a full check at 34 GiB at the most. The logs that are left at the landing places are of single suites and steps (the highest 11.4 GiB); I found none of a full check.
