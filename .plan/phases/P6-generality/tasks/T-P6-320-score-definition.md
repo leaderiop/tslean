@@ -33,6 +33,14 @@ touches:
   - "spec/changes/CCR-EL-784.md"
   - ".reports/tsl/census/generality/**"
   - "fixtures/golden/tsir/manifest.json"
+  - "packages/translate/test/recorded/**"
+  - "scripts/lib/gate-rules.mjs"
+  - ".plan/mutation-scope.json"
+  - "vitest.config.ts"
+  - "tests/mutation-scope.test.ts"
+  - "tests/import-layers.test.ts"
+  - "tests/translate-front-free-guard.test.ts"
+  - "tests/worker-result.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
