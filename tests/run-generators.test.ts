@@ -151,7 +151,7 @@ describe("run-generators.mjs: one place for all generators of a change (T-P6-670
   it("--long --known runs nothing: it names each long generator that the change asks for and that has no result for this tree (T-P6-794)", () => {
     const cache = { XDG_CACHE_HOME: path.join(dir, "cache") }
     const step = (name: string) => put(`scripts/check-steps/${name}.mjs`, 'export const inputs = { files: ["packages/front/src"] }\nexport const run = () => 0\n')
-    const all = ["71-census-freshness", "88-census-generality-fresh", "88-qadi-e2e-fresh", "81-lean-scenarios"]
+    const all = ["71-census-freshness", "88-census-generality-fresh", "88-qadi-e2e-fresh"]
     all.forEach(step)
     git("add", "-A")
     commit("steps")
