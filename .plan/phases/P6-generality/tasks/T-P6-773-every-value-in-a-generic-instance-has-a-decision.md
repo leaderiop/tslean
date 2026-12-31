@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/translate/src/expr/claims.ts"
   - "packages/translate/src/facade.ts"
+  - "packages/translate/src/instance-nils.ts"
+  - "packages/translate/src/funs.ts"
   - "packages/translate/test/**"
   - "fixtures/provenance/**"
   - "vitest.config.ts"
