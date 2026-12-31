@@ -3,9 +3,9 @@ id: T-P6-249
 title: "A spread argument of a port operation with a rest parameter (`port.op(...xs)`) is refused TSL-E214"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-31T22:48Z
 size: S
 priority: normal
 depends_on: [T-P6-240, T-P6-360, T-P6-361]
@@ -25,12 +25,13 @@ touches:
   - "packages/translate/test/fixtures/port-operation-spread/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/011-effect-adapter.md"
-  - "spec/README.md"
-  - "fixtures/README.md"
+  - "spec/changes/CCR-EL-803.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-803
 ---
 
 # T-P6-249 — a spread argument of a port operation
@@ -77,3 +78,8 @@ is refused TSL-E214. `lowerPortOperation` (`adapters/effect.ts`) lowers each arg
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/arguments.ts`, `expr/ext-call.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-31T22:48Z · obj-O7 · claimed
+- By order of the coordinator, after T-P6-356. Reviewer: a7fb9eca0ca867727.
+- `touches`: the change record, the recordings and the provenance rows in place of the two READMEs.
+- Overlap in a file with an active task: `flows.ts` and spec 005 (T-P6-346), `ext-call.ts` (T-P6-356, my own), `external.ts` (T-P6-330).

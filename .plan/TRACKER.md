@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 159 |
-| `claimed` | 20 |
+| `todo` | 158 |
+| `claimed` | 21 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -722,7 +722,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-246](phases/P6-generality/tasks/T-P6-246-ownership-under-emission-names.md) | A written parameter named by an emitter word (`some`) is refused as not uniquely owned: the renaming for emission leaves the ownership facts at the old id | translate | S |  | — |  | `done` | wf183-impl-T-P6-246 |
 | [T-P6-247](phases/P6-generality/tasks/T-P6-247-binder-of-a-number-field.md) | A field named by a number and read where a test narrowed it is emitted under a name that is no Lean identifier (`let 0_some_3 ← …`) | translate | S |  | — |  | `done` | wf183-impl-T-P6-247 |
 | [T-P6-248](phases/P6-generality/tasks/T-P6-248-union-of-lists-of-unknown.md) | `Array.isArray` on a read that may give a field declared `unknown` or another one leaves a union of lists, and is refused | front | S |  | T-P6-215, T-P6-224, T-P11-14, T-P6-361 |  | `todo` | — |
-| [T-P6-249](phases/P6-generality/tasks/T-P6-249-spread-argument-of-a-port-operation.md) | A spread argument of a port operation with a rest parameter (`port.op(...xs)`) is refused TSL-E214 | front | S |  | T-P6-240, T-P6-360, T-P6-361 |  | `todo` | — |
+| [T-P6-249](phases/P6-generality/tasks/T-P6-249-spread-argument-of-a-port-operation.md) | A spread argument of a port operation with a rest parameter (`port.op(...xs)`) is refused TSL-E214 | front | S |  | T-P6-240, T-P6-360, T-P6-361 |  | `claimed` | obj-O7 |
 | [T-P6-250](phases/P6-generality/tasks/T-P6-250-unknown-parameter-of-a-port-operation.md) | A port with an operation that takes an `unknown` refuses every function that requires the port (TSL-E101) | front | S |  | T-P6-240, T-P6-218, T-P6-254, T-P13-03 |  | `todo` | — |
 | [T-P6-251](phases/P6-generality/tasks/T-P6-251-record-claimed-as-text.md) | A record that a type predicate claims is a text (`{ length: number }` tested by `x is string`) is emitted as the record at a text's place: Lean rejects the module | translate | S |  | T-P6-244 |  | `done` | wf190-impl-T-P6-251 |
 | [T-P6-252](phases/P6-generality/tasks/T-P6-252-refusal-names-the-source-local.md) | A refusal names a local by the id its emission uses (`some#0`, `x#2`), which the source does not contain | translate | S |  | T-P6-360 |  | `done` | obj-O7-rev-421 |
