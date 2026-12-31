@@ -19,6 +19,7 @@ touches:
   - "spec/scripts/extraction-dashboard.ts"
   - "scripts/lib/gate-rules.mjs"
   - "tests/pipe-11-lean-run.test.ts"
+  - "tests/test-tree-purity.test.ts"
   - ".plan/PROTOCOL.md"
   - ".lake/config/0/lakefile.olean.lock"
   - ".lake/config/0/lakefile.olean.trace"
