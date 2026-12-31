@@ -279,6 +279,36 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(readFileSync(notes, "utf8")).not.toContain("end a")
     expect(git(primary, "rev-parse", "main")).toBe(theirs)
   })
+  it.each([
+    ["post-merge", false],
+    ["pre-commit", false],
+    ["post-merge", true],
+    ["pre-commit", true],
+  ])("ended in the middle of the merge, in the hook %s, its git ended too: %s: main has moved, and the log says it", async (hook, group) => {
+    const { dir, primary, start, theirs } = behind({ "shared/x": "1" })
+    // Git waits in this hook: after it has moved main, or before the commit of the trackers.
+    put(dir, `hooks/${hook}`, `#!/bin/sh\n: > "$GATE_NOTES/in-hook"\nfor i in $(seq 600); do [ -e "$GATE_NOTES/go" ] && exit 0; sleep 0.05; done\n`)
+    chmodSync(path.join(dir, "hooks", hook), 0o755)
+    git(primary, "config", "core.hooksPath", path.join(dir, "hooks"))
+    const child = start("--merge")
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await until(() => existsSync(path.join(dir, "in-hook")))
+    const second = readFileSync(`/proc/${child.pid}/task/${child.pid}/children`, "utf8").trim()
+    expect(second).toMatch(/^\d+$/)
+    if (group) process.kill(-Number(second), "SIGTERM")
+    else child.kill("SIGTERM")
+    if (!group) expect(await ended).toBe(143)
+    writeFileSync(path.join(dir, "go"), "")
+    await until(() => !existsSync(`/proc/${second}`))
+    await ended // 0 when the second gate had finished all of it before it saw the signal
+    const said = readFileSync(path.join(dir, "said.txt"), "utf8")
+    expect(said).not.toContain("REFUSED")
+    const range = /MERGED T-P0-01 as [0-9a-f]+\. All of it is taken back with: git revert --no-edit ([0-9a-f]+)\.\.([0-9a-f]+)\n/.exec(said)!
+    expect([git(primary, "rev-parse", range[1]!), git(primary, "merge-base", "main", range[2]!)]).toEqual([theirs, git(primary, "rev-parse", range[2]!)])
+    if (group && hook === "pre-commit") return expect(said).toMatch(/T-P0-01 IS MERGED, but git commit [^]*failed[^]*Repair the trackers/)
+    expect(git(primary, "log", "-1", "--format=%s")).toBe("T-P0-01: regenerate both trackers (done)")
+    expect(git(primary, "status", "--porcelain")).toBe("")
+  })
   it("the stress part that still reads the worktree ends before the rebase, and a red one stops it", async () => {
     const { dir, primary, work, gate, start, said, commit } = world({ "front/x": "1", ...DONE })
     for (const file of ["first-is-enough", "hold-stress", "red-stress"]) writeFileSync(path.join(dir, file), "")

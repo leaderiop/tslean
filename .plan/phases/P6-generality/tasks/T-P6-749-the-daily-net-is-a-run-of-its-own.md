@@ -33,7 +33,6 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "scripts/gate.mjs"
   - "tests/gate-main-moved.test.ts"
-  - "tests/gate-together.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
@@ -155,3 +154,16 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 - **Real parts, by the author:** 8 of 39 files compared before it gave way; one late file with the new rule; the check-steps, 103 of 103. No record was wrong. They ran on the code that the handoff names, not all on the last head.
 - **Not shown by a real part:** that a part gives way under the new rule for the choice of files. The rows show it.
 - **Open, by obj-O3 after the landing:** clock and processor time of one real day. The lines for the sentinel go in after the landing, by the coordinator. Until then the net is not in use, and this entry does not say that it is.
+
+### 2026-12-31T10:13Z · a091-successor-2 · note, two more commits for the landing
+- By the coordinator's word, two repairs about an ended gate travel with this task, for the gate's files then change once.
+- **1. A row that was too strict:** `tests/gate-main-moved.test.ts`, "ending it ends the gate of the merged tree, and nothing is merged", was red twice today under load (e4e663dfd, a1a72c364). An ended `gate.mjs --merge` signals the gate of the merged tree and exits without waiting for it. That one lived up to 2.0 s longer at a load of about 100, and the row gave it 500 ms. Now the row waits until it is gone. What the row asks stays the same.
+- **Can an ended gate still move main?** Tried with throwaway rows on d7e27a670:
+  - `gate.mjs --merge` ended while the last check runs or up to 400 ms after it (8 trials), and `gate-together.mjs` ended before its merging gate has asked whether its caller lives (2 trials): main does not move.
+  - `gate-together.mjs` ended inside the merge (5 trials): the merge is finished whole and the log says MERGED, though the caller sees 143. Every check was green.
+- **2. A fault in `scripts/gate.mjs`:** when main has gained code, a second gate merges, and a signal went to the whole process group of that one, the git command of the merge included. Main had moved, the log said `REFUSED: git merge --ff-only ... failed`, or the same of the commit of the trackers, which then stayed changed in the primary checkout. Now:
+  - the first gate signals the second one alone, which ends its own checks and finishes a merge that it has begun;
+  - MERGED is said as soon as main has moved, before the trackers, with the command that takes all of it back;
+  - what fails after that says `<task> IS MERGED, but ...` and never REFUSED, with exit code 3 as before.
+- Four rows, in throwaway repositories: ended just after git has moved main and before the commit of the trackers, each with the first gate signalled and with the whole group of the second one, as the end of a scope does it. All four are red with `scripts/gate.mjs` of 50065582e: the log says REFUSED.
+- Not covered: SIGKILL of git itself in the middle of the merge.

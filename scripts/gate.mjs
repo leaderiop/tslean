@@ -208,6 +208,8 @@ function checksOf(base, tasks, values, to = treeNow()) {
 const running = new Set()
 /** The stress part that this gate has started. It outlives a gate that ends, and not one that is ended: nobody would read its result (T-P6-447). */
 let ownStress = null
+/** The gate of the merged tree, which this one has started. It ends its own checks, and what it has begun of a merge it finishes: its group holds the git of that merge. */
+let second = null
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
     for (const { pid } of running) {
@@ -217,6 +219,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
         // it has just ended
       }
     }
+    second?.kill("SIGTERM")
     ownStress?.kill("SIGTERM") // a gate itself: it ends its check, or has ended
     process.exit(128 + os.constants.signals[signal])
   })
@@ -631,7 +634,7 @@ async function followMain(main, gained, tasks, values, round) {
   say(`main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}${gained.length > 3 ? "…" : ""}): rebased, and the gate runs again on what they can affect`)
   const args = [...tasks.flatMap((task) => ["--task", task]), ...(values.without ?? []).flatMap((id) => ["--without", id]), ...(values["whole-front"] ? ["--whole-front"] : [])]
   const child = spawn(process.execPath, [import.meta.filename, "--merge", "--round", String(round + 1), "--for", values.for ?? `${process.pid}:${processStart(process.pid)}`, ...args], { cwd: root, stdio: ["ignore", "inherit", "inherit"], detached: true })
-  running.add(child)
+  second = child
   return new Promise((resolve, reject) => child.on("error", reject).on("exit", (code) => resolve(code ?? 1)))
 }
 
@@ -682,24 +685,42 @@ async function merge(values) {
       if (values.for !== undefined && (pid === undefined || processStart(Number(pid)) !== start)) refuse("the gate that started this one is gone: nothing is merged")
       if (git(root, "rev-parse", "main") !== main) return false
       if (git(primary, "branch", "--show-current") !== "main") refuse("the primary checkout is not on main")
-      git(primary, "merge", "--ff-only", head)
-      const made = (script, flag) => {
-        const result = spawnSync("node", [`scripts/${script}`, flag], { cwd: primary, encoding: "utf8" })
-        if (result.status !== 0) refuse(`${task} IS MERGED, but ${script} ${flag} failed: repair ${script === "check-plan.mjs" ? "the trackers" : "spec/CHANGES.md"} now\n${result.stderr}`)
+      try {
+        git(primary, "merge", "--ff-only", head)
+      } catch (error) {
+        if (git(root, "rev-parse", "main") !== head) throw error // else git was ended after it had moved main
       }
-      made("check-plan.mjs", "--write")
-      made("spec-changes.mjs", "--write")
-      const authors = git(primary, "log", "-1", "--format=%(trailers:key=Co-Authored-By)", head) // those of the last commit of the task
-      const trackers = [".plan/TRACKER.md", ".tasks/TRACKER.md", "spec/CHANGES.md"].filter((file) => existsSync(path.join(primary, file)))
-      if (git(primary, "status", "--porcelain", "--", ...trackers) !== "") git(primary, "commit", "-q", "-m", `${task}: regenerate both trackers (done)${authors === "" ? "" : `\n\n${authors}`}`, "--", ...trackers)
-      made("check-plan.mjs", "--check-trackers")
-      made("spec-changes.mjs", "--check")
+      // At once: whatever ends this gate or fails below, it is on main.
+      say(`MERGED ${task} as ${head.slice(0, 9)}. All of it is taken back with: git revert --no-edit ${main.slice(0, 12)}..${head.slice(0, 12)}`)
+      try {
+        finish(primary, task, head)
+      } catch (error) {
+        throw error instanceof Refused ? new Unfinished(`${task} IS MERGED, but ${error.message}\nRepair the trackers and spec/CHANGES.md on main now`) : error
+      }
       return true
     })
-    if (merged) return say(`MERGED ${task} as ${head.slice(0, 9)}`)
+    if (merged) return
     if (round >= MAX_ROUNDS) refuse(`main moved ${MAX_ROUNDS} times in a row: try again`)
     say("main moved: once more")
   }
+}
+
+/** What is on main already, and what follows it there is not done. */
+class Unfinished extends Error {}
+
+/** Makes the trackers and spec/CHANGES.md of main again after a merge, and commits them. */
+function finish(primary, task, head) {
+  const made = (script, flag) => {
+    const result = spawnSync("node", [`scripts/${script}`, flag], { cwd: primary, encoding: "utf8" })
+    if (result.status !== 0) refuse(`${script} ${flag} failed: ${result.stderr}`)
+  }
+  made("check-plan.mjs", "--write")
+  made("spec-changes.mjs", "--write")
+  const authors = git(primary, "log", "-1", "--format=%(trailers:key=Co-Authored-By)", head) // those of the last commit of the task
+  const trackers = [".plan/TRACKER.md", ".tasks/TRACKER.md", "spec/CHANGES.md"].filter((file) => existsSync(path.join(primary, file)))
+  if (git(primary, "status", "--porcelain", "--", ...trackers) !== "") git(primary, "commit", "-q", "-m", `${task}: regenerate both trackers (done)${authors === "" ? "" : `\n\n${authors}`}`, "--", ...trackers)
+  made("check-plan.mjs", "--check-trackers")
+  made("spec-changes.mjs", "--check")
 }
 
 // --- the check no merge waits for --------------------------------------------
@@ -750,7 +771,7 @@ try {
   else if (values.only !== undefined) await only(values)
   else await gate(values)
 } catch (error) {
-  if (!(error instanceof Refused || error instanceof LockRefused)) throw error
-  console.error(`gate: REFUSED: ${error.message}`)
+  if (!(error instanceof Refused || error instanceof LockRefused || error instanceof Unfinished)) throw error
+  console.error(`gate: ${error instanceof Unfinished ? "" : "REFUSED: "}${error.message}`)
   process.exitCode = 3
 }
