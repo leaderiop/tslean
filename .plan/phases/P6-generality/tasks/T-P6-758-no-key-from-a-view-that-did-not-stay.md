@@ -3,7 +3,7 @@ id: T-P6-758
 title: "A test file whose view did not stay as it was made gets no key, and a row of the gate rests on no order"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T02:15Z
 size: S
@@ -72,3 +72,21 @@ The row of `tests/gate-together-made.test.ts` "nothing moves: it ran once, in th
 - **The row of the gate in every order:** by the way it is written, for it reads no order any more. The two orders were not forced one by one.
 - **Checks on d9bd2eeaf** (on main 9bdb9c0ae): types; test-tree-purity 37 tests, gate-table 58, check-plan 270, pipe-11-lean-run 20, gate-together-made 37, declared-inputs 36 (in both views); gate parts source-readers, static-steps, guards, source-rows, documents, test-lists, script-steps-lean, gate-readers: all green. On 215d84b48, before the rebase, `script-steps-lean` left `.reports/data/extraction-dashboard.json` with its inode and both times. On the commits before that, on an older base: shadow-extractions 24, vitest-projects 13, tests-of-packages 9, test-reuse 108 tests, green; not run again.
 - **Not run:** `pnpm check`.
+
+### 2026-12-31T06:48Z · obj-O1-rev-430 · review → done (head 11a86cca8)
+**Did:** Read the whole change. Approved.
+- **The view:** its two lower layers are copies, not links, so no other view and no test changes the inode or the time of a file there. That the kernel would write into them does not happen: writes go to the upper folder. So the comparison sees each loss and each exchange, and a run that nobody disturbs keeps its key.
+- **The place of the view:** the letters of `mkdtempSync` take away the clash with a left folder, and the search for left folders finds both forms of the name.
+- **The longer list of exceptions, judged:** right. That row asks for scratch folders which are made in the worktree, and tells them by the name `tmpdir`. This folder can never lie there, since `startViews` throws for a folder of records inside the worktree, and it has to stand beside the records, because the next run looks there for what a killed run left.
+- **The row of the gate:** only the gate gives `--kept`, so the row asks who started the check, and the order of two starts no longer matters.
+- **The dashboard:** compares, and writes with `--write` only. A corpus change that forgets it is red with the command to run. `g2-pack.mjs` takes the output only.
+- **The two `.lake/config/0` files:** as I approved them at 296575f43.
+**Acceptance:** all four criteria are met. "In every order of the two starts" is met by the way the row is written, as the author says; I see no order in it either.
+**Tree:** nothing was changed by me but this file.
+**Probes:** two real declared files, `tests/load-flakes.test.ts` and `tests/declared-inputs.test.ts`, run in views by `test-record.mjs run`: 74 of 74 green, each a second time with its declared list alone; asked again, both are reused, so an undisturbed view still gives a key. The second one makes views inside a view. The dashboard, run as a check: exit 0, no tracked file changed.
+**Commands:** `declared-inputs` 36, `pipe-11-lean-run` 20, `gate-together-made` 37, `test-tree-purity` 37, each file alone, green. `static-steps`: passed. `check-plan`: no error.
+**By the author, not repeated by me:** the rows red on the code before, the gate parts, the list of the other checks that have a committed file, the comparison by the clock.
+**Not run by me:** the whole suites: in the gate. No mistakes on purpose.
+**Limits:** when a view goes and the test turns red for it, the run is red and not only without a key, as before. Files that go and come back as the very same within one run are not seen.
+**Recordings, regenerated artifacts, flakes, baseline-only:** none.
+**Valid for:** this head, and a move of it that `git range-diff` shows with "=" only.
