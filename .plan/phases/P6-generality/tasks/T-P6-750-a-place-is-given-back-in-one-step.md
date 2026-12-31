@@ -3,7 +3,7 @@ id: T-P6-750
 title: "A run of the queue does not die when another one takes a place at the moment it is given back"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T23:59Z
 size: S
@@ -72,3 +72,15 @@ A run that was killed between the two steps left an empty `slot-suite-0`. Its ow
 
 **Run on 182462359, green:** static-steps and source-readers; types of the tests; `check-slots.test.ts` with its record (22 rows); `check-gate-readers` (1,231 of 1,232 test files have a record that counts). **Not run by me to the end:** `affected-tests.mjs --run`, stopped for this handoff before the first file had ended, and started again on this head. **Not run:** the full check.
 **For the landing:** `check-slots.mjs` is in the key of no test record; 72 of 1,248 test files read it and run once more.
+
+### 2026-12-31T00:06Z · obj-O1-rev-430 · review → done (head 86bc8e27b)
+  - **Did:** read the change, the whole of `check-slots.mjs`, and the places where `heavy.mjs` gives its slot back; looked through the other locks and stores for the same two steps. Approved.
+  - **Acceptance:** all three criteria are met. The author found one place that I had missed: `dropRecord` and `writeRecord` of `test-record.mjs`, repaired in T-P6-718. Whole suites: in the gate.
+  - **Tree:** 182462359 on 6f992d0ae, own worktree; 86bc8e27b changes the task file only.
+  - **Probes:** both new rows with main's `check-slots.mjs`: red, the first in round 18 with ENOTEMPTY, the second with an empty `slot-suite-0` left; green with the repair. Three processes that take and give back one name for 4 s: about 14,000 times ENOTEMPTY in 98,000 rounds with the removal at its place, none with the rename first. Four processes that clear the same 20,000 folders at once: no error. No mistake planted.
+  - **Commands:** on 182462359: check-slots, heavy-queue, heavy-guards, blocking-calls-guard, script-limits, handed-over and run-check-known-failures, 248 tests, exit 0. Static steps: the partial run passed.
+  - **By the author, not repeated by me:** source-readers, check-gate-readers (1,231 of 1,232 test files with a record), the rounds of the red row, the four mistakes made on purpose. `affected-tests.mjs --run` had not ended when I wrote this; the author reports a red file to the landing place.
+  - **Not run by me:** the whole suites; `pnpm check`.
+  - **Limits:** between `findHeld` and the rename the name could have another holder, if a reaper had wrongly taken the place away at that moment; the removal had the same gap. A branch without this commit gives back the old way.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+  - **Valid for:** 86bc8e27b, and each rebase of it whose range-diff shows only equal commits.
