@@ -18,6 +18,7 @@ touches:
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/"
+  - "docs/cli.md"
 kpis: []
 adrs: []
 evidence: []
@@ -38,11 +39,14 @@ Who runs `ts-lean verify` while something builds in the same folder gets a right
 
 ## Scope
 1. Every place in `packages/cli/src` that lists files of a build and then reads them is found and named here. A file that is gone, or that changes while it is read, does not get out as an error of Node.
-2. `verify` looks again a few times. When the folder does not come to rest it says which folder changes under it and that a build is probably running there, and ends with an exit code of its own kind of failure. It gives no verdict.
-3. A file that is half written when it is copied is found by its hash in the trace of its build, as T-P6-615 does. Shown by a row.
+2. `verify` looks again a few times. When the folder does not come to rest it says which folder changes under it and that a build is probably running there, and ends with exit code 2 and without a report. It gives no verdict. Exit code 1 says that the verdict is `fail`; today a crash has it too.
+3. A file that is half written when it is copied counts like one that vanished: what was read fits together, by the hashes in the traces of the builds (T-P6-615), or there is no verdict.
+4. Any unexpected error of `verify` ends with a message and exit code 2, not only this one. No report or digest of an earlier run stays at the path that was given, where a caller could take it for the new answer.
 
 ## Acceptance criteria
 - [ ] A row: a compiled file vanishes once between the listing and the reading; the verdict is the one without it.
 - [ ] A row: files vanish each time; `verify` names the folder, ends without a verdict, and no stack trace is printed.
 - [ ] A row: a compiled file is half written when it is copied; no verdict is given from it.
 - [ ] The same for the marks before and after the build of the proof library.
+- [ ] A row: another unexpected error, with a report of an earlier run at the path: a message, exit code 2, and no file there.
+- [ ] `docs/cli.md` says what the exit codes mean.
