@@ -28,6 +28,7 @@ export const onceIsEnough = (f: () => number | null): boolean => f() == null
 export const never = (n: number): boolean => n == null
 export const value = (n: number | null, m: number): boolean => n == m
 export const under = (p: P): P => ({ u: 5, ...p })
+export function made(k: boolean, x: string | null): string | null { const { v = "d" } = k ? { v: x } : {}; return v }
 export const local2 = (k: boolean): P => { const p: P = k ? { u: undefined } : {}; return { u: 5, ...p } }
 `
 async function extracted(exact: boolean) {
@@ -63,6 +64,12 @@ describe("an optional field that also admits null, in the TSIR (T-P6-766)", () =
     expect(fields.get("u")).toMatchObject({ optional: true, admitsUndefined: true, type: { k: "option", some: { k: "num" }, none: "both" } })
     expect(fields.get("plain")).toMatchObject({ optional: true, type: { k: "num" } })
     expect("admitsUndefined" in fields.get("n")!).toBe(!exact)
+  })
+
+  it.each([true, false])("has both nils in the type that the checker makes for `k ? { v: x } : {}`, which has no `undefined` (exactOptionalPropertyTypes %s)", async (exact) => {
+    const { module } = await extracted(exact)
+    const fields = module.types.flatMap((t) => (t.k === "record" ? t.fields : [])).filter((f) => f.name === "v" && f.optional && f.type.k === "option")
+    expect(fields.map((f) => f.type)).toEqual([{ k: "option", some: { k: "str" }, none: "both" }])
   })
 
   it("`== null` asks for each nil of the type, once where there is one", async () => {

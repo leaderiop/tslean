@@ -31,6 +31,7 @@ export const copied = (p: P): P => ({ ...p })
 export const updated = (p: P): P => ({ ...p, precision: null })
 export const given = (n: number | null): P => ({ precision: n })
 export const chain = (r: R): number => (r.next === null ? -1 : r.next === undefined ? -2 : r.next.n)
+export const defaulted = (n: number | null, k: boolean): number | null => { const { v = 5 } = k ? { v: n } : { v: 4 }; return v }
 export const variant = (s: Shape): string => (s.k === "x" ? (s.p ?? "none") : "y")
 `
 
@@ -55,7 +56,7 @@ async function against(source: string, exact: boolean, oracleOf: (modules: reado
   return { ...r, verdicts: Object.fromEntries(r.declarations.map((d) => [d.id.replace(/.*#/, ""), d.verdict])) }
 }
 const all = (names: readonly string[], verdict: string): Record<string, string> => Object.fromEntries(names.map((name) => [name, verdict]))
-const NAMES = ["chain", "copied", "given", "isNull", "isUndefined", "loose", "orElse", "read", "updated", "variant"]
+const NAMES = ["chain", "copied", "defaulted", "given", "isNull", "isUndefined", "loose", "orElse", "read", "updated", "variant"]
 
 describe("an optional field that also admits `null` against Node (T-P6-766)", () => {
   it("a missing key, `null` and a value go into the model and come back apart", { timeout: 600000 }, async () => {

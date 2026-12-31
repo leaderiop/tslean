@@ -300,6 +300,8 @@ export function mapPropertyField(
   // A field that holds an `unknown` value further down (a list of it, a record holding it) is a passthrough too (T-P0-46);
   // the uses pass judges the shapes a binding may hold. Not in a generic instance or a class (`unknownField` false).
   if (!unknownField && holdsUnknown(mapped, declarations(ctx))) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type, T-P0-46)`)
+  // The type that the checker makes for `c ? { x: v } : {}` leaves that `undefined` out: a missing key reads as `undefined` all the same.
+  if (nullable && mapped.k === "option") return { ...mapped, none: "both" }
   // Only a reference keeps the option: any other type has its absence on the field flag, as when it is stripped.
   if (keepsAlias && mapped.k === "option" && mapped.some.k !== "ref") return mapped.some
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
