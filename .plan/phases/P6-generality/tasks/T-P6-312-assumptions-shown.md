@@ -33,6 +33,8 @@ touches:
   - "spec/changes/CCR-EL-780.md"
   - ".plan/mutation-scope.json"
   - "scripts/lib/gate-rules.mjs"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
   - "scripts/lib/census-generality.mjs"
   - "tests/census-generality.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
