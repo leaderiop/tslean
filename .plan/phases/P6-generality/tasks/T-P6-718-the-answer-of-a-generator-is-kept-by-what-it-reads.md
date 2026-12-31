@@ -169,3 +169,10 @@ Two comments that said "task files alone" are corrected for T-P6-724, on the coo
   - **Limits:** a green run of the same file with other inputs, under way in another worktree when the file is dropped, loses its record too.
   - **Recordings, regenerated artifacts, flakes, baseline-only:** none new.
   - **Valid for:** da38d6a7b, and each rebase of it whose range-diff shows only equal commits. It takes the place of my entry for 18ff515b8.
+
+### 2026-12-31T03:24Z · obj-O7 · note after the landing
+The figure for the last criterion, measured by landing place 2 in the round that brought this to main (`run-generators.mjs`, wall time):
+- first start, db1f965c1, load about 100, at low weight: 8 min 23 s;
+- second start, 5691df2ce, load about 40, not at low weight: 70 s. Of it 46 s are `verify`, which ran again because something that it reads had changed; the others said that they were not run.
+
+Load, weight and base differ between the two, so this is no clean comparison, and there is no figure for a second start without this task. The criterion stays open for the coordinator to judge.
