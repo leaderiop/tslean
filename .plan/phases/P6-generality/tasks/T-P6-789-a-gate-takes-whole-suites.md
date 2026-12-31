@@ -3,7 +3,7 @@ id: T-P6-789
 title: "A gate can be told to take whole suites: the cli and drt suites of a wide task no longer wait behind the gate"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-landing-1
 claimed_at: 2026-12-31T18:58Z
 size: S
@@ -48,13 +48,30 @@ A changed path asks for the checks of the gate. A change of `packages/front` alo
 - A gate without the option, for a task that never had it, does what it did.
 
 ## Acceptance
-- [ ] `tests/gate-table.test.ts`: a row for each rule above
-- [ ] A test of the merge: refused while an asked suite has no green record, also when the merge does not name the suite
-- [ ] A test of `gate-together.mjs`: the option reaches the gate, the merge and the question for one check
-- [ ] Hand-applied mutants of each rule are killed
-- [ ] `node scripts/check-gate-readers.mjs --any`, `node scripts/check-test-types.mjs` and the tests that read `gate-rules.mjs` are green
+- [x] `tests/gate-table.test.ts`: a row for each rule above
+- [x] A test of the merge: refused while an asked suite has no green record, also when the merge does not name the suite
+- [x] A test of `gate-together.mjs`: the option reaches the gate, the merge and the question for one check
+- [x] Hand-applied mutants of each rule are killed
+- [x] `node scripts/check-gate-readers.mjs --any`, `node scripts/check-test-types.mjs` and the tests that read `gate-rules.mjs` are green
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T19:13Z · obj-landing-1 · claimed → review
+- Did: `pick` takes the names of suites and adds their rows (`SUITES`, `notASuite` in `scripts/lib/gate-rules.mjs`). `gate.mjs --suite <name>` keeps them by task in `tsl-gate/suites.asked` of the worktree; the list, the gate, `--only`, `--merge` and the gate of the merged tree all read them at one place, `checksOf`. `gate-together.mjs --suite` hands them to the gate and the merge; the question for the branch at fault finds them in that file. PROTOCOL §9.2 "What it leaves to the sentinel" has the sentence, and the line `NOT RUN HERE` names the option instead of "run them by hand".
+- To know:
+  - `--suite front` is the whole suite, with its stress part, as `--whole-front`.
+  - What was asked stays in that worktree. No option takes it back, and it does not follow the task to another worktree.
+  - `--list --suite` shows the checks and keeps nothing. `--merge --suite` keeps the name, and refuses until a gate has run that suite.
+  - A check that runs `within` an asked suite is no longer a row of its own, as when a path asks for the suite.
+- Acceptance: the 12 test files of the gate, its table and its readers, with `check-plan` → exit 0, 611 passed. `check-gate-readers.mjs --any` and `check-test-types.mjs` → exit 0. `gate.mjs --only` for `guards`, `source-readers`, `static-steps`, `source-rows` and `documents` → exit 0. The seven other test files that name `gate-rules.mjs` or judge the inputs (`affected-tests`, `ci-scope`, `declared-inputs`, `made-record`, `run-check-known-failures`, `run-generators`, `source-rows-guard`) → exit 0, 225 passed.
+- Seen on the real table: `--list --suite cli --suite drt` on this branch gives the list without it, and `cli-suite` and `drt-suite`.
+- **Not run:** `cli-suite` and `drt-suite` through the new option on real code; the first landing of a wide task does that. Whole suites of the packages: no package changes.
+- Tree: 4c8bc0d042b35bd55bc2ae9d0e3e8c8ed55f18e2
+- Probes: 15 faults, each alone, on `-t T-P6-789`, after a green run without a fault; all red. Two were alive at first. The option not handed on by `gate-together.mjs`: my red file was a path that no rule knows, so every check ran anyway. Only the first task of a slice kept: no row had two tasks. Both rows are repaired.
+- Flakes: none
+- Deviations: none
+- Open: T-P6-312 and T-P6-785 have `scripts/lib/gate-rules.mjs` in their touches too.
+- Next: review by a7951d5ea849e3dc6 (landing place 2).
