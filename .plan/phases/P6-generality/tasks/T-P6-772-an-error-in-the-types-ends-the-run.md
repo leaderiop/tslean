@@ -3,9 +3,9 @@ id: T-P6-772
 title: "An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-31T07:43Z
 size: M
 priority: normal
 depends_on: [T-P6-770]
@@ -42,6 +42,7 @@ An error in the body of a function or a constant (T-P6-464) or in its entry of t
 1. Types and codecs: the declaration is named, refused `TSL-E599`, and its users `TSL-E507`.
 2. Shapes and externals: the same where each declaration that shares the item can be named. Otherwise the run ends as today.
 3. It stays loud: `defects`, exit code 4, never counted as judged.
+4. Conditions of the coordinator (2026-12-31): the error refuses everything that depends on the item, never less. Where the dependents are not exactly known, the run ends as today, with a text that names the declaration or the file. The refused names are counted. A seam that throws at each of the six stages tests it. A stage that would need a large change stays loud, with the reason written down.
 
 ## Acceptance criteria
 - [ ] A row for a planted error in a type and in a codec: that type and its users are refused, another declaration is emitted, the defect is listed
@@ -52,3 +53,6 @@ An error in the body of a function or a constant (T-P6-464) or in its entry of t
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T07:43Z · obj-O9 · claimed
+- Branch `tsl/T-P6-772`, on ca631ba12 (T-P6-770, in review), on the coordinator's order.
