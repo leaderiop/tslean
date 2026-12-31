@@ -50,7 +50,7 @@ import { noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
 import { goneLandings, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { LockRefused, primaryCheckout, withMainLock } from "./lib/main-lock.mjs"
-import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
+import { littleRoom, NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
 const say = (message) => console.log(`gate: ${message}`)
 /** The exit code of `--only` when there was nothing to run: neither green nor red. scripts/gate-together.mjs knows it. */
@@ -566,6 +566,8 @@ async function judge(values) {
   const open = states.filter(({ state }) => state !== "green" && state !== "running").map(({ job }) => job)
   const short = open.length === 0 ? null : noRoomHere()
   if (short !== null) refuse(short)
+  const soon = open.length === 0 ? null : littleRoom({ folders: [root, "/tmp"] })
+  if (soon !== null) say(soon)
   if (open.some(({ later }) => later)) {
     await startStress()
     say("the stress part of the front suite runs on its own: `node scripts/gate.mjs --wait` before the worktree is removed")

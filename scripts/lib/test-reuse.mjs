@@ -39,7 +39,7 @@
  * `node scripts/test-record.mjs on` turns it on again and drops the records.
  */
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { MAX_START_LOAD } from "./check-slots.mjs"
@@ -54,45 +54,8 @@ import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, limitOf, lookUp, markable, marksOf, MEASURE, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
-
-/** Does this process still run? One that is not ours does. */
-function isRunning(pid) {
-  try {
-    process.kill(pid, 0)
-  } catch (error) {
-    return error.code !== "ESRCH"
-  }
-  return true
-}
-
-/** Makes `folder` and every folder in it writable; a link is not followed. A test can leave one that is read-only, and then nothing in it can be removed. */
-function openAll(folder) {
-  chmodSync(folder, 0o700)
-  for (const entry of readdirSync(folder, { withFileTypes: true })) if (entry.isDirectory()) openAll(path.join(folder, entry.name))
-}
-
-/** The name of the folder of a run, now and before T-P6-699; a branch from before that still makes the old one. */
-const RUN = new RegExp(`^(?:${MEASURE}|tsl-measure-)(\\d+)-`)
-
-/**
- * Removes what killed runs left in `folder`. What cannot be removed is named and stays: clearing up is never a reason to run without keys. On 2026-12-30 one such
- * folder made every suite of a landing run whole, without a record (T-P6-709). It stands here because a change of test-record.mjs ends every kept result; the
- * `pruneRuns` there has no other caller than its row.
- */
-export function clearRuns(folder, log) {
-  for (const name of existsSync(folder) ? readdirSync(folder) : []) {
-    const pid = Number(RUN.exec(name)?.[1])
-    if (!(pid > 0) || isRunning(pid)) continue
-    const left = path.join(folder, name)
-    try {
-      openAll(left)
-      rmSync(left, { recursive: true, force: true })
-    } catch (error) {
-      log(`test-reuse: what a killed run left cannot be removed and stays: ${left}: ${error.message}`)
-    }
-  }
-}
+import { buildTracer, changedParts, commitOf, dropRecord, git, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { clearRuns } from "./temporary-room.mjs"
 
 /** Begins the line of a run that reuses nothing at all and leaves no record. scripts/gate.mjs looks for it and says it in its own lines. */
 const NOTHING_REUSED = "test-reuse: every test file runs in vitest: "
@@ -284,7 +247,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       log(`test-reuse: ${what} could not be cleared up, which changes nothing else: ${error.message}`)
     }
   }
-  clear("what killed runs left", () => clearRuns(path.join(root, ".tmp"), log))
+  clear("what killed runs left", () => clearRuns(path.join(root, ".tmp"), (line) => log(`test-reuse: ${line}`)))
   let files, tree, shared, keyOf, texts, tracer
   const room = roomOf(memoryLimit)
   const size = sizes()

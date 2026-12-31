@@ -1,9 +1,10 @@
-import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { spawn, spawnSync } from "node:child_process"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterEach, describe, expect, it, vi } from "vitest"
-import { NO_ROOM, noRoom } from "../scripts/lib/temporary-room.mjs"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { clearRuns, goesWithRun, littleRoom, NO_ROOM, noRoom, ownFolder } from "../scripts/lib/temporary-room.mjs"
+import { runCommand } from "./support/run-command.mjs"
 import { branchOf, joint, started, world } from "./support/gate-world.ts"
 
 /** T-P6-482: /tmp had no free file entries, and what ran at that moment looked red. Nothing starts then, and it says why. */
@@ -58,6 +59,180 @@ describe("what is short (T-P6-482)", () => {
   })
 })
 
+describe("what will be short soon (T-P6-707)", () => {
+  const soon = (one: ReturnType<typeof disk>) => littleRoom({ folders: ["/t"], statfs: () => one, held: (folder: string, options: string[], unit: (n: number) => string) => `${folder} ${options[0]} ${unit(3 * 2 ** 20)}` })
+
+  it("says so below 15 % of the entries or of the space, where 5 % still lets everything start", () => {
+    expect(soon(disk(40, 6, [150, 1000]))).toBeNull()
+    expect(soon(disk(40, 6, [149, 1000]))).toBe("/t fills up: 14.9 % of its file entries are left, and below 5 % nothing starts; /t --inodes 3145728")
+    expect(soon(disk(40, 5.9))).toBe("/t fills up: 5.9 of 40.0 GiB are free; /t -k 3.0 GiB")
+    for (const one of [disk(40, 6, [50, 1000]), disk(40, 2)]) expect([on({ "/t": one }), soon(one)]).toEqual([null, expect.stringContaining("fills up")])
+    expect(on({ "/t": disk(40, 6, [49, 1000]) })).toContain("5 % are needed")
+  })
+
+  it("15 GiB are enough on a large disk, and one without a number of entries is not short of them", () => {
+    expect(soon(disk(2000, 15, [0, 0]))).toBeNull()
+    expect(soon(disk(2000, 14.9, [0, 0]))).toContain("14.9 of 2000.0 GiB")
+  })
+
+  it("names the kinds of folders that hold the most, each with its number", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "tsl-room-"))
+    try {
+      for (const [name, files] of [["kind-a1", 3], ["kind-b2", 4], ["alone-x", 5], ["small-y", 1], ["none-z", 0]] as const) {
+        mkdirSync(path.join(dir, name))
+        for (let i = 0; i < files; i++) writeFileSync(path.join(dir, name, `${i}`), "")
+      }
+      expect(littleRoom({ folders: [dir], statfs: () => disk(40, 40, [100, 1000]) })).toMatch(/the most: kind\* \(2\) 9, alone-x 6, small-y 2$/)
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
+  })
+
+  it("a folder that cannot be asked is not short soon", () => {
+    expect(littleRoom({ folders: ["/none"], statfs: () => { throw new Error("no") } })).toBeNull()
+  })
+})
+
+describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", () => {
+  // In /tmp itself: a run that is in the folder of another one makes none, and these rows can be in one.
+  let base: string
+  beforeEach(() => {
+    base = realpathSync(mkdtempSync("/tmp/tsl-room-"))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    rmSync(base, { recursive: true, force: true })
+  })
+  const gone = () => spawnSync("true", [], { timeout: 100_000, killSignal: "SIGKILL" }).pid
+  const names = () => readdirSync(base).sort()
+  const none = (line: string) => expect(line).toBe("")
+
+  it("what a run of this user left goes, all three kinds; what has another name, is a file or a link, or is of another user stays", () => {
+    const pid = gone()
+    const others = ["tsl-walled-x", `x-tr${pid}-a`, `tr${pid}`, "tr-1-a", "tr0-a"]
+    for (const name of [`tr${pid}-a`, `tm${pid}-a`, `tsl-measure-${pid}-a`, ...others]) mkdirSync(path.join(base, name, "t"), { recursive: true })
+    writeFileSync(path.join(base, `tr${pid}-file`), "")
+    symlinkSync(os.homedir(), path.join(base, `tr${pid}-link`))
+    const all = names()
+    vi.spyOn(process, "getuid").mockReturnValue(process.getuid!() + 1)
+    clearRuns(base, none)
+    expect(names()).toEqual(all)
+    vi.restoreAllMocks()
+    clearRuns(base, none)
+    expect(names()).toEqual([...others, `tr${pid}-file`, `tr${pid}-link`].sort())
+  })
+
+  it("the folder of a live process stays; one whose number now belongs to a later process goes", () => {
+    const child = spawn("sleep", ["600"], { stdio: "ignore" })
+    try {
+      const name = `tr${child.pid}-a`
+      mkdirSync(path.join(base, name))
+      clearRuns(base, none)
+      expect(names()).toEqual([name])
+      // The folder is as old as the process. With this clock it is a day old, and the process, which the kernel measures, is not.
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 300_000 })
+      clearRuns(base, none)
+      expect(names(), "a clock that was set by five minutes").toEqual([name])
+      vi.setSystemTime(Date.now() + 86_400_000)
+      clearRuns(base, none)
+      expect(names()).toEqual([])
+    } finally {
+      child.kill("SIGKILL")
+    }
+  })
+
+  it("a process that sees not all others removes nothing and makes no folder", () => {
+    mkdirSync(path.join(base, `tr${gone()}-a`))
+    const before = names()
+    const program = `import { clearRuns, ownFolder } from ${JSON.stringify(path.resolve("scripts/lib/temporary-room.mjs"))}; clearRuns(process.env.TMPDIR, console.log); console.log(String(ownFolder()))`
+    const { code, stdout } = runCommand("bwrap", ["--dev-bind", "/", "/", "--unshare-pid", "--proc", "/proc", process.execPath, "--input-type=module", "-e", program], { env: { ...process.env, TMPDIR: base } })
+    expect({ code, stdout }).toEqual({ code: 0, stdout: "undefined\n" })
+    expect(names()).toEqual(before)
+  })
+
+  it("no second folder in that of a run or of a check, and TMPDIR is as before at the end", () => {
+    vi.stubEnv("TMPDIR", base)
+    const remove = ownFolder(none)!
+    const own = path.dirname(os.tmpdir())
+    expect(names()).toEqual([path.basename(own)])
+    expect(path.basename(own)).toMatch(new RegExp(`^tr${process.pid}-`))
+    expect(ownFolder(none)).toBeUndefined()
+    for (const inside of ["check-12", "tm12-a/t"]) {
+      vi.stubEnv("TMPDIR", path.join(base, inside))
+      expect(ownFolder(none)).toBeUndefined()
+    }
+    vi.stubEnv("TMPDIR", path.join(own, "t"))
+    mkdirSync(path.join(own, "closed/in"), { recursive: true })
+    chmodSync(path.join(own, "closed"), 0o500)
+    remove()
+    expect({ names: names(), tmp: os.tmpdir() }).toEqual({ names: [], tmp: base })
+  })
+
+  it("the next run clears /tmp too, wherever its own TMPDIR is", () => {
+    const left = mkdtempSync(`/tmp/tr${gone()}-`)
+    vi.stubEnv("TMPDIR", base)
+    ownFolder(none)!()
+    expect(existsSync(left)).toBe(false)
+  })
+
+  it("only folders that vitest names, beside that of the run, go with it", () => {
+    vi.stubEnv("TMPDIR", base)
+    const [mine, other] = ["a".repeat(21), "b".repeat(21)]
+    for (const name of [mine, other, "tsl-a"]) mkdirSync(path.join(base, name, "x"), { recursive: true })
+    const remove = ownFolder(none)!
+    goesWithRun([mine, "tsl-a", "not-there"].map((name) => path.join(base, name)).concat(path.join(base, "tsl-a", other)))
+    goesWithRun([undefined])
+    remove()
+    expect(names()).toEqual([other, "tsl-a"])
+  })
+
+  it("a run of vitest that ends well, one that is red and one that is killed: nothing is left after the next one", async () => {
+    const dir = path.join(base, "project")
+    const temporary = path.join(base, "t")
+    for (const folder of [dir, temporary]) mkdirSync(folder)
+    symlinkSync(path.resolve("node_modules"), path.join(dir, "node_modules"))
+    writeFileSync(path.join(dir, "package.json"), '{ "type": "module" }\n')
+    // Two projects: each has a folder that vitest names.
+    writeFileSync(path.join(dir, "vitest.config.ts"), `export default { test: { isolate: false, pool: "forks", maxWorkers: 1, globalSetup: [${JSON.stringify(path.resolve("scripts/lib/stand-back.mjs"))}], projects: ["a", "b"].map((name) => ({ extends: true, test: { name, include: [name + ".test.ts"] } })) } }\n`)
+    const test = (name: string, then: string) => writeFileSync(path.join(dir, `${name}.test.ts`), `import { mkdtempSync, writeFileSync } from "node:fs"\nimport { tmpdir } from "node:os"\nimport { expect, it } from "vitest"\nit("t", async () => {\n  writeFileSync("${name}.txt", mkdtempSync(tmpdir() + "/left-"))\n  ${then}\n}, 100_000)\n`)
+    const env = { ...process.env, TMPDIR: temporary, GITHUB_ACTIONS: "true" } // the scope with a limit is no part of this
+    const args = [path.resolve("node_modules/vitest/vitest.mjs"), "run"]
+    const used = () => ["a", "b"].map((name) => path.relative(temporary, readFileSync(path.join(dir, `${name}.txt`), "utf8")).split(path.sep))
+    const run = () => runCommand(process.execPath, args, { cwd: dir, env }).code
+
+    test("a", "expect(1).toBe(1)")
+    test("b", "expect(1).toBe(1)")
+    expect(run()).toBe(0)
+    const [a, b] = used()
+    expect(a).toEqual([expect.stringMatching(/^tr\d+-/), "t", expect.stringMatching(/^left-/)])
+    expect(b![0], "one folder for all projects").toBe(a![0])
+    expect(readdirSync(temporary)).toEqual([])
+
+    test("a", "expect(1).toBe(2)")
+    expect(run()).toBe(1)
+    expect(readdirSync(temporary)).toEqual([])
+
+    rmSync(path.join(dir, "b.txt"))
+    test("b", "await new Promise((resolve) => setTimeout(resolve, 90_000))")
+    const killed = spawn(process.execPath, args, { cwd: dir, env, stdio: "ignore", detached: true })
+    const ended = new Promise((resolve) => killed.on("exit", resolve))
+    try {
+      await vi.waitFor(() => expect(readFileSync(path.join(dir, "b.txt"), "utf8")).not.toBe(""), 60_000)
+    } finally {
+      process.kill(-killed.pid!, "SIGKILL")
+    }
+    await ended
+    const left = readdirSync(temporary)
+    expect(left.filter((name) => name.startsWith(`tr${killed.pid}-`))).toHaveLength(1)
+    expect(left.length, "vitest has made folders of its own beside it").toBeGreaterThan(1)
+    for (const name of ["a", "b"]) test(name, "expect(1).toBe(1)")
+    expect(run()).toBe(0)
+    expect(readdirSync(temporary)).toEqual([])
+  })
+})
+
 /** More than any disk has. */
 const NONE_IS_ENOUGH = { TSL_MIN_FREE_GB: "1e12" }
 
@@ -90,6 +265,16 @@ describe("heavy.mjs and the gate start nothing then", { timeout: 60_000 }, () =>
     const { status, out } = gate()
     expect(out).toContain("gate: REFUSED: no room for temporary files, nothing was started: ")
     expect({ status, ran: ran() }).toEqual({ status: 3, ran: [] })
+  })
+
+  it("the gate says early that the folder fills up, and goes on (T-P6-707)", () => {
+    const { dir, gate, ran } = world()
+    writeFileSync(path.join(dir, "soon"), "")
+    const { status, out } = gate()
+    expect(status).toBe(0)
+    expect(out).toContain("gate: /t fills up: the file soon")
+    expect(ran()).not.toEqual([])
+    expect(gate().out, "nothing is left to run").not.toContain("fills up")
   })
 
   it("a check that finds the folder full is not red: the gate refuses and keeps no result of it; a check that is red beside it counts", () => {

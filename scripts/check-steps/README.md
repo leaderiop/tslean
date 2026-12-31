@@ -80,6 +80,8 @@ The vitest phase's echo cuts every line at 10,000 characters and names how many 
 
 `TMPDIR` of every child is `<worktree>/.reports/tmp/check-<pid>` (git-ignored) and the directory is removed when the run ends, green or red, so vitest's `tsl-scenario-*`, `tsl-verify-*` and axiom-audit scratch directories go with it. Directories of dead earlier runs in `.reports/tmp/` are swept at the start.
 
+A plain run of vitest has one too (T-P6-707, `ownFolder` in `scripts/lib/temporary-room.mjs`): `tr<pid>-…/t` in its `TMPDIR`, else in `/tmp`. It removes the folder at its end, green or red. When a run is killed the next one removes it: from its `TMPDIR` and from `/tmp`, only folders of the same user whose name has the number of a process, and only when that process is gone or began more than ten minutes after the folder. A run that is in the folder of a check or of another run makes none. What a program or a test writes to `/tmp` by that name is in no such folder and stays when it is killed. Below 15 % free file entries or space (15 GiB on a large disk) the gate names what holds the most, and goes on; below 5 % nothing starts.
+
 ## The heavy-run queue (T-P6-115)
 
 `node scripts/heavy.mjs --kind full|suite [--train] [--part first|stress] -- <command>` waits for room on the machine, runs the command and passes its exit code on. PROTOCOL §14 says which commands must use it. `--status` prints what runs and what waits.

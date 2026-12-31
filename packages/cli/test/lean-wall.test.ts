@@ -50,7 +50,7 @@ describe("the wall", () => {
     const seen = behind(`
       echo "env $(env | cut -d= -f1 | sort | tr '\\n' ' ')"
       echo "home $HOME $(ls -A "$HOME" | wc -l)"
-      echo "tmp $(ls -A /tmp | grep -v '^tsl-walled-' | wc -l)"
+      echo "tmp $(find /tmp -mindepth 1 -maxdepth 3 | grep -v -e '/tsl-walled-' -e '^/tmp/tr[0-9][^/]*$' -e '^/tmp/tr[0-9][^/]*/t$' | wc -l)"
       echo "run $(ls -A /run /var /root /srv /mnt /opt /sys 2>/dev/null | wc -l)"
       echo "net $(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' ' | tr '\\n' ' ')"
       echo "keys $(cat /proc/keys | wc -c)"

@@ -80,12 +80,13 @@ const red = process.env.GATE_NOTES + "/red-" + name
 if (existsSync(red)) process.exit(Number(readFileSync(red, "utf8")) || 1)
 process.exit(existsSync(name + "/bad") || together ? 1 : 0)
 `
-/** The disk of this machine, but full while the file `full` is there. The gate loads this first, so `stress-never-begins` holds its stress part here. */
+/** The disk of this machine, but full while the file `full` is there, and soon full with `soon`. The gate loads this first, so `stress-never-begins` holds its stress part here. */
 const ROOM = `
 import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/temporary-room.mjs"))}
 export const { NO_ROOM } = real
 export const noRoom = (asked) => (existsSync(process.env.GATE_NOTES + "/full") ? "no room for temporary files, nothing was started: the file full" : real.noRoom(asked))
+export const littleRoom = () => (existsSync(process.env.GATE_NOTES + "/soon") ? "/t fills up: the file soon" : null)
 if (process.argv.includes("--stress") && existsSync(process.env.GATE_NOTES + "/stress-never-begins")) await new Promise((done) => setTimeout(done, 90_000))
 `
 const RULES = `
