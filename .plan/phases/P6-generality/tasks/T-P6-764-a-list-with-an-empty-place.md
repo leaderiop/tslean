@@ -54,7 +54,7 @@ Tried on d2bcfe469 (2026-12-31), with `ts-lean verify` and Node:
 
 No way in from inside a program was found, in 73 forms. Refused: `Array(3)`, `new Array(n)`, a write to `length` in nine forms, a write to an index in eleven, `delete`, `[1, , 2]`, a class that extends `Array`, `Reflect`. Accepted, and without an empty place in Node: `Array.from({ length: 3 })`, `Array.of`, `split`, `with`, `toSorted`, `flat`, `concat`, `Object.values`. A constant or a function of a package, of a `.js` file or of a `declare`, and a call whose error is silenced, is refused.
 
-So it comes from a caller: as a parameter, in a record, in a `Map`, in a list, as a rest parameter, in the object of a class, or as the answer of a function that the caller hands in.
+So it comes from a caller: as a parameter, in a record, in a `Map`, in a list, in the object of a class, or as the answer of a function that the caller hands in. Not as a rest parameter: JavaScript writes `undefined` in each place there.
 
 `drt` and `analyze` build lists without empty places only (`fc.array`; EL-COMP-010 names the domain), so neither can show the difference. The runner notes an empty place in a list that Node gives back.
 
