@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { translate } from "../src/index.ts"
+import { defectsOf } from "./support/no-defects.ts"
 
 /** In-process coverage of the type-declaration emitter (`src/type-decls.ts`) for the cold D-15 re-run of its mutation
  * area (T-P2-112; the first pass is `mutation-type-decls.test.ts`, T-P2-65). It spawns no process. Each case states a
@@ -17,7 +18,8 @@ import { translate } from "../src/index.ts"
  * - an alias recursive through aliases and containers only (a library type's arguments included) is refused with
  *   TSL-E503 however its alias chain loops; one that reaches its group only through a record (past a map key, a
  *   function parameter, a tuple's scalar element or a library type's scalar argument) is emitted;
- * - a declaration kind the emitter does not know is an internal error naming the kind. */
+ * - a declaration of a kind that the emitter does not know is refused as an error of ts-lean that names the kind, and the others are
+ *   emitted (T-P6-772). */
 const P = "m.ts"
 const id = (name: string, path = P): string => `t:${path}#${name}`
 const ref = (name: string, path = P): TsirType => ({ k: "ref", decl: id(name, path) }) as TsirType
@@ -211,9 +213,10 @@ describe("alias-only recursion (TSL-E503)", () => {
 })
 
 describe("unknown declaration kinds", () => {
-  it("is an internal error naming the kind", () => {
-    expect(() => emit([{ k: "bogus", id: id("Z"), name: "Z" } as unknown as TsirTypeDecl])).toThrow(
-      'ts-lean internal error: no emission for TSIR type declaration "bogus"',
-    )
+  it("refuse the one declaration, as an error of ts-lean that names the kind", () => {
+    const { result, defects } = defectsOf(() => emit([{ k: "bogus", id: id("Z"), name: "Z" } as unknown as TsirTypeDecl, alias("A", NUM)]))
+    expect(defects.map((d) => [d.id, (d.error as Error).message])).toEqual([[id("Z"), 'ts-lean internal error: no emission for TSIR type declaration "bogus"']])
+    expect(result.outcome("Z")).toMatchObject({ status: "refused", code: "TSL-E599" })
+    expect(result.outcome("A")).toMatchObject({ status: "emitted" })
   })
 })
