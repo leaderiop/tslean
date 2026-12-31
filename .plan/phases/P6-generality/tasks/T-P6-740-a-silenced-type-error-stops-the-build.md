@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-732, T-P6-739]
 human_gate: null
 touches:
+  - "packages/front/src/silenced-errors.ts"
   - "packages/translate/test/silenced-type-errors.test.ts"
   - "packages/translate/src/expr/eq.ts"
   - "packages/tsir/src/builtins/forms.ts"
