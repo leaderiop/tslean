@@ -3,9 +3,9 @@ id: T-P6-716
 title: "The report and the docs say which values a claim holds equal, and what a function handed in must not do"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-31T01:15Z
 size: S
 priority: normal
 depends_on: [T-P6-680, T-P6-694]
