@@ -136,10 +136,14 @@ objects with the same fields, `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`, or a key
 that holds `undefined` and a missing one. Numbers, strings and truth values are
 equal only when they are the same for Node too (0 and -0 are two values). The
 report names the theorems this concerns, and has the whole list in the line
-`the model holds as one`. If your theorem is about a function that takes a
+`the model holds as one`. It looks for `=`, `≠`, `==` and `!=`: a statement that compares
+in another way, such as `xs ∈ [ys]`, is not named, and means the same. If your theorem is about a function that takes a
 function `f`, it holds only for an `f` that gives equal answers to equal calls
 and tells none of those values apart: `Math.random` and `(o) => Object.keys(o)[0]`
-are no such functions. The row of the theorem names `f`.
+are no such functions. Where your code hands `f` an object or a list, `f` must also not
+change it, nor keep it to change it later. Where your code gives `f` more arguments than its
+type shows, as `xs.map(f)` gives the index, `f` must not read them. The row of the theorem
+names `f` and says which of these it rests on.
 
 Tests count as files of your project if your `tsconfig.json` includes them, and
 one write can concern functions far away from it. Where the source shows which

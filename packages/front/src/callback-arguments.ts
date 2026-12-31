@@ -1,4 +1,4 @@
-import { alignFunctionParams, allFields, deeper, givenArguments, idName, logicLeftFlows, programFlows, programTypeTable, unaliased, walked, walkExpr, walkStmts, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
+import { FUNCTION_INPUT_CLAUSES, alignFunctionParams, allFields, deeper, givenArguments, idName, logicLeftFlows, programFlows, programTypeTable, unaliased, walked, walkExpr, walkStmts, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirType, type TsirTypeDecl, type TsirVisitor, type Walk } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { calledOperands, taken, type FunctionSources } from "./function-sources.ts"
 import type { LateRefusal } from "./diagnostics.ts"
@@ -123,7 +123,7 @@ const givenByLibrary = (call: LibraryCall, i: number): number | undefined => bui
 const furtherInLibrary = (call: LibraryCall, i: number, type: FunctionType): boolean => (givenByLibrary(call, i) ?? Infinity) > taken(type)
 
 const count = (n: number): string => (n === 0 ? "no parameter" : `${n} parameter${n === 1 ? "" : "s"}`)
-const READS_NO_FURTHER = "it is assumed to read none of the arguments past them"
+const READS_NO_FURTHER = `it is assumed ${FUNCTION_INPUT_CLAUSES.reads}`
 
 /** The functions that `value` is one of: the arms of a conditional and the operands of `??`, `||` and `&&`, at any depth. Each keeps the
  * type it has by itself, which may show less than the type of the choice. */

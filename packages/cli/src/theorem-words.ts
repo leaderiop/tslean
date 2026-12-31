@@ -1,4 +1,4 @@
-import { mergedValuesInWords, type Assumption } from "@ts-lean/tsir"
+import { functionInputDuties, mergedValuesInWords, type Assumption, type FunctionInputDuty } from "@ts-lean/tsir"
 import { familyOf, namedBy, withoutModule } from "./assumption-families.ts"
 import type { CALLERS_KIND } from "./caller-inputs.ts"
 import type { INPUT_DOMAIN_KIND, TheoremBoundary } from "./claims.ts"
@@ -67,26 +67,41 @@ export function boundaryLines(command: string, theorems: readonly { readonly nam
 
 const isFunctionInput = (id: string): boolean => familyOf(id, "external")?.name === "function-input"
 
-/** The functions that the entries `ids` of the register speak of (`a:function-input`), each once, by the name that the source has at the call: a parameter, a
- * field, the operation of a port; and the declaration that has the call. */
-function functionInputs(ids: readonly string[], statementOf: ReadonlyMap<string, string>): string[] {
-  return [...new Set(ids.filter(isFunctionInput).map((id) => `${/ASSUMED\): (?:the|an) [^`,]*(`[^`]+`)/.exec(statementOf.get(id)!)?.[1] ?? "a function"} of ${namedBy(withoutModule(id))!.decl}`))]
+/** What a function that is given must do, by what its entries assume of it, and in the summary what one does that breaks the claim. */
+const DUTY_WORDS: Readonly<Record<FunctionInputDuty, { readonly must: string; readonly breaks: string }>> = {
+  answers: { must: "answer equal calls equally and tell apart nothing that the model holds as one", breaks: "answers equal calls differently, or tells apart what the model holds as one" },
+  writes: { must: "write nothing it is handed and keep none of it", breaks: "writes or keeps what it is handed" },
+  reads: { must: "read no argument past those its type shows", breaks: "reads an argument past those its type shows" },
 }
+const DUTIES = Object.keys(DUTY_WORDS) as FunctionInputDuty[]
+const dutiesOf = (ids: readonly string[], statementOf: ReadonlyMap<string, string>): ReadonlySet<FunctionInputDuty> =>
+  new Set(ids.filter(isFunctionInput).flatMap((id) => functionInputDuties(statementOf.get(id)!)))
 
-/** What the row of a theorem says of the functions that it is given (T-P6-716). {@link mergedLines} has the list. */
+/** What the row of a theorem says of the functions that it is given (T-P6-716): each once, by the name that the source has at the call (a parameter, a
+ * field, the operation of a port) and the declaration that has the call, with all that its entries `ids` (`a:function-input`) assume of it. */
 export function functionInputsText(ids: readonly string[], statementOf: ReadonlyMap<string, string>): string {
-  const names = functionInputs(ids, statementOf)
-  return names.length === 0 ? "" : ` · ${names.join(", ")} must answer equal calls equally and tell apart nothing that the model holds as one`
+  const entries = new Map<string, string[]>()
+  for (const id of ids.filter(isFunctionInput)) {
+    const name = `${/ASSUMED\): (?:the|an) [^`,]*(`[^`]+`)/.exec(statementOf.get(id)!)?.[1] ?? "a function"} of ${namedBy(withoutModule(id))!.decl}`
+    entries.set(name, [...(entries.get(name) ?? []), id])
+  }
+  const byDuties = new Map<string, string[]>()
+  for (const [name, own] of entries) {
+    const duties = dutiesOf(own, statementOf)
+    const must = DUTIES.filter((duty) => duties.has(duty)).map((duty) => DUTY_WORDS[duty].must).join(", and ")
+    byDuties.set(must, [...(byDuties.get(must) ?? []), name])
+  }
+  return [...byDuties].map(([must, names]) => ` · ${names.join(", ")} must ${must}`).join("")
 }
 
-/** What "equal" means in the theorems, and what a function that they are given must not tell apart. None for theorems with neither. */
-export function mergedLines(command: string, theorems: readonly { readonly name: string; readonly assumptions: readonly string[]; readonly equates: boolean }[]): string[] {
-  const given = theorems.filter((t) => t.assumptions.some(isFunctionInput)).length
+/** What "equal" means in the theorems, and what a function that they are given must not do. None for theorems with neither. */
+export function mergedLines(command: string, theorems: readonly { readonly name: string; readonly assumptions: readonly string[]; readonly equates: boolean }[], statementOf: ReadonlyMap<string, string>): string[] {
+  const given = theorems.filter((t) => t.assumptions.some(isFunctionInput))
+  const duties = dutiesOf(given.flatMap((t) => t.assumptions), statementOf)
   const equal = theorems.filter((t) => t.equates).map((t) => t.name)
-  if (given + equal.length === 0) return []
   return [
-    ...(given === 0 ? [] : [`${command}: ${given} of ${theorems.length} theorems rest on a function that code outside the program gives: they say nothing of one that answers equal calls differently, or that tells apart what the model holds as one`]),
+    ...(given.length === 0 ? [] : [`${command}: ${given.length} of ${theorems.length} theorems rest on a function that code outside the program gives, and the row of each says what of it: they say nothing of one that ${DUTIES.filter((duty) => duties.has(duty)).map((duty) => DUTY_WORDS[duty].breaks).join(", or that ")}`]),
     ...(equal.length === 0 ? [] : [`${command}: ${equal.length} of ${theorems.length} theorems speak of equal values that can hold an object, a list, a function or an \`unknown\`: equal means equal in the model, and Node can tell apart what the model holds as one: ${equal.join(", ")}`]),
-    `${command}: the model holds as one: ${mergedValuesInWords()}`,
+    ...(equal.length === 0 && !duties.has("answers") ? [] : [`${command}: the model holds as one: ${mergedValuesInWords()}`]),
   ]
 }

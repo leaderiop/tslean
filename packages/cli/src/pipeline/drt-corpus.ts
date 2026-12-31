@@ -5,7 +5,7 @@
 
 import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
-import { idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
+import { functionInputDuties, idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { DeclaredValues, GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, loadSchema } from "@ts-lean/drt"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
@@ -95,8 +95,8 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
 function assumedOfFunctions(keys: readonly string[], byId: ReadonlyMap<string, TsirFunction>, notes: ReadonlyMap<string, string>): { readonly writes: boolean; readonly reads: boolean } {
   const reached = new Set(keys)
   for (const id of reached) for (const [, other] of JSON.stringify(byId.get(id)?.body ?? []).matchAll(/"(v:[^"]+)"/g)) if (byId.has(other!)) reached.add(other!)
-  const said = [...reached].map((id) => notes.get(id) ?? "").join()
-  return { writes: said.includes("to write nothing it is handed"), reads: said.includes("to read none of the arguments past") }
+  const said = functionInputDuties([...reached].map((id) => notes.get(id) ?? "").join())
+  return { writes: said.includes("writes"), reads: said.includes("reads") }
 }
 
 /** The files `names` below `sourceRoot` by their real paths, under which Node loads them (`DrtOptions.notEs`, T-P6-626). One that is gone is loaded by nobody. */

@@ -476,28 +476,48 @@ partial def saidOf (type side : Expr) : Expr :=
   | some \`\`Option.none, _ => .const \`\`Unit []
   | _, _ => type
 
-/-- Does the statement hold an equality of two values that Node may tell apart although the model does not? The definitions of the proof
-library that it uses are read too. -/
+/-- The two sides of an equality, each with its type. Of one that is not given both, only the type (\`Eq xs\`, handed on); \`none\` where that is missing too. -/
+def equalitySides (fn : Name) (args : Array Expr) : Option (List (Expr × Expr)) :=
+  let sides (first : Nat) (second : Nat) (t u : Expr) := match args[first]?, args[second]? with
+    | some a, some b => [(t, a), (u, b)]
+    | _, _ => [(t, t)]
+  match fn, args[0]? with
+  | \`\`Eq, some t | \`\`Ne, some t => some (sides 1 2 t t)
+  | \`\`BEq.beq, some t | \`\`bne, some t => some (sides 2 3 t t)
+  | \`\`HEq, some t => some (sides 1 3 t (args[2]?.getD t))
+  | _, _ => none
+
+/-- Does the statement hold an equality of two values that Node may tell apart although the model does not: \`=\`, \`≠\`, \`==\`, \`!=\` or \`HEq\`?
+The definitions of the proof library that it uses are read too, and those of Lean are not. -/
 partial def equatesMerged (env : Environment) (statement : Expr) : Bool := Id.run do
   let mut seen : NameSet := {}
+  let mut met : Std.HashSet Expr := {}
   let mut work := [statement]
   repeat
     match work with
     | [] => break
     | e :: rest =>
       work := rest
-      let merged := e.find? fun s => match s.getAppFn.constName?, s.getAppArgs with
-        | some \`\`Eq, #[t, a, b] | some \`\`Ne, #[t, a, b] | some \`\`BEq.beq, #[t, _, a, b] | some \`\`HEq, #[t, a, _, b] =>
-          canHoldMerged env (saidOf t a) && canHoldMerged env (saidOf t b)
-        | _, _ => false
-      if merged.isSome then return true
-      for c in e.getUsedConstants do
+      if met.contains e then continue
+      met := met.insert e
+      match e with
+      | .app .. =>
+        -- As a whole: a part of it would be an equality that is not given both sides.
+        if let some fn := e.getAppFn.constName? then
+          if let some sides := equalitySides fn e.getAppArgs then
+            if sides.all fun (t, a) => canHoldMerged env (saidOf t a) then return true
+        work := e.getAppFn :: e.getAppArgs.toList ++ work
+      | .lam _ t b _ | .forallE _ t b _ => work := t :: b :: work
+      | .letE _ t v b _ => work := t :: v :: b :: work
+      | .mdata _ b | .proj _ _ b => work := b :: work
+      | .const c _ =>
         if seen.contains c || !inProofLib env c then continue
         seen := seen.insert c
         match env.find? c with
         | some (.defnInfo d) => work := d.value :: work
         | some (.inductInfo i) => work := i.ctors.filterMap (fun k => (env.find? k).map (·.type)) ++ work
         | _ => pure ()
+      | _ => pure ()
   return false
 
 /-- Does whoever has a value of the type \`type\` supply something later that can

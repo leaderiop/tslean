@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
-import { MERGED_VALUES, type MergedValue } from "@ts-lean/tsir"
+import { FUNCTION_INPUT_CLAUSES, MERGED_VALUES, type MergedValue } from "@ts-lean/tsir"
 import { validateReport } from "../src/commands/verify.ts"
 import { functionInputsText, mergedLines } from "../src/theorem-words.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
@@ -116,7 +116,28 @@ const STATED: Readonly<Record<string, readonly [lean: string, equates: boolean]>
   two_lists_that_differ: ["(xs ys : List JsNum) (_ : xs ≠ ys) : (1 : Nat) = 1 := rfl", true],
   two_lists_of_any_type: ["(xs ys : List JsNum) (_ : HEq xs ys) : (1 : Nat) = 1 := rfl", true],
   behind_an_inductive_definition: ["(xs : List JsNum) (_ : SameList xs) : (1 : Nat) = 1 := rfl", true],
+  two_lists_unequal_by_test: ["(xs ys : List JsNum) (_ : (xs != ys) = true) : (1 : Nat) = 1 := rfl", true],
+  two_numbers_unequal_by_test: ["(x y : JsNum) (_ : x != y) : 0 ≤ 1 := Nat.zero_le _", false],
+  handed_on_with_one_side: ["(P : (List JsNum → Prop) → Prop) (xs : List JsNum) (_ : P (Eq xs)) : 0 ≤ xs.length := Nat.zero_le _", true],
+  handed_on_with_no_side: ["(P : (List JsNum → List JsNum → Prop) → Prop) (_ : P Ne) : 0 ≤ 1 := Nat.zero_le _", true],
+  test_handed_on: ["(xs : List JsNum) (l : List (List JsNum)) : 0 ≤ (l.filter (BEq.beq xs)).length := Nat.zero_le _", true],
+  unequal_test_handed_on: ["(xs : List JsNum) (l : List (List JsNum)) : 0 ≤ (l.filter (bne xs)).length := Nat.zero_le _", true],
+  of_any_type_handed_on: ["(P : (∀ β : Type, β → Prop) → Prop) (xs : List JsNum) (_ : P (@HEq _ xs)) : 0 ≤ 1 := Nat.zero_le _", true],
+  numbers_handed_on: ["(P : (JsNum → Prop) → Prop) (x : JsNum) (_ : P (Eq x)) : 0 ≤ 1 := Nat.zero_le _", false],
+  decided: ["(xs ys : List JsNum) (_ : decide (xs = ys) = true) : 0 ≤ xs.length := Nat.zero_le _", true],
+  // EL-COMP-013 §3 names these: a relation of Lean is not looked into.
+  member: ["(xs ys : List JsNum) (_ : xs ∈ [ys]) : 0 ≤ xs.length := Nat.zero_le _", false],
+  injective: ["(f : List JsNum → JsNum) (_ : Function.Injective f) : 0 ≤ 1 := Nat.zero_le _", false],
   no_equality: ["(xs : List Nat) : 0 ≤ xs.length := Nat.zero_le _", false],
+}
+
+/** Programs whose function is assumed to do more than to answer equally, or something else (T-P6-110, T-P6-303): what the row says of it. */
+const EQUALLY = "answer equal calls equally and tell apart nothing that the model holds as one"
+const DUTIES: Readonly<Record<string, string>> = {
+  handed: `${EQUALLY}, and write nothing it is handed and keep none of it`,
+  given: "read no argument past those its type shows",
+  // The list itself is the third argument.
+  mapped: `${EQUALLY}, and write nothing it is handed and keep none of it, and read no argument past those its type shows`,
 }
 
 const merged: ReadonlyArray<readonly [string, Row]> = [...Object.entries(MERGED), ...Object.entries(FURTHER)]
@@ -145,6 +166,9 @@ const reread: R = (o) => { const _first = o.a; return o.a }
 const ab: RR = (o) => { const a = o.a; const b = o.b; return a + b }
 const ba: RR = (o) => { const b = o.b; const a = o.a; return a + b }
 function made(): One { return new Made(1) }
+export const handed = (f: (xs: number[]) => number, xs: number[]): number => f(xs)
+export const given = (f: (a: number) => number): ((a: number, b: number) => number) => { const more: (a: number, b: number) => number = f; return more }
+export const mapped = (f: (a: number) => number, xs: readonly number[]): number[] => xs.map(f)
 ${merged.map(([name, p]) => `export function ${name}(${p.given?.params ?? ""}f: (${p.param ?? `v: ${p.type}`}) => number): boolean { return f(${p.one}) === f(${p.two}) }`).join("\n")}
 ${apart.map(([name, p]) => `export const ${name}1 = (): ${p.type} => (${p.one})\nexport const ${name}2 = (): ${p.type} => (${p.two})`).join("\n")}
 `
@@ -171,6 +195,7 @@ theorem twice {ε : Type} (x : JsResult ε JsNum) (hx : x.run ≠ some (.ok .nan
   · exact eq_self v fun e => hx (by rw [e]; rfl)
 ${merged.map(([name, p]) => `${p.same === undefined ? "" : `theorem ${name}_same : ${p.same}\n`}theorem ${name} ${p.given?.binders ?? ""}(f) (h : ∀ v, (f v).run ≠ some (.ok .nan)) : (A.${name} (ε := Empty) ${p.given?.lean ?? ""}f).run ≠ some (.ok false) := ${p.same === undefined ? "" : `by\n  unfold A.${name}\n  rw [${name}_same]\n  exact `}twice (f _) (h _)`).join("\n")}
 ${apart.map(([name]) => `theorem ${name} : A.${name}1 (ε := Empty) ≠ A.${name}2 := by intro h; cases h`).join("\n")}
+${Object.keys(DUTIES).map((name) => `theorem duty_${name} : A.${name} (ε := Empty) = A.${name} := rfl`).join("\n")}
 end HidProofs
 `
 
@@ -192,9 +217,12 @@ beforeAll(async () => {
 
 /** The row of a theorem on the screen. */
 const rowOf = (name: string): string | undefined => printed.split("\n").find((line) => line.startsWith(`    HidProofs.${name}: `))
-const GIVEN = "must answer equal calls equally and tell apart nothing that the model holds as one"
+const GIVEN = `must ${EQUALLY}`
 
 const theorem = (name: string) => report.theorems.find((t) => t.name === `HidProofs.${name}`)
+
+/** The text of each entry, as the screen reads it. */
+const texts = (): ReadonlyMap<string, string> => new Map(report.assumptions.map((a) => [a.id, (a as unknown as { readonly statement: string }).statement]))
 
 describe("values that the model holds as one", () => {
   it.each(merged)("%s: Node tells them apart, Lean proves that nobody can, and the assumption of the call names them", (name, pair) => {
@@ -214,6 +242,18 @@ describe("values that the model holds as one", () => {
     expect(lists).toHaveLength(1)
     expect(lists[0]).toContain(MERGED_VALUES[pair.entry ?? (name as MergedValue)])
   })
+  it.each(Object.entries(DUTIES))("%s: the row says all that the entries assume of the function, and no more", (name, must) => {
+    expect(rowOf(`duty_${name}`)!.split(" · ").filter((part) => part.includes(" must "))).toEqual([`\`f\` of ${name} must ${must}`])
+  })
+  it("the line about the functions names what breaks a claim, of the entries that there are", () => {
+    const of = (...names: readonly string[]): readonly string[] => mergedLines("verify", report.theorems.filter((t) => names.includes(t.name)).map((t) => ({ ...t, equates: false })), texts())
+    const start = "theorems rest on a function that code outside the program gives, and the row of each says what of it: they say nothing of one that"
+    expect(of("HidProofs.duty_given")).toEqual([`verify: 1 of 1 ${start} reads an argument past those its type shows`])
+    expect(of("HidProofs.duty_given", "HidProofs.duty_handed")).toEqual([
+      `verify: 2 of 2 ${start} answers equal calls differently, or tells apart what the model holds as one, or that writes or keeps what it is handed, or that reads an argument past those its type shows`,
+      expect.stringContaining("the model holds as one: "),
+    ])
+  })
   it("the screen names the theorems that say that two such values are equal, and no other", () => {
     const line = printed.split("\n").find((text) => text.includes(" theorems speak of equal values that can hold "))!
     const named = line.slice(line.lastIndexOf(": ") + 2).split(", ")
@@ -223,22 +263,22 @@ describe("values that the model holds as one", () => {
     expect(theorem(`stated_${name}`)?.equates).toBe(equates)
   })
   it("a claim of equal values alone has no line about a function that is given, and a report without the answer is refused", () => {
-    const lines = mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.stated_a_list"))
+    const lines = mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.stated_a_list"), texts())
     expect(lines).toEqual([expect.stringContaining("1 of 1 theorems speak of equal values"), expect.stringContaining("the model holds as one: ")])
     // One that is given a function has the line about it, and this one says nothing of equal values.
-    const given = mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.keyOrder"))
+    const given = mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.keyOrder"), texts())
     expect(given).toEqual([expect.stringContaining("1 of 1 theorems rest on a function that code outside the program gives"), expect.stringContaining("the model holds as one: ")])
     const [first, ...rest] = report.theorems
     expect(validateReport({ ...report, theorems: [{ ...first!, equates: "no" }, ...rest] })).toEqual(["report.theorems[0].equates: not a boolean"])
   })
   it("a claim with no such value and no such function has no line and nothing in its row", () => {
-    expect(mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.zeros"))).toEqual([])
+    expect(mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.zeros"), texts())).toEqual([])
     expect(rowOf("zeros")).toBeDefined()
     expect(rowOf("zeros")).not.toContain(GIVEN)
   })
   it("a call without a name, and an id that two modules have", () => {
-    const note = "function input (EL-COMP-013 §3, ASSUMED): the function value"
-    const statements = new Map([["a:function-input.g.1@a.ts", `${note} \`f\`, whose body …`], ["a:function-input.g.2@a.ts", `${note}, which \`xs.map\` calls …`]])
+    const note = "function input (EL-COMP-013 §3, ASSUMED): the function value", answers = FUNCTION_INPUT_CLAUSES.answers
+    const statements = new Map([["a:function-input.g.1@a.ts", `${note} \`f\`, whose body … ${answers}`], ["a:function-input.g.2@a.ts", `${note}, which \`xs.map\` calls … ${answers}`]])
     expect(functionInputsText([...statements.keys()], statements)).toBe(` · \`f\` of g, a function of g ${GIVEN}`)
   })
   it("each has words of its own", () => {

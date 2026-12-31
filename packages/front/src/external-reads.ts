@@ -18,7 +18,7 @@
  * refused: each such call relies on the function answering equal calls equally, a located `external` assumption
  * ({@link functionInputAssumptions}). Equal is equal in the model there too, so the assumption also says that the function
  * tells apart no two values the model holds as one (T-P6-293): `f({}) - f({ a: undefined })` is 0 or NaN for every Lean `f`. `MERGED_VALUES` lists them. */
-import { idName, initialisersIn, mergedValuesInWords, programTypeTable, walkExpr, walkStmts, type Assumption, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
+import { FUNCTION_INPUT_CLAUSES, idName, initialisersIn, mergedValuesInWords, programTypeTable, walkExpr, walkStmts, type Assumption, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
 import { externalFixity, externalOperands, type OperandLoss } from "@ts-lean/tsir/builtins"
 import { callbackArguments, declsOf, furtherByLibrary } from "./callback-arguments.ts"
 import type { LateRefusal } from "./diagnostics.ts"
@@ -91,7 +91,7 @@ export function externalReadRefusals(program: TsirProgram, registry: LibraryRegi
 export const FUNCTION_INPUT_PREFIX = "a:function-input."
 
 /** What the entry of a call adds when the call hands the function a value it could write (D-30). */
-const HAND_OFF_CLAUSE = "; it is also assumed to write nothing it is handed here and to keep none of it (EL-COMP-007 §9 R-External, ASSUMED): one that writes it, during the call or later, breaks every claim about this declaration"
+const HAND_OFF_CLAUSE = `; it is also assumed ${FUNCTION_INPUT_CLAUSES.writes} (EL-COMP-007 §9 R-External, ASSUMED): one that writes it, during the call or later, breaks every claim about this declaration`
 
 /** Every reliance of the program on a function input (T-P6-91; EL-COMP-013 §3), by module path: one located assumption
  * per call of a function value whose body the program does not show, whoever makes the call. The call is
@@ -129,7 +129,7 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
         n += 1
         const key = callKey(scope.owner, span)
         stated.add(key)
-        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one (${mergedValuesInWords()}), breaks every claim about this call${more}${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
+        found.push({ id: `${FUNCTION_INPUT_PREFIX}${name}.${n}`, k: "external", span, note: `function input (EL-COMP-013 §3, ASSUMED): ${what}, as the Lean function the model applies does; one that reads a clock, randomness or state it keeps, or ${FUNCTION_INPUT_CLAUSES.answers} (${mergedValuesInWords()}), breaks every claim about this call${more}${relied.has(key) ? HAND_OFF_CLAUSE : ""}` })
       }
       const label = (e: TsirExpr): string => (e.k === "var" ? ` \`${idName(e.ref)}\`` : e.k === "field" ? ` \`${e.name}\`` : "")
       /** The operands `by` calls or runs, judged one by one; with `runs`, `by` also runs the computation a function operand

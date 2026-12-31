@@ -1161,7 +1161,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   pushAll(lines, unplaced.map((key) => `verify: REFUTED BY NODE: ${key}: the DRT report has a divergence of it, and the project has no translated function of this name, so what it refutes is not known; run \`pnpm ts-lean drt --profile pr\` again`))
   pushAll(lines, refutedDeclarations(report).map(({ id, reason, theorems }) => `verify: REFUTED BY NODE: ${id}: ${reason}; ${theorems.length > 0 ? `theorems that rest on it: ${theorems.join(", ")}` : `no theorem rests on it, ${gate ? "and --gate fails for it" : "but verify --gate fails for it"}`}`))
   pushAll(lines, boundaryLines("verify", report.theorems as readonly { readonly name: string; readonly boundaries: readonly TheoremBoundary[] }[]))
-  pushAll(lines, mergedLines("verify", report.theorems as readonly { readonly name: string; readonly assumptions: readonly string[]; readonly equates: boolean }[]))
+  pushAll(lines, mergedLines("verify", report.theorems as readonly { readonly name: string; readonly assumptions: readonly string[]; readonly equates: boolean }[], new Map((report.assumptions as readonly RegisterEntry[]).map((a) => [a.id, a.statement]))))
   if ((report.assumptions as readonly RegisterEntry[]).some((a) => a.id === PROOF_BUILD_ID)) lines.push(`verify: every theorem rests on the build of the proof library (${PROOF_BUILD_ID}): it runs code of the library, which can change what this report says; use only one that you trust`)
   const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
   if (callers !== undefined) {
