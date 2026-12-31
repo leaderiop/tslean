@@ -20,10 +20,18 @@ touches:
   - "packages/translate/test/callback-without-parameters.test.ts"
   - "packages/translate/test/fixtures/callback-without-parameters/**"
   - "fixtures/README.md"
+  - "fixtures/provenance/**"
+  - "packages/translate/src/model-run/library/arrays.ts"
+  - "packages/translate/test/mutation-model-run-library.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "packages/tsir/test/mutation-forms.test.ts"
+  - "spec/components/014-jsarray-semantics.md"
+  - "spec/changes/CCR-EL-804.md"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-804                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-261 — callback without parameters
