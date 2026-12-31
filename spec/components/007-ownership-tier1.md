@@ -907,8 +907,9 @@ parameter's type, as it does for the plain-object read `o[k]` (T-P2-158). `Objec
 `o` is an object that the program made, by a literal of that type or by `Object.fromEntries` (every key is enumerable then), and
 that no other code can have changed: the call itself makes it, or `o` is a local or a module constant whose every value is made so
 and whose every use reads an element of it or is the object of one of these four calls. A use that hands it on (an argument, an
-answer, a part of another value, another name) makes the call a finding. A constant that is exported counts as read by the
-program only: code outside that defines a key on it breaks what the module says. Every other reflective read keeps the rule.
+answer, a part of another value, another name) makes the call a finding. A constant that code outside
+the program can reach has its entry `a:unwritten.<constant>.<n>` (§9), which each claim about a reader lists: to define a key on the
+object is to write it. Every other reflective read keeps the rule.
 
 *Declared exact boundary.* `//@ exact <param>` above an extracted function or member of a class (the
 spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime

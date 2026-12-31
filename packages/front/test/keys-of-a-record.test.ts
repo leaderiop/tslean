@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
+import { UNWRITTEN_PREFIX } from "../src/foreign-writes.ts"
 import { PROTOTYPE_PREFIX } from "../src/no-prototype.ts"
 import { memoInTests } from "./support/extract-cache.ts"
 
@@ -32,7 +33,10 @@ const extracted = memoInTests(async () => {
   const lines = readFileSync(`${REPO}/${DIR}/refused.ts`, "utf8").split("\n")
   /** Whether what `name` answers rests on the prototype of an object from outside. */
   const asksPrototype = (name: string): boolean => program.modules.some((m) => m.assumptions.some((a) => a.id.startsWith(`${PROTOTYPE_PREFIX}${name}.`)))
-  return { outcome, forms, messages, asksPrototype }
+  /** The entries of the report which say that nothing outside writes the constant `name` of `exported.ts`. */
+  const unwritten = (name: string): readonly { readonly id: string; readonly note: string }[] =>
+    program.modules.find((m) => m.path === `${DIR}/exported.ts`)!.assumptions.filter((a) => a.id.startsWith(`${UNWRITTEN_PREFIX}${name}.`)).map(({ id, note }) => ({ id, note }))
+  return { outcome, forms, messages, asksPrototype, unwritten }
 })
 
 describe("`Object.keys` and `Object.values` of a string-keyed plain object (T-P6-786)", () => {
@@ -81,6 +85,20 @@ describe("`Object.hasOwn` of a string-keyed plain object (T-P6-786)", () => {
     const x = await extracted()
     expect(x.outcome("refused.ts", name)).toBe("refused TSL-E305")
     expect(x.messages(name)).toEqual([expect.stringMatching(HIDDEN)])
+  })
+
+  it.each([["ownOfExported", "TABLE"], ["ownOfRenamed", "RENAMED"], ["ownOfDefault", "DEFAULT"]])("%s is accepted, and the report says that no code outside writes %s", { timeout: 120000 }, async (name, constant) => {
+    const x = await extracted()
+    expect(x.outcome("exported.ts", name)).toBe("extracted")
+    expect(x.unwritten(constant)).toEqual([{ id: `a:unwritten.${constant}.1`, note: expect.stringContaining("another module can import it: no code outside the program is assumed to write it, or an object it holds, at any time") }])
+  })
+
+  it("a constant that no code outside can reach needs no such entry, and one on which the program defines a key is refused", { timeout: 120000 }, async () => {
+    const x = await extracted()
+    expect(x.outcome("exported.ts", "ownOfPrivate")).toBe("extracted")
+    expect(x.unwritten("PRIVATE")).toEqual([])
+    expect(x.outcome("exported.ts", "SPOILT")).toBe("refused TSL-E244")
+    expect(x.outcome("exported.ts", "ownOfSpoilt")).toBe("refused TSL-E217")
   })
 
   it("a record that is said to be such an object, a record, and an object whose keys are defined here, keep their refusals", { timeout: 120000 }, async () => {
