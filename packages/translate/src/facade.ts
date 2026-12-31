@@ -141,6 +141,12 @@ const receiverFirst = (fn: string): FacadeRow => ({ names: [fn], emit: (call) =>
 /** A pure member with the receiver first. */
 const pureFirst = (fn: string): FacadeRow => ({ names: [fn], emit: (call) => ({ fn, monadic: false, args: [...recv(call), ...call.args] }) })
 
+/** One part of each own `[key, value]` pair of a plain object. */
+const partOfEntries = (part: "fst" | "snd"): FacadeRow => ({
+  names: ["TsLean.JsMap.ownEntries", "_root_.List.map", `_root_.Prod.${part}`],
+  emit: (call) => ({ fn: "_root_.List.map", monadic: false, args: [`_root_.Prod.${part}`, `(TsLean.JsMap.ownEntries ${call.args[0]})`] }),
+})
+
 /** A read of the host clock (T-P6-60, H-18): pure, and a position in the enclosing function's clock, which `emit` does
  * not see: `expr.ts` (`emitClockRead`) applies `clockRead` to it. */
 const clockRead = (fn: string): FacadeRow => ({ names: [fn], emit: () => ({ fn, monadic: false, args: [] }), clockRead: fn })
@@ -478,6 +484,11 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // pairs builds (a later duplicate key overwrites the value at the first key's position; array-index keys first,
   // ascending). Both pure: no user code runs and nothing throws over the operands the forms accept.
   "Object.entries:record": pureFirst("TsLean.JsMap.ownEntries"),
+  // The keys and the values of the same pairs, and whether the carrier has a key (T-P6-786): it holds the enumerable own keys, which are all of them for
+  // an object that the front end lets `hasOwn` ask (`seesHiddenKeys`).
+  "Object.keys:record": partOfEntries("fst"),
+  "Object.values:record": partOfEntries("snd"),
+  "Object.hasOwn:record": { names: ["TsLean.JsMap.has", JS_KEY_STR], emit: (call) => ({ fn: "TsLean.JsMap.has", monadic: false, args: [call.args[0]!, `(${JS_KEY_STR} ${call.args[1]})`] }) },
   "Object.fromEntries:record": pureFirst("TsLean.JsMap.fromEntries"),
   // `k in v` of an `unknown` value the checker narrowed to an object (T-P0-77): `TsLean.Unknown.hasProperty` (an own key, or
   // a key of `Object.prototype`), `none` where the carrier erased the answer (an array, an `other` object): a model failure
@@ -596,6 +607,9 @@ export const RESULT_FOLLOWS: { readonly [F in FormId]: ResultFollows } = {
   "Object.keys:unknown": "call",
   "Object.values:unknown": "call",
   "Object.entries:record": "call",
+  "Object.keys:record": "call",
+  "Object.values:record": "call",
+  "Object.hasOwn:record": "call",
   "Object.fromEntries:record": "call",
   "Reflect.has:unknown": "call",
   "globalThis.parseInt": "call",

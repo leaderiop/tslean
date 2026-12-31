@@ -148,9 +148,9 @@ describe("the shapes the forms do not model keep their outcome (T-P6-46)", () =>
     expect(returned(x.fn("numberKeys"))).toMatchObject({ k: "extCall", ext: "x:es/ObjectConstructor#fromEntries" })
   })
 
-  it("`Object.entries` of a declared record and `Object.keys` of a plain object stay R-Exact findings (`TSL-E305`)", { timeout: 120000 }, async () => {
+  it("`Object.entries` of a declared record stays an R-Exact finding (`TSL-E305`); `Object.keys` of a plain object is none (T-P6-786)", { timeout: 120000 }, async () => {
     const x = await extracted()
     expect(x.status("recordEntries")).toBe("refused:TSL-E305")
-    expect(x.status("recordKeys")).toBe("refused:TSL-E305")
+    expect(x.status("recordKeys")).toBe("extracted:")
   })
 })

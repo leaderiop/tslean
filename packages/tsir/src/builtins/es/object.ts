@@ -20,9 +20,10 @@ const rows: RowSeed[] = [
   { owner: "JSON", member: "parse", placement: "static", facts: {}, forms: ["JSON.parse"], spec: "ECMA-262 §25.5.1 JSON.parse" },
   // T-P0-45: the own-key reads of an `unknown` value narrowed to an object (the carrier's `obj` payload). Reads, as the rest
   // of their group below.
-  { owner: "Object", member: "hasOwn", placement: "static", facts: {}, forms: ["Object.hasOwn:unknown"], spec: "ECMA-262 §20.1.2.13 Object.hasOwn" },
-  { owner: "Object", member: "keys", placement: "static", facts: {}, forms: ["Object.keys:unknown"], spec: "ECMA-262 §20.1.2.18 Object.keys" },
-  { owner: "Object", member: "values", placement: "static", facts: {}, forms: ["Object.values:unknown"], spec: "ECMA-262 §20.1.2.23 Object.values" },
+  { owner: "Object", member: "hasOwn", placement: "static", facts: {}, forms: ["Object.hasOwn:unknown", "Object.hasOwn:record"], spec: "ECMA-262 §20.1.2.13 Object.hasOwn" },
+  { owner: "Object", member: "keys", placement: "static", facts: {}, forms: ["Object.keys:unknown", "Object.keys:record"], spec: "ECMA-262 §20.1.2.18 Object.keys" },
+  { owner: "Object", member: "values", placement: "static", facts: {}, forms: ["Object.values:unknown", "Object.values:record"], spec: "ECMA-262 §20.1.2.23 Object.values" },
+  // T-P6-786: the same three of a string-keyed plain object (`Record<string, V>`).
   // T-P6-46: the own-key pairs of a string-keyed plain object (`Record<string, V>`), and the plain object an array of
   // `[string, V]` pairs builds. `entries` keeps its group's facts (a read, below); `fromEntries` keeps the
   // conservative facts for the opaque calls (an iterable argument may run user code), and its form throws nothing.

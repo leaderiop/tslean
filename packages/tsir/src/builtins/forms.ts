@@ -83,6 +83,9 @@ export const FORM_IDS = [
   "Object.keys:unknown",
   "Object.values:unknown",
   "Object.entries:record",
+  "Object.keys:record",
+  "Object.values:record",
+  "Object.hasOwn:record",
   "Object.fromEntries:record",
   "Reflect.has:unknown",
   "globalThis.parseInt",
@@ -195,6 +198,12 @@ export interface CallForm {
    * `tsl-value/0` codec, T-P2-158), and a record value never flows into one (the translation has no conversion,
    * TSL-E512). So the read needs no exact operand. Absent: the row's `facts.reflects` stands. */
   readonly reflectsCarrierKeys?: true
+  /** The call also sees an own key that is not enumerable, which the carrier of a string-keyed plain object does not hold (T-P6-786): the operand is an
+   * object that was made in the program and that no other code can have changed (the front end's R-Exact, spec 007 §6). Absent: it sees none. */
+  readonly seesHiddenKeys?: true
+  /** The call makes the string-keyed plain object that it answers, and each key of it is enumerable (CreateDataPropertyOrThrow, ECMA-262 §7.3.7; T-P6-786).
+   * An object literal of that type is lowered to such a call. Absent: nothing says so. */
+  readonly makesPlainObject?: true
   /** The form reads the host's local time (realm.8, T-P6-54; T-TRK-52): `always`, or `without-offset` for the string
    * parse, which reads it for a date-time string without an offset only (T-P6-55, ECMA-262 §21.4.3.2, §21.4.1.32).
    * Absent: it reads no time zone. */
@@ -302,6 +311,29 @@ const OBJECT_ENTRIES_RECORD: CallForm = {
   },
 }
 
+/** `Object.keys(m)`, `Object.values(m)` and `Object.hasOwn(m, k)` of a string-keyed plain object (T-P6-786, ECMA-262 §20.1.2.18, §20.1.2.23, §20.1.2.13):
+ * the first and the second part of the pairs of {@link OBJECT_ENTRIES_RECORD}, in the same order, and whether one of them has the key `k`. */
+function ownKeysForm(member: "keys" | "values" | "hasOwn"): CallForm {
+  const args = member === "hasOwn" ? 2 : 1
+  return {
+    id: `Object.${member}:record`,
+    args: { min: args, max: args },
+    site: "record-object",
+    unknownOperands: "moved",
+    ...(member === "hasOwn" ? { seesHiddenKeys: true } : { reflectsCarrierKeys: true }),
+    accepts: (call, types) => {
+      if (call.receiver !== null) return `\`Object.${member}\` is a static call`
+      const source = plainObjectOf(call.args[0], types)
+      if (source === undefined) return `an \`Object.${member}\` operand that is not a string-keyed plain object (\`Record<string, V>\`)`
+      if (member === "hasOwn") return call.args[1] !== undefined && stringCarried(call.args[1], types) ? undefined : "an `Object.hasOwn` key that is not a string (ToPropertyKey is not modelled)"
+      const list = types.resolve(call.result)
+      const elem = list.k === "array" ? list.elem : undefined
+      if (elem === undefined || !(member === "keys" ? stringCarried(elem, types) : sameType(elem, source.value, types))) return `an \`Object.${member}\` result that is not the list of the object's ${member}`
+      return undefined
+    },
+  }
+}
+
 /** `Object.fromEntries(xs)` of an array of `[string, V]` pairs into a string-keyed plain object (T-P6-46, ECMA-262
  * §20.1.2.7): each pair is defined in order by CreateDataPropertyOrThrow (§7.3.7), so a later duplicate key overwrites the
  * value and keeps the first key's position, and the object's own keys are in [[OwnPropertyKeys]] order. A key that is not
@@ -313,6 +345,7 @@ const OBJECT_FROM_ENTRIES_RECORD: CallForm = {
   args: { min: 1, max: 1 },
   site: "record-object",
   unknownOperands: "moved",
+  makesPlainObject: true,
   accepts: (call, types) => {
     if (call.receiver !== null) return "`Object.fromEntries` is a static call"
     const result = plainObjectOf(call.result, types)
@@ -1016,6 +1049,9 @@ const FORMS: Record<FormId, CallForm> = {
   "Object.keys:unknown": unknownObjectForm("Object.keys:unknown", 1, "keys"),
   "Object.values:unknown": unknownObjectForm("Object.values:unknown", 1, "values"),
   "Object.entries:record": OBJECT_ENTRIES_RECORD,
+  "Object.keys:record": ownKeysForm("keys"),
+  "Object.values:record": ownKeysForm("values"),
+  "Object.hasOwn:record": ownKeysForm("hasOwn"),
   "Object.fromEntries:record": OBJECT_FROM_ENTRIES_RECORD,
   // `k in v` of an `unknown` value narrowed to an object (T-P0-77, ECMA-262 §13.10.1: HasProperty §7.3.12 of the object at
   // the key), on the row of `Reflect.has` (§28.1.9: the same HasProperty of an object target, the object first, the key

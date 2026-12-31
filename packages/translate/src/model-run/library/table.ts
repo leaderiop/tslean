@@ -4,7 +4,7 @@ import { arrayAtRow, everyRow, filterRow, findRow, mapRow, reduceRow, searchNumb
 import { callingRow, noReference, row } from "./call.ts"
 import type { ReferenceRow, Undecidable } from "./call.ts"
 import { extremumRow, isFiniteRow, isNaNRow, parseFloatRow, parseIntRow, powRow, toBooleanRow, toNumberRow, toStringRow } from "./globals.ts"
-import { fromEntriesRow, mapCopyRow, mapGetRow, mapHasRow, mapOfEntriesRow, ownEntriesRow, setCopyRow, setHasRow, setOfArrayRow } from "./keyed.ts"
+import { fromEntriesRow, hasOwnRow, mapCopyRow, mapGetRow, mapHasRow, mapOfEntriesRow, ownEntriesRow, partOfPairsRow, setCopyRow, setHasRow, setOfArrayRow } from "./keyed.ts"
 import { splitRow, stringAtRow, stringifyRow, trimRow } from "./texts.ts"
 import { MAX_SAFE, abs, int, rounding, sameValueZero, sign, strictEq } from "../numbers.ts"
 import { Undecided } from "../stops.ts"
@@ -89,6 +89,9 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } =
   "Object.keys:unknown": noReference("Object.keys:unknown"),
   "Object.values:unknown": noReference("Object.values:unknown"),
   "Object.entries:record": row(ownEntriesRow, DEFER_DEPTH),
+  "Object.keys:record": row(partOfPairsRow("keys"), 2 * DEFER_DEPTH),
+  "Object.values:record": row(partOfPairsRow("values"), 2 * DEFER_DEPTH),
+  "Object.hasOwn:record": row(hasOwnRow, 0),
   "Object.fromEntries:record": row(fromEntriesRow, INDEX_DEPTH),
   "Reflect.has:unknown": noReference("Reflect.has:unknown"),
   "globalThis.parseInt": row(parseIntRow, SETTLED),

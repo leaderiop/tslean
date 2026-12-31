@@ -283,6 +283,15 @@ describe("Object.fromEntries and Object.entries of a plain object", () => {
     expect(outcome(libCall("Object.entries:record", null, from(...keys)))).toBe(`[${expected.map(([k, v]) => `["${k}", ${v}]`).join(", ")}]`)
     expect(outcome(from())).toBe(`Map[]`)
   })
+  it("the keys and the values are the parts of the entries, in their order, and `hasOwn` finds each key (T-P6-786)", () => {
+    const keys = ["b", "10", "a", "01", "__proto__", "2", "b"]
+    const node = Object.fromEntries(keys.map((k, i) => [k, i]))
+    expect(Object.keys(node)).toEqual(["2", "10", "b", "a", "01", "__proto__"])
+    expect(outcome(libCall("Object.keys:record", null, from(...keys)))).toBe(`[${Object.keys(node).map((k) => `"${k}"`).join(", ")}]`)
+    expect(outcome(libCall("Object.values:record", null, from(...keys)))).toBe(`[${Object.values(node).join(", ")}]`)
+    for (const form of ["Object.keys:record", "Object.values:record"] as const) expect(outcome(libCall(form, null, from()))).toBe("[]")
+    for (const key of ["2", "b", "__proto__", "toString", "02", ""]) expect(outcome(libCall("Object.hasOwn:record", null, from(...keys), lit(key))), key).toBe(String(Object.hasOwn(node, key)))
+  })
   it("the entries are walked below the bind of the call, whatever the length of a key", () => {
     expect(outcome(from("k".repeat(20)))).toBe(`Map["${"k".repeat(20)}" => 0]`)
     expect(outcome(libCall("Object.entries:record", null, from("k".repeat(20))))).toBe(`[["${"k".repeat(20)}", 0]]`)
@@ -292,6 +301,9 @@ describe("Object.fromEntries and Object.entries of a plain object", () => {
     expect(outcome(libCall("Object.fromEntries:record", null, nums(1)))).toBe("undecided: `Object.fromEntries` of an entry that is not a pair")
     expect(outcome(libCall("Object.fromEntries:record", null, arrayOf(nums(1, 2))))).toBe("undecided: `Object.fromEntries` of an entry whose key is not a string")
     expect(outcome(libCall("Object.entries:record", null, nums(1)))).toBe("undecided: `Object.entries` of a value that is not a plain object")
+    expect(outcome(libCall("Object.keys:record", null, nums(1)))).toBe("undecided: `Object.keys` of a value that is not a plain object")
+    expect(outcome(libCall("Object.values:record", null, nums(1)))).toBe("undecided: `Object.values` of a value that is not a plain object")
+    expect(outcome(libCall("Object.hasOwn:record", null, nums(1), lit("a")))).toBe("undecided: `Object.hasOwn` of a value that is not a plain object")
   })
 })
 

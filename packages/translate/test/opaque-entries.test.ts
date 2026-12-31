@@ -62,7 +62,7 @@ describe("the formerly pinned opaque built-ins stay opaque (T-BLT-21, C03.19)", 
     it("the catalogue row has no form, under its registry id and its lowered external id alike", () => {
       const ref = builtinRef(entry.lib)!
       expect(ref).toBeDefined()
-      const forms = UNKNOWN_ONLY[entry.lib] === undefined ? [] : [UNKNOWN_ONLY[entry.lib]]
+      const forms = UNKNOWN_ONLY[entry.lib] ?? []
       expect(builtinRow(ref).forms.map((f) => f.id)).toEqual(forms)
       const extRef = builtinRef(entry.ext)!
       expect({ owner: extRef.owner, member: extRef.member, placement: extRef.placement }).toEqual({ owner: ref.owner, member: ref.member, placement: ref.placement })

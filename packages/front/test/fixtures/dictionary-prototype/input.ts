@@ -63,10 +63,32 @@ export const deepOwn = (d: Readonly<Record<string, D>>): readonly number[] => Ob
 /* An own key too, of the second parameter: an entry that is not needed. */
 export const ownOfSecond = (d: D): readonly number[] => Object.entries(d).toSorted((a, b) => a[1] - (d[b[0]] ?? 0)).map((e) => e[1])
 
+/* The keys of `Object.keys(d)` (T-P6-786): own keys of `d`, and of no other dictionary. */
+export const ownKeys = (d: D): number => { let n = 0; for (const k of Object.keys(d)) n += d[k] ?? 0; return n }
+export const ownKeysCallback = (d: D): readonly number[] => Object.keys(d).map((k) => d[k] ?? 0)
+export const keysOfOther = (d: D, e: D): number => { let n = 0; for (const k of Object.keys(e)) n += d[k] ?? 0; return n }
+export const keysThenOther = (d: D, e: D): number => { let c = d; let n = 0; for (const k of Object.keys(c)) { c = e; n += c[k] ?? 0 } return n }
+export const keysOfOtherCallback = (d: D, e: D): readonly number[] => Object.keys(e).map((k) => d[k] ?? 0)
+export const keyGivenAnother = (d: D): number => { let n = 0; for (let k of Object.keys(d)) { k = "x"; n += d[k] ?? 0 } return n }
+export const keyWithText = (d: D): number => { let n = 0; for (const k of Object.keys(d)) n += d[k + ""] ?? 0; return n }
+export const keyLonger = (d: D): number => { let n = 0; for (const k of Object.keys(d)) { const longer = k + "x"; n += d[longer] ?? 0 } return n }
+export const keyTrimmed = (d: D): number => { let n = 0; for (const k of Object.keys(d)) n += d[k.trim()] ?? 0; return n }
+export const keyRenamed = (d: D): number => { let n = 0; for (const k of Object.keys(d)) { const same = k; n += d[same] ?? 0 } return n }
+export const keysInVariable = (d: D): number => { const ks = Object.keys(d); let n = 0; for (const k of ks) n += d[k] ?? 0; return n }
+export const keysSorted = (d: D): number => { let n = 0; for (const k of Object.keys(d).toSorted()) n += d[k] ?? 0; return n }
+export const keysFiltered = (d: D): number => { let n = 0; for (const k of Object.keys(d).filter((w) => w !== "y")) n += d[k] ?? 0; return n }
+export const keysMapped = (d: D): number => { let n = 0; for (const k of Object.keys(d).map((w) => w + "x")) n += d[k] ?? 0; return n }
+export const keysJoined = (d: D): number => { let n = 0; for (const k of Object.keys(d).concat(["x"])) n += d[k] ?? 0; return n }
+export const keysSpread = (d: D): number => { let n = 0; for (const k of [...Object.keys(d), "x"]) n += d[k] ?? 0; return n }
+export const keysFolded = (d: D): string => Object.keys(d).reduce((a, k) => a + k + String(d[a] ?? 0), "")
+export const keyOfDeeper = (d: Readonly<Record<string, D>>): readonly number[] => Object.keys(d).map((k) => d["a"]?.[k] ?? 0)
+export const valueOfValues = (d: Readonly<Record<string, string>>): readonly boolean[] => Object.values(d).map((v) => d[v] === undefined)
+export const keyOutside = (d: D): number => { let last = "x"; for (const k of Object.keys(d)) last = k; return d[last] ?? 0 }
+export const deletedByGiven = (d: Record<string, number>, f: (d: Record<string, number>, k: string) => void): number => { let n = 0; for (const k of Object.keys(d)) { f(d, k); n += d[k] ?? 0 } return n }
+
 /* Refused before a prototype is asked. */
 export const taken = (d: D): number => { const { x } = d; return x ?? 0 }
 export const spread = (d: D): number => { const c: D = { ...d }; return c["x"] ?? 0 }
 export const everyKey = (d: D): number => { let n = 0; for (const k in d) n += d[k] ?? 0; return n }
-export const ownKeys = (d: D): number => { let n = 0; for (const k of Object.keys(d)) n += d[k] ?? 0; return n }
 export const inheritedName = (d: D): boolean => d.toString === undefined
 export const asked = (d: D): boolean => "x" in d

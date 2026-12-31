@@ -238,6 +238,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/generator-capture.test.ts",
   "packages/translate/test/hidden-arguments-end-to-end.test.ts",
   "packages/translate/test/index-of-a-literal-text.test.ts",
+  "packages/translate/test/keys-of-a-record.test.ts",
   "packages/translate/test/last-switch-clause.test.ts",
   "packages/translate/test/comments-and-checker-panic.test.ts",
   "packages/translate/test/literal-alias-text.test.ts",

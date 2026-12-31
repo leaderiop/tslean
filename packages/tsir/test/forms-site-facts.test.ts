@@ -10,6 +10,9 @@ const SITES = [
   ["Object.keys:unknown", "unknown-own-keys"],
   ["Object.values:unknown", "unknown-own-keys"],
   ["Object.entries:record", "record-object"],
+  ["Object.keys:record", "record-object"],
+  ["Object.values:record", "record-object"],
+  ["Object.hasOwn:record", "record-object"],
   ["Object.fromEntries:record", "record-object"],
   ["String.replace:regexp", "regexp-protocol"],
   ["String.split:regexp", "regexp-protocol"],
@@ -20,7 +23,7 @@ const SITES = [
 
 const UNKNOWN_OPERANDS = {
   inspected: ["Array.every", "Array.includes:unknown", "Array.some", "Object.hasOwn:unknown", "Object.keys:unknown", "Object.values:unknown", "Reflect.has:unknown"],
-  moved: ["Array.map", "Object.entries:record", "Object.fromEntries:record"],
+  moved: ["Array.map", "Object.entries:record", "Object.fromEntries:record", "Object.hasOwn:record", "Object.keys:record", "Object.values:record"],
   kept: ["Array.filter"],
 } as const satisfies Record<NonNullable<CallForm["unknownOperands"]>, readonly FormId[]>
 
@@ -29,7 +32,7 @@ const LOCAL_TIME = {
   "without-offset": ["Date.new:parse", "Date.parse"],
 } as const satisfies Record<NonNullable<CallForm["readsLocalTime"]>, readonly FormId[]>
 
-const having = (fact: "site" | "typeTest" | "neverExternal" | "reflectsCarrierKeys" | "readsClock"): readonly FormId[] => FORM_IDS.filter((id) => formById(id)[fact] !== undefined)
+const having = (fact: "site" | "typeTest" | "neverExternal" | "reflectsCarrierKeys" | "seesHiddenKeys" | "makesPlainObject" | "readsClock"): readonly FormId[] => FORM_IDS.filter((id) => formById(id)[fact] !== undefined)
 
 describe("the lowering facts of a form row (T-TRK-51)", () => {
   it.each(SITES)("%s lands its operand at the `%s` site", (id, site) => {
@@ -63,8 +66,10 @@ describe("the facts the passes after lowering read (T-TRK-52)", () => {
     expect(FORM_IDS.filter((id) => formById(id).readsLocalTime === reads).sort()).toEqual([...ids])
   })
 
-  it("`Object.entries` of a plain object, and no other form, reflects its carrier's keys", () => {
-    expect(having("reflectsCarrierKeys")).toEqual(["Object.entries:record"])
+  it("`Object.entries`, `keys` and `values` of a plain object, and no other form, reflect its carrier's keys; `hasOwn` sees one that the carrier does not hold", () => {
+    expect([...having("reflectsCarrierKeys")].sort()).toEqual(["Object.entries:record", "Object.keys:record", "Object.values:record"])
+    expect(having("seesHiddenKeys")).toEqual(["Object.hasOwn:record"])
+    expect(having("makesPlainObject")).toEqual(["Object.fromEntries:record"])
   })
 
   it("`Date.now()` and `new Date()`, and no other form, read the clock", () => {

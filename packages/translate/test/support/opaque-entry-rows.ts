@@ -36,9 +36,9 @@ export const INTERPRETED_FORM: Readonly<Record<(typeof INTERPRETED)[number], str
 
 /** The entries T-P0-45 gave a form over an `unknown` value ONLY (`Object.hasOwn` / `keys` of the carrier, onto
  * `TsLean.Unknown`), and the one T-P6-46 gave a form over a string-keyed plain object ONLY (`Object.entries` of a
- * `Record<string, V>`, onto `TsLean.JsMap.ownEntries`): over a record (this table's calls) form selection still finds
+ * `Record<string, V>`, onto `TsLean.JsMap.ownEntries`), which T-P6-786 gave `hasOwn` and `keys` too: over a record (this table's calls) form selection still finds
  * none, so those calls stay opaque. */
-export const UNKNOWN_ONLY: Readonly<Record<string, string>> = { "lib:es/Object#hasOwn": "Object.hasOwn:unknown", "lib:es/Object#keys": "Object.keys:unknown", "lib:es/Object#entries": "Object.entries:record" }
+export const UNKNOWN_ONLY: Readonly<Record<string, readonly string[]>> = { "lib:es/Object#hasOwn": ["Object.hasOwn:unknown", "Object.hasOwn:record"], "lib:es/Object#keys": ["Object.keys:unknown", "Object.keys:record"], "lib:es/Object#entries": ["Object.entries:record"] }
 
 export const NUM: TsirType = { k: "num" }
 export const STR: TsirType = { k: "str" }

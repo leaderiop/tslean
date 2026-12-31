@@ -143,7 +143,9 @@ interface ReflectiveRead {
  * `builtinCallOf`, never by callee text (ADR-EL-005). */
 function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
   // `Object.entries(o)` of a string-keyed plain object (T-P6-46): the reflected key set is the carrier's, nothing static.
-  if (expr.k === "libCall" && formOfValue(expr.form)?.reflectsCarrierKeys === true) return []
+  // `Object.hasOwn(o, k)` of one is judged by itself (`seesHiddenKeys`).
+  const form = expr.k === "libCall" ? formOfValue(expr.form) : undefined
+  if (form?.reflectsCarrierKeys === true || form?.seesHiddenKeys === true) return []
   const call = builtinCallOf(expr)
   const reflects = call?.row.facts.reflects
   if (reflects === undefined || reflects === null || (expr.k !== "libCall" && expr.k !== "extCall")) return []
@@ -152,6 +154,26 @@ function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
   const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver ?? null
   const value = reflects.operand === "arg0" ? expr.args[0] : (receiver ?? expr.args[0])
   return value === undefined ? [] : [{ value, deep }]
+}
+
+/** Whether `expr` makes a string-keyed plain object, by an object literal of that type or by `Object.fromEntries`: each key it has is enumerable. */
+const makesPlainObject = (expr: TsirExpr): boolean => expr.k === "libCall" && formOfValue(expr.form)?.makesPlainObject === true
+
+/** The names, locals and constants, whose value `visit` uses other than to read a string-keyed plain object: an element of it, or its own keys. Such a use can
+ * give the object to code that defines a key which is not enumerable: `Object.defineProperty` is refused in the program (TSL-E310), and an external may call it. */
+function givenAway(visit: (visitor: TsirVisitor) => void): ReadonlySet<string> {
+  const read = new Set<TsirExpr>()
+  const given = new Set<string>()
+  visit({
+    // A node is visited before its operands.
+    expr: (expr) => {
+      if (expr.k === "index") read.add(expr.arr)
+      const form = expr.k === "libCall" ? formOfValue(expr.form) : undefined
+      if (expr.k === "libCall" && (form?.reflectsCarrierKeys === true || form?.seesHiddenKeys === true)) read.add(expr.args[0]!)
+      if (expr.k === "var" && !read.has(expr)) given.add(String(expr.ref))
+    },
+  })
+  return given
 }
 
 /** Human description of a reflected value for the finding: the finding names
@@ -1869,6 +1891,10 @@ export function analyzeExactness(
   const shallowFns = exactResultFunctions(functions, false, mutators, decls, classes, shallowConsts)
   const deepFns = exactResultFunctions(functions, true, mutators, decls, classes, deepConsts)
 
+  // The constants whose value was made in the program and is only read there (T-P6-786).
+  const givenConstants = new Set([...functions.map((fn) => (visitor: TsirVisitor) => walkStmts(fn.body, visitor)), ...constants.map((c) => (visitor: TsirVisitor) => walkExpr(c.value, visitor))].flatMap((visit) => [...givenAway(visit)]))
+  const keptConstants = new Set(constants.filter((c) => makesPlainObject(c.value) && !givenConstants.has(String(c.id))).map((c) => String(c.id)))
+
   // Every place a value lands in a declared type, enumerated ONCE for the whole program (the `v:` signature
   // table spans modules): exactness has no position list of its own (T-FLOW-04, D-02 Decision 5).
   const flows = programFlows(program, BUILTIN_FLOW_FACTS, writtenType)
@@ -1935,6 +1961,15 @@ export function analyzeExactness(
     // And a widening conversion reads the target's extra fields off the value
     // (T-P3-11): refused unless the value's key set is exactly its type's.
     // Both at EVERY site, `checkOnly` ones included (`castTo`).
+    // The names that hold an object which was made in the program and is only read (T-P6-786), asked by `hasOwn` alone.
+    let keptNames: Members<string> | undefined
+    const kept = (): Members<string> => {
+      if (keptNames !== undefined) return keptNames
+      const fn = functionsById.get(decl)
+      const given = givenAway(visit)
+      const made = new Set([...(fn === undefined ? [] : localDefinitions(fn).defs)].filter(([local, defs]) => defs.every(makesPlainObject) && !given.has(String(local))).map(([local]) => String(local)))
+      return (keptNames = { has: (name) => made.has(name) || keptConstants.has(name) })
+    }
     const reported = new Set<string>()
     const report = (message: string): void => {
       if (reported.has(message)) return
@@ -1993,6 +2028,12 @@ export function analyzeExactness(
           }
         }
         for (const read of reflectiveReads(expr)) check(read.value, read.deep, "reflective operation")
+        if (expr.k === "libCall" && formOfValue(expr.form)?.seesHiddenKeys === true) {
+          const object = expr.args[0]!
+          if (!makesPlainObject(object) && !(object.k === "var" && kept().has(String(object.ref)))) {
+            report(`\`Object.hasOwn\` of ${describeValue(object)}: it may have an own key that is not enumerable, which \`Object.hasOwn\` sees and the model does not hold. The call is accepted for an object that a literal or \`Object.fromEntries\` makes here and that is only read: by key, or by \`Object.keys\`, \`values\`, \`entries\` and \`hasOwn\` (spec 007 R-Exact)`)
+          }
+        }
         const tested = expr.k === "typeTest" ? testedRecordMember(expr, decls) : undefined
         if (tested !== undefined) {
           direct.push({

@@ -192,18 +192,24 @@ A **string-keyed plain object** (`Record<string, V>`, an index signature `{ [k: 
 order (ECMA-262 §10.1.11.1: the array-index names, canonical numeric strings of an integer in [0, 2³² − 2], first and
 ascending by value, then the other names in creation order). The `tsl-value/0` codec checks that order on every plain
 object it encodes, and `fromEntries` establishes it; re-ordering is the identity on such a carrier (`ownKeyOrder_idem`).
-Two calls over it are their own call forms (T-P6-46); every other shape of these calls (a key that is not a string, whose
+Five calls over it are their own call forms (T-P6-46, T-P6-786); every other shape of these calls (a key that is not a string, whose
 ToPropertyKey is not modelled; an iterable that is not an array, whose iteration may run user code; a value of another type
 than the result's) keeps the opaque external, and an ES `Map` (whose `entries` is the iterator member) is never one:
 
 | Form | Source | Emission |
 | --- | --- | --- |
 | `Object.entries:record` | `Object.entries(o)`, `o` a plain object, the result its `[string, V]` pairs (§20.1.2.5) | `TsLean.JsMap.ownEntries o` (pure) |
+| `Object.keys:record` | `Object.keys(o)`, `o` a plain object, the result a list of strings (§20.1.2.18) | the first parts of `TsLean.JsMap.ownEntries o` (pure) |
+| `Object.values:record` | `Object.values(o)`, `o` a plain object, the result a list of `V` (§20.1.2.23) | the second parts of `TsLean.JsMap.ownEntries o` (pure) |
+| `Object.hasOwn:record` | `Object.hasOwn(o, k)`, `o` a plain object and `k` a string (§20.1.2.13) | `TsLean.JsMap.has o (JsKey.str k)` (pure) |
 | `Object.fromEntries:record` | `Object.fromEntries(xs)`, `xs` an array of `[string, V]` pairs, the result a plain object of `V` (§20.1.2.7) | `TsLean.JsMap.fromEntries xs` (pure: a later duplicate key overwrites the value at the first key's position; `__proto__` is an own key) |
 
 The empty literal of `Object.fromEntries([])` (checker type `never[]`) is the empty list of the result's `[string, V]`
-pairs; with no context fixing the result's value type it stays refused (EL-COMP-008 `TSL-E116`). `Object.keys` and
-`Object.values` of a plain object stay R-Exact findings (EL-COMP-007 §6, `TSL-E305`).
+pairs; with no context fixing the result's value type it stays refused (EL-COMP-008 `TSL-E116`).
+
+`Object.hasOwn` also answers `true` for an own key that is not enumerable, and the carrier does not hold such a key. So the
+call is accepted only for an object that has none: one that the program made and that no other code can have changed (R-Exact,
+EL-COMP-007 §6). Every other one stays a finding, `TSL-E305`.
 
 ## 6. Explicitly refused operations
 

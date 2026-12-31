@@ -69,14 +69,18 @@ export function setCopyRow(call: ReferenceCall): Value {
   return src
 }
 
-export function mapHasRow(call: ReferenceCall): Value {
-  const map = call.receiver
-  if (!isMap(map)) throw new Undecided("`has` on a value that is not a map")
-  const key = call.args[0]
+/** `JsMap.has`: whether the map has the key. */
+function hasKey(call: ReferenceCall, map: Value, key: Value, what: string): Value {
+  if (!isMap(map)) throw new Undecided(what)
   call.run.keyed(map, key)
   call.run.defer(isNum(key) ? SETTLED : keyDepth(key))
   return map.e.some(([held]) => keyEq(held, key))
 }
+
+export const mapHasRow = (call: ReferenceCall): Value => hasKey(call, call.receiver, call.args[0], "`has` on a value that is not a map")
+
+/** `Object.hasOwn(o, k)` of a plain object. */
+export const hasOwnRow = (call: ReferenceCall): Value => hasKey(call, call.args[0], call.args[1], "`Object.hasOwn` of a value that is not a plain object")
 
 export function mapGetRow(call: ReferenceCall): Value {
   const map = call.receiver
@@ -93,12 +97,21 @@ export function mapCopyRow(call: ReferenceCall): Value {
 }
 
 /** `JsMap.ownEntries`: the pairs in the carrier's order, which is [[OwnPropertyKeys]] order. */
-export function ownEntriesRow(call: ReferenceCall): Value {
+function ownPairs(call: ReferenceCall, member: string): MapV["e"] {
   const o = call.args[0]
-  if (!isMap(o)) throw new Undecided("`Object.entries` of a value that is not a plain object")
+  if (!isMap(o)) throw new Undecided(`\`Object.${member}\` of a value that is not a plain object`)
   call.walk(o.e.length)
   call.run.keyed(o, undefined, true)
-  return arr(o.e.map(([k, v]) => arr([k, v])))
+  return o.e
+}
+
+export const ownEntriesRow = (call: ReferenceCall): Value => arr(ownPairs(call, "entries").map(([k, v]) => arr([k, v])))
+
+/** `Object.keys` and `Object.values` of a plain object: a list made of one part of each pair, so the pairs are gone through once more. */
+export const partOfPairsRow = (member: "keys" | "values") => (call: ReferenceCall): Value => {
+  const pairs = ownPairs(call, member)
+  call.walk(pairs.length)
+  return arr(pairs.map(([k, v]) => (member === "keys" ? k : v)))
 }
 
 /** The number an array-index name stands for (ECMA-262 §6.1.7, `JsMap.arrayIndex?`), or `undefined`. */

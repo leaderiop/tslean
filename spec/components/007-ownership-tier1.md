@@ -900,8 +900,15 @@ declares every string key, so no own key of the object exceeds it; its carrier i
 (the `tsl-value/0` codec encodes them all, never a declared subset); and no record value reaches one inside verified code
 (a structural flow of a record into it has no conversion, `TSL-E512`), so the reflected key set is the carrier's. A
 caller outside verified code that passes an object whose excess own key holds a value of another type breaks the
-parameter's type, as it does for the plain-object read `o[k]` (T-P2-158). `Object.keys` and `Object.values` of such an
-object, which stay opaque externals, and every other reflective read keep the rule.
+parameter's type, as it does for the plain-object read `o[k]` (T-P2-158). `Object.keys` and
+`Object.values` of such an object are none either (T-P6-786): they are the two parts of the same pairs.
+
+`Object.hasOwn(o, k)` of one also sees an own key that is not enumerable, which the carrier does not hold. It is no finding where
+`o` is an object that the program made, by a literal of that type or by `Object.fromEntries` (every key is enumerable then), and
+that no other code can have changed: the call itself makes it, or `o` is a local or a module constant whose every value is made so
+and whose every use reads an element of it or is the object of one of these four calls. A use that hands it on (an argument, an
+answer, a part of another value, another name) makes the call a finding. A constant that is exported counts as read by the
+program only: code outside that defines a key on it breaks what the module says. Every other reflective read keeps the rule.
 
 *Declared exact boundary.* `//@ exact <param>` above an extracted function or member of a class (the
 spec-annotation syntax, EL-COMP-008 `TSL-E260`–`TSL-E263`) declares that the argument's runtime
@@ -1612,8 +1619,10 @@ A read by key asks nothing of the prototype, and does not count, where
 
 - the key is written in the program and is a name of `Object.prototype` (`d["toString"]`): Node gives the inherited member of
   every ordinary object, and the model stops, so that nothing is proven of it;
-- the key is an own key of the same dictionary: the key of an entry of `Object.entries(d)`, in a `for…of` over it or in the
-  callback of an array method on it, where neither `d` nor the entry is given another value.
+- the key is an own key of the same dictionary: the key of an entry of `Object.entries(d)` or an element of `Object.keys(d)` (T-P6-786),
+  in a `for…of` over it or in the callback of an array method on it, where neither `d` nor the entry or the element is given another
+  value. The list is the call itself: one that is kept in a variable, sorted, filtered or joined first is not followed, nor is a key
+  that is changed or has another name.
 
 A value comes from outside as
 

@@ -56,7 +56,21 @@ const rows: readonly Row[] = [
   ["folded", ["the parameter `d`"], (d) => input.folded(withOwn(d, { a: 1, b: 1 }))],
   ["deepOwn", ["the parameter `d`"], (d) => input.deepOwn({ a: d })],
   ["valueAsKey", ["the parameter `d`"], (d) => input.valueAsKey(withOwn(d, { a: "x" }))[0]],
+  ["keysOfOther", ["the parameter `d`"], (d) => input.keysOfOther(d, { x: 0 })],
+  ["keysThenOther", ["the parameter `d`", "the parameter `e`"], (d) => input.keysThenOther({ x: 0 }, d)],
+  ["keysOfOtherCallback", ["the parameter `d`"], (d) => input.keysOfOtherCallback(d, { x: 0 })],
+  ["keyGivenAnother", ["the parameter `d`"], (d) => input.keyGivenAnother(withOwn(d, { a: 1 }))],
+  ["keyLonger", ["the parameter `d`"], (d) => input.keyLonger(withOwn(d, { "": 1 }))],
+  ["keyTrimmed", ["the parameter `d`"], (d) => input.keyTrimmed(withOwn(d, { " x": 1 }))],
+  ["keysMapped", ["the parameter `d`"], (d) => input.keysMapped(withOwn(d, { "": 1 }))],
+  ["keysJoined", ["the parameter `d`"], input.keysJoined],
+  ["keysSpread", ["the parameter `d`"], input.keysSpread],
+  ["keyOfDeeper", ["the parameter `d`"], (d) => input.keyOfDeeper({ a: d, x: {} })],
+  ["valueOfValues", ["the parameter `d`"], (d) => input.valueOfValues(withOwn(d, { a: "x" }))[0]],
+  ["keyOutside", ["the parameter `d`"], input.keyOutside],
 ]
+/** A read by an own key all the same, which the rule does not follow to `Object.keys(d)`, or by a text that is no key: the entry stays. */
+const notFollowed = ["keyWithText", "keyRenamed", "keysInVariable", "keysSorted", "keysFiltered", "keysFolded"] as const
 
 describe("a read by key of a dictionary from outside (T-P6-432)", () => {
   it.each(rows)("%s: Node breaks what the model says for a prototype with keys, for no other; its entries say so", (name, what, call) => {
@@ -71,11 +85,19 @@ describe("a read by key of a dictionary from outside (T-P6-432)", () => {
     }
   })
   it("no other declaration has an entry", () => {
-    expect([...new Set(entries().map((a) => a.id.split(".")[1]))].sort()).toEqual([...rows.map(([name]) => name), "both", "ownOfSecond"].sort())
+    expect([...new Set(entries().map((a) => a.id.split(".")[1]))].sort()).toEqual([...rows.map(([name]) => name), "both", "ownOfSecond", ...notFollowed, "deletedByGiven"].sort())
   })
   it("in a comparator of the entries, the key of the first parameter has none; that of the second has one, which nothing breaks", () => {
     for (const call of [input.ownInSort, input.ownOfSecond]) for (const d of [NONE(), FROM()]) expect(call(withOwn(d, { b: 2, a: 1 }))).toEqual([1, 2])
     expect([entries("ownInSort").length, entries("ownOfSecond").length]).toEqual([0, 1])
+  })
+  it.each(notFollowed)("%s: the key is not followed to `Object.keys(d)`, so its entry stays (T-P6-786)", (name) => {
+    expect(entries(name)).toHaveLength(1)
+  })
+  it("a given function that deletes the key breaks another entry: that nothing writes `d` (T-P6-786)", () => {
+    const own = Object.assign(FROM(), { x: 1 }) as Record<string, number>
+    expect([input.deletedByGiven({ x: 1 }, () => {}), input.deletedByGiven(own, (d, k) => { delete d[k] })]).toEqual([1, 5])
+    expect(program.modules.flatMap((m) => m.assumptions).map((a) => a.id)).toContain("a:unwritten.deletedByGiven.1")
   })
   it("the whole text, with each read by key", () => {
     const [note] = entries("twice").map((a) => a.note)
@@ -101,10 +123,10 @@ describe("a read by key of a dictionary from outside (T-P6-432)", () => {
   it("the prototype cannot matter: Node answers the same for each", () => {
     const both = (d: D): number => input.ownInTwo(d, d)
     for (const d of [NONE(), FROM()]) {
-      for (const call of [input.copied, input.entriesOnly, input.ownInLoop, input.ownInCallback, both]) expect(call(d)).toEqual(call({}))
+      for (const call of [input.copied, input.entriesOnly, input.ownInLoop, input.ownInCallback, input.ownKeys, input.ownKeysCallback, both]) expect(call(d)).toEqual(call({}))
     }
     const own = Object.assign(FROM(), { x: 1, y: 2 }) as D
-    for (const call of [input.copied, input.entriesOnly, input.ownInLoop, input.ownInCallback, both]) expect(call(own)).toEqual(call({ x: 1, y: 2 }))
+    for (const call of [input.copied, input.entriesOnly, input.ownInLoop, input.ownInCallback, input.ownKeys, input.ownKeysCallback, both]) expect(call(own)).toEqual(call({ x: 1, y: 2 }))
     expect([input.madeHere(), input.grouped([1]), input.ofMap(new Map())]).toEqual([0, 0, 0])
     expect([input.sizeOf(new Map([["a", FROM()]])), input.firstOf([FROM()]), input.besideOne({ tags: FROM(), n: 2 })]).toEqual([1, 1, 2])
   })
@@ -112,7 +134,6 @@ describe("a read by key of a dictionary from outside (T-P6-432)", () => {
     ["taken", "TSL-E230"],
     ["spread", "TSL-E305"],
     ["everyKey", "TSL-E233"],
-    ["ownKeys", "TSL-E305"],
     ["inheritedName", "TSL-E214"],
     ["asked", "TSL-E201"],
   ])("%s: another way to read one is refused, %s", (name, code) => {

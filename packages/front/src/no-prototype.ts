@@ -28,10 +28,10 @@ import { writeCallOf } from "./value-sources.ts"
 /** `k in v` of an `unknown` value (`lowerInOfUnknown`): the object is the first operand. */
 const REFLECT_HAS = canonicalModelId({ owner: "Reflect", member: "has", placement: "static" })
 
-/** The list of the entries of a dictionary: its form takes nothing else. */
-const isObjectEntries = (e: LibraryCall): boolean => {
+/** Whether `e` is `Object.entries(…)`, the list of the entries of a dictionary, or `Object.keys(…)`, that of its keys: the form takes nothing else. */
+const isObjectList = (e: LibraryCall, member: "entries" | "keys"): boolean => {
   const ref = builtinCallOf(e)?.ref
-  return ref?.owner === "Object" && ref.member === "entries" && ref.placement === "static"
+  return ref?.owner === "Object" && ref.member === member && ref.placement === "static"
 }
 
 /** Does the call hand the function it is given first an element of its receiver, first? */
@@ -85,41 +85,46 @@ const baseOf = (place: Place): string => (place.k === "local" ? place.local : ba
 const rootOf = (e: TsirExpr): string | undefined =>
   e.k === "var" ? e.ref : e.k === "field" ? rootOf(e.obj) : e.k === "index" ? rootOf(e.arr) : e.k === "assumeCast" ? rootOf(e.arg) : undefined
 
-/** The name `d` of `Object.entries(d)`. */
-const entriesOf = (e: TsirExpr | null): string | undefined => {
-  if (e === null || e.k !== "libCall" || !isObjectEntries(e)) return undefined
+/** The name `d` of `Object.entries(d)` or of `Object.keys(d)`. */
+const listedOf = (e: TsirExpr | null, member: "entries" | "keys"): string | undefined => {
+  if (e === null || e.k !== "libCall" || !isObjectList(e, member)) return undefined
   const of = e.args[0]
   return of?.k === "var" ? of.ref : undefined
 }
 
-/** The reads `d[k]` of `fn` where `k` is a key of `d` itself: the key of an entry of `Object.entries(d)`, in a `for…of` over it or in the
- * callback of an array method on it. None of the names may be given another value; an id names one place of its declaration. */
+/** The reads `d[k]` of `fn` where `k` is a key of `d` itself: the key of an entry of `Object.entries(d)` or an element of `Object.keys(d)`,
+ * in a `for…of` over it or in the callback of an array method on it. None of the names may be given another value; an id names one place of its declaration. */
 function ownKeyReads(fn: TsirFunction): readonly TsirExpr[] {
   const changed = new Set<string>()
+  /** The names of an entry of a dictionary, and those of a key of one, each with the dictionary. */
   const entry = new Map<string, string>()
+  const ownKey = new Map<string, string>()
+  const element = (id: string, list: TsirExpr | null): void => {
+    const paired = listedOf(list, "entries")
+    if (paired !== undefined) entry.set(id, paired)
+    const named = listedOf(list, "keys")
+    if (named !== undefined) ownKey.set(id, named)
+  }
   const key = new Map<string, TsirExpr>()
   const reads: (TsirExpr & { readonly k: "index" })[] = []
   walkStmts(fn.body, {
     stmt: (s) => {
       if (s.k === "assign") changed.add(baseOf(s.target))
       if (s.k === "let" && s.init !== null) key.set(s.id, s.init)
-      if (s.k === "forOf") {
-        const of = entriesOf(s.iterable)
-        if (of !== undefined) entry.set(s.binding, of)
-      }
+      if (s.k === "forOf") element(s.binding, s.iterable)
     },
     expr: (e) => {
       if (e.k === "index") reads.push(e)
       if (e.k !== "libCall" || !handsElementFirst(e)) return
-      const of = entriesOf(e.receiver)
       const callback = e.args[0]
-      if (of !== undefined && callback?.k === "lambda" && callback.params[0] !== undefined) entry.set(callback.params[0].id, of)
+      if (callback?.k === "lambda" && callback.params[0] !== undefined) element(callback.params[0].id, e.receiver)
     },
   })
   const keyOf = (e: TsirExpr): string | undefined => {
     if (e.k === "var") {
+      if (changed.has(e.ref)) return undefined
       const init = key.get(e.ref)
-      return init !== undefined && init.k === "index" && !changed.has(e.ref) ? keyOf(init) : undefined
+      return init !== undefined && init.k === "index" ? keyOf(init) : ownKey.get(e.ref)
     }
     const isKey = e.k === "index" && e.arr.k === "var" && e.index.k === "lit" && e.index.value === 0
     return isKey && !changed.has(e.arr.ref) ? entry.get(e.arr.ref) : undefined
