@@ -33,7 +33,12 @@ ccr: null
 > **Filed 2026-12-31T11:41Z by obj-O6**, found while the rows of T-P6-537 were written; the coordinator orders that it lands before T-P6-537 and that nothing else is in it.
 
 ## Goal
-No call of what a package gives back counts as a call of the package's own method where the project can say what type the package has there.
+A call of what a package gives back does not count as a call of the package's own method where the project says what type stands there, in one of three ways:
+1. the project declares something for all files;
+2. the packages do not lead to the same files without the project (a second program of the checker);
+3. a declaration file of the project stands on the way from the import to the package.
+
+Not covered, and stated: what a package writes in its own types is believed. That holds for one that says what is not so, for a type that it writes over `lib` or over an option such as `exactOptionalPropertyTypes`, and for its own conditions, between which `moduleResolution` chooses.
 
 ## Why
 `PackageTypes.fillsIn` (T-P6-498) looks for `declare global`, `declare module "…"` and the declarations of a file that is no module. It does not count
@@ -49,6 +54,8 @@ package. The package hands out `Function` there, Node changes a constant of the 
 3. When unsure, it counts.
 4. (Coordinator, 2026-12-31.) No list of settings: TypeScript will add others. The checker opens the packages a second time with nothing of the project but its imports of packages. Each file of a package must be in both programs, and each import must lead to the same files. A project file whose import the short form drops or changes ends in a refusal.
 5. (Coordinator, 2026-12-31.) That a package imports what it does not declare in its manifest does not refuse. Many packages take the types of `node:fs` from an `@types/node` that they do not declare, and every program that uses them would be lost. That the file is the same in both programs is what counts.
+
+6. (Coordinator, 2026-12-31.) Each step from the name at the call to the declaration stands in files of the package. A step through a source of the project (`.ts`) stays, since that is the code that runs; one through a declaration file of the project does not. A further way that main has open too becomes a task of its own, as long as this one makes nothing worse.
 
 ## Acceptance criteria
 - [ ] each way that is counted has a row that changes the state in Node and is refused, red before the change, and its pair without the declaration, which stays extracted: `npx vitest run packages/front/test/declared-for-all-files.test.ts` → exit 0
