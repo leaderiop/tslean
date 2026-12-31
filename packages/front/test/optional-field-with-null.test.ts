@@ -91,7 +91,6 @@ describe("an optional field that also admits null, in the TSIR (T-P6-766)", () =
 
   it.each([true, false])("a spread whose key can hold `undefined` or be missing is refused over an earlier value (exactOptionalPropertyTypes %s)", async (exact) => {
     const { codes } = await extracted(exact)
-    for (const name of ["under", "local2"]) expect([name, codes(name).length]).toEqual([name, 1])
-    expect(codes("local2")).toEqual(["TSL-E216"])
+    expect([codes("under"), codes("local2")]).toEqual(exact ? [["TSL-E216"], ["TSL-E216"]] : [["TSL-E246"], ["TSL-E246"]])
   })
 })

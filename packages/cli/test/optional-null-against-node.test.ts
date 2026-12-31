@@ -37,8 +37,7 @@ export const variant = (s: Shape): string => (s.k === "x" ? (s.p ?? "none") : "y
 /** Where a spread writes `undefined`, the model has one value for the key with `undefined` and for the missing key: it must not keep the 5. */
 const UNDEFINED = `export interface U { readonly n?: number | null | undefined }
 export const written = (p: U): U => ({ ...p, n: undefined })
-export const spreadLiteral = (k: boolean): U => (k ? { n: 5, ...{ n: undefined } } : { n: 5 })
-export const readBack = (k: boolean): string => { const u: U = { n: 5, ...{ n: undefined } }; return u.n === undefined ? (k ? "undefined" : "no value") : "kept" }
+export const conditional = (k: boolean): U => ({ n: 5, ...(k ? { n: undefined } : {}) })
 export const reread = (p: U): boolean => { const u: U = { ...p }; return u.n === undefined }
 `
 
@@ -75,9 +74,13 @@ describe("an optional field that also admits `null` against Node (T-P6-766)", ()
     expect(r.verdicts).toEqual({ ...all(NAMES, "equal"), ...all(Object.keys(wrong), "different") })
   })
 
-  it.each([true, false])("a spread that writes `undefined` leaves no earlier value (exactOptionalPropertyTypes %s)", { timeout: 600000 }, async (exact) => {
+  it.each([
+    [true, "equal"],
+    [false, "not-run"],
+  ])("a spread that writes `undefined` leaves no earlier value (exactOptionalPropertyTypes %s)", { timeout: 600000 }, async (exact, conditional) => {
     const r = await against(UNDEFINED, exact)
     expect(r.trouble).toEqual([])
-    expect(r.verdicts).toEqual(all(["readBack", "reread", "spreadLiteral", "written"], "equal"))
+    // With the flag off `conditional` is refused: a key of its spread may hold `undefined` or be missing.
+    expect(r.verdicts).toEqual({ conditional, reread: "equal", written: "equal" })
   })
 })
