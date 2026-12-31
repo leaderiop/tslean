@@ -3,7 +3,7 @@ id: T-P6-787
 title: "A spread of `Box<string | undefined>` loses the `undefined`: the model keeps the value before it"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T17:06Z
 size: S
@@ -55,11 +55,11 @@ Eleven forms give a wrong value where the key holds `undefined`: `Box<string | u
 2. A record whose argument has no `undefined` stays accepted.
 
 ## Acceptance criteria
-- [ ] a row for each form above, refused by its code, and red on the code of main
-- [ ] the same forms with `exactOptionalPropertyTypes` off are refused
-- [ ] `Box<string>` and `Box<string | null>` stay accepted
-- [ ] `npx vitest run packages/front/test/spread-of-a-generic-record.test.ts` exits 0
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] a row for each form above, refused by its code, and red on the code of main
+- [x] the same forms with `exactOptionalPropertyTypes` off are refused
+- [x] `Box<string>` and `Box<string | null>` stay accepted
+- [x] `npx vitest run packages/front/test/spread-of-a-generic-record.test.ts` exits 0
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -70,3 +70,17 @@ Eleven forms give a wrong value where the key holds `undefined`: `Box<string | u
 
 ### 2026-12-31T17:06Z · obj-O5 · filed and claimed
 - Branch `tsl/T-P6-787`, from main. Before gate 1 (T-P6-332). Reviewer a4acaf9379d5cf3d7, landing place 2.
+
+### 2026-12-31T17:26Z · obj-O5 · claimed → review
+- Did: `optionalKeyIsAbsentOrValue` (`lower/expr/spread-merge.ts`) asks the checker's type of the property too, which has the arguments of the object, after the type as it is written. Its three uses (the spread, `Object.assign`, `Object.values` and `Object.entries`) have the answer. A new test file with two settings of one fixture.
+- Rows: 18 spread forms and `number | void` are TSL-E216 and were accepted by the code of main. Eleven of them were run in Lean on main, each with a wrong value. With `exactOptionalPropertyTypes` off they were TSL-E246 on main already, so those rows are not red there. `Box<unknown>` was TSL-E216 on main. `Object.assign` is TSL-E214 before and after; its row tests the message.
+- Acceptance: `npx vitest run packages/front/test/spread-of-a-generic-record.test.ts` → exit 0, 2 passed, 1 red on the code of main. `gen-corpus-lean --check`, `gen-tsir-goldens --check`, `record-tsir --check`, `verify --gate`, `drt --profile pr --pin` → exit 0 each. 69 related test files → exit 0, 5692 passed (27 of the files taken from the record of earlier runs). `static-steps` → exit 0.
+- **Not finished at this entry:** the three censuses (`--check`) and my own runs of `guards`, `source-readers`, `source-rows`, `test-lists` and `documents`. Landing place 2 has `documents`, `guards` and `source-readers` green on its join.
+- Tree: 25bcb2d6d7ed74b79e9ca642bf5bc9fd0ee8aa91 (9dd6d5eba, before this entry); base cee8c803a
+- Baseline-only: no
+- Probes: 4 mutants by hand, each killed: no `admitsUndefined`; no `any`, `unknown` and `void`; the `undefined` of an absent key counted; no condition on the flag. The reviewer has two that survive: the written type not asked at all, and `type === undefined` read as safe.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Deviations: none
+- Open: the walk over the written type (`typeNodeMayBeUndefined`) may be removable now: without it the reviewer found only TSL-E216 turned into TSL-E246 with the flag off. Not done here.
+- Next: T-P6-265 rebases over this and asks the argument of a type parameter in the same rule.
