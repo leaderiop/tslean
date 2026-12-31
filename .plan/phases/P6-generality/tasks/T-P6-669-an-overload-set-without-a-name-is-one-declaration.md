@@ -70,3 +70,9 @@ TypeScript takes this without an error. `overloadRun` (`lower/module.ts`) puts t
 - **Ran on this code after the rebase:** the 8 test files that read overload sets, the closure over refused declarations or the new program, 138 passed. Before the rebase: `tsc`, `check-test-types`, `tsapi`.
 - **Not run:** the whole suites, `record-tsir.mjs --check`, `pnpm check`. No file of `packages` or `fixtures` but the new one has such a signature, and no recording holds the repaired text.
 - **No change of the specification:** EL-COMP-005 §2 already says that such a function is one function.
+
+### 2026-12-31T12:08Z · obj-O1 · second round (code 0cffba6ce)
+- **Repaired, found by the reviewer:** a signature without a name took the name of whatever function came next. Where that is no default export (TypeScript reports it, and `@ts-ignore` can silence that), the signature left the report without an outcome. It keeps its `TSL-E230` as `<anonymous>` now, as on main. A default export behind it still makes a set.
+- **Rows:** the program of the reviewer with a result that fits and one that does not, and the same comment before a set that fits.
+- **Hand mistakes** on the changed lines: 3, all killed. The other 5 of the first round are in lines that did not change.
+- **Ran:** `tsc`, `check-test-types`, `overload-implementations` of the front end, 38 passed. `overloaded-declaration` and `overloaded-functions` passed on the same source, before the last edit of the test file.
