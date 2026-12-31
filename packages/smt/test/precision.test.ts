@@ -237,8 +237,19 @@ describe("Math.floor / ceil / trunc / round of one number (item 4)", () => {
     // 1 / r tells the two zeros apart.
     const above = or(op("gt", R, lit(0)), op("gt", op("div", lit(1), R), lit(0)))
     for (const claim of [op("ge", R, lit(0)), same, above]) expect(await specOf(moduleOf("absX", [{ name: "x" }], [ret(abs)], [claim], [nonNaN("x")]))).toMatchObject({ kind: "bounded" })
-    // Math.abs(NaN) >= 0 is false.
-    expect(await specOf(moduleOf("absNaN", [{ name: "x" }], [ret(abs)], [op("ge", R, lit(0))]))).toMatchObject({ kind: "counterexample", exact: true })
+  }, 120_000)
+  it("a claim about Math.abs(x) that only NaN breaks, and one that only -0 breaks: the counterexample is that number, and Node confirms it (T-P6-782)", async () => {
+    // `Math.abs(x) >= 0`, and `Math.abs(x) !== 0 || 1 / x > 0`.
+    const rows = [["absNaN", op("ge", R, lit(0)), NaN], ["absZero", or(op("ne", R, lit(0)), op("gt", op("div", lit(1), x), lit(0))), -0]] as const
+    for (const [name, claim, only] of rows) {
+      const tsir = moduleOf(name, [{ name: "x" }], [ret(math("abs", x))], [claim])
+      const result = await specOf(tsir)
+      expect(result, name).toMatchObject({ kind: "counterexample", exact: true })
+      if (result?.kind !== "counterexample") return
+      const path = moduleFile(`export function ${name}(x: number): number {\n  return Math.abs(x)\n}\n`)
+      const evidence = await replayCounterexample(path, tsir, name, { model: result.model, depth: result.depth, query: "spec", exact: true }, { target })
+      expect([evidence.confirmed, evidence.args], name).toEqual([true, [only]])
+    }
   }, 120_000)
 })
 

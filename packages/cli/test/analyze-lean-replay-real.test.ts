@@ -81,7 +81,7 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(rowOf(r.report, "Low.from", "no-fail")).toMatchObject({ verdict: "REFUTED", made: [{ at: "low", call: expect.stringMatching(/^new Low\(/) }], lean: { k: "agree" }, findings: [] })
     // Static methods, and functions that take a record.
     for (const fn of ["Low.less", "Low.plain", "Low.of", "field", "perhaps"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 23 }, leanOutcomes: { agree: 51, harness: 0, skipped: 23 } })
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 23 }, leanOutcomes: { agree: 58, harness: 0, skipped: 23 } })
     // Not every declaration says how it is exported: a list, another name, a default export, the instance of a generic function.
     for (const fn of ["listed", "late", "Listed.less", "byDefault", "use__str", "Kept.minus", "renamed"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
     expect(r.stdout).toContain(`analyze:   1 (src/members.ts Hidden.less): ${absent("Hidden.less")}. To compare them, export it.\n`)
@@ -106,7 +106,8 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     // The constructor throws below 0, so 0 is the one number that breaks the claim.
     expect(rowIn("methods", "Never.above", "spec")).toMatchObject(refuted(["self", /^new Never\(-?0\)$/]))
     // These constructors compute the field, so the solver is asked for their arguments (T-P6-782).
-    expect(rowIn("methods", "Far.above", "spec")).toMatchObject(refuted(["self", /^new Far\(-?0\)$/]))
+    expect(rowIn("methods", "Far.above", "spec")).toMatchObject(refuted(["self", /^new Far\((-?0|NaN)\)$/]))
+    expect(rowIn("methods", "Far.nonZero", "spec")).toMatchObject(refuted(["self", /^new Far\(-?0\)$/]))
     expect(rowIn("methods", "Flag.falseOk", "spec")).toMatchObject({ ...refuted(["self", /^new Flag\(/]), result: { actual: false } })
     expect(rowIn("methods", "Moved.plus", "spec")).toMatchObject(refuted(["self", /^new Moved\(1\d(\.\d+)?, false\)$/]))
   })

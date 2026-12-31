@@ -47,8 +47,13 @@ export class Far {
   constructor(n: number) {
     this.n = Math.abs(n)
   }
-  //@ ensures __result >= 0
+  // Holds for every number, NaN with them. A record with these fields breaks it.
+  //@ ensures !(__result < 0)
   value(): number {
+    return this.n
+  }
+  //@ ensures __result !== 0
+  nonZero(): number {
     return this.n
   }
   //@ ensures __result > 0

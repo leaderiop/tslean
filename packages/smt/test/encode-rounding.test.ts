@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
-import { encodeFunction } from "../src/encode.ts"
+import { runCheck } from "../src/check.ts"
+import { PRELUDE, encodeFunction, fractionTerm } from "../src/encode.ts"
+import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
 
 /** T-TRK-53 (C03.1, D-03): the encoder decides for every call form whether it is a rounding of `Math`. `tsc` rejects a
- * missing entry; this file pins the four that are, their terms, and that no other form is encoded as one. */
+ * missing entry; this file pins those and `Math.abs`, their terms, and that no other form is encoded as one. */
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -53,4 +55,21 @@ describe("the forms of one number of the encoder", () => {
     expect(encoded("Math.floor", [A, ZERO])).toEqual({ applied: [], unsupported })
     expect(encoded("Math.floor", [A], ZERO)).toEqual({ applied: [], unsupported })
   })
+})
+
+/** A number of JavaScript as the solver writes it. */
+const termOf = (x: number): string =>
+  Number.isNaN(x) ? "jsNaN" : x === Infinity ? "jsPosInf" : x === -Infinity ? "jsNegInf" : Object.is(x, -0) ? "jsNegZero" : Number.isInteger(x) ? `(jsInt ${x < 0 ? `(- ${BigInt(-x)})` : BigInt(x)})` : fractionTerm(x)
+
+describe("Math.abs of the prelude and of Node (T-P6-782)", () => {
+  const VALUES = [
+    NaN, 0, -0, Infinity, -Infinity, 1, -1, 0.5, -0.5, 0.1, -0.1, -1.5, -2.75, 4503599627370495.5, -4503599627370495.5, Number.MIN_VALUE, -Number.MIN_VALUE,
+    Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER, 2 ** 53, -(2 ** 53), -(2 ** 53 + 2), -(2 ** 80), Number.MAX_VALUE, -Number.MAX_VALUE,
+  ]
+  it("gives the same number for each value", async () => {
+    const same = VALUES.map((x) => `(= (numAbs ${termOf(x)}) ${termOf(Math.abs(x))})`)
+    expect((await runCheck(`${PRELUDE}\n(assert (not (and ${same.join(" ")})))`, SOLVER_TIMEOUT_MS)).status).toBe("unsat")
+    // Two different numbers have different terms, so a wrong one would show.
+    expect(new Set(VALUES.map(termOf)).size).toBe(VALUES.length)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })
