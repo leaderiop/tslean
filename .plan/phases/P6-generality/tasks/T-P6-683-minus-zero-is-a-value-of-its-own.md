@@ -321,3 +321,11 @@ Arithmetic on fractions (T-P11-02 to T-P11-05).
 - **Not run:** whole suites, `pnpm check`, Stryker, the nightly profile. `nightly.json` was made with the old cases.
 - **Flakes:** `packages/drt/test/stopped-worker.test.ts`, "aborts stays open", red once on a full machine, green alone and in the next run; the cause is not looked for.
 - **Baseline-only:** no.
+
+### 2026-12-31T00:36Z · obj-O1 · review
+- **Did, by the coordinator's order:** `scripts/drt-mutation.mjs` runs a survivor again when its claim has left the register, or has come into it only now, with `--scope program` and without. A claim in other words needs no run: it changes no result.
+- **With it:** `node scripts/drt-mutation.mjs --scope program --jobs 2`, exit 0: "715 result(s) of .reports/tsl/drt/mutation.json kept, 2 mutant(s) repeated (2 that survived and whose claim came into the register or left it)". `joinLabel` and `meetLabel` (`rel-flip:ge->gt:0`) are `killed`, at case 30 and case 14.
+- **This ends the reds of the entry before:** `static-steps` with step 86, test-lists, source-readers, source-rows and `check-gate-readers`: exit 0. Five of the six files `tests/drt-mutation*.test.ts`, and `packages/drt/test/mutation.test.ts`: 151 of 151. The sixth, `drt-mutation-real-runs`, is not in what `vitest run` selects, and I did not run it.
+- **Still old:** the other 715 results of `mutation.json` were measured before this task; `--check-fresh` says so, and the next complete run repeats them. `nightly.json` as in the entry before.
+- **Not run:** whole suites, `pnpm check`, Stryker.
+- **Baseline-only:** no. **Flakes:** none seen.
