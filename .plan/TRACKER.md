@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 180 |
-| `claimed` | 30 |
+| `claimed` | 27 |
 | `in-progress` | 8 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
-| `review` | 2 |
-| `done` | 1009 |
+| `review` | 1 |
+| `done` | 1013 |
 | `dropped` | 36 |
 | **total** | **1281** |
 
@@ -1154,7 +1154,7 @@ Sizes: S = 605, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-680](phases/P6-generality/tasks/T-P6-680-two-different-numbers-are-never-one-value.md) | Two different numbers are never one value in a theorem: a fraction carries its value, and 0 and -0 are not silently equal | lean | L | ★ | T-P6-293, T-P6-694 |  | `done` | obj-O1 |
 | [T-P6-681](phases/P6-generality/tasks/T-P6-681-contracts-on-constructors-and-methods.md) | `//@ requires` and `//@ ensures` on a constructor or a method are read | front | L |  | T-P6-678 |  | `done` | obj-O6 |
 | [T-P6-682](phases/P6-generality/tasks/T-P6-682-a-write-to-the-name-of-a-function-under-a-silenced-error.md) | A write to the name of a function or an import under a silenced error gives a false PROVEN | front | S | ★ | T-P6-679 |  | `done` | obj-O9 |
-| [T-P6-683](phases/P6-generality/tasks/T-P6-683-minus-zero-is-a-value-of-its-own.md) | -0 is a value of its own in the model, so that 0 and -0 are never provably equal | lean | L | ★ | T-P6-680 |  | `claimed` | obj-O1 |
+| [T-P6-683](phases/P6-generality/tasks/T-P6-683-minus-zero-is-a-value-of-its-own.md) | -0 is a value of its own in the model, so that 0 and -0 are never provably equal | lean | L | ★ | T-P6-680 |  | `done` | obj-O1 |
 | [T-P6-684](phases/P6-generality/tasks/T-P6-684-what-a-gate-compares-is-made-before-it.md) | What a check of the gate compares with a fresh run is made before the gate | process | S | ★ | T-P6-670 |  | `done` | obj-O7-rev-421 |
 | [T-P6-685](phases/P6-generality/tasks/T-P6-685-what-else-a-silenced-error-lets-through.md) | A program with a silenced error that Lean refuses or that Node cannot load gets a refusal with a code | front | M |  | T-P6-679, T-P6-682 |  | `done` | obj-O9 |
 | [T-P6-686](phases/P6-generality/tasks/T-P6-686-a-long-file-takes-steps-in-proportion.md) | The checks of held functions and of declared types go through the whole file for each function, so a long file takes 5 to 8 times the steps for 4 times the lines | front | S | ★ | T-P6-640, T-P6-554 |  | `done` | obj-O7 |
@@ -1193,7 +1193,7 @@ Sizes: S = 605, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-719](phases/P6-generality/tasks/T-P6-719-the-script-tests-of-a-landing-have-eight-places.md) | The script tests of a landing run eight at a time | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-720](phases/P6-generality/tasks/T-P6-720-the-proof-of-a-list-does-not-hold-up-a-landing.md) | The lists of declared inputs hold no front end and no tsir, so a change there does not run the tests of our tools twice | process | S |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-721](phases/P6-generality/tasks/T-P6-721-an-eval-that-only-reads.md) | An eval whose text only reads a name does not refuse the functions of its file | front | S |  | T-P6-682, T-P6-687 |  | `done` | obj-O9 |
-| [T-P6-722](phases/P6-generality/tasks/T-P6-722-a-closure-is-written-with-the-type-its-place-wants.md) | A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated | translate | M | ★ | T-P6-354 |  | `claimed` | obj-O6 |
+| [T-P6-722](phases/P6-generality/tasks/T-P6-722-a-closure-is-written-with-the-type-its-place-wants.md) | A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated | translate | M | ★ | T-P6-354 |  | `done` | obj-O6 |
 | [T-P6-723](phases/P6-generality/tasks/T-P6-723-a-killed-run-holds-no-slot.md) | A run of the queue that was killed outright holds no slot, and no script loses the end of its output | process | M |  | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-724](phases/P6-generality/tasks/T-P6-724-a-change-of-the-protocol-alone-needs-no-full-check.md) | A change of PROTOCOL.md alone runs the checks of the plan, not the full check | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-725](phases/P6-generality/tasks/T-P6-725-a-record-holds-the-answer-of-git.md) | Ten test files leave no record only because they ask git about this repository: a record can hold the question and its answer | process | M |  | — |  | `dropped` | — |
@@ -1209,13 +1209,13 @@ Sizes: S = 605, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-736](phases/P6-generality/tasks/T-P6-736-shapes-of-one-body-that-take-the-square.md) | Three shapes of one body no longer take the square of its length, or more | front | S |  | — |  | `done` | obj-O7 |
 | [T-P6-737](phases/P6-generality/tasks/T-P6-737-a-test-gets-a-fixed-list-of-variables.md) | A test gets a fixed list of variables, so a stray one neither reaches it nor ends its records | process | M | ★ | T-P6-723 |  | `claimed` | obj-O3 |
 | [T-P6-738](phases/P6-generality/tasks/T-P6-738-a-branch-that-changes-the-packages-in-a-shared-gate.md) | A branch that changes the packages may stand in a shared gate, which installs them itself | process | S | ★ | T-P6-729 |  | `done` | obj-O3 |
-| [T-P6-739](phases/P6-generality/tasks/T-P6-739-an-import-attribute-that-node-does-not-take.md) | An import attribute that Node does not take refuses the project | front | S |  | T-P6-685 |  | `review` | obj-O9 |
+| [T-P6-739](phases/P6-generality/tasks/T-P6-739-an-import-attribute-that-node-does-not-take.md) | An import attribute that Node does not take refuses the project | front | S |  | T-P6-685 |  | `done` | obj-O9 |
 | [T-P6-740](phases/P6-generality/tasks/T-P6-740-a-silenced-type-error-stops-the-build.md) | One silenced type error stops the Lean build of the whole project | translate | M |  | T-P6-732, T-P6-739 |  | `review` | obj-O9 |
 | [T-P6-741](phases/P6-generality/tasks/T-P6-741-a-large-literal-does-not-stop-leans-code-generator.md) | A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth | translate | M | ★ | T-P6-722 |  | `claimed` | obj-O6 |
 | [T-P6-742](phases/P6-generality/tasks/T-P6-742-a-generator-sees-its-locals-as-javascript-does.md) | A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302 | front | M | ★ | — |  | `done` | obj-O6 |
 | [T-P6-743](phases/P6-generality/tasks/T-P6-743-a-round-makes-its-generated-files-once.md) | A round makes its generated files once, on the joined tree | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |
 | [T-P6-744](phases/P6-generality/tasks/T-P6-744-the-verify-report-of-the-corpus-has-a-key.md) | The verify report of the corpus has a key, so that an unchanged input is not judged again | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |
-| [T-P6-745](phases/P6-generality/tasks/T-P6-745-the-small-lean-terms-have-a-file-of-their-own.md) | The small Lean terms of the tests have a file of their own, so a change of the value printer ends 104 records less | process | S | ★ | — |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-745](phases/P6-generality/tasks/T-P6-745-the-small-lean-terms-have-a-file-of-their-own.md) | The small Lean terms of the tests have a file of their own, so a change of the value printer ends 104 records less | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-746](phases/P6-generality/tasks/T-P6-746-the-readers-of-a-data-file-take-kept-results.md) | The checks for the readers of a data file take kept results, and leave out what a suite of the same gate runs | process | S | ★ | T-P6-733 |  | `done` | obj-O3 |
 | [T-P6-747](phases/P6-generality/tasks/T-P6-747-a-key-lost-by-chance-comes-back.md) | A test file that lost its key by chance gets one again, and the files without a key begin beside the others | process | M | ★ | T-P6-737, T-P6-750 |  | `claimed` | obj-O3 |
 | [T-P6-748](phases/P6-generality/tasks/T-P6-748-the-arguments-of-nested-types-once.md) | The arguments of nested generic types are listed once, not once for each type around them | front | S |  | — |  | `claimed` | obj-O7 |
