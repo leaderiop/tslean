@@ -3,7 +3,7 @@ id: T-P6-763
 title: "A kept answer of Lean has the time of the machine: a record run dates it 1000 days ahead, so it is never dropped and no mark ends it, and the others are gone within hours"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T03:54Z
 size: S
@@ -104,3 +104,15 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 **Can a real answer be lost by the rule?** Not by rounding. `timeNow` is the time that the kernel gave to a file before Lean ran, rounded down, and the file of the answer is made after it by the same clock: 0 of 9,000 later than the next file, in the folders of the run, of the cache and in `/tmp`. It can be lost when the clock of the system is set back while Lean runs. Then Lean is asked once more, and nothing wrong is used.
 
 **Run, green:** the file in vitest, and alone under the moved clock, there twice (the second time with nothing but its declared list). Test types. The other files that use the kept answers or this small repository run one by one after this commit.
+
+### 2026-12-31T10:08Z · obj-O1-rev-430 · review → done (head 07289c56e)
+- **Did:** read the repair whole: two test files, no change of the rule or of any script. Approved.
+- **Acceptance:** the planted answer takes `timeNow()`, the clock that the probe itself uses and that `readRecorded` compares with the time of the file. The row still shows what it is for: the plant is used, and a run without reuse finds it wrong. `maintenance.auto=false` changes only the small repositories of the tests.
+- **Tree:** 07289c56e (code 9dcced747) on main f257e1c62.
+- **Probes:** none.
+- **Commands:** on 07289c56e, in worktrees of my own: `tests/test-reuse-answers.test.ts` in vitest 1 of 1; the same file alone under the moved clock (`test-record.mjs measure`, records in a folder of my own), twice, 0 red; static-steps passed.
+- **By the author, not repeated by me:** the measurements of the clock and of the lock of git; that the file is red alone without the repair.
+- **Not run by me to the end:** the other files that use the small repository or the kept answers (whole files: in the gate); `pnpm check`.
+- **Limits:** that git's maintenance caused the one "No such file" is likely and not proven: nobody got the message from git alone. When it comes again, the cause is another one.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 07289c56e, and a rebase whose range-diff shows only "=".
