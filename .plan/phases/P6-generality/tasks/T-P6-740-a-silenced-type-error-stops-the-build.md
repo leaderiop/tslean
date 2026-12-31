@@ -22,6 +22,8 @@ touches:
   - "packages/front/src/lower/expr/ext-call.ts"
   - "packages/front/src/lower/expr/narrowing.ts"
   - "packages/front/test/absent-receivers.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-chain-results/**"
   - "packages/front/test/generic-type-declarations.test.ts"
   - "packages/front/test/fixtures/generic-type-instances/**"
   - "packages/front/src/types/context.ts"
