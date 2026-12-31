@@ -180,15 +180,14 @@ export async function emittedForm({ tsconfig, sources: root, notEs, work, reposi
 const JS_OF_DECLARATION = [".js", ".cjs", ".mjs"]
 const firstLine = (said: Said): string => said.text.split("\n")[0] ?? ""
 /** The files of a config by full paths, from `tsc --showConfig`. TypeScript 7 names each file; an older one leaves out those that a pattern it shows finds.
- * A line with an error of the config can stand before the object. */
+ * `exclude` has the output folder too, where the config has none. A line with an error of the config can stand before the object. */
 function rootsOf(text: string, folder: string): { readonly files: readonly string[]; readonly include: readonly string[]; readonly exclude: readonly string[]; readonly importsTs: boolean } | undefined {
   try {
-    const { files = [], include = [], exclude, compilerOptions = {} } = JSON.parse(text.slice(text.search(/^\{/m), text.lastIndexOf("}") + 1)) as {
-      readonly files?: readonly string[]; readonly include?: readonly string[]; readonly exclude?: readonly string[]; readonly compilerOptions?: { readonly outDir?: string; readonly declarationDir?: string; readonly allowImportingTsExtensions?: boolean }
+    const { files = [], include = [], exclude = [], compilerOptions = {} } = JSON.parse(text.slice(text.search(/^\{/m), text.lastIndexOf("}") + 1)) as {
+      readonly files?: readonly string[]; readonly include?: readonly string[]; readonly exclude?: readonly string[]; readonly compilerOptions?: { readonly allowImportingTsExtensions?: boolean }
     }
     const full = (paths: readonly string[]): readonly string[] => paths.map((path) => resolve(folder, path))
-    // Without an `exclude` TypeScript leaves out what it wrote itself.
-    return files.length + include.length === 0 ? undefined : { files: full(files), include: full(include), exclude: full(exclude ?? [compilerOptions.outDir, compilerOptions.declarationDir].flatMap((path) => path ?? [])), importsTs: compilerOptions.allowImportingTsExtensions === true }
+    return files.length + include.length === 0 ? undefined : { files: full(files), include: full(include), exclude: full(exclude), importsTs: compilerOptions.allowImportingTsExtensions === true }
   } catch {
     return undefined
   }
