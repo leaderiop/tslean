@@ -19,9 +19,9 @@ import { fractions } from "../../../../tests/support/random.ts"
  * counts them. */
 
 type Param = "number" | "string"
-/** `order` is the answer of a comparison. */
-type Result = "number" | "string" | "boolean" | "void" | "number[]" | "order"
-const typeOf = (r: Result): string => (r === "order" ? "number" : r)
+/** `order` is the answer of a comparison, `index` a text that is an array index. */
+type Result = "number" | "string" | "boolean" | "void" | "number[]" | "order" | "index"
+const typeOf = (r: Result): string => (r === "order" ? "number" : r === "index" ? "string" : r)
 
 /** What the function takes: its parameters, a number that tells how many arguments came, and the comparison of the second one with the
  * first, 0 where none came. */
@@ -43,11 +43,12 @@ const SHAPES: readonly Shape[] = [
 const BODIES: Readonly<Record<Exclude<Result, "order">, (n: string) => string>> = {
   number: (n) => n,
   string: (n) => `\`n\${${n}}\``,
+  index: (n) => `\`\${20 - (${n})}\``,
   boolean: (n) => `${n} > 1`,
   "number[]": (n) => `[${n}]`,
   void: (n) => `{ if (${n} > 1) throw new Error("more") }`,
 }
-const KNOWN: Readonly<Record<Result, string>> = { number: "0", string: '"k"', boolean: "false", "number[]": "[0]", order: "0", void: "{ }" }
+const KNOWN: Readonly<Record<Result, string>> = { number: "0", string: '"k"', index: '"7"', boolean: "false", "number[]": "[0]", order: "0", void: "{ }" }
 
 /** The types that a function is seen at, or that bound the parameter it is seen at. `shows`: how many arguments a caller sees. */
 const SEEN = {
@@ -155,6 +156,16 @@ export const nameOf = ({ shape, seen, bound, way, site }: Combination): string =
 export const COMBINATIONS: readonly Combination[] = SHAPES.flatMap((shape) =>
   SEEN_AT.flatMap((seen) => [undefined, ...SEEN_AT].flatMap((bound) => [...WAYS, undefined].flatMap((way) => SITES.map((site) => ({ shape, seen, bound, way, site }))))),
 )
+
+/** `Object.keys` of groups whose keys are array indices, which JavaScript lists first and in rising order: each function at a type that shows both
+ * arguments. Beside the product, whose sample they do not change. */
+export const INDEX_KEYS: readonly Combination[] = SHAPES.map((shape) => ({
+  shape,
+  seen: "two",
+  bound: undefined,
+  way: WAYS.find((way) => way.name === "local"),
+  site: { name: "Object.groupBy, index keys", param: "number", result: "index", gives: "readonly string[]", calls: (e) => `return Object.keys(Object.groupBy(xs, ${e}))` },
+}))
 
 /** Checks projects, each in a directory of its own, below one that it removes. */
 async function inProject<T>(use: (check: (files: Readonly<Record<string, string>>) => ReturnType<typeof extractTypeValid>) => Promise<T>): Promise<T> {
@@ -291,6 +302,8 @@ const DEFINED: readonly (readonly [RegExp, (calls: (...args: readonly string[]) 
   [/_prototype_reduce_/, (f, n) => (n === 3 ? `p0.zipIdx.foldlM (fun s x => ${f("s", "x.1", ".int x.2", "p0")}) p2` : `(p0.zipIdx.drop 1).foldlM (fun s x => ${f("s", "x.1", ".int x.2", "p0")}) (p0.headD (.int 0))`)],
   [/_prototype_reduceRight_/, (f) => `p0.zipIdx.reverse.foldlM (fun s x => ${f("s", "x.1", ".int x.2", "p0")}) p2`],
   [/_MapConstructor_groupBy_/, (f) => `do return (← p0.zipIdx.foldlM (fun (m : JsMap (List JsNum)) x => do let k := JsKey.num (← ${f("x.1", ".int x.2")}); return m.set k ((m.get k).getD [] ++ [x.1])) JsMap.empty)`],
+  // Its type is a `Partial`, so each list is an `Option`. `fromEntries` puts the keys that are array indices first, in rising order.
+  [/_ObjectConstructor_groupBy_/, (f) => `do return JsMap.fromEntries (← p0.zipIdx.foldlM (fun (m : JsMap (Option (List JsNum))) x => do let k := JsKey.str (← ${f("x.1", ".int x.2")}); return m.set k (some ((m.get k).join.getD [] ++ [x.1]))) JsMap.empty).ownEntries`],
   // A list of two is compared once, the second with the first.
   [/_prototype_(?:sort|toSorted)_/, (f) => `do return if (← ${f(".int 6", ".int 5")}) = .int (-1) then p0.reverse else p0`],
   [/_String_prototype_replace(?:All)?_/, (f) => `do return (← ${f("p1")}) ++ TsLean.JsString.ofString "b"`],

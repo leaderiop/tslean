@@ -2,7 +2,7 @@ import { appendFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { onDemand } from "../../../tests/support/asked-rows.ts"
-import { SITES, judged, sampleOf, wellTyped } from "./support/hidden-arguments.ts"
+import { INDEX_KEYS, SITES, judged, sampleOf, wellTyped } from "./support/hidden-arguments.ts"
 import type { Combination, Judged } from "./support/hidden-arguments.ts"
 
 /** T-P6-303: the product of what a function takes, the type it is seen at, the way it gets to a place and the place that calls it. No
@@ -51,6 +51,12 @@ describe("a function that takes more than its type shows, at each place that cal
     if (PART !== undefined) appendFileSync("/dev/stderr", `${results.length} programs: ${JSON.stringify(Object.fromEntries([...Map.groupBy(results, (r) => (r.verdict === "refused" ? r.why.slice(0, 8) : r.verdict))].map(([k, rows]) => [k, rows.length])))}\n`)
     expect(results).toHaveLength(programs.length)
     expect(results.filter((r) => r.verdict === "wrong").map((r) => `${r.name}: ${r.why}\n${r.program}`)).toEqual([])
+  }, LONG)
+
+  it.runIf(PART === undefined)("`Object.keys` of groups lists the keys that are array indices first, in rising order, as Node does (T-P6-786)", async () => {
+    const results = await judged(INDEX_KEYS)
+    const listed = (r: Judged): string => (r.verdict === "Node's value" ? (/^Node (.*?), given/.exec(r.why)?.[1] ?? "") : `${r.verdict}: ${r.why}`)
+    expect(Object.fromEntries(results.map((r) => [r.name.split(" ")[0], listed(r)]))).toEqual({ rest: '["18"]', tail: '["18"]', default: '["9","10"]', optional: '["9","10"]', two: '["4","15"]' })
   }, LONG)
 
   it.runIf(PART === undefined)("the sample has programs of each kind, each type under each bound, each way and each place", async () => {
