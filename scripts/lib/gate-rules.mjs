@@ -521,8 +521,8 @@ export const CHECKS = [
     run: [suite("smt")], why: "The suite of a package the change touches.",
   },
   {
-    name: "features", seconds: 360, builds: true, when: ["features/", "fixtures/analyze-claims/"], reads: ["packages/", "lean/", "proof/", "fixtures/"],
-    run: [queued(vitest("features/"))], why: "The scenarios themselves changed.",
+    name: "features", seconds: 360, builds: true, when: ["features/", "fixtures/analyze-claims/", ...SOURCES, "lean/", "proof/"], reads: ["packages/", "fixtures/"],
+    run: [queued(vitest("features/"))], why: "The scenarios run the whole program, from the source to the verdict, so they read nearly every package and the library (T-P6-754). One that was green with every input it has now does not run.",
   },
   {
     name: "script-tests", seconds: 1800, builds: true, when: ["scripts/", "tests/", "stryker.config*", ...SOURCES, "packages/*/test/"], reads: CODE,
@@ -551,7 +551,7 @@ export const CHECKS = [
 ]
 
 /** Whose tests use the source of a package, beside its own: from the records of what each test file reads (T-P6-375). */
-const USED_BY = { cli: ["features"], drt: ["cli", "features"], front: ["cli", "features"], smt: ["cli", "features"], translate: ["cli", "drt", "features"], tsir: ["cli", "drt", "smt", "features"] }
+const USED_BY = { cli: [], drt: ["cli"], front: ["cli"], smt: ["cli"], translate: ["cli", "drt"], tsir: ["cli", "drt", "smt"] }
 
 /**
  * THE KNOWN GAP, for whoever uses the command: `[]`, or one sentence that names the tests that use what the change edits and that the
@@ -560,9 +560,9 @@ const USED_BY = { cli: ["features"], drt: ["cli", "features"], front: ["cli", "f
 export function leftToTheSentinel(paths, jobs) {
   const picked = new Set(jobs.map(({ name }) => name))
   const changed = PACKAGES.filter((name) => paths.some((file) => file.startsWith(`packages/${name}/src/`)))
-  const folders = [...new Set(changed.flatMap((name) => USED_BY[name]))].filter((name) => !picked.has(name === "features" ? name : `${name}-suite`))
+  const folders = [...new Set(changed.flatMap((name) => USED_BY[name]))].filter((name) => !picked.has(`${name}-suite`))
   if (folders.length === 0) return []
-  const tests = folders.sort().map((name) => (name === "features" ? "features/" : `packages/${name}`)).join(", ")
+  const tests = folders.sort().map((name) => `packages/${name}`).join(", ")
   return [`NOT RUN HERE: the tests of ${tests} that use ${changed.map((name) => `packages/${name}/src`).join(", ")}, but for those a check above names. The sentinel runs every test after the merge; what turns red there is a red main (PROTOCOL §9.2 rule 5). When you expect the change to reach them, run them by hand.`]
 }
 

@@ -487,10 +487,16 @@ describe("the table (T-P6-385)", () => {
     expect(names("packages/cli/src/report.ts")).not.toContain("translate-suite")
   })
 
+  it("the scenarios run for a change of the code under them: a package, the Lean library, the proofs (T-P6-754)", () => {
+    for (const file of ["packages/cli/src/a.ts", "packages/front/src/a.ts", "packages/translate/src/a.ts", "packages/tsir/src/a.ts", "packages/smt/src/a.ts", "packages/drt/src/a.ts", "lean/TsLean/Num.lean", "proof/Proof/A.lean", "features/a.feature"])
+      expect(names(file), file).toContain("features")
+    expect(names("packages/front/test/a.test.ts")).not.toContain("features")
+  })
+
   it("says which tests of other packages it leaves to the sentinel, and only when it leaves some", () => {
     const left = (...paths: string[]): string[] => leftToTheSentinel(paths, pick(paths).map(({ check }) => check))
-    expect(left("packages/translate/src/a.ts")).toEqual([expect.stringMatching(/the tests of packages\/cli, packages\/drt, features\/ that use packages\/translate\/src,[^]*sentinel/)])
-    expect(left("packages/front/src/a.ts", "packages/cli/src/a.ts")).toEqual([expect.stringContaining("the tests of features/ that use packages/cli/src, packages/front/src,")])
+    expect(left("packages/translate/src/a.ts")).toEqual([expect.stringMatching(/the tests of packages\/cli, packages\/drt that use packages\/translate\/src,[^]*sentinel/)])
+    expect(left("packages/front/src/a.ts", "packages/cli/src/a.ts")).toEqual([])
     expect(left("packages/front/test/a.test.ts", "scripts/gate.mjs", "lean/TsLean/Num.lean")).toEqual([])
     expect(left("packages/translate/src/a.ts", "pnpm-lock.yaml")).toEqual([])
   })

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
@@ -15,6 +15,13 @@ import { runCommand } from "./support/run-command.mjs"
  * passed); and the kept set is derived from the imports, so a file that also starts something else stays out.
  */
 
+/** A package of its own. A target that does not exist is never built already, so in the repository its build would wait for the one of another check, for as long as
+ * that takes (T-P6-754). */
+const workspace = mkdtempSync(path.join(tmpdir(), "stryker-lean-workspace-"))
+writeFileSync(path.join(workspace, "lakefile.toml"), 'name = "nothing"\n')
+copyFileSync(path.join(REPO, "lean-toolchain"), path.join(workspace, "lean-toolchain"))
+afterAll(() => rmSync(workspace, { recursive: true, force: true }))
+
 /** Run with and without the switch (the child run below sets it); a Lean failure each, so a pass proves Lean ran. */
 describe("lean probe targets", () => {
   it("lean(): a fixture known to fail Lean fails", { timeout: 400_000 }, async () => {
@@ -23,7 +30,7 @@ describe("lean probe targets", () => {
   })
 
   it("leanBuild(): a target that does not exist fails", { timeout: 400_000 }, () => {
-    const out = leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"])
+    const out = leanBuild(workspace, ["StrykerLeanSkipNoSuchTarget"])
     expect(out.output).toContain("unknown target `StrykerLeanSkipNoSuchTarget`")
   })
 })
@@ -60,7 +67,7 @@ describe("TSL_LEAN_PROBE switch", () => {
     const saved = process.env[LEAN_PROBE_ENV]
     process.env[LEAN_PROBE_ENV] = ""
     try {
-      expect(leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"]).output).toContain("unknown target `StrykerLeanSkipNoSuchTarget`")
+      expect(leanBuild(workspace, ["StrykerLeanSkipNoSuchTarget"]).output).toContain("unknown target `StrykerLeanSkipNoSuchTarget`")
     } finally {
       if (saved === undefined) delete process.env[LEAN_PROBE_ENV]
       else process.env[LEAN_PROBE_ENV] = saved
@@ -71,7 +78,7 @@ describe("TSL_LEAN_PROBE switch", () => {
     const saved = process.env[LEAN_PROBE_ENV]
     process.env[LEAN_PROBE_ENV] = "skp"
     try {
-      expect(() => leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"])).toThrow(`${LEAN_PROBE_ENV} must be "skip" or unset, got "skp"`)
+      expect(() => leanBuild(workspace, ["StrykerLeanSkipNoSuchTarget"])).toThrow(`${LEAN_PROBE_ENV} must be "skip" or unset, got "skp"`)
     } finally {
       if (saved === undefined) delete process.env[LEAN_PROBE_ENV]
       else process.env[LEAN_PROBE_ENV] = saved
@@ -86,7 +93,7 @@ describe("TSL_LEAN_PROBE switch", () => {
       for (const value of ["skip", "skp"]) {
         process.env[LEAN_PROBE_ENV] = value
         try {
-          outcomes.set(value, leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"]))
+          outcomes.set(value, leanBuild(workspace, ["StrykerLeanSkipNoSuchTarget"]))
         } catch (error) {
           outcomes.set(value, error)
         }
