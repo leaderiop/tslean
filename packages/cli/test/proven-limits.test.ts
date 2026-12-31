@@ -1,5 +1,5 @@
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { CALLERS_ID, callerInputs } from "../src/caller-inputs.ts"
@@ -9,6 +9,7 @@ import { comparisonProblems, comparisonText, comparisonsOf } from "../src/node-c
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-469: what a PROVEN does not cover, and where the report says so. Every theorem below is true in Lean and PROVEN. One
  * `verify --project` run answers all the rows. */
@@ -293,7 +294,7 @@ beforeAll(async () => {
   project = tsProject({ "access.ts": TS })
   const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], processToolchain(resolveLake()))
   printed = run.stdout
-  report = JSON.parse(readFileSync(out, "utf8")) as Document
+  report = jsonFrom<Document>(run, out)
 }, 600000)
 
 const theorem = (name: string): Theorem => report.theorems.find((t) => t.name === `HidProofs.${name}`)!

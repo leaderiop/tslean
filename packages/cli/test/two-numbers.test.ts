@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-680, T-P6-683: two different numbers are two values in a theorem, wherever they stand, 0 and -0 too. One run of `verify --project`
  * answers all the rows, and each program with a zero runs in Node as well. */
@@ -119,7 +120,7 @@ ${differ.join("")}${rows.join("")}end HidProofs
   project = tsProject({ "a.ts": TS })
   const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], processToolchain(resolveLake()))
   printed = run.stdout
-  report = JSON.parse(readFileSync(out, "utf8")) as Report
+  report = jsonFrom<Report>(run, out)
 }, 600000)
 
 const theorem = (name: string) => report.theorems.find((t) => t.name === `HidProofs.${name}`)

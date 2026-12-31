@@ -28,10 +28,10 @@ const verdicts = (r: { readonly declarations: readonly ComparedWithNode[] }): Re
 /** What the census script gives; with `zone`, its run in that zone alone, where the model has the offsets of `table`. */
 function run(zone?: { readonly name: string; readonly table: string }): Result {
   const out = join(dir, "out.json")
-  const { status, stderr } = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(REPO, "scripts/tsl-census-against-node.mjs"), tsconfig, out, ...(zone === undefined ? [] : [zone.name])], {
+  const { status, signal, stdout, stderr } = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(REPO, "scripts/tsl-census-against-node.mjs"), tsconfig, out, ...(zone === undefined ? [] : [zone.name])], {
     encoding: "utf8", timeout: 280_000, killSignal: "SIGKILL", env: { ...process.env, TZ: zone?.name ?? "UTC", ...(zone === undefined ? {} : { [ZONE_ENV]: zone.table }) },
   })
-  if (status !== 0) throw new Error(stderr)
+  if (status !== 0) throw new Error(`the census script ended with ${signal ?? `exit code ${status}`}\n${stdout}${stderr}`)
   return JSON.parse(readFileSync(out, "utf8")) as Result
 }
 const ALL_EQUAL = { hourOf: "equal", minuteOf: "equal", nextDay: "equal", utcHourOf: "equal" }

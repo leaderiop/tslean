@@ -17,6 +17,7 @@ import { combineTslC3, tslC3, tslC3Line } from "../src/tsl-c3.ts"
 import type { C3Declaration } from "../src/tsl-c3.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { textFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-317: one module Lean rejects, and the modules that import it, are not built; every other module keeps its
  * result. The rejected text is written into the generated workspace just before `lake build`, so the tests do not
@@ -55,7 +56,7 @@ async function verify(spoil: (workspace: string) => void, options: { readonly di
     proofs = ["--proofs", "IsoProofs", "--proof-dir", proofDir]
   }
   const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", report, ...proofs], toolchain)
-  const text = readFileSync(report, "utf8")
+  const text = textFrom(run, report)
   return { ...run, dir, builds, report: JSON.parse(text) as Omit<Report, "declarations"> & { declarations: (Report["declarations"][number] & { modelFault: string; deps: string[] })[] } }
 }
 

@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { LEAN_IDENT_TOKENS } from "@ts-lean/translate"
 import { validateReport } from "../src/commands/verify.ts"
 import { removeScratch, runInStore, tempDir, testStore, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-635: what `verify` says of a theorem when a step failed, on the screen, in the report and in the digest, with the real Lean.
  * A failure that belongs to a name takes the word from that name and from what depends on it. Any other takes it from all. */
@@ -65,8 +66,8 @@ function verify(source: string, proofs: string): Said {
   const out = tempDir("tsl-every-step-")
   const run = runInStore(store(), ["--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "r.json"), "--digest", join(out, "d.json"), "--proofs", "P", "--proof-dir", at])
   const text = run.stdout + run.stderr
-  const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
-  const digest = JSON.parse(readFileSync(join(out, "d.json"), "utf8")) as { readonly theorems: Record<string, string>; readonly reasons?: Record<string, string> }
+  const report = jsonFrom<Report>(run, join(out, "r.json"))
+  const digest = jsonFrom<{ readonly theorems: Record<string, string>; readonly reasons?: Record<string, string> }>(run, join(out, "d.json"))
   expect(validateReport(report), text).toEqual([])
   const theorems = report.theorems as readonly (Report["theorems"][number] & { readonly reason?: string })[]
   const level: Record<string, readonly [string, string | undefined]> = {}

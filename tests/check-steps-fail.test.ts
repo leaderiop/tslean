@@ -2,6 +2,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { scanSources } from "../packages/cli/src/lean/judge.ts"
+import { LIBRARIES } from "../scripts/check-steps/15-lean-words.mjs"
 import { MODULE_CEILING } from "../scripts/lib/tslean-imports.mjs"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -14,9 +16,10 @@ const STEPS: Readonly<Record<string, readonly string[]>> = {
   "11-dod-table.mjs": ["spec/scripts/check-dod-table.mjs"],
   "12-fixture-types.mjs": ["scripts/check-fixture-types.mjs"],
   "14-determinism.mjs": ["scripts/check-determinism.mjs"],
+  "15-lean-words.mjs": ["scripts/check-lean-axioms.mjs --text TsLean TsLean.Examples TsLeanCorpus TsLeanCorpus.Oracle TsLeanProofs"],
   "49-lean-grids.mjs": ["scripts/gen-lean-grids.mjs --check"],
   "50-lake-tslean.mjs": ["lean --version", "lake build TsLean", "lake env lean CountModules.lean"],
-  "51-lake-tslean-tests.mjs": ["lake build TsLean.Tests", "scripts/check-lean-axioms.mjs TsLean"],
+  "51-lake-tslean-tests.mjs": ["scripts/check-lean-axioms.mjs --text TsLean", "lake build TsLean.Tests", "scripts/check-lean-axioms.mjs TsLean"],
   "52-lake-tslean-examples.mjs": ["lake build TsLean.Examples", "scripts/check-lean-axioms.mjs TsLean.Examples"],
   "53-loop-examples.mjs": ["scripts/gen-loop-examples.mjs --check"],
   "60-typecheck-packages.mjs": ["pnpm typecheck:packages"],
@@ -119,5 +122,65 @@ describe("a check-step that starts something else", () => {
       expect(results.get(`${step}|${at}|exit`), `call ${at + 1} exits with 1`).toEqual({ red: true, calls: upTo })
       expect(results.get(`${step}|${at}|signal`), `call ${at + 1} is ended by a signal`).toEqual({ red: true, calls: upTo })
     }
+  })
+})
+
+describe("the words that go around the kernel, before any build (T-P6-753)", () => {
+  let dir: string
+  beforeAll(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "tsl-lean-words-"))
+    mkdirSync(path.join(dir, "lean/L"), { recursive: true })
+    writeFileSync(path.join(dir, "lakefile.toml"), 'name = "words"\n[[lean_lib]]\nname = "L"\nsrcDir = "lean"\n[[lean_lib]]\nname = "Empty"\nsrcDir = "lean"\n')
+  })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  /** There is no Lean and no lake for it. */
+  const words = (...libraries: string[]) => runCommand(process.execPath, [path.join(REPO, "scripts/check-lean-axioms.mjs"), "--text", ...libraries], { cwd: dir, env: { ...process.env, PATH: "/none", HOME: dir, TSL_LAKE: "/none/lake" } })
+
+  it("every finding is named with its file and line, and a clean library is green", () => {
+    writeFileSync(path.join(dir, "lean/L.lean"), "import L.One\n-- sorry is a word here\ntheorem a : 1 = 1 := by sorry\n\naxiom b : 1 = 2\n")
+    writeFileSync(path.join(dir, "lean/L/One.lean"), "theorem c : 1 = 1 := by native_decide\n")
+    const red = words("L")
+    expect(red.stderr.trim().split("\n")).toEqual([
+      'check-lean-axioms: lean/L.lean:3: forbidden Lean token "sorry"',
+      'check-lean-axioms: lean/L.lean:5: forbidden Lean token "axiom"',
+      'check-lean-axioms: lean/L/One.lean:1: forbidden Lean token "native_decide"',
+    ])
+    expect(red.code).toBe(1)
+    writeFileSync(path.join(dir, "lean/L.lean"), "import L.One\n")
+    writeFileSync(path.join(dir, "lean/L/One.lean"), "theorem c : 1 = 1 := rfl\n")
+    expect(words("L")).toEqual({ code: 0, stdout: "check-lean-axioms: the text of 2 source files, before any build: clean\n", stderr: "" })
+  })
+
+  it("a library that is not there, one without sources, and none at all are not green", () => {
+    expect(words("Nope")).toMatchObject({ code: 1, stderr: "check-lean-axioms: library Nope is not declared in lakefile.toml\n" })
+    expect(words("Empty")).toMatchObject({ code: 1, stderr: "check-lean-axioms: no Lean sources found for Empty\n" })
+    expect(words()).toMatchObject({ code: 2 })
+  })
+
+  it("the static step reads every library that a later step audits", () => {
+    const audited = Object.values(STEPS).flat().flatMap((call) => /^scripts\/check-lean-axioms\.mjs ([^-]\S*)$/.exec(call)?.[1] ?? [])
+    expect([...LIBRARIES].sort()).toEqual(audited.sort())
+  })
+
+  it("a name is read as a whole, however long: `x111…1'` is one, and what follows it is a text", () => {
+    const at = (text: string) => (writeFileSync(path.join(dir, "name.lean"), text), scanSources(["name.lean"], dir).map(({ detail }) => detail))
+    for (const digits of [3, 127, 128, 129, 300, 700]) {
+      expect(at(`x${"1".repeat(digits)}'"'sorry"\n`), `${digits} digits`).toEqual([])
+      expect(at(` ${"1".repeat(digits)}'"'sorry"\n`), `a number of ${digits} digits`).toEqual(['forbidden Lean token "sorry"'])
+    }
+  })
+
+  it("the time grows with the length of a file, not with its square: seven files of 1 MB took 29 s", () => {
+    const spent = (repeat: number): number => {
+      writeFileSync(path.join(dir, "long.lean"), "def r := r 'a' r\n".repeat(repeat))
+      const from = process.cpuUsage()
+      expect(scanSources(["long.lean"], dir)).toEqual([])
+      const { user, system } = process.cpuUsage(from)
+      return user + system
+    }
+    spent(6_000)
+    const least = (repeat: number): number => Math.min(...[1, 2, 3].map(() => spent(repeat)))
+    // Four times the length: about 4 now, 16 when each word copies the text.
+    expect(least(24_000) / least(6_000)).toBeLessThan(9)
   })
 })

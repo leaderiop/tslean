@@ -38,15 +38,41 @@
  * verify` reads them in process); this prints them, one per line on stderr, in
  * the order the audit reports them, and the success line on stdout. Exit 0
  * clean, 1 findings, a compiled file that its build did not make, or an audit
- * that did not complete, 2 usage. */
+ * that did not complete, 2 usage.
+ *
+ * `--text <LeanLibrary>…` is the source scan alone, of the files of these
+ * libraries: it needs no build and no Lean, takes seconds, and names every
+ * finding (T-P6-753). It comes before the
+ * builds so that nobody waits minutes for a word. It takes the place of
+ * nothing: the audit reads the sources of the imported modules too. */
 
 import "./lib/handed-over.mjs"
-import { LeanToolchainError, LeanToolchainMissing, processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { alteredLine, alteredModules, auditLibrary, formatAuditFinding, withCompiledJudge } from "../packages/cli/src/lean/judge.ts"
+import { LeanToolchainError, LeanToolchainMissing, processToolchain, readLakefile, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { alteredLine, alteredModules, auditLibrary, formatAuditFinding, scanSources, sourceFiles, withCompiledJudge } from "../packages/cli/src/lean/judge.ts"
 
 const fail = (message) => {
   console.error(`check-lean-axioms: ${message}`)
   process.exitCode = 1
+}
+
+if (process.argv[2] === "--text") {
+  const known = readLakefile(process.cwd()).libraries
+  const asked = process.argv.slice(3)
+  const files = new Set()
+  if (asked.length === 0) {
+    console.error("usage: node scripts/check-lean-axioms.mjs --text <LeanLibrary>…")
+    process.exit(2)
+  }
+  for (const name of asked) {
+    const library = known.find((each) => each.name === name)
+    const own = library === undefined ? [] : sourceFiles(library, process.cwd())
+    if (own.length === 0) fail(library === undefined ? `library ${name} is not declared in lakefile.toml` : `no Lean sources found for ${name}`)
+    for (const file of own) files.add(file)
+  }
+  const findings = scanSources([...files].sort(), process.cwd())
+  for (const finding of findings) fail(formatAuditFinding(finding))
+  console.log(`check-lean-axioms: the text of ${files.size} source files, before any build: ${findings.length === 0 ? "clean" : `${findings.length} finding(s)`}`)
+  process.exit()
 }
 
 const library = process.argv[2]

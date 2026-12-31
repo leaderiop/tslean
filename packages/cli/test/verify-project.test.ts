@@ -7,6 +7,7 @@ import { outcomeDeclarations, tslC3, tslC3Line } from "../src/tsl-c3.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { DOUBLE, PROJECT_TSCONFIG, REPO, exists, keptElaborations, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* `ts-lean verify --project` in a generated Lake workspace (T-P2-43), apart from `verify.test.ts` since T-P6-119. */
 
@@ -68,11 +69,11 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     const line = r.stdout.split("\n").find((l) => l.startsWith("verify: TSL-C3"))
     expect(line, r.stdout).toBe("verify: TSL-C3 (H-15): 2/4 declarations end to end (50.00 %): extracted, translated and Lean-typechecked, re-exports out of the denominator; values 2/3 (2 extracted, 2 translated; 1 refused by the front end, 0 by the translator); type-only 0/1 end to end (0 translated), 0 type declarations refused")
     // The translator's structure for `Pair` is a translated `t:` row of its own name, with no type span: not counted.
-    const report = JSON.parse(readFileSync(join(out, "a.json"), "utf8")) as Report
+    const report = jsonFrom<Report>(r, join(out, "a.json"))
     const typeRows = report.declarations.filter((d) => d.id.startsWith("t:") && d.translation.status === "translated")
     expect(typeRows.length, JSON.stringify(report.declarations.map((d) => d.id))).toBe(1)
     expect(typeRows.map((d) => d.id)).not.toContain("t:index.ts#Pair")
-    const manifest = JSON.parse(readFileSync(join(out, "ws/tsir/manifest.json"), "utf8")) as { refused: { decl: string }[]; typeSpans: { decl: string }[] }
+    const manifest = jsonFrom<{ refused: { decl: string }[]; typeSpans: { decl: string }[] }>(r, join(out, "ws/tsir/manifest.json"))
     expect(manifest.refused.map((d) => d.decl)).toEqual(["v:index.ts#re"])
     expect(manifest.typeSpans.map((d) => d.decl)).toEqual(["t:index.ts#Pair"])
   }, 900000)
@@ -94,7 +95,7 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     const c3 = lines.findIndex((l) => l.startsWith("verify: TSL-C3 (H-15): 6/6 declarations"))
     expect(c3, r.stdout).toBeGreaterThan(-1)
     expect(lines[c3 + 1]).toBe("verify: realm reliances: 5/6 (realm.6: 0, realm.7: 4, realm.8: 2) extracted declarations rest on a located realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total")
-    const { realmReliances } = JSON.parse(readFileSync(join(out, "ws/tsir/manifest.json"), "utf8")) as { realmReliances: { decl: string; assumption: string; id: string }[] }
+    const { realmReliances } = jsonFrom<{ realmReliances: { decl: string; assumption: string; id: string }[] }>(r, join(out, "ws/tsir/manifest.json"))
     expect(realmReliances.map((x) => [x.decl, x.id])).toEqual([
       ["v:a.ts#at", "a:realm.7.at.1"],
       ["v:b.ts#at", "a:realm.7.at.1"],
@@ -115,9 +116,9 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     const real = processToolchain(resolveLake())
     checkToolchainVersion(real, REPO)
     const r = await verifyInProcess(["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "a.json")], real)
-    const manifest = JSON.parse(readFileSync(join(out, "ws/tsir/manifest.json"), "utf8")) as { typeSpans: { decl: string }[] }
+    const manifest = jsonFrom<{ typeSpans: { decl: string }[] }>(r, join(out, "ws/tsir/manifest.json"))
     expect(manifest.typeSpans.map((d) => d.decl)).toEqual(["t:index.ts#Pt"])
-    const report = JSON.parse(readFileSync(join(out, "a.json"), "utf8")) as Report
+    const report = jsonFrom<Report>(r, join(out, "a.json"))
     const outcomes = report.declarations.filter((d) => ["t:index.ts#Pt", "v:index.ts#Pt.constructor", "v:index.ts#px", "v:index.ts#double"].includes(d.id))
     // The one count (`tslC3`) of the front end's outcomes, as the census reads them, is the line `verify` prints.
     const census = tslC3(outcomeDeclarations([

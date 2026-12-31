@@ -53,6 +53,17 @@ function codePointBefore(text: string, at: number): { readonly cp: number; reado
   return { cp: low, start: at - 1 }
 }
 
+/** Where the run of `isIdRest` characters that ends before `at` starts. */
+function runStart(text: string, at: number): number {
+  let start = at
+  while (start > 0) {
+    const { cp, start: before } = codePointBefore(text, start)
+    if (!isIdRest(cp)) break
+    start = before
+  }
+  return start
+}
+
 /** Does the character at offset `at` of the stripped text continue an
  * identifier (so `'` there is not a character literal, `r"` not a raw string,
  * `sorry` not the keyword)? Lean lexes the run of `isIdRest` characters
@@ -62,12 +73,7 @@ function codePointBefore(text: string, at: number): { readonly cp: number; reado
  * of the file; a run reaching its start cannot be judged, and the file is
  * refused rather than guessed. */
 function continuesIdentifier(text: string, at: number, truncated: boolean): boolean {
-  let start = at
-  while (start > 0) {
-    const { cp, start: s } = codePointBefore(text, start)
-    if (!isIdRest(cp)) break
-    start = s
-  }
+  const start = runStart(text, at)
   if (start === 0 && truncated && at > 0) throw new Unscannable(`an identifier or numeral of more than ${CONTEXT} characters next to a string literal`)
   const run = text.slice(start, at)
   for (let i = 0; i < run.length;) {
@@ -97,6 +103,9 @@ const MAX_LEXING_PATHS = 4096
  * across a string literal (an attribute list, a `set_option`) is still seen. */
 const CONTEXT = 512
 
+/** Longer than nearly every identifier and shorter than {@link CONTEXT}; past twice this length the tail is cut. */
+const TAIL = 128
+
 class Unscannable extends Error {}
 
 /** The stripped text of a Lean source: comments, string/char literals and
@@ -116,6 +125,9 @@ class Unscannable extends Error {}
  * offset where its new text starts. */
 interface LexState {
   text: string
+  /** The end of `text`, at most twice {@link TAIL} long. To read one character of a text that has grown by appending copies all of it: at each `r` and
+   * `'` of a file of 1 MB that took 5 s (T-P6-753). */
+  tail: string
   pos: number
   truncated: boolean
 }
@@ -137,15 +149,22 @@ function lexLean(source: string): LexWindow[] {
   const n = source.length
   const emit = (st: LexState, text: string): void => {
     st.text += text
+    st.tail += text
+    if (st.tail.length > 2 * TAIL) st.tail = st.tail.slice(-TAIL)
     st.pos += text.length
   }
+  /** `continuesIdentifier` at the end of the text. Only a run that may begin before the tail is read in the text itself; at 1, the character before can be the first half of one. */
+  const continues = (st: LexState): boolean =>
+    st.tail.length < st.text.length && runStart(st.tail, st.tail.length) > 1
+      ? continuesIdentifier(st.tail, st.tail.length, false)
+      : continuesIdentifier(st.text, st.text.length, st.truncated)
   const emitBlankTo = (st: LexState, end: number): void => emit(st, blankText(source.slice(st.pos, end)))
 
   /** `{ end, text }` of the literal at `at` read as an interpolated string,
    * or `null` when it cannot be one (unterminated, or a body that is not a
    * term). */
   function interpolated(at: number): { readonly end: number; readonly text: string } | null {
-    const st: LexState = { text: " ", pos: at + 1, truncated: false }
+    const st: LexState = { text: " ", tail: " ", pos: at + 1, truncated: false }
     while (st.pos < n) {
       const c = source[st.pos]
       if (c === '"') {
@@ -208,7 +227,7 @@ function lexLean(source: string): LexWindow[] {
         emitBlankTo(st, Math.min(at, n))
         continue
       }
-      if (c === "r" && !continuesIdentifier(st.text, st.text.length, st.truncated)) {
+      if (c === "r" && !continues(st)) {
         const raw = /^r(#*)"/.exec(source.slice(i, i + 64))
         if (raw !== null) {
           const close = `"${raw[1]}`
@@ -226,7 +245,7 @@ function lexLean(source: string): LexWindow[] {
         else return { ambiguousAt: i, plain, interp }
         continue
       }
-      if (c === "'" && !continuesIdentifier(st.text, st.text.length, st.truncated)) {
+      if (c === "'" && !continues(st)) {
         const char = CHAR_LITERAL.exec(source.slice(i, i + 16))
         if (char !== null) {
           emitBlankTo(st, i + char[0].length)
@@ -262,7 +281,7 @@ function lexLean(source: string): LexWindow[] {
     seen.add(key)
     if (seen.size > MAX_LEXING_PATHS) throw new Unscannable(`more than ${MAX_LEXING_PATHS} ways to read its string literals`)
     const base = pos - context.length
-    const st: LexState = { text: context, pos, truncated: base > 0 }
+    const st: LexState = { text: context, tail: context, pos, truncated: base > 0 }
     const stop = code(st, false)
     if (stop.ambiguousAt === undefined) {
       windows.push({ base, text: st.text, from: context.length, truncated: base > 0 })

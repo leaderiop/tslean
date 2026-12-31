@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { REPO, removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-448, with real Lean: it gives a function up whose parameter and result are 17 function types in each other, each of the next one
  * twice. The function is refused by name, with its caller in another module, and every other declaration keeps its answers. */
@@ -38,8 +39,8 @@ describe("a function that Lean gives up on", () => {
     mkdirSync(join(out, "proofs"))
     const verified = (proofs: string): { readonly code: number; readonly stdout: string; readonly report: Report } => {
       writeFileSync(join(out, "proofs/MyProofs.lean"), proofs)
-      const { code, stdout } = runCli(["verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--proofs", "MyProofs", "--proof-dir", join(out, "proofs"), "--report", join(out, "r.json")])
-      return { code, stdout, report: JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report }
+      const { code, stdout, stderr } = runCli(["verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--proofs", "MyProofs", "--proof-dir", join(out, "proofs"), "--report", join(out, "r.json")])
+      return { code, stdout, report: jsonFrom<Report>({ code, stdout, stderr }, join(out, "r.json")) }
     }
     const status = (report: Report): unknown => Object.fromEntries(report.declarations.map((d) => [d.id.slice(d.id.indexOf("#") + 1), `${d.translation.status} ${d.build}`]))
     const answers = { Only: "translated built", Point: "translated built", over: "refused not-reached", rest: "translated built", caller: "refused not-reached", own: "translated built" }
@@ -65,10 +66,10 @@ describe("a function that Lean gives up on", () => {
     writeFileSync(join(out, "proofs/MyProofs.lean"), "import MyProofs.TsLeanProject.Input\n")
     // `other` starts before line 200 of the generated `TsLeanProject/Input.lean`, and is the last that does.
     writeFileSync(join(out, "proofs/MyProofs/TsLeanProject/Input.lean"), `import TsLeanProject.Input\n${"\n".repeat(200)}theorem deep : (List.range 3000).foldr (· + ·) 0 = 4498500 := by decide\n`)
-    const { code, stdout } = runCli(["verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--proofs", "MyProofs", "--proof-dir", join(out, "proofs"), "--report", join(out, "r.json")])
+    const { code, stdout, stderr } = runCli(["verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--proofs", "MyProofs", "--proof-dir", join(out, "proofs"), "--report", join(out, "r.json")])
     expect(stdout).toMatch(/proofs\/MyProofs\/TsLeanProject\/Input\.lean:\d+:\d+: .*(maximum recursion depth has been reached|maximum number of heartbeats)/)
     expect(code).toBe(1)
-    const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
+    const report = jsonFrom<Report>({ code, stdout, stderr }, join(out, "r.json"))
     // The generated module of that name is built, and the error is of no TypeScript declaration.
     expect(report.declarations.map((d) => `${d.translation.status} ${d.build}`)).toEqual(["translated built", "translated built"])
     expect(stdout).toContain("(no TS declaration located)")
@@ -80,8 +81,8 @@ describe("a function that Lean gives up on", () => {
     config.compilerOptions["allowImportingTsExtensions"] = true
     writeFileSync(join(project, "tsconfig.json"), JSON.stringify(config))
     const out = join(tempDir("tsl-gave-up-"), "analyze.json")
-    const { stdout, stderr } = runCli(["analyze", "--root", REPO, "--project", join(project, "tsconfig.json"), "--out", out])
-    const { functions } = JSON.parse(readFileSync(out, "utf8")) as { readonly functions: readonly { readonly fn: string; readonly lean?: unknown }[] }
+    const { code, stdout, stderr } = runCli(["analyze", "--root", REPO, "--project", join(project, "tsconfig.json"), "--out", out])
+    const { functions } = jsonFrom<{ readonly functions: readonly { readonly fn: string; readonly lean?: unknown }[] }>({ code, stdout, stderr }, out)
     expect(Object.fromEntries(functions.map((f) => [f.fn, f.lean])), stdout + stderr).toMatchObject({ rest: { k: "agree" }, own: { k: "agree" } })
   }, 1_200_000)
 })

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
@@ -6,6 +6,7 @@ import { MERGED_VALUES, type MergedValue } from "@ts-lean/tsir"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-694: an accepted program can hand two values that the model holds as one to a function from outside, which tells them apart.
  * Lean proves that it cannot. So each such pair is named in the assumption of the call (`MERGED_VALUES`), and each row here has both
@@ -149,7 +150,7 @@ beforeAll(async () => {
   const out = join(dir, "report.json")
   const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], processToolchain(resolveLake()))
   printed = run.stdout
-  report = JSON.parse(readFileSync(out, "utf8")) as Report
+  report = jsonFrom<Report>(run, out)
   node = await import(pathToFileURL(join(project, "a.ts")).href)
 }, 600000)
 

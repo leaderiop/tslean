@@ -10,6 +10,7 @@ import { indexMaps, unknownNames } from "../src/pipeline/locate.ts"
 import type { SourceIndex } from "../src/pipeline/locate.ts"
 import { REPO, removeScratch, runCli, tempDir } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-635: a theorem that rests on a name of no declaration of the program is not PROVEN. So whatever Lean can name in a generated file
  * must have an owner that the source maps know, or a theorem that is right would lose its word. Read here from the text of every recorded
@@ -116,7 +117,7 @@ describe("every name that Lean can give of a generated file", () => {
     mkdirSync(proofs)
     writeFileSync(join(proofs, "P.lean"), `import TsLeanProject\n${about.map((name, i) => `theorem P.t${i} : @${name} = @${name} := rfl`).join("\n")}\n`)
     const second = verify("--proofs", "P", "--proof-dir", proofs)
-    const { theorems } = JSON.parse(readFileSync(report, "utf8")) as Report
+    const { theorems } = jsonFrom<Report>(second, report)
     expect(theorems.length).toBe(about.length)
     expect(theorems.filter(({ status }) => status !== "PROVEN"), second.stdout.slice(-2000)).toEqual([])
     expect(second.code).toBe(0)

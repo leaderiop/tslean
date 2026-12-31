@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { memoInTests } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -67,8 +68,7 @@ describe("ts-lean verify --project: an overloaded function declaration is one re
     expect(`${r.stdout}${r.stderr}`).not.toContain("internal error")
     expect(`${r.stdout}${r.stderr}`).not.toContain("duplicate declaration id")
     expect([0, 1]).toContain(r.code)
-    // The report was written (a missing file throws here).
-    const doc = JSON.parse(readFileSync(report, "utf8")) as { verdict: string; declarations: { id: string; extraction: { status: string; codes?: string[] } }[] }
+    const doc = jsonFrom<{ verdict: string; declarations: { id: string; extraction: { status: string; codes?: string[] } }[] }>(r, report)
     expect(["pass", "fail"]).toContain(doc.verdict)
     const rows = doc.declarations.filter((d) => d.id === "v:src/o.ts#pick")
     expect(rows).toHaveLength(1)

@@ -8,6 +8,7 @@ import { ASSUMPTION_WORDS, BOUNDARY_WORDS } from "../src/theorem-words.ts"
 import type { AssumptionKind } from "../src/theorem-words.ts"
 import { realmReliance, tslC3 } from "../src/tsl-c3.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-593: who reads only the screen does not take a theorem about the model for one about Node. Every theorem below is true in Lean
  * and PROVEN. The model stops in `caught` and `tag` for the arguments used here, and Node answers 1. */
@@ -155,7 +156,7 @@ beforeAll(async () => {
   const out = join(dir, "report.json")
   const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "P", "--proof-dir", proofDir], processToolchain(resolveLake()))
   printed = run.stdout.split("\n")
-  report = JSON.parse(readFileSync(out, "utf8")) as Document
+  report = jsonFrom<Document>(run, out)
 }, 600000)
 
 const theorem = (name: string): Theorem => report.theorems.find((t) => t.name === `P.${name}`)!

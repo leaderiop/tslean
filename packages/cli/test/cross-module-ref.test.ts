@@ -13,6 +13,7 @@ import { expectRejected } from "../../translate/test/support/rejected.ts"
 import { numberTerm } from "../../translate/test/support/scalar-terms.ts"
 import { ENDS, thrownTest } from "../../translate/test/support/value-printer.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one
  * another. Before, a reference to another module's constant was emitted as
@@ -61,7 +62,7 @@ function verify(project: string): { readonly r: ReturnType<typeof runCli>; reado
   const out = tempDir("tsl-xmod-out-")
   const ws = join(out, "ws")
   const r = runCli(["verify", "--project", join(project, "tsconfig.json"), "--workspace", ws, "--report", join(out, "r.json")])
-  return { r, ws, report: JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report }
+  return { r, ws, report: jsonFrom<Report>(r, join(out, "r.json")) }
 }
 
 /** `lake env lean` on `text` in the generated workspace: exit status and output. */

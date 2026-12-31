@@ -95,6 +95,7 @@ child.on("close", (code) => process.exit(code ?? 1))
 /** A module whose worker exits while the runner's final settle of it runs: the settle request itself arms the exit. See the F9 rows. */
 const EXIT_IN_SETTLE = `
 import { parentPort } from "node:worker_threads"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 parentPort.on("message", (call) => { if (call.kind === "settle") setTimeout(() => process.exit(3), 10) })
 export const leakyExit = () => 9
 `
@@ -664,7 +665,7 @@ process.stdin.on("data", (chunk) => {
     // Every case is outside the model: §8.1 counts them and none fails, so only the pin finds a rise. Nothing was compared
     // either, so the run does not pass (T-P6-411).
     expect(first.code).toBe(3)
-    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
+    const report = jsonFrom<DrtReport>(first, join(first.out, "pr.json"))
     expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "fail:unsupported": 4 } })
     const same = join(dir, "same.json")
     writeFileSync(same, JSON.stringify(report))
@@ -688,7 +689,7 @@ process.stdin.on("data", (chunk) => {
     const endless = (extra: string[]) => run(dir, ["--timeout", "100", "--cases", "5", ...extra], loopingOracle(dir))
     const first = await endless([])
     expect(first.code).toBe(3)
-    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
+    const report = jsonFrom<DrtReport>(first, join(first.out, "pr.json"))
     expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "div?": 5 }, cutShort: 2 })
     const pinned = (cutShort: number | undefined): string => {
       const file = join(dir, `cut-${cutShort}.json`)
@@ -710,14 +711,14 @@ process.stdin.on("data", (chunk) => {
     const dir = temp()
     const slow = await run(dir, ["--timeout", "100", "--cases", "5"], slowLoopingOracle(dir))
     expect(slow.code).toBe(3)
-    const report = JSON.parse(readFileSync(join(slow.out, "pr.json"), "utf8"))
+    const report = jsonFrom<DrtReport>(slow, join(slow.out, "pr.json"))
     expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "div?": 5 }, cutShort: 2, harness: 0 })
   })
 
   it("a stale pin fails (T-P4-14): a module whose TSIR changed, a new module and a removed one each exit 1, named (STALE PIN)", async () => {
     const dir = temp()
     const first = await run(dir, [])
-    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8")) as DrtReport
+    const report = jsonFrom<DrtReport>(first, join(first.out, "pr.json"))
     const module = "apps/field-path-shape.ts"
     const at = report.modules.findIndex((m) => m.path === module)
     expect(at).toBeGreaterThanOrEqual(0)
@@ -751,7 +752,7 @@ process.stdin.on("data", (chunk) => {
   it("a pin of other run parameters, an unreadable pin, and a pin the run would overwrite are refused (exit 2)", async () => {
     const dir = temp()
     const first = await run(dir, [])
-    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
+    const report = jsonFrom<DrtReport>(first, join(first.out, "pr.json"))
     const other = join(dir, "other.json")
     writeFileSync(other, JSON.stringify({ ...report, seed: report.seed + 1 }))
     const r = await run(dir, ["--pin", other])

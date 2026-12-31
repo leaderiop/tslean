@@ -6,6 +6,7 @@ import { validateReport } from "../src/commands/verify.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { DOUBLE, REPO, exists, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 // T-P6-578: who wrote an annotation takes a `pass` for a word about it. So one that is not read is named, and the run does not pass.
 // That it does not pass beside proofs that are all PROVEN stands in verify-project.test.ts, with the real Lean.
@@ -18,7 +19,7 @@ const good = "//@ ensures __result === n\nexport function same(n: number): numbe
 async function verified(source: string, gate: readonly string[] = []): Promise<{ readonly code: number; readonly stdout: string; readonly report: Report; readonly workspace: string }> {
   const [project, out] = [tsProject({ "index.ts": source }), tempDir("tsl-unread-")]
   const run = await verifyInProcess([...gate, "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "r.json")], toolchain)
-  const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
+  const report = jsonFrom<Report>(run, join(out, "r.json"))
   expect(validateReport(report)).toEqual([])
   return { ...run, report, workspace: join(out, "ws") }
 }

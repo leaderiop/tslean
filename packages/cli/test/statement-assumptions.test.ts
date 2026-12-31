@@ -5,6 +5,7 @@ import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 /* T-P6-454: what a theorem assumes of an external, wherever its statement holds it. Every theorem below is true in Lean
  * and PROVEN; the rows are about what the report says each of them rests on. One `verify --project` run answers all. */
@@ -237,7 +238,7 @@ beforeAll(async () => {
   }
   const run = await verifyInProcess(["--project", join(tsProject({ "a.ts": TS }), "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "HidProofs", "--proof-dir", proofDir], toolchain)
   printed = run.stdout
-  report = JSON.parse(readFileSync(out, "utf8")) as Document
+  report = jsonFrom<Document>(run, out)
 }, 600000)
 
 const theorem = (name: string): Theorem => {

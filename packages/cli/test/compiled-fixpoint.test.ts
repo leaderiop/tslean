@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { runDrt } from "@ts-lean/drt"
@@ -15,6 +15,7 @@ import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 
 const recorded = recordings(import.meta.url)
 
@@ -255,7 +256,7 @@ describe("no verdict rests on compiled code", () => {
       ["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--proofs", "FixProofs", "--proof-dir", join(out, "proofs"), "--report", join(out, "r.json")],
       processToolchain(resolveLake()),
     )
-    return { ...r, report: JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report }
+    return { ...r, report: jsonFrom<Report>(r, join(out, "r.json")) }
   }
 
   it("`ts-lean verify` proves that the model has no value where the compiled code answers", async () => {

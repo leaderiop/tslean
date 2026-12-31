@@ -362,7 +362,7 @@ export const CHECKS = [
   },
   {
     name: "static-steps", first: true, seconds: 30, when: ALWAYS,
-    run: [steps("10-plan-lint", "11-dod-table", "12-fixture-types", "13-idiom-freeze", "60-typecheck-packages", "61-typecheck-tests", "65-mutation", "66-mutation-attestation", "67-mutation-policy", "70-front-hygiene", "74-corpus-lean", "79-source-maps", "82-lean-seam", "83-builtin-ids", "84-translate-imports", "85-extract-callers", "86-drt-mutation-fresh")],
+    run: [steps("10-plan-lint", "11-dod-table", "12-fixture-types", "13-idiom-freeze", "15-lean-words", "60-typecheck-packages", "61-typecheck-tests", "65-mutation", "66-mutation-attestation", "67-mutation-policy", "70-front-hygiene", "74-corpus-lean", "79-source-maps", "82-lean-seam", "83-builtin-ids", "84-translate-imports", "85-extract-callers", "86-drt-mutation-fresh")],
     why: "Every quick check-step: each reads files of several packages (red bd2c6d424: 82-lean-seam; red 4284993a1: 65-mutation).",
   },
   {

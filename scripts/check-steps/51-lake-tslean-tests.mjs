@@ -14,6 +14,11 @@ export const inputs = {
 }
 
 export function run() {
+  // What the text alone shows comes before the build, which takes minutes (T-P6-753).
+  const text = spawnSync(process.execPath, ["scripts/check-lean-axioms.mjs", "--text", "TsLean"], { stdio: "inherit" })
+  if (text.error !== undefined) throw text.error
+  if (text.status !== 0) return text.status ?? 1
+
   const build = reportLeanRun(processToolchain(resolveLake()).build(process.cwd(), ["TsLean.Tests"]), "lake build TsLean.Tests failed")
   if (build !== 0) return build
 
