@@ -47,7 +47,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "6d79b28effd7838ba5610485419a39623d124140f57e32c6471d2752fef713c3"
+        "sha256": "d02fcb45dc38dc5404073ab83e59a7cb2f97046f620d2f5c76bd09ae8c22c300"
       },
       "result": {
         "exit": 0,
@@ -55,7 +55,7 @@
         "lines": [],
         "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":8,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":8,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
           "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[],\"reasons\":[]}}"
         ]
       }
@@ -66,7 +66,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "184766090f973e38e8eaa38a340bf2983f2f0963e45f451b0e79bf3348dee3ad"
+        "sha256": "cb42fdc95f7ed55433bfd9a0be03db742ed714637bea6a43557388e70852b565"
       },
       "result": {
         "exit": 0,

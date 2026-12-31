@@ -52,7 +52,7 @@
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
-        "sha256": "e27ec056ea1e0f7d0564fcda704bc79b163b6c92f610077d1cfa0c41f0364ff8"
+        "sha256": "a17c6b024e7be3e7f1a08031bfae0fa8d48b4f10863f51380b8b73ab8ff1c0ff"
       },
       "result": {
         "exit": 0,
@@ -71,7 +71,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "889b941d9ed5737f9a355ad066e987a73f1e8847430edd9babfa7e8ffe94b328"
+        "sha256": "bf5948b264093bca9d4e6a1773fbbeec3d564a6f453e6b85e63bccabe78ad067"
       },
       "result": {
         "exit": 0,
@@ -79,7 +79,7 @@
         "lines": [],
         "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":\"while replaying declaration 'ProjProofs.false_claim':\\n(kernel) declaration type mismatch, 'ProjProofs.false_claim' has type\\n  True\\nbut it is expected to have type\\n  False\",\"ok\":false}",
-          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\"],\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_42\",\"reaches\":[],\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 42)\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_42\",\"reaches\":[],\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 42)\"}",
           "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"TsLean.JsNum.mul\",\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}],\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}}"
         ]
       }
@@ -90,7 +90,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "baf6e4767090827e5689aaf4b0829cd936f707f8a6aa202eb03a375ffe78a79d"
+        "sha256": "829cd72af475191a4dbfa8f5fa816709fc04b8d1ee2888a107f5878dad86c3b4"
       },
       "result": {
         "exit": 0,
@@ -107,7 +107,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "3dfa6778c4beda90e72abf1d3020c83391449ca747dd0ddf80592edd19be1619"
+        "sha256": "c269f825eb86268026fbf787e6f392abb8bd463740388bf35ebe50893381fd71"
       },
       "result": {
         "exit": 0,

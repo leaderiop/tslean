@@ -84,11 +84,11 @@ beforeAll(async () => {
       decls: ["okAt", "plain", "angle", "radius", "isSquare", "side"].map((n) => ({ lean: lean(n), present: true, deps: n === "side" ? [lean("isSquare")] : [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } })),
       hypotheses: [],
       theorems: [
-        { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", reaches: [], hides: [], full: null, hypotheses: [] },
-        { name: "TsLeanProofs.Probe.plain_total", module: "TsLeanProofs.Probe", line: 5, axioms: ["propext"], about: [lean("plain")], statement: "plain = plain", reaches: [], hides: [], full: null, hypotheses: [] },
-        { name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 9, axioms: ["propext"], about: [lean("angle")], statement: "angle = angle", reaches: [], hides: [], full: null, hypotheses: [] },
-        { name: "TsLeanProofs.Probe.radius_total", module: "TsLeanProofs.Probe", line: 13, axioms: ["propext"], about: [lean("radius")], statement: "radius = radius", reaches: [], hides: [], full: null, hypotheses: [] },
-        { name: "TsLeanProofs.Probe.side_total", module: "TsLeanProofs.Probe", line: 17, axioms: ["propext"], about: [lean("side")], statement: "side = side", reaches: [], hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", reaches: [], equates: false, hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.plain_total", module: "TsLeanProofs.Probe", line: 5, axioms: ["propext"], about: [lean("plain")], statement: "plain = plain", reaches: [], equates: false, hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 9, axioms: ["propext"], about: [lean("angle")], statement: "angle = angle", reaches: [], equates: false, hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.radius_total", module: "TsLeanProofs.Probe", line: 13, axioms: ["propext"], about: [lean("radius")], statement: "radius = radius", reaches: [], equates: false, hides: [], full: null, hypotheses: [] },
+        { name: "TsLeanProofs.Probe.side_total", module: "TsLeanProofs.Probe", line: 17, axioms: ["propext"], about: [lean("side")], statement: "side = side", reaches: [], equates: false, hides: [], full: null, hypotheses: [] },
       ],
     },
   } as unknown as Parameters<typeof assembleReport>[0]

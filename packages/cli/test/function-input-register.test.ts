@@ -102,7 +102,7 @@ beforeAll(async () => {
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
   const lean = (name: string): string => maps.flatMap((m) => m.entries).find((e) => e.tsirId === id(name))!.lean
-  const theorem = (name: string) => ({ name: `TsLeanProofs.Probe.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], hides: [], full: null, hypotheses: [] })
+  const theorem = (name: string) => ({ name: `TsLeanProofs.Probe.${name}`, module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean(name)], statement: "p", reaches: [], equates: false, hides: [], full: null, hypotheses: [] })
   report = assembleReport({
     root: dir, lakeRoot: dir, proofBase: dir, proofBuild: null, proofs: "TsLeanProofs",
     manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances, declaredTypes },
@@ -209,7 +209,10 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
       // The ids stand by their kind.
       const sorted = (text: string): string[] => text.split(" · ").flatMap((part, i) => (i === 0 ? part.split(" ").sort() : [part]))
       const own = (theorem.assumptions.length === 0 ? "no assumption" : theorem.assumptions.join(" ")) + (callers + reads).replaceAll(", ", " ")
-      for (const row of rows) expect(sorted(plain(row.split(" · rests on ")[1]!).split(" · the model may stop")[0]!.split(" · about a function never")[0]!)).toEqual(sorted(own))
+      // What a function that it is given must not do, where it rests on one (T-P6-716).
+      const given = / · `[^·]*? must answer equal calls equally and tell apart nothing that the model holds as one/
+      expect(rows.map((row) => given.test(row)), theorem.name).toEqual(rows.map(() => theorem.assumptions.some((a) => a.startsWith("a:function-input."))))
+      for (const row of rows.map((text) => text.replace(given, ""))) expect(sorted(plain(row.split(" · rests on ")[1]!).split(" · the model may stop")[0]!.split(" · about a function never")[0]!)).toEqual(sorted(own))
     }
     expect(report.theorems.filter((t) => t.reads.length > 0).map((t) => t.name.split(".").at(-1))).toEqual(["readCfg", "readBox", "both"])
     const own = printed.slice(printed.findIndex((line) => line.startsWith(`  ${id("readCfg")}: `)) + 1)
