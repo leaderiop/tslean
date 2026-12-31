@@ -757,12 +757,11 @@ function planSelfCalls(
       const same = generic.typeParamNames.map((name, i) => isParameter(adapter, tuple.bindings.get(name)!, ids[i]!))
       // The checker resolves a conditional type of the signature for each call from outside, and not for the arguments of this one.
       if (conditional && same.includes(false)) continue
-      const passed = new Map(generic.typeParamNames.map((name, i) => {
-        const binding = tuple.bindings.get(name)!
-        // `encoded` can say that only `1 | 2` is passed where another call of this instance passes any number: a copy says nothing of the kind.
-        return [name, { ...boundWithin(binding, under), encoded: same[i]! ? binding.encoded : structuredClone(binding.encoded) }] as const
-      }))
+      const passed = new Map(generic.typeParamNames.map((name) => [name, boundWithin(tuple.bindings.get(name)!, under)] as const))
       const instance = instanceFor(generic, { ...tuple, bindings: passed })
+      // `encoded` can say that only `1 | 2` is passed, where another call of the instance around it passes any number. A copy says nothing of the kind,
+      // and is one more use.
+      for (const [i, name] of generic.typeParamNames.entries()) if (!same[i]!) planned.uses.get(tuple.key)!.get(name)!.push(structuredClone(tuple.bindings.get(name)!.encoded))
       if (!tuples.has(tuple.key)) tuples.set(tuple.key, passed)
       if (tuples.size > cap) return `polymorphic recursion: its calls of itself lead to more than ${cap} different tuples of type arguments`
       if (instance === undefined) continue
