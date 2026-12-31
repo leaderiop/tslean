@@ -3,7 +3,7 @@ id: T-P6-748
 title: "The arguments of nested generic types are listed once, not once for each type around them"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T23:25Z
 size: S
@@ -72,3 +72,14 @@ What a type holds in its type arguments, up to the same depth, is listed once by
 
 **Run, green:** on eb427e36a: static-steps and source-readers; types of the tests and of the packages; `long-programs` and `generic-union-mapped-once` with their records (139 rows); `check-gate-readers` (1,229 of 1,229). On 36042b32c, the first form: the whole suite of packages/front (21,866 rows of 367 files) and `run-generators.mjs main`, which moved no file.
 **Not run:** on eb427e36a the whole front suite and the generators, which the gate runs; the suites of the other packages; `affected-tests.mjs --run`; the long generators (census and qadi); the full check.
+
+### 2026-12-31T01:31Z · obj-O1-rev-262 · review → done
+- **Approved:** the code of eb427e36a, with the entry of 48873973b. A first review by obj-O1-rev-430 gave the first form (032f66207) back for a program that took 24 s and takes none on main.
+- **Read:** the bound is main's, holders at depth 0 to 16. The nearest types are read first, so each type is met at its smallest depth, and a type met again deeper would show nothing new. A holder counts as read only after the checker has answered for it. What is kept depends on the adapter and the type alone.
+- **Same answers as main's walk:**
+  - 160 random programs through the front end, 21 of them refused for polymorphic recursion: diagnostics and TSIR the same, by hash.
+  - 48,000 questions on 400 random graphs of types, also with cycles and with two types looked for at once: 15,432 yes, 32,568 no, 0 other than main's walk, copied from main. 1,013 of them ask at a distance of 17 or 18, on the two sides of the bound.
+- **The price:** the program that grows in three directions takes 0.0 s of processor time here. It is a row, by counted steps.
+- **Run by me:** on eb427e36a, `long-programs` and `generic-union-mapped-once`, 139 of 139. On 48873973b: `static-steps`, `guards`, `source-readers` and `source-rows` exit 0, and the two files of `import-layers` 49 of 49. The front files that PROTOCOL §7 names, the four of `lower-panic`, `deep-types-cost` and `construct-coverage`: 585 of 585.
+- **Run by the author** on 48873973b: `run-generators.mjs main`, exit code 0, no file moved. That is the third criterion, on the final code.
+- **Not run:** the suites of the other packages, and the three long generators (the two of the census, and qadi). The whole front suite was green on 36042b32c, the first form, and not since. Whole suites: in the gate. The deliberate mistakes are the author's; I made none.
