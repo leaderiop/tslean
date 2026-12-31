@@ -112,6 +112,8 @@ export const CHECKS = [
   { name: "late", seconds: 100, when: ["slow/", "late/"], run: [["node", "late.mjs", "--kept"]], why: "w" },
   { name: "leads", seconds: 40, leads: true, builds: true, when: ["leads/"], reads: CODE, run: [fake("leads")], why: "w" },
   { name: "long", seconds: 120, when: ["leads/"], run: [fake("long")], why: "w" },
+  ...[130, 60].map((seconds) => ({ name: "compiles-for-" + seconds, seconds, compiles: true, when: ["leads/compiles/"], run: [fake("compiles-for-" + seconds)], why: "w" })),
+  ...[130, 60].map((seconds) => ({ name: "makes-for-" + seconds, seconds, when: ["leads/makes/"], run: [[...fake("makes-for-" + seconds), "--kept"]], why: "w" })),
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
   { name: "cli-suite", seconds: 60, when: ["cli/"], reads: CODE, run: [fake("cli-suite")], why: "w" },
 ]

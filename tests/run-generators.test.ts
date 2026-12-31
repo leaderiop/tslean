@@ -163,6 +163,7 @@ const file = ${JSON.stringify(path.join(root, "scripts/check-steps", `${name}.mj
 openRecord({ ...(await import(file)), file: ${JSON.stringify(`${name}.mjs`)}, path: file }, { root: ${JSON.stringify(root)} }).settle(true)`], { cwd: root, env: { ...process.env, ...cache } })
     all.slice(1).forEach(record)
     expect(start({ env: cache }, "--long", "--known")).toMatchObject({ code: 1, out: expect.stringContaining("no result for this tree of 71-census-freshness\n") })
+    expect(start({ env: { ...cache, GITHUB_ACTIONS: "true" } }, "--long", "--known"), "no preparation helps where no record can be kept").toMatchObject({ code: 1, out: expect.stringContaining("can be kept here, so no preparation helps") })
     record(all[0]!)
     expect(start({ env: cache }, "--long", "--known")).toMatchObject({ code: 0, out: "" })
     put("packages/front/src/new.ts", "2")

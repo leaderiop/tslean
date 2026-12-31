@@ -456,6 +456,7 @@ const TAKES = ["pop", "pop", "shift"]
 const makesFiles = ({ commands }) => commands.some((command) => command.includes("--kept"))
 /** A check of so many seconds or more waits for the one that `leads`. */
 const LONG_S = 100
+const isLong = ({ check }) => check.seconds >= LONG_S
 const waitsInQueue = ({ commands }) => commands.some((command) => command.includes("scripts/heavy.mjs"))
 
 /** What is short where the checks write: their TMPDIR is in the worktree. */
@@ -538,15 +539,37 @@ async function runAll(jobs) {
   const run = async (stage, together, isSuites = false) => {
     const results = []
     const queues = []
+    /** What leads and is not green yet. The long ones stay in their queues meanwhile, so that each queue goes on as one: two that compile never run side by side. */
+    const leading = new Set(stage.filter(({ check }) => check.leads))
+    const isHeld = (job) => leading.size > 0 && !leading.has(job) && isLong(job)
+    let release
+    const led = new Promise((resolve) => (release = resolve))
+    const takeFrom = (queue, take) => {
+      const at = queue.findIndex((job) => leading.has(job))
+      const free = take === "pop" ? queue.findLastIndex((job) => !isHeld(job)) : queue.findIndex((job) => !isHeld(job))
+      return queue.splice(at === -1 ? free : at, at === -1 && free === -1 ? 0 : 1)[0]
+    }
     const lane = async (queue, take) => {
-      for (let job = queue[take](); job !== undefined && !together?.ended; job = queue[take]()) {
+      while (!together?.ended) {
+        const job = takeFrom(queue, take)
+        if (job === undefined) {
+          if (queue.length === 0) return
+          await led
+          if (leading.size > 0) return // it was not green, or never began
+          continue
+        }
         const result = await runCheck(job, together)
         results.push(result)
+        if (job.check.leads) {
+          if (result === true) leading.delete(job)
+          if (leading.size === 0 || result !== true) release()
+        }
         if (stage === quick && result !== true) long.end()
         // After the last suite the run at the end comes at once.
         if (isSuites) left--
         if (isSuites && result === true && left > 0) await early.ask()
       }
+      release()
     }
     const compiling = stage.filter(({ check }) => check.compiles)
     const making = stage.filter((job) => makesFiles(job) && !compiling.includes(job))
@@ -565,15 +588,9 @@ async function runAll(jobs) {
     const built = await run(build, long)
     if (!built.every((result) => result === true)) return built
     const leading = suites.filter(({ check }) => check.leads)
-    const waiting = leading.length === 0 ? [] : suites.filter((job) => !leading.includes(job) && job.check.seconds >= LONG_S)
+    const waiting = leading.length === 0 ? [] : suites.filter((job) => !leading.includes(job) && isLong(job))
     if (waiting.length > 0) say(`${leading.map(({ name }) => name).join(", ")} first, since nobody has prepared it for this tree (node scripts/gate.mjs --prepare): ${waiting.map(({ name }) => name).join(", ")} wait for it`)
-    let isGreen = true
-    const lead = run(leading, long, true).then((results) => {
-      isGreen = results.length === leading.length && results.every((result) => result === true)
-      return results
-    })
-    const rest = lead.then(() => (isGreen ? run(waiting, long, true) : []))
-    return [...built, ...(await Promise.all([lead, rest, run(suites.filter((job) => !leading.includes(job) && !waiting.includes(job)), long, true)])).flat()]
+    return [...built, ...(await run(suites, long, true))]
   }
   // They stand in no slot, and the first suites begin in the same second: the queue has to know what they may still take.
   const runQuick = async () => {

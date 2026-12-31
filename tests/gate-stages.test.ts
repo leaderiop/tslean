@@ -131,6 +131,21 @@ describe("the check that leads (T-P6-794)", { timeout: 200_000 }, () => {
     expect(lines.indexOf("start long")).toBeGreaterThan(lines.indexOf("end leads"))
   })
 
+  it.each([["compile Lean", "compiles"], ["make files", "makes"]])("two that %s, a short one and one that waits for the lead, still go one after the other", async (_, what) => {
+    const { dir, start, ran } = world({ [`leads/${what}/x`]: "1" })
+    writeFileSync(path.join(dir, `hold-${what}-for-60`), "")
+    const child = start()
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    const lines: string[] = []
+    const seen = (): string[] => (lines.push(...ran()), lines) // `ran` gives each line once
+    await until(() => seen().includes("end long")) // the lead is green, so what waited for it may go
+    expect(lines).toContain(`start ${what}-for-60`)
+    expect(lines).not.toContain(`start ${what}-for-130`)
+    rmSync(path.join(dir, `hold-${what}-for-60`))
+    expect(await ended).toBe(0)
+    expect(seen().indexOf(`start ${what}-for-130`)).toBeGreaterThan(lines.indexOf(`end ${what}-for-60`))
+  })
+
   it("`--prepare` runs it alone, and the gate of another worktree takes the result, also when the plan has changed since, and lands with it", () => {
     const made = world({ ...files, ...DONE })
     const { dir, primary, work, gate, ran, commit } = made

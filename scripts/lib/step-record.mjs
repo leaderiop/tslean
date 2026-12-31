@@ -209,13 +209,6 @@ function writeRecord(dir, hash, step, startedAt, now) {
   }
 }
 
-/**
- * Looks `step` up before it runs. Returns `reused` (`{ hash, recordedAt }`, or `null`: run it), `note` (why the step has no
- * hash, or `null`) and `settle(green)`, to call with the outcome of the run. `settle` records a green result only when the
- * inputs still have the hash they had before the run. A step that is not reused has a mark before it runs (`marks.mjs`), so after every
- * other end, also that of the process, no record of the same inputs counts. `read: false` never reuses. The caller that has decided it once for
- * a whole check gives it: the environment may be another one since.
- */
 /** Does a green record answer for the step on this tree? Nothing is run or marked. An input that cannot be read has no answer. */
 export function hasRecord(step, { root, env = process.env, now = Date.now }) {
   const dir = recordDirectory(env)
@@ -227,6 +220,13 @@ export function hasRecord(step, { root, env = process.env, now = Date.now }) {
   }
 }
 
+/**
+ * Looks `step` up before it runs. Returns `reused` (`{ hash, recordedAt }`, or `null`: run it), `note` (why the step has no
+ * hash, or `null`) and `settle(green)`, to call with the outcome of the run. `settle` records a green result only when the
+ * inputs still have the hash they had before the run. A step that is not reused has a mark before it runs (`marks.mjs`), so after every
+ * other end, also that of the process, no record of the same inputs counts. `read: false` never reuses. The caller that has decided it once for
+ * a whole check gives it: the environment may be another one since.
+ */
 export function openRecord(step, { root, env = process.env, read = freshReason(env) === null, now = Date.now }) {
   const none = { reused: null, note: null, settle() {} }
   if (step.inputs === undefined) return none

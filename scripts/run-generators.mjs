@@ -25,7 +25,7 @@ import { asksFor, insideSlot, MAKERS } from "./lib/gate-rules.mjs"
 import { ALL_GENERATORS } from "./lib/generators.mjs"
 import { leftFiles } from "./lib/left-files.mjs"
 import { madeAnswers, recorded } from "./lib/made-record.mjs"
-import { hasRecord } from "./lib/step-record.mjs"
+import { hasRecord, recordDirectory } from "./lib/step-record.mjs"
 
 const say = (text) => console.log(`run-generators: ${text}`)
 function fail(code, message) {
@@ -75,6 +75,7 @@ if (asks) {
     const file = path.resolve("scripts/check-steps", `${step}.mjs`)
     if (!hasRecord({ ...(await import(pathToFileURL(file).href)), file: path.basename(file), path: file }, { root: process.cwd() })) without.push(step)
   }
+  if (without.length > 0 && recordDirectory() === null) fail(1, `no result of ${without.join(", ")} can be kept here, so no preparation helps: the records need HOME or XDG_CACHE_HOME with a whole path, and no GITHUB_ACTIONS`)
   if (without.length > 0) fail(1, `no result for this tree of ${without.join(", ")}`)
   process.exit(0)
 }
