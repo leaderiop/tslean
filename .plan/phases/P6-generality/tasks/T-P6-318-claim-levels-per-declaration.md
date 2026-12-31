@@ -3,7 +3,7 @@ id: T-P6-318
 title: "The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T08:12Z
 size: M
@@ -99,3 +99,11 @@ An external Lean knows nothing about and a modelled function look the same today
 - Rows: the three functions through a real `verify` (L2, `opaque` empty), and four of the rule alone, one with a library named `TsLeanCorpus`.
 - Acceptance at 68b995bab: `declaration-levels` (35) and `verify-project`, 43 of 43; PROTOCOL §7: `static-steps`, `source-readers`, `source-rows`, `guards`, `check-gate-readers --any --since 0`, `record-tsir --check` exit 0. 4 mutants by hand, all killed. Not run: the cli suite, the unsound suite and the false-theorems suite
 - Open: none
+
+### 2026-12-31T09:29Z · obj-O1-rev-262 · review → done
+- **Approved:** aca1423a1; the code is 68b995bab.
+- **Kind of change:** wide for cli (PROTOCOL §9.2): each row of `tsl-report/1` and its validator. **Open when I write this:** the whole suites of cli and drt, the unsound suite and the false-theorems suite on the joined head; the box of the last two stays open until then. The landing merges only when they are green. The verify report and its digest are made again after T-P6-766.
+- **Read:** the source whole at 4499a94ec, then the repair by its diff.
+- **The fault that I found, and its repair:** a function that drops a value stood at L1 because of `TsLean.JsVoid.of`. By me at aca1423a1, with a real `verify` of a project of my own: `drop`, `plain` and `vals` are L2; `dropFixed`, which reaches `JsVoid.of` and `toFixed`, stays at L1, as do three more that reach `toFixed` or `localeCompare`, directly or through another function.
+- **By the name `TsLean.` and not by the module:** it holds. `leanRootProblem` refuses the root `TsLean`, the dot keeps `TsLeanProject` and `TsLeanCorpus` out, and a private name does not begin so and counts for L1, which is the careful side.
+- **By the author, not repeated:** 43 of 43 at 68b995bab, the parts of §7, 23 mutants, the count over the three libraries.
