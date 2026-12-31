@@ -2,7 +2,7 @@ import { refuse } from "../diagnostics.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { allFields, idName, unaliased, canonicalJson } from "@ts-lean/tsir"
 import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
-import type { Node, SignatureRef, SymbolRef } from "../tsapi.ts"
+import type { IndexInfo, Node, SignatureRef, SymbolRef } from "../tsapi.ts"
 import type { TupleElementKind } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { dataClassOfType, registerDataClassRecord } from "../adapters/effect-types.ts"
@@ -219,13 +219,9 @@ export function mapObject(
   if (lib !== undefined) return lib
 
   if (indexInfos.length > 0) {
-    if (properties.length > 0 || indexInfos.length > 1) {
-      return typeDiagnostic(ctx, "TSL-E104", at, "index signature mixed with properties")
-    }
+    const unlike = notADictionary(indexInfos, properties.length)
+    if (unlike !== undefined) return typeDiagnostic(ctx, "TSL-E104", at, unlike)
     const info = indexInfos[0]!
-    if (info.key !== "string") {
-      return typeDiagnostic(ctx, "TSL-E104", at, "numeric index signature")
-    }
     // A non-numeric key is not necessarily `string`: `symbol` (`Record<symbol, V>`, `{ [k: symbol]: V }`) and a string
     // mapping (`Record<Uppercase<string>, V>`) also land here. The key type maps exactly as the `Record` branch above maps
     // the alias spelling's key: `symbol` is TSL-E102, a string mapping TSL-E110, a template literal `str` (T-P0-74), so
@@ -568,6 +564,12 @@ function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string |
   const name = ctx.adapter.symbolName(symbol)
   // The declaration is read for a default export only: any other symbol has its name (T-P6-148).
   return name === DEFAULT_EXPORT ? declaredName(name, certain(() => ctx.adapter.primaryDeclaration(symbol))) : name
+}
+
+/** Why a type with these index signatures and as many properties is no dictionary, whichever way it is declared. */
+export function notADictionary(indexInfos: readonly IndexInfo[], properties: number): string | undefined {
+  if (properties > 0 || indexInfos.length > 1) return "index signature mixed with properties"
+  return indexInfos[0]?.key === "string" ? undefined : "numeric index signature"
 }
 
 /** Whether an interface with no type parameters declares the type: it has a record of its own, with every field, in each module. */

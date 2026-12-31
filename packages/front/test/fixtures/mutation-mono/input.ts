@@ -27,12 +27,12 @@ export const useWideN = (n: number): number => wide(n)
 export const useWideS = (s: string): string => wide(s)
 export const useWideB = (b: boolean): boolean => wide(b)
 
-// A self-call whose tuple still names T is polymorphic recursion.
+// A self-call whose type argument grows at each step is polymorphic recursion.
 export function poly<T>(x: T): T {
   return poly<[T]>([x])[0]
 }
 
-// The same self-call from a nested function is not a self-call of the generic: no recursion refusal, only no tuple.
+// The same self-call from a nested function, in a generic that nothing else calls: no tuple to begin with.
 export function outer<T>(x: T): number {
   const inner = (): number => {
     outer<[T]>([x])
@@ -106,7 +106,7 @@ export function caller<T>(x: T): number {
 }
 export const useCaller = (n: number): number => caller(n)
 
-// Self-calls from a nested function declaration or function expression are not self-calls of the generic.
+// The same from a nested function declaration and a function expression.
 export function outerDecl<T>(x: T): number {
   function inner(): number {
     outerDecl<[T]>([x])

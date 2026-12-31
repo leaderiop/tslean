@@ -147,8 +147,7 @@ export function tq<T = string>(a: typeof b, b?: { readonly v: T }): number {
 }
 export const useTq = (r: { readonly v: number } | { readonly v: number; readonly w: string }): number => tq(r)
 
-// a call BEFORE the declaration whose default names an earlier parameter, and a self-call inside it: the bindings the call's default was
-// mapped under must not stay in force for the self-call (T there is still a type parameter, so the recursion is polymorphic and refused)
+// a call BEFORE the declaration whose default names an earlier parameter, and a self-call inside it, which is a call of the same instance (T-P6-327)
 export const useLeak = (): number => leak(1, 2)
 export function leak<T, U = T>(x: T, n: number): number {
   return n > 0 ? leak(x, n - 1) : 0

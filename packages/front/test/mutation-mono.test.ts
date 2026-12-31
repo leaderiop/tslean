@@ -200,12 +200,12 @@ describe("planMonomorphization over the mutation-mono fixture", () => {
     )
   })
 
-  it("a self-call whose tuple names the type parameter is polymorphic recursion; the same call from a nested function is not", () => {
+  it("a self-call whose type arguments grow is polymorphic recursion; one that nothing else calls has no tuple to begin with (T-P6-327)", () => {
     const roomy = roomyPlan()
-    expect(roomy.refusals.get("poly")).toBe("polymorphic recursion: the self-call still contains type parameters, so the instance chain is unbounded")
-    expect(roomy.unresolved.get("poly")).toBe("a type argument is not inferable or does not map to a verified type")
+    expect(roomy.refusals.get("poly")).toBe("polymorphic recursion: its calls of itself lead to more than 3 different tuples of type arguments")
+    expect(roomy.unresolved.has("poly")).toBe(false)
     expect(roomy.refusals.has("outer")).toBe(false)
-    expect(roomy.unresolved.get("outer")).toBe("a type argument is not inferable or does not map to a verified type")
+    expect(roomy.unresolved.get("outer")).toBe("only its own body calls it")
     expect(roomy.instances.has("poly")).toBe(false)
     expect(roomy.instances.has("outer")).toBe(false)
   })
@@ -276,7 +276,7 @@ describe("planner scope and first-reason rules", () => {
     const plan = planFixture(3)
     for (const name of ["outerDecl", "outerExpr"]) {
       expect(plan.refusals.has(name), name).toBe(false)
-      expect(plan.unresolved.get(name), name).toBe("a type argument is not inferable or does not map to a verified type")
+      expect(plan.unresolved.get(name), name).toBe("only its own body calls it")
     }
   })
 

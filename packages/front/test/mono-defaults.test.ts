@@ -60,8 +60,8 @@ describe("type parameter defaults (T-CHK-14)", () => {
     // fixture holds, and the wrappers follow them. au, au2 and tq (a union of records) are instances since T-CHK-43 (the occurrence
     // rule they guarded is pinned in mono-inference.test.ts by a callback argument the unifier binds nothing from); their wrappers,
     // whose parameter is two records with no tag, are extracted since T-P6-160.
-    expect(refused.sort()).toEqual(["bare", "cr", "crU", "leak", "sp", "useBare", "useCr", "useCrU", "useLeak", "useSp", "useW", "w"])
-    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|cr|crU|leak|sp|class Box|Pair) is generic/.test(m))).toEqual([])
+    expect(refused.sort()).toEqual(["bare", "cr", "crU", "sp", "useBare", "useCr", "useCrU", "useSp", "useW", "w"])
+    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|cr|crU|sp|class Box|Pair) is generic/.test(m))).toEqual([])
   })
 
   it("string default: `f()` is the instance T = string, the empty list typed List String", async () => {
@@ -175,10 +175,10 @@ describe("type parameter defaults (T-CHK-14)", () => {
     expect(instancesOf(program, "tq")).toEqual(["tq__num"])
   })
 
-  it("the bindings a default was mapped under do not outlive the mapping: a self-call in a generic whose call came first is still polymorphic recursion", async () => {
+  it("a self-call in a generic whose default names an earlier parameter is of the same instance (T-P6-327)", async () => {
     const { program } = await extract("tsconfig.json")
-    expect(instancesOf(program, "leak")).toEqual([])
-    expect(refusalOf(program, "leak")).toEqual([expect.stringContaining("polymorphic recursion")])
+    expect(instancesOf(program, "leak")).toEqual(["leak__num_num"])
+    expect(refusalOf(program, "leak")).toEqual([])
   })
 
   it("a property named like the type parameter is not an occurrence of it (the default is used); a spread argument may supply any parameter (no default)", async () => {

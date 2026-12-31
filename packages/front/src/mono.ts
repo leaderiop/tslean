@@ -22,8 +22,10 @@ import { exactPropertyName } from "./types/exact-text.ts"
  * Refusals (deliberate, honest):
  * - A declaration with no resolvable call site keeps TSL-E122 (nothing to
  *   instantiate from).
- * - A self-call whose tuple still contains type parameters is polymorphic
- *   recursion — unbounded by construction — and refuses the declaration.
+ * - A self-call names the type parameters of its generic: it is resolved in
+ *   each instance, with the type arguments of that instance (T-P6-327).
+ *   Recursion whose type arguments change without end (polymorphic
+ *   recursion) reaches the cap, and refuses the declaration.
  * - More than `DEFAULT_INSTANCE_CAP` distinct tuples per declaration
  *   refuses the declaration (explosion guard).
  * - Higher-rank generics (a generic argument to a parameter position) are
@@ -65,6 +67,9 @@ export interface MonoPlan {
   readonly instancesByDecl: ReadonlyMap<Node, readonly MonoInstance[]>
   /** Call node → the instance this call resolves to. */
   readonly instanceByCall: ReadonlyMap<Node, MonoInstance>
+  /** A call of a generic in its own body that names its type parameters → the instance it resolves to in each instance of that
+   * generic ({@link instanceOfCall}). */
+  readonly selfCalls: ReadonlyMap<Node, SelfCall>
   /** Ids (`v:<file>#<name>`) of generic declarations that have instances:
    * their base declaration no longer resolves, every reference goes through
    * an instance. By identity, never by name: another module may declare a
@@ -77,6 +82,23 @@ export interface MonoPlan {
   /** Declaration node → why the first call site that could not resolve a type-argument tuple did not (a type parameter with no
    * inference candidate and no usable default is named). Read only for a declaration that ends with no instance. */
   readonly unresolvedByDecl: ReadonlyMap<Node, string>
+}
+
+export interface SelfCall {
+  /** The symbol ids of the type parameters of the generic, in their order. */
+  readonly parameters: readonly number[]
+  /** The instance the call stands in → the instance it calls. The first is the whole key ({@link InstanceKey}) of its type arguments as the module of
+   * the generic maps them, which is how they are bound while it is lowered: a record of another module can have another name there. `undefined`
+   * where two instances have one such key and call different ones. */
+  readonly within: ReadonlyMap<string, MonoInstance | undefined>
+}
+
+/** The instance that `call` resolves to, where the type parameters in force are bound to `bindings`. */
+export function instanceOfCall(plan: MonoPlan | undefined, call: Node, bindings: ReadonlyMap<number, TsirType> | undefined): MonoInstance | undefined {
+  const self = plan?.selfCalls.get(call)
+  if (self === undefined) return plan?.instanceByCall.get(call)
+  const args = self.parameters.map((parameter) => bindings?.get(parameter))
+  return args.every((arg) => arg !== undefined) ? self.within.get(instanceKey(args).whole) : undefined
 }
 
 export interface PlanMonomorphizationInputs {
@@ -556,6 +578,7 @@ export function planMonomorphizationSafe(inputs: PlanMonomorphizationInputs): Mo
     return {
       instancesByDecl: new Map(),
       instanceByCall: new Map(),
+      selfCalls: new Map(),
       genericDeclIds: new Set(),
       refusalsByDecl: new Map(),
       unresolvedByDecl: new Map(),
@@ -569,18 +592,45 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
   const generics = collectGenerics(adapter, sourceFiles, relOf)
   const genericsByNode = genericByNodeOf(generics)
 
-  const tupleKeys = new Map<Node, { generic: CollectedGeneric; tuples: Map<string, ReadonlyMap<string, MonoBinding>>; wholes: Map<string, string>; uses: Map<string, Map<string, TsirType[]>> }>()
+  const tupleKeys = new Map<Node, PlannedGeneric>()
   const instanceByCall = new Map<Node, MonoInstance>()
   const refusalsByDecl = new Map<Node, string>()
   const unresolvedByDecl = new Map<Node, string>()
+  const ownCalls = new Map<Node, { readonly call: Node; readonly file: SourceFile }[]>()
   // T-P6-35: an instance `<generic>__<key>` takes the id `v:<rel>#<generic>__<key>`, which a declaration of the same
   // module may already carry. Such a call site gets no instance (it would resolve to that declaration) and the generic
   // is refused, naming the clash.
   const declaredByRel = new Map(sourceFiles.map((file) => [relOf(file), moduleValueNames(file)] as const))
   const clashByDecl = new Map<Node, string>()
 
+  /** Plans the instance of a tuple; `undefined` where its name is one of the module. */
+  const instanceFor = (generic: CollectedGeneric, tuple: ResolvedTuple): MonoInstance | undefined => {
+    let perDecl = tupleKeys.get(generic.node)
+    if (perDecl === undefined) {
+      perDecl = { generic, tuples: new Map(), wholes: new Map(), uses: new Map() }
+      tupleKeys.set(generic.node, perDecl)
+    }
+    const name = `${generic.name}__${tuple.key}`
+    if ((perDecl.wholes.get(tuple.key) ?? tuple.whole) !== tuple.whole && !refusalsByDecl.has(generic.node)) {
+      refusalsByDecl.set(generic.node, `two different instantiations have the name ${name}`)
+    }
+    perDecl.wholes.set(tuple.key, tuple.whole)
+    const uses = perDecl.uses.get(tuple.key) ?? new Map<string, TsirType[]>()
+    perDecl.uses.set(tuple.key, uses)
+    for (const [param, { encoded }] of tuple.bindings) {
+      const types = uses.get(param)
+      if (types === undefined) uses.set(param, [encoded])
+      else types.push(encoded)
+    }
+    if (declaredByRel.get(generic.rel)?.has(name) === true) {
+      if (clashByDecl.has(generic.node) === false) clashByDecl.set(generic.node, name)
+      return undefined
+    }
+    return { key: tuple.key, name, id: `v:${generic.rel}#${name}` as DeclId, bindings: tuple.bindings, uses }
+  }
+
   for (const file of sourceFiles) {
-    const walkCalls = (node: Node, enclosing: CollectedGeneric | undefined): void => {
+    const walkCalls = (node: Node, within: CollectedGeneric | undefined): void => {
       if (node.kind === SyntaxKind.CallExpression) {
         try {
         const callee = (node as unknown as { expression: Node }).expression
@@ -593,41 +643,14 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
         const generic = calleeSymbol === undefined ? undefined : generics.get(adapter.symbolId(calleeSymbol))
         if (generic !== undefined) {
           const tuple = resolveTuple(node, generic, adapter, mapArg, file)
-          if ("unresolved" in tuple) {
-            if (unresolvedByDecl.has(generic.node) === false) unresolvedByDecl.set(generic.node, tuple.unresolved)
-            if (enclosing !== undefined && enclosing.node === generic.node && refusalsByDecl.has(generic.node) === false) {
-              refusalsByDecl.set(generic.node, "polymorphic recursion: the self-call still contains type parameters, so the instance chain is unbounded")
-            }
-          } else {
-            let perDecl = tupleKeys.get(generic.node)
-            if (perDecl === undefined) {
-              perDecl = { generic, tuples: new Map<string, ReadonlyMap<string, MonoBinding>>(), wholes: new Map<string, string>(), uses: new Map<string, Map<string, TsirType[]>>() }
-              tupleKeys.set(generic.node, perDecl)
-            }
-            const name = `${generic.name}__${tuple.key}`
-            if ((perDecl.wholes.get(tuple.key) ?? tuple.whole) !== tuple.whole && !refusalsByDecl.has(generic.node)) {
-              refusalsByDecl.set(generic.node, `two different instantiations have the name ${name}`)
-            }
-            perDecl.wholes.set(tuple.key, tuple.whole)
-            perDecl.tuples.set(tuple.key, tuple.bindings)
-            const uses = perDecl.uses.get(tuple.key) ?? new Map<string, TsirType[]>()
-            perDecl.uses.set(tuple.key, uses)
-            for (const [param, { encoded }] of tuple.bindings) {
-              const types = uses.get(param)
-              if (types === undefined) uses.set(param, [encoded])
-              else types.push(encoded)
-            }
-            if (declaredByRel.get(generic.rel)?.has(name) === true) {
-              if (clashByDecl.has(generic.node) === false) clashByDecl.set(generic.node, name)
-            } else {
-              instanceByCall.set(node, {
-                key: tuple.key,
-                name,
-                id: `v:${generic.rel}#${name}` as DeclId,
-                bindings: tuple.bindings,
-                uses,
-              })
-            }
+          if (!("unresolved" in tuple)) {
+            const instance = instanceFor(generic, tuple)
+            tupleKeys.get(generic.node)!.tuples.set(tuple.key, tuple.bindings)
+            if (instance !== undefined) instanceByCall.set(node, instance)
+          } else if (within === generic) {
+            ownCalls.set(generic.node, [...(ownCalls.get(generic.node) ?? []), { call: node, file }])
+          } else if (unresolvedByDecl.has(generic.node) === false) {
+            unresolvedByDecl.set(generic.node, tuple.unresolved)
           }
         }
         } catch (error) {
@@ -637,12 +660,20 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
           if (!(error instanceof CheckerPanicError)) throw error
         }
       }
-      const nextEnclosing =
-        genericsByNode.get(node) ??
-        (enclosing !== undefined && (node.kind === SyntaxKind.FunctionDeclaration || node.kind === SyntaxKind.ArrowFunction || node.kind === SyntaxKind.FunctionExpression) ? undefined : enclosing)
-      node.forEachChild((child) => walkCalls(child, nextEnclosing))
+      // The type parameters of a generic are in force in the functions of its body too.
+      const inside = within ?? genericsByNode.get(node)
+      node.forEachChild((child) => walkCalls(child, inside))
     }
     walkCalls(file, undefined)
+  }
+
+  const selfCalls = new Map<Node, SelfCall>()
+  for (const [decl, calls] of ownCalls) {
+    const planned = tupleKeys.get(decl)
+    if (planned === undefined && !unresolvedByDecl.has(decl)) unresolvedByDecl.set(decl, "only its own body calls it")
+    if (planned === undefined || refusalsByDecl.has(decl)) continue
+    const why = planSelfCalls(planned, calls, inputs, instanceFor, selfCalls)
+    if (why !== undefined && !refusalsByDecl.has(decl)) refusalsByDecl.set(decl, why)
   }
 
   const instancesByDecl = new Map<Node, readonly MonoInstance[]>()
@@ -671,7 +702,100 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
     genericDeclIds.add(`v:${generic.rel}#${generic.name}` as DeclId)
   }
 
-  return { instancesByDecl, instanceByCall, genericDeclIds, refusalsByDecl, unresolvedByDecl }
+  return { instancesByDecl, instanceByCall, selfCalls, genericDeclIds, refusalsByDecl, unresolvedByDecl }
+}
+
+/** The instances planned for one generic, by their key. */
+interface PlannedGeneric {
+  readonly generic: CollectedGeneric
+  readonly tuples: Map<string, ReadonlyMap<string, MonoBinding>>
+  readonly wholes: Map<string, string>
+  readonly uses: Map<string, Map<string, TsirType[]>>
+}
+
+/** Resolves the calls of a generic in its own body, in each of its instances, until no call leads to a new one (T-P6-327): `size(xs.slice(1))`
+ * in `size<T>` is a call of the same instance, and `swap(b, a)` in `swap<A, B>` one of the instance with the two arguments exchanged. Returns why the
+ * generic is refused, when the instances do not end below the cap. A call that resolves in no way there has no entry, and is refused where it
+ * is lowered. */
+function planSelfCalls(
+  planned: PlannedGeneric,
+  calls: readonly { readonly call: Node; readonly file: SourceFile }[],
+  { adapter, cap, mapArg }: PlanMonomorphizationInputs,
+  instanceFor: (generic: CollectedGeneric, tuple: ResolvedTuple) => MonoInstance | undefined,
+  selfCalls: Map<Node, SelfCall>,
+): string | undefined {
+  const { generic, tuples } = planned
+  const parameters = typeParametersOf(generic.node).map((parameter) => certain(() => adapter.symbolAt((parameter as unknown as { name: Node }).name)))
+  if (!parameters.every((parameter) => parameter !== undefined)) return undefined
+  const ids = parameters.map((parameter) => adapter.symbolId(parameter))
+  const found = calls.map(({ call, file }) => {
+    const within = new Map<string, MonoInstance | undefined>()
+    selfCalls.set(call, { parameters: ids, within })
+    return { call, file, within, conditional: hasConditional(adapter, call) }
+  })
+  // The calls from outside alone are more than the cap: that is said of them.
+  if (tuples.size > cap) return undefined
+  // A map visits what is added to it on the way.
+  for (const bindings of tuples.values()) {
+    const under = new Map(generic.typeParamNames.map((name, i) => [ids[i]!, bindings.get(name)!] as const))
+    const types = new Map([...under].map(([id, { encoded }]) => [id, encoded] as const))
+    const mapHere: PlanMonomorphizationInputs["mapArg"] = (file, type, at, own) => mapArg(file, type, at, own ?? types)
+    for (const { call, file, within, conditional } of found) {
+      // The call stands in the module of the generic.
+      const bound = generic.typeParamNames.map((name) => boundIn(file, bindings.get(name)!, mapArg))
+      if (!bound.every((type) => type !== null)) continue
+      const here = instanceKey(bound).whole
+      let tuple: ResolvedTuple | UnresolvedTuple
+      try {
+        tuple = resolveTuple(call, generic, adapter, mapHere, file)
+      } catch (error) {
+        if (!(error instanceof CheckerPanicError)) throw error
+        continue
+      }
+      if ("unresolved" in tuple) continue
+      const same = generic.typeParamNames.map((name, i) => isParameter(adapter, tuple.bindings.get(name)!, ids[i]!))
+      // The checker resolves a conditional type of the signature for each call from outside, and not for the arguments of this one.
+      if (conditional && same.includes(false)) continue
+      const passed = new Map(generic.typeParamNames.map((name, i) => {
+        const binding = tuple.bindings.get(name)!
+        // `encoded` can say that only `1 | 2` is passed where another call of this instance passes any number: a copy says nothing of the kind.
+        return [name, { ...binding, encoded: same[i]! ? binding.encoded : structuredClone(binding.encoded), under: binding.under ?? under }] as const
+      }))
+      const instance = instanceFor(generic, { ...tuple, bindings: passed })
+      if (!tuples.has(tuple.key)) tuples.set(tuple.key, passed)
+      if (tuples.size > cap) return `polymorphic recursion: its calls of itself lead to more than ${cap} different tuples of type arguments`
+      if (instance !== undefined) within.set(here, within.has(here) && within.get(here)?.id !== instance.id ? undefined : instance)
+    }
+  }
+  return undefined
+}
+
+/** The type of a binding in the module `file`, as the lowering binds it there. */
+function boundIn(file: SourceFile, { checkerType, at, under }: MonoBinding, mapArg: PlanMonomorphizationInputs["mapArg"]): TsirType | null {
+  if (under === undefined) return mapArg(file, checkerType, at)
+  const types = new Map<number, TsirType>()
+  for (const [parameter, binding] of under) {
+    const type = boundIn(file, binding, mapArg)
+    if (type === null) return null
+    types.set(parameter, type)
+  }
+  return mapArg(file, checkerType, at, types)
+}
+
+/** Whether a binding is the type parameter itself, passed on as it is. */
+function isParameter(adapter: CheckerAdapter, { checkerType, under }: MonoBinding, parameter: number): boolean {
+  if (under !== undefined || !isTypeParameter(adapter, checkerType)) return false
+  const symbol = certain(() => adapter.typeSymbol(checkerType))
+  return symbol !== undefined && adapter.symbolId(symbol) === parameter
+}
+
+/** Whether a parameter or the result of the generic that `call` calls has a conditional type. */
+function hasConditional(adapter: CheckerAdapter, call: Node): boolean {
+  const resolved = certain(() => adapter.resolvedSignature(call))
+  const declared = resolved === undefined ? undefined : certain(() => adapter.declaredSignature(resolved))
+  if (declared === undefined) return true
+  const { parameters, returnType } = certain(() => adapter.signatureShape(declared))
+  return [returnType, ...parameters.map((_, i) => certain(() => adapter.parameterType(declared, i)))].some((type) => type === undefined || adapter.typeFacts(type).has("conditional"))
 }
 
 interface ResolvedTuple extends InstanceKey {

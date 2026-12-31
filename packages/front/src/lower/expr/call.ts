@@ -3,6 +3,7 @@ import { GLOBAL_OWNER, builtinRefOfOrigin, builtinRow } from "@ts-lean/tsir/buil
 import type { BuiltinRef } from "@ts-lean/tsir/builtins"
 import { schedulingRefusal } from "../../adapters/async.ts"
 import { lowerEffectCall } from "../../adapters/effect.ts"
+import { instanceOfCall } from "../../mono.ts"
 import { resolveOrigin } from "../../origin.ts"
 import { realmOperationRefusal } from "../../ownership/realm.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
@@ -289,7 +290,7 @@ function lowerProgramCall(ctx: LowerContext, site: CallSite): Lowered {
     const text = calleeText
     // Monomorphized instance call (T-P0-19): the plan pre-resolved this
     // call site's type-argument tuple; the callee is the instance id.
-    const instance = ctx.mono?.instanceByCall.get(node)
+    const instance = instanceOfCall(ctx.mono, node, ctx.types.typeBindings)
     if (instance !== undefined) {
       const typed = userCallType(ctx, node)
       if ("refusal" in typed) return typed.refusal

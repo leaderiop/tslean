@@ -67,11 +67,11 @@ describe("generic monomorphization (T-P0-19)", () => {
     expect(ids.some((id) => id.includes("pickFallback__str"))).toBe(true)
   })
 
-  it("a polymorphically recursive generic refuses with TSL-E122", async () => {
+  it("a generic that only its own body calls refuses with TSL-E122", async () => {
     const { program } = await extractMonoFixture()
     expect(program.modules.flatMap((m) => m.functions).find((f) => f.name.startsWith("recur"))).toBeUndefined()
     const e122 = program.diagnostics.filter((d) => d.code === "TSL-E122")
-    expect(e122.some((d) => d.message.includes("recur") && d.message.includes("polymorphic recursion"))).toBe(true)
+    expect(e122.some((d) => d.message.includes("recur is generic") && d.message.includes("only its own body calls it"))).toBe(true)
   })
 
   it("instances are keyed by type id, not by handle identity", async () => {

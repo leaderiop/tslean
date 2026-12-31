@@ -9,7 +9,7 @@ import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { dataClassOf, registerDataClassRecord, serviceTable } from "../adapters/effect-types.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
-import { caches, checkpointTypeMap, declarationSpan, declareType, noteDeclSite, retractType, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declarationSpan, declareType, mapType, noteDeclSite, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
@@ -18,7 +18,7 @@ import { declarationNames, declaredName, symbolKeyOf } from "./names.ts"
 import { exactPropertyName } from "./exact-text.ts"
 import { mapAliasTargetNode } from "./alias-target.ts"
 import { orderedProperties } from "./member-order.ts"
-import { callableObjectRefusal, callableShape, inheritedFieldRefusal, unsettledRecords } from "./structural.ts"
+import { callableObjectRefusal, callableShape, inheritedFieldRefusal, notADictionary, unsettledRecords } from "./structural.ts"
 import { constructsNothing, isAmbientClass, isErrorClassShape, isRecordClassRefusal, recordClassShape } from "./class-shape.ts"
 import type { RecordClassShape } from "./class-shape.ts"
 import { chooseVariants } from "./map-type.ts"
@@ -230,8 +230,10 @@ function collectTypeDeclsOnce(
 
   // Pass 1 — names: every interface and enum enters the symbol cache before
   // any mapping, so references from other declarations and alias targets
-  // resolve to refs regardless of processing order. Index-signature
-  // interfaces cache their refusal instead (classes: pass 4).
+  // resolve to refs regardless of processing order. An interface with an
+  // index signature is no record: it maps in pass 5, as the type literal of
+  // the same members (T-P6-327), or caches its refusal (classes: pass 4).
+  const dictionaries: Gathered[] = []
   const namedAliases = caches(ctx).namedAliases
   for (const entry of gathered) {
     progress.current = { statement: entry.declaration, file: entry.file }
@@ -253,15 +255,23 @@ function collectTypeDeclsOnce(
       if (callable !== undefined) {
         cacheRefusal(ctx, entry.declaration, callable)
         caches(ctx).diagnostics.push(callable)
-      } else if (certain(() => ctx.adapter.indexInfos(entry.type)).length > 0) {
-        const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature")
-        cacheRefusal(ctx, entry.declaration, refusal)
-        // T-P0-28: the refusal is a located diagnostic of the module, not
-        // only a cache entry.
-        caches(ctx).diagnostics.push(refusal)
-      } else {
-        cacheId(ctx, entry.declaration, entry.id)
+        continue
       }
+      const indexInfos = certain(() => ctx.adapter.indexInfos(entry.type))
+      if (indexInfos.length === 0) {
+        cacheId(ctx, entry.declaration, entry.id)
+        continue
+      }
+      const unlike = notADictionary(indexInfos, certain(() => ctx.adapter.properties(entry.type)).length)
+      if (unlike === undefined) {
+        dictionaries.push(entry)
+        continue
+      }
+      const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, unlike)
+      cacheRefusal(ctx, entry.declaration, refusal)
+      // T-P0-28: the refusal is a located diagnostic of the module, not
+      // only a cache entry.
+      caches(ctx).diagnostics.push(refusal)
     }
     if (entry.kind === SyntaxKind.EnumDeclaration) {
       caches(ctx).ids.set(entry.name, entry.id)
@@ -427,6 +437,18 @@ function collectTypeDeclsOnce(
     }
   }
 
+  // `interface D { [k: string]: V }` is the type that `type D = { [k: string]: V }` is (T-P6-327).
+  for (const entry of dictionaries) {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    const mapped = mapType(ctx, entry.type, entry.declaration, 1)
+    if (isDiagnostic(mapped)) {
+      cacheRefusal(ctx, entry.declaration, mapped)
+      caches(ctx).diagnostics.push(mapped)
+    } else {
+      for (const name of declarationNames(entry.declaration)) caches(ctx).aliases.set(name, mapped)
+    }
+  }
+
   // Pass 5 — interfaces: fields map against the (already registered) decl
   // ids, so self-references resolve to refs. A record whose field cannot be
   // mapped is REFUSED as a whole (T-P0-28): emitting it without the field
@@ -554,7 +576,7 @@ function collectTypeDeclsOnce(
   }
   const dependents = [
     ...[...caches(ctx).decls.values()].map((decl) => ({ id: decl.id, decl, entry: undefined })),
-    ...gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration).map((entry) => ({ id: entry.id, decl: undefined, entry })),
+    ...[...gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration), ...dictionaries].map((entry) => ({ id: entry.id, decl: undefined, entry })),
   ]
   const named = new Map<TypeId, (typeof dependents)[number][]>()
   for (const one of dependents) named.set(one.id, [...(named.get(one.id) ?? []), one])
@@ -592,7 +614,7 @@ function collectTypeDeclsOnce(
     }
     const dependency = typeRefs(target).find(isRefused)
     if (dependency === undefined) return false
-    refuseDependent(id, entry.declaration, `type alias ${entry.name}`, dependency)
+    refuseDependent(id, entry.declaration, `${entry.kind === SyntaxKind.InterfaceDeclaration ? "interface" : "type alias"} ${entry.name}`, dependency)
     caches(ctx).aliases.set(entry.name, refused.get(id)!)
     return true
   })
