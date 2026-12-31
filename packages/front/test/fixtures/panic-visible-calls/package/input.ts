@@ -1,6 +1,6 @@
 /** T-P6-498: what the look for calls in sight asks the checker. All calls but the last one are harmless; the last one gives a value of the
  * package a function with a `toString` of its own, so the state is refused. Swept with a checker panic at each question, it stays refused. */
-import { last, map, tools } from "tsl-shapes"
+import { Kind, last, map, tools, wide } from "tsl-shapes"
 import { tools as passedOn } from "./input.ts"
 export * from "tsl-shapes"
 
@@ -37,6 +37,11 @@ export function bound(text: string): number {
 export function used(text: string): void {
   const made = tools()
   made.next.use(text)
+}
+
+// The type of the method is compared in all its parts.
+export function usedWithAll(text: string): void {
+  wide().all(text, [1, "x"], { ...tools(), in: text }, [text], {}, Kind)
 }
 
 // The package's method is known behind a source of the project that passes the package on, too (T-P6-779). The source is this file.

@@ -156,11 +156,11 @@ export function typeInWords(adapter: CheckerAdapter, member: SymbolRef): string 
   const all = (types: readonly (TypeRef | undefined)[]): string => `<${types.map(write).join(";")}>`
   const typeOf = (symbol: SymbolRef): string => write(certain(() => adapter.typeOfSymbol(symbol)))
   const signature = (of: SignatureRef): string => {
-    const { typeParameters, thisParameter, parameters, rest, returnType } = certain(() => adapter.signatureShape(of))
+    const { typeParameters, thisParameter, parameters, rest, returnType } = certain(() => ({ ...adapter.signatureShape(of) })) // Each part is asked for when it is read.
     const says = certain(() => adapter.predicateOf(of))
     const taken = parameters.map((parameter) => `${placesOf(parameter)}:${typeOf(parameter)}`).join(";")
     const claim = says === undefined ? "" : ` says ${says.isAssertion} ${says.name} ${says.type === undefined ? "" : write(says.type)}`
-    return `${all(certain(() => typeParameters))}(${thisParameter === undefined ? "" : `this:${typeOf(thisParameter)};`}${rest ? "..." : ""}${taken})=>${write(returnType)}${claim}`
+    return `${all(typeParameters)}(${thisParameter === undefined ? "" : `this:${typeOf(thisParameter)};`}${rest ? "..." : ""}${taken})=>${write(returnType)}${claim}`
   }
   const inPlace = (type: TypeRef): string => {
     const members = certain(() => adapter.properties(type)).map((symbol) => `${JSON.stringify(adapter.symbolName(symbol))}${adapter.symbolFacts(symbol).has("optional") ? "?" : ""}@${placesOf(symbol)}:${typeOf(symbol)}`)
@@ -172,20 +172,20 @@ export function typeInWords(adapter: CheckerAdapter, member: SymbolRef): string 
   const write = (type: TypeRef | undefined): string => {
     if (type === undefined || seen.size > MOST_PARTS) isKnown = false
     if (type === undefined || !isKnown) return ""
-    const facts = certain(() => adapter.typeFacts(type))
+    const facts = adapter.typeFacts(type)
     if (WAITS.some((fact) => facts.has(fact))) isKnown = false
     if (HAS_A_WORD.some((fact) => facts.has(fact)) && !facts.has("enum")) return HAS_A_WORD.filter((fact) => facts.has(fact)).join(" ")
     const before = seen.get(adapter.typeId(type))
     if (before !== undefined) return `#${before}`
     seen.set(adapter.typeId(type), seen.size)
-    const symbol = adapter.typeSymbol(type)
+    const symbol = certain(() => adapter.typeSymbol(type))
     const at = `@${placesOf(symbol)}`
     if (facts.has("union")) return `|${all(certain(() => adapter.unionParts(type)))}`
     if (facts.has("intersection")) return `&${all(certain(() => adapter.intersectionParts(type)))}`
     if (facts.has("enum") && symbol !== undefined) return `enum${at}`
-    if (facts.has("literal")) return JSON.stringify(adapter.stringLiteralText(type)) ?? certain(() => adapter.typeText(type))
+    if (facts.has("literal")) return JSON.stringify(certain(() => adapter.stringLiteralText(type))) ?? certain(() => adapter.typeText(type))
     if (facts.has("typeParameter")) return `parameter${at}${certain(() => adapter.declaresConstraint(type)) === true ? all([certain(() => adapter.baseConstraint(type))]) : ""}`
-    const parts = facts.has("tuple") ? certain(() => adapter.tupleElements(type)) : undefined
+    const parts = certain(() => (facts.has("tuple") ? adapter.tupleElements(type) : undefined))
     if (parts !== undefined) return `tuple ${certain(() => adapter.typeText(type)).startsWith("readonly ")} ${parts.map(({ kind, type: part }) => `${kind} ${write(part)}`).join(";")}`
     if (facts.has("reference")) return `${at}${all(certain(() => adapter.typeArguments(type)) ?? [undefined])}`
     if (!facts.has("object")) {
