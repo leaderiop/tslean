@@ -3,9 +3,9 @@ id: T-P6-707
 title: "A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-31T01:19Z
 size: M
 priority: normal
 depends_on: ["T-P6-703", "T-P6-706"]

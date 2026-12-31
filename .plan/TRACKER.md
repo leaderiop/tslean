@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 182 |
-| `claimed` | 25 |
+| `todo` | 181 |
+| `claimed` | 26 |
 | `in-progress` | 6 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1178,7 +1178,7 @@ Sizes: S = 599, M = 512, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
 | [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
 | [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `done` | obj-O7-rev-421 |
-| [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `todo` | — |
+| [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `claimed` | obj-O7 |
 | [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `done` | obj-O7 |
 | [T-P6-709](phases/P6-generality/tasks/T-P6-709-low-runs-weigh-as-much-as-one.md) | All runs that stand back are in one slice, so that ten of them weigh as much as one | process | S | ★ | T-P6-706 |  | `done` | obj-O7-rev-421 |
 | [T-P6-710](phases/P6-generality/tasks/T-P6-710-three-long-translate-tests-do-no-work-twice.md) | Three of the longest translate test files do no work twice | process | M |  | — |  | `done` | obj-O7-rev-421 |
