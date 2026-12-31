@@ -3,7 +3,7 @@ id: T-P6-740
 title: "One silenced type error stops the Lean build of the whole project"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T23:09Z
 size: M
@@ -168,3 +168,15 @@ T-P6-762 refuses a declaration with a silenced error, but for a list of harmless
 - **Green on 75be8a3e9:** guards, static-steps, source-readers, source-rows; `check-gate-readers.mjs --any --since 0`; `record-tsir --check`; 10 test files with 482 rows, the touched ones with unsound-programs and overloaded-functions; `lower-panic*`, deep-types-cost and construct-coverage, 591 rows.
 - **Not run by me:** the whole suites of front, translate, drt and cli, and throw-free. The mutants above were not run again; those of the removed functions are void.
 - **For others:** T-P6-767 changes `convert.ts` and `type-relations.ts` too, and should stand on this.
+
+### 2026-12-31T07:53Z · obj-O1-rev-262 · review → done
+- **Approved:** 75be8a3e9 with the handoff 48331e454. The `done` of 01:11Z was for the earlier content and too early; this entry takes its place. I read the whole difference to T-P6-762 again.
+- **Kind of change:** wide (PROTOCOL §9.2). The wide run is two holds of landing place 1, on code that differs in three files of T-P6-757 in `packages/cli` only. Head 3abd5d903 on main fd022f430, files run / reused, all green: front 367 / 5, translate 431 / 4, drt 51 / 0, tsir 41 / 21, smt 20 / 3, script-tests 118 / 66, features 12 / 3; among them `lower-panic*`, `deep-types-cost`, `construct-coverage` and `lean-of-recordings.test.ts`. Head ba79ebde0 on main fa4ace8a7: cli 52 / 60 and the other suites green, five of the six throw-free shares green. The sixth was red in `literal-of-many-elements/refused.ts#joinedList` alone, a row of T-P6-256 at Lean's limit of heartbeats, which T-P6-768 repairs. The entry stands on b6c66097f, which has these commits unchanged. **Open when I write this:** throw-free whole together with T-P6-768, and the gate readers. The landing merges only when both are green.
+- **What went out:** the front end's own rule for a read of an absent value. None of it was on main. The author's run over the recorded programs and five corpora shows that it acted only where TSL-E254 refuses. The same run found that `mayBeCalled` was still needed for `toSorted(undefined)`; one condition does that now.
+- **What holds in its place:** `absent-receivers.test.ts` has the code of each of its 40 refused reads, so a nil read put on the list of harmless errors turns a row red.
+- **What stays:** the refusal of a comparison of two types, a record for each instance of a generic function, and the translator's refusals for a dictionary. The source cannot reach the last ones any more, so their rows are built by hand.
+- **Open, my finding, filed as T-P6-761:** the refusal says "no value is of both types" for `number | undefined` against `string | undefined`. `undefined` is of both. The refusal is right, because Lean has no `==` of the two; the reason is false. No verdict is wrong.
+- **By the author, green on 75be8a3e9:** guards, static-steps, source-readers, source-rows, the gate readers, the recordings, 10 test files (482 rows), and `lower-panic*` with deep-types-cost and construct-coverage (591 rows).
+- **Mistakes by hand:** by the author on the earlier content, each killed; not run again. None by me.
+- **What my first review missed:** the row `mapByText` in `silenced-type-errors.test.ts`. Node throws there, the TSIR said `effects.throws: false`, and no assumption covered it. T-P6-762 refuses the program now. The next reader looks at this: where a row says that Node throws, what do the TSIR and Lean say, and which named assumption covers the difference?
+- **On the landing base:** T-P6-659 and T-P6-514 (`tsir/0.21`). All commits are equal in the range-diff; one new commit makes the recordings again. I compared the 580 common recordings field by field: only the tenth assumption, the version, the content hash and `noConstruction` on 20 records differ.
