@@ -3,7 +3,7 @@ id: T-P6-778
 title: "A function that is made inside the assignment of a local it reads sees the new value: refused, not answered with the old one"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T11:36Z
 size: S
@@ -87,3 +87,14 @@ whose local is assigned after the function is made, and takes "after" for "furth
   - At landing place 1, on the same patch (13aa38abf), so nobody needs to repeat it: the whole front suite, 374 files, 22412 tests; the whole translate suite, 440 files, 5751 tests, with unsound-programs 26 and false-theorems 11; generators, step 86 and test types; `record-tsir --all` wrote 0 and dropped 0.
   - **Open when this was written:** the whole cli suite, the whole drt suite and lean-of-recordings, which run at landing place 1; my own `record-tsir --check`
 - **Not run:** `pnpm check`, any mutation test but the 10 by hand.
+
+### 2026-12-31T12:30Z · obj-O1-rev-262 · review → done
+- **Approved:** 47af355a0; the code is e5d918460.
+- **Kind of change:** wide (PROTOCOL §9.2): which functions the front end accepts, in both directions. **Open when I write this:** the whole suites of cli and drt, which run at landing place 1 on 13aa38abf, the same patch. The landing merges only when they are green.
+- **Read:** `captures.ts` and the new test file whole, the rest by its diff, the two fixture lines with what their rows are there to show.
+- **By me through the front end, with Node's answer:** 60 programs at 5fd29e80d; 11 of them are extracted. The source has changed since then in one comment.
+- **By me in the real Lean compiler against Node, at 0, 1, 2, 3 and 30:** 27 accepted forms, among them every way to read a local in its own assignment that is right (`x = xs.map(… x …)`, `k += xs.reduce(… k …)`), copies of each round of a `for`, and `go = (m) => h(h(m))`. One is refused, 5 go through a built-in without a model and cannot be compared, 21 agree in all 101 comparisons that could run. At e5d918460 five forms of `throwsDirect`: 25 comparisons, equal.
+- **What this rule does not see:** a write in the condition of a `for` after a function in its incrementor, and a callback that hands out itself by its own name. Other rules refuse both today (TSL-E215, TSL-E213), and a row for each turns red when somebody admits it.
+- **Lost:** two declarations, both in fixtures, named above. `recursive` was the wrong result. `throwsDirect` was right; the emitter drops a bare `r;`, so its row never showed a read of the carried local, and it still shows what it is for.
+- **By the author, read in the output files:** 29 files with 1,234 tests on e5d918460, the changed test file among them; 10 of 10 mutants killed on 5fd29e80d. The two red rows of `lower-panic-fixtures` come from a temporary folder under `/tmp`; the whole front suite of landing place 1 has them green.
+- **By landing place 1, by its report:** the whole front suite (22,412 tests), the whole translate suite (5,751) with `unsound-programs` and `false-theorems`, `lean-of-recordings` with 0 failures. The new test file run by me on e5d918460: 61 of 61.
