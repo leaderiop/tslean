@@ -223,7 +223,7 @@ describe("a layer that somebody has asked about already (T-P6-718)", { timeout: 
     put(primary, "scripts/heavy.mjs", `import ${by("scripts/heavy.mjs")}\n`)
     // It notes each start of a generator, outside the tracer: a note by the generator itself would be one of its files.
     put(primary, "scripts/make-recorded.mjs", `import { appendFileSync } from "node:fs"\nappendFileSync(process.env.GATE_NOTES + "/made.txt", "1")\nawait import(${by("scripts/make-recorded.mjs")})\n`)
-    copyFileSync(path.resolve("scripts/run-generators.mjs"), path.join(primary, "scripts/run-generators.mjs"))
+    for (const file of ["scripts/run-generators.mjs", "scripts/lib/handed-over.mjs"]) copyFileSync(path.resolve(file), path.join(primary, file))
     commit(primary, { ".gitignore": ".tmp/\nnode_modules/\n", "packages/.keep": "", "pnpm-lock.yaml": "1\n" })
   }
   const install = (dir: string): void => put(dir, "node_modules/.pnpm/lock.yaml", "1\n")
