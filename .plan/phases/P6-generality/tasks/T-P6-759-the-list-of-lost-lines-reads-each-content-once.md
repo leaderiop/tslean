@@ -3,7 +3,7 @@ id: T-P6-759
 title: "The list of the lost lines reads each content once and in parts, so that a branch that was often laid anew is judged"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T02:17Z
 size: S
@@ -59,3 +59,12 @@ On `tsl/T-P6-740-R7-8` and `tsl/T-P6-751-R7-8` it stops with `git cat-file --bat
 - Deviations: none
 - Open: none
 - Next: a long branch still takes minutes (`tsl/O5-514-node`: 8); where that time goes was not measured.
+
+### 2026-12-31T03:25Z · obj-O1-rev-262 · review → done
+- **Approved:** b91ac438b with the entry of 26b6c7601. This branch is the same two commits on the present `main`; the code is unchanged.
+- **Kind of change:** local. One script and its test; it stops no gate.
+- **Read:** the whole script. The lines of a file and the changes between two are kept by the id of the content now, without the name. That is right: both are made from the lines alone, and nobody changes the kept values. What git cannot answer still ends the script: a missing or wrong answer line, another id or size, an exit code of its own.
+- **Compared by me, old against new, on four other branches than the author's:** `tsl/R9-3` (686 lines of list, 103 s before and 70 s now), `tsl/T-P6-627-R7-6`, `tsl/T-P6-749-round` and `tsl/T-P6-753-reviewed`. Each pair is the same byte for byte.
+- **Run by me on 26b6c7601:** `check-lost-lines` 58 of 58. On this head: `static-steps`. By the author on b91ac438b: `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `check-gate-readers --any`.
+- **Not required, for whoever changes it next:** an answer of git that ends inside the last content with exit code 0 would give a short text without an error. Git does not do that, and it was so before.
+- Whole suites: in the gate.
