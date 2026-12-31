@@ -259,9 +259,10 @@ export function walledBuilds({ wall, repository, store, release, run }: {
       for (const [dir, files] of outside) {
         const build = join(dir, BUILD)
         hold(build, build, files)
-        // One that was away when the others were copied: the builds did without it.
+        // Any that was away when the others were copied, not only an `.olean`: without its trace a module is built again, and that fails behind the wall. The marks
+        // that a `lake build --no-build` beside this run leaves are of no build.
         const copied = new Set(files.map(({ path }) => path))
-        const late = regularFiles(build).find((path) => path.endsWith(".olean") && !copied.has(path))
+        const late = regularFiles(build).find((path) => !path.endsWith(".nobuild") && !copied.has(path))
         if (late !== undefined) throw new FolderChanges(build, join(build, late))
       }
     },

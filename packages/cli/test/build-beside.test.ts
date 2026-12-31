@@ -28,7 +28,7 @@ fs.readdirSync = (path, ...rest) => {
   const all = list(path, ...rest)
   if (how !== "away" || String(path) !== dirname(file) || !new Error().stack.includes("at " + by + " ")) return all
   lists += 1
-  return lists < from || lists > to ? all : all.filter((entry) => !(entry.name ?? entry).startsWith(basename(file, ".olean") + "."))
+  return lists < from || lists > to ? all : all.filter((entry) => !(file.endsWith(".olean") ? (entry.name ?? entry).startsWith(basename(file, ".olean") + ".") : (entry.name ?? entry) === basename(file)))
 }
 fs.readFileSync = (path, ...rest) => {
   if (how === "away" || typeof path !== "string" || !path.startsWith(file)) return real(path, ...rest)
@@ -100,10 +100,16 @@ describe("a build beside verify (T-P6-757)", { timeout: 900_000 }, () => {
     expect({ code, stderr, report, digest }).toEqual({ code: 5, stderr: changes, ...none })
   })
 
-  it("the files of a module of the generated library are away when it is copied, and there again at both marks: no verdict", () => {
-    const { code, stderr, report, digest } = verify({ file: join(dir, "ws/.lake/build/lib/lean/TsLeanProject/Shapes.olean"), how: "away", by: "regularFiles" }, { kept: false })
+  it.each([["the files of a module", "olean"], ["the trace of a module, which Lake writes last,", "trace"]])("%s of the generated library are away when it is copied, and there again at both marks: no verdict", (_, ending) => {
+    const { code, stderr, report, digest } = verify({ file: join(dir, `ws/.lake/build/lib/lean/TsLeanProject/Shapes.${ending}`), how: "away", by: "regularFiles" }, { kept: false })
     expect({ code, report, digest }).toEqual({ code: 5, ...none })
-    expect(stderr).toMatch(/^error: no result: \S+ changes while it is read \(\S+Shapes\.olean\), .*\n$/)
+    expect(stderr).toMatch(/^error: no result: \S+ changes while it is read \(\S+Shapes\.\w+\), .*\n$/)
+  })
+
+  it("the same with nothing away: nothing that verify writes there itself counts as one that was", () => {
+    const { code, stderr, report } = verify({}, { kept: false })
+    expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
+    expect(JSON.parse(report!).verdict).toBe("pass")
   })
 
   it("a report in a folder where nothing can be removed is written as before", () => {
