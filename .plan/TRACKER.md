@@ -8,11 +8,11 @@
 |---|---|
 | `todo` | 174 |
 | `claimed` | 19 |
-| `in-progress` | 4 |
+| `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1048 |
+| `done` | 1049 |
 | `dropped` | 37 |
 | **total** | **1298** |
 
@@ -1205,7 +1205,7 @@ Sizes: S = 617, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-731](phases/P6-generality/tasks/T-P6-731-three-programs-that-lean-refuses.md) | A module that Lean refuses for its name (nul.ts) gets another one, and the nightly Lean run names such modules | translate | M | ★ | T-P6-722, T-P6-742 |  | `done` | obj-O6 |
 | [T-P6-732](phases/P6-generality/tasks/T-P6-732-a-variable-that-has-no-value-yet.md) | A variable that has no value yet is undefined, and the model says null | translate | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-733](phases/P6-generality/tasks/T-P6-733-the-suites-begin-beside-the-quick-checks.md) | The suites of a gate begin beside its quick checks, and a red quick check ends them | process | S | ★ | T-P6-730 |  | `done` | obj-O3 |
-| [T-P6-735](phases/P6-generality/tasks/T-P6-735-four-long-test-files-of-cli-are-split.md) | Four long test files of cli become about thirteen, with the same rows | process | M | ★ | T-P6-720 |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-735](phases/P6-generality/tasks/T-P6-735-four-long-test-files-of-cli-are-split.md) | Four long test files of cli become about thirteen, with the same rows | process | M | ★ | T-P6-720 |  | `done` | obj-O7-rev-421 |
 | [T-P6-736](phases/P6-generality/tasks/T-P6-736-shapes-of-one-body-that-take-the-square.md) | Three shapes of one body no longer take the square of its length, or more | front | S |  | — |  | `done` | obj-O7 |
 | [T-P6-737](phases/P6-generality/tasks/T-P6-737-a-test-gets-a-fixed-list-of-variables.md) | A test gets a fixed list of variables, so a stray one neither reaches it nor ends its records | process | M | ★ | T-P6-723 |  | `done` | obj-O3 |
 | [T-P6-738](phases/P6-generality/tasks/T-P6-738-a-branch-that-changes-the-packages-in-a-shared-gate.md) | A branch that changes the packages may stand in a shared gate, which installs them itself | process | S | ★ | T-P6-729 |  | `done` | obj-O3 |
