@@ -145,7 +145,7 @@ namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
     pure ({  } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449)
   /-- `Record_tagFieldsNameParams-e5d856c31d4d` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("name", TsLean.Oracle.encStr x.name)] ++ (if TsLean.Nilable.isUndef x.params then [] else [("params", (TsLean.Oracle.encNilable TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_Recordᵤ002D2d9b305be449) x.params)]) ++ TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("name", TsLean.Oracle.encStr x.name)] ++ (match x.params with | TsLean.Nilable.undef => [] | given => [("params", (TsLean.Oracle.encNilable TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_Recordᵤ002D2d9b305be449) given)]) ++ TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
   /-- `{rec}` → `Record_tagFieldsNameParams-e5d856c31d4d`: declared fields only, required fields present. -/
   def dec_Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d := do
     let fields ← TsLean.Oracle.recFields ["_tag", "name", "params", "fields"] v

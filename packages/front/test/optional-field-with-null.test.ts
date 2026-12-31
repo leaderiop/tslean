@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-766: `k?: T | null` is the option with both nils, and `x == null` the strict comparison with each nil that the type of `x` has. What the Lean
  * gives is in `packages/translate/test/optional-field-with-null.test.ts`; its program is recorded, so the front end is asked here. */
@@ -33,7 +34,7 @@ async function extracted(exact: boolean) {
   const dir = mkdtempSync(join(tmpdir(), "optional-null-"))
   scratch.push(dir)
   writeFileSync(join(dir, "input.ts"), SOURCE)
-  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ files: ["input.ts"], compilerOptions: { strict: true, module: "nodenext", target: "es2022", types: [], noEmit: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: exact } }))
+  writeFileSync(join(dir, "tsconfig.json"), programConfig({ files: ["input.ts"], compilerOptions: { strict: true, module: "nodenext", target: "es2022", types: [], noEmit: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: exact } }))
   const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
   const [module] = program.modules
   return { module: module!, codes: (name: string) => outcomes.find((o) => o.decl.endsWith(`#${name}`))!.codes }

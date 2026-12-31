@@ -65,7 +65,7 @@ describe("an optional field that also admits null (T-P6-766)", () => {
     const { modules } = await programOf()
     const { files } = translate(modules)
     const text = Object.entries(files).find(([path]) => path.endsWith("/OptionalFieldWithNull/Input.lean"))![1]
-    expect(text).toContain('(if TsLean.Nilable.isUndef x.precision then [] else [("precision", (TsLean.Oracle.encNilable TsLean.Oracle.encNum) x.precision)])')
+    expect(text).toContain('(match x.precision with | TsLean.Nilable.undef => [] | given => [("precision", (TsLean.Oracle.encNilable TsLean.Oracle.encNum) given)])')
   })
 
   it("the search for the blocks of a body passes a `null` label of a `switch`, where it ended in an error of its own", () => {

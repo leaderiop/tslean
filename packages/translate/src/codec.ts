@@ -392,7 +392,7 @@ function declCodec(decl: CodecDecl, view: RenderView, keyword: "def" | "partial 
     // A field with both nils (T-P6-766) is no `Option`: its `undefined` is the absent key.
     const optional = (x: (typeof fields)[number], enc: string): string => {
       const value = `x.${x.proj}`
-      return x.form.k === "nilable" ? `(if TsLean.Nilable.isUndef ${value} then [] else [(${x.name}, ${enc} ${value})])` : `${O}.optEnc ${x.name} ${enc} ${value}`
+      return x.form.k === "nilable" ? `(match ${value} with | TsLean.Nilable.undef => [] | given => [(${x.name}, ${enc} given)])` : `${O}.optEnc ${x.name} ${enc} ${value}`
     }
     const encOf = (pick: (x: (typeof fields)[number]) => string, first: readonly string[]): string => {
       const parts = [...(first.length === 0 ? [] : [`[${first.join(", ")}]`]), ...fields.map((x) => (x.f.optional ? optional(x, pick(x)) : `[(${x.name}, ${pick(x)} x.${x.proj})]`))]

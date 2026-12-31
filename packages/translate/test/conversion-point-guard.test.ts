@@ -274,7 +274,8 @@ const CONVERT_IMPORTS: Readonly<Record<string, readonly string[]>> = {
   "expr/logic.ts": ["NARROW_FAIL"],
   "expr/narrowing.ts": ["NARROW_FAIL"],
   "expr/plain-object.ts": ["NARROW_FAIL"],
-  "expr/spread-merge.ts": ["spreadPresentAt", "spreadReadAt"],
+  // T-P6-766: `presentIn` writes what a key that is there holds as the value of its field. It converts nothing.
+  "expr/spread-merge.ts": ["presentIn", "spreadPresentAt", "spreadReadAt"],
   // T-P6-341: a constant of the base that the new record holds as a field.
   "expr/spread-update.ts": ["spreadReadAt"],
   "expr/tags.ts": ["NARROW_FAIL"],
