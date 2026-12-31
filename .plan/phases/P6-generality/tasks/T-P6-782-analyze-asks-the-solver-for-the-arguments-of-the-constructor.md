@@ -104,12 +104,12 @@ export class Flag {
 - **Now REFUTED, and Lean agrees:** `Far.above` (`new Far(NaN)`), `Far.nonZero` (`new Far(-0)`), `Flag.falseOk` (`new Flag(0)`), `Moved.plus` (`new Moved(11, false)`). Still unconfirmed, as they have to be: `Far.value`, `Moved.value`, `Never.value`, `Closed.value`.
 - **The example of the task was wrong:** `Far.value` with `__result >= 0` is false for `new Far(NaN)`. The row has `!(__result < 0)` now.
 - **`Math.abs` is encoded for every function,** exact on every number. Compared with Node on 25 numbers, with a claim that only NaN breaks and one that only -0 breaks (`1 / x`), both confirmed in Node.
-- **Answers that change with it,** asked of all recorded programs, `fixtures` and `.reports` (1154 files, 12 functions with `Math.abs`, depth 3). Each was `unknown`:
+- **Answers that change with it,** asked of all recorded programs, `fixtures` and `.reports` (1154 files, 9 functions with `Math.abs`, three of them in two modules, depth 3). Each was `unknown`:
   - `magnitudeBy` and `flooredMagnitudeBy` (`constant-kernel-budget`): `no-fail` is BOUNDED. Node gives 4 for each of four lists.
   - `magnitudes` (`constant-kernel-budget`): counterexample `([], Infinity)`, in Node `Infinity`.
   - `arg` (`cast-option-unwrap`): counterexample `([-31891.75], -0)`, in Node `31891.75`, no safe integer.
   - `f` (`a.ts` of a recorded program about a changed `Math.abs`): counterexample `(-Infinity)`, in Node `Infinity`. Run with the built-in `Math.abs`.
-  - The other seven have no query or stay `unknown` for another reason. No golden, census or report holds one of these answers.
+  - The other four (`Far.constructor`, `biggest`, `signOrAbs`, `secsToOffset`) have no query or stay `unknown` for another reason. No golden, census or report holds one of these answers.
 - **From the review of T-P6-637:** the row says why Node ran none of the calls (the module does not load, the time was up), also for an object inside another one. When only the number of arguments differs, `calledAs` says that.
 - **Mutants by hand:** 24, all killed (`.tmp/hm782.txt`, `.tmp/hm782b.txt`). Six lived in the first run and have rows now.
 - **Pinned scripts:** four hashes in `string-bound.test.ts` change. Without the line of `numAbs` each script has its old hash.
