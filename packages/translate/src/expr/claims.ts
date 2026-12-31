@@ -155,13 +155,14 @@ function presentMeet(own: TsirType, asked: TsirType, ctx: DeclarationScope): Tsi
 }
 
 /** The type of the value that a read of an element gives, for a read of the type `read`: the element, or an option of it where it may be out of
- * range. `undefined` where the read is only the nil. An element that may be `null` has no read (`elementOptionOf`). */
+ * range. `undefined` where the read is only the nil. An element that may be `null` keeps the nils that the read has (`withNilsOf`). */
 function elementRead(element: TsirType, read: TsirType, ctx: DeclarationScope): TsirType | undefined {
   const at = declResolver(declsOf(ctx)).resolve(element)
   if (isUnitType(read)) return undefined
   if (at.k === "null") return refuse("TSL-E500", "the read of an element of a list of `null` in an instance of a generic function has no emission: the read may also be `undefined`, and the list does not tell the two apart")
   const some = at.k === "option" ? at.some : at
-  return isOptionType(read) ? { k: "option", some, none: "undef" } : some
+  if (read.k !== "option") return some
+  return { k: "option", some, none: at.k === "option" && at.none !== "undef" ? read.none : "undef" }
 }
 
 /** The type of what the call `expr` of a member of a list or a map gives, by the elements of its receiver ({@link RESULT_FOLLOWS}). `undefined` for a member whose
