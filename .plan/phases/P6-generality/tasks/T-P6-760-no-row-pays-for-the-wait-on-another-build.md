@@ -142,14 +142,14 @@ T-P6-754 had the same cause in `tests/stryker-lean-skip.test.ts`, but its repair
 3. `build-lock.ts` and the limits of the product stay as they are.
 
 ## The list, and how it was found
-From the records, which hold every file that a measured test file looked at. A file that takes the lock of a build (`flock`) and looks into `.lake/build/` of the worktree builds there. On 2026-12-31 these were 80 files. A file that runs only in vitest has no such record, so the list does not see it.
+From the records, which hold every file that a measured test file looked at. A file that takes the lock of a build (`flock`) and looks into `.lake/build/` of the worktree builds there. On 2026-12-31 these were 80 files. One more, `list-with-a-hole`, came with a landing while this was made; the same look at the records found it. A file that runs only in vitest has no such record, so the list does not see it.
 
-`await sharedLean(...)` stands at the top of 72 test files, with the targets that their rows build. The files that import `lean-probe.ts` get it from there, only when somebody builds in the folder at that moment (`sharedLeanIfBusy`).
+`await sharedLean(...)` stands at the top of 73 test files, with the targets that their rows build. The files that import `lean-probe.ts` get it from there, only when somebody builds in the folder at that moment (`sharedLeanIfBusy`).
 
 | targets | files | which |
 |---|---|---|
 | `TsLean` | 36 | analyze-type-valid, clock-reads, date-zones, dates-against-node, derived-class-constructor, drt-blind-spots, drt-class-heritage, drt-class-member-kinds, drt-class-type-positions, drt-closure-at-its-place, drt-derived-field-names, drt-dropped-void, drt-exact-optional-field, drt-generic-type-declarations, drt-literal-tag-unions, drt-post-state, drt-primitive-unions, drt-record-member-union, drt-record-wider-value-plain, drt-tag-of-an-encoded-variant, drt-thrown-constants, drt-thrown-dictionary, drt-types-of-a-module-cycle, drt-uncaught-syntax-error, drt-variant-shape-collision, drt-zones, effect-data-channel, effect-oracle, effect-oracle-port-data, lean-of-recordings, libraries-against-node, oracle-native, oracle-post-state, written-export, zone-window, zones-against-node |
-| `TsLean`, `TsLeanJudge` | 22 | analyze-class-objects, axiom-audit, compiled-fixpoint, cross-module-ref, gave-up, generality-proofs-step, lean-wall, lean-wall-reach, library-takes-no-part-cli, merged-values, model-stops, module-isolation, oracle-build, overloaded-declaration, proven-limits, proven-needs-every-step, statement-assumptions, theorem-notes-on-screen, tsl-census-e2e, two-numbers, verify-interrupt, walled-build |
+| `TsLean`, `TsLeanJudge` | 23 | analyze-class-objects, axiom-audit, compiled-fixpoint, cross-module-ref, gave-up, generality-proofs-step, lean-wall, lean-wall-reach, library-takes-no-part-cli, list-with-a-hole, merged-values, model-stops, module-isolation, oracle-build, overloaded-declaration, proven-limits, proven-needs-every-step, statement-assumptions, theorem-notes-on-screen, tsl-census-e2e, two-numbers, verify-interrupt, walled-build |
 | `tsl-oracle` | 5 | analyze, analyze-lean-replay, drt-gate, effect-gate-corpus, oracle |
 | `TsLean`, `TsLeanCorpus`, `TsLeanProofs`, `TsLeanJudge` | 2 | verify, verify-shipped-build |
 | `TsLean`, `TsLeanCorpus` | 2 | check-steps-empty, lean-reserved-names |

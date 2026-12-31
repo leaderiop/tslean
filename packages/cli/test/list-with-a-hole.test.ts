@@ -8,6 +8,9 @@ import { CALLERS_ID } from "../src/caller-inputs.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-764: TypeScript takes `[3, , 2]` for a `readonly (number | undefined)[]`. The model holds `undefined` in the empty place, and Node passes over it
  * in `every`, `some`, `filter`, `map` and `reduce`. So a PROVEN about a list does not speak of one with an empty place, and the report has to say so. */
