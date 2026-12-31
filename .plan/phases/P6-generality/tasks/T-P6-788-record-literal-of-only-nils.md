@@ -12,6 +12,8 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/only-nils.ts"
+  - "packages/translate/src/expr/lib-call.ts"
   - "packages/translate/test/nil-record-local.test.ts"
   - "packages/translate/test/fixtures/nil-record-local/**"
   - "packages/translate/test/recorded/**"
@@ -46,7 +48,7 @@ T-P6-163 ascribes a local whose array, tuple, conditional or function holds only
 - `packages/translate/src/stmt.ts`: `opensPayload`, `holdsOnlyNils`, and the `let` of `emitStmt`
 - [T-P6-163](T-P6-163-nil-container-initialiser.md), and its test `packages/translate/test/nil-container-local.test.ts`
 
-## Measured on 4e52217b1 (T-P6-327, without T-P6-786), 90 functions through the real Lean compiler
+## Measured on 4e52217b1 (T-P6-327, without T-P6-786), 86 functions through the real Lean compiler
 Rejected, each a local that holds such an object:
 - `{ a: undefined }`, `{ a: null }`, both nils, two keys, an `as` to the type; a `let` that is written again with another such object;
 - in a conditional of two of them, or of one and `undefined`; in a `Record` of records; in an array; as a value of a `Map`;
@@ -58,6 +60,12 @@ Refused by name: an argument `new Map()` or a `Map` of one with no type of its o
 ## Instructions
 1. The type comes from the declared type of the local, as for the other values of `holdsOnlyNils`, and the rule asks what the value is made from: no name of a form.
 2. A local whose object has one value of a known type keeps its text.
+
+## Amendment, 2026-12-31 (obj-O7-rev-421, allowed by the coordinator)
+A third probe (21 functions) found the same fault with no local: `Object.entries({ a: undefined } as R).length`, a read of such an object, a `for…of` over its entries. So the type belongs on the call that makes the object, as an empty `[]` carries its own, and not on the `let`; this replaces instruction 1.
+- `packages/translate/src/expr/lib-call.ts` gets the rule; `packages/translate/src/only-nils.ts` is new and takes `opensPayload` and `holdsOnlyNils` out of `stmt.ts` unchanged, in a commit of its own.
+- The Lean text of every program that builds today stays the same, or the handoff names each one that changes and why.
+- A row for each position: a local, inside another container, no local.
 
 ## Acceptance criteria
 - [ ] each rejected shape builds and equals Node, and one row shows a local with a known value that has no ascription
