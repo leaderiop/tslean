@@ -3,7 +3,7 @@ id: T-P6-757
 title: "A build beside it does not end verify without a word: a file that goes or changes while it reads the compiled files is said, and no verdict is given from half a folder"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T02:13Z
 size: M
@@ -53,9 +53,24 @@ Who runs `ts-lean verify` while something builds in the same folder gets a right
 4. Any unexpected error of `verify` ends with a message and exit code 5, or 4 when it is one of ts-lean itself, not only this one. No report or digest of an earlier run stays at the path that was given, where a caller could take it for the new answer. A usage error leaves it; a missing Lean does not (coordinator).
 
 ## Acceptance criteria
-- [ ] A row: a compiled file vanishes once between the listing and the reading; the verdict is the one without it.
-- [ ] A row: files vanish each time; `verify` names the folder, ends without a verdict, and no stack trace is printed.
-- [ ] A row: a compiled file is half written when it is copied; no verdict is given from it.
-- [ ] The same for the marks before and after the build of the proof library.
-- [ ] A row: another unexpected error, with a report of an earlier run at the path: a message, exit code 4 or 5, and no file there.
-- [ ] `docs/cli.md` says what the exit codes mean.
+- [x] A row: a compiled file vanishes once between the listing and the reading; the verdict is the one without it.
+- [x] A row: files vanish each time; `verify` names the folder, ends without a verdict, and no stack trace is printed.
+- [x] A row: a compiled file is half written when it is copied; no verdict is given from it.
+- [x] The same for the marks before and after the build of the proof library.
+- [x] A row: another unexpected error, with a report of an earlier run at the path: a message, exit code 4 or 5, and no file there.
+- [x] `docs/cli.md` says what the exit codes mean.
+
+### 2026-12-31T04:57Z · obj-O7 · claimed → review
+- `lean/settled.ts`: a look at a folder that others write in. When a file is gone, or is not the one of its trace, the whole look is made again, after 0.1 to 1.5 s, six looks in 3.1 s. When two looks after each other find the same misfit, that is damage and no build: the finding of T-P6-615 stays as it was. When it does not come to rest: `FolderChanges`.
+- The places that list and then read: `oursWith` and the copies for the proof library (`walled-build.ts`), the marks before and after its build (`compiled.ts`), the comparison with the traces (`built.ts`, which `drt`, `analyze` and `check-lean-axioms.mjs` use too).
+- `oursWith` holds what it copied against the traces. At the end `unmoved` hashes the compiled modules of the repository that a build saw once more: about 0.5 s for the 30 modules of `TsLean`.
+- Exit codes (CCR-EL-741): an error of the system is no result, 5; any other that nobody expected is 4, with its stack; so is a report that contradicts itself, which was 1. Exit 1 always comes with a report.
+- **Changed behaviour, with the yes of the coordinator:** where the marks find that another program replaced a compiled file of the repository while the proofs were behind a wall, `verify` gives no result (5). It was a `fail` that said that a new start is safe. The next run judges the file that stayed. Without a wall the proofs themselves can have done it, so that stays a failure.
+- An old report and digest are removed once a check was asked for, also when Lean is missing; after an error of usage they stay. One row each. Only a regular file goes; of a link, the file that it leads to; nothing under `/dev` or `/proc`.
+
+**Not proven.** The error of 02:10:07 that led to this task was forced again at the same place by a file that vanishes. That another build did it that night is likely, and nobody saw it.
+
+**Mistakes made on purpose** in the code that only reads and answers: seven. Five were red at once: a copy that is not held against its traces; marks that look once; no look at the end; an error of the system called ours; an unexpected error that goes out as it came. Two got through: a wrong file at the last look that is taken though it changed, and a replaced file that the marks find and that is a failure as before. Each got a row, and is red with it. The removal of the old report was not altered, by order: its rows are seen green only.
+
+**Run, green:** on `1e5a0ffa9`, whose base is main f327b78e1, each file alone or in vitest as the record run chose: `build-beside` 10, `lean-toolchain` 169, `lean-compiled-files` 14, `walled-build` 22, `verify-interrupt` 13, `a-defect-is-loud` 26, `oracle-is-what-its-build-made` 16: 270. Two of them (`a-defect-is-loud`, `lean-toolchain`) count from the run before on the same commit. `static-steps`, `source-readers`, the types of the packages and of the tests, the seams, the checks of the spec, the readers of the gate. The first run on this commit was red in `lean-compiled-files` (the hash that Lake writes) and in `oracle-is-what-its-build-made` (`analyze --project`): the Lean files here were compiled before the rebase. After `lake build` both are green; for the second row the old build is the likely reason and was not looked for further. On an earlier commit of the branch, before the rebase: `kept-library` 11, `verdict` 75, `vitest-projects` 13, `axiom-audit`, `lean-wall`.
+**Not run:** the whole suite of `packages/cli`, `affected`, and the join with T-P6-627 and T-P6-759, which came to main after it (git joins them without a conflict).
