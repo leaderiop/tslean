@@ -152,11 +152,14 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
   const proofsBeside = (dir: string): string => write(temp(), { "Away.lean": `import ${GEN}\ntheorem Away.t : ${GEN}.g = 7 := rfl\n` }, `\n[[require]]\nname = "p4"\npath = ${JSON.stringify(dir)}\n`)
   it("another file while verify reads, and the proofs were behind a wall: another program did it, so there is no verdict; the next run finds the file that stayed", async () => {
     const dir = copy(7)
-    const target = targetOf(dir, proofsBeside(dir))
+    const proofs = proofsBeside(dir)
+    const target = targetOf(dir, proofs)
     const toolchain: LeanToolchain = { ...lean, inspect: (workspace, program, options) => (cpSync(join(other, OURS), join(dir, OURS)), lean.inspect(workspace, program, options)) }
     await expect(runVerifyPipeline(target, { toolchain, userStore: () => null })).rejects.toThrow(`${join(dir, ".lake/build")} changes while it is read (${join(dir, OURS)})`)
+    // A theorem that is true of that file alone.
+    writeFileSync(join(proofs, "Away.lean"), `import ${GEN}\ntheorem Away.t : ${GEN}.g = 8 := rfl\n`)
     const again = await runVerifyPipeline(target, { toolchain: lean, userStore: () => null })
-    expect(said(again)).toContainEqual(expect.stringContaining(NOT_MADE))
+    expect(said(again)).toEqual([expect.stringContaining(NOT_MADE)])
   })
 
   it("another file while verify reads, and the proofs had no wall: their code can have done it, with a trace that fits, so it is a failure", async () => {
