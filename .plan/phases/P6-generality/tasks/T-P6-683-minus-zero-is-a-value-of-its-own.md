@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-680]
 human_gate: null
 touches:
+  - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
   - "docs/cli.md"
@@ -155,6 +156,7 @@ touches:
   - "proof/TsLeanProofs/PredicateAgreement.lean"
   - "proof/TsLeanProofs/TransferSafety.lean"
   - "scripts/check-lean-seam.mjs"
+  - "scripts/drt-mutation.d.mts"
   - "scripts/drt-mutation.mjs"
   - "scripts/grids/array.mjs"
   - "scripts/grids/collections.mjs"
@@ -181,6 +183,7 @@ touches:
   - "spec/decisions/007-jsresult-carrier.md"
   - "spec/decisions/008-jsnum-checked-safe-integers.md"
   - "spec/decisions/019-binary64-numbers.md"
+  - "tests/drt-mutation-key.test.ts"
 kpis: [TSL-S1]
 adrs: [ADR-EL-008, ADR-EL-019]
 evidence: []
