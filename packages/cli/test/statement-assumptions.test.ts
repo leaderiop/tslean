@@ -6,6 +6,7 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { opaqueJudgement } from "../../../tests/support/opaque-call.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
 await sharedLean("TsLean", "TsLeanJudge")
@@ -16,7 +17,7 @@ await sharedLean("TsLean", "TsLeanJudge")
 removeScratch()
 
 const TS = `export function safe(n: number): boolean {
-  return Number.isSafeInteger(n)
+  return ${opaqueJudgement("n")}
 }
 export function viaSafe(n: number): boolean {
   return safe(n)
@@ -25,7 +26,7 @@ export function next(n: number): number {
   return n + 1
 }
 `
-const SAFE = "TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74"
+const SAFE = "TsLeanProject.External.ext_es_Number_prototype_toLocaleString_c421318a"
 const BEQ = "TsLean.instBEqUnknown.beq"
 const VOID = "TsLean.JsVoid.of"
 const RESOLVE = "_private.TsLean.Value.0.TsLean.TslValue.resolveIn"

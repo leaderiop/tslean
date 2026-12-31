@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { OPAQUE_OPERATION, opaqueJudgement } from "../../../tests/support/opaque-call.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
 await sharedLean("TsLean", "TsLeanJudge")
@@ -34,7 +35,7 @@ const CASES: readonly Case[] = [
   { name: "floor", source: "export const floor = (a: number): number => Math.floor(a)", stops: [["Math.floor", FRACTION]] },
   { name: "text", source: "export const text = (a: number): string => `${a}`", stops: [["string concatenation", SUM]] },
   { name: "parsed", source: "export const parsed = (s: string): number => parseFloat(s)", stops: [["parseFloat", ["unsafeNumber", "unsupported"]]] },
-  { name: "outside", source: "export const outside = (n: number): boolean => Number.isSafeInteger(n)", stops: [["Number.isSafeInteger", ["outside"]]] },
+  { name: "outside", source: `export const outside = (n: number): boolean => ${opaqueJudgement("n")}`, stops: [[OPAQUE_OPERATION, ["nonIntegral", "outside"]]] },
   { name: "given", source: "export const given = (f: (n: number) => string): string => f(1)", stops: [["f", ["given"]]] },
   { name: "mapped", source: "export const mapped = (xs: readonly number[]): number[] => xs.map((x) => x + 1)", stops: [["+", SUM]] },
   { name: "hands", source: "export const hands = (xs: readonly number[], f: (n: number) => string): string[] => xs.map(f)", stops: [["f", ["given"]]] },

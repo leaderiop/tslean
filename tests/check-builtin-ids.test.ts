@@ -1266,24 +1266,24 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     expect(gate(root).status).toBe(0)
     const spec = join(root, SPEC_006)
     const text = readFileSync(spec, "utf8")
-    const paragraph = "The call forms `Number.isInteger`, `Number.isFinite` and `Number.isNaN` are"
+    const paragraph = "The call forms `Number.isInteger`, `Number.isSafeInteger`, `Number.isFinite` and `Number.isNaN` are"
     expect(text).toContain(paragraph)
     // the table row `Number.isNaN(a)` does not name the form: only the call-forms paragraph does
-    writeFileSync(spec, text.replace(paragraph, "The call forms `Number.isInteger`, `Number.isFinite` and isNaN are"))
+    writeFileSync(spec, text.replace(paragraph, "The call forms `Number.isInteger`, `Number.isSafeInteger`, `Number.isFinite` and isNaN are"))
     const unnamed = gate(root)
     expect(unnamed.status).toBe(1)
     expect(unnamed.stderr).toMatch(new RegExp(`${FORMS}:\\d+: form-id: FormId \`Number\\.isNaN\` is named in none of .*${SPEC_006}`))
-    // a backticked Number.isSafeInteger in the call-forms paragraph claims a form the catalogue does not have
-    writeFileSync(spec, text.replace(paragraph, "The call forms `Number.isInteger`, `Number.isFinite`, `Number.isSafeInteger` and `Number.isNaN` are"))
+    // a backticked Number.isWhole, which no standard has, in the call-forms paragraph claims a form the catalogue does not have
+    writeFileSync(spec, text.replace(paragraph, "The call forms `Number.isInteger`, `Number.isSafeInteger`, `Number.isFinite`, `Number.isWhole` and `Number.isNaN` are"))
     const claimed = gate(root)
     expect(claimed.status).toBe(1)
-    expect(claimed.stderr).toMatch(new RegExp(`${SPEC_006}:\\d+: form-id: \`Number\\.isSafeInteger\` is a call form of the specification but not a FormId`))
+    expect(claimed.stderr).toMatch(new RegExp(`${SPEC_006}:\\d+: form-id: \`Number\\.isWhole\` is a call form of the specification but not a FormId`))
     // the same paragraph outside §4 is not read
-    const moved = text.replace(paragraph, "The call forms isInteger, isFinite and isNaN are").replace("## 5. Conversion and display", `## 5. Conversion and display\n\n${paragraph} call forms.\n`)
+    const moved = text.replace(paragraph, "The call forms isInteger, isSafeInteger, isFinite and isNaN are").replace("## 5. Conversion and display", `## 5. Conversion and display\n\n${paragraph} call forms.\n`)
     writeFileSync(spec, moved)
     const outside = gate(root)
     expect(outside.status).toBe(1)
-    expect(outside.stderr).toContain("3 finding(s)")
+    expect(outside.stderr).toContain("4 finding(s)")
   })
 
   it("rule (b): a sibling section of the same level is not read", () => {
