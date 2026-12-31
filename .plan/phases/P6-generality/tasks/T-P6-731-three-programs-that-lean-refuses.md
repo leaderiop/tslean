@@ -14,7 +14,7 @@ touches:
   - "packages/translate/src/lean-names.ts"
   - "packages/translate/src/expr/type-test.ts"
   - "packages/translate/src/expr/tag-reads.ts"
-  - "packages/translate/src/expr/field.ts"
+  - "packages/translate/src/effect-types.ts"
   - "packages/translate/test/**"
   - "packages/front/test/**"
   - "scripts/lean-of-recordings.mjs"
