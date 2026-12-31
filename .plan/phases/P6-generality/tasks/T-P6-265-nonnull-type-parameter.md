@@ -3,7 +3,7 @@ id: T-P6-265
 title: "An optional field typed by a type parameter (`interface Box<T> { readonly f?: T }`) and `NonNullable<T>` refuse the generic function that uses them (TSL-E108)"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T15:50Z
 size: S
@@ -65,9 +65,9 @@ Both instances are refused TSL-E108 ("intersection with a non-object member"). `
 2. The rule is of the intersection with `{}`, not of the two spellings: the empty object type takes the nils away and nothing else.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/nonnull-type-parameter.test.ts` → exit 0, the first red before the fix, Node against real Lean
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/nonnull-type-parameter.test.ts` → exit 0, the first red before the fix, Node against real Lean
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -92,3 +92,20 @@ Both instances are refused TSL-E108 ("intersection with a non-object member"). `
 
 ### 2026-12-31T18:08Z · obj-O5 · touches
 - `lower-panic-sweep.ts` (shared with T-P6-327, local lines): the fixture of this task becomes a target, since no other reaches `boundType`. `present-by-claimed-intersection.test.ts` kept `T | undefined` with a `T` that has `undefined` untranslated (TSL-E500).
+
+### 2026-12-31T18:16Z · obj-O5 · claimed → review
+- Did: `T & {}` is what `T` is bound to without its nils (`mapIntersection`, `isEmptyObject` in `brand.ts`); the field `f?: T` keeps the nils of the argument and those within `NoInfer` (`hiddenNils` in `naming.ts`); `T | undefined` with a `T` that has `undefined` is `T`; the rule of the spread (T-P6-787) asks the argument of a type parameter. Spec: the block of TSL-E123.
+- Repaired in the review, none of it was on main: a mapped type beside `T` (`T & Partial<V>`, `Required`, `Readonly`, `Record`, `Pick`, `Omit`, one of the program's own) passed as `T & {}` and lost fields, now TSL-E108; `f?: NoInfer<T | null>` lost its `null`; `{ f: d, ...b }` with `b: Box<T>` gave `d` where Node gives `undefined`, now TSL-E216.
+- Kept refusals that changed: `number & {}` is `number` (`literal-or-record-union`); `NoInfer<Foo | null>` in an optional field is accepted, and the merge of `NoInfer<Foo | undefined>` is TSL-E216 (`substitution-base`); `orElse<string | undefined>` is translated (`present-by-claimed-intersection`).
+- Acceptance: `npx vitest run packages/translate/test/nonnull-type-parameter.test.ts` → exit 0, 47 functions with 4 cases each, Node against Lean, and a control. `gen-corpus-lean --check`, `gen-tsir-goldens --check`, `verify --gate`, `drt --profile pr --pin` → exit 0, no change. The three censuses written again → exit 0, no change. The four `lower-panic` files with `TMPDIR=$PWD/.tmp` → exit 0, 575 passed.
+- **Not finished at this entry:** the 75 or so related test files on this base, `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents`. On the base before (T-P6-787 alone) 72 of 73 were green; the red one is `present-by-claimed-intersection`, repaired since and green alone.
+- Recordings: `record-tsir --check` on this base named one stale file (`f12ab02a`, `null-undef`: the new base writes `instanceOf` into the outcomes). It is made again; the whole check has not run since.
+- Tree: 8a1150c755c24bc480f95e0392388e13e72cbc1a (before this entry); base tsl/P-F495 (5b2925898)
+- Baseline-only: no
+- Probes: 8 mutants by hand of the conditions added in the review, each killed. A ninth survived and its condition is removed, since `unionMembers` already finds a `null` within `NoInfer`.
+- Regenerated artifacts: recordings only.
+- Panic sweep: the fixture of this task is a target now, because no other reaches `boundType`. `callSignatures`, `constructSignatures`, `indexInfos` and `properties` leave the row of `types`: `panic-survivors` and `hardening` ask the same lines first, and `types` still reaches them.
+- Flakes: none
+- Deviations: none
+- Open: `T | undefined` with `T = string | null | undefined` stays TSL-E123, though it is `T` as well. The result of `lower-panic-fixtures` depends on TMPDIR: in /tmp four pairs of `panic-packages/rest` are red, on any task.
+- Next: the row for `again<B | undefined, string>` and `chain<T | undefined>` (51f528803) needs the self-calls of T-P6-327 and lands with it.
