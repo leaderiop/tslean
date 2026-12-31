@@ -163,6 +163,8 @@ export interface SignatureShape {
   readonly typeParameters: readonly TypeRef[]
   readonly rest: boolean
   readonly returnType: TypeRef | undefined
+  /** The parameter `this`, which `parameters` leaves out. */
+  readonly thisParameter: SymbolRef | undefined
 }
 export interface IndexInfo {
   /** `"number"` for a numeric key; `"string"` for every other key (`string`, but also `symbol`, a template literal
@@ -993,6 +995,9 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         },
         get returnType() {
           return (returned ??= { type: wrapType(contain(() => checker.getReturnTypeOfSignature(signature), undefined, isNone)) }).type
+        },
+        get thisParameter() {
+          return wrapSymbol(contain(() => signature.getThisParameter(), undefined, (symbol) => symbol === undefined && signature.thisParameter !== undefined))
         },
       }
     },

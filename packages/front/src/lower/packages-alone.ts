@@ -2,7 +2,7 @@ import { dirname, join } from "node:path"
 
 import { declarationPackage, isEsLibraryPath } from "../origin.ts"
 import { CheckerPanicError, SyntaxKind, certain, withApi } from "../tsapi.ts"
-import type { CheckerAdapter, Node, OpenedProject, Program, SourceFile, SymbolRef } from "../tsapi.ts"
+import type { CheckerAdapter, Node, OpenedProject, Program, SignatureRef, SourceFile, SymbolRef, TypeFact, TypeRef } from "../tsapi.ts"
 
 /* The packages that a project uses, without the project (T-P6-779, T-P6-537).
  *
@@ -136,3 +136,66 @@ function inSecond(adapter: CheckerAdapter, second: OpenedProject, modules: Reado
 
 /** The module that a file with JSX imports without a word, by the setting `jsx`: `react-jsx` and `react-jsxdev`. */
 const JSX_FILES: ReadonlyMap<number, string> = new Map([[4, "jsx-runtime"], [5, "jsx-dev-runtime"]])
+
+/** A larger type is not compared. */
+const MOST_PARTS = 5_000
+/** Forms that the checker leaves as they are written, until it knows a type parameter: it does not say what they are made of. A mapped type is one, too,
+ * and nothing tells one that waits. */
+const WAITS: readonly TypeFact[] = ["conditional", "indexedAccess", "substitution", "templateLiteral", "stringMapping", "mapped"]
+/** It is what its text says. */
+const HAS_A_WORD: readonly TypeFact[] = ["any", "error", "unknown", "never", "void", "undefined", "null", "number", "string", "boolean", "bigint", "esSymbol"]
+
+/** The type of `member` as a text that is the same in two programs only where the type is: by its declarations, and never by a name alone, which can mean
+ * another type in each. `undefined`: it has a part that cannot be compared. */
+export function typeInWords(adapter: CheckerAdapter, member: SymbolRef): string | undefined {
+  const seen = new Map<number, number>()
+  let isKnown = true
+  const placesOf = (symbol: SymbolRef | undefined): string => (symbol === undefined ? "" : [...adapter.declarationPlaces(symbol)].sort().join(","))
+  const all = (types: readonly (TypeRef | undefined)[]): string => `<${types.map(write).join(";")}>`
+  const typeOf = (symbol: SymbolRef): string => write(certain(() => adapter.typeOfSymbol(symbol)))
+  const signature = (of: SignatureRef): string => {
+    const { typeParameters, thisParameter, parameters, rest, returnType } = certain(() => adapter.signatureShape(of))
+    const says = certain(() => adapter.predicateOf(of))
+    const taken = parameters.map((parameter) => `${placesOf(parameter)}:${typeOf(parameter)}`).join(";")
+    const claim = says === undefined ? "" : ` says ${says.isAssertion} ${says.name} ${says.type === undefined ? "" : write(says.type)}`
+    return `${all(certain(() => typeParameters))}(${thisParameter === undefined ? "" : `this:${typeOf(thisParameter)};`}${rest ? "..." : ""}${taken})=>${write(returnType)}${claim}`
+  }
+  const inPlace = (type: TypeRef): string => {
+    const members = certain(() => adapter.properties(type)).map((symbol) => `${JSON.stringify(adapter.symbolName(symbol))}${adapter.symbolFacts(symbol).has("optional") ? "?" : ""}@${placesOf(symbol)}:${typeOf(symbol)}`)
+    const calls = certain(() => adapter.callSignatures(type)).map(signature)
+    const makes = certain(() => adapter.constructSignatures(type)).map((each) => `new ${signature(each)}`)
+    const indexes = certain(() => adapter.indexInfos(type)).map(({ keyType, value }) => `[${write(keyType)}]:${write(value)}`)
+    return `{${[...members, ...calls, ...makes, ...indexes].join("|")}}`
+  }
+  const write = (type: TypeRef | undefined): string => {
+    if (type === undefined || seen.size > MOST_PARTS) isKnown = false
+    if (type === undefined || !isKnown) return ""
+    const facts = certain(() => adapter.typeFacts(type))
+    if (WAITS.some((fact) => facts.has(fact))) isKnown = false
+    if (HAS_A_WORD.some((fact) => facts.has(fact)) && !facts.has("enum")) return HAS_A_WORD.filter((fact) => facts.has(fact)).join(" ")
+    const before = seen.get(adapter.typeId(type))
+    if (before !== undefined) return `#${before}`
+    seen.set(adapter.typeId(type), seen.size)
+    const symbol = adapter.typeSymbol(type)
+    const at = `@${placesOf(symbol)}`
+    if (facts.has("union")) return `|${all(certain(() => adapter.unionParts(type)))}`
+    if (facts.has("intersection")) return `&${all(certain(() => adapter.intersectionParts(type)))}`
+    if (facts.has("enum") && symbol !== undefined) return `enum${at}`
+    if (facts.has("literal")) return JSON.stringify(adapter.stringLiteralText(type)) ?? certain(() => adapter.typeText(type))
+    if (facts.has("typeParameter")) return `parameter${at}${certain(() => adapter.declaresConstraint(type)) === true ? all([certain(() => adapter.baseConstraint(type))]) : ""}`
+    const parts = facts.has("tuple") ? certain(() => adapter.tupleElements(type)) : undefined
+    if (parts !== undefined) return `tuple ${certain(() => adapter.typeText(type)).startsWith("readonly ")} ${parts.map(({ kind, type: part }) => `${kind} ${write(part)}`).join(";")}`
+    if (facts.has("reference")) return `${at}${all(certain(() => adapter.typeArguments(type)) ?? [undefined])}`
+    if (!facts.has("object")) {
+      if (facts.has("esSymbolLike") && symbol !== undefined) return `symbol${at}`
+      if (certain(() => adapter.typeText(type)) === "object") return "object"
+      isKnown = false // `keyof T`
+      return ""
+    }
+    const isNamed = symbol !== undefined && (["interface", "class"] as const).some((fact) => adapter.symbolFacts(symbol).has(fact))
+    // `typeof C` has the declarations of `C`.
+    return isNamed && certain(() => adapter.constructSignatures(type)).length === 0 ? at : `in place${at}${inPlace(type)}`
+  }
+  const text = `${[...adapter.declarationPlaces(member)].sort().join(",")} ${typeOf(member)}`
+  return isKnown ? text : undefined
+}

@@ -7,7 +7,7 @@ import { extractTypeValid } from "../src/extract.ts"
 import { programConfig } from "./support/program-config.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
-/** T-P6-537: what the project declares for all files leaves the methods of a package known where no package can mean it (`lower/global-declarations.ts`). */
+/** T-P6-537: what the project declares for all files leaves the methods of a package known where no package can mean it (`lower/packages-alone.ts`). */
 
 const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, allowArbitraryExtensions: true, skipLibCheck: true, types: [] }
 
@@ -93,6 +93,40 @@ const WORD_OF_THE_PACKAGE: readonly Row[] = [
   { name: "the project declares another type with the same method", types: asks("typeof globalThis extends { readonly conf: infer C } ? C : Marked"), project: forAll(`var conf: ${CELL}`) },
 ]
 
+const CONF = "typeof globalThis extends { readonly conf: infer C } ? C : object"
+const NAMES = "declare namespace L { interface Held { readonly a: 1 } }\ndeclare namespace R { interface Held { readonly a: 1 } }"
+const KEEPS_ITS_NAME = "typeof globalThis extends { readonly conf: 1 } ? L.Held : R.Held"
+const over = (method: string): string => `export interface Over<A> { ${method}; readonly held?: A }`
+/** Both programs find the method of the package at one declaration, and the project decides its type. */
+const ANOTHER_TYPE: readonly Row[] = [
+  { name: "the result", types: asks(`Over<${CONF}>`, over("value(x: string): A")), project: forAll("var conf: 1") },
+  { name: "a parameter", types: asks(`Over<${CONF}>`, over("value(x: string, y?: A): unknown")), project: forAll("var conf: 1") },
+  { name: "the type of this", types: asks("Over<typeof globalThis extends { readonly conf: infer C } ? C : unknown>", over("value(this: A, x: string): unknown")), project: forAll("var conf: object") },
+  { name: "one of two overloads", types: asks(`Over<${CONF}>`, over("value(x: string): unknown; value(x: A): number")), project: forAll("var conf: 1") },
+  { name: "what a type parameter extends", types: asks("Over<1>", over("value<B extends Conf>(x: string, y?: B): unknown")), project: forAll("type Conf = 1") },
+  { name: "what the method says of its argument", types: asks("Over<1>", over("value(x: unknown): x is Conf")), project: forAll('type Conf = "a"') },
+  { name: "a name that the project declares", types: asks("Over<1>", over("value(x: string): Conf")), project: forAll("interface Conf { readonly a: 1 }") },
+  { name: "a name in a type that waits for its argument", types: asks("Over<1>", over("value<B>(x: string, y?: B): B extends Conf ? 1 : 2")), project: forAll("type Conf = 1") },
+  { name: "a member of an object in place", types: asks(`Over<${CONF}>`, over("value(x: string): { readonly in: readonly A[] }")), project: forAll("var conf: 1") },
+  { name: "a function in place", types: asks(`Over<${CONF}>`, over("value(x: string, f?: (a: A) => void): unknown")), project: forAll("var conf: 1") },
+  { name: "a value under an index", types: asks(`Over<${CONF}>`, over("value(x: string): { readonly [k: string]: A }")), project: forAll("var conf: 1") },
+  { name: "two types of one name", types: asks(`Over<${KEEPS_ITS_NAME}>`, `${NAMES}\n${over("value(x: string): A")}`), project: forAll("var conf: 1") },
+  ...Object.entries({
+    "a class, or what makes it": ["Kind", "typeof Kind"],
+    "two parts of an enum": ["Few.a | Few.b", "Few.b | Few.c"],
+    "an enum, or its object": ["Few", "typeof Few"],
+    "any object, or any value": ["object", "{}"],
+    "a list that can be written, or not": ["[1]", "readonly [1]"],
+    "two texts": ['"1"', '"2"'],
+    "a number, or its text": ["1", '"1"'],
+    "an optional member": ["[a: 1]", "[a?: 1]"],
+    "two parts of a type": ["Kind & { a: 1 }", "Kind & { b: 1 }"],
+  }).map(([name, [there, alone]]): Row => ({ name, types: asks(`Over<typeof globalThis extends { readonly conf: 1 } ? ${there} : ${alone}>`, `export declare class Kind { readonly kind: 1 }\nexport declare enum Few { a, b, c }\n${over("value(x: string): A")}`), project: forAll("var conf: 1") })),
+  { name: "keys that wait for an argument", types: asks("Over<1>", over("value<B>(x: string, y?: B): keyof (B & Conf)")), project: forAll("interface Conf { readonly a: 1 }") },
+  { name: "an object over keys that wait", types: asks("Over<1>", over("value<B>(x: string, y?: B): { [K in keyof B]: Conf }")), project: forAll("interface Conf { readonly a: 1 }") },
+  { name: "the type of the object itself", types: asks("typeof globalThis extends { readonly conf: 1 } ? Self : More", "export interface Self { value(x: string): this }\nexport interface More extends Self { readonly more: 1 }"), project: forAll("var conf: 1") },
+]
+
 /** No package can mean it. The types of the package name the same words, and mean others by them. */
 const FILLS_NOTHING_IN: readonly Row[] = [
   { name: "a variable with a name of its own", types: "", project: forAll("var __own: number | undefined") },
@@ -128,12 +162,16 @@ const project = (name: string, text: string, { types, project: own }: Row): stri
   "node_modules/pkg/index.js": PACKAGE_JS,
   "node_modules/pkg/index.d.ts": PACKAGE_TYPES + (types.includes("asked") ? types : types + asks("Tool")),
 })
-const statusOf = async (dir: string): Promise<string> => {
-  const { outcomes, program: { diagnostics } } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+const readIn = async (dir: string): Promise<{ readonly status: string; readonly entries: readonly string[] }> => {
+  const { outcomes, program: { modules, diagnostics } } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   const { status } = outcomes.find(({ decl }) => decl.endsWith("#read"))!
   // Refused for the call that is not shown, and for nothing else.
-  return status === "refused" && !diagnostics.some(({ code, message }) => code === "TSL-E244" && message.includes("The program calls a value that the source does not show, at ")) ? "refused for another reason" : status
+  const isForAnother = status === "refused" && !diagnostics.some(({ code, message }) => code === "TSL-E244" && message.includes("The program calls a value that the source does not show, at "))
+  const entries = modules.flatMap(({ assumptions }) => assumptions)
+  // The short entry of `read` leads to the one that has the words.
+  return { status: isForAnother ? "refused for another reason" : status, entries: entries.some(({ id }) => id === "a:unread-code.read.1") ? entries.flatMap(({ id, note }) => (id === "a:unread-code" ? [note ?? ""] : [])) : [] }
 }
+const statusOf = async (dir: string): Promise<string> => (await readIn(dir)).status
 
 describe("what the project declares for all files", () => {
   const dirs = new Map<string, string>()
@@ -159,11 +197,23 @@ process.stdout.write(JSON.stringify(out))`
     expect(await statusOf(dirs.get(name)!)).toBe("refused")
   })
 
+  it.each(ANOTHER_TYPE)("the project decides the type of the method: $name", async (row) => {
+    expect(await statusOf(project(`type ${row.name}`, ASKS, row))).toBe("refused")
+  })
+
+  // So the rows above are refused for what the project says, and not for a form that nobody can compare.
+  it.each(ANOTHER_TYPE.filter(({ name }) => !name.includes(" wait")))("the type of the method without the project: $name", async (row) => {
+    expect(await statusOf(project(`alone ${row.name}`, ASKS, { ...row, project: {} }))).toBe("extracted")
+  })
+
   it.each(FILLS_NOTHING_IN)("no package means it: $name", async (row) => {
     expect(await statusOf(project(row.name, NO_ASKING, row))).toBe("extracted")
   })
 
   it.each(WORD_OF_THE_PACKAGE)("the package gives its word: $name", async (row) => {
-    expect(await statusOf(project(`word ${row.name}`, ASKS, row))).toBe("extracted")
+    const { status, entries } = await readIn(project(`word ${row.name}`, ASKS, row))
+    expect(status).toBe("extracted")
+    expect(entries).toEqual([expect.stringContaining("under the name of such a method the package hands on no function and no object that the project gave it. This is assumed too where a declaration of the project (`declare global`) decides which type of the package stands there.")])
+    expect(entries).toEqual([expect.stringContaining("The program runs such code: the package `pkg` (")])
   })
 })

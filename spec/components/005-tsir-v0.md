@@ -396,12 +396,18 @@ name that says its text, a spread and a computed name. A function or an object b
 So is a call of a method (`e.pipe(f)`), whatever it is given, where the packages declare the member as a method. That is asked of what they write,
 from the import on: the type of an imported value, of a member of it, of the result that each signature with a place for the arguments writes, through
 a `const` without regard to its type. The project has no say, by a cast, a type of its own or a type argument: where the result is a type parameter
-(`<A>(v: A) => A`) or a form over one, or the value a parameter or what `yield*` gives, no member is known; none is known at all where the project
-can say what a name of a package means, since a package can write its results by that (T-P6-779): a file of it, a declaration file too, has a
-`declare global`, a `declare module "…"` or an `export as namespace`, or is no module and holds more than expressions (a `@typedef` of JavaScript is more);
-or it leads an import to another file than the packages do without it. That is asked of the checker, and no setting is named: it opens the packages a
-second time with nothing of the project but its imports of packages, how modules are read (`module`, `allowJs`)
-and the names in `types`. Each file of a package must be in both programs, and each import must lead to the same files, all of them of packages. A declaration file that is in no installed package
+(`<A>(v: A) => A`) or a form over one, or the value a parameter or what `yield*` gives, no member is known.
+
+A package can write its results by what the project declares for all files (`typeof globalThis extends { conf: infer C } ? C : Tool`). So the
+question is asked twice (T-P6-779, T-P6-537): in the program, and in a second one, which opens the packages with nothing of the project but its
+imports of packages, how modules are read (`module`, `allowJs`) and the names in `types`. No setting is named, and no name that a package asks for. A member is
+known only where both programs find it at the same declarations and with the same type; else a `declare global`, a `declare module "…"`, an
+`export as namespace` or a file that is no module filled something in. One that fills in nothing costs nothing. A type is the same where its
+parts are, down to declarations: type arguments, each overload with its `this`, its parameters, its result and what it says of an argument, and what a type
+parameter extends. A name alone is never enough. A form that waits for a type parameter (a conditional or a mapped type, `keyof T`, `T["k"]`) is not compared, and the member is
+not known. Where both programs agree, the entry below carries the member, also where the project decides which type of the package stands
+there: the package declares the method itself. No member is known at all where the two programs do not have the same packages. Each file of a package must be in both,
+and each import must lead to the same files, all of them of packages. A declaration file that is in no installed package
 counts as the project's, wherever it stands (`typeRoots`, `/// <reference …>`). An import is of a package only where each step from it to the
 declaration stands in a source of the project, which runs as it is written, or in a file of a package: a declaration file of the project that passes
 an export on (`export { made as asked } from "pkg"`, `export *`, `export =`) can give it another name than what runs. What a package itself writes is
@@ -412,7 +418,8 @@ program does (`pkg.list(x).map(f)`).
 
 A text given to a package that has `constructor` or `__proto__` as a step of a path refuses. The entry names the packages that the project imports a
 value from, and says that they are assumed not to call a value they are given with a text and not to hand back Function or another function that
-builds code; that a method which a package declares is code of the package, not a value of the project that it hands on, is said too. Two cases rest
+builds code. It says too that a method which a package declares is code of that package: under the name of such a method the package hands on no function
+and no object that the project gave it, also where a declaration of the project decides which type of the package stands there. Two cases rest
 on that alone: a package that hands out an object of the project under such a name, and one that makes its object anew from what stands in each member
 under a key nobody knows, where it writes the type of the result out.
 
@@ -569,7 +576,8 @@ parameter `m` that is given `Math`; `const m: { ext?: () => unknown } = Math; m.
 `a:realm.1` assumes of every module that none is. It does not speak of a new global, and therefore the global object has the rule above. Such a
 program has two `external` assumptions, and each names every such code with its places:
 
-- `a:unread-code`: none of this code, no text that it runs and no function that it hands back writes state of the project. It stands on each declaration that holds or reads
+- `a:unread-code`: none of this code, no text that it runs and no function that it hands back writes state of the project, and no package hands on what the
+  project gave it under the name of a method that the package declares. It stands on each declaration that holds or reads
   module state, those that fall where the program loads code by a name that is not shown (`refusedForState`), with a short entry of the declaration's own,
   `a:unread-code.<name>.1`. A number and a list that is frozen all the way down are no such state.
 - `a:unread-code.debugger`: none of this code uses the debugger of the host. It stands on every declaration, also in a module that uses no such code: a package with a

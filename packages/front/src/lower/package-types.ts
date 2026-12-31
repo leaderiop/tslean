@@ -1,7 +1,7 @@
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { declarationPackage, isEsLibraryPath } from "../origin.ts"
-import { withPackagesAlone } from "./packages-alone.ts"
+import { typeInWords, withPackagesAlone } from "./packages-alone.ts"
 import type { PackagesAlone } from "./packages-alone.ts"
 import { children, strip, textOf } from "./syntax-shape.ts"
 
@@ -23,7 +23,7 @@ const known = <A>(values: readonly (A | undefined)[] | undefined): readonly A[] 
 /** What the declarations of installed packages say of a value that starts at an import, T-P6-498. A type that the project says is never read: no cast, no
  * type of a variable, and no instance of a generic signature, which carries both. So `pkg.identity(x).m` has no member that is known, and `pkg.make().m` has.
  * What the project declares for all files says nothing either: a member counts where the packages without the project (`packages-alone.ts`) have the same
- * one there. So `typeof globalThis extends { conf: infer C } ? C : Tool` is no `Tool` with a project that declares `conf`, and one that declares another
+ * one there, by its declaration and by its type. So `typeof globalThis extends { conf: infer C } ? C : Tool` is no `Tool` with a project that declares `conf`, and one that declares another
  * name costs nothing (T-P6-537). */
 export class PackageTypes {
   private readonly adapter: CheckerAdapter
@@ -78,13 +78,12 @@ export class PackageTypes {
   }
 
   private inBoth(owner: Node, name: string, { adapter, symbolOf }: PackagesAlone): Member | undefined {
-    const placesOf = (types: TypesOfPackages): readonly string[] | undefined => types.members(owner, name)?.flatMap((member) => types.adapter.declarationPlaces(member)).sort()
     const alone = new TypesOfPackages(adapter, this.adapter, (at) => {
       const imported = this.imported(at)
       return imported === undefined ? undefined : symbolOf(imported) ?? "unknown"
     })
-    const places = placesOf(alone)
-    if (places === undefined || places.join("\n") !== placesOf(new TypesOfPackages(this.adapter, this.adapter, this.imported))?.join("\n")) return undefined
+    const own = inWords(new TypesOfPackages(this.adapter, this.adapter, this.imported), owner, name)
+    if (own === undefined || own !== inWords(alone, owner, name)) return undefined
     return alone.members(owner, name)!.every((member) => {
       const facts = adapter.symbolFacts(member)
       return facts.has("method") && !facts.has("optional")
@@ -103,6 +102,10 @@ export class PackageTypes {
     return false
   }
 }
+
+/** The members `name` that `owner` can have, each with its declarations and its type; `undefined`, where one is not known. */
+const inWords = (types: TypesOfPackages, owner: Node, name: string): string | undefined =>
+  known(types.members(owner, name)?.map((member) => typeInWords(types.adapter, member)))?.toSorted().join("\n")
 
 /** What the packages of one program write for the values of the project. */
 class TypesOfPackages {
