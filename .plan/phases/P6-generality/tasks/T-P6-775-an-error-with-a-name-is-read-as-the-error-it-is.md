@@ -3,7 +3,7 @@ id: T-P6-775
 title: "An error of Lean that has a name keeps its place and its severity when Lean's output is read"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T08:17Z
 size: S
@@ -104,3 +104,15 @@ Lean 4.34.0 writes the name of an error behind its severity: `A.lean:4:21: error
 - Deviations: 1. More files than filed, because the name is a field (plan commit 45612cce7). 2. The caption of a message has no row: no run printed one.
 - Open: a text that a program prints in the shape of a header is still read as an error or a warning, and a second line of a message that begins with `error: ` is still a line of its own. Only `--json` can tell them apart. No verdict rests on it, for the same reason as above; the note stands in `diagnostics.ts`.
 - Next: land it with T-P6-767.
+
+### 2026-12-31T08:37Z · obj-O1-rev-430 · review → done (head dee81dff8)
+- **Did:** read the whole change and each use of `severity` in the packages, the scripts and the tests.
+- **The two answers, as asked:** (1) I agree that no verdict of the product could get better from an unread name: the readers that decide go by the exit code and a whole report, and where only errors are looked at (`locate.ts`, `module-builds.ts`) the run is a build of Lake, which prints no name. (2) I agree that `diagnostics.ts` stays in the key of the kept answers: what is kept is written from the parsed run.
+- **Acceptance:** all rows but `pnpm check`.
+- **Probes:** eight headers of my own through the parser. Names with an underscore or a quote mark, a named info and a place with an end are read; empty brackets or a name with a space stay plain lines, as before. No mistakes were planted.
+- **Commands, on dee81dff8, one file at a time:** lean-toolchain 173, lean-scenarios 31, lean-audit 59, spread-merge 6, pipe-11-lean-run 21, lean-of-recordings 10, all green.
+- **By the author, not repeated by me:** seven more test files of the readers, `lean-of-recordings --only large-types`, types, six gate parts with static-steps.
+- **Not run by me:** whole suites: in the gate. The whole of `lean-of-recordings`, `affected`.
+- **Limits:** a line that a program prints in the shape of a header is still read as one. After the landing each kept answer of Lean is asked anew once.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** a move where range-diff shows only "=". It lands only together with T-P6-767.
