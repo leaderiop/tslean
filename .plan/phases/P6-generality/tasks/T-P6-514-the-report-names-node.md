@@ -34,6 +34,7 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/census/qadi-e2e.json"
 kpis: []
 adrs: []
 evidence: []
