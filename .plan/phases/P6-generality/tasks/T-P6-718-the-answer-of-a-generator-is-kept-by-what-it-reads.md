@@ -3,7 +3,7 @@ id: T-P6-718
 title: "The gate keeps the answer of a generator by the content of what it reads"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-30T19:27Z
 size: S
@@ -157,3 +157,15 @@ Two comments that said "task files alone" are corrected for T-P6-724, on the coo
 - `affected-tests.mjs --run` was stopped on the coordinator's order. 5 of its 431 files had run, green; the gate of the round runs all.
 
 **Run on d261eaeb3, green:** `tests/kept-results.test.ts` whole, static-steps, types of the tests.
+
+### 2026-12-31T01:17Z · obj-O1-rev-430 · review → done (head da38d6a7b)
+  - **Did:** judged the mark that `dropRecord` places on a file, which made two rows of `tests/kept-results.test.ts` red, and read their repair. The mark is right: it closes the way back for a record that a red run has just refuted, it is as wide as the drop itself, and it can only make a file run once more. The rows now name the marks and ask which files are reused. Approved.
+  - **Acceptance:** as in my entry for 18ff515b8: five of six criteria are met, and the last one stays open until the first real round. Whole suites: in the gate. The test files that count or list what the round changes run once on its join, at landing place 2.
+  - **Tree:** da38d6a7b, own worktree. After d261eaeb3 only the task file changes.
+  - **Probes:** none.
+  - **Commands:** on da38d6a7b the rows "an error of no file …" and "… ends no record of the others", with those of the same names: 9 passed, exit 0.
+  - **By the author, not repeated by me:** `kept-results` as a whole (43 rows), static-steps, the types of the tests, the two mistakes made on purpose.
+  - **Not run by me:** the whole suites; `pnpm check`. I had not run `kept-results` before my first entry, and that entry did not say so.
+  - **Limits:** a green run of the same file with other inputs, under way in another worktree when the file is dropped, loses its record too.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none new.
+  - **Valid for:** da38d6a7b, and each rebase of it whose range-diff shows only equal commits. It takes the place of my entry for 18ff515b8.
