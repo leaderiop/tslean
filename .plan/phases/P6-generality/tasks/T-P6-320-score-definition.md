@@ -3,7 +3,7 @@ id: T-P6-320
 title: "TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32)"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T12:22Z
 size: M
@@ -76,11 +76,11 @@ The present number can rise with no better verification and falls when classes s
 - `packages/front/src/lower/module.ts` is added to the touches (review, 2026-12-31; allowed by the coordinator): an instance of a generic function names that function in its outcome. T-P6-325 holds the file too: T-P6-320 lands first and T-P6-325 rebases.
 
 ## Acceptance criteria
-- [ ] on the tree of 71744b2c2 the denominator is 558 and the accepted-only numerator is 97, or the difference is explained row by row
-- [ ] adding a subclass to a fixture does not change the denominator by its inherited members
-- [ ] a red row in either suite makes the census print "not valid"
-- [ ] `npx vitest run packages/cli/test/score-definition.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] on the tree of 71744b2c2 the denominator is 558 and the accepted-only numerator is 97, or the difference is explained row by row
+- [x] adding a subclass to a fixture does not change the denominator by its inherited members
+- [x] a red row in either suite makes the census print "not valid"
+- [x] `npx vitest run packages/cli/test/score-definition.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -93,3 +93,23 @@ The present number can rise with no better verification and falls when classes s
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T16:55Z · obj-O7-rev-421 · in-progress → review
+- Did: the front end lists the own members of each class and names the generic function of each instance (`class-members.ts`, `extract.ts`, `lower/module.ts`); the corpus manifest carries both (`classMembers`, `generics`). `tsl-c3.ts` has the score of D-32: one row per function, constant and own class member; a generic function is one row at its lowest instance; a function in a field is at L2 at most. `verify` and the census print what the score is worth before each number.
+- The 558 rows of the study, row by row (same library sources): 296 values + 262 members of the 41 classes of zod. Minus 1: `Class.constructor` in `src/types.ts` of zod was counted as a value and as a member. Minus 2: `OK` in `src/helpers/parseUtil.ts` was three values (`OK__null`, `OK__str`, `OK__undef`) and is one function. This leaves 555, which is the committed census.
+- The numerator 97 of the study is the number of values that Lean accepted (27 + 65 + 5), with no comparison with Node. By function it is probably 95, because the three `OK` instances are probably among them: this is inferred, since the old census lists no names. The score of today is 85 of 555 (15.32 %): std-semver 24/81, tempo 56/123, zod 5/351. 60 % is 333 of 555.
+- Acceptance:
+  - `npx vitest run packages/cli/test/score-definition.test.ts` then `exit 0`, 15 passed, on b0f913153. It could not pass before the change: it imports functions that the change adds.
+  - `pnpm typecheck:packages` exit 0 and `node scripts/check-test-types.mjs` exit 0, on 9be8b23c9 (only generated files changed since).
+  - on b0f913153: `check-plan.mjs --touches-diff T-P6-320` exit 0 (99 paths, all inside); `check-registries`, `check-links`, `check-ccr`, `check-front-hygiene` exit 0.
+  - before the last rebase, on bd22a3223: census-generality 58, open-false-statements 3, verify-project 8, mono of the front end 10, all passed.
+  - NOT run by me on this head: `record-tsir --check`, the goldens and the census with `--check`, static-steps, source-readers, gate-readers, spec-readers, and the suites, the unsound and false-theorems ones included. They are left to the hold of place 1 on b0f913153. The box of the two suites stays open until they are green there.
+- Tree: 6aa1a714e36d7db983b8209a407aacac0b9d649f (b0f913153, before this entry); base 5d6147004.
+- Baseline-only: no
+- Probes: 20 hand mutants on bd22a3223, 20 killed, 0 survivors, green before and after.
+- Regenerated artifacts: changed. Manifest +26 lines; 67 recordings differ from main, only by `instanceOf` and `classMembers`; census version 5 → 6 with `score`. The H-15 count does not differ from main (141/525). One value more than in the census of this branch before: `timeRegexSource` of zod, by T-P6-766.
+- Flakes: none
+- Evidence: `.reports/tsl/census/generality/`, commit b0f913153
+- Deviations: 1. `generics` in the manifest and `instanceOf` in the outcome were not in the task (asked by the review; CCR-EL-784). 2. `lower/module.ts` in the touches (allowed by the coordinator). 3. The committed census says NOT KNOWN TO BE VALID and the command NOT VALID (T-P6-474), because the file does not depend on the plan. 4. `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
+- Open: T-P6-327 makes instances by self-calls: whoever lands second makes the recordings of the new programs again. T-P6-325 rebases on `lower/module.ts`.
+- Next: the reviewer sets `done` after the hold of place 1.
