@@ -52,11 +52,11 @@ import { harmSince } from "./memory-scope.mjs"
 import { FRONT, nothingKnown } from "./front-doors.mjs"
 import { sha256 } from "./record-key.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
-import { isOverdue, keepMix, LATE_MS, noteCompared, stateOf, writeNet } from "./net.mjs"
+import { isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, noteCompared, noteWrong, stateOf, writeNet } from "./net.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, endingOf, git, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, endingOf, git, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
 import { clearRuns } from "./temporary-room.mjs"
 
 /** Why a green run can have no key and the next one with the same inputs has one: something was made or built at the moment when it was looked at. */
@@ -105,6 +105,18 @@ export const withInputs = (record, keyOf) => (record.none === null ? record : { 
 export function findRecord(directory, file, tree, keyOf, now = Date.now()) {
   const found = lookUp(directory, file, tree, keyOf, now)
   return found.none !== undefined && found.known.inputs !== keyOf(found.known) ? { known: found.known } : found
+}
+
+/** What `whyNoRecord` says of a record whose key was run again without a green end. */
+const NOT_GREEN_AGAIN = "a run that did it again has not ended green"
+/**
+ * A file without a usable record of this tree: `why`, and whether it `holds` the net open (./net.mjs). A file that has none because it is new, or because an input changed, runs in every check
+ * that reuses, and has nothing that could be wrong. One whose records are all too old, or whose record was run again and did not end green, holds it: there something waits for a comparison.
+ */
+export function withoutRecord(directory, file, known, keyOf) {
+  if (known === undefined && writtenAt(directory, file) > 0) return { file, why: "its record is too old, or cannot be read", holds: true }
+  const why = whyNoRecord(directory, known, keyOf)
+  return { file, why, holds: why === NOT_GREEN_AGAIN }
 }
 
 const readJson = (place) => {
@@ -282,7 +294,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   for (const file of files.keys()) size.learn(file, peakOf(file))
   const known = [...found].filter(([, { record }]) => record !== undefined)
   /** Of each file without a record that counts, and without a reason to have none. */
-  const why = new Map([...found].filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known: newest }]) => [file, whyNoRecord(directory, newest, keyOf)]))
+  const unknown = [...found].filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known: newest }]) => withoutRecord(directory, file, newest, keyOf))
+  const why = new Map(unknown.map(({ file, why: reason }) => [file, reason]))
   // Said at once: it is the shell, the packages or a tool of this run that ends them, and no change of the code (T-P6-737).
   for (const [parts, those] of Map.groupBy([...why.keys()], (file) => onlyShared(directory, file, keyOf, now)))
     if (parts !== null) log(`test-reuse: ONLY ${parts} differs: ${those.length} files have a green record with the same inputs`)
@@ -374,6 +387,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         }
         differences.push(edited === null ? both : `${both}; ${edited} changed during the check`)
         dropRecord(directory, file)
+        noteWrong(directory, file, now)
       }
       log(`test-reuse: ${known.length} records would have been used, ${differences.length} of them wrong`)
       const mix = keepMix(directory, marks.mix(), now)
@@ -392,9 +406,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       if (daily && harmed !== null) log(`test-reuse: ${harmed}: the next check of main compares again`)
       else if (daily) {
         // This check has made all the check-steps again.
-        const { isFull, open } = stateOf({ ...net, steps: now }, { inUse: known.map(([file]) => file), unknown: [...why.keys()] }, now)
+        const { isFull, open, without } = stateOf({ ...net, steps: now }, { inUse: known.map(([file]) => file), unknown }, now)
         writeNet(directory, (next) => Object.assign(next, { steps: now, tried: now }, isFull ? { full: now } : {}))
-        if (!isFull) log(`test-reuse: the net is NOT FULL: ${open.length} files were not compared, or have no record of this tree. The next checks of main reuse, and write the records`)
+        if (!isFull) log(`test-reuse: the net is NOT FULL: ${open.length} files were not compared, or something was wrong with their record; ${without.length} have none of this tree, and ${MAX_WITHOUT_RECORD} may. The next checks of main reuse, and write the records`)
       }
       return []
     }, marks.gaveWay)

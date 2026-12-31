@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { AGAIN_MS, DUE_MS, FULL_MS, isOverdue, keepMix, LATE_MS, neighbours, nextPart, noteCompared, readNet, stateOf, writeNet } from "../scripts/lib/net.mjs"
+import { AGAIN_MS, DUE_MS, FULL_MS, isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, neighbours, nextPart, noteCompared, noteWrong, readNet, stateOf, writeNet } from "../scripts/lib/net.mjs"
 import { fractions } from "./support/random.ts"
 
 /** T-P6-749: what the net under the records has compared, and what its next part is. The commands: tests/test-reuse-commands.test.ts. */
@@ -16,12 +16,31 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 it("the net is full when every file in use and the check-steps were compared within 30 hours", () => {
   const net = { files: { a: ago(FULL_MS), b: ago(1) }, steps: NOW - FULL_MS }
   const inUse = ["a", "b"]
-  expect(stateOf(net, { inUse }, NOW)).toEqual({ compared: 2, open: [], steps: FULL_MS, oldest: FULL_MS, isFull: true, isLate: false })
+  expect(stateOf(net, { inUse }, NOW)).toEqual({ compared: 2, open: [], without: [], steps: FULL_MS, oldest: FULL_MS, isFull: true, isLate: false })
   expect(stateOf(net, { inUse }, NOW + 1)).toMatchObject({ compared: 1, open: ["a"], isFull: false })
   expect(stateOf({ ...net, steps: NOW - FULL_MS - 1 }, { inUse }, NOW).isFull, "the check-steps").toBe(false)
   expect(stateOf({ files: net.files }, { inUse }, NOW).isFull, "no check-steps").toBe(false)
-  expect(stateOf(net, { inUse, unknown: ["c"] }, NOW), "a file without a record of this tree").toMatchObject({ open: ["c"], isFull: false })
   expect(stateOf(net, { inUse: [] }, NOW).isFull, "nothing to compare").toBe(false)
+})
+
+it("a file without a usable record holds nothing open, for it runs in every check; one whose record is too old or was wrong does, and so do too many (T-P6-791)", () => {
+  const net = { files: { a: ago(1) }, steps: NOW }
+  const without = (file: string, holds = false) => ({ file, why: "an input changed", holds })
+  const state = (...unknown: ReturnType<typeof without>[]) => stateOf(readNet(dir).files.a === undefined ? net : readNet(dir), { inUse: ["a"], unknown }, NOW)
+  expect(state(without("c"))).toMatchObject({ open: [], without: [without("c")], isFull: true })
+  expect(state(without("c"), without("d", true))).toMatchObject({ open: ["d"], without: [without("c")], isFull: false })
+  // The most that the net counted on the day of this rule. Not to be raised without the reason of each file.
+  expect(MAX_WITHOUT_RECORD).toBe(46)
+  const many = Array.from({ length: 47 }, (_, at) => without(`f${at}`))
+  expect([state(...many.slice(1)).isFull, state(...many).isFull]).toEqual([true, false])
+  // Wrong stays wrong until a record of the file held, also when it was compared a moment before.
+  writeNet(dir, (next: object) => Object.assign(next, net))
+  noteCompared(dir, ["c"], NOW)
+  noteWrong(dir, "c", NOW)
+  expect(state(without("c"))).toMatchObject({ open: ["c"], isFull: false })
+  expect(stateOf(readNet(dir), { inUse: ["a", "c"] }, NOW), "with a new record").toMatchObject({ open: ["c"], isFull: false })
+  noteCompared(dir, ["c"], NOW)
+  expect(state(without("c")).isFull).toBe(true)
 })
 
 it("a file is late 36 hours after its last comparison, or after it was first missed; a new one is only open", () => {

@@ -2,7 +2,8 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { endingOf, finished, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { dropRecord, endingOf, finished, marksOf, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { mark, newRun } from "../scripts/lib/marks.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
 import { fitsBeside, LEAST_WORKERS, limitHere, MOST_PASSED, roomOf, sizes, workersFor } from "../scripts/lib/file-memory.mjs"
@@ -767,6 +768,43 @@ describe.runIf(linux)("a run without reuse", () => {
     expect((await start({ ofMain: true, now: now + AGAIN_MS })).vitest).toBeNull()
   })
 
+  it("a file without a usable record runs in every check that reuses, also in that of main while the net is full (T-P6-791)", async () => {
+    await recorded()
+    const now = Date.now()
+    const change = (text: string) => put("packages/p/src/deep.ts", `export const deep = 7 // ${text}\n`)
+    change("one")
+    const whole = await start({ ofMain: true, now })
+    expect(await whole.settle(green())).toEqual([])
+    expect(readNet(store)).toMatchObject({ full: now })
+    expect(readNet(store).files).not.toHaveProperty([LEAF])
+    for (const ofMain of [true, false, true]) {
+      const next = await start({ ofMain, now })
+      expect(names(next.reused)).toEqual(ALL.filter((file) => file !== LEAF && file !== GIT))
+      expect(next.alone.has(LEAF)).toBe(true)
+      change(`${readFileSync(path.join(root, "packages/p/src/deep.ts"), "utf8").length}`)
+    }
+  })
+
+  it("a file whose record is too old, or was run again without a green end, holds the net open (T-P6-791)", async () => {
+    await recorded()
+    const now = Date.now()
+    const isFull = async () => {
+      rmSync(path.join(store, "net.json"), { force: true })
+      expect(await (await start({ ofMain: true, now })).settle(green())).toEqual([])
+      return readNet(store).full !== undefined
+    }
+    expect(await isFull()).toBe(true)
+    const record = readRecord(store, LEAF)
+    dropRecord(store, LEAF)
+    expect(await isFull(), "none at all").toBe(true)
+    writeRecord(store, { ...record, startedAt: now - 4 * 24 * 3_600_000, endedAt: now - 4 * 24 * 3_600_000 })
+    expect(await isFull(), "too old").toBe(false)
+    expect(out.at(-1)).toContain("the net is NOT FULL: 1 files ")
+    dropRecord(store, LEAF)
+    mark(marksOf(store), DATA, newRun())
+    expect(await isFull(), "begun again, and not ended green").toBe(false)
+  })
+
   it("no file of a run that is red for no file's sake is noted as compared (T-P6-749)", async () => {
     await recorded()
     const run = await start({ fresh: "--fresh" })
@@ -781,7 +819,8 @@ describe.runIf(linux)("a run without reuse", () => {
     const run = await start({ fresh: "--fresh", now })
     expect(await run.settle(green({ [LEAF]: { green: false, counts: { passed: 0, failed: 1, skipped: 0 } } }), { red: true })).toHaveLength(1)
     const { files } = readNet(store)
-    expect(Object.keys(files).sort()).toEqual(ALL.filter((file) => file !== LEAF && file !== GIT).sort())
+    expect(Object.keys(files).sort()).toEqual(ALL.filter((file) => file !== GIT).sort())
+    expect(files[LEAF], "wrong until a record of it holds (T-P6-791)").toEqual({ since: now, wrong: now })
     expect(files[DATA]).toEqual({ at: now })
   })
 

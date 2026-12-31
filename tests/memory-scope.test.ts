@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { belowGate, belowLanding, describeDeath, enterScope, killOrder, killTree, limitHere, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, TEST_SLICE, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { belowGate, belowLanding, describeDeath, describeRun, enterScope, killOrder, killTree, limitHere, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, TEST_SLICE, watchTree } from "../scripts/lib/memory-scope.mjs"
 import { readLowWeight } from "../scripts/lib/check-slots.mjs"
 import setupStandBack, { limitFor } from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
@@ -646,15 +646,23 @@ describe("the weight of a run", () => {
       expect([enterScope(1), enterScope(1, { low: true })]).toEqual([null, null])
       const landing = machine({ started: { [process.pid]: [7, "node", "vitest"], 7: [1, "node", "scripts/gate.mjs"] } })
       for (const read of [machine(), machine({ weight: "20" }), landing, machine({ memory: "1" })]) expect(await limitHere(() => 1, read)).toBe(false)
-      const limit = `PIDs au 1 ${process.pid} MemoryMax t 1073741824 MemorySwapMax t 0 OOMPolicy s continue`
+      const limit = `PIDs au 1 ${process.pid} Description s ${describeRun(process.argv.slice(1))} MemoryMax t 1073741824 MemorySwapMax t 0 OOMPolicy s continue`
       const calls = asked().map((line) => / StartTransientUnit \S+ (tsl-[a-z]+)-\S+ (.*)$/.exec(line)?.slice(1))
       expect(calls).toEqual([
-        ["tsl-check", `fail 4 ${limit} 0`],
-        ["tsl-low", `fail 6 ${limit} Slice s ${TEST_SLICE} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
-        ["tsl-low", `fail 6 ${limit} Slice s ${TEST_SLICE} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
-        ["tsl-low", `fail 6 ${limit} Slice s ${TEST_SLICE} CPUWeight t 20 0`],
-        ["tsl-check", `fail 4 ${limit} 0`],
+        ["tsl-check", `fail 5 ${limit} 0`],
+        ["tsl-low", `fail 7 ${limit} Slice s ${TEST_SLICE} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
+        ["tsl-low", `fail 7 ${limit} Slice s ${TEST_SLICE} CPUWeight t ${STAND_BACK_WEIGHT} 0`],
+        ["tsl-low", `fail 7 ${limit} Slice s ${TEST_SLICE} CPUWeight t 20 0`],
+        ["tsl-check", `fail 5 ${limit} 0`],
       ])
+    })
+    it("the journal gets the worktree and the command of a run, in one line (T-P6-791)", () => {
+      const here = path.basename(path.resolve(import.meta.dirname, ".."))
+      expect(describeRun(["a", "b\nc"], import.meta.dirname)).toBe(`in ${here}: a b c`)
+      expect(describeRun(["a"], "/")).toBe("in : a")
+      const { code: status, stderr } = runCommand(process.execPath, [path.resolve("scripts/low.mjs"), "--", "true", "one"], { env: environment({}) })
+      expect(status, stderr).toBe(0)
+      expect(asked().join("\n")).toContain(`--description=in ${here}: true one`)
     })
     it("a run of the queue: the weight for a suite, not for a landing or a full check", () => {
       const words = (kind: string, ...flags: string[]) => {

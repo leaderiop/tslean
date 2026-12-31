@@ -18,16 +18,21 @@ export const FULL_MS = 30 * HOUR
 export const LATE_MS = 36 * HOUR
 /** A complete check that found no records to compare leaves the net open. The checks after it reuse for so long, and write the records. */
 export const AGAIN_MS = 6 * HOUR
+/**
+ * So many files may have no usable record while the net is full. Such a file runs in every check, so it has nothing to compare; but were there many, the records would save little and nobody
+ * would see why. The number is the most that the net counted on 2026-12-31 (T-P6-791): raise it only with the reason that the net gives for each file.
+ */
+export const MAX_WITHOUT_RECORD = 46
 const KEPT_MIXES = 100
 
 const place = (directory) => path.join(directory, "net.json")
 const isTime = (value) => value === undefined || Number.isFinite(value)
 
-/** `{ files: { <file>: { at?, since? } }, steps?, full?, tried? }`: `at` is the last comparison, `since` when the file was first missed. What cannot be read is empty: then it is all compared again. */
+/** `{ files: { <file>: { at?, since?, wrong? } }, steps?, full?, tried? }`: `at` is the last comparison, `since` when the file was first missed, `wrong` when its record was wrong, until one of it held. What cannot be read is empty: then it is all compared again. */
 export function readNet(directory) {
   try {
     const net = JSON.parse(readFileSync(place(directory), "utf8"))
-    const times = [net.steps, net.full, net.tried, ...Object.values(net.files).flatMap(({ at, since }) => [at, since])]
+    const times = [net.steps, net.full, net.tried, ...Object.values(net.files).flatMap(({ at, since, wrong }) => [at, since, wrong])]
     if (times.every(isTime)) return net
   } catch {
     // none yet, or damaged
@@ -55,26 +60,36 @@ export const noteCompared = (directory, files, at) =>
     for (const file of files) net.files[file] = { at }
   })
 
+/** The record of `file` was wrong and is gone. Without this note it would only be a file without a record, which holds nothing open. */
+export const noteWrong = (directory, file, now) =>
+  writeNet(directory, (net) => {
+    net.files[file] = { since: now, wrong: now }
+  })
+
 const age = (at, now) => (at !== undefined && now >= at ? now - at : Infinity)
 
 /**
- * How the net stands for the files `inUse`, whose records a check would use now. `unknown` are those without a record of this tree that could have one: they keep it
- * open too. `open` has the files and "the check-steps" that nobody compared within `FULL_MS`; `oldest` is the longest wait, of a file that was never compared since it was first missed.
+ * How the net stands for the files `inUse`, whose records a check would use now. `unknown` are those without a record of this tree that could have one (`withoutRecord` in
+ * ./test-reuse.mjs). They run in every check that reuses, so they do not keep the net open (T-P6-791), unless something is wrong with the record that they had: `holds`, or a note of `noteWrong`.
+ * More than `MAX_WITHOUT_RECORD` of the others, `without`, keep it open too. `open` has the files and "the check-steps" that nobody compared within `FULL_MS`; `oldest` is the longest wait, of a file that was never compared since it was first missed.
  *
- * @param {any} net @param {{ inUse: string[], unknown?: string[] }} files @param {number} now
+ * @param {any} net @param {{ inUse: string[], unknown?: { file: string, why: string, holds: boolean }[] }} files @param {number} now
  */
 export function stateOf(net, { inUse, unknown = [] }, now) {
   const ageOf = (file) => age(net.files[file]?.at, now)
   const waits = (file) => Math.min(ageOf(file), age(net.files[file]?.since, now))
   const steps = age(net.steps, now)
-  const open = [...inUse, ...unknown].filter((file) => ageOf(file) > FULL_MS)
+  const held = unknown.filter(({ file, holds }) => holds || net.files[file]?.wrong !== undefined)
+  const without = unknown.filter((each) => !held.includes(each))
+  const open = [...inUse.filter((file) => ageOf(file) > FULL_MS), ...held.map(({ file }) => file)]
   const waiting = inUse.map(waits).filter(Number.isFinite)
   return {
     compared: inUse.filter((file) => ageOf(file) <= FULL_MS).length,
     open,
+    without,
     steps,
     oldest: Math.max(0, ...waiting),
-    isFull: inUse.length > 0 && open.length === 0 && steps <= FULL_MS,
+    isFull: inUse.length > 0 && open.length === 0 && without.length <= MAX_WITHOUT_RECORD && steps <= FULL_MS,
     isLate: waiting.some((ms) => ms >= LATE_MS) || (Number.isFinite(steps) && steps >= LATE_MS),
   }
 }

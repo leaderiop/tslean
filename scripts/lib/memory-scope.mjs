@@ -8,7 +8,7 @@
  */
 import { spawn, spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
@@ -305,6 +305,18 @@ const sliceName = () => (process.env.TSL_SLOT_DIR ? TEST_SLICE : LOW_SLICE)
 const LOW = "tsl-low-"
 const unitName = (prefix) => `${prefix}${process.pid}-${randomBytes(4).toString("hex")}.scope`
 
+/**
+ * What the journal says of a run: `Started <scope> - <this>`, and at its end the processor time of the scope. By the worktree it is known whose run that was (T-P6-791).
+ *
+ * @param {readonly string[]} command @param {string} [folder]
+ */
+export function describeRun(command, folder = process.cwd()) {
+  let top = folder
+  while (!existsSync(path.join(top, ".git")) && path.dirname(top) !== top) top = path.dirname(top)
+  // systemd refuses a description of more than one line.
+  return `in ${path.basename(path.dirname(top) === top ? folder : top)}: ${command.join(" ")}`.replace(/\p{Cc}+/gu, " ").slice(0, 1000)
+}
+
 /** The slice of the runs that stand back, with its weight, or null when systemd does not make it. The weight is systemd's until the next boot, so each run sets it. */
 const lowSlice = (name = sliceName()) => (systemctl("set-property", "--runtime", name, `CPUWeight=${STAND_BACK_WEIGHT}`).status === 0 ? name : null)
 
@@ -317,13 +329,13 @@ function lowProperties(weight = STAND_BACK_WEIGHT) {
 /**
  * The words that start a command in a scope of its own with `limit` GiB, or null when the user has no systemd. The command keeps the process id, the
  * folder, the environment and the open files, but for `INVOCATION_ID`,
- * which is another one in each scope and would end every record. The kernel ends the whole scope when it needs more. `low`: nobody waits for it.
+ * which is another one in each scope and would end every record. The kernel ends the whole scope when it needs more. `low`: nobody waits for it. `command`: what will run there, for the journal.
  */
-export function scoped(limit, { low = false } = {}) {
+export function scoped(limit, { low = false, command = [] } = {}) {
   if (!canScope()) return null
   const unit = unitName(low ? LOW : "tsl-run-")
   const { max, swap } = limitsOf(limit)
-  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", ...(low ? lowProperties().flatMap(([name, , value]) => (name === "Slice" ? [`--slice=${value}`] : ["-p", `${name}=${value}`])) : []), "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
+  return { unit, words: ["systemd-run", ...START_SCOPE, `--unit=${unit}`, `--description=${describeRun(command)}`, "-p", `MemoryMax=${max}`, "-p", `MemorySwapMax=${swap}`, "-p", "OOMPolicy=kill", ...(low ? lowProperties().flatMap(([name, , value]) => (name === "Slice" ? [`--slice=${value}`] : ["-p", `${name}=${value}`])) : []), "--", "sh", "-c", 'unset INVOCATION_ID; exec "$@"', "sh"] }
 }
 
 /** `{ peak }` in GiB of a scope that the kernel ended for its memory, `peak` null when systemd does not know it; else null. `killed`: its command died of SIGKILL, so systemd may still be writing it down. */
@@ -389,8 +401,8 @@ export function enterScope(limit, { low = false } = {}) {
 
 /** Moves this process into a new scope with these properties; false without systemd. */
 function moveInto(unit, properties) {
-  const values = [["PIDs", "au", 1, process.pid], ...properties].flat().map(String)
-  const call = spawnSync("busctl", ["--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))", unit, "fail", String(properties.length + 1), ...values, "0"], { stdio: "ignore", timeout: 10_000 })
+  const values = [["PIDs", "au", 1, process.pid], ["Description", "s", describeRun(process.argv.slice(1))], ...properties].flat().map(String)
+  const call = spawnSync("busctl", ["--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))", unit, "fail", String(properties.length + 2), ...values, "0"], { stdio: "ignore", timeout: 10_000 })
   if (call.status !== 0) return false
   // systemd answers before it has moved the process, and a child started before that stays outside.
   for (let left = 500; left > 0 && folderOf("self", unit) === null; left--) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)

@@ -27,11 +27,11 @@ import { randomInt } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, whyNoRecord, worktree } from "./lib/test-record.mjs"
+import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
 import { landingIsHere } from "./lib/check-slots.mjs"
-import { DUE_MS, FULL_MS, LATE_MS, neighbours, nextPart, readNet, stateOf, writeNet } from "./lib/net.mjs"
-import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason } from "./lib/test-reuse.mjs"
+import { DUE_MS, FULL_MS, LATE_MS, MAX_WITHOUT_RECORD, neighbours, nextPart, readNet, stateOf, writeNet } from "./lib/net.mjs"
+import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason, withoutRecord } from "./lib/test-reuse.mjs"
 import { isPlanDocument } from "./lib/plan-paths.mjs"
 import { begunOf, doneOf, STOP } from "./lib/run-marks.mjs"
 import { NO_ROOM } from "./lib/temporary-room.mjs"
@@ -64,15 +64,14 @@ async function filesNow(directory, now) {
   const found = [...(await testFiles(ROOT)).keys()].filter((file) => !always.has(file)).map((file) => [file, findRecord(directory, file, tree, keyOf, now)])
   return {
     inUse: found.filter(([, { record }]) => record !== undefined).map(([file]) => file),
-    unknown: found.filter(([, { record, none }]) => record === undefined && none === undefined).map(([file]) => file),
+    /** The variables of this shell are in every key: with others than those of the check, no record counts. */
+    unknown: found.filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known }]) => withoutRecord(directory, file, known, keyOf)),
     never: found.filter(([, { none }]) => none !== undefined).length,
-    /** Of the first file whose record does not count. The variables of this shell are in every key: with others than those of the check, no record counts. */
-    why: found.filter(([, { record, none }]) => record === undefined && none === undefined).map(([, { known }]) => whyNoRecord(directory, known, keyOf))[0],
   }
 }
 
-const describe = ({ compared, open, steps, oldest }, { inUse, unknown, never }) =>
-  `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${unknown.length > 0 ? `, of which ${unknown.length} have no record of this tree (${first(unknown)})` : ""}; ` +
+const describe = ({ compared, open, without, steps, oldest }, { inUse, never }) =>
+  `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${open.length > 0 ? ` (${first(open)})` : ""}; ${without.length} have no record of this tree and run in every check that reuses, and ${MAX_WITHOUT_RECORD} may; ` +
   `the longest wait is ${hours(oldest)}; ${never} files can have no key, and run in every check; the check-steps ran ${Number.isFinite(steps) ? `${hours(steps)} ago` : "never"}`
 
 const commitOf = (name) => spawnSync("git", ["rev-parse", name], { cwd: ROOT, encoding: "utf8" }).stdout.trim()
@@ -146,7 +145,7 @@ const now = Date.now()
 const files = await filesNow(directory, now)
 /** Notes since when a file is missed, and forgets those that are gone. */
 const missed = (net) => {
-  const known = new Set([...files.inUse, ...files.unknown])
+  const known = new Set([...files.inUse, ...files.unknown.map(({ file }) => file)])
   for (const file of files.inUse) net.files[file] ??= { since: now }
   for (const [file, { at }] of Object.entries(net.files)) if (!known.has(file) && !(now - at <= LATE_MS)) delete net.files[file]
 }
@@ -157,6 +156,8 @@ const conclude = () => {
   const state = stateOf(net, files, at)
   if (state.isFull) writeNet(directory, (next) => Object.assign(next, { full: at }))
   say(`${state.isFull ? "FULL" : "OPEN"}: ${describe(state, files)}`)
+  // Not for the history of the watcher, which takes the lines that begin with `net:`.
+  for (const { file, why, holds } of files.unknown) console.log(`  no record: ${file}: ${why}${holds ? " (holds the net open)" : ""}`)
   return state
 }
 
@@ -174,7 +175,7 @@ if (newerThan(HEAD) !== null) {
 }
 if (files.inUse.length === 0) {
   conclude()
-  fail(NO_ROOM, `NO RESULT: no file has a record that counts here, so there is nothing to compare${files.why === undefined ? "" : `. Of the first one: ${files.why}`}`)
+  fail(NO_ROOM, `NO RESULT: no file has a record that counts here, so there is nothing to compare${files.unknown.length === 0 ? "" : `. Of the first one: ${files.unknown[0].why}`}`)
 }
 const late = stateOf(net, files, now).isLate
 const beside = landingIsHere()

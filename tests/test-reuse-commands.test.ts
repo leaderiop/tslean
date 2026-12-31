@@ -359,6 +359,28 @@ describe.runIf(linux)("the commands", () => {
     expect(net()).toMatchObject({ status: 5 })
   })
 
+  it("a file with an input that is another one each time has no record that counts: the net is full and names it, and it runs in the check of a gate and in that of main (T-P6-791)", () => {
+    installNet()
+    const NOTE = "node_modules/.pnpm-workspace-state-v1.json"
+    test(LEAF, `  expect(fs.readFileSync(${JSON.stringify(NOTE)}, "utf8")).not.toBe("")`)
+    commit("reads the note")
+    put(NOTE, "1")
+    makeRecords()
+    put(NOTE, "2")
+    const part = net()
+    expect(part, part.text).toMatchObject({ status: 0 })
+    expect(part.text).toContain("net: FULL: 3 of 3 files compared within 30.0 h, 0 open; 1 have no record of this tree and run in every check that reuses, and 46 may; ")
+    expect(part.text).toContain(`\n  no record: ${LEAF}: ${NOTE} changed\n`)
+    const [ofGate, ofMain] = [["scripts/test-record.mjs", "run", "packages/"], ["scripts/run-check.mjs", "--tests-only"]] as const
+    for (const command of [ofGate, ofMain, ofGate]) {
+      const check = node(command, shell())
+      // A run of the tests alone ends with 3 when it is green: it is no whole check.
+      expect(check, check.text).toMatchObject({ status: command === ofMain ? 3 : 0 })
+      expect(check.text, command.join(" ")).toContain("5 test files: 3 reused, 2 ran alone, 0 run in vitest")
+      put(NOTE, `${check.text.length} ${command[0]}`)
+    }
+  })
+
   it("the vitest phase for named files: only these, with the records, never as the daily run, and red for a name nobody has", () => {
     install()
     put("tests/known-failures.json", "[]\n")

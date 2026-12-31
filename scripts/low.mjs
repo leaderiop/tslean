@@ -32,7 +32,7 @@ try {
 if (!(Number(asked) > 0 && Number(asked) <= MEMORY_LIMITS.full)) refuse(`--memory is a number of GiB above 0 and at most ${MEMORY_LIMITS.full}, not "${asked}"`)
 const limit = Math.min(Number(asked), machineMemory())
 
-const scope = scoped(limit, { low: true })
+const scope = scoped(limit, { low: true, command })
 const [program, ...args] = [...(scope?.words ?? []), ...command]
 const child = spawn(program, args, { stdio: "inherit" })
 child.on("error", (error) => {

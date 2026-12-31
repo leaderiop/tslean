@@ -428,7 +428,7 @@ async function queueAndRun(again) {
   if (suite?.key !== undefined) markSuite(records, suite.key, run)
   // A command that is missing starts in no scope: the error of `spawn` below names it.
   const missing = spawnSync("sh", ["-c", 'command -v -- "$1"', "sh", plain[0]], { stdio: "ignore" }).status !== 0
-  const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit, { low: !waits(kind, train) })
+  const scope = missing || knob("TSL_HEAVY_NO_SCOPE", 0) > 0 ? null : scoped(limit, { low: !waits(kind, train), command: plain })
   console.error(`heavy: this run may take ${limit} GiB of memory (${scope === null ? "no scope of systemd here: its processes are added up twice a second" : scope.unit})`)
   if (scope !== null) slot.update({ unit: scope.unit }) // before the command starts: whoever finds this run killed has the name
   const [program, ...programArguments] = [...(scope?.words ?? []), ...plain, ...reportsLive(plain)]
