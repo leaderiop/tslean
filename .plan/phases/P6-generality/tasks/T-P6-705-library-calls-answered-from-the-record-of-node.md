@@ -45,11 +45,31 @@ On main 04e5b693d, 391 of 9,172 functions are compared only by whether they thro
 6. Measure what it costs in the daily run (check `throw-free`), with `TSL_TEST_FRESH=1` and `TSL_LEAN_PROBE_CACHE=off`, before and after. The answers change the Lean text, so say also what the kept answers of Lean still save.
 
 ## Acceptance criteria
-- [ ] The handoff has the 338 by result: compared by value, compared in part and why, not compared and why.
-- [ ] A row each for: a wrong argument, a call that only Lean makes, a call that only Node makes, two calls with the same arguments and different answers, and a library call that throws. A mutant of each is killed.
-- [ ] Each difference from Node that is found is repaired or has a task.
-- [ ] The cost of the daily run, before and after, stands in the handoff.
+- [x] The handoff has the 338 by result: compared by value, compared in part and why, not compared and why.
+- [x] A row each for: a wrong argument, a call that only Lean makes, a call that only Node makes, two calls with the same arguments and different answers, and a library call that throws. A mutant of each is killed.
+- [x] Each difference from Node that is found is repaired or has a task.
+- [x] The cost of the daily run, before and after, stands in the handoff.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T01:19Z · obj-O5 · claimed → review
+- Did: `packages/translate/test/support/throw-free-library.ts` (new). In Node a copy of the source notes each call of a library function without a body in Lean: what it got, what its callbacks were called with and gave, what it gave or that it threw. In the Lean text of the comparison each place of such a call has a class, and its instance is the table of that record; the order of the calls is compared as in T-P6-704. `throw-free-given.ts` and `throw-free.ts` use it. The product does not change.
+- **The functions that reached a library function without a body, by result:** 340 on the head of T-P6-704: the 338, and `movedFunctions` and `toLibrary`, which take functions and are called since T-P6-704. 334 are of other programs, 6 of the fixture of this test, which was changed on purpose.
+  - Of the 334: 310 by value, with 1172 calls compared with those of the next line; 11 of them stop in the model at every call. 3 have the result `void`, and their calls are compared.
+  - 21 for the throw alone: 13 where a false claim of a type predicate gives the library a value without the field that its type has; 3 where an operand holds a function; 3 where the library gives a list of `void` or a `void`; 1 where it gives functions; 1 where an operand is one of two regular expressions (`parted`).
+- **All recorded programs, on 8f87cda18:** 9443 functions: 9004 by value (202 of them stop in the model at every call), 296 for the throw alone, 143 not compared. T-P6-704 had 8647, 608 and 143 of 9398. No value and no call differs from Node. Of those 9398 only functions of the 340 change their group. A first run on 00f4900ca found 3 functions with `forEach` that had no answer, because the text gave them another type than their declaration (`each`, `eachUnit`, `keptEachReturned`); repaired.
+- **The 11 that stop at every call:** none is a wrong stop. A fraction or `-0` reaches the library, or the program adds to a fraction, which are stated limits of the model (`sameAngle`, `l01whole`, `l01list`, `l01zero`, `atan2Eq`, `viaRoll`); the source claims something false (`l01cast`, `l01constant`, `l01local`, `l01predicate`, `chainFindD`).
+- **The list `not-compared.json`** loses six entries "throws in Node, and Lean cannot be asked": `chainFind`, `chainFindD`, `byExternal`, `bangFind`, `bangPlain`, `LateOrdered.isAfter`.
+- **What is not seen:** the answers are Node's, so a wrong model of a library function is no subject here. As in T-P6-704, an equal call made twice counts once, and the order is compared for the first 8 distinct calls. Two answers for calls that differ in Node, but are equal in the model, are a fault only where Lean gives an answer. A program that makes more than 400 library calls is compared for the throw alone; none does.
+- **Also repaired, of main (T-P6-573):** the plain copy of a program links the packages of the repository too. Before, `field-added-by-predicate` did not load in Node when `TMPDIR` was outside the worktree (T-P6-704, share 6).
+- **Cost in the daily run, share 1,** `TSL_TEST_FRESH=1`, `TSL_LEAN_PROBE_CACHE=off`, one run each, one after the other: before (79e2722d6) 8 min 56 s of processor time, 11 min 23 s by the clock, load 95; after (on 0620b715b, before the rebase) 11 min 56 s and 14 min 9 s, load 86. So it costs about a third more. With the kept answers of Lean: 1 min 14 s of processor time. The other five shares were not measured alone; all six with `TSL_TEST_FRESH=1` took 11 min 54 s of processor time, with a part of the answers kept.
+- Acceptance, on 8f87cda18 (tree d71e9b005; base main fab08d04e, with T-P6-704): `throw-free-compared.test.ts` exit 0, 29 passed; the six `throw-free-programs-<n>.test.ts` with `TSL_TEST_FRESH=1` exit 0, 6 passed; static-steps, guards, source-readers, source-rows, test-lists exit 0; `check-gate-readers.mjs --any --since 0` exit 0, 1233 of 1234 test files have a record that counts. After it only this file changes. `pnpm check` not run (§9.2).
+- Baseline-only: no
+- Probes: 14 mistakes made by hand, all killed. 11 at the first try: `wrong-argument`, `only-lean`, `only-node`, `order`, `two-answers`, `throws-as-stop`, `operand-throws`, `one-mark`, `callback-script`, `callback-unit`, `literal-operand`. 3 only after a row was added or made stricter: `nil-receiver`, `result-unit`, `near-packages-only`. The row for two answers calls the function that finds them; no program of the fixture makes two such calls.
+- Regenerated artifacts: the recording of `throw-free-compared`; no corpus file
+- Flakes: none
+- Deviations: none
+- Open: none
+- Next: a new kind of operand or result that cannot be written down shows as a reason in the count of `scripts/throw-free.mjs`.

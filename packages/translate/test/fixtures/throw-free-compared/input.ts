@@ -26,13 +26,15 @@ export function firstOf(xs: readonly number[]): number { return xs[0]! }
 export function claimedTexts(xs: readonly string[]): readonly "a"[] { return xs.filter((x): x is "a" => x.length > 0) }
 /** A library function without a body. */
 export function point(n: number): number | undefined { return "abc".codePointAt(n) }
+/** Lean cannot be asked. */
+export function clocked(n: number): number { return Date.now() > n ? 1 : 2 }
 /** An argument that nothing can write down. */
 export function applied(f: (n: number) => number): number { return f(1) }
-/** It takes some tenths of a second in Node. Lean is not asked, since the order of texts has no body there. */
+/** It takes some tenths of a second in Node. Lean is not asked, since it has no clock. */
 export function slow(s: string): number {
   let n = 0
   for (let i = 0; i < 300000000; i++) n = (n + i) % 7
-  return n + s.localeCompare("a")
+  return Date.now() > n ? s.length : n
 }
 /** A result without a copy: whether it throws is seen in a second run. */
 export function adder(n: number): (m: number) => number { return (m) => n + m }

@@ -3,6 +3,7 @@
  * Does a function that says it throws nothing throw, and does Lean give Node's value for it? The wide run, by hand, of
  * `packages/translate/test/throw-free-compared.test.ts` (T-P6-573): every such function of the recorded programs, called with values made from the
  * types of its parameters. A function among them is handed in too, and the calls that it gets are compared (T-P6-704).
+ * A library function without a body in Lean answers from the record of Node, and the calls that it gets are compared (T-P6-705).
  *
  *   node --experimental-strip-types scripts/throw-free.mjs [--only <part of a tsconfig path>] [--cases <n>] [--seed <n>] [--out <file>] [--write]
  *
@@ -11,7 +12,7 @@
  * small program each everywhere else.
  *
  * `not-compared.json` beside the fixture lists each function with a call that Node does not answer (it does not load, or gives what has no copy; it
- * does not end, when that is so for each call), each that throws in Node where Lean has a library function without a body, so that nothing says whether
+ * does not end, when that is so for each call), each that throws in Node where Lean cannot be asked, so that nothing says whether
  * the model fails first, each that ends at the greatest size of a list, or at each call at that of a text, and each member of a class whose
  * constructor or initialiser is refused, or that the source does not show. The list excuses that one reason and
  * nothing else: a call with another value counts for a listed function too. A function that the list does not have, or has for another reason, is a
@@ -19,7 +20,7 @@
  * reason changes with the load of the machine (no end, a greatest size) stays. A function whose type has no value that can be written down is counted
  * with the reason; it needs no list.
  *
- * Exit 0: every other call that throws in Node fails in the model, and no value differs, nor a call of a function that was handed in. 1: what is wrong is listed. 2: usage.
+ * Exit 0: every other call that throws in Node fails in the model, and no value differs, nor a call of the library or of a function that was handed in. 1: what is wrong is listed. 2: usage.
  */
 import "./lib/memory-limit.mjs"
 import "./lib/handed-over.mjs"

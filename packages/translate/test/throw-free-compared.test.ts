@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { type Compared, LIST_LIMIT, REFUSED_MAKER, TEXT_LIMIT, UNASKED, UNREAD_CLASS, compareThrowFree, dependsOnTheLoad, groupOf, judge } from "./support/throw-free.ts"
+import { type Compared, LIST_LIMIT, REFUSED_MAKER, TEXT_LIMIT, UNASKED, UNREAD_CLASS, compareThrowFree, dependsOnTheLoad, groupOf, judge, twoAnswers } from "./support/throw-free.ts"
 import { MOST, givenOf } from "./support/throw-free-given.ts"
 import { NO_VALUE, resultsOf } from "./support/throw-free-results.ts"
 import { moduleOf } from "./support/translate-one.ts"
@@ -52,8 +52,9 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       caught: "value",
       firstOf: "value",
       claimedTexts: "value",
-      point: "throw alone: it reaches a library function without a body",
-      slow: "throw alone: it reaches a library function without a body",
+      point: "value",
+      clocked: "throw alone: it reads the clock",
+      slow: "throw alone: it reads the clock",
       adder: "throw alone: its result has no copy",
       grown: `not compared: ${TEXT_LIMIT}`,
       "Range.constructor": "value",
@@ -63,9 +64,9 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       "Wider.inOrder": "value",
       "Wider.counts": "value",
       "Wider.above": "value",
-      "Ordered.constructor": "throw alone: it reaches a library function without a body",
-      "Ordered.isAfter": "throw alone: it reaches a library function without a body",
-      "LateOrdered.isAfter": "throw alone: it reaches a library function without a body",
+      "Ordered.constructor": "value",
+      "Ordered.isAfter": "value",
+      "LateOrdered.isAfter": "value",
       "Stamped.constructor": "throw alone: it reads the clock",
       "Stamped.isFinite": "throw alone: it reads the clock",
       "Coded.next": "value",
@@ -84,10 +85,9 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       "Called.kind": `not compared: ${REFUSED_MAKER}`,
       applied: "value",
     })
-    // Its constructor throws at some calls, and Lean cannot be asked whether the model fails there first.
-    const late = rows.get("LateOrdered.isAfter")!
-    expect(late).toMatchObject({ stopped: 0, unasked: expect.toSatisfy((calls: readonly string[]) => calls.length > 0) })
-    expect([...rows.values()].flatMap((row) => [...row.faults, ...(row === late ? [] : row.unasked)])).toEqual([])
+    expect([...rows.values()].flatMap((row) => [...row.faults, ...row.unasked])).toEqual([])
+    // Its constructor throws at some calls, after a call of the library.
+    expect(rows.get("LateOrdered.isAfter")!.stopped).toBeGreaterThan(0)
     // A wrong claim is met, and so is a right one: a comparison in which every call stops says nothing.
     for (const name of ["first", "castTag", "claimedTag", "caught", "firstOf", "Range.inOrder", "Range.counts", "Above.next", "Coded.next"]) {
       expect(rows.get(name), name).toMatchObject({ same: expect.toSatisfy((n: number) => n > 0), stopped: expect.toSatisfy((n: number) => n > 0) })
@@ -183,8 +183,19 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
     for (const name of ["viaEven", "viaOdd", "viaSibling"]) expect(rows.get(name), name).toMatchObject({ how: { k: "value" }, faults: [] })
   })
 
+  it("finds the packages of the repository when Node gets a copy of its program, wherever the temporary directory is (T-P6-705)", async () => {
+    const program = (await recorded("packages/translate/test/fixtures/field-added-by-predicate/tsconfig.json")).program.modules.filter((m) => m.path.endsWith("/refused.ts"))
+    const before = process.env.TMPDIR
+    vi.stubEnv("TMPDIR", "/tmp")
+    try {
+      expect(named(await compareThrowFree(only(program, "kept"), OPTIONS)).get("kept")).toMatchObject({ how: { k: "value" }, faults: [] })
+    } finally {
+      vi.stubEnv("TMPDIR", before)
+    }
+  })
+
   it("is found when Lean cannot be asked and Node throws", async () => {
-    const program = changed(await modules(), "checked", (_, all) => ({ ...all.find((fn) => fn.name === "point")!, id: all.find((fn) => fn.name === "checked")!.id, name: "checked" }))
+    const program = changed(await modules(), "checked", (_, all) => ({ ...all.find((fn) => fn.name === "clocked")!, id: all.find((fn) => fn.name === "checked")!.id, name: "checked" }))
     const row = named(await compareThrowFree(only(program, "checked"), OPTIONS)).get("checked")!
     expect(row.unasked.join("\n")).toMatch(/#checked\(.*throws in Node, and Lean cannot be asked/)
     expect(judge(row, undefined).wrong).toHaveLength(1)
@@ -249,11 +260,6 @@ describe("T-P6-704: a function that takes functions", { timeout: 180000 }, () =>
     expect([...rows.values()].flatMap((row) => row.faults)).toEqual([])
     for (const [name, row] of rows) {
       if (name === "Kept.constructor") continue // Its result holds the function.
-      if (name === "toLibrary") {
-        expect(row).toMatchObject({ how: { k: "throw alone" }, unasked: [] })
-        expect(row.ran).toBeGreaterThan(0)
-        continue
-      }
       if (name === "notOfItsType") {
         expect(row).toMatchObject({ how: { k: "throw alone", why: "a function that it is given gets a value that is not of its type" }, unasked: [] })
         expect(row.calls).toBeUndefined()
@@ -301,6 +307,65 @@ describe("T-P6-704: a function that takes functions", { timeout: 180000 }, () =>
     let held: TsirType = { k: "num" }
     for (let level = 0; level < 40; level++) held = { k: "tuple", elems: [held, held], readonly: true }
     for (const { plans } of draw([{ k: "fn", params: [held], result: { k: "num" }, throws: null }], options)) expect(plans[0]!.takes).toEqual([null])
+  })
+})
+
+describe("T-P6-705: a function that calls a library function without a body in Lean", { timeout: 180000 }, () => {
+  const NO_ANSWER = { ofFunctions: "it reaches a library function without a body: an operand holds a function" }
+  /** `other`: each 7 is an 8 for Lean, so it makes other calls, while Node runs the source. */
+  const library = async (other = false): Promise<ReadonlyMap<string, Compared>> => {
+    const program = await modules("library.ts")
+    return named(await compareThrowFree(other ? (JSON.parse(JSON.stringify(program).replaceAll('"value":7', '"value":8')) as typeof program) : program, OPTIONS))
+  }
+
+  it("is compared by its value and by the calls that it makes", async () => {
+    const rows = await library()
+    expect([...rows.values()].flatMap((row) => [...row.faults, ...row.unasked])).toEqual([])
+    for (const [name, row] of rows) {
+      const why = (NO_ANSWER as Readonly<Record<string, string>>)[name]
+      expect(row.how, name).toEqual(why === undefined ? { k: "value" } : { k: "throw alone", why })
+      if (why !== undefined) continue
+      expect(row.same, name).toBeGreaterThan(0)
+      if (!["onlyLean", "silent"].includes(name)) expect(row.calls, name).toBeGreaterThan(0)
+    }
+    expect(rows.size).toBe(19)
+  })
+
+  it("is found when it hands over another argument, makes a call that Node does not make, or leaves one out", async () => {
+    const rows = await library(true)
+    const faults = (name: string): string => rows.get(name)!.faults.join("\n")
+    for (const name of ["argument", "receiver", "onlyLean", "callback", "inCallback", "given", "viaOther", "chained"]) expect(faults(name), name).toMatch(/Lean no end/)
+    // Its value is the same: the calls alone say it.
+    expect(faults("onlyNode")).toMatch(/call 1: String#prototype.padEnd of .*, 3, "-": Lean does not make this call next, and ends with same/)
+    expect(faults("inOrder")).toMatch(/call 1: String#prototype.padEnd of .*, 1, "-": Lean does not make this call next, and ends with model/)
+  })
+
+  it("is found when Node makes a call at a place that the Lean definition does not reach", async () => {
+    const program = changed(await modules("library.ts"), "via", (fn) => JSON.parse(JSON.stringify(fn).replaceAll('library.ts#calls"', 'library.ts#silent"')) as typeof fn)
+    const row = named(await compareThrowFree(only(program, "via"), OPTIONS)).get("via")!
+    expect(row.same).toBeGreaterThan(0)
+    expect(row.faults.join("\n")).toMatch(/Node calls String#prototype.padEnd of .*, 3, "-", and the Lean definition does not reach a place of that call/)
+  })
+
+  it("tells -0 from 0 in what the library gets and gives (T-P6-683)", async () => {
+    const program = only(await modules("library.ts"), "ofZero", "ofMinusZero")
+    for (const row of await compareThrowFree(program, OPTIONS)) expect(row).toMatchObject({ how: { k: "value" }, same: 1, calls: 1, faults: [] })
+    const other = changed(program, "ofMinusZero", (fn, all) => ({ ...fn, body: all.find(({ name }) => name === "ofZero")!.body }))
+    expect(named(await compareThrowFree(other, OPTIONS)).get("ofMinusZero")!.faults.join("\n")).toMatch(/Lean no end/)
+  })
+
+  it("is found when the library throws, which the claim denies", async () => {
+    const silent = changed(await modules("library.ts"), "throwing", (fn) => ({ ...fn, throws: null, effects: { ...fn.effects, throws: false } }))
+    const row = named(await compareThrowFree(silent, OPTIONS)).get("throwing")!
+    expect(row.same).toBeGreaterThan(0)
+    expect(row.faults.join("\n")).toMatch(/Node throws .*RangeError.*, Lean no end/)
+  })
+
+  it("is found when Node gives two answers for one call of the model", () => {
+    const known = new Map<string, string>()
+    const call = (asked: string, answer: string) => ({ asked, answer, shown: `${asked} gave ${answer}` })
+    expect(twoAnswers([call("f 1", "a"), call("f 2", "b"), call("f 1", "a")], known)).toEqual([])
+    expect(twoAnswers([call("f 2", "b"), call("f 1", "c")], known)).toEqual(["f 1 gave c"])
   })
 })
 

@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { createRequire } from "node:module"
-import { basename, dirname, join } from "node:path"
+import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import fc from "fast-check"
 import { exportNameOf, programTypeTable, valueCodec } from "@ts-lean/tsir"
@@ -13,12 +13,16 @@ import { type ClassFields, classReader } from "./throw-free-classes.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
 import { type Given, type Recorded, type Rows, askedOf, callerOf, givenOf, outcomeOf, threwTest } from "./throw-free-given.ts"
+import { type Edit, NotAnswered, RUNS, type Site, edited, kindPrinter, libraryOf } from "./throw-free-library.ts"
 import { resultsOf } from "./throw-free-results.ts"
-import { NotOfItsType, scalarTerm } from "./scalar-terms.ts"
+import { NotOfItsType } from "./scalar-terms.ts"
 import { LATER, valuePrinter } from "./value-printer.ts"
 
 /** Each way the model can stop, by its name (T-P6-528): any of them is one here, and Lean refuses the match when there is one more. */
-const ANY_STOP = ["unsafeNumber", "nonIntegral", "unsupported"].map((name) => `some (.error (.model .${name}))`).join(" | ")
+const STOPS = ["unsafeNumber", "nonIntegral", "unsupported"]
+const ANY_STOP = STOPS.map((name) => `some (.error (.model .${name}))`).join(" | ")
+/** Each by its name, for {@link RUNS}. */
+const NAMED_STOPS = STOPS.map((name) => `some (.error (.model .${name})) => "${["nonIntegral", "unsafeNumber"].includes(name) ? name : "model"}"`).join(" | ")
 
 /** The functions that say they throw nothing (`throws: null`), run in Node and in Lean on values made from the types of their parameters
  * (T-P6-573).
@@ -39,7 +43,7 @@ export interface Options {
 export type How =
   /** Lean gives the value of Node, or fails in the model. */
   | { readonly k: "value" }
-  /** Only whether it throws: the result holds what no comparison reads (`NO_VALUE`) or has no copy, or the function reaches a library function without a body. */
+  /** Only whether it throws: the result holds what no comparison reads (`NO_VALUE`) or has no copy, or a library call of the function cannot be answered in Lean. */
   | { readonly k: "throw alone"; readonly why: string }
   | { readonly k: "not compared"; readonly why: string }
 
@@ -50,7 +54,7 @@ export interface Compared {
   readonly filled?: true
   /** Calls after which Lean had the value of Node; calls for which Lean failed in the model. */
   readonly same: number
-  /** The calls that it makes of functions that it is given, compared with their arguments and in their order. */
+  /** The calls that it makes of the library and of functions that it is given, compared with their arguments and in their order. */
   readonly calls?: number
   readonly stopped: number
   /** Calls that throw nothing in Node and nothing in Lean, whose values are not compared. */
@@ -131,14 +135,16 @@ const paramsOf = (fn: TsirFunction, made: MadeBy | undefined): TsirFunction["par
 
 /** How the text names a library function without a body. */
 const OPAQUE = ".External.ext_"
+const BODILESS = "it reaches a library function without a body"
 const escaped = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 /** Functions that call each other stand in a `mutual` block, which indents them. */
 const DEFINITION = "^(?: {2})?(?:partial |noncomputable |private )*"
 
-/** What the emitted text says of a definition: whether it reads the clock, and whether it reaches a library function without a body. A definition
- * that is not found counts as one that does. */
-function emittedText(translation: Translation, modules: readonly TsirModule[]): { readonly readsClock: (lean: string) => boolean; readonly reachesOpaque: (lean: string) => boolean } {
+/** What the emitted text says of a definition: where it stands, whether it reads the clock, which definitions it reaches, itself among them, and
+ * whether one of them calls a library function without a body. A definition that is not found counts as one that does. */
+function emittedText(translation: Translation, modules: readonly TsirModule[]): { readonly readsClock: (lean: string) => boolean; readonly reached: (lean: string) => ReadonlySet<string>; readonly reachesOpaque: (lean: string) => boolean; readonly definitionOf: (id: string) => { readonly file: string; readonly at: number; readonly end: number } | undefined } {
   const bodies = new Map<string, string>()
+  const places = new Map<string, { readonly file: string; readonly at: number; readonly end: number }>()
   for (const m of modules) {
     const { file, lean } = translation.modules.get(m.path)!
     const text = translation.files[file]!
@@ -149,32 +155,35 @@ function emittedText(translation: Translation, modules: readonly TsirModule[]): 
       const rest = text.slice(at + 4)
       const end = rest.search(new RegExp(`${DEFINITION}(?:def|theorem|end|structure|inductive|abbrev|mutual) `, "m"))
       bodies.set(entry.lean, at < 0 ? OPAQUE : text.slice(at, end < 0 ? undefined : at + 4 + end))
+      if (at >= 0) places.set(d.id, { file, at, end: end < 0 ? text.length : at + 4 + end })
     }
   }
+  const named = new Map([...bodies.keys()].map((name) => [name, new RegExp(`${escaped(name)}(?![\\w.])`)] as const))
   const callees = new Map<string, readonly string[]>()
   const calleesOf = (name: string): readonly string[] => {
     const had = callees.get(name)
     if (had !== undefined) return had
     const body = bodies.get(name) ?? ""
-    const own = [...bodies.keys()].filter((other) => other !== name && new RegExp(`${escaped(other)}(?![\\w.])`).test(body))
+    const own = [...named].flatMap(([other, says]) => (other !== name && body.includes(other) && says.test(body) ? [other] : []))
     callees.set(name, own)
     return own
   }
   /** From each definition anew: what one of a circle reaches is known only when the whole circle has been walked. */
-  const reaches = (name: string): boolean => {
+  const known = new Map<string, ReadonlySet<string>>()
+  const reached = (name: string): ReadonlySet<string> => {
+    const had = known.get(name)
+    if (had !== undefined) return had
     const all = new Set([name])
-    for (const each of all) {
-      if (bodies.get(each)?.includes(OPAQUE) === true) return true
-      for (const other of calleesOf(each)) all.add(other)
-    }
-    return false
+    for (const each of all) for (const other of calleesOf(each)) all.add(other)
+    known.set(name, all)
+    return all
   }
-  return { reachesOpaque: reaches, readsClock: (name) => /^.*: TsLean\.JsDate\.Clock\)/.test(bodies.get(name) ?? "") }
+  const reachesOpaque = (name: string): boolean => [...reached(name)].some((each) => bodies.get(each)?.includes(OPAQUE) === true)
+  return { reached, reachesOpaque, definitionOf: (id) => places.get(id), readsClock: (name) => /^.*: TsLean\.JsDate\.Clock\)/.test(bodies.get(name) ?? "") }
 }
 
 /** The program as one Lean text, each file after those it imports. */
-function programText(translation: Translation, modules: readonly TsirModule[]): string {
-  const files = translation.files
+function programText(translation: Translation, modules: readonly TsirModule[], files: Readonly<Record<string, string>> = translation.files): string {
   const byName = new Map(Object.keys(files).map((file) => [file.replace(/\.lean$/, "").replaceAll("/", "."), file]))
   const put = new Set<string>()
   // Node has to run in UTC as well ({@link compareThrowFree}).
@@ -199,25 +208,28 @@ function programText(translation: Translation, modules: readonly TsirModule[]): 
 
 const STRIPPED_ONLY = /strip-only mode|angle-bracket syntax|Unexpected token/
 
+const below = (folder: string, path: string): string => path.slice(folder.length).replace(/^\//, "")
+
 /** Node takes no enum, no `<T>x` and no parameter property: a copy of the folder of the module without them, in the temporary
- * directory, beside a link to the packages that the folder finds. */
-async function plainCopy(path: string): Promise<{ readonly path: string; readonly remove: () => void }> {
+ * directory. Above it are links to the packages that the folder finds: those next to it, and those of the repository. */
+async function plainCopy(path: string, folder = dirname(path), edits: ReadonlyMap<string, readonly Edit[]> = new Map()): Promise<{ readonly path: string; readonly remove: () => void }> {
   const vite = createRequire(import.meta.resolve("vitest")).resolve("vite")
   const { transformWithOxc } = (await import(pathToFileURL(vite).href)) as { transformWithOxc: (code: string, file: string, options: object) => Promise<{ code: string }> }
-  const from = dirname(path)
+  const from = folder
   const root = mkdtempSync(join(tmpdir(), "throw-free-"))
-  const to = join(root, "copy")
+  const to = join(root, "near", "copy")
   cpSync(from, to, { recursive: true })
   let packages = from
   while (packages !== REPO && !exists(join(packages, "node_modules"))) packages = dirname(packages)
-  symlinkSync(join(packages, "node_modules"), join(root, "node_modules"))
+  symlinkSync(join(packages, "node_modules"), join(root, "near", "node_modules"))
+  symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"))
   const plain = async (dir: string): Promise<void> => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const file = join(dir, entry.name)
       if (entry.isDirectory()) await (entry.name === "node_modules" ? undefined : plain(file))
       else if (/\.ts$/.test(entry.name) && !/\.d\.ts$/.test(entry.name)) {
         try {
-          writeFileSync(file, (await transformWithOxc(readFileSync(file, "utf8"), file, { lang: "ts", target: "esnext", tsconfig: false })).code)
+          writeFileSync(file, (await transformWithOxc(edited(readFileSync(file, "utf8"), edits.get(below(REPO, from + file.slice(to.length))) ?? []), file, { lang: "ts", target: "esnext", tsconfig: false })).code)
         } catch {
           // A file that the tool cannot read either stays as it is, and Node says so when a module loads it.
         }
@@ -225,7 +237,7 @@ async function plainCopy(path: string): Promise<{ readonly path: string; readonl
     }
   }
   await plain(to)
-  return { path: join(to, basename(path)), remove: () => rmSync(root, { recursive: true, force: true }) }
+  return { path: join(to, below(from, path)), remove: () => rmSync(root, { recursive: true, force: true }) }
 }
 
 interface Call {
@@ -234,6 +246,8 @@ interface Call {
   readonly made?: MadeBy
   /** The functions among the arguments, which then stand in `args` as marks (T-P6-704). */
   readonly given?: Given
+  /** It reaches a library function without a body in Lean, so it runs in the copy that notes those calls (T-P6-705). */
+  readonly library?: true
 }
 
 /** How the object that a method or a get accessor is called on is made. By its constructor: the first arguments of the call are those of the
@@ -278,7 +292,9 @@ type Ran = TsOutcome & { readonly noCopy?: true; readonly recorded?: Recorded }
 
 const hasNoCopy = (o: TsOutcome): boolean => o.k === "runner" && o.cause === "uncloneable"
 
-async function runNode(path: string, modules: readonly TsirModule[], calls: readonly Call[], patient: (id: string) => boolean, [first, longer]: readonly [number, number]): Promise<readonly Ran[]> {
+async function runNode(path: string, modules: readonly TsirModule[], calls: readonly Call[], patient: (id: string) => boolean, [first, longer]: readonly [number, number], edits: ReadonlyMap<string, readonly Edit[]>): Promise<readonly Ran[]> {
+  /** The copy that notes the library calls, made when it is needed. */
+  let noted: Awaited<ReturnType<typeof plainCopy>> | undefined
   const madeOf = (made: MadeBy): object => (made.filled === undefined ? { args: made.args, ...(made.rest === true ? { rest: true } : {}) } : { args: made.args, filled: made.filled })
   const start = async (file: string, some: readonly Call[], drops: boolean, timeoutMs = first): Promise<readonly Ran[]> => {
     const out: Ran[] = []
@@ -291,10 +307,13 @@ async function runNode(path: string, modules: readonly TsirModule[], calls: read
         runner.close()
       }
     }
-    const [plain, given] = [some.flatMap((call, i) => (call.given === undefined ? [i] : [])), some.flatMap((call, i) => (call.given === undefined ? [] : [i]))]
+    const plain = some.flatMap((call, i) => (call.given === undefined ? [i] : []))
     await ask(file, plain, ({ fn, args, made }) => ({ exportName: exportNameOf(fn), kind: "function", async: fn.effects.async, args: [...args], ...(fn.params.at(-1)?.rest === true ? { rest: true } : {}), ...(made === undefined ? {} : { made: madeOf(made) as NonNullable<TsCall["made"]> }), ...(drops || fn.result.k === "void" ? { drops: true } : {}) }), (outcome) => outcome)
-    if (given.length > 0) {
-      const caller = callerOf(file, modules, given.map((i) => ({ given: some[i]!.given! })))
+    for (const library of [undefined, true] as const) {
+      const given = some.flatMap((call, i) => (call.given !== undefined && call.library === library ? [i] : []))
+      if (given.length === 0) continue
+      if (library === true) noted ??= await plainCopy(path, folderOf(path, modules), edits)
+      const caller = callerOf(library === true ? noted!.path : file, modules, given.map((i) => ({ given: some[i]!.given! })))
       try {
         await ask(caller.path, given, (call) => ({ exportName: "call", kind: "function", async: false, args: [askedOf(call.fn, call.given!, call.made === undefined ? undefined : madeOf(call.made))] }), (outcome) => {
           const read = outcomeOf(outcome)
@@ -330,16 +349,36 @@ async function runNode(path: string, modules: readonly TsirModule[], calls: read
       return other === undefined ? o : other.k === "returned" ? { ...other, noCopy: true as const } : other
     })
   }
-  const outcomes = await run(path)
-  const loaded = outcomes[0]
-  if (loaded?.k !== "runner" || loaded.cause !== "load" || !STRIPPED_ONLY.test(loaded.message)) return outcomes
-  const copy = await plainCopy(path)
   try {
-    return await run(copy.path)
+    const outcomes = await run(path)
+    if (!outcomes.some((o) => o.k === "runner" && o.cause === "load" && STRIPPED_ONLY.test(o.message))) return outcomes
+    const copy = await plainCopy(path)
+    try {
+      return await run(copy.path)
+    } finally {
+      copy.remove()
+    }
   } finally {
-    copy.remove()
+    noted?.remove()
   }
 }
+
+/** The folder that holds the whole program, for a copy that notes the calls of every module; the one of `path` where they have none in common below
+ * the fixtures. */
+function folderOf(path: string, modules: readonly TsirModule[]): string {
+  const [first, ...others] = modules.filter((m) => exists(join(REPO, m.path))).map((m) => dirname(m.path).split("/"))
+  const shared = first!.slice(0, Math.min(first!.length, ...others.map((other) => other.findIndex((part, i) => part !== first![i])).map((at, i) => (at < 0 ? others[i]!.length : at))))
+  const at = shared.indexOf("fixtures")
+  return at >= 0 && shared.length > at + 1 ? join(REPO, ...shared) : dirname(path)
+}
+
+/** The library calls among `calls` for which Node gave another answer before, by `known`, which learns the others. Only of a program that came through
+ * in Lean: the model has no two fractions, and stops before the call where the library would tell them apart. */
+export const twoAnswers = (calls: Rows["answers"], known: Map<string, string>): readonly string[] => calls.flatMap(({ asked, answer, shown }) => {
+  const had = known.get(asked)
+  if (had === undefined) known.set(asked, answer)
+  return had === undefined || had === answer ? [] : [shown]
+})
 
 const SIZE_LIMIT = /"native":"RangeError".*"message":"Invalid (array|string) length"/
 
@@ -396,11 +435,20 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   const translation = translate(modules)
   const codec = valueCodec(programTypeTable(modules))
   const print = valuePrinter(modules, { later: "tslLater" })
-  // A literal type is in Lean only the text, the number or the boolean of it, so a value that claims another one is kept.
-  const printKind = valuePrinter(modules, { given: (value, type) => (type.k === "lit" && typeof value === typeof type.value ? scalarTerm(value) : undefined), later: "tslLater" })
+  const printKind = kindPrinter(modules, "tslLater")
   const results = resultsOf(modules)
   const givens = givenOf(modules)
   const emitted = emittedText(translation, modules)
+  const library = libraryOf(modules, translation, results, emitted.definitionOf, emitted.reached)
+  /** The definitions that a call of `fn` runs. */
+  const namesOf = (fn: TsirFunction, made: MadeBy | undefined): readonly string[] =>
+    [fn, ...(made?.maker === undefined ? [] : [made.maker])].flatMap(({ id }) => translation.declarations.get(id) ?? []).flatMap((entry) => (entry.status === "emitted" ? [entry.lean] : []))
+  const sitesOf = (names: readonly string[]): readonly Site[] | string => {
+    const all = names.map(library.sites)
+    return all.find((each) => typeof each === "string") ?? [...new Set(all.flatMap((each) => each as readonly Site[]))]
+  }
+  /** What each library call gave, by what it got: in the model it is one function. */
+  const answered = new Map<string, string>()
   const madeBy = makers(modules, translation, await classReader())
   const rows = new Map<string, Row>()
   const before = new Set(done)
@@ -419,7 +467,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   async function round({ seed, cases, patient = () => false, limits = LIMITS_MS }: Options, picked: (fn: TsirFunction) => boolean, named = false): Promise<void> {
     const prints: string[] = []
     const compared: TsirType[] = []
-    const asked: { readonly id: string; readonly text: string; readonly node: string; readonly threw: boolean; readonly wants: "same" | "stop" | "no throw" | "call"; readonly of?: number }[] = []
+    const asked: { readonly id: string; readonly text: string; readonly node: string; readonly threw: boolean; readonly wants: "same" | "stop" | "no throw" | "call"; readonly of?: number; readonly answers?: Rows["answers"]; readonly unreached?: Rows["unreached"] }[] = []
 
     for (const m of modules) {
       if (!exists(join(REPO, m.path))) continue
@@ -437,8 +485,10 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         if (made?.filled !== undefined) row.filled = true
         const params = paramsOf(fn, made)
         try {
-          if (!fn.effects.async && params.some((p) => givens.holds(p.type))) {
-            for (const given of givens.draw(params.map((p) => p.type), { seed, numRuns: cases })) calls.push({ fn, args: given.args, given, ...(made === undefined ? {} : { made }) })
+          const names = namesOf(fn, made)
+          const noted = !names.some(emitted.readsClock) && names.some(emitted.reachesOpaque) && typeof sitesOf(names) !== "string"
+          if (!fn.effects.async && (noted || params.some((p) => givens.holds(p.type)))) {
+            for (const given of givens.draw(params.map((p) => p.type), { seed, numRuns: params.length === 0 ? 1 : cases })) calls.push({ fn, args: given.args, given, ...(noted ? { library: true as const } : {}), ...(made === undefined ? {} : { made }) })
             continue
           }
           const sets = params.length === 0 ? [[]] : fc.sample(fc.tuple(...params.map((p) => arbitraryFor(p.type, codec, { maxDepth: 2, maxLength: 3, ...texts }))), { seed, numRuns: cases })
@@ -448,9 +498,9 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
         }
       }
       if (calls.length === 0) continue
-      const outcomes = await runNode(join(REPO, m.path), modules, calls, patient, limits)
+      const outcomes = await runNode(join(REPO, m.path), modules, calls, patient, limits, library.edits)
       outcomes.forEach((o, i) => {
-        const { fn, args, made, given } = calls[i]!
+        const { fn, args, made, given, library: noted } = calls[i]!
         const row = rows.get(fn.id)!
         const entry = translation.declarations.get(fn.id)
         if (o.k !== "returned" && o.k !== "threw") {
@@ -470,18 +520,20 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
           else row.ran++
         }
         if (fn.effects.async) return alone("it is async")
-        const maker = made?.maker === undefined ? undefined : translation.declarations.get(made.maker.id)
-        const names = [entry.lean, ...(maker?.status === "emitted" ? [maker.lean] : [])]
+        const names = namesOf(fn, made)
         if (names.some(emitted.readsClock)) return alone("it reads the clock")
-        if (names.some(emitted.reachesOpaque)) return alone("it reaches a library function without a body")
+        const sites = names.some(emitted.reachesOpaque) ? sitesOf(names) : []
+        if (typeof sites === "string") return alone(`${BODILESS}: ${sites}`)
+        if (noted === true && o.recorded === undefined) return alone(`${BODILESS}: Node says nothing of its calls`)
         let terms: readonly string[]
         let table: Rows | undefined
         try {
           const params = paramsOf(fn, made)
-          table = given === undefined || o.recorded === undefined ? undefined : givens.rows(given, o.recorded)
+          table = given === undefined || o.recorded === undefined ? undefined : givens.rows(given, o.recorded, library, sites)
           terms = table !== undefined ? table.terms().map((term) => ` (${term})`) : args.map((arg, k) => ` (${print(arg, params[k]!.type)})`)
-        } catch {
-          return alone(given === undefined ? "a parameter has no Lean term" : MISFIT)
+        } catch (error) {
+          if (error instanceof NotAnswered) return alone(`${BODILESS}: ${error.message}`)
+          return alone(given === undefined || given.plans.length === 0 ? "a parameter has no Lean term" : MISFIT)
         }
         const threw = o.recorded?.threw
         const without = results.without(fn.result)
@@ -503,30 +555,38 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
           }
         }
         const run = (call: string, error: string, ok: string, thrown: string): string =>
-          `(match (show TsLean.JsResult ${error} _ from ${call}).run with | some (.ok ${ok} | ${ANY_STOP} => "model" | some (.error (.thrown e)) => ${threw === undefined ? `let _ := e; "${thrown}"` : `if ${threwTest(threw)} then "same" else "${thrown}"`} | none => "no end")`
+          `(match (show TsLean.JsResult ${error} _ from ${call}).run with | some (.ok ${ok} | ${noted === true ? NAMED_STOPS : `${ANY_STOP} => "model"`} | some (.error (.thrown e)) => ${threw === undefined ? `let _ := e; "${thrown}"` : `if ${threwTest(threw)} then "same" else "${thrown}"`} | none => "no end")`
         const call = (some: readonly string[]): string => run(`${entry.lean}${some.join("")}`, "TsLean.TslValue", `v) => ${answer}`, "throws")
         const asks = (all: readonly string[]): string => (made?.maker === undefined ? call(all)
           : run(`${names[1]}${all.slice(0, made.args).join("")}`, made.maker.throws === null || given !== undefined ? "TsLean.TslValue" : "_", `self) => ${call([" self", ...all.slice(made.args)])}`, "no object"))
-        if (given !== undefined) compared.push(...givens.compared(given))
+        if (given !== undefined) compared.push(...givens.compared(given), ...sites.flatMap(library.compared))
         if (without === undefined) compared.push(fn.result)
-        prints.push(`"@${prints.length} " ++ ${asks(terms)}`)
-        asked.push({ id: fn.id, text, threw: o.k === "threw", node: o.k === "threw" ? `throws ${short(o.thrown)}` : short(o.value), wants })
-        // Lean makes the same distinct calls of the functions that it is given, in the same order (T-P6-704).
-        const main = asked.length - 1
-        for (let next = 0; next < Math.min(table?.count ?? 0, ORDERED); next++) {
-          prints.push(`"@${prints.length} " ++ ${asks(table!.terms(next).map((term) => ` (${term})`))}`)
-          asked.push({ id: fn.id, text: `${text}, call ${next + 1}: ${table!.shown(next)}`, threw: false, node: "", wants: "call", of: main })
+        const main = asked.length
+        asked.push({ id: fn.id, text, threw: o.k === "threw", node: o.k === "threw" ? `throws ${short(o.thrown)}` : short(o.value), wants, ...(table === undefined ? {} : { answers: table.answers, unreached: table.unreached }) })
+        // Lean makes the same distinct calls of the functions that it is given and of the library, in the same order (T-P6-704, T-P6-705).
+        const ordered = Math.min(table?.count ?? 0, ORDERED)
+        for (let next = 0; next < ordered; next++) asked.push({ id: fn.id, text: `${text}, call ${next + 1}: ${table!.shown(next)}`, threw: false, node: "", wants: "call", of: main })
+        const termed = (some: readonly string[]): readonly string[] => some.map((term) => ` (${term})`)
+        if (noted !== true) {
+          prints.push(`"@${main} " ++ ${asks(terms)}`)
+          for (let next = 0; next < ordered; next++) prints.push(`"@${main + 1 + next} " ++ ${asks(termed(table!.terms(next)))}`)
+          return
         }
+        const asRun = table!.run()
+        const lines = Array.from({ length: ordered + 1 }, (_, i) => `"@${main + i} " ++ tslSaid ask ${i === 0 ? 0 : i - 1} ${i === 0}`)
+        prints.push(`(let ask := fun (run : TslRun) => (${asRun.library}${asks(termed(asRun.terms))}); String.intercalate "\\n" [${lines.join(", ")}])`)
       })
     }
 
     if (asked.length > 0) {
-      const { output } = await lean(`${programText(translation, modules)}${results.equalities(compared)}\n${prints.some((term) => term.includes("(tslLater ")) ? LATER("tslLater") : ""}`, { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
+      const { output } = await lean(`${programText(translation, modules, library.files)}${library.edits.size === 0 ? "" : RUNS}${results.equalities(compared)}\n${prints.some((term) => term.includes("(tslLater ")) ? LATER("tslLater") : ""}`, { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
       const answers = new Map([...output.matchAll(/^@(\d+) (same|value|model|throws|no object|no end)$/gm)].map(([, i, answer]) => [Number(i), answer!]))
       const errors = output.split("\n").filter((line) => line.includes("error"))
-      asked.forEach(({ id, text, node, threw, wants, of }, i) => {
+      asked.forEach(({ id, text, node, threw, wants, of, answers: library, unreached }, i) => {
         const row = rows.get(id)!
         const answer = answers.get(i)
+        if (answer !== "model") row.faults.push(...twoAnswers(library ?? [], answered).map((shown) => `${text}: Node gives another answer for ${shown}, and the model has one function for it`))
+        if (["same", "value", "throws"].includes(answer ?? "")) row.faults.push(...(unreached ?? []).map((shown) => `${text}: Node calls ${shown}, and the Lean definition does not reach a place of that call`))
         if (wants === "call") {
           const whole = answers.get(of!)
           if (whole !== "same" && !(whole === "value" && asked[of!]!.wants === "no throw")) return
