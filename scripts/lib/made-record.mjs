@@ -10,6 +10,7 @@
  *
  * No answer is kept, and the generator is asked again, when the run
  * - was red (that ends the older answers too), or a file moved;
+ * - removed a file that `writes` does not name. One that it names may go and come back: its state is compared before and after the run (T-P6-744);
  * - wrote a path that `writes` does not name, also with the same content, and also one that git ignores or that it removed again: no key would see a change of it;
  * - has no key by the rules of the test records: it asked git, the network, the processes of the machine or how busy it is, or read an old build of Lean;
  * - saw a file change that it did not write itself.
@@ -134,7 +135,7 @@ export async function runRecorded({ root: given, command, patterns, env = proces
       dropRecord(directory, name)
       return { code, kept: "it was red" }
     }
-    const read = readLog(readFileSync(log), { root, own: [own], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
+    const read = readLog(readFileSync(log), { root, own: [own], gitFolders: gitFoldersOf(root), tools: toolFolders(env), isOutput: (file) => named(patterns, file) })
     if (read.none !== null) return { code, kept: read.none }
     const stray = read.wrote.find((file) => !named(patterns, file))
     if (stray !== undefined) return { code, kept: `it wrote ${stray}, which its row does not name` }

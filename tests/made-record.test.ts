@@ -42,11 +42,17 @@ if (first === "fails\\n") process.exit(7)
 if (first === "variables\\n" && (process.env.QADI_PIN !== "1" || process.env.TSL_MADE_WITH !== undefined)) process.exit(8)
 const second = execFileSync("cat", ["in/b"], { encoding: "utf8" })
 mkdirSync("out", { recursive: true })
+if (first === "again\\n") rmSync("out/list")
 if (first === "renames\\n") {
   writeFileSync("out/.list.new", first + second)
   renameSync("out/.list.new", "out/list")
 } else writeFileSync("out/list", first + second)
 if (first === "outside\\n") writeFileSync("elsewhere", "1")
+if (first === "takes\\n") {
+  rmSync("other")
+  writeFileSync("other", "1")
+}
+if (first === "loses\\n") rmSync("out/list")
 if (first === "ignored\\n") writeFileSync("notes.log", "1")
 if (first === "removed\\n") {
   writeFileSync("beside", "1")
@@ -109,6 +115,15 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     expect(known()).toBe(true)
   })
 
+  it("is kept when it removes its old file first and makes the same one again, and ends with a change of that file (T-P6-744)", async () => {
+    put(root, "in/a", "again\n")
+    put(root, "out/list", "again\nb\n")
+    expect(await run()).toEqual({ code: 0, kept: true })
+    expect(known()).toBe(true)
+    put(root, "out/list", "again\nc\n")
+    expect(known()).toBe(false)
+  })
+
   it("ends with a file among its outputs that it does not make, and stays with a change of what it does not read", async () => {
     expect((await run()).kept).toBe(true)
     put(root, "other", "2")
@@ -144,6 +159,8 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     ["it wrote such a file with the content that was there", { "in/a": "same\n", "out/list": "same\nb\n" }, 0, "it wrote other, which"],
     ["it wrote a file that git ignores", { "in/a": "ignored\n", "out/list": "ignored\nb\n" }, 0, "it wrote notes.log, which"],
     ["it wrote such a file and removed it again", { "in/a": "removed\n", "out/list": "removed\nb\n" }, 0, "it wrote beside, which"],
+    ["it removed a file that its row does not name, and made it again with the same content", { "in/a": "takes\n", "out/list": "takes\nb\n" }, 0, "removes a file it did not write"],
+    ["it removed one that its row names, and did not make it again", { "in/a": "loses\n", "out/list": "loses\nb\n" }, 0, "files moved"],
     ["it was red", { "in/a": "fails\n" }, 7, "it was red"],
     ["an input changed while it ran, to the same content", { "in/a": "changes\n", "out/list": "changes\nb\n" }, 0, "in/b"],
   ])("is not kept when %s", async (_title, files, code, why) => {

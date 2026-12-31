@@ -389,10 +389,11 @@ const under = (file, dir) => file === dir || file.startsWith(dir === "/" ? dir :
  * says of a path in `root` whether it was found (true), missing (false), or both. `opened` are the files in `root` that were opened or
  * started, not only asked about, and `loading` the numbers of the processes that opened the front end. `wrote` are the paths in `root`
  * that the run made, emptied or moved something to, also those that it removed again, but no build of Lean and no installed package.
+ * `isOutput` names the paths in `root` that the run may remove: the caller holds their state before the run against that after it.
  *
- * @param {Buffer} log @param {{ root: string, own?: readonly string[], gitFolders?: readonly string[], tools?: readonly string[] }} where
+ * @param {Buffer} log @param {{ root: string, own?: readonly string[], gitFolders?: readonly string[], tools?: readonly string[], isOutput?: (file: string) => boolean }} where
  */
-export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
+export function readLog(log, { root, own = [], gitFolders = [], tools = [], isOutput = () => false }) {
   const fields = log.toString("utf8").split("\0")
   const looks = new Set()
   const lists = new Set()
@@ -412,7 +413,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [] }) {
   /** What a look found before the run wrote it: it stays an input when the run replaces it. */
   const found = new Set()
   /** Was it there before the run, and an input? At the end, when its state is taken, a removed one looks like one that never was. */
-  const isGiven = (file) => (found.has(file) || !isOwn(file)) && !under(file, `${root}/.lake`) && !tools.some((dir) => under(file, dir))
+  const isGiven = (file) => (found.has(file) || !isOwn(file)) && !under(file, `${root}/.lake`) && !tools.some((dir) => under(file, dir)) && !(under(file, root) && isOutput(file.slice(root.length + 1)))
   const look = (file, into = looks) => {
     if (isOwn(file)) return
     if (file === "/proc" && into === lists) reasons.add("lists the processes of the machine")
