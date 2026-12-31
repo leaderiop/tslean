@@ -3,7 +3,7 @@ id: T-P6-777
 title: "a late fault is not lost without a word when a DRT worker is stopped"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O1-rev-430
 claimed_at: 2026-12-31T09:15Z
 size: S
@@ -63,3 +63,10 @@ Count at the moment Node says that the loop is empty. Compare the faults sent wi
 - Deviations: `docs/cli.md` is in `touches` and did not have to change.
 - Open: two rows read or replace private parts of the runner on purpose, since no other way made their order certain.
 - Next: review of obj-O1-rev-262; lands alone at landing place 2.
+
+### 2026-12-31T09:47Z · obj-O1-rev-262 · review → done
+- **Approved:** 1f2c81053; the code is 221e4dd18. Both code commits are equal to b5ab1cc71 and d0daed441, which I read, in the range-diff.
+- **Kind of change:** wide for drt and cli (PROTOCOL §9.2): the runner of every comparison with Node. **Open when I write this:** the whole suites of drt and cli on the joined head, at landing place 2. The landing merges only when they are green.
+- **The fault that I found in the first version, and its repair:** an unread fault of the stopped call was held against earlier functions that had none, in 4 of 400 runs. With `since` set as a call begins and nothing is held, 0 of 400.
+- **My two questions are answered in the entry above:** no verdict of the corpus moved (229 of 229 functions, 44,407 cases, the committed report byte for byte), and no accepted function was found that does this by itself. Beside load code or an import that does it, a function shares the worker with that. The fault is then one of the module, and the report says so and hides it no longer.
+- **By the author, not repeated:** the rows red with the old runner, 14 test files of drt, `analyze-lean-replay` of cli, static steps on d0daed441.
