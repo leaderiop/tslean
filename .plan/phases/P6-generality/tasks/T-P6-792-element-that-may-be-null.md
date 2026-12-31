@@ -1,0 +1,89 @@
+---
+id: T-P6-792
+title: "A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused"
+phase: P6
+lane: translate
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-786, T-P6-788]
+human_gate: null
+touches:
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/expr/optional-chain.ts"
+  - "packages/translate/src/expr/index-read.ts"
+  - "packages/translate/src/expr/plain-object.ts"
+  - "packages/translate/src/expr/lib-call.ts"
+  - "packages/translate/src/expr/rebinding.ts"
+  - "packages/translate/src/expr/element-narrowing.ts"
+  - "packages/translate/src/model-run/library/arrays.ts"
+  - "packages/translate/src/model-run/library/keyed.ts"
+  - "packages/tsir/test/map-get-form.test.ts"
+  - "packages/tsir/test/mutation-forms.test.ts"
+  - "packages/translate/test/element-that-may-be-null.test.ts"
+  - "packages/translate/test/fixtures/element-that-may-be-null/**"
+  - "packages/translate/test/mutation-expr-s07.test.ts"
+  - "packages/translate/test/narrowing-find.test.ts"
+  - "packages/translate/test/nonnull-in-chain.test.ts"
+  - "packages/translate/test/null-and-undefined-option.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "vitest.config.ts"
+  - "spec/components/015-jscollections-semantics.md"
+  - "spec/changes/CCR-EL-795.md"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: CCR-EL-795
+---
+
+# T-P6-792 — A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused
+
+> **Filed 2026-12-31T20:01Z under PROTOCOL §16** (O8) by obj-O7-rev-421, by order of the coordinator. Found by the random programs of a4acaf9379d5cf3d7, who reviews it.
+
+## Goal
+A read that gives an element or `undefined` has the value of Node when the element may be `null`: a stored `null` stays `null`, and a missing key or index is `undefined`.
+
+## Why
+```ts
+const m = new Map<string, number | null>([["a", null]])
+m.get("a") // null
+m.get("x") // undefined
+```
+The rows give `Option (Option W)`. `Option.join` would make the two one value, so the reads are kept out: no wrong value, but none at all.
+
+## Measured on f0142e484 (main 4625d1c20 with T-P6-788)
+Element types: `number`, `string`, `boolean`, `1 | 2`, a record and a list, each `| null`; an alias of one; `number | null | undefined`. The result is the same for all of them:
+
+| read | with `null` | `number \| undefined`, `number` |
+| --- | --- | --- |
+| `xs.at(i)`, `m.get(k)` with a text or a number key | accepted, an external with no model; the report announces it | modelled |
+| `xs[i]`, `r[k]` of a `Record`, `xs.find(f)` | extracted, refused by the translator, TSL-E500 | modelled |
+
+An element type of `null` alone is refused by the front end (TSL-E103).
+The front end types the read rightly (`option`, `none: "both"`), and Lean has the carrier of the three values, `TsLean.Nilable`. The join is written too, for `pop` and `shift` of a local builder: `joinTaken` in `rebinding.ts` (T-P6-138).
+
+## Read first
+- `packages/translate/src/expr/optional-chain.ts`: `elementOptionOf`, `flattenOption`; `rebinding.ts`: `joinTaken`
+- `packages/tsir/src/builtins/forms.ts`: `mapGetRejection`, `Array.at`
+
+## Instructions
+1. One function joins the element's own nil and the missing one, for every read: `undefined` with `undefined` is one value, `null` with `undefined` is a `Nilable`. `joinTaken` becomes that function; no second copy.
+2. The guards of the two forms and the refusals for `xs[i]`, `r[k]` and `find` go. An option of an option stays refused.
+3. The same reads in a module constant, which the model run computes.
+4. On an optional chain (`o?.xs[i]`, `o?.m.get(k)`), an absent receiver gives `undefined`. A case that cannot be written is refused by name.
+5. The Lean text of every program that builds today stays the same.
+
+## Acceptance criteria
+- [ ] a row for each read and each element type of the table, equal to Node, red before: a stored `null`, a stored `undefined`, a value, a missing key or index
+- [ ] rows for what is done with the result: `=== null`, `=== undefined`, `== null`, `??`, `typeof`, narrowed and returned, and `find` with a type predicate
+- [ ] rows for nested containers (`Map` of lists, list of records with such a field) and for a module constant
+- [ ] Hand-applied mutants of each changed rule are killed
+- [ ] the random programs of the reviewer give no other value than Node
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- `findLast`, and `pop` and `shift` in the forms that have no model today: they have none for a list of `number` either.

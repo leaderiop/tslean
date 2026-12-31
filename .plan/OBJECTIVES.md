@@ -412,6 +412,7 @@ Cases:
 - T-P6-325 — Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name
 - T-P6-327 — An interface with a string index signature, and a generic function that calls itself are refused
 - T-P6-786 — `Object.keys`, `Object.values` and `Object.hasOwn` of a `Record` are refused
+- T-P6-792 — A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused
 - T-P6-328 — `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model
 - T-P6-336 — A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value`
 - T-P6-339 — `JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: "a" | "b"`, `x: string | number`
