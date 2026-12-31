@@ -17,6 +17,10 @@ touches:
   - "spec/changes/CCR-EL-797.md"
   - "packages/front/test/type-predicates-named.test.ts"
   - "spec/components/013-tsl-report.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/golden/tsir/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
