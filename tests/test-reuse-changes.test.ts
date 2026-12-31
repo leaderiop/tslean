@@ -1,7 +1,7 @@
 import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { commit, DATA, dir, environment, GIT, git, LEAF, linux, names, type Options, out, put, root, start, test, useRepository } from "./support/reuse-repository.ts"
+import { commit, DATA, dir, environment, GIT, git, LEAF, LEAN, linux, names, type Options, out, put, root, start, test, useRepository } from "./support/reuse-repository.ts"
 
 /** What ends a record (T-P6-375): each row changes one thing a test sees, and the old result must not be used. The rest is in tests/test-reuse.test.ts. */
 
@@ -145,5 +145,27 @@ describe.runIf(linux)("a record counts only for the inputs it was made with", ()
     expect(two.reused.size).toBe(0)
     if (says === "alone") expect(names(two.alone)).toEqual([file])
     else expect(out).toContainEqual(expect.stringContaining(` ${says === undefined ? ">" : "×"} |unit| ${file} ${says ?? "runs in vitest: it was red alone"}`))
+  })
+})
+
+describe.runIf(linux)("a test file that builds in the Lean folder of the worktree (T-P6-760)", () => {
+  const HELPER = "tests/support/shared-lean.mjs"
+  const run = () => start({ select: (file) => file === LEAN || file === LEAF })
+
+  it("is red and has no record until it loads the helper; a file that builds nothing is not", async () => {
+    put(HELPER, "export {}\n")
+    commit("helper")
+    const one = await run()
+    expect(names(one.alone)).toEqual([LEAF])
+    expect(out).toContainEqual(expect.stringContaining(`${LEAN} RED: it builds in the Lean folder of the worktree without `))
+    expect(await one.settle(new Map())).toEqual([`${LEAN} is red: it does not use ${HELPER}, see above`])
+    // Red again, and not taken from a record.
+    expect(names((await run()).reused)).toEqual([LEAF])
+    expect(out).toContainEqual(expect.stringContaining(`${LEAN} RED: `))
+    put(LEAN, `import "../../../${HELPER}"\n${readFileSync(path.join(root, LEAN), "utf8")}`)
+    commit("used")
+    const two = await run()
+    expect(names(two.alone)).toEqual([LEAN])
+    expect(await two.settle(new Map())).toEqual([])
   })
 })

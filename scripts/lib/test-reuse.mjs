@@ -68,6 +68,11 @@ const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason
 /** The state of the list of recordings that the test `file` asks for (`requestsFile` of `packages/translate/test/support/recorded-program.ts`). */
 const asksOf = (tree, file) => tree.state(file.replace(/^packages\/([^/]+)\/test\/(.+)\.test\.ts$/, "packages/translate/test/recorded/requests/$1/$2.json"))
 
+const SHARED_LEAN = "tests/support/shared-lean.mjs"
+/** Did a measured file take the lock of a build and look into the build folder of the worktree, and never load the helper for that (T-P6-760)? A repository without the helper has no such rule. */
+const buildsUnshared = (root, { looks = [] }) =>
+  looks.some((name) => name.endsWith("/flock")) && looks.some((name) => name.startsWith(".lake/build/")) && !looks.includes(SHARED_LEAN) && existsSync(path.join(root, SHARED_LEAN))
+
 /** Begins the line of a run that reuses nothing at all and leaves no record. scripts/gate.mjs looks for it and says it in its own lines. */
 const NOTHING_REUSED = "test-reuse: every test file runs in vitest: "
 
@@ -429,6 +434,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   /** Of each file that was red alone and goes to vitest: `kept`, where its output is, `took`, how long it ran, and `read`, what the run read with the inputs it had (`declared-inputs.mjs`). */
   const redAlone = new Map()
   const red = []
+  const unshared = []
   const load = sampleLoad(loadNow)
   // The key of a record names the packages and tools found at the start. Records are kept only after a second look, at most KEEP_MS
   // later, says that these are still the same: `pnpm install` beside a check must leave no record of a mixture.
@@ -535,6 +541,11 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record)}`)
       return
     }
+    if (buildsUnshared(root, record)) {
+      unshared.push(file)
+      log(` × |${files.get(file).project}| ${file} RED: it builds in the Lean folder of the worktree without \`await sharedLean(...)\` of ${SHARED_LEAN}, so its rows wait there for other builds in their own time limits`)
+      return
+    }
     // A key that is lost by chance each time costs a traced run in every check: the count shows it.
     const last = found.get(file)?.known
     if (record.none !== null && isChance(record.none)) record.lost = 1 + (last !== undefined && last.none !== null && isChance(last.none) ? (last.lost ?? 1) : 0)
@@ -592,7 +603,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   sayWhy()
   noted(true)
   if (proofs.length > 0) log(`test-reuse: ${proofs.length} of the files ran a second time to prove their declared lists, in ${Math.round(proofs.reduce((sum, ms) => sum + ms, 0) / 1000)} s of the places together`)
-  log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length === 0 ? "" : `, ${red.length} RED`}`)
+  log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length + unshared.length === 0 ? "" : `, ${red.length + unshared.length} RED`}`)
   return {
     vitest,
     env: fewer(vitest),
@@ -606,7 +617,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, aloneMs: took, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, ...read, ...declaredMark(file, declared) })
       }
       if (broken) return ["the shared modules changed during the run, so no result of a file that ran alone counts: run it again"]
-      return red.map((file) => `${file} is red: it failed alone, see above`)
+      return [...red.map((file) => `${file} is red: it failed alone, see above`), ...unshared.map((file) => `${file} is red: it does not use ${SHARED_LEAN}, see above`)]
     },
   }
 }
