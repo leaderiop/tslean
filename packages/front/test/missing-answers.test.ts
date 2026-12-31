@@ -107,6 +107,7 @@ const HAS_ONE: Readonly<Record<string, readonly Question[]>> = {
   ],
   typeAt: [({ adapter, at }) => () => adapter.typeAt(at("pair"))],
   typesAt: [({ adapter, at }) => () => adapter.typesAt([at("pair"), at("short")])],
+  declaredTypeOfSymbol: [({ adapter, symbolOf }) => { const either = symbolOf("Either"); return () => adapter.declaredTypeOfSymbol(either) }],
   typeOfSymbol: [({ adapter, symbolOf }) => { const pair = symbolOf("pair"); return () => adapter.typeOfSymbol(pair) }],
   nonNullable: [({ adapter, typeOf }) => { const pair = typeOf("pair"); return () => adapter.nonNullable(pair) }],
   admitsUndefined: [({ adapter, typeOf }) => { const pair = typeOf("pair"); return () => adapter.admitsUndefined(pair) }],

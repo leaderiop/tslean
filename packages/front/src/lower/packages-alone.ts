@@ -233,8 +233,9 @@ function inWords(adapter: CheckerAdapter, whole: TypeRef | undefined, isFree = f
     }
     const isNamed = symbol !== undefined && (["interface", "class"] as const).some((fact) => adapter.symbolFacts(symbol).has(fact))
     // `typeof C` has the declarations of `C`: a class, or an interface with a function or a namespace of its name.
-    const value = isNamed ? certain(() => adapter.typeOfSymbol(symbol)) : undefined
-    return isNamed && (value === undefined || adapter.typeId(value) !== adapter.typeId(type)) ? at : `in place${at}${inPlace(type)}`
+    // Only the type that the declarations name is what they say: another can be made of an argument that they do not have.
+    const declared = isNamed ? certain(() => adapter.declaredTypeOfSymbol(symbol)) : undefined
+    return declared !== undefined && adapter.typeId(declared) === adapter.typeId(type) ? at : `in place${at}${inPlace(type)}`
   }
   const text = write(whole)
   return isKnown ? text : undefined

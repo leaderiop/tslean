@@ -136,6 +136,16 @@ const ANOTHER_TYPE: readonly Row[] = [
     "an object, or a function of its name": ["Made", "typeof Made"],
     "two parts of a type": ["Kind & { a: 1 }", "Kind & { b: 1 }"],
   }).map(([name, [there, alone]]): Row => ({ name, types: asks(`Over<typeof globalThis extends { readonly conf: 1 } ? ${there} : ${alone}>`, `export declare class Kind { readonly kind: 1 }\nexport declare enum Few { a, b, c }\nexport interface Held { readonly a: 1 }\nexport declare namespace Held { const b: 1 }\nexport interface Made { readonly a: 1 }\nexport declare function Made(): 1\n${over("value(x: string): A")}`), project: forAll("var conf: 1") })),
+  ...Object.entries({ made: "a class", called: "a function with the name of an interface", instance: "an object of a class" }).map(([name, what]): Row => ({
+    name: `${what}, in a function that has a type parameter`,
+    types: asks(`Over<typeof globalThis extends { readonly conf: 1 } ? ReturnType<typeof import("./made.js").${name}<1>> : ReturnType<typeof import("./made.js").${name}<2>>>`, over("value(x: string): A")),
+    project: forAll("var conf: 1"),
+  })),
+  // Alone it is one of these, whose value has the type of its own name.
+  ...["Math", "JSON", "Same"].map((name): Row => ({
+    name: `${name}, or a number`,
+    types: asks(`Over<typeof globalThis extends { readonly conf: 1 } ? 1 : ${name}>`, `export interface Same { readonly s: 1 }\nexport declare const Same: Same\n${over("value(x: string): A")}`), project: forAll("var conf: 1"),
+  })),
   { name: "keys that wait for an argument", types: asks("Over<1>", over("value<B>(x: string, y?: B): keyof (B & Conf)")), project: forAll("interface Conf { readonly a: 1 }") },
   { name: "an object over keys that wait", types: asks("Over<1>", over("value<B>(x: string, y?: B): { [K in keyof B]: Conf }")), project: forAll("interface Conf { readonly a: 1 }") },
   { name: "the type of the object itself", types: asks("typeof globalThis extends { readonly conf: 1 } ? Self : More", "export interface Self { value(x: string): this }\nexport interface More extends Self { readonly more: 1 }"), project: forAll("var conf: 1") },
@@ -186,6 +196,11 @@ const WAYS_OUT: Readonly<Record<string, { readonly types: string; readonly call:
   "a method that takes and gives what its object is made of": { types: "export interface Way<A> { then<B>(this: Way<A>, f: (a: A) => B | Way<B>, ...more: readonly [A?]): Way<B> }\nexport declare const way: () => Way<number>", call: "pkg.way().then((n) => n)" },
 }
 
+/** A package can have its source beside its declarations. */
+const MADE = `export const made = <A>(a: A) => { class K { static readonly at: A = a; readonly k = 1 }; return K }
+export const called = <A>(a: A) => { interface Q { readonly q: 1 }; function Q(): A { const q: Q = { q: 1 }; void q; return a }; return Q }
+export const instance = <A>(a: A) => { class K { readonly k: A = a }; return new K() }
+`
 const root = mkdtempSync(join(tmpdir(), "tsl-for-all-files-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -202,6 +217,7 @@ const project = (name: string, text: string, { types, project: own, options }: R
   ...own,
   "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, ...options }, include: ["*.ts"] }),
   "node_modules/pkg/package.json": JSON.stringify({ name: "pkg", version: "1.0.0", type: "module", main: "./index.js", types: "./index.d.ts" }),
+  "node_modules/pkg/made.ts": MADE,
   "node_modules/pkg/index.js": PACKAGE_JS,
   "node_modules/pkg/index.d.ts": PACKAGE_TYPES + (types.includes("asked") ? types : types + asks("Tool")),
 })

@@ -241,6 +241,8 @@ export interface CheckerAdapter {
   /** Batched: one round trip, order preserved. */
   typesAt(nodes: readonly Node[]): readonly (TypeRef | undefined)[]
   typeOfSymbol(symbol: SymbolRef): TypeRef | undefined
+  /** The type that the name of `symbol` means as a type: of a class that of its objects, where {@link typeOfSymbol} gives that of the class itself. */
+  declaredTypeOfSymbol(symbol: SymbolRef): TypeRef | undefined
   contextualType(node: Node): TypeRef | undefined
   nonNullable(type: TypeRef): TypeRef | undefined
   typeId(type: TypeRef): number
@@ -842,6 +844,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     typeAt: (node) => wrapType(contain(() => typeAtNode(node), undefined, isNone)),
     typesAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => pastEmptyTuple(() => checker.getTypeAtLocation(nodes), () => nodes.map(typeAtNode)), nodes.map(() => undefined), lacksOne) as readonly (TypeRef | undefined)[])),
     typeOfSymbol: (symbol) => wrapType(contain(() => pastEmptyTuple(() => checker.getTypeOfSymbol(unwrapSymbol(symbol)), emptyTupleType), undefined, isNone)),
+    declaredTypeOfSymbol: (symbol) => wrapType(contain(() => checker.getDeclaredTypeOfSymbol(unwrapSymbol(symbol)), undefined, isNone)),
     contextualType: (node) => wrapType(contain(() => pastEmptyTuple(() => checker.getContextualType(node as Expression), emptyTupleType), undefined, MAY_BE_NONE)),
     nonNullable: (type) => wrapType(contain(() => pastEmptyTuple(() => checker.getNonNullableType(unwrapType(type)), emptyTupleType), undefined, isNone)),
     typeId: (type) => unwrapType(type).id,
