@@ -20,7 +20,7 @@ describe("a real verify, twice", { timeout: 900_000 }, () => {
     const store = newStore()
     const forged = "f".repeat(64)
     const watch = join(folder(), "seen")
-    const dir = tsProject({ "index.ts": SAME, "P.lean": `import Lean
+    const dir = tsProject({ "index.ts": SAME, "P.lean": `import Lean.Elab.Command
 import TsLeanProject.Index
 open Lean in
 macro "go " x:doSeq : command => return ⟨.node .none \`Lean.runCmd #[.atom .none "", x]⟩
