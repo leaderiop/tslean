@@ -41,6 +41,7 @@ touches:
   - "packages/front/test/regexp-constants.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/destructuring-parameters.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -109,3 +110,6 @@ let limit = 10                          // never written: E231
 
 ### 2026-12-31T20:41Z · obj-O1-rev-430 · touches + one older test
 - `destructuring-parameters.test.ts` pinned the old refusal of a constructor's pattern parameter; it compares it with the same constructor written by hand now.
+
+### 2026-12-31T22:12Z · obj-O1-rev-430 · touches + the list of tests that start a process
+- `packages/translate/test/small-declarations.test.ts` builds its functions in real Lean, so `vitest.config.ts` has to name it.
