@@ -45,15 +45,17 @@ export function carrierAt(read: Emission, useType: TsirType, ctx: DeclarationSco
 }
 
 /** `read`, the joined read of `element`, with the nils that the checker left in `type`. A `TsLean.Nilable` (`flattenOption`) becomes an
- * `Option` of the one nil that is left, also at a type that is only that nil; a nil that `type` excludes is a model failure. At a
- * type without a nil the result is an option still, for the caller to unwrap: `none` for either nil, and with `kept` (`const x = xs[0]`,
+ * `Option` of the one nil that is left; a nil that `type` excludes is a model failure. At a type that is only a nil it is the `Option`
+ * or, over an element that may hold both, the `TsLean.Nilable` itself: `narrowedNil` matches it at the type of the element. At a type
+ * without a nil the result is an option still, for the caller to unwrap: `none` for either nil, and with `kept` (`const x = xs[0]`,
  * which keeps an absent element) for `undefined` only. Any other read is as it was. */
 export function withNilsOf(read: Emission, element: ElementOption | undefined, type: TsirType, kept: boolean, types: TypeResolver, ctx: DeclarationScope): Emission {
   if (element === undefined || element.none === "undef") return read
   const at = types.resolve(type)
   if (at.k === "option" && at.none === "both") return read
-  const value = arg(read.doc)
   const nil = at.k === "option" ? at.none : at.k
+  if (element.none === "both" && (nil === "null" || nil === "undef") && at.k !== "option") return read
+  const value = arg(read.doc)
   if (at.k !== "option" && nil !== "null" && nil !== "undef" && !kept) return { bindings: read.bindings, doc: raw(`(TsLean.Nilable.val? ${value})`) }
   const left = nil === "null" ? "notUndef?" : "notNull?"
   const bound = bindMonadic("elem", `(TsLean.Nilable.${left} ${value}).getDM (${NARROW_FAIL})`, ctx)

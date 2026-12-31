@@ -171,3 +171,41 @@ export const constantAt = (n: number): number => (n === 0 ? ofNumber(AT_STORED) 
 export const constantIndex = (n: number): number => (n === 0 ? ofNumber(INDEXED) : ofNumber(NOT_INDEXED))
 export const constantKey = (n: number): number => (n === 0 ? ofNumber(KEYED) : ofNumber(NOT_KEYED))
 export const readOfConstant = (n: number): number => ofNumber(ROW[n]) * 10000 + ofNumber(TABLE.get(keyOf(n)))
+
+/* A read that is narrowed to one nil, of an element that may hold both (found in review): in a local, in a test and given straight to a function.
+ * At 0 the element is `null`, at 1 `undefined`, at 2 it is not there, and at 30 the whole container is not there. */
+const held = (n: number): readonly Nils[] => (n === 0 ? [null, 4] : n === 1 ? [undefined, 4] : n === 2 ? [] : [n, 4])
+const heldOrNone = (n: number): readonly Nils[] | undefined => (n > 5 ? undefined : held(n))
+const pairOrNone = (n: number): readonly [Nils, number] | undefined => (n > 5 ? undefined : [n === 0 ? null : n === 1 ? undefined : n, 4])
+interface WithNils { readonly f: readonly Nils[] }
+const holderOrNone = (n: number): WithNils | undefined => (n > 5 ? undefined : { f: held(n) })
+export const onlyNullLocal = (n: number): number => { const c = held(n); if (c[0] !== null) return 9; const x = c[0]; return x === null ? 1 : 2 }
+export const onlyNullGiven = (n: number): number => { const c = held(n); return c[0] !== null ? 9 : ofNumber(c[0]) }
+export const onlyNullTested = (n: number): boolean => { const c = held(n); return c[0] === null && c[0] !== undefined }
+export const onlyNullReturned = (n: number): number => { const f = (c: readonly Nils[]): Nils => (c[0] === null ? c[0] : 7); return ofNumber(f(held(n))) }
+export const onlyUndefinedLocal = (n: number): number => { const c = held(n); if (c[0] !== undefined) return 9; const x = c[0]; return x === undefined ? 1 : 2 }
+export const onlyUndefinedGiven = (n: number): number => { const c = held(n); return c[0] !== undefined ? 9 : ofNumber(c[0]) }
+export const onlyUndefinedTested = (n: number): boolean => { const c = held(n); return c[0] === undefined && c[0] !== null }
+export const chainNullLocal = (n: number): number => { const c = heldOrNone(n); if (c?.[0] !== null) return 9; const x = c?.[0]; return x === null ? 1 : 2 }
+export const chainNullGiven = (n: number): number => { const c = heldOrNone(n); return c?.[0] !== null ? 9 : ofNumber(c?.[0]) }
+export const chainUndefinedLocal = (n: number): number => { const c = heldOrNone(n); if (c?.[0] !== undefined) return 9; const x = c?.[0]; return x === undefined ? 1 : 2 }
+export const chainUndefinedGiven = (n: number): number => { const c = heldOrNone(n); return c?.[0] !== undefined ? 9 : ofNumber(c?.[0]) }
+export const chainUndefinedTested = (n: number): boolean => { const c = heldOrNone(n); return c?.[0] === undefined && c?.[0] !== null }
+export const chainOutOfRange = (n: number): boolean => heldOrNone(n)?.[7] !== undefined
+export const fieldNullLocal = (n: number): number => { const o = holderOrNone(n); if (o?.f[0] !== null) return 9; const x = o?.f[0]; return x === null ? 1 : 2 }
+export const fieldUndefinedGiven = (n: number): number => { const o = holderOrNone(n); return o?.f[0] !== undefined ? 9 : ofNumber(o?.f[0]) }
+export const memberNullGiven = (n: number): number => { const t = pairOrNone(n); return t?.[0] !== null ? 9 : ofNumber(t?.[0]) }
+export const memberNullLocal = (n: number): number => { const t = pairOrNone(n); if (t?.[0] !== null) return 9; const x = t?.[0]; return x === null ? 1 : 2 }
+export const memberUndefinedLocal = (n: number): number => { const t = pairOrNone(n); if (t?.[0] !== undefined) return 9; const x = t?.[0]; return x === undefined ? 1 : 2 }
+export const atNullLocal = (n: number): number => { const x = held(n).at(0); if (x !== null) return 9; const y = x; return ofNumber(y) }
+export const getUndefinedLocal = (n: number): number => { const x = new Map<string, Nils>([["a", held(n)[0]]]).get("a"); if (x !== undefined) return 9; const y = x; return ofNumber(y) }
+export const findNullLocal = (n: number): number => { const x = held(n).find((_, i) => i === 0); if (x !== null) return 9; const y = x; return ofNumber(y) }
+export const mayBeNullLocal = (n: number): number => { const c = numbers(n); if (c[n] !== null) return 9; const x = c[n]; return x === null ? 1 : 2 }
+export const mayBeNullGiven = (n: number): number => { const c = numbers(n); return c[0] !== null ? 9 : ofNumber(c[0]) }
+export const mayBeNullUndefined = (n: number): number => { const c = numbers(n); return c[0] !== undefined ? 9 : ofNumber(c[0]) }
+export const notUndefinedGiven = (n: number): number => { const c = held(n); return c[0] !== undefined ? ofNumber(c[0]) : 9 }
+export const notNullGiven = (n: number): number => { const c = held(n); return c[0] !== null ? ofNumber(c[0]) : 9 }
+export const chainNotUndefinedGiven = (n: number): number => { const c = heldOrNone(n); return c?.[0] !== undefined ? ofNumber(c[0]) : 9 }
+export const chainNotNullGiven = (n: number): number => { const c = heldOrNone(n); return c?.[0] !== null ? ofNumber(c?.[0]) : 9 }
+export const notNullLocal = (n: number): number => { const c = held(n); if (c[0] === null) return 9; const x = c[0]; return ofNumber(x) }
+export const presentLocal = (n: number): number => { const c = held(n); if (c[0] === null || c[0] === undefined) return 9; const x = c[0]; return x + 1 }

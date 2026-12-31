@@ -11,3 +11,5 @@ export const chainedField = (o: { readonly a: number | null } | undefined): numb
 /* A generic read that keeps `undefined` beside `T`, at a `T` that may be `null`: the front end refuses the instance. */
 const got = <T>(m: ReadonlyMap<string, T>, k: string): T | undefined => m.get(k)
 export const genericGet = (m: ReadonlyMap<string, number | null>): number => (got<number | null>(m, "a") === null ? 1 : 0)
+/* A property of an object with text keys that is narrowed to one nil: refused as every narrowed property is. */
+export const narrowedKey = (r: Readonly<Record<string, number | null | undefined>>): boolean => r["a"] === null && r["a"] !== undefined

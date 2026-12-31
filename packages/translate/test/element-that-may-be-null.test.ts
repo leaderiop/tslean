@@ -17,7 +17,7 @@ const FUNCTIONS = [...readFileSync(join(REPO, DIR, "input.ts"), "utf8").matchAll
 
 it("each read has Node's value in the real Lean compiler, and none is left to an external", { timeout: 900000 }, async () => {
   const { program } = await recorded(`${DIR}/tsconfig.json`)
-  expect(FUNCTIONS.length).toBe(98)
+  expect(FUNCTIONS.length).toBe(128)
   const translation = translate(program.modules)
   expect(translation.files[`${translation.root}/External.lean`] ?? "").not.toMatch(/^opaque /m)
   const { ran, agrees, wrong } = await runsAsNode(program.modules, DIR, ["input"], { input: FUNCTIONS })
@@ -37,6 +37,7 @@ it("what is refused of such a value is refused by name, of one that is read as o
     "chainedField: TSL-E500 `?.a` whose value is `T | null | undefined` (a `null` field read through an optional chain) has no emission",
     `equalElement: ${equality}`,
     `equalHeld: ${equality}`,
+    "narrowedKey: TSL-E500 a property read of a string-keyed plain object at a type narrowed from its value type has no emission: the own-property read yields the value type",
     "onlyNull: TSL-E500 a read `t?.[0]` of a member that is only `null` has no emission: `null` and the `undefined` of an absent tuple would become one value",
     `typeOfElement: ${typeTest}`,
     `typeOfHeld: ${typeTest}`,
