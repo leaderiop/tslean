@@ -12,6 +12,7 @@ depends_on: [T-P6-720]
 human_gate: null
 touches:
   - "packages/cli/test/"
+  - "packages/translate/test/recorded/requests/cli/analyze-lean-replay-real.json"
   - "vitest.config.ts"
   - "scripts/lib/gate-rules.mjs"
   - "tests/translate-front-free-guard.test.ts"
@@ -55,3 +56,7 @@ The rows of one file run one after the other. In the gate of 8402a5d78 the cli s
 
 ### 2026-12-30T21:18Z · obj-O7-rev-421 · todo → in-progress
 - The coordinator puts it before T-P6-727. Added conditions: both clocks under the same load; how many places the memory really allowed; one more measurement with 24 GiB (one gate at a time, PROTOCOL §9.2).
+
+### 2026-12-31T08:00Z · obj-O7-rev-421 · in-progress, the scope by the coordinator's order
+- A fifth file: `proven-needs-every-step`. In it and in `verify-shipped-build` a result is shared first where the inputs are equal by content, and only what is still too large is split.
+- There is no quiet window for a clock. The task is judged by processor seconds, memory peak and the number of builds and verifies, and by the clock of the first gates after it. This takes the place of the second acceptance line. The run with 24 GiB is dropped with it.
