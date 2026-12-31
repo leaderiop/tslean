@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process"
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -402,7 +402,7 @@ import { syncBuiltinESMExports } from "node:module"
 const { renameSync } = fs
 fs.renameSync = (from, to) => {
   renameSync(from, to)
-  if (to.includes("dead-")) fs.copyFileSync(${JSON.stringify(path.join(dir, "newer"))}, from)
+  if (to.endsWith("/moved")) fs.copyFileSync(${JSON.stringify(path.join(dir, "newer"))}, from)
 }
 syncBuiltinESMExports()
 `)
@@ -413,6 +413,178 @@ syncBuiltinESMExports()
     expect(status, stderr).toBe(3)
     expect(owner()).toMatchObject({ who: "faster", group: process.pid })
     expect(readdirSync(lock)).toEqual(["owner"])
+  })
+
+  /**
+   * Ends the process with SIGKILL at one call of `fs`: `when` is an expression over its name `call`, and `from` and `to`, its first two arguments. The call
+   * itself is made first when `after`.
+   */
+  const killedAt = async (when: string, after: boolean) => {
+    const hook = path.join(dir, "kill.mjs")
+    writeFileSync(hook, `import fs from "node:fs"
+import { syncBuiltinESMExports } from "node:module"
+for (const call of ["mkdirSync", "symlinkSync", "writeFileSync", "renameSync", "rmSync"]) {
+  const real = fs[call]
+  fs[call] = (from, to, ...more) => {
+    const now = ${when}
+    if (now && ${!after}) process.kill(process.pid, "SIGKILL")
+    const value = real(from, to, ...more)
+    if (now) process.kill(process.pid, "SIGKILL")
+    return value
+  }
+}
+syncBuiltinESMExports()
+`)
+    const { code, said } = await start(["--import", hook, ...words("killed", "--", "true")]).ended
+    expect(code, said).toBe("SIGKILL")
+  }
+  /** What is in `.git` of the lock, the file for the turn apart. */
+  const besides = () => readdirSync(path.join(primary, ".git")).filter((name) => name.startsWith("tsl-main.lock") && !name.endsWith(".turn"))
+
+  it.each([
+    ["before it names the owner", 'call === "writeFileSync"', false],
+    ["when the lock has just appeared", '(call === "symlinkSync" || call === "mkdirSync") && String(to ?? from).endsWith("tsl-main.lock")', true],
+    ["when it has just written the owner", 'call === "writeFileSync"', true],
+    ["when the lock has just got another name", 'call === "renameSync" && String(from).endsWith("tsl-main.lock")', true],
+    ["when it removes the first thing", 'call === "rmSync"', false],
+    ["when it has removed the first thing", 'call === "rmSync"', true],
+  ])("kill -9 of one that takes the lock or gives it back, %s: the next one gets it, and nothing stays", async (_when, when, after) => {
+    await killedAt(when, after)
+    const { status, stderr } = run(["scripts/with-main-lock.mjs", "--who", "next", "--what", "test", "--wait", "5", "--", "true"])
+    expect(status, stderr).toBe(0)
+    expect(besides()).toEqual([])
+  })
+
+  it("kill -9 of an older copy when it has removed the owner and not yet the folder: nobody can tell, and the lock is never taken over", () => {
+    mkdirSync(lock)
+    const { status } = run(["scripts/with-main-lock.mjs", "--who", "next", "--what", "test", "--wait", "1", "--", "true"])
+    expect(status).toBe(3)
+    expect(readdirSync(lock)).toEqual([])
+  })
+
+  it.each([
+    ["when it has moved the dead owner away", 'call === "renameSync" && String(from).endsWith("/owner")', true],
+    ["when it has written its own beside it", 'call === "writeFileSync" && String(from).endsWith("/next")', true],
+    ["when it has its own in place", 'call === "renameSync" && String(to).endsWith("/owner")', true],
+  ])("kill -9 of one that takes over, %s: the next one takes over, and nothing stays", async (_when, when, after) => {
+    const { end } = await killed()
+    end()
+    await killedAt(when, after)
+    const { status, stderr } = run(["scripts/with-main-lock.mjs", "--who", "next", "--what", "test", "--wait", "5", "--", "true"])
+    expect(status, stderr).toBe(0)
+    expect(stderr).toContain("took over the lock of")
+    expect(besides()).toEqual([])
+  })
+
+  /** What a takeover leaves that got the file of a new owner and was killed before it put it back. */
+  it.each([
+    ["of this copy", "moved"],
+    ["of an older copy", "dead-999999999-00c0ffee"],
+  ])("kill -9 of a takeover %s that had the file of an owner who lives: the next one puts it back, and waits", (_which, name) => {
+    mkdirSync(lock)
+    const text = JSON.stringify({ who: "alive", what: "test", pid: process.pid, host: os.hostname() })
+    writeFileSync(path.join(lock, name), text)
+    const { status, stderr } = run(["scripts/with-main-lock.mjs", "--who", "next", "--what", "test", "--wait", "2", "--", "touch", path.join(dir, "ran")])
+    expect(status, stderr).toBe(3)
+    expect(stderr).toContain("is still held by alive")
+    expect(existsSync(path.join(dir, "ran"))).toBe(false)
+    expect(readdirSync(lock)).toEqual(["owner"])
+    expect(readFileSync(path.join(lock, "owner"), "utf8")).toBe(text)
+  })
+
+  it("a takeover of an older copy that is still at it is not disturbed", async () => {
+    const { end } = await killed()
+    end()
+    const mine = path.join(lock, `dead-${process.pid}-00c0ffee`)
+    renameSync(path.join(lock, "owner"), mine)
+    const { status, stderr } = run(["scripts/with-main-lock.mjs", "--who", "next", "--what", "test", "--wait", "2", "--", "true"])
+    expect(status, stderr).toBe(3)
+    expect(readdirSync(lock)).toEqual([path.basename(mine)])
+  })
+
+  it("an older copy that makes the folder at the moment when this one takes the lock has it, also before it has named itself", () => {
+    const hook = path.join(dir, "hook.mjs")
+    writeFileSync(hook, `import fs from "node:fs"
+import { syncBuiltinESMExports } from "node:module"
+for (const call of ["symlinkSync", "renameSync"]) {
+  const real = fs[call]
+  fs[call] = (from, to) => {
+    if (String(to).endsWith("tsl-main.lock")) fs.mkdirSync(to, { recursive: true })
+    return real(from, to)
+  }
+}
+syncBuiltinESMExports()
+`)
+    const { code, stderr } = runCommand("node", ["--import", hook, "scripts/with-main-lock.mjs", "--who", "next", "--what", "test", "--wait", "1", "--", "touch", path.join(dir, "ran")], { cwd: work, env })
+    expect(code, stderr).toBe(3)
+    expect(existsSync(path.join(dir, "ran"))).toBe(false)
+    expect(besides()).toEqual(["tsl-main.lock"])
+    expect(readdirSync(lock)).toEqual([])
+  })
+
+  it("one process at a time takes over: while another one has the turn it waits, also when that one was stopped after it had moved the dead owner", async () => {
+    const { end } = await killed()
+    end()
+    renameSync(path.join(lock, "owner"), path.join(lock, "moved"))
+    const turn = spawn("flock", ["--no-fork", `${lock}.turn`, "sh", "-c", "echo held; exec sleep 60"], { stdio: ["ignore", "pipe", "ignore"] })
+    children.push(turn)
+    await new Promise((resolve) => turn.stdout.once("data", resolve))
+    const next = () => run(["scripts/with-main-lock.mjs", "--who", "next", "--what", "test", "--wait", "2", "--", "true"])
+    expect(next().status).toBe(3)
+    expect(readdirSync(lock)).toEqual(["moved"])
+    turn.kill("SIGKILL")
+    await new Promise((resolve) => turn.once("exit", resolve))
+    const { status, stderr } = next()
+    expect(status, stderr).toBe(0)
+    expect(stderr).toContain("took over the lock of first")
+  })
+
+  it("the holder clears what is beside the lock of a process that is gone, and nothing of one that lives and is about to take it", () => {
+    const named = (kind: string, pid: number) => `tsl-main.lock.${kind}-${pid}-00c0ffee`
+    for (const pid of [process.pid, 999_999_999]) for (const kind of ["own", "gone"]) mkdirSync(path.join(primary, ".git", named(kind, pid)))
+    expect(run(words("me", "--", "true")).status).toBe(0)
+    expect(besides().sort()).toEqual([named("gone", process.pid), named("own", process.pid)])
+  })
+
+  it("many that take it, of this and of the older copy, and some killed: there is never more than one, and at the end the lock is free", async () => {
+    // The older copy is the one from before T-P6-752, kept as a fixture: worktrees have it for as long as they are not moved onto main.
+    const older = path.join(dir, "older")
+    mkdirSync(path.join(older, "lib"), { recursive: true })
+    for (const file of ["with-main-lock.mjs", "lib/check-slots.mjs"]) copyFileSync(path.join(ROOT, "scripts", file), path.join(older, file))
+    copyFileSync(path.join(ROOT, "tests/fixtures/main-lock-before-752.mjs"), path.join(older, "lib/main-lock.mjs"))
+    git(primary, "worktree", "add", "-q", "--detach", path.join(dir, "old"))
+    cpSync(older, path.join(dir, "old/scripts"), { recursive: true })
+    // Each notes that it is in, looks whether another one is, and goes. The folder `in` belongs to one.
+    const step = `mkdir '${dir}/in' || { cat '${dir}/in/who' >> '${dir}/two'; echo " and $0" >> '${dir}/two'; exit 0; }; echo "$0" > '${dir}/in/who'; sleep 0.02; rm -r '${dir}/in'; echo "$0" >> '${dir}/done'`
+    const one = async (name: string, cwd: string) => {
+      for (let turn = 0; turn < 6; turn++) {
+        const child = spawn("node", ["scripts/with-main-lock.mjs", "--who", name, "--what", "test", "--wait", "50", "--", "sh", "-c", step, name], { cwd, env, stdio: "ignore" })
+        children.push(child)
+        await new Promise((resolve) => child.once("exit", resolve))
+        expect([name, child.exitCode]).toEqual([name, 0])
+      }
+    }
+    /** Killed while they wait, take over, hold or give back, with whatever they had started: that ends by itself, and holds the lock until then. */
+    const ends = async (name: string, cwd: string) => {
+      for (let turn = 0; turn < 10; turn++) {
+        const child = spawn("node", ["scripts/with-main-lock.mjs", "--who", name, "--what", "test", "--", "sleep", "0.05"], { cwd, env, stdio: "ignore" })
+        children.push(child)
+        await new Promise((resolve) => setTimeout(resolve, 100 + ((turn * 137) % 400)))
+        child.kill("SIGKILL")
+      }
+    }
+    await Promise.all([one("new-1", work), one("new-2", work), one("new-3", work), one("old-1", path.join(dir, "old")), one("old-2", path.join(dir, "old")), ends("killed-1", work), ends("killed-2", work)])
+    expect(existsSync(path.join(dir, "two")) ? readFileSync(path.join(dir, "two"), "utf8") : "").toBe("")
+    expect(readFileSync(path.join(dir, "done"), "utf8").trim().split("\n")).toHaveLength(30)
+    const { status, stderr } = run(["scripts/with-main-lock.mjs", "--who", "last", "--what", "test", "--wait", "5", "--", "true"])
+    expect(status, stderr).toBe(0)
+    expect(besides()).toEqual([])
+  })
+
+  it("the sentinel sees it as a folder while it is held", () => {
+    const { status } = run(words("me", "--", "sh", "-c", "[ -d .git/tsl-main.lock ]"))
+    expect(status).toBe(0)
+    expect(runCommand("sh", ["-c", "[ -d .git/tsl-main.lock ]"], { cwd: primary }).code).toBe(1)
   })
 
   it.each([
