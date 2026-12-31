@@ -3,15 +3,18 @@ id: T-P6-474
 title: 'The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved'
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-31T01:13Z
 size: L
 priority: critical-path
 depends_on: [T-P6-472]
 human_gate: null
 touches:
-  - "packages/cli/src/lean/**"
+  - "packages/cli/src/lean/inspect.ts"
+  - "packages/cli/src/lean/compiled.ts"
+  - "packages/cli/src/lean/audit.ts"
+  - "packages/cli/src/lean/introspect.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/report.ts"
