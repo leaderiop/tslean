@@ -36,6 +36,10 @@ touches:
   - "packages/front/test/held-early.test.ts"
   - "packages/front/test/overload-implementations.test.ts"
   - "packages/translate/test/mutation-names-lean-names.test.ts"
+  - "packages/front/test/fixtures/default-parameter-values/constructor.ts"
+  - "packages/front/test/fixtures/default-parameter-values/tsconfig.json"
+  - "packages/front/test/regexp-constants.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -97,3 +101,7 @@ let limit = 10                          // never written: E231
 ### 2026-12-31T18:41Z · obj-O1-rev-430 · touches + the older tests and the samples that hold what this task changes
 - Tests that expect `<anonymous>` for a nameless default function or `TSL-E510` for a name that gets a `_` now, the samples of the construct coverage, and the page made from them.
 - The reviewer is obj-O6, not obj-O3, which wrote most of the code (order of the coordinator).
+
+### 2026-12-31T19:52Z · obj-O1-rev-430 · touches + the panic sweep and one older test
+- The types of a constructor's parameters are a new contained read of the checker: a class in the fixture `default-parameter-values` reaches it, with its entry in the sweep.
+- `regexp-constants.test.ts` pinned the old refusal of a `let` that nothing writes.
