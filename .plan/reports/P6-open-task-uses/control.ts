@@ -29,3 +29,4 @@ export const t695 = (k: number): void => { (globalThis as any)[k] = 1 }
 const same = <U>(v: U): U => v
 export const e122 = <T>(v: T): T => same(v)
 export const e103 = <T>(o: { readonly f?: T }, d: T): T => { if (o.f === undefined) return d; const f = o.f; return f }
+export const e103or = <T>(t: T, d: string): T | string => t ?? d

@@ -129,6 +129,11 @@ const SHAPES = [
     const type = ch.getTypeAtLocation(n.name)
     return (type.isUnion() ? type.types : [type]).some((t) => t.isIntersection() && t.types.some((m) => m.flags & F.TypeParameter))
   }],
+  ["none (E103)", "`t || b` or `t ?? b` where `t` is of an open type `T`, and `b` of another", (n, ch) => {
+    if (!ts.isBinaryExpression(n) || (n.operatorToken.kind !== K.BarBarToken && n.operatorToken.kind !== K.QuestionQuestionToken)) return false
+    const type = ch.getTypeAtLocation(n.left), parts = type.isUnion() ? type.types : [type]
+    return parts.some((t) => t.flags & F.TypeParameter || (t.isIntersection() && t.types.some((m) => m.flags & F.TypeParameter))) && ch.getTypeAtLocation(n).isUnion()
+  }],
   ["T-P6-695", "a write to an `any` under a key of the type `number`", (n, ch) => {
     if (!ts.isBinaryExpression(n) || n.operatorToken.kind !== K.EqualsToken || !ts.isElementAccessExpression(n.left)) return false
     return (ch.getTypeAtLocation(n.left.expression).flags & F.Any) !== 0 && (ch.getTypeAtLocation(n.left.argumentExpression).flags & F.NumberLike) !== 0
