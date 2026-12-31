@@ -26,6 +26,7 @@ touches:
   - "packages/cli/src/lean/node-lean.d.ts"
   - "packages/cli/src/pipeline/defects.ts"
   - "scripts/check-lean-seam.mjs"
+  - "packages/cli/src/lean/index.ts"
 kpis: []
 adrs: []
 evidence: []
