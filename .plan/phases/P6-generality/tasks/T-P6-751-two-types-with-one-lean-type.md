@@ -3,7 +3,7 @@ id: T-P6-751
 title: "Two types with one Lean type are asked for what Lean does not say"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T00:18Z
 size: M
@@ -79,3 +79,15 @@ The translator takes a value at the type of its place when both have one Lean ty
 - **Price:** the one recording that differs from T-P6-740 is silenced-type-errors, by its own rows.
 - **Green on 2c920293f:** tsc, guards, static-steps, source-readers, source-rows; `check-gate-readers.mjs --any --since 0`; `record-tsir --check`; 11 test files with 484 rows.
 - **Not run again on this head:** the census of 17,162 programs, the mutants, the whole suites. `lower-panic*`, deep-types-cost and construct-coverage are green on 75be8a3e9; no front source differs here.
+
+### 2026-12-31T07:53Z · obj-O1-rev-262 · review → done
+- **Approved:** 2c920293f with the handoff of f7ecf1b2d (before: d13fabf92; the range-diff shows the same rule and list).
+- **Kind of change:** wide (PROTOCOL §9.2). The whole run is one hold for T-P6-740, T-P6-751 and T-P6-761 together: two holds of landing place 1, on code that differs in three files of T-P6-757 in `packages/cli` only. Head 3abd5d903 on main fd022f430, files run / reused, all green: front 367 / 5, translate 431 / 4, drt 51 / 0, tsir 41 / 21, smt 20 / 3, script-tests 118 / 66, features 12 / 3; among them `lower-panic*`, `deep-types-cost`, `construct-coverage` and `lean-of-recordings.test.ts`. Head ba79ebde0 on main fa4ace8a7: cli 52 / 60 and the other suites green, five of the six throw-free shares green. The sixth was red in `literal-of-many-elements/refused.ts#joinedList` alone, a row of T-P6-256 at Lean's limit of heartbeats, which T-P6-768 repairs. The entry stands on b6c66097f, which has these commits unchanged. **Open when I write this:** throw-free whole together with T-P6-768, and the gate readers. The landing merges only when both are green.
+- **Read:** the rule in `same-calls.ts`, the list of the pairs with one Lean type, and the join with the new rows of T-P6-740, where lines of both sides were kept.
+- **What the list proves, and what not:** that no NEW pair goes unseen. That a listed pair does no harm rests on the reason beside it.
+- **Census by the author on d13fabf92:** 17,162 programs, 5,364 answers: 5,080 are those of Node, in 284 the model stops, none differs, and no emitted declaration has an error in Lean.
+- **By the author, green on d13fabf92:** recordings, the four gate parts, the gate readers, `silenced-type-errors` and `lean-types-that-say-less`. Six mistakes in the rule, each killed; none by me.
+- **`lower-panic*`, `deep-types-cost`, `construct-coverage`:** run by the author before T-P6-748 changed the front end below. On the present base they are in the gate.
+- **Since T-P6-762:** no program from source reaches the function rule in the translator any more; the front end refuses each (TSL-E254). The rule stays, because the translator judges TSIR. Rows from hand-made TSIR and the list of pairs hold it.
+- **Not run again on the new head:** the census and the mutants.
+- **On the landing base:** T-P6-659 and T-P6-514 (`tsir/0.21`). All commits are equal in the range-diff; one new commit makes the recordings again. I compared the 580 common recordings field by field: only the tenth assumption, the version, the content hash and `noConstruction` on 20 records differ.
