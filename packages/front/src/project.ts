@@ -732,7 +732,13 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const uncheckedSources = noCheckErrors(sourceFiles, repoRoot)
     const shown = (path: string): string => relativeToRoot(slash(path), slash(repoRoot)) ?? fromRootParent(path, repoRoot)
     const fetched = new Map(sourceFiles.map((file) => [file.fileName, file]))
-    const importsOf = (file: string): ReadonlyArray<ImportTarget> => opened.importTargets(file, fetched.get(file)) ?? []
+    // Each file is asked once, while the project is opened: this question is not a contained one, so later it would end the run.
+    const importsKnown = new Map<string, ReadonlyArray<ImportTarget>>()
+    const importsOf = (file: string): ReadonlyArray<ImportTarget> => {
+      const imports = importsKnown.get(file) ?? opened.importTargets(file, fetched.get(file)) ?? []
+      importsKnown.set(file, imports)
+      return imports
+    }
     const findings = importFindings(
       {
         importsOf,
@@ -749,6 +755,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     )
     const running = program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)).flatMap((name) => fetched.get(name) ?? program.getSourceFile(name) ?? [])
     const silenced = partitioned.errors.length > 0 ? [] : silencedErrors(sourceFiles, inMemory, tsconfig, repoRoot)
+    if (silenced.length > 0) for (const { fileName } of sourceFiles) importsOf(fileName)
     const loaded: LoadedProject = {
       program,
       adapter,

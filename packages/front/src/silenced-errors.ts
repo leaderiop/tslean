@@ -4,7 +4,7 @@ import type { DeclarationOutcome } from "./lower/module.ts"
 import { hasModifier, isFunctionLike, isModule, isWrapper } from "./lower/syntax-shape.ts"
 import type { LoadedProject, SilencedError } from "./project.ts"
 import { relativeToRoot } from "./span.ts"
-import { SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile, type TypeFact, type TypeRef } from "./tsapi.ts"
+import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile, type TypeFact, type TypeRef } from "./tsapi.ts"
 
 /* What a comment silences (T-P6-762). Under `@ts-ignore` or `@ts-expect-error` a value can have another type than its place, and all that is
  * said of the program rests on the types: `"ab".padEnd(b)` with a bigint throws, and `padEnd` of a number does not. TypeScript is the judge of
@@ -79,7 +79,7 @@ export function silencedErrorRefusals(project: LoadedProject, program: TsirProgr
     // A function that the lowering has no answer for would be missed here, so its error counts as one of the file.
     if (isInFunction(around) && outcomes.some(({ span }) => holds(span))) {
       const isAlone = harmful.every((other) => other === placed || other.path !== path || topOf(other) !== topOf(placed))
-      if (isAlone && fitsImplementation(project.adapter, error, around)) continue
+      if (isAlone && surelyFits(project.adapter, error, around)) continue
       for (const { decl, span } of holders) if (holds(span)) refuse(decl, placed, "")
       continue
     }
@@ -127,6 +127,16 @@ function reachingFiles(project: LoadedProject, file: SourceFile, repoRoot: strin
     for (const [from, imports] of imported) if (imports.some(({ target, unnamed }) => unnamed !== undefined || (target !== undefined && target.split(", ").some((path) => names.has(path))))) reached.add(from)
   }
   return [...reached].some(isSeenByAll) ? undefined : new Set([...reached].map(({ fileName }) => relativeToRoot(fileName, repoRoot) ?? fileName))
+}
+
+/** {@link fitsImplementation}, and no where the checker panics on one of its questions: the declaration is refused, and the project goes on. */
+function surelyFits(adapter: CheckerAdapter, error: SilencedError, around: readonly Node[]): boolean {
+  try {
+    return fitsImplementation(adapter, error, around)
+  } catch (panic) {
+    if (!(panic instanceof CheckerPanicError)) throw panic
+    return false
+  }
 }
 
 /** Whether the error is only that a call fits no overload of a function, and it fits the function itself. The signature of the implementation is

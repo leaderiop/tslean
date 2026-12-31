@@ -38,6 +38,20 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     }
   }, 300_000)
 
+  // The sweep takes samples; here each question of the file is asked, a new one too.
+  it.skipIf(NARROWED)("a panic at any question of silenced-errors.ts refuses the declaration with the error, and its users alone (T-P6-762)", async () => {
+    const target = { fixture: "overloaded-functions" }
+    const base = await run(target, undefined, true)
+    const asked = base.keys.flatMap((key, at) => (consumerOf(key).startsWith("src/silenced-errors.ts:") ? [at] : []))
+    expect(new Set(asked.map((at) => consumerOf(base.keys[at]!)))).toEqual(new Set(sites().map(({ at }) => at).filter((at) => at.startsWith("src/silenced-errors.ts:"))))
+    for (const at of asked) {
+      const { threw, outcomes } = await run(target, at, false)
+      const changed = Object.entries(outcomes).filter(([decl, outcome]) => outcome !== base.outcomes[decl]).map(([, outcome]) => outcome)
+      expect([threw, Object.keys(outcomes).length], base.keys[at]).toEqual([false, Object.keys(base.outcomes).length])
+      expect(changed.filter((outcome) => outcome !== "refused:TSL-E217"), base.keys[at]).toEqual(["refused:TSL-E254"])
+    }
+  }, 300_000)
+
   // Last, so that in a whole run every trace it reads is already memoised by the tests above.
   it("the sweep's list of (target, adapter query) pairs is the set the traced targets reach", async () => {
     const reached: string[] = []
