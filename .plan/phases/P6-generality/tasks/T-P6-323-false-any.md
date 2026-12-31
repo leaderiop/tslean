@@ -26,6 +26,13 @@ touches:
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-790.md"
+  - "packages/front/src/lower/expr/absentable.ts"
+  - "packages/front/test/fixtures/any-typed-boundaries/**"
+  - "packages/front/test/adapter-async.test.ts"
+  - "packages/front/test/fixtures/adapter-async/**"
+  - "packages/front/test/number-literal-unions.test.ts"
+  - "packages/front/test/fixtures/number-literal-unions/**"
+  - "packages/front/test/literal-or-record-union.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -82,3 +89,6 @@ A type is `any` only where the checker says the value really is.
 - Branch `tsl/T-P6-323`, on the head of T-P6-265, which changes the same type mapper.
 - All three forms are still refused on the code of today (a probe of 37 functions). `touches` narrowed to what they need: `naming.ts` and `expr/lit.ts` are not among it.
 - Arithmetic, `<` and `switch` on a `bigint` (TSL-E212, E235) are not of this task: only the literal is.
+
+### 2026-12-31T16:24Z · obj-O5 · touches
+- Four test files kept the refusal of a bigint literal or of `let y;`; their rows change with the rule. `absentable.ts`: `c ? null : new Map()` was refused as an index read (TSL-E246) with `noUncheckedIndexedAccess` on.

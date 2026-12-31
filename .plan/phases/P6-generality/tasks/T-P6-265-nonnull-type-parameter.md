@@ -24,6 +24,7 @@ touches:
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-786.md"
+  - "packages/front/test/literal-or-record-union.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -76,3 +77,6 @@ Both instances are refused TSL-E108 ("intersection with a non-object member"). `
 - Branch `tsl/T-P6-265`, on the approved head of T-P6-766 (d95717aa9), which changes the same two files of the type mapper.
 - The dependency on T-P11-21 is gone: the repair is a rule of the type mapper and needs nothing of the generic definitions; that task takes the samples of this one as rows.
 - The `Box<T>` line of O5 in OBJECTIVES.md is gone too: T-P6-740 repaired it (row in `generic-type-declarations.test.ts`).
+
+### 2026-12-31T16:24Z · obj-O5 · touches
+- `packages/front/test/literal-or-record-union.test.ts` kept `number & {}` refused (TSL-E108); it is `number` now.
