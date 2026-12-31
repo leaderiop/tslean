@@ -17,6 +17,8 @@ touches:
   - "packages/front/test/a-closure-in-its-own-assignment.test.ts"
   - "packages/front/test/capture-read.test.ts"
   - "packages/front/test/fixtures/capture-read/input.ts"
+  - "packages/front/test/fixtures/reads-across-foreign-code/input.ts"
+  - "packages/translate/test/fixtures/function-value-in-place/input.ts"
   - "packages/translate/test/recorded/**"
   - "fixtures/golden/tsir/**"
   - "spec/components/007-ownership-tier1.md"
