@@ -3,7 +3,7 @@ id: T-P6-327
 title: "An interface with a string index signature, and a generic function that calls itself are refused"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T15:58Z
 size: M
@@ -67,9 +67,9 @@ The two forms extract like their accepted twins.
 3. E122 only when a recursive call changes the type arguments without end.
 
 ## Acceptance criteria
-- [ ] the forms equal Node, also for a dictionary with integer-like keys
-- [ ] `npx vitest run packages/front/test/record-keys-and-index-signatures.test.ts packages/translate/test/record-keys-and-index-signatures.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] the forms equal Node, also for a dictionary with integer-like keys
+- [x] `npx vitest run packages/front/test/record-keys-and-index-signatures.test.ts packages/translate/test/record-keys-and-index-signatures.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -102,3 +102,27 @@ The two forms extract like their accepted twins.
 
 ### 2026-12-31T18:08Z · obj-O7 · plan amendment (allowed by the coordinator)
 - `touches` has two more paths, `lower-panic.test.ts` and `fixtures/mono-faults/input.ts`: each new `certain` of `mono.ts` needs a named kill or an argued entry there. T-P6-785 has the first file too, and rebases over this.
+
+### 2026-12-31T17:14Z · obj-O7 · claimed → review
+- Did:
+  - An interface whose only member is a string index signature, its own or an inherited one, is the dictionary that the type literal of the same members is (`types/collect.ts`, `types/structural.ts`). A numeric, merged or mixed one keeps its refusal.
+  - A generic function that calls itself is resolved in each of its instances (`planSelfCalls` in `mono.ts`; `lower/expr/call.ts` asks it). E122 stays for type arguments without end and for more than 16 instances; it also stays for a generic that nothing else calls.
+  - Three existing tests and two of their programs said that each self-call is refused; they say now which ones are. The panic sweep of `mono-defaults` lists five more questions. CCR-EL-789.
+- Acceptance, on 3216d206c where nothing else is said:
+  - `npx vitest run packages/front/test/record-keys-and-index-signatures.test.ts` → exit 0, 15 passed; the same file under `packages/translate/test` → exit 0, 1 passed (run by the reviewer): 22 functions give Node's value in the real Lean compiler, among them dictionaries with the keys `1`, `2`, `10`, `01` and an own `__proto__`.
+  - `npx tsc -p packages/tsconfig.json --noEmit` → exit 0; `node scripts/check-test-types.mjs` → exit 0; `check-plan.mjs --touches-diff T-P6-327` → exit 0, 29 paths.
+  - goldens, corpus Lean and loop examples with `--check` → exit 0; `record-tsir.mjs --check` → exit 0, 592 recordings.
+  - `mutation-mono` 60, `catch-panic-not-defect` 8, `construct-coverage` 9, `deep-types-cost` 9, `instance-id-schema` 5, `instance-names` 4, `lower-panic-classes` 116, `lower-panic-fixtures` 279 → exit 0 each; `mono` 10 and `mono-defaults` 25 by the reviewer.
+  - Before the rebase only, all green: `unsound-programs` 26, `false-theorems` 11, `types` 38, `recursive-types` 11, `generic-recursive-interfaces` 19, `generic-type-declarations` 17, `generic-union-mapped-once` 76, `long-programs` 73, `call-flows` 394, `substitution-base` 25, `object-prototype-field` 21, `same-node-guard` 14, `mono-inference` 8, `lower-panic-queries` 42.
+  - NOT finished on this head: the other front tests again, the records of the new tests with `check-gate-readers`, `static-steps`, `source-readers`, the whole translate suite. They run or wait in the queue. The box of the two suites stays open until they are green on the landing head.
+- Tree: 07b4703e75c7fdd8e0710c893b65feb5d538738f (3216d206c, before this entry); base 016753e4e.
+- Baseline-only: no
+- Probes: 20 hand mutants before the rebase, 20 killed, 0 survivors, green before. Not repeated after it.
+- Regenerated artifacts: one new recording and its request list; nothing else moved.
+- Flakes: none
+- Evidence: this branch
+- Deviations: 1. Instruction 1 is T-P6-786 (coordinator). 2. `lower-panic-sweep.ts` in the touches (coordinator).
+- Open:
+  - `some<T | undefined>(...)` is refused as more than 16 different tuples, although TypeScript's type closes after one step: the options nest. By reading, the fold of T-P6-265 ends that (found by the reviewer).
+  - `interface Tree { [k: string]: Tree | number }` is refused with TSL-E118, "nests deeper than the mapper supports": safe, but it does not say that the dictionary is recursive (found by the reviewer).
+- Next: after T-P6-320 the recording of the new translate program is made again, since each outcome names its generic: `node scripts/record-tsir.mjs packages/translate/test/record-keys-and-index-signatures.test.ts`. T-P6-312, T-P6-537 and T-P6-785 rebase over one line of `lower-panic-sweep.ts`.
