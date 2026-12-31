@@ -18,6 +18,7 @@ touches:
   - "spec/changes/CCR-EL-776.md"
   - "docs/unsupported-features.md"
   - "vitest.config.ts"
+  - "tests/builtin-facts-guard.test.ts"
 kpis: [TSL-C4]
 adrs: []
 evidence: []
