@@ -37,6 +37,9 @@ touches:
   - "packages/front/test/fixtures/primitive-or-record-union/**"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - ".reports/tsl/census/generality/**"
+  - "packages/front/test/fixtures/construct-coverage/rows/expressions.ts"
+  - "spec/components/016-construct-coverage.md"
+  - "docs/unsupported-features.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -105,3 +108,6 @@ A type is `any` only where the checker says the value really is.
 
 ### 2026-12-31T18:31Z · obj-O5 · touches
 - The generality census: four declarations of std-semver and tempo are no longer refused as `any`.
+
+### 2026-12-31T18:35Z · obj-O5 · touches
+- The coverage samples `return 2n` and `a === 2n`, the row `BigIntLiteral` of spec 016 (one cell; T-P6-786 has another cell) and the page for users showed a bigint literal as refused (found by a868d9042a7000864; allowed by the coordinator).
