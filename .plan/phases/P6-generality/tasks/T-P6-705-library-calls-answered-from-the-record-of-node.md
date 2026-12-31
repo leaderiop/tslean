@@ -3,7 +3,7 @@ id: T-P6-705
 title: "A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-30
 size: L
@@ -73,3 +73,20 @@ On main 04e5b693d, 391 of 9,172 functions are compared only by whether they thro
 - Deviations: none
 - Open: none
 - Next: a new kind of operand or result that cannot be written down shows as a reason in the count of `scripts/throw-free.mjs`.
+
+### 2026-12-31T02:55Z · obj-O5 · review → review (the finding of the review, on T-P6-683)
+- Did: a call that Node makes at a place that the Lean definition does not reach is a fault that names the call. Before, it was silent: a function whose Lean text drops a library call and gives the same value was equal. `Rows.unreached` in `throw-free-given.ts`, the message in `throw-free.ts`. The row "is found when Node makes a call at a place that the Lean definition does not reach" changes `via` in the TSIR so that it calls `silent`, which makes no call. Without the new line the row is red (mistake `unreached-dropped`, killed).
+- **All recorded programs with it,** on the content of 460e50319 (before the join): 9446 functions, no fault: 9007 by value (202 of them stop in the model at every call), 296 for the throw alone, 143 not compared. So no recorded program has such a call.
+- **What is not seen, further to the entry above:**
+  - A library call that the TSIR does not have. The places come from the TSIR, so a call that the front end leaves out has no place, and nothing asks Node about it. The value is still compared.
+  - The calls of an input where Lean ends with `model`: a place that Lean does not reach is no fault there, because the model stopped before.
+- **On T-P6-683:** `signOfZero` is no stop any more, so an unexpected call is marked with `unsafeNumber` and `nonIntegral`. A row tells `-0` from `0` in what the library gets and gives (`ofZero`, `ofMinusZero`). The recording is made again. `scalarTerm` comes from `scalar-terms.ts`.
+- The commits before the join are one commit here; they stand on `tsl/O5-705-library-calls` (460e50319).
+- Acceptance, on a7f929035 (tree 08e78120a; base 7a69be675, the approved head of T-P6-683, which was not on main yet): `throw-free-compared.test.ts` exit 0, 31 passed; the six `throw-free-programs-<n>.test.ts` with `TSL_TEST_FRESH=1` exit 0, 6 passed; static-steps, guards, source-readers, source-rows, test-lists exit 0; `check-gate-readers.mjs --any --since 0` exit 0, 1234 of 1235 test files have a record that counts. After it only this file changes. The counts of all programs were not taken again on the join. `pnpm check` not run (§9.2).
+- Baseline-only: no
+- Probes: `unreached-dropped`, killed (run on 460e50319). The 14 of the entry above were not run again.
+- Regenerated artifacts: the recording of `throw-free-compared`; no corpus file
+- Flakes: none
+- Deviations: none
+- Open: none
+- Next: T-P6-683 lands first. If it lands with other content below `packages/`, the recording is made again.
