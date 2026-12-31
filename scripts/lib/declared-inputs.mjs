@@ -23,7 +23,7 @@
  * This file is part of the keys of the declared files only: a change here ends no other record.
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -229,6 +229,23 @@ export const SPOILED = "SPOILED: no test that is skipped may read this file )]}\
 export const canSpoil = () => process.platform === "linux" && spawnSync("bwrap", ["--dev-bind", "/", "/", "true"]).status === 0
 
 /**
+ * Does a living process use a view in this folder, though its maker has ended? A killed run can leave its test file alive for a moment. The kernel does not show whose folders
+ * an overlay is made of, so each view lays its folder `used` over itself, which stands among the mounts of all that run in it; before that the path stands in the command of `bwrap`.
+ */
+function inUse(folder) {
+  const own = readlinkSync("/proc/self/ns/mnt")
+  return readdirSync("/proc").some((pid) => {
+    if (!/^\d+$/.test(pid)) return false
+    try {
+      if (readFileSync(`/proc/${pid}/cmdline`, "utf8").includes(`${folder}/`)) return true
+      return readlinkSync(`/proc/${pid}/ns/mnt`) !== own && readFileSync(`/proc/${pid}/mountinfo`, "utf8").includes(`${folder}/`)
+    } catch {
+      return false // It has ended, or is of another user.
+    }
+  })
+}
+
+/**
  * Views of the worktree for one test file each: `view(file, list, { alone })` gives the command to put before the run, `spoiled`, the
  * number of files that are not to be read, and `remove`. `textOf(file)` is what a file outside the list says. With `alone` git and `.lake` are empty too; with `gone` nothing is there that is not on the list, but for the installed packages.
  */
@@ -239,10 +256,15 @@ export function startViews(root, directory, textOf = () => SPOILED) {
   const folders = new Set()
   for (const file of tracked) for (let dir = path.dirname(file); dir !== "." && !folders.has(dir); dir = path.dirname(dir)) folders.add(dir)
   const place = path.join(directory, `prove-${process.pid}`)
+  // What cannot be removed stays for the next run, which finds it as one that a killed run left: it makes no run red (T-P6-756).
   const remove = (folder) => {
     // The kernel leaves a folder without rights in the work folder of an overlay.
     spawnSync("chmod", ["-R", "u+rwX", folder])
-    rmSync(folder, { recursive: true, force: true })
+    try {
+      rmSync(folder, { recursive: true, force: true })
+    } catch {
+      // A view that starts just now has got such a folder again, or somebody else is removing it.
+    }
   }
   const write = (base, file, content, mode) => {
     mkdirSync(path.dirname(path.join(base, file)), { recursive: true })
@@ -251,7 +273,7 @@ export function startViews(root, directory, textOf = () => SPOILED) {
   // What a killed run left.
   for (const name of readdirSync(directory)) {
     const [, pid] = /^prove-(\d+)$/.exec(name) ?? []
-    if (pid !== undefined && !existsSync(`/proc/${pid}`)) remove(path.join(directory, name))
+    if (pid !== undefined && !existsSync(`/proc/${pid}`) && !inUse(path.join(directory, name))) remove(path.join(directory, name))
   }
   mkdirSync(place)
   const spoiled = path.join(place, "spoiled")
@@ -271,8 +293,8 @@ export function startViews(root, directory, textOf = () => SPOILED) {
       const known = new Set(looks)
       const listed = new Set(lists)
       const view = path.join(place, String(++number))
-      const [real, upper, work] = ["real", "upper", "work"].map((name) => path.join(view, name))
-      for (const dir of [real, upper, work]) mkdirSync(dir, { recursive: true })
+      const [real, upper, work, used] = ["real", "upper", "work", "used"].map((name) => path.join(view, name))
+      for (const dir of [real, upper, work, used]) mkdirSync(dir, { recursive: true })
       // These scripts make the run.
       const mine = tracked.filter((name) => known.has(name) || name.startsWith("scripts/lib/test-record") || name === "scripts/lib/record-key.mjs")
       // A file git does not know yet may be on the list too.
@@ -295,7 +317,7 @@ export function startViews(root, directory, textOf = () => SPOILED) {
       const layers = gone ? [real] : [root, spoiled, real]
       const packages = gone ? ["", ...readdirSync(path.join(root, "packages")).map((name) => `packages/${name}/`)].map((dir) => path.join(root, `${dir}node_modules`)).filter((dir) => existsSync(dir)).flatMap((dir) => ["--bind", dir, dir]) : []
       return {
-        wrap: ["bwrap", "--dev-bind", "/", "/", ...layers.flatMap((layer) => ["--overlay-src", layer]), "--overlay", upper, work, root, ...empty, ...packages, ...own, "--chdir", root],
+        wrap: ["bwrap", "--dev-bind", "/", "/", ...layers.flatMap((layer) => ["--overlay-src", layer]), "--overlay", upper, work, root, "--ro-bind", used, used, ...empty, ...packages, ...own, "--chdir", root],
         spoiled: tracked.filter((name) => !mine.includes(name)).length,
         known,
         remove: () => remove(view),

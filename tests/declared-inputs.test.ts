@@ -1,7 +1,9 @@
+import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { describe, expect, it, vi } from "vitest"
-import { canSpoil, DECLARED, declaredList } from "../scripts/lib/declared-inputs.mjs"
+import { canSpoil, DECLARED, declaredList, startViews } from "../scripts/lib/declared-inputs.mjs"
 import { readRecord, redOutputsOf, SKIPPED, worktree } from "../scripts/lib/test-record.mjs"
 import { commit, DATA, environment, GIT, LEAF, linux, out, pathWithTools, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
@@ -393,5 +395,50 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
     await start(at(DATA, list(FIXTURES)))
     expect(readdirSync(store).filter((name) => name.startsWith("prove-"))).toEqual([])
     expect(readFileSync(path.join(root, "packages/p/src/deep.ts"), "utf8")).toBe("export const deep = 7\n")
+  })
+
+  /** Views in the folder of records of this test, as each run makes them. Their maker clears what ended runs have left. */
+  const clear = () => startViews(root, store).remove()
+  const LEFT = "prove-999999999"
+
+  it("a left view that gets a folder without rights while it is cleared ends no run, and the next one clears it (T-P6-756)", () => {
+    put(`../cache/tslean/test-record/${LEFT}/1/work/x`, "")
+    const [bin, work] = [path.join(path.dirname(root), "bin-chmod"), path.join(store, LEFT, "1/work/work")]
+    mkdirSync(bin)
+    // As the kernel does for a view that starts at that moment.
+    writeFileSync(path.join(bin, "chmod"), `#!/bin/sh\nPATH=\${PATH#*:}\nchmod "$@"\ncase "$3" in */${LEFT}) mkdir "${work}" && chmod 0 "${work}";; esac\n`, { mode: 0o755 })
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`)
+    try {
+      clear()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect(readdirSync(store).filter((name) => name.startsWith("prove-"))).toEqual([LEFT])
+    clear()
+    expect(readdirSync(store).filter((name) => name.startsWith("prove-"))).toEqual([])
+  })
+
+  it("the view of a test file that still runs stays, though its maker was killed, and goes when that has ended (T-P6-756)", async () => {
+    const program = `
+      import { spawn } from "node:child_process"
+      import { startViews } from ${JSON.stringify(pathToFileURL(path.join(REPO, "scripts/lib/declared-inputs.mjs")).href)}
+      const { wrap } = startViews(${JSON.stringify(root)}, ${JSON.stringify(store)}).view(${JSON.stringify(DATA)}, { looks: [], lists: [] })
+      const run = spawn(wrap[0], [...wrap.slice(1), "sh", "-c", "echo up; exec sleep 60"], { stdio: ["ignore", "pipe", "ignore"], detached: true })
+      run.stdout.once("data", () => {
+        process.stdout.write(String(run.pid), () => process.kill(process.pid, "SIGKILL"))
+      })`
+    const maker = spawnSync(process.execPath, ["--input-type=module", "-e", program], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+    const [run, view] = [Number(maker.stdout), path.join(store, `prove-${maker.pid}`)]
+    expect([maker.signal, Number.isInteger(run) && run > 1], maker.stderr).toEqual(["SIGKILL", true])
+    try {
+      clear()
+      expect([existsSync(path.join(view, "1/upper")), existsSync(`/proc/${run}`)], "the view, and the run in it").toEqual([true, true])
+    } finally {
+      process.kill(-run, "SIGKILL") // Its group: bwrap, and the run in it.
+    }
+    await vi.waitFor(() => {
+      clear()
+      expect(existsSync(view)).toBe(false)
+    }, { timeout: 20_000, interval: 100 })
   })
 })
