@@ -19,6 +19,7 @@ touches:
   - "scripts/check-steps/README.md"
   - "tests/heavy-queue.test.ts"
   - "tests/test-reuse-commands.test.ts"
+  - "tests/test-reuse.test.ts"
 kpis: []
 adrs: []
 evidence: []
