@@ -3,7 +3,7 @@ id: T-P6-740
 title: "One silenced type error stops the Lean build of the whole project"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T23:09Z
 size: M
@@ -130,3 +130,15 @@ The ten programs are examples. The cause is general: an operand, an argument or 
   - three in `structural.ts` that keep or look up a record by the type's number alone, with the other side unchanged: nothing is found again, so the type is mapped once more to the same record
   - in `#keyOf`, a key type that is an alias: no row shows it here; T-P6-751 has one that kills it
 - Whole suites: in the gate. Flakes: none.
+
+### 2026-12-31T01:11Z · obj-O1-rev-262 · review → done
+- Reviewed: f3995a15e on `tsl/T-P6-740`, which stands on ea661168d (T-P6-739). **Approved.** No code of mine is on the branch.
+- **Tried against Node 26.13.0 at 0, 1 and 2,** the Lean built and evaluated: 168 forms whose type error a comment silences (reads, calls, writes, destructuring and spread on a value that may be absent, `null`, type parameters, `!` and `as`), silenced calls inside a chain, valid chains, 34 comparisons, and a dictionary beside a `Map`. No wrong value and no error of Lean. With `strictNullChecks` off the project is refused (`TSL-E002`).
+- **Found in the review and repaired in this task:** `a?.b.c` where `b` itself may be absent; a call of a library function on an absent receiver (`at`, `get`); and a dictionary taken for a `Map` or the other way round, 8 forms wrong before.
+- **The kinds of keys** (4369725b5): 24 forms of mine on this head and on the one before it. The 5 silenced ones whose keys are of another kind were wrong before and are refused with `TSL-E512`. The 12 valid ones that were accepted before are accepted and right, among them `"a" | "b"` as `string` and `1 | 2` as `number`. The front end refuses the other 7 on both heads.
+- **The record of an instance** (8dcd77770): the author's price found that every instance of a generic function shared the record of the first one; none of my trials had shown it, as no type parameter was filled with a `Map`. 41 forms of mine after that, on ea661168d, 4369725b5 and 8dcd77770: boxes, pairs, lists, generic unions, trees, anonymous records, and generics of another module, each with maps, dictionaries, sets and numbers side by side. No wrong value and no error of Lean on any of the three; 8dcd77770 accepts every one that the base accepted, and more. f3995a15e takes away a counter that outlived an extraction (`src-memo-order` was red for it) and gives the same in all of them.
+- **Ran on f3995a15e:** the touched test files with `unsound-programs`, `src-memo-order` and three that read `name-capture`, 11 files, 462 of 462 green; the 41 generic forms, the 24 of the keys and the dictionaries beside a `Map` again. `static-steps` and `source-readers` exit 0. `guards` and `source-rows` were 0 on 8dcd77770, and the earlier trials (168 silenced forms, chains, comparisons) ran there last.
+- **Taken from the author, not run by me:** the 582 recordings, both census parts and the mutants. Of the ten that live I read the reasons; none of them takes a refusal away that a row or another question does not hold, and the one for a key type that is an alias has its row in T-P6-751.
+- **Open when this was written,** and running at the author on f3995a15e: `source-rows`, `guards`, the price and the suites that the price names. On 4369725b5 the price was 9 of 773 programs, and it is what found the shared record. A fault in one of them reopens the task.
+- **Not closed here:** a function of one `null` or `undefined` that is taken for one of no parameter still gives another value than Node under a silenced error, and some calls of it do not build in Lean. So the criterion "no program of the census stops Lean" holds but for this one function, which has its own task, T-P6-751.
+- Whole suites: in the gate.
