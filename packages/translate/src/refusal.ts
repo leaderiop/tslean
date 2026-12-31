@@ -12,7 +12,7 @@
  * `spec/components/008-tsl-diagnostics.md` (CCR-EL-159). */
 
 import { idName } from "@ts-lean/tsir"
-import { lineCommentText } from "./print.ts"
+import { lineCommentText, shownText } from "./print.ts"
 
 export const TRANSLATOR_CODES = {
   "TSL-E500": "The translator has no emission for this TSIR construct.",
@@ -37,7 +37,8 @@ export class TranslatorRefusal extends Error {
   readonly code: TranslatorCode
   readonly detail: string
 
-  constructor(code: TranslatorCode, detail: string) {
+  constructor(code: TranslatorCode, said: string) {
+    const detail = shownText(said)
     super(`${code}: ${detail}`)
     this.name = "TranslatorRefusal"
     this.code = code

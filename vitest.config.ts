@@ -534,6 +534,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/set-spread-beside-a-nil.test.ts",
   "packages/translate/test/silenced-type-errors.test.ts",
   "packages/translate/test/compared-types.test.ts",
+  "packages/translate/test/a-name-that-is-no-text.test.ts",
   "packages/translate/test/throw-free-compared.test.ts",
   "packages/translate/test/throw-free-programs-1.test.ts",
   "packages/translate/test/throw-free-programs-2.test.ts",

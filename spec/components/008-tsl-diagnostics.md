@@ -664,16 +664,18 @@ Negative tests: `packages/translate/test/convert.test.ts`,
 
 `TSL-E599` (T-P6-464, CCR-EL-491) is a defect of ts-lean and says nothing of the
 program. `translate()` met an error that is no refusal, a violated invariant or a stack
-overflow, while it emitted one function or constant. That declaration is
-refused, its users are refused `TSL-E507`, and the rest of the program is what it
-is when the declaration is refused for any other reason. For that the program is
-translated again from its modules with the declaration refused, so nothing that
-the error left half done is read (`packages/translate/src/translation.ts`).
+overflow, while it emitted one function or constant, or wrote its entry of the
+oracle (T-P6-770, CCR-EL-770). That declaration is refused, its users are refused
+`TSL-E507`, and the rest of the program is what it is when the declaration is refused
+for any other reason. For that the program is translated again from its modules with
+the declaration refused, so nothing that the error left half done is read
+(`packages/translate/src/translation.ts`).
 
 - **Limit.** Each such declaration costs a part of a translation. More than 20
   of them in one program end the translation.
-- **No declaration.** An error outside the emission of a function or a constant ends
-  the translation too, since nothing says whose it is.
+- **No declaration.** An error outside the emission of a function or a constant and
+  outside its entry of the oracle ends the translation too, since nothing says whose
+  it is. So does one that comes again though its declaration is refused.
 - **Loud.** Every command that reads a translation says each such declaration on
   standard error (`ts-lean internal error: TSL-E599 <id>: <detail>`) and ends
   with exit code 4, also where a refusal lets it pass. The translation step of
@@ -687,9 +689,13 @@ the error left half done is read (`packages/translate/src/translation.ts`).
 - **Stack.** How deep a declaration can be before the stack runs out depends on
   the machine and on what called ts-lean. The detail then says that it was the stack
   and no gap in the coverage. No committed file and no kept result holds the code.
-- **Not covered.** An error outside the emission of a function or a constant ends
-  the run: in the types, the codecs, the oracle, the passes before the emission,
-  the layout and the link.
+- **Not covered.** An error in the types, the codecs, the passes before the emission,
+  the layout, the link, or the oracle outside of its entries ends the run.
+
+A message of the translator, a comment of a Lean file and the reason why a declaration
+has no oracle show a lone surrogate in a name of the program as `\u{D800}`: neither a
+file nor a Lean `String` can carry one (T-P6-770, CCR-EL-770). A declaration or a port
+whose own name has one has no oracle, since no request can name it.
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |

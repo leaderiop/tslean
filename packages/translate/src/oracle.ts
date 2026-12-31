@@ -9,7 +9,8 @@ import type { Linked, ProgramIndex } from "./program.ts"
 import { exportNameOf, idModule, recordOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
-import { docCommentText, leanStringLiteral } from "./print.ts"
+import { DefectFound, defectOf } from "./defects.ts"
+import { docCommentText, isWellFormedUtf16, leanStringLiteral, shownLiteral, shownText } from "./print.ts"
 import { projName } from "./names.ts"
 
 /* ------------------------------------------------------------------ *
@@ -192,7 +193,17 @@ function listPattern(names: readonly string[]): string {
   return names.length <= BRACKET_PATTERN ? `[${names.join(", ")}]` : `(${names.join(" :: ")} :: [])`
 }
 
-class Refused extends Error {}
+class Refused extends Error {
+  constructor(reason: string) {
+    super(shownText(reason))
+  }
+}
+
+/** The Lean text of a name that a request or an answer has: Lean compares it, so one with a lone surrogate has no form. */
+function wireName(name: string): string {
+  if (!isWellFormedUtf16(name)) throw new Refused(`the name ${JSON.stringify(name)} contains a lone surrogate`)
+  return leanStringLiteral(name)
+}
 
 /** What rendering one module's entries reads. */
 interface OracleCtx {
@@ -248,7 +259,7 @@ function effectChannelsOf(type: TsirType, ctx: OracleCtx): { readonly A: TsirTyp
  * decodes); a channel that holds an Effect adapter value (`Option`, `Result`) has none (a scripted reply is a plain
  * record on Node, `EFFECT_DATA_NO_CODEC`). */
 function channelCodec(type: TsirType, what: string, ctx: OracleCtx): { readonly enc: string; readonly dec: string } {
-  if (isNeverType(type)) return { enc: `${O}.encEmpty`, dec: `(${O}.decNever ${leanStringLiteral(what)})` }
+  if (isNeverType(type)) return { enc: `${O}.encEmpty`, dec: `(${O}.decNever ${shownLiteral(what)})` }
   if (mentionsEffect(type)) throw new Refused(`the ${what} channel: ${EFFECT_DATA_NO_CODEC}`)
   try {
     return codecOf(type, ctx)
@@ -316,7 +327,8 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
   const portTerms: string[] = []
   ports.forEach((port, p) => {
     const required = port.data.filter((d) => !d.optional)
-    scripts.push(`      let port${p} ← ${EO}.decPort services ${leanStringLiteral(port.key)} [${[...port.ops, ...required].map((o) => leanStringLiteral(o.name)).join(", ")}]`)
+    // Every name of the port is asked here, before a later line writes it.
+    scripts.push(`      let port${p} ← ${EO}.decPort services ${wireName(port.key)} [${[...port.ops, ...required].map((o) => wireName(o.name)).join(", ")}]`)
     // A data field (T-P5-21): a required one is decoded from the port's record of the services script at its own type
     // (the Node stub binds the same value); an optional one is `none` (absent on Node: no stub binds it).
     const dataTerms = port.data.map((d, i) => {
@@ -402,6 +414,11 @@ interface Input {
 const WRITTEN: ReadonlySet<string> = new Set(["num", "str", "bool"])
 const NO_OBJECT: ReadonlySet<string> = new Set([...WRITTEN, "lit", "enum", "bigint", "undef", "void", "null"])
 
+const plainInput = (type: TsirType): Input => ({ type, term: (x) => x })
+
+/** Whether the declaration is refused for an error of ours. It may have come from its inputs, so nothing asks for their codecs again (T-P6-770). */
+const metAnError = (id: string, view: OracleView): boolean => view.linked.refusal(id)?.code === "TSL-E599"
+
 /** What a request holds for a parameter of type `type`. */
 function inputOf(type: TsirType, ctx: OracleCtx): Input {
   const table = typeTable(ctx.view.decls)
@@ -459,7 +476,8 @@ function renderMade(fn: TsirFunction, key: string, maker: TsirFunction | undefin
   const functions = [...(maker === undefined ? [] : [maker]), fn]
   const record = mod.types.find((decl) => decl.id === `t:${mod.path}#${classOf(fn)}`)
   const filled = maker === undefined && record?.k === "record" && record.noConstruction === true ? record.fields.map((field) => field.name) : undefined
-  const params = [...(maker?.params ?? []), ...fn.params.slice(filled === undefined ? 1 : 0)].map((p) => inputOf(p.type, ctx))
+  const met = functions.some((f) => metAnError(f.id as string, view))
+  const params = [...(maker?.params ?? []), ...fn.params.slice(filled === undefined ? 1 : 0)].map((p) => (met ? plainInput(p.type) : inputOf(p.type, ctx)))
   const first = filled === undefined ? (maker?.params.length ?? 0) : 1
   const readsClock = functions.some((f) => view.index.clockReaders.has(f.id as string))
   const throwers = functions.map((f) => thrownOf(f, view)).filter((t) => t !== null)
@@ -513,12 +531,13 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
   const translatorRefused = (id: string): void => {
     const refusal = view.linked.refusal(id)
     if (refusal !== undefined) throw new Refused(`the translator refused it (${refusal.code}: ${refusal.detail})`)
+    wireName(id)
   }
-  items.forEach((item, index) => {
+  const render = (item: (typeof items)[number], index: number): void => {
     const name = `entry_${index}`
     const refusal = (reason: string): string[] => [
       `/-- \`${docCommentText(item.id)}\`: no oracle — ${docCommentText(reason)} -/`,
-      `def ${name} : ${O}.Entry := fun _ => .error ${leanStringLiteral(`no oracle for ${item.id}: ${reason}`)}`,
+      `def ${name} : ${O}.Entry := fun _ => .error ${shownLiteral(`no oracle for ${item.id}: ${reason}`)}`,
     ]
     if (item.kind === "constant") {
       const c = item.c
@@ -563,7 +582,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     const thrown = thrownOf(fn, view)
     // An Effect entry takes its arguments as they are declared: a function there has no table.
     const channels = effectChannelsOf(fn.result, ctx)
-    const inputs = fn.params.map((p): Input => (channels === undefined ? inputOf(p.type, ctx) : { type: p.type, term: (x) => x }))
+    const inputs = fn.params.map((p): Input => (channels === undefined && !metAnError(item.id, view) ? inputOf(p.type, ctx) : plainInput(p.type)))
     const base: OracleEntry = {
       key: item.id, module: mod.path, name: fn.name, exportName: exportNameOf(fn), kind: "function", exported: fn.exported && !takesObject(fn, mod.path),
       params: inputs.map((p) => p.type), ...callbacksOf(inputs), result: fn.result, throws: thrown, post: [], reachesExternal: view.index.reachesExternal(fn.id as string), refused: null,
@@ -610,6 +629,13 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     } catch (error) {
       if (!(error instanceof Refused)) throw error
       out.push({ entry: { ...base, refused: error.message }, lines: refusal(error.message) })
+    }
+  }
+  items.forEach((item, index) => {
+    try {
+      render(item, index)
+    } catch (error) {
+      throw new DefectFound(defectOf(item.kind === "constant" ? item.id : (item.fn.id as string), mod.path, error))
     }
   })
   return out
@@ -680,7 +706,8 @@ function renderModule(mod: TsirModule, view: OracleView, zone: readonly string[]
     "",
     "/-- The module's dispatch table, keyed by TSIR declaration id. -/",
     `def table : List (String × ${O}.Entry) := [`,
-    ...entries.map((e, i) => `  (${leanStringLiteral(e.entry.key)}, entry_${i})${i + 1 < entries.length ? "," : ""}`),
+    // No request can name a key that is no Lean text, and the entry is refused (`wireName`).
+    ...entries.flatMap((e, i) => (isWellFormedUtf16(e.entry.key) ? [`  (${leanStringLiteral(e.entry.key)}, entry_${i})`] : [])).map((line, i, all) => (i + 1 < all.length ? `${line},` : line)),
     "]",
     "",
     `end ${ns}`,

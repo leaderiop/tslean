@@ -206,25 +206,19 @@ export function leanNumLiteral(value: number): string {
   return `(TsLean.JsNum.int ${value < 0 ? `(${digits})` : digits})`
 }
 
-/** Source text on one line of a Lean file: a lone surrogate is written `\u{D800}` (a file cannot carry it; UTF-8 would write
- * U+FFFD), and a line break `\n` / `\r`. A raw one would end a line comment, and in a doc comment it moves every declaration below it
- * off its `leanLine`: an entry of the emitted lines is one line of the file. */
-function oneLine(s: string): string {
-  let out = ""
-  for (let i = 0; i < s.length; i++) {
-    const u = s.charCodeAt(i)
-    const pair = u >= 0xd800 && u <= 0xdbff && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xdc00 && s.charCodeAt(i + 1) <= 0xdfff
-    if (pair) {
-      out += s.slice(i, i + 2)
-      i++
-    } else if (u >= 0xd800 && u <= 0xdfff) {
-      out += `\\u{${u.toString(16).toUpperCase()}}`
-    } else {
-      out += s[i] === "\n" ? "\\n" : s[i] === "\r" ? "\\r" : s[i]!
-    }
-  }
-  return out
+/** A text of ours that quotes the program, with each lone surrogate written `\u{D800}`: no file and no Lean `String` can carry one, and UTF-8
+ * would write U+FFFD. Every reason and every comment that quotes a name goes through here (T-P6-770). Never a value of the program: that would
+ * become another one ({@link leanStringLiteral} throws). */
+export function shownText(s: string): string {
+  return s.replace(/\p{Surrogate}/gu, (unit) => `\\u{${unit.charCodeAt(0).toString(16).toUpperCase()}}`)
 }
+
+/** The Lean `String` literal of a text of ours ({@link shownText}). */
+export const shownLiteral = (s: string): string => escapeString(shownText(s))
+
+/** Source text on one line of a Lean file: a line break is written `\n` / `\r`. A raw one would end a line comment, and in a doc comment it moves
+ * every declaration below it off its `leanLine`: an entry of the emitted lines is one line of the file. */
+const oneLine = (s: string): string => shownText(s).replaceAll("\n", "\\n").replaceAll("\r", "\\r")
 
 /** Source text shown inside a Lean doc comment: unchanged unless it would change the comment or its lines ({@link oneLine}, T-P6-359).
  * `/-` and `-/` (which open a nested comment or close this one) get a space between their characters. */

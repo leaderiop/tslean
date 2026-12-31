@@ -4,7 +4,7 @@ import type { ProgramFlowContext, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
 import { withDepth } from "./elaboration.ts"
-import { MOST_DEFECTS, defectLog, defectOf } from "./defects.ts"
+import { DefectFound, MOST_DEFECTS, defectLog, defectOf } from "./defects.ts"
 import type { Defect } from "./defects.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
@@ -146,15 +146,6 @@ const withMissingCallees = (context: ProgramFlowContext): ProgramFlowContext => 
 
 type Attempt<T> = { readonly emitted: T } | { readonly refusal: DeclRefusal }
 
-/** Ends a run at the first defect: what the error left half done (names handed out, shapes begun) is never read. */
-class DefectFound extends Error {
-  readonly defect: Defect
-  constructor(defect: Defect) {
-    super("a defect of the translator")
-    this.defect = defect
-  }
-}
-
 /** Tries `emit` for the declaration `id`. `known`: the defects of the runs before; a declaration of one is refused, and its
  * names are handed out, so that the order of the others stands. */
 function attempt<T>(id: string, module: string, emit: () => T, lean: LeanNames, known: ReadonlyMap<string, Defect>): Attempt<T> {
@@ -278,7 +269,7 @@ const refusedTranslation = (root: string, projectRefusals: readonly ProjectRefus
 
 /** Translate `modules` as one program.
  *
- * An error that is no refusal, met while a function or a constant is emitted, refuses that declaration alone (T-P6-464). The program
+ * An error that is no refusal, met while a function or a constant is emitted or gets its entry of the oracle, refuses that declaration alone (T-P6-464, T-P6-770). The program
  * is then translated again from its modules with the declaration refused, so the result does not depend on where the error came. An
  * error met anywhere else ends the run, and so does one declaration more than {@link MOST_DEFECTS}.
  *
@@ -297,6 +288,8 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     } catch (error) {
       if (!(error instanceof DefectFound)) throw error
       defectLog.push(error.defect)
+      // Refused already, and the error came again: it has another cause than what the refusal leaves out.
+      if (known.has(error.defect.id)) throw new Error(`ts-lean internal error: ${error.defect.id} is refused and meets an error of ts-lean again: ${error.defect.detail}`, { cause: error.defect.error })
       if (known.size === MOST_DEFECTS) {
         throw new Error(`ts-lean internal error: more than ${MOST_DEFECTS} declarations met an error of ts-lean, the last ${error.defect.id}: ${error.defect.detail}`, { cause: error.defect.error })
       }
