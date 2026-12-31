@@ -3,7 +3,7 @@ id: T-P6-747
 title: "A test file that lost its key by chance gets one again, and the files without a key begin beside the others"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T22:57Z
 size: M
@@ -110,3 +110,12 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 - **Same result beside the measured files as in vitest.** The 13 logs already show it for the traced run: 111 files without a key were green alone beside others; 98 of them were also green in vitest in another of the 13. For 86 of these the number of tests is one and the same everywhere. For the other 12 it differs between the commits; each has a number that was seen both ways, and for `tests/gate-table.test.ts` vitest also had 52, which no run alone had (alone: 43, 51, 57, 58). The logs do not say why. New here is only that a file known to have no key runs there without the tracer.
 - **Where the log of a gate or a check of main shows it:** ` ✓ |project| <file> (N tests) …ms alone, … no key: <reason>` for each such file, and no line ` > |project| <file> runs in vitest: <reason>` but for a file that was red alone, was green only with another date or at a later try, or is in tests/known-failures.json. The last line is `test-reuse: N test files: … ran alone, M run in vitest`. The gate runs them that way: in `script-tests.log` of landing place 2 there are 10 lines of the second form today. The line does not say whether the tracer was there.
 - **Changed after this entry:** the row about the note of the quick checks ends its command in the way that the guard of T-P6-483 asks for; `guards` was red for it, and I had not run `guards` on this branch before. A file that runs without the tracer and is green only at a later try says so in its line, as the traced run does (found by the reviewer); one row.
+
+### 2026-12-31T04:23Z · obj-O1-rev-262 · review → done
+- **Approved:** 7dc824aa6, on d2bcfe469.
+- **Kind of change:** local. **Whole suites: in the gate.**
+- **Read:** the whole difference, and each later commit by itself. My findings are repaired in ae8397fca and 7dc824aa6: a file without the tracer that is green only at a later try says so in its line; the call in the row about the killed gate has the limit that the guard asks for, and the row tells that kill from the end of the limit by `gate.error`; the numbers of the entry are what the logs show.
+- **By the author, green on 7dc824aa6:** the gate's parts `guards`, `static-steps`, `source-readers` and `source-rows`; 676 tests in eleven files: heavy-guards 91, test-reuse 112, test-reuse-changes 21, test-reuse-commands 12, test-reuse-during 19, blocking-calls-guard 38, declared-inputs 32, gate-stages 6, kept-results 43, made-record 32, check-plan 270. `stopped-worker` 76 on d1c00a5ee; no commit since then changed it or its source.
+- **By me:** the 13 full checks of main from 617dd05ad to c9afb7188, counted with a script of my own. 111 test files without a key were green alone, and 98 of them were also green in vitest in one of these checks. One such file was red alone, once (`verify-shipped-build` in bae6494f3), and that way to vitest stays. I ran no test of the task.
+- **Not shown before the landing:** these files beside the others without the tracer, but for the rows of the task. The gate that lands it runs them so, and its log is the proof: a line ` ✓ … alone, … no key: <reason>` for each, and none ` > … runs in vitest: <reason>` but for the exceptions that the entry of 04:08Z names.
+- **The gain is small today:** 0 to 139 s in the five checks before the landing. That it lands all the same is the coordinator's decision of 2026-12-31. The clock on main is still open, and obj-O3 measures it after the landing.
