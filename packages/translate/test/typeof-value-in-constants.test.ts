@@ -24,8 +24,8 @@ const REL = `${DIR}/input.ts`
 const ABSENT = /the index read at .* \(an absent value narrowed to its value type\)/
 /** The constants the run refuses, with the reason, in source order. */
 const REFUSED: Readonly<Record<string, RegExp>> = {
-  BROKEN: /a division by zero/,
-  NEEDLESS_NUM: /a division by zero/,
+  BROKEN: /a non-integral/,
+  NEEDLESS_NUM: /a non-integral/,
   LIE_UND: ABSENT,
   LIE_NUL: ABSENT,
   LIE_LET: ABSENT,

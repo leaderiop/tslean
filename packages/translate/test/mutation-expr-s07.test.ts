@@ -97,7 +97,7 @@ const refusal = (expr: TsirExpr, params?: Readonly<Record<string, TsirType>>) =>
 }
 const refused = (detail: string) => ({ status: "refused", code: "TSL-E500", detail })
 
-const TRUTHY_NUM = (x: string): string => `(match ${x} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)`
+const TRUTHY_NUM = (x: string): string => `(match ${x} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)`
 const JS = (s: string): string => `(TsLean.JsString.ofUtf16 "${s}")`
 const FAIL = "(TsLean.failModel TsLean.ModelError.unsupported)"
 

@@ -338,12 +338,13 @@ describe("a constant outside the verified model is a located refusal, and the re
     ["SUM_OF_FRACTIONS", /`<a non-integral number> \+ <a non-integral number>`/],
     ["FLOORED", /Math\.floor\(<a non-integral number>\)/],
     ["BEYOND_SAFE", /`9007199254740991 \+ 1`.*safe range/],
-    ["DIVIDED_BY_ZERO", /`1 \/ 0`.*division by zero/],
     ["SHARE_PLUS_ONE", /`<a non-integral number> \+ 1`/],
     ["LABEL_OF_FRACTION", /converting <a non-integral number> to a string/],
     ["OVERFLOW", /`134217728 \* 134217728`.*safe range/],
   ]
-  const INSIDE = ["PRICE", "TAX", "QUANTITY", "MAX_ITEMS", "SUBTOTAL", "HALF", "SHARE", "CAPPED", "LABEL", "IDS", "FITS", "SHORT_TOTAL", "LONG_TOTAL", "product", "total", "plain"]
+  /** Values of the model since T-P6-683. `judge` compares each with Node in real Lean. */
+  const INFINITE = { DIVIDED_BY_ZERO: Infinity, DIVIDED_BY_MINUS_ZERO: -Infinity }
+  const INSIDE = [...Object.keys(INFINITE), "PRICE", "TAX", "QUANTITY", "MAX_ITEMS", "SUBTOTAL", "HALF", "SHARE", "CAPPED", "LABEL", "IDS", "FITS", "SHORT_TOTAL", "LONG_TOTAL", "product", "total", "plain"]
 
   it("each is refused TSL-E502 at the constant, naming the operation and where it is; its readers are TSL-E507; everything inside the model is emitted", async () => {
     const mod = await extracted("headline")
@@ -370,6 +371,8 @@ describe("a constant outside the verified model is a located refusal, and the re
   it("the unchecked emission is what failed before: Lean rejects those constants, and the checked module elaborates whole with Node's values", { timeout: 900000 }, async () => {
     const j = await judge("headline", { strict: true })
     expect([...j.refusedByRun].sort()).toEqual(OUTSIDE.map(([n]) => n).sort())
+    expect(await nodeValues("headline")).toMatchObject(INFINITE)
+    expect(j.emitted).toEqual(expect.arrayContaining(Object.keys(INFINITE)))
     // the control (the regression): one module with the unchecked emission is not elaborated by Lean, with an error at the constant
     expect(j.controlOutput).toMatch(/Tactic `decide` proved that the proposition/)
   })

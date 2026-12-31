@@ -412,17 +412,17 @@
             "id": "v:semver/format.ts#format",
             "kind": "function",
             "verdict": "outside",
-            "cases": 1165,
+            "cases": 1167,
             "returned": 0,
             "threw": 0,
             "own": {
-              "cases": 165,
+              "cases": 167,
               "returned": 0
             },
             "answers": 0,
             "outside": {
               "fail:nonIntegral": 235,
-              "none:external": 930
+              "none:external": 932
             },
             "differing": 0
           },

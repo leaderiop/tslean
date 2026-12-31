@@ -12,7 +12,7 @@ import { numberTerm as num } from "./support/scalar-terms.ts"
 const recorded = recordings(import.meta.url)
 
 /** T-P2-117: the truthiness of an option was a `match` whose `some` arm held the payload's test, itself a `match` for a
- * number (`match o with | some p => (match p with | .int 0 => false | .nan => false | _ => true) | none => false`). As
+ * number (`match o with | some p => (match p with | .int 0 => false | .negZero => false | .nan => false | _ => true) | none => false`). As
  * the condition of an emitted `if`, after the same mutable had been reassigned (`q := some …`), Lean rejected it
  * (`has type Bool but is expected to have type Prop`): `q || 5` at `number` over an optional `q` (a fallible `getDM`,
  * so the monadic `let or_N : <T> ← if <test> then do … else do …`, typed since T-P6-64), and also an `if (q)` statement and `q ? a : b`. The
@@ -98,7 +98,7 @@ describe("an option's truthiness test is a well-typed `if` condition after a `so
   it("each probe's option test is `_root_.Option.any` over the payload's test, never a `match` nested in a `some` arm", async () => {
     const { mod } = await extracted()
     const emitted = moduleText(mod).join("\n")
-    const test = (term: string): string => `\\(_root_\\.Option\\.any \\(fun \\(present_\\d+ : TsLean\\.JsNum\\) => \\(match present_\\d+ with \\| TsLean\\.JsNum\\.int 0 => false \\| TsLean\\.JsNum\\.nan => false \\| _ => true\\)\\) ${term}\\)`
+    const test = (term: string): string => `\\(_root_\\.Option\\.any \\(fun \\(present_\\d+ : TsLean\\.JsNum\\) => \\(match present_\\d+ with \\| TsLean\\.JsNum\\.int 0 => false \\| TsLean\\.JsNum\\.negZero => false \\| TsLean\\.JsNum\\.nan => false \\| _ => true\\)\\) ${term}\\)`
     for (const name of ["reassignedOr", "assignOr", "plainOr"]) {
       expect(body(emitted, name), name).toMatch(new RegExp(`let or_\\d+ : TsLean\\.JsNum ← if ${test("or_l_\\d+")} then do`))
     }

@@ -101,7 +101,7 @@ Every fraction was one value until T-P11-05, and `ts-lean verify` reported `0.1 
 `JsNum.negZero` is -0, and `int 0` is the zero with the sign plus. So `=` on `JsNum` is `Object.is`, as it is on Lean's `Float`, and the rule for `-0` above holds of the integer lemmas already: a lemma for an operator that can answer `-0` says when it does.
 
 - **No failure comes from a zero.** `ModelError.signOfZero` is gone, since the division by a zero now has Node's answer.
-- **A forgotten case fails the build.** `TsLean.Tests.MinusZero` has a theorem on `-0` for each function of the library that takes a number, and fails to compile without one.
+- **A forgotten case fails a test.** `TsLean.Tests.MinusZero` has a theorem on `-0` for each function of the library that takes a number, and `packages/translate/test/minus-zero-census.test.ts` names each one without.
 - **The boundary `zeros` of T-P6-680 is gone** with its reason.
 
 ## Changes to older decisions

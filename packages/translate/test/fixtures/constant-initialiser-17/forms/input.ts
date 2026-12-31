@@ -220,8 +220,8 @@ export const NULLISH_FRAC: number = (maybe(false, 1) ?? 0.5) + 1
 export const OR_TAKEN: number = 0 || 5
 export const OR_NAN: number = NaN || 3
 export const AND_TAKEN: number = 2 && 5
-export const COND_LAZY: number = true ? 1 : 1 / 0
-export const COND_TAKEN: number = false ? 1 : 1 / 0
+export const COND_LAZY: number = true ? 1 : 0.5 + 1
+export const COND_TAKEN: number = false ? 1 : 0.5 + 1
 export const COND_FRAC: number = (1 > 0 ? 0.5 : 2) + 1
 // ---- sets and maps
 export const SET_INTS: ReadonlySet<number> = new Set([1, 2, 2])

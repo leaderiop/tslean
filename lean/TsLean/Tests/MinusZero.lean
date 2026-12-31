@@ -1,4 +1,3 @@
-import Lean
 import TsLean
 
 /-!
@@ -10,7 +9,7 @@ that makes 0 of -0:
 - `fold <$> f a = fold <$> f a.fold`: only the sign of a zero in the answer depends on it, and the rows below say which sign;
 - a table, for the functions that JavaScript lets see the sign: the divisions, the powers, `neg` and the encoder.
 
-The last command of the file stops the build when a function of the library that takes a number has no theorem of its own name here.
+`packages/translate/test/minus-zero-census.test.ts` is red when a function of the library that takes a number has no theorem of its own name here.
 Which sign JavaScript gives is compared with Node by the grids (`GridNum` and the others).
 -/
 
@@ -383,43 +382,6 @@ theorem External.whole_zero (a : JsNum) : (External.whole a : JsResult ε _) = E
 theorem External.key_zero (f : JsNum → JsResult ε Unit) (h : ∀ a, f a = f a.fold) (k : JsKey) : External.key f k = External.key f k.canonical := by
   cases k <;> first | rfl | (next a => cases a <;> first | rfl | exact h _)
 theorem External.indices_zero (a : JsNum) (g : List (Nat × α)) (d : α) : (External.indices a g d : JsResult ε _) = External.indices a.fold g d := by cases a <;> rfl
-
-/-! ### Every function has its theorem -/
-
-open Lean Meta in
-/-- Whether a value of type `t` is, or holds, a number that the function can read by itself. A function given as an argument, a map or
-a set is not looked into: what it holds is read by a function of this list. -/
-private partial def readsNumber (t : Expr) : MetaM Bool := do
-  let t ← whnfR t
-  if t.isForall || t.isSort then return false
-  if t.isConstOf ``JsNum || t.isConstOf ``JsKey || t.isConstOf ``Unknown then return true
-  unless t.getAppFn.isConstOf ``List || t.getAppFn.isConstOf ``Option || t.getAppFn.isConstOf ``Prod do return false
-  t.getAppArgs.anyM readsNumber
-
-/-- Functions that take a value of type `unknown` and look at no number: each asks for another kind of value, or moves the value. -/
-private def notForNumbers : List Lean.Name := [
-  ``Json.dArray, ``Json.dBool, ``Json.dField, ``Json.dNil, ``Json.dNullable, ``Json.dObject, ``Json.dOptField, ``Json.dStr,
-  ``Json.dNum, ``Json.elements, ``Json.literal, ``Json.lookup, ``Json.members, ``Json.ownOrder, ``Json.setField]
-
-open Lean Meta in
-run_meta do
-  let env ← getEnv
-  let mut missing : Array Name := #[]
-  let mut seen := 0
-  for (n, c) in env.constants.toList do
-    let .defnInfo d := c | continue
-    unless (`TsLean).isPrefixOf n && (env.getModuleIdxFor? n).isSome do continue
-    if n.isInternalDetail || isPrivateName n || isAuxRecursor env n || isNoConfusion env n || (← isInstance n) then continue
-    let .str of last := n | continue
-    if ["elim", "ctorElim", "ctorElimType", "ctorIdx", "noConfusionType", "decEq", "repr", "go"].contains last then continue
-    if notForNumbers.contains n then continue
-    let reads ← forallTelescopeReducing d.type fun xs _ => xs.anyM fun x => do readsNumber (← inferType x)
-    unless reads do continue
-    seen := seen + 1
-    let theorem? := env.find? ((`TsLean.Tests.MinusZero ++ of.replacePrefix `TsLean .anonymous).str (last ++ "_zero"))
-    unless theorem? matches some (.thmInfo _) && (theorem?.any fun t => (t.type.find? (·.isConstOf n)).isSome) do missing := missing.push n
-  unless missing.isEmpty do throwError "no theorem in this file says what these functions do with -0: {missing}"
-  unless seen ≥ 130 do throwError "only {seen} functions of the library were found"
 
 end Tests.MinusZero
 end TsLean

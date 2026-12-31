@@ -42,7 +42,7 @@ Compared on the fewest values: `semver/_shared.ts#parseNumber` (252 of 1200), `s
 | `semver/_shared.ts#isWildcardComparator` | equal | 1099 | 1099 | 2 | 99 of 99 | 0 | 0 | 0 |
 | `semver/_shared.ts#parseNumber` | equal | 1200 | 252 | 15 | 199 of 200 | 947 | 0 | fail:unsafeNumber: 1 |
 | `semver/difference.ts#difference` | equal | 1012 | 841 | 8 | 12 of 12 | 0 | 0 | fail:nonIntegral: 171 |
-| `semver/format.ts#format` | outside | 1165 | 0 | 0 | 0 of 165 | 0 | 0 | fail:nonIntegral: 235; none:external: 930 |
+| `semver/format.ts#format` | outside | 1167 | 0 | 0 | 0 of 167 | 0 | 0 | fail:nonIntegral: 235; none:external: 932 |
 | `semver/format.ts#formatNumber` | outside | 1003 | 0 | 0 | 0 of 3 | 0 | 0 | fail:nonIntegral: 244; none:external: 759 |
 | `semver/format_range.ts#formatComparator` | weak | 1063 | 2 | 1 | 0 of 63 | 0 | 0 | fail:nonIntegral: 218; none:external: 843 |
 | `semver/format_range.ts#formatRange` | outside | 1053 | 0 | 0 | 0 of 53 | 0 | 0 | fail:nonIntegral: 147; none:external: 906 |

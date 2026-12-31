@@ -433,10 +433,12 @@ describe("the flat form: which chains, and what is emitted", () => {
 describe("a switch of FLAT_CHAIN_MIN cases or more is the flat ladder (T-OUT-26)", () => {
   /** The function's text with its fresh names' numbers replaced by `N`. */
   const renumbered = (text: string): string => text.replaceAll(/(?<=_)\d+/g, "N")
+  /** The test of `case k`. `switch (-0)` takes `case 0`: -0 is a value of its own, and `===` holds it equal to 0 (T-P6-683). */
+  const isCase = (value: string, k: number): string => (k === 0 ? `(${value} == (TsLean.JsNum.int 0) || ${value} == TsLean.JsNum.negZero)` : `(${value} == (TsLean.JsNum.int ${k}))`)
   const thunkTests = (text: string): string[] => [...text.matchAll(/^ {10}pure \(if (.*) then some (\d+) else none\)[,\]]$/gm)].map((m) => `${m[2]}: ${m[1]}`)
 
   it("a switch of fewer than 8 cases is the nested chain, byte for byte as before (up to the fresh names' numbers)", () => {
-    const cases = range(7).flatMap((k) => [`    ${k === 0 ? "if" : "else if"} (x == (TsLean.JsNum.int ${k})) then`, `      return (TsLean.JsNum.int ${k})`])
+    const cases = range(7).flatMap((k) => [`    ${k === 0 ? "if" : "else if"} ${isCase("x", k)} then`, `      return (TsLean.JsNum.int ${k})`])
     const expected = [
       "def switch7 {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
       "  do",
@@ -453,17 +455,17 @@ describe("a switch of FLAT_CHAIN_MIN cases or more is the flat ladder (T-OUT-26)
     const checked = translated([mod], true, true)
     const text = defText(mod, checked, "switch8")
     expect(text).toMatch(/^ {4}let sel_\d+ ← _root_\.List\.findSomeM\? \(fun x => x \(\)\) \[$/m)
-    expect(thunkTests(text)).toEqual(range(8).map((k) => `${k}: (x == (TsLean.JsNum.int ${k}))`))
+    expect(thunkTests(text)).toEqual(range(8).map((k) => `${k}: ${isCase("x", k)}`))
     const arms = text.split("\n").filter((l) => /^ {4}\| /.test(l))
     expect(arms).toEqual([...range(8).map((k) => `    | some ${k} =>`), "    | _ =>"])
     expect(renumbered(text.slice(text.indexOf("    | _ =>")))).toBe("    | _ =>\n        let neg_N ← TsLean.JsNum.neg (TsLean.JsNum.int 1)\n        return neg_N\n    TsLean.failModel TsLean.ModelError.unsupported")
     expect(text).not.toMatch(/^\s+else\b/m)
     // a repeated label: the later case keeps its place (index 8), after the first case with that label
     const dup = defText(mod, checked, "dupSwitch9")
-    expect(thunkTests(dup)).toEqual([...range(8).map((k) => `${k}: (x == (TsLean.JsNum.int ${k}))`), "8: (x == (TsLean.JsNum.int 3))"])
+    expect(thunkTests(dup)).toEqual([...range(8).map((k) => `${k}: ${isCase("x", k)}`), "8: (x == (TsLean.JsNum.int 3))"])
     expect(dup).toMatch(/\| some 8 =>\n {8}return \(TsLean\.JsNum\.int 99\)/)
     // grouped labels: the rung's test is their disjunction; no default: the last arm does nothing
-    expect(thunkTests(defText(mod, checked, "groupSwitch10"))).toEqual(range(10).map((k) => `${k}: (x == (TsLean.JsNum.int ${2 * k})) || (x == (TsLean.JsNum.int ${2 * k + 1}))`))
+    expect(thunkTests(defText(mod, checked, "groupSwitch10"))).toEqual(range(10).map((k) => `${k}: ${isCase("x", 2 * k)} || ${isCase("x", 2 * k + 1)}`))
     expect(defText(mod, checked, "noDefaultSwitch8")).toMatch(/\n {4}\| _ =>\n {8}pure \(\)\n {4}return r$/)
   })
 
@@ -473,7 +475,7 @@ describe("a switch of FLAT_CHAIN_MIN cases or more is the flat ladder (T-OUT-26)
     expect(text.match(/TsLean\.JsNum\.add /g)).toHaveLength(1)
     const value = /let (add_\d+) ← TsLean\.JsNum\.add /.exec(text)![1]!
     expect(text.indexOf(value)).toBeLessThan(text.indexOf("_root_.List.findSomeM?"))
-    expect(thunkTests(text)).toEqual(range(10).map((k) => `${k}: (${value} == (TsLean.JsNum.int ${k}))`))
+    expect(thunkTests(text)).toEqual(range(10).map((k) => `${k}: ${isCase(value, k)}`))
   })
 
   it("a test that binds (an optional number) is bound in its own thunk, so it runs only when every earlier case was false", () => {

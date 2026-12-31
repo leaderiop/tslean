@@ -5,7 +5,7 @@ export class Low { readonly n: number; private readonly kept: number = 7
   constructor(n: number) { this.n = n } }
 export class Far { readonly n: number; private readonly kept: number = 7
   //@ requires n >= 100
-  constructor(n: number) { this.n = n } }
+  constructor(n: number) { this.n = n - 200 } }
 export class Never { readonly n: number; private readonly kept: number = 7
   //@ requires n > n
   constructor(n: number) { this.n = n } }
@@ -28,7 +28,7 @@ export function pair(y: Pair): number { return y.low.n }
 export function never(y: Never): number { return y.n }
 //@ ensures __result <= 5
 export function lowWrong(y: Low): number { return y.n }
-//@ ensures __result <= 5
+//@ ensures __result > -100
 export function farWrong(y: Far): number { return y.n }
 //@ ensures __result <= 5
 export function ofWrong(y: Of): number { return y.n }

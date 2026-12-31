@@ -44,3 +44,5 @@ export function withTax(n: number): number {
 export function plain(n: number): number {
   return n + SUBTOTAL
 }
+// ---- a value since T-P6-683
+export const DIVIDED_BY_MINUS_ZERO: number = 1 / -0

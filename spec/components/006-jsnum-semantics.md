@@ -99,8 +99,8 @@ never holds the key `-0`; its values keep their sign. `JsNum` has no failure tha
 from a zero.
 
 For every function of the library that takes a number, a key or an unknown value,
-`TsLean.Tests.MinusZero` proves how it treats `-0`. The file fails to compile when such a
-function has no theorem there. Which zero JavaScript answers is compared with Node by the
+`TsLean.Tests.MinusZero` proves how it treats `-0`. `packages/translate/test/minus-zero-census.test.ts`
+asks Lean for them all and is red when one has no theorem there. Which zero JavaScript answers is compared with Node by the
 grids, by `Object.is`.
 
 ## 3. Arithmetic

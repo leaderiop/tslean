@@ -46,6 +46,11 @@ const diverging = (): ReplayTarget & { close(): void } => ({
 })
 const ARGS = { bench: false, depth: 3, timeoutMs: 20_000, leanReplay: "auto", help: false } as const
 type Row = { fn: string; verdict: string; input: Record<string, unknown>; findings: { args: unknown[]; request: string }[] }
+/** The line of `other`, with an input for which it gives -1: any above 5, whichever the solver takes. */
+const expectOther = (stdout: string): void => {
+  const n = /other {2}REFUTED \[spec\] {2}input \{n: (\S+)\} {2}returned -1/.exec(stdout)?.[1]
+  expect(Number(n), stdout.slice(0, 2000)).toBeGreaterThan(5)
+}
 const whole = (json: unknown): unknown => toJson(resolveShared(fromJson(json)))
 
 describe("the report of analyze stays small whatever its values are", () => {
@@ -57,7 +62,7 @@ describe("the report of analyze stays small whatever its values are", () => {
     expect(claimInvariants(JSON.parse(written))).toEqual([])
     const rows = report["functions"] as Row[]
     expect(rows.filter((r) => r.verdict === "REFUTED").map((r) => r.fn)).toEqual([...Array.from({ length: 9 }, (_, i) => `f${i}`), "other"])
-    expect(stdout).toMatch(/other {2}REFUTED \[spec\] {2}input \{n: Infinity\} {2}returned -1/)
+    expectOther(stdout)
     // The input is whole, though each equal part is there once.
     const row = rows.find((r) => r.fn === "f8")!
     let [value, levels] = [whole(row.input["x"]) as { rec: [string, unknown][] }, 0]
@@ -65,7 +70,7 @@ describe("the report of analyze stays small whatever its values are", () => {
     expect([levels, value]).toEqual([15, { rec: [["v", { int: "0" }]] }])
     expect(row.findings[0]!.args).toEqual([row.input["x"], row.input["n"]])
     const request = JSON.parse(row.findings[0]!.request) as { fn: string; args: unknown[] }
-    expect([request.fn, request.args.map(whole)]).toEqual(["v:m.ts#f8", [whole(row.input["x"]), "+Inf"]])
+    expect([request.fn, request.args.map(whole)]).toEqual(["v:m.ts#f8", [whole(row.input["x"]), whole(row.input["n"])]])
     // The replay itself had the whole value.
     expect(called).toHaveLength(1)
   })
@@ -74,18 +79,20 @@ describe("the report of analyze stays small whatever its values are", () => {
     for (const [levels, count, chars] of [[11, 30, 600_000], [16, 3, 60_000], [17, 3, 60_000]] as const) {
       const { report, stdout } = await runAnalyze({ ...ARGS, project: project(levels, count) }, diverging)
       expect(JSON.stringify(report, null, 2).length, String(levels)).toBeLessThan(chars)
-      expect(stdout).toMatch(/other {2}REFUTED \[spec\] {2}input \{n: Infinity\} {2}returned -1/)
+      expectOther(stdout)
       expect((report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED")).toHaveLength(levels === 11 ? 31 : 1)
     }
   })
 
   // Three of them ended the run with "Invalid string length" as soon as the solver's model was read (T-P6-463).
   it("the value of the solver's model for a parameter that is read, of 16 and 17 levels and in thirty functions, is a small input that reads back whole", { timeout: 600_000 }, async () => {
-    for (const [levels, count, chars] of [[16, 3, 600_000], [17, 1, 200_000], [10, 30, 3_000_000]] as const) {
+    // A model has one value at the place that is read and may have another at the 1,023 others: 3.5 million characters for thirty functions, and 3.0 with one value
+    // everywhere (T-P6-683). An input whose equal parts are not shared has 1.1 million alone, and the report has two for each row.
+    for (const [levels, count, chars] of [[16, 3, 600_000], [17, 1, 200_000], [10, 30, 4_000_000]] as const) {
       const { report, stdout } = await runAnalyze({ ...ARGS, project: project(levels, count, true) }, diverging)
       expect(JSON.stringify(report, null, 2).length, String(levels)).toBeLessThan(chars)
       expect(stdout.length, String(levels)).toBeLessThan(chars)
-      expect(stdout).toMatch(/other {2}REFUTED \[spec\] {2}input \{n: Infinity\} {2}returned -1/)
+      expectOther(stdout)
       const refuted = (report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED")
       expect(new Set(refuted.map((r) => r.fn)).size).toBe(count + 1)
       let [value, depth] = [whole(refuted[0]!.input["x"]) as { rec: [string, unknown][] }, 0]

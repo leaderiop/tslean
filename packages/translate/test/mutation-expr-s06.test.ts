@@ -178,7 +178,7 @@ describe("spreadMerge: one value per slot, later source wins", () => {
 const not = (type: TsirType): TsirExpr => e({ k: "not", arg: v("x", type) }, BOOL)
 /** `!x` for `x` of `type`: the negation of `x`'s ToBoolean. */
 const negation = (type: TsirType): string => term(not(type), { x: type })
-const NUM_TRUTH = (t: string): string => `(match ${t} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)`
+const NUM_TRUTH = (t: string): string => `(match ${t} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)`
 
 describe("truthiness: ECMA-262 ToBoolean per type", () => {
   it("a boolean, or a boolean literal, is its own test", () => {
@@ -186,7 +186,7 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
     expect(negation({ k: "lit", value: true })).toBe("(!x)")
   })
 
-  it("a number is falsy exactly at 0 and NaN", () => {
+  it("a number is falsy exactly at 0, -0 and NaN", () => {
     expect(negation(NUM)).toBe(`(!${NUM_TRUTH("x")})`)
   })
 

@@ -2,10 +2,10 @@
 // tag is a string, and a member that always exists is the value it holds, `null` and `undefined` included.
 
 /* `typeof x` as a value. */
-function broken(x: unknown, n: number): number { const t = typeof x; return t === "string" ? n / 0 : 1 }
+function broken(x: unknown, n: number): number { const t = typeof x; return t === "string" ? n - 0.5 : 1 }
 export const BROKEN = broken("a", 1)
 export const BROKEN_NUM = broken(1, 1)
-function needless(x: unknown, n: number): number { const t = typeof x; return t === "string" ? 1 : n / 0 }
+function needless(x: unknown, n: number): number { const t = typeof x; return t === "string" ? 1 : n - 0.5 }
 export const NEEDLESS = needless("a", 1)
 export const NEEDLESS_NUM = needless(1, 1)
 

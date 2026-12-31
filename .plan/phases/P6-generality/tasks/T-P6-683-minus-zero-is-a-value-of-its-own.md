@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-680]
 human_gate: null
 touches:
+  - ".reports/tsl/census/generality/"
   - ".reports/tsl/drt/mutation.json"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
@@ -65,10 +66,12 @@ touches:
   - "packages/cli/src/model-stops.ts"
   - "packages/cli/src/theorem-words.ts"
   - "packages/cli/test/analyze-class-objects.test.ts"
+  - "packages/cli/test/analyze-declared-values.test.ts"
   - "packages/cli/test/assumption-texts.test.ts"
   - "packages/cli/test/claims.test.ts"
   - "packages/cli/test/drt-gate.test.ts"
   - "packages/cli/test/fixtures/analyze-class-objects/src/input.ts"
+  - "packages/cli/test/fixtures/analyze-declared-values/src/contracts.ts"
   - "packages/cli/test/fixtures/drt-blind-spots/callbacks.ts"
   - "packages/cli/test/fixtures/lean/audit-source-token.scenario.json"
   - "packages/cli/test/fixtures/lean/external-hypothesis.scenario.json"
@@ -85,6 +88,7 @@ touches:
   - "packages/cli/test/model-stops-join.test.ts"
   - "packages/cli/test/model-stops.test.ts"
   - "packages/cli/test/pipeline.test.ts"
+  - "packages/cli/test/report-size.test.ts"
   - "packages/cli/test/report.test.ts"
   - "packages/cli/test/smt-differential.test.ts"
   - "packages/cli/test/theorem-notes-on-screen.test.ts"
@@ -100,6 +104,7 @@ touches:
   - "packages/drt/test/run.test.ts"
   - "packages/drt/test/unknown-lean.ts"
   - "packages/front/src/lower/stmt.ts"
+  - "packages/front/test/function-parameter-determinism.test.ts"
   - "packages/smt/src/encode.ts"
   - "packages/smt/src/names.ts"
   - "packages/smt/src/plan.ts"
@@ -122,22 +127,33 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/codec-block.test.ts"
   - "packages/translate/test/collection-constructors.test.ts"
+  - "packages/translate/test/constant-initialiser-17.test.ts"
   - "packages/translate/test/effect-oracle.test.ts"
   - "packages/translate/test/exponentiation.test.ts"
+  - "packages/translate/test/expression-chain-depth.test.ts"
   - "packages/translate/test/external-lossy-arguments.test.ts"
+  - "packages/translate/test/fixtures/constant-initialiser-17/forms/input.ts"
+  - "packages/translate/test/fixtures/constant-initialiser-17/headline/input.ts"
   - "packages/translate/test/fixtures/date-local-time/zones.json"
   - "packages/translate/test/fixtures/mutation-model-run/harness.ts"
+  - "packages/translate/test/fixtures/typeof-value-in-constants/input.ts"
+  - "packages/translate/test/minus-zero-census.test.ts"
   - "packages/translate/test/mixed-logical-condition.test.ts"
   - "packages/translate/test/model-run.test.ts"
   - "packages/translate/test/mutation-emit-print.test.ts"
+  - "packages/translate/test/mutation-expr-s03.test.ts"
   - "packages/translate/test/mutation-expr-s04.test.ts"
+  - "packages/translate/test/mutation-expr-s06.test.ts"
+  - "packages/translate/test/mutation-expr-s07.test.ts"
   - "packages/translate/test/mutation-model-run-library.test.ts"
   - "packages/translate/test/mutation-model-run-numbers.test.ts"
   - "packages/translate/test/mutation-model-run-stmts.test.ts"
+  - "packages/translate/test/option-truthiness-if.test.ts"
   - "packages/translate/test/recorded/**"
   - "packages/translate/test/support/runs-as-node.ts"
   - "packages/translate/test/support/throw-free.ts"
   - "packages/translate/test/support/value-printer.ts"
+  - "packages/translate/test/typeof-value-in-constants.test.ts"
   - "packages/translate/test/unknown-codec.test.ts"
   - "packages/translate/test/value-printer-guard.test.ts"
   - "packages/translate/test/value-printer.test.ts"
@@ -184,23 +200,6 @@ touches:
   - "spec/decisions/008-jsnum-checked-safe-integers.md"
   - "spec/decisions/019-binary64-numbers.md"
   - "tests/drt-mutation-key.test.ts"
-  - ".reports/tsl/census/generality/against-node.md"
-  - ".reports/tsl/census/generality/census.json"
-  - "packages/cli/test/analyze-declared-values.test.ts"
-  - "packages/cli/test/fixtures/analyze-declared-values/src/contracts.ts"
-  - "packages/cli/test/report-size.test.ts"
-  - "packages/front/test/function-parameter-determinism.test.ts"
-  - "packages/translate/test/constant-initialiser-17.test.ts"
-  - "packages/translate/test/expression-chain-depth.test.ts"
-  - "packages/translate/test/fixtures/constant-initialiser-17/forms/input.ts"
-  - "packages/translate/test/fixtures/constant-initialiser-17/headline/input.ts"
-  - "packages/translate/test/fixtures/typeof-value-in-constants/input.ts"
-  - "packages/translate/test/minus-zero-census.test.ts"
-  - "packages/translate/test/mutation-expr-s03.test.ts"
-  - "packages/translate/test/mutation-expr-s06.test.ts"
-  - "packages/translate/test/mutation-expr-s07.test.ts"
-  - "packages/translate/test/option-truthiness-if.test.ts"
-  - "packages/translate/test/typeof-value-in-constants.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-S1]
 adrs: [ADR-EL-008, ADR-EL-019]
@@ -231,7 +230,7 @@ The model folds `-0` into `int 0`, so `A.zero = A.minus` is proved by `rfl` for 
 6. Take away the condition of T-P6-680 for 0 and -0, and the refusals that rest on the sign of a zero, each with its row.
 
 ## The catch-all rows on a number (instruction 3)
-Read one by one in `lean/TsLean`, its `Lib`, and the text that the translator writes. "Row" says that -0 fell in the catch-all row and has a row of its own now. `TsLean.Tests.MinusZero` has a theorem for each function named here, and a function without one stops its build.
+Read one by one in `lean/TsLean`, its `Lib`, and the text that the translator writes. "Row" says that -0 fell in the catch-all row and has a row of its own now. `TsLean.Tests.MinusZero` has a theorem for each function named here, and `packages/translate/test/minus-zero-census.test.ts` names each function without one.
 
 | Function | What the catch-all row answers | Verdict on -0 |
 |---|---|---|

@@ -101,7 +101,7 @@ function body(x: TsirExpr): string {
   return one.bodyLines.join("\n")
 }
 
-const TRUTHY_NUM = (term: string): string => `(match ${term} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.nan => false | _ => true)`
+const TRUTHY_NUM = (term: string): string => `(match ${term} with | TsLean.JsNum.int 0 => false | TsLean.JsNum.negZero => false | TsLean.JsNum.nan => false | _ => true)`
 const FAIL = "(TsLean.failModel TsLean.ModelError.unsupported)"
 
 describe("logical operators over booleans", () => {
