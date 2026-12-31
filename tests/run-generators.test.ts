@@ -73,10 +73,12 @@ ${more}
 }
 const ran = () => (existsSync(path.join(dir, "log")) ? readFileSync(path.join(dir, "log"), "utf8").trim().split("\n").map((line) => line.split(" ")) : [])
 const names = () => ran().map(([name]) => name)
-function start(...args: string[]) {
+function start(...given: (string | { env: Record<string, string> })[]) {
+  const args = given.filter((one) => typeof one === "string")
+  const more = given.find((one) => typeof one !== "string")?.env
   const { code, stdout, stderr } = runCommand("node", ["scripts/run-generators.mjs", ...args], {
     cwd: root,
-    env: { ...process.env, TSL_CHECK_FRESH: "1", TSL_SLOT_DIR: slots, TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1" },
+    env: { ...process.env, TSL_CHECK_FRESH: "1", TSL_SLOT_DIR: slots, TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", ...more },
   })
   return { code, out: stdout + stderr }
 }
@@ -146,6 +148,47 @@ describe("run-generators.mjs: one place for all generators of a change (T-P6-670
     expect(places(out)).toBe(1)
   })
 
+  it("--long --known runs nothing: it names each long generator that the change asks for and that has no result for this tree (T-P6-794)", () => {
+    const cache = { XDG_CACHE_HOME: path.join(dir, "cache") }
+    const step = (name: string) => put(`scripts/check-steps/${name}.mjs`, 'export const inputs = { files: ["packages/front/src"] }\nexport const run = () => 0\n')
+    const all = ["71-census-freshness", "88-census-generality-fresh", "88-qadi-e2e-fresh", "81-lean-scenarios"]
+    all.forEach(step)
+    git("add", "-A")
+    commit("steps")
+    expect(start({ env: cache }, "--long", "--known"), "nothing is asked for").toMatchObject({ code: 0 })
+    put("packages/front/src/new.ts", "1")
+    /** As `run-check.mjs` records a green step. */
+    const record = (name: string) => outputOf("node", ["--input-type=module", "-e", `import { openRecord } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/step-record.mjs")).href)}
+const file = ${JSON.stringify(path.join(root, "scripts/check-steps", `${name}.mjs`))}
+openRecord({ ...(await import(file)), file: ${JSON.stringify(`${name}.mjs`)}, path: file }, { root: ${JSON.stringify(root)} }).settle(true)`], { cwd: root, env: { ...process.env, ...cache } })
+    all.slice(1).forEach(record)
+    expect(start({ env: cache }, "--long", "--known")).toMatchObject({ code: 1, out: expect.stringContaining("no result for this tree of 71-census-freshness\n") })
+    record(all[0]!)
+    expect(start({ env: cache }, "--long", "--known")).toMatchObject({ code: 0, out: "" })
+    put("packages/front/src/new.ts", "2")
+    expect(start({ env: cache }, "--long", "--known").out).toContain(`no result for this tree of ${all.join(", ")}`)
+    expect(names(), "nothing ran").toEqual([])
+  })
+
+  it("--long goes on with what the gate would have to run first when nothing is left to commit, also when no long generator is asked for, and is red with it (T-P6-794)", () => {
+    generator("gate", 'if (fs.existsSync("red-gate")) process.exit(1)')
+    git("add", "-A")
+    commit("the gate")
+    git("switch", "-q", "-c", "task")
+    put("packages/front/src/new.ts", "")
+    expect(start("--long").out).toContain("commit what has moved, and give the same command again")
+    expect(names()).not.toContain("gate")
+    git("add", "-A")
+    commit("1")
+    expect(start("--long").code).toBe(0)
+    expect(ran().at(-1)!.slice(0, 2), "outside the place in the queue: it takes one of its own").toEqual(["gate", ""])
+    put("red-gate", "")
+    git("add", "-A")
+    commit("2")
+    expect(start("--long").code).toBe(1)
+    expect(start("--long", "HEAD").code, "no long generator").toBe(1)
+  })
+
   it("--long ends with the first that is red without a new file; without --long they are only named", () => {
     put("packages/front/src/new.ts", "")
     put("red-71-census-freshness", "")
@@ -156,7 +199,7 @@ describe("run-generators.mjs: one place for all generators of a change (T-P6-670
   })
 
   it("refuses more than a base, and a base that is none", () => {
-    expect(start("a", "b")).toMatchObject({ code: 2, out: expect.stringContaining("usage: node scripts/run-generators.mjs [--long] [<base>]") })
+    expect(start("a", "b")).toMatchObject({ code: 2, out: expect.stringContaining("usage: node scripts/run-generators.mjs [--long [--known]] [<base>]") })
     expect(start("--check").code).toBe(2)
     expect(start("nowhere").code).toBe(2)
     expect(ran()).toEqual([])

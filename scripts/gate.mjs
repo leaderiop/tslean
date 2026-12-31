@@ -5,6 +5,7 @@
  *   node scripts/gate.mjs --list                          say which they are, why, and what is known of them; run nothing
  *   node scripts/gate.mjs --merge [--task <id>]... [--without <landing>:<sum>]...   merge into main what the gate has judged
  *   node scripts/gate.mjs --wait                          wait for the check no merge waits for, and say how it ended
+ *   node scripts/gate.mjs --prepare                       run ahead what the gate would else have to run first, and keep it for every worktree
  *
  * Several finished branches: scripts/gate-together.mjs judges and lands them with one gate.
  *
@@ -29,6 +30,10 @@
  * answered with `--without <landing>:<sum>`, as the refusal prints it; what main has lost already with a line and its reason in .plan/LANDED-BEFORE.md on main, once for
  * every gate. An answer is for that landing and that loss: what comes later is asked again.
  *
+ * `--prepare` runs the check that `leads` in the table, `throw-free`, on the tree of this worktree at a low weight, while the gate before it runs (T-P6-794). A gate in any worktree takes
+ * the green result as its own when the command and the installed packages are the same and nothing that the check reads is different. Without one it runs that check first, and the other
+ * long ones begin when it is green. `node scripts/run-generators.mjs --long` ends with this command.
+ *
  * The stress part of the front suite, when `heavy.mjs --parts` lets the merge go without it, is started and left running. Wait for it
  * (`--wait`) before the worktree is removed: a red one is a red main.
  *
@@ -48,7 +53,8 @@
  * folder of temporary files is full: that says nothing about the code; 4 `--only` ran nothing, since the change does not ask for that check.
  */
 import { spawn, spawnSync } from "node:child_process"
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
@@ -71,8 +77,9 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, suite: { type: "string", multiple: true }, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, prepare: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, suite: { type: "string", multiple: true }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
+    if (values.prepare && ["list", "merge", "wait", "stress", "only", "suite", "whole-front"].some((name) => values[name])) throw new Error("--prepare stands alone")
     // The merge would leave `--only` aside and land the change.
     if (values.only !== undefined && (values.list || values.merge || values.wait || values.stress)) throw new Error("--only runs one check and lands nothing: not with --merge, --list, --wait or --stress")
     if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
@@ -121,6 +128,40 @@ function known({ name, check, commands }, now) {
   if (changed.length > 0) return { state: "stale", detail: `since then ${changed.slice(0, 2).join(", ")}${changed.length > 2 ? ` and ${changed.length - 2} more` : ""} changed`, changed }
   if (record.ok === null) return runs(record) ? { state: "running", detail: `pid ${record.pid}` } : { state: "missing", detail: "it was interrupted" }
   return { state: record.ok ? "green" : "red", detail: `${seconds(record.ms)}, ${Math.round(record.processor)} s of processor time, at ${record.commit.slice(0, 9)}, ${fileOf(name, "log")}` }
+}
+
+/** Where the results of `--prepare` are, for every worktree of the repository: `<check>.<tree>.json`, with the output beside it. */
+const PREPARED = path.join(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"), "tsl-gate-prepared")
+/** The packages that are installed here. Two worktrees with other ones say nothing about each other. */
+const installed = () => {
+  const lock = path.join(root, "node_modules/.pnpm/lock.yaml")
+  return existsSync(lock) ? createHash("sha256").update(readFileSync(lock)).digest("hex") : "none"
+}
+
+/** The newest green result of `--prepare` that is one for the tree `now`, or null: the same command, the same packages, and nothing that the check reads is different. `{ record, log }`. */
+function preparedFor({ name, check, commands }, now) {
+  if (!check.leads || !existsSync(PREPARED)) return null
+  const fits = ({ record }) => {
+    if (record?.ok !== true || record.installed !== installed() || JSON.stringify(record.commands) !== JSON.stringify(commands)) return false
+    try {
+      return affecting(check, changedPaths(root, record.tree, now)).length === 0
+    } catch {
+      return false // the tree it judged is gone
+    }
+  }
+  const files = readdirSync(PREPARED).filter((file) => file.startsWith(`${name}.`) && file.endsWith(".json")).map((file) => path.join(PREPARED, file))
+  return files.map((file) => ({ record: readJson(file), log: file.replace(/json$/, "log") })).sort((a, b) => (b.record?.ended ?? 0) - (a.record?.ended ?? 0)).find(fits) ?? null
+}
+
+/** Makes a prepared result the one of this worktree, where the merge asks for it. */
+function takePrepared(job) {
+  const found = preparedFor(job, treeNow())
+  if (found === null) return
+  forTheReader(job.name, () => keepLog(job.name))
+  mkdirSync(records, { recursive: true })
+  if (existsSync(found.log)) copyFileSync(found.log, fileOf(job.name, "log"))
+  writeRecord(job.name, found.record)
+  say(`TAKEN  ${job.name} (green), prepared at ${found.record.commit.slice(0, 9)} in ${found.record.where}`)
 }
 
 /** What `work` gives, or null with a line that says what failed: the logs of before are for a reader, and no check ends for them. */
@@ -413,6 +454,8 @@ const TAKES = ["pop", "pop", "shift"]
  * and no short check waits behind them. The longest is the first.
  */
 const makesFiles = ({ commands }) => commands.some((command) => command.includes("--kept"))
+/** A check of so many seconds or more waits for the one that `leads`. */
+const LONG_S = 100
 const waitsInQueue = ({ commands }) => commands.some((command) => command.includes("scripts/heavy.mjs"))
 
 /** What is short where the checks write: their TMPDIR is in the worktree. */
@@ -420,18 +463,18 @@ const noRoomHere = () => noRoom({ folders: [root, "/tmp"] })
 
 /**
  * What judges the records (`last`) is asked after each suite too, with the command `early` (T-P6-595): a record that turns it red can be there an hour
- * before the last suite ends. The answer is about the records written since the question before, the first one about all there are. The result is a function:
- * false when the answer is red, and then that is the record of the check, so that the shared gate finds the branch. A green answer is none: only the run
- * at the end measures the changed tests without a record.
+ * before the last suite ends. The answer is about the records written since the question before, the first one about all there are. `ask` asks. A red
+ * answer is the record of the check, so that the shared gate finds the branch, and the gate is red at its end. It ends no other check: what is missing is mostly a row of a table, and what is green by
+ * then stays, but for what reads the table (T-P6-794). A green answer is none: only the run at the end measures the changed tests without a record.
  */
 function earlyQuestion(job) {
   let since = 0
   let ended = 0
   let asked = 0
-  let red = false
+  let red = null
   let turn = Promise.resolve()
   const ask = async () => {
-    if (red || asked === ended) return !red // another suite has ended since, and the question after it was about both
+    if (red !== null || asked === ended) return // another suite has ended since, and the question after it was about both
     asked = ended
     const from = since
     const { name } = job
@@ -446,34 +489,40 @@ function earlyQuestion(job) {
     const code = await runCommand(command, log)
     closeSync(log)
     const text = readFileSync(draft, "utf8").trimEnd()
-    if (code === 0) return true
+    if (code === 0) return
     const why = hadNoRoom(code) ? "the folder of temporary files is full" : movedSince(job.check, record.tree) ? "the worktree changed while it ran" : code === null ? "it was ended" : code !== 1 ? `exit code ${code}` : null
     if (why !== null) {
       // The next question is about these records too, and the run at the end about all.
       since = from
       say(`no early answer of ${name}: ${why}  ${draft}`)
-      return true
+      return
     }
-    red = true
     forTheReader(name, () => keepLog(name))
     renameSync(draft, fileOf(name, "log"))
     const processor = processorSeconds(fileOf(name, "log"))
-    writeRecord(name, { ...record, ms: Date.now() - started, processor })
-    say(`RED  ${name}, asked early: no other check begins  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${memoryIn(fileOf(name, "log"))}  ${fileOf(name, "log")}`)
+    red = { ...record, ms: Date.now() - started, processor }
+    writeRecord(name, red)
+    say(`RED  ${name}, asked early: the gate is red at its end, and the other checks go on and keep their results  ${seconds(Date.now() - started)}, ${Math.round(processor)} s of processor time${memoryIn(fileOf(name, "log"))}  ${fileOf(name, "log")}`)
     console.log(text.split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
-    return false
   }
-  return () => {
-    if (job === undefined) return Promise.resolve(true)
-    ended++
-    return (turn = turn.then(ask))
+  return {
+    ask() {
+      if (job === undefined) return Promise.resolve()
+      ended++
+      return (turn = turn.then(ask))
+    },
+    isRed: () => red !== null,
+    /** The run at the end names every record that is wrong, those of the last suites too. It cannot make the gate green: what was red here was read in a record. */
+    keepRed() {
+      if (readRecord(job.name)?.ok !== false) writeRecord(job.name, red)
+    },
   }
 }
 
 /**
  * Runs the jobs: the quick ones, beside them the build of Lean and after it the others (T-P6-733), and then what judges their records (`last`), each in the order of `TAKES`.
  * Those that compile Lean go one after the other, the longest first, beside all the rest (T-P6-499). A quick one that is not green ends the build and the others, and the other
- * quick ones go on. True when all are green.
+ * quick ones go on. A check that `leads`, for which nobody has prepared a result, goes before the other long ones: they begin when it is green (T-P6-794). True when all are green.
  */
 async function runAll(jobs) {
   const byTime = [...jobs].sort((a, b) => a.check.seconds - b.check.seconds)
@@ -483,22 +532,20 @@ async function runAll(jobs) {
   const early = earlyQuestion(last.find(({ check }) => check.early !== undefined))
   const suites = byTime.filter((job) => ![quick, build, last].some((stage) => stage.includes(job)))
   const long = new Together()
+  /** The suites that have not ended. */
+  let left = suites.length
   /** Resolves to the result of each check of `stage` that ran. */
-  const run = async (stage, together) => {
+  const run = async (stage, together, isSuites = false) => {
     const results = []
     const queues = []
-    let busy = 0
     const lane = async (queue, take) => {
       for (let job = queue[take](); job !== undefined && !together?.ended; job = queue[take]()) {
-        busy++
         const result = await runCheck(job, together)
-        busy--
         results.push(result)
         if (stage === quick && result !== true) long.end()
         // After the last suite the run at the end comes at once.
-        if (stage !== suites || result !== true || (busy === 0 && queues.every(({ length }) => length === 0)) || (await early())) continue
-        results.push(false)
-        for (const waiting of queues) waiting.length = 0
+        if (isSuites) left--
+        if (isSuites && result === true && left > 0) await early.ask()
       }
     }
     const compiling = stage.filter(({ check }) => check.compiles)
@@ -516,7 +563,17 @@ async function runAll(jobs) {
   }
   const buildAndSuites = async () => {
     const built = await run(build, long)
-    return built.every((result) => result === true) ? [...built, ...(await run(suites, long))] : built
+    if (!built.every((result) => result === true)) return built
+    const leading = suites.filter(({ check }) => check.leads)
+    const waiting = leading.length === 0 ? [] : suites.filter((job) => !leading.includes(job) && job.check.seconds >= LONG_S)
+    if (waiting.length > 0) say(`${leading.map(({ name }) => name).join(", ")} first, since nobody has prepared it for this tree (node scripts/gate.mjs --prepare): ${waiting.map(({ name }) => name).join(", ")} wait for it`)
+    let isGreen = true
+    const lead = run(leading, long, true).then((results) => {
+      isGreen = results.length === leading.length && results.every((result) => result === true)
+      return results
+    })
+    const rest = lead.then(() => (isGreen ? run(waiting, long, true) : []))
+    return [...built, ...(await Promise.all([lead, rest, run(suites.filter((job) => !leading.includes(job) && !waiting.includes(job)), long, true)])).flat()]
   }
   // They stand in no slot, and the first suites begin in the same second: the queue has to know what they may still take.
   const runQuick = async () => {
@@ -531,7 +588,11 @@ async function runAll(jobs) {
     }
   }
   const all = (await Promise.all([runQuick(), buildAndSuites()])).flat()
-  return green(all) && green(await run(last))
+  if (!green(all)) return false
+  if (!early.isRed()) return green(await run(last))
+  await run(last)
+  early.keepRed()
+  return false
 }
 
 function describe(jobs, now, suites) {
@@ -583,6 +644,43 @@ async function only(values) {
   process.exitCode = ok ? 0 : 1
 }
 
+/** How long a prepared result stays. */
+const PREPARED_KEPT_MS = 7 * 24 * 3_600_000
+
+/** Runs the checks that `lead` before the gate, for any worktree. What they need built is built first, as in the gate. */
+async function prepare() {
+  requireCommitted(root)
+  const paths = changedPaths(root, git(root, "merge-base", "main", "HEAD"), treeNow())
+  const jobs = pick(paths).map(({ check, paths: own, everything }) => ({ name: check.name, check, commands: typeof check.run === "function" ? check.run({ paths: own, tasks: [], everything }) : check.run }))
+  const leading = jobs.filter(({ check, commands }) => check.leads && commands.length > 0)
+  if (leading.length === 0) say(`nothing to prepare: none of the ${paths.length} changed path(s) asks for ${CHECKS.filter(({ leads }) => leads).map(({ name }) => name).join(", ")}`)
+  for (const job of leading) {
+    if (preparedFor(job, treeNow()) !== null) {
+      say(`kept   ${job.name} (green), prepared before`)
+      continue
+    }
+    if (known(job, treeNow()).state === "running") refuse(`a gate runs ${job.name} in this worktree`)
+    const build = job.check.builds ? jobs.find(({ name }) => name === "lean-build") : undefined
+    for (const each of [build, job]) {
+      if (each === undefined || known(each, treeNow()).state === "green") continue
+      const ok = await runCheck(each)
+      if (ok === null || ok === "moved") refuse(ok === null ? noRoomHere() ?? "there was no room for temporary files" : `${each.name} has no result: the worktree changed while it ran`)
+      if (!ok) {
+        process.exitCode = 1
+        return
+      }
+    }
+    const { tree, ...record } = readRecord(job.name)
+    mkdirSync(PREPARED, { recursive: true })
+    for (const old of readdirSync(PREPARED).map((file) => path.join(PREPARED, file))) if (Date.now() - (statSync(old, { throwIfNoEntry: false })?.mtimeMs ?? 0) > PREPARED_KEPT_MS) rmSync(old, { force: true })
+    const to = path.join(PREPARED, `${job.name}.${tree}`)
+    copyFileSync(fileOf(job.name, "log"), `${to}.log`)
+    writeFileSync(`${to}.${process.pid}`, JSON.stringify({ ...record, tree, installed: installed(), where: root, ended: Date.now() }))
+    renameSync(`${to}.${process.pid}`, `${to}.json`)
+    say(`PREPARED ${job.name} (green) on tree ${tree.slice(0, 9)}, for the gate of any worktree`)
+  }
+}
+
 /** Runs the checks of the change that are not green on the tree of now, or lists them. True when none is red. */
 async function judge(values) {
   const base = git(root, "merge-base", "main", "HEAD")
@@ -594,11 +692,13 @@ async function judge(values) {
   if (unknown.length > 0) say(`no rule knows ${unknown.join(", ")}: every check runs`)
   if (values.list) {
     describe(jobs, treeNow(), suites)
+    for (const job of jobs) if (known(job, treeNow()).state !== "green" && preparedFor(job, treeNow()) !== null) say(`the gate takes ${job.name} as prepared, green`)
     leftToTheSentinel(paths, jobs).forEach(say)
     return true
   }
   // Before the first check: git has the answer now, and a green gate is not refused for it at the merge (T-P6-727).
   requireLandings(git(root, "rev-parse", "main"), tasksOf(values), values)
+  for (const job of jobs) if (["missing", "stale"].includes(known(job, treeNow()).state)) takePrepared(job)
   const states = jobs.map((job) => ({ job, ...known(job, treeNow()) }))
   const busy = states.filter(({ job, state }) => state === "running" && !job.later)
   if (busy.length > 0) refuse(`another gate runs in this worktree: ${busy[0].job.name}, ${busy[0].detail}`)
@@ -799,6 +899,7 @@ try {
   else if (values.wait) await waitForStress()
   else if (values.stress) await runStress()
   else if (values.only !== undefined) await only(values)
+  else if (values.prepare) await prepare()
   else await gate(values)
 } catch (error) {
   if (!(error instanceof Refused || error instanceof LockRefused || error instanceof Unfinished)) throw error

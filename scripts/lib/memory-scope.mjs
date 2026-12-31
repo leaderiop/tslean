@@ -413,10 +413,10 @@ function moveInto(unit, properties) {
 export const belowGate = (pid = process.pid, read = text) => isBelow(/\0?[^\0]*scripts\/gate(?:-together)?\.mjs\0/, pid, read)
 
 /**
- * Does a landing wait for this process? Below a gate that judges a whole change, or anywhere below scripts/gate-together.mjs. A `gate.mjs --only` that somebody starts by hand
+ * Does a landing wait for this process? Below a gate that judges a whole change, or anywhere below scripts/gate-together.mjs. A `gate.mjs --only` that somebody starts by hand, or its `--prepare`,
  * lands nothing: what it runs stands back like any run of a task (T-P6-703).
  */
-export const belowLanding = (pid = process.pid, read = text) => isBelow(/(?:^|\0)[^\0]*scripts\/(?:gate-together\.mjs\0|gate\.mjs\0(?!(?:[^\0]*\0)*?--only[\0=]))/, pid, read)
+export const belowLanding = (pid = process.pid, read = text) => isBelow(/(?:^|\0)[^\0]*scripts\/(?:gate-together\.mjs\0|gate\.mjs\0(?!(?:[^\0]*\0)*?--(?:only|prepare)[\0=]))/, pid, read)
 
 /** Does a landing or the check of main wait for this process? Only then may it go before all others (`--train` of scripts/heavy.mjs). */
 export const mayGoFirst = (pid = process.pid, read = text) => belowLanding(pid, read) || isBelow(/\/tslean-sentinel\/sentinel\.sh\0/, pid, read)

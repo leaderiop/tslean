@@ -11,7 +11,8 @@
  *   `everything` says that one no row knows asked for all.
  * - `first`: a check of seconds. These run before all others, and a red one stops the gate.
  * - `last`: it judges what the others have written down, so it runs after them, when all are green (T-P6-494).
- * - `early`: the command that asks a `last` check of the records written since a time, after each suite (T-P6-595). Red there is red; green there is no result.
+ * - `early`: the command that asks a `last` check of the records written since a time, after each suite (T-P6-595). Red there is red at the end, and ends no other check; green there is no result.
+ * - `leads`: whoever prepares a round runs it ahead (`gate.mjs --prepare`), and the gate takes that. Without it, it goes before the other checks of minutes, for it is dear and red more often (T-P6-794).
  * - `seconds`: how long its commands took on a busy machine, without the wait in the queue (2026-12-27; those of minutes 2026-12-30, with every
  *   test file run and 4 at a time). The order of the checks, nothing else.
  * - `within`: another check that contains this one, so it does not run beside it.
@@ -338,7 +339,7 @@ export const FRONT_SUITE = { whole: [suite("front", "--wide")], first: [suite("f
  * @typedef {{ paths: readonly string[], tasks: readonly string[], everything?: boolean }} Asked
  * @typedef {readonly string[]} Command
  * @typedef {{ name: string, seconds: number, why: string, when: typeof ALWAYS | readonly string[], run: readonly Command[] | ((asked: Asked) => readonly Command[]),
- *   first?: boolean, last?: boolean, within?: string, builds?: boolean, compiles?: boolean, reads?: typeof CODE | readonly string[], early?: (since: number) => Command }} Check
+ *   first?: boolean, last?: boolean, within?: string, builds?: boolean, compiles?: boolean, leads?: boolean, reads?: typeof CODE | readonly string[], early?: (since: number) => Command }} Check
  */
 
 /** @type {readonly Check[]} */
@@ -508,7 +509,7 @@ export const CHECKS = [
     run: [suite("drt", "--wide")], why: "The suite of a package the change touches; it starts Lean through packages/cli/src/lean.",
   },
   {
-    name: "throw-free", seconds: 400, builds: true, reads: CODE,
+    name: "throw-free", seconds: 400, builds: true, leads: true, reads: CODE,
     when: [
       // Who throws nothing: the two analyses, the storage that takes a write, what a package is known to do, and the catalogue.
       ...["effects", "throws", "value-sources", "lower/receiver-mutation"].map((name) => `${FRONT}${name}.ts`), `${FRONT}registry/`, `${TSIR}builtins/`, `${TSIR}written-value.ts`,

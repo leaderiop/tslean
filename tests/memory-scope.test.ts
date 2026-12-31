@@ -591,6 +591,7 @@ describe("the weight of a run", () => {
     expect(below(["node", "scripts/gate.mjs", "--stress"])).toBe(true)
     expect(below(only, ["bash", "check.sh"])).toBe(false)
     expect(below(["node", "scripts/gate.mjs", "--only=cli-suite"])).toBe(false)
+    expect(below(["node", "scripts/gate.mjs", "--prepare"]), "what is run ahead of a gate (T-P6-794)").toBe(false)
     expect(below(only, ["node", "scripts/gate-together.mjs", "--merge", "tsl/a"])).toBe(true)
     expect(below(["node", "scripts/other.mjs"])).toBe(false)
   })

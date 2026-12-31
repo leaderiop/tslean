@@ -4,6 +4,7 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { CHECKS, MAKERS } from "../scripts/lib/gate-rules.mjs"
 import { type Branch, branchOf, git, joint, type Joint, put, started, until } from "./support/gate-world.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-443: the files that a command writes, and what the review found, on fake checks in repositories of their own (the rest is in gate-together.test.ts). */
 
@@ -155,6 +156,70 @@ describe("a check that makes its files itself, for minutes, is the only run of t
     expect(out).toMatch(new RegExp(`OUT ${B}: late is red`))
     expect(status).toBe(1)
     expect(made.landed().at(-1)).toBe(trackers(A))
+  })
+})
+
+describe("the first gate waits for the preparation of the round (T-P6-794)", { timeout: 180_000 }, () => {
+  const slow = (task: string, name: string, more: Record<string, string> = {}): Branch => ({ task, commits: [{ [`slow/${name}`]: "1", ...more }] })
+  const unprepared = (branches: readonly Branch[]) => {
+    const made = joint(branches)
+    writeFileSync(path.join(made.dir, "asks-preparation"), "")
+    const prepare = () => runCommand("node", ["scripts/run-generators.mjs", "--long"], { cwd: made.joint, env: { ...process.env, GATE_NOTES: made.dir } })
+    return { made, prepare }
+  }
+
+  it("without a result of a long generator for the tree of all it refuses, runs nothing and names the command; with it the same command lands them", () => {
+    const branches = [slow(A, "quiet"), { task: B, commits: [{ "b/one": "1" }] }]
+    const { made, prepare } = unprepared(branches)
+    const refused = land(made, ...branches)
+    expect(refused.status, refused.out).toBe(3)
+    expect(refused.out).toContain("no result for this tree of late")
+    expect(refused.out).toMatch(/the round is not prepared, and no check was run: .*: node scripts\/run-generators\.mjs --long\n/)
+    expect(made.ran()).toEqual([])
+    expect(prepare().code).toBe(0)
+    made.ran()
+    const { status, out } = land(made, ...branches)
+    expect(status, out).toBe(0)
+    expect(out).toContain("MERGED")
+  })
+
+  it("a branch that asks for no long generator needs no preparation", () => {
+    const { made } = unprepared([c])
+    const { status, out } = land(made, c)
+    expect(status, out).toBe(0)
+  })
+
+  it("a file that the preparation moves in this worktree is taken by the same command, read by a person, and lands behind its branch", () => {
+    const branches = [slow(A, "one", { "late/list": "one\n" }), slow(B, "two"), { task: C, commits: [{ "a/one": "1" }] }]
+    const { made, prepare } = unprepared(branches)
+    expect(land(made, ...branches).status).toBe(3)
+    expect(prepare().code).toBe(0)
+    expect(git(made.joint, "status", "--porcelain")).toBe("M late/list")
+    made.ran()
+    const asks = land(made, ...branches)
+    expect(asks.status, asks.out).toBe(3)
+    expect(asks.out).toMatch(/late makes late\/list otherwise than committed[^]*late\/list, line 2, below "one":\n +\+two/)
+    expect(git(made.joint, "status", "--porcelain")).toBe("")
+    expect(made.ran()).toEqual([])
+    const moved = /--moved (T-P0-03:[0-9a-f]+)/.exec(asks.out)![1]!
+    const { status, out } = made.together("--merge", "--moved", moved, ...all(...branches))
+    expect(status, out).toBe(0)
+    expect(readFileSync(path.join(made.primary, "late/list"), "utf8")).toBe("one\ntwo\n")
+    expect(made.landed()).toContain(`${B}: made again on top of ${A}: late/list`)
+  })
+
+  it("what it moved for other branches is not taken, and any other edit is refused as before", () => {
+    const branches = [slow(A, "one"), slow(B, "two")]
+    const { made, prepare } = unprepared(branches)
+    expect(land(made, ...branches).status).toBe(3)
+    expect(prepare().code).toBe(0)
+    writeFileSync(path.join(made.joint, "a/x"), "2")
+    expect(land(made, ...branches).out).toMatch(/commit first/)
+    git(made.joint, "checkout", "--", "a/x")
+    const other = land(made, branches[0]!)
+    expect(other.status, other.out).toBe(3)
+    expect(other.out).toContain("is of another tree, and is not taken")
+    expect(other.out).toContain("the round is not prepared")
   })
 })
 

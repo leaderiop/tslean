@@ -18,6 +18,8 @@
  *    moved with that branch, since the tree below it was up to date. Lines that claim nothing are committed behind it. Any other line needs a person:
  *    the branch goes out with the lines, and `--moved <task>:<sum>` says that these have been read, in the files as they were then: after main has moved them it is asked again. A file that is old on main already is the fault
  *    of none of them: it stops. What a command said of a tree is kept in the worktree: the next start does not run it on the same tree.
+ *    The check-steps that make files for minutes are the preparation of a round (T-P6-794): `node scripts/run-generators.mjs --long`, here or in any other worktree with the same tree. The first
+ *    gate of a command does not start while one that the branches ask for has no result, and nothing goes round that. What they move here is taken by the next command, as above.
  * 3. scripts/gate.mjs judges the tree of all of them, once.
  * 4. A check that is red a second time goes to the branch at fault: the only one that changes what the check reads, or the one found by halving, with
  *    that check alone. It goes out with those that stand on it, its log is kept, and the rest is judged again, which repeats only what the difference
@@ -512,23 +514,74 @@ async function blame(question, layers) {
  */
 async function takeLeft(checks, layers) {
   const top = git("rev-parse", "HEAD")
-  const ends = new Map() // by the layer: its last commit with what was taken before
-  const taken = new Set()
+  const taken = []
   for (const maker of MAKERS.filter(({ check, step }) => step !== undefined && checks.includes(check) && leftFiles(root, step).length > 0)) {
     git("switch", "-q", "--detach", top)
     if ((await run([process.execPath, "scripts/take-made.mjs", maker.step])) !== 0) refuse(`the files that ${maker.step} made cannot be taken: read above`)
     git("add", "-A")
     git("commit", "-q", "-m", "made again")
-    const made = git("rev-parse", "HEAD")
+    taken.push({ maker, made: git("rev-parse", "HEAD") })
+  }
+  keepMade(taken, layers)
+  return new Set(taken.map(({ maker }) => maker.check))
+}
+
+/** Keeps each commit `made` with the new files of `maker` as the answer of that command behind the topmost branch that asks for it. */
+function keepMade(taken, layers) {
+  const ends = new Map() // by the layer: its last commit with what was taken before
+  for (const { maker, made } of taken) {
     const layer = layers.findLast(({ paths }, at) => at > 0 && asksFor(maker, paths)) ?? layers.at(-1)
     const at = ends.get(layer) ?? layer.head
     git("switch", "-q", "--detach", at)
     git("cherry-pick", made)
     keepAnswer(askedBy(maker, at), at)
     ends.set(layer, git("rev-parse", "HEAD"))
-    taken.add(maker.check)
   }
-  return taken
+}
+
+/** The check-steps that make files for minutes: the preparation of a round has run them. */
+const LONG_MAKERS = MAKERS.filter(({ step }) => step !== undefined)
+const PREPARATION = "node scripts/run-generators.mjs --long"
+/** What the preparation has moved in this worktree, until the branches are stacked on the same tree again: `{ at, made: [{ step, commit }] }`. */
+const MOVED_HERE = path.join(records, "together.moved")
+
+/** Sets the files aside that {@link PREPARATION} has moved in this worktree. Any other edit is refused, as in every gate. */
+function setMovedAside() {
+  const dirty = git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all").split("\0").filter(Boolean).map((line) => line.slice(3))
+  const filesOf = ({ writes }) => dirty.filter((file) => matchesAny(writes.map(([pattern]) => pattern), file))
+  if (dirty.length === 0 || new Set(LONG_MAKERS.flatMap(filesOf)).size < dirty.length) return requireCommitted(root)
+  const at = git("rev-parse", "HEAD")
+  git("switch", "-q", "--detach")
+  const made = []
+  for (const maker of LONG_MAKERS) {
+    const files = filesOf(maker).filter((file) => git("status", "--porcelain", "--", file) !== "")
+    if (files.length === 0) continue
+    git("add", "-A", "--", ...files)
+    git("commit", "-q", "-m", "made again")
+    made.push({ step: maker.step, commit: git("rev-parse", "HEAD") })
+  }
+  writeFileSync(MOVED_HERE, JSON.stringify({ at, made }))
+  git("switch", "-q", "-C", JOINT, at)
+  say(`the preparation has moved ${dirty.join(", ")} here`)
+}
+
+/** Takes what was set aside, when the branches make the tree on which it was made. True when the branches have to be stacked again, with it. */
+function takeMovedHere(layers) {
+  const moved = readJson(MOVED_HERE)
+  rmSync(MOVED_HERE, { force: true })
+  if (moved === null || ![moved.at, ...moved.made.map(({ commit }) => commit)].every(isThere)) return false
+  if (!changedPaths(root, moved.at, layers.at(-1).head).every(isPlan)) {
+    say("what the preparation has moved here is of another tree, and is not taken")
+    return false
+  }
+  keepMade(moved.made.map(({ step, commit }) => ({ maker: LONG_MAKERS.find((maker) => maker.step === step), made: commit })), layers)
+  return true
+}
+
+/** Refuses while a check-step that makes files for minutes, and that the branches ask for, has no result for the tree of all of them. */
+async function requireMade() {
+  const code = await run([process.execPath, "scripts/run-generators.mjs", "--long", "--known"])
+  if (code !== 0) refuse(`the round is not prepared, and no check was run: read above. This worktree stands on the tree of all of them: ${PREPARATION}\nWhen it is green, give the same command again, also when files have moved: it takes them`)
 }
 
 /** What was red in the gate and green alone, with the tree: once is a flake, twice would go on for ever. */
@@ -662,7 +715,6 @@ async function together(values) {
   const unready = notReady(root)
   if (unready !== null) refuse(unready)
   if (!/^tsl\/together(?:-|$)/.test(JOINT)) refuse(`this moves the branch of the worktree, and that is ${JOINT}: git switch -c tsl/together main, in a worktree of its own`)
-  requireCommitted(root)
   lookAtPackages()
   const entries = ordered(values.branches.map(read))
   const other = readJson(LOCK)
@@ -670,6 +722,7 @@ async function together(values) {
   mkdirSync(records, { recursive: true })
   writeFileSync(LOCK, JSON.stringify(me))
   await atRest()
+  setMovedAside()
 
   say(`order: ${entries.map(describe).join(", ")}`)
   const out = []
@@ -689,9 +742,15 @@ async function together(values) {
       refuse(`${out.length} of ${entries.length} branches cannot land, and nothing was run:\n${listOf(out)}\nRepair ${out.length === 1 ? "it" : "them"} and give the same command${rest === "" ? "" : `; or with --go-on it judges the others now, without ${out.length === 1 ? "it" : "them"}: ${rest}`}`)
     }
     if (layers.length === 1) break
+    const isFirst = !asked
+    if (isFirst && takeMovedHere(layers)) {
+      layers = []
+      continue
+    }
     asked = true
     say(`${layers.slice(1).map(({ name }) => name).join(", ")} on main ${layers[0].head.slice(0, 9)}: ${layers.at(-1).head.slice(0, 9)}`)
     await requirePackages()
+    if (isFirst) await requireMade()
     const code = await gate(...taskFlags(layers), ...passedOn(values))
     // The stress part of the front suite can be red already behind a green gate, and then nothing lands.
     if (code === 1 || (code === 0 && redChecks().length > 0)) {

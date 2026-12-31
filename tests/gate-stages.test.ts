@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { QUICK_MEMORY } from "../scripts/lib/check-slots.mjs"
-import { git, started, until, world, type World } from "./support/gate-world.ts"
+import { DONE, git, started, until, world, type World } from "./support/gate-world.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-733: a gate stood still for the 42 to 62 s of its quick checks. */
 describe("the long checks begin beside the quick ones", { timeout: 200_000 }, () => {
@@ -111,3 +112,87 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
     expect([has(made, "lean-build"), has(made, "a")]).toEqual([false, false])
   })
 })
+
+describe("the check that leads (T-P6-794)", { timeout: 200_000 }, () => {
+  const files = { "leads/x": "1", "a/x": "1" }
+
+  it("nobody has prepared it: it goes first, the other long checks wait for it, and the short ones do not; when it is red they do not begin", () => {
+    const { dir, gate, ran, after } = world(files)
+    after("leads", "end a")
+    writeFileSync(path.join(dir, "red-leads"), "")
+    const red = gate()
+    expect(red.status, red.out).toBe(1)
+    expect(started(ran())).not.toContain("long")
+    rmSync(path.join(dir, "red-leads"))
+    const { status, out } = gate()
+    expect(status, out).toBe(0)
+    expect(out).toContain("leads first, since nobody has prepared it for this tree (node scripts/gate.mjs --prepare): long wait for it")
+    const lines = ran()
+    expect(lines.indexOf("start long")).toBeGreaterThan(lines.indexOf("end leads"))
+  })
+
+  it("`--prepare` runs it alone, and the gate of another worktree takes the result, also when the plan has changed since, and lands with it", () => {
+    const made = world({ ...files, ...DONE })
+    const { dir, primary, work, gate, ran, commit } = made
+    const other = path.join(dir, "other")
+    git(primary, "worktree", "add", "-q", "--detach", other, git(work, "rev-parse", "HEAD"))
+    const prepare = () => runCommand("node", ["scripts/gate.mjs", "--prepare"], { cwd: other, env: { ...process.env, GATE_NOTES: dir, TSL_SLOT_DIR: path.join(dir, "slots") } })
+    const first = prepare()
+    expect(first.code, first.stdout + first.stderr).toBe(0)
+    expect(started(ran())).toEqual(["lean-build", "leads"])
+    expect(prepare().stdout).toContain("kept   leads (green), prepared before")
+    expect(ran()).toEqual([])
+    commit(work, { ".plan/note.md": "1" })
+    const judged = gate()
+    expect(judged.status, judged.out).toBe(0)
+    expect(judged.out).toMatch(/TAKEN {2}leads \(green\), prepared at [0-9a-f]{9} in .*\/other/)
+    expect(judged.out).toContain("kept   leads (green)")
+    expect(judged.out).not.toContain("wait for it")
+    expect(started(ran())).not.toContain("leads")
+    const landed = gate("--merge")
+    expect(landed.status, landed.out).toBe(0)
+  })
+
+  it("a result of another tree, of other packages or a red one is not taken", () => {
+    const { dir, work, gate, ran, commit } = world(files)
+    const lock = path.join(work, "node_modules/.pnpm/lock.yaml")
+    writeFileSync(path.join(dir, "red-leads"), "")
+    expect(gate("--prepare").status).toBe(1)
+    rmSync(path.join(dir, "red-leads"))
+    expect(gate("--prepare").status).toBe(0)
+    // This worktree has the result as its own too: only what every worktree has is asked here.
+    const forget = () => rmSync(path.join(git(work, "rev-parse", "--absolute-git-dir"), "tsl-gate"), { recursive: true, force: true })
+    forget()
+    ran()
+    expect(gate("--list").out).toContain("the gate takes leads as prepared, green")
+    mkdirSync(path.dirname(lock), { recursive: true })
+    writeFileSync(lock, "other packages")
+    expect(gate("--list").out, "other packages").not.toContain("as prepared")
+    rmSync(lock)
+    commit(work, { "shared/other": "1" })
+    expect(gate("--list").out, "another tree").not.toContain("as prepared")
+    expect(gate().status).toBe(0)
+    expect(started(ran())).toContain("leads")
+  })
+})
+
+it("an early red of what judges the records ends no other check: they keep their results, the gate stays red, and after the repair only what the repair touches runs again (T-P6-794)", () => {
+  const { dir, work, gate, ran, after, commit } = world({ "a/x": "1", "b/x": "1", "last/x": "1", ...DONE })
+  for (const file of ["quick-a", "red-early"]) writeFileSync(path.join(dir, file), "")
+  after("b", "end early")
+  const { status, out } = gate()
+  expect(status, out).toBe(1)
+  expect(out).toContain("RED  judges, asked early: the gate is red at its end, and the other checks go on and keep their results")
+  const lines = ran()
+  expect(lines).toContain("end b")
+  // It names every record that is wrong; it is green here, and the gate is red all the same.
+  expect(lines.indexOf("start judges")).toBeGreaterThan(lines.indexOf("end b"))
+  expect(gate("--list").out).toMatch(/^red +judges/m)
+  expect(gate("--merge").out).toContain("red judges")
+  rmSync(path.join(dir, "red-early"))
+  ran()
+  commit(work, { "last/x": "the row" })
+  const next = gate()
+  expect(next.status, next.out).toBe(0)
+  expect(started(ran()).filter((name) => !name.startsWith("early"))).toEqual(expect.not.arrayContaining(["a", "b"]))
+}, 200_000)

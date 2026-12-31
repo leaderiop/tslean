@@ -110,6 +110,8 @@ export const CHECKS = [
   { name: "free", seconds: 50, when: ["q/"], run: [fake("free")], why: "w" },
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
   { name: "late", seconds: 100, when: ["slow/", "late/"], run: [["node", "late.mjs", "--kept"]], why: "w" },
+  { name: "leads", seconds: 40, leads: true, builds: true, when: ["leads/"], reads: CODE, run: [fake("leads")], why: "w" },
+  { name: "long", seconds: 120, when: ["leads/"], run: [fake("long")], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
   { name: "cli-suite", seconds: 60, when: ["cli/"], reads: CODE, run: [fake("cli-suite")], why: "w" },
 ]
@@ -188,6 +190,25 @@ import path from "node:path"
 import { leftFiles, leftFolder } from "./lib/left-files.mjs"
 for (const file of leftFiles(process.cwd(), process.argv[2])) copyFileSync(path.join(leftFolder(process.cwd(), process.argv[2]), file), file)
 `
+/**
+ * The preparation of a round: `--long` runs `late.mjs`, takes what it leaves and keeps that the tree is right. With the file `asks-preparation`, `--known` is red while nothing is kept for the tree; without it
+ * every tree has been prepared. Both read the folders of `late` alone, as the record of a check-step has its inputs.
+ */
+const PREPARES = `
+import { spawnSync } from "node:child_process"
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs"
+const kept = process.env.GATE_NOTES + "/prepared-late"
+const tree = () => JSON.stringify([existsSync("slow") ? readdirSync("slow").sort() : [], readFileSync("late/list", "utf8")])
+const run = (...args) => spawnSync(process.execPath, args, { stdio: "inherit" }).status
+if (process.argv.includes("--known")) {
+  const asked = spawnSync("git", ["diff", "--name-only", "main...HEAD", "--", "slow", "late"], { encoding: "utf8" }).stdout !== ""
+  const isKnown = !asked || !existsSync(process.env.GATE_NOTES + "/asks-preparation") || (existsSync(kept) && readFileSync(kept, "utf8").split("\\n").includes(tree()))
+  if (!isKnown) console.log("no result for this tree of late")
+  process.exit(isKnown ? 0 : 1)
+}
+if (run("late.mjs") !== 0 && (run("scripts/take-made.mjs", "late") || run("late.mjs")) !== 0) process.exit(1)
+appendFileSync(kept, tree() + "\\n")
+`
 const HEAVY = `
 import { existsSync } from "node:fs"
 process.exit(existsSync(process.env.GATE_NOTES + "/first-is-enough") ? 0 : 3)
@@ -239,6 +260,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
   put(primary, "scripts/take-made.mjs", TAKE)
   put(primary, "late/list", "")
   put(primary, "scripts/heavy.mjs", HEAVY)
+  put(primary, "scripts/run-generators.mjs", PREPARES)
   put(primary, "scripts/run-check.mjs", "process.exit(process.env.TSL_PARTIAL_OK === '1' ? 0 : 3)\n")
   put(primary, ".gitignore", ".tmp/\nnode_modules/\n")
   put(primary, "vitest.config.ts", "export const SPAWNING_TESTS = [\n]\nexport default {}\n")

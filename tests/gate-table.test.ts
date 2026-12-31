@@ -437,6 +437,7 @@ describe("the table (T-P6-385)", () => {
     for (const file of [...rules, ...library, ...translator, "packages/translate/test/fixtures/throw-free-compared/not-compared.json"]) expect(names(file), file).toContain("throw-free")
     expect(names("packages/front/src/lower/gen.ts")).not.toContain("throw-free")
     expect(names("lean/TsLean/Tests/Map.lean")).not.toContain("throw-free")
+    expect(CHECKS.filter(({ leads }) => leads).map(({ name }) => name), "what a gate runs first when nobody has prepared it (T-P6-794)").toEqual(["throw-free"])
     const [command, ...more] = commandsOf("throw-free", rules[0]!)
     expect(more).toEqual([])
     expect(command).toEqual(expect.arrayContaining(["env", "TSL_TEST_FRESH=1", "vitest", ...shares]))

@@ -216,6 +216,17 @@ function writeRecord(dir, hash, step, startedAt, now) {
  * other end, also that of the process, no record of the same inputs counts. `read: false` never reuses. The caller that has decided it once for
  * a whole check gives it: the environment may be another one since.
  */
+/** Does a green record answer for the step on this tree? Nothing is run or marked. An input that cannot be read has no answer. */
+export function hasRecord(step, { root, env = process.env, now = Date.now }) {
+  const dir = recordDirectory(env)
+  if (dir === null || step.inputs === undefined) return false
+  try {
+    return readRecord(dir, stepHash(step, { root, env }), step.file, now()) !== null
+  } catch {
+    return false
+  }
+}
+
 export function openRecord(step, { root, env = process.env, read = freshReason(env) === null, now = Date.now }) {
   const none = { reused: null, note: null, settle() {} }
   if (step.inputs === undefined) return none

@@ -97,7 +97,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(lines).toContain("end a")
   })
 
-  it("asks what judges the records after each suite: red there, no other suite begins, and it is the red check (T-P6-595)", () => {
+  it("asks what judges the records after each suite: red there, it is asked no more, it is the red check, and the other suites go on (T-P6-595, T-P6-794)", () => {
     const { dir, gate, ran, after } = world({ "q/x": "1", "last/x": "1" })
     // One suite ends, and the others that run by then end only after the answer.
     writeFileSync(path.join(dir, "red-early"), "")
@@ -106,15 +106,15 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     after("queued-1", "start queued-3", "start queued-4", "start free")
     const red = gate()
     expect(red.status).toBe(1)
-    expect(red.out).toMatch(/RED {2}judges, asked early: no other check begins .*judges\.log\n {4}\$ node fake\.mjs early 0 --since 0\n {4}output of early/)
+    expect(red.out).toMatch(/RED {2}judges, asked early: the gate is red at its end, and the other checks go on and keep their results .*judges\.log\n {4}\$ node fake\.mjs early 0 --since 0\n {4}output of early/)
     const lines = started(ran())
-    expect(lines).not.toContain("queued-2")
-    expect(lines).not.toContain("judges")
+    expect(lines).toEqual(expect.arrayContaining(["queued-1", "queued-2", "queued-3", "queued-4", "free"]))
+    expect(lines.at(-1), "every record that is wrong is named at the end").toBe("judges")
     expect(lines.filter((name) => name === "early")).toEqual(["early"])
     expect(gate("--list").out).toMatch(/red +judges:/)
     rmSync(path.join(dir, "red-early"))
     expect(gate().status).toBe(0)
-    expect(started(ran())).toContain("judges")
+    expect(started(ran()), "what was green stays").toEqual(["judges"])
   })
 
   it("a green early answer is no result of that check; no answer leaves it to the run at the end, and after the last suite nobody asks (T-P6-595)", () => {
@@ -267,7 +267,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     const listed = (): string[] => gate("--list").out.split("\n").flatMap((line) => /^\w+ +([\w-]+): asked for/.exec(line)?.[1] ?? [])
     expect(listed()).toEqual(["slow-quick", "plan"])
     commit(work, { "vitest.config.ts": "export const SPAWNING_TESTS = [\n]\nexport default { threads: 1 }\n" })
-    expect(listed()).toEqual(["slow-quick", "plan", "quick-of-2", "quick-of-3", "quick-of-4", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "judges", "free", "made", "late", "front-suite", "cli-suite"])
+    expect(listed()).toEqual(["slow-quick", "plan", "quick-of-2", "quick-of-3", "quick-of-4", "lean-build", "a", "b", "shared", "queued-1", "queued-2", "queued-3", "queued-4", "compiles-1", "compiles-2", "compiles-3", "asks-lean", "variables", "partial", "judges", "free", "made", "late", "leads", "long", "front-suite", "cli-suite"])
     expect(gate("--list").out).toContain("no rule knows vitest.config.ts: every check runs")
     expect(gate().status).toBe(0)
     expect(started(ran())).toContain("all-shared")
