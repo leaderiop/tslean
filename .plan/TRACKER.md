@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 157 |
-| `claimed` | 18 |
+| `claimed` | 16 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1088 |
+| `done` | 1090 |
 | `dropped` | 37 |
 | **total** | **1318** |
 
@@ -811,7 +811,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-335](phases/P6-generality/tasks/T-P6-335-rest-marks-once.md) | `restMarks` writes the marks of a declaration again on every path to it: the translation takes a time exponential in the depth of types that mention another twice | translate | S |  | T-P6-295 |  | `done` | obj-O7 |
 | [T-P6-336](phases/P6-generality/tasks/T-P6-336-call-of-a-claimed-function.md) | A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value` | front | S | ★ | T-P6-251 |  | `done` | obj-O6 |
 | [T-P6-337](phases/P6-generality/tasks/T-P6-337-optional-tag-is-no-variant.md) | A record whose tag is optional (`{ _tag?: "A"; v: number }` written in place, or a spread of one) is taken for the variant `A` of a union: its tag is always `"A"` in Lean, a silent wrong value | front | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-337 |
-| [T-P6-338](phases/P6-generality/tasks/T-P6-338-tag-of-a-union-of-literals.md) | A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: "A" \| "B"`) is refused TSL-E512 at the union it is a value of | translate | M |  | T-P6-243, T-P6-360 |  | `claimed` | obj-O5 |
+| [T-P6-338](phases/P6-generality/tasks/T-P6-338-tag-of-a-union-of-literals.md) | A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: "A" \| "B"`) is refused TSL-E512 at the union it is a value of | translate | M |  | T-P6-243, T-P6-360 |  | `done` | obj-O5 |
 | [T-P6-339](phases/P6-generality/tasks/T-P6-339-exactness-of-a-union-of-scalars.md) | `JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: "a" \| "b"`, `x: string \| number` | front | S |  | T-P6-297, T-P6-301 |  | `todo` | — |
 | [T-P6-340](phases/P6-generality/tasks/T-P6-340-tag-of-a-decoded-record.md) | `JSON.parse(s) as A` decodes a record without its tag: a text with `"_tag":"Q"`, or with no tag, is the variant `A` in Lean, a silent wrong value | translate | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-340 |
 | [T-P6-341](phases/P6-generality/tasks/T-P6-341-spread-of-a-variant.md) | The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws | translate | S |  | T-P6-243, T-P6-360, T-P6-274 |  | `done` | obj-O5 |
@@ -1252,7 +1252,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-779](phases/P6-generality/tasks/T-P6-779-every-declaration-for-all-files-is-counted.md) | Every way in which a project declares a name for all files is counted, so a package's type that comes from there is not taken for the package's word | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-780](phases/P6-generality/tasks/T-P6-780-a-reader-of-a-report-does-not-load-the-runner.md) | A reader of a comparison's report does not load the worker that runs programs | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-781](phases/P6-generality/tasks/T-P6-781-the-setup-of-every-test-loads-the-translator.md) | The setup of every test file loads the whole translator, and a recorded door at translate does not pay | process | S |  | — |  | `done` | obj-O3 |
-| [T-P6-782](phases/P6-generality/tasks/T-P6-782-analyze-asks-the-solver-for-the-arguments-of-the-constructor.md) | `ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields | drt | M |  | T-P6-637 |  | `claimed` | obj-O9 |
+| [T-P6-782](phases/P6-generality/tasks/T-P6-782-analyze-asks-the-solver-for-the-arguments-of-the-constructor.md) | `ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields | drt | M |  | T-P6-637 |  | `done` | obj-O9 |
 | [T-P6-783](phases/P6-generality/tasks/T-P6-783-our-lean-program-is-loaded-compiled-in-the-tests.md) | Tests and the check of the recorded scenarios read our Lean program as text where the compiled one is there | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-784](phases/P6-generality/tasks/T-P6-784-the-test-of-the-plan-step-makes-a-small-plan.md) | The test of the plan step makes a small plan instead of three copies of the real one | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-785](phases/P6-generality/tasks/T-P6-785-one-checker-for-the-small-programs-of-a-test.md) | The long front tests open their small programs in one checker, and the longest is two files | process | M | ★ | — |  | `done` | obj-O3 |
