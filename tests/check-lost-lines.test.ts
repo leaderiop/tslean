@@ -637,3 +637,68 @@ describe("the parts", () => {
     expect([main(["T-P6-1"], root), main(["--main"], root)]).toEqual([2, 2])
   })
 })
+
+describe("T-P6-759: a branch that was laid anew many times", () => {
+  const BIG = "scripts/big.mjs"
+  const MARK = "const theOnlyOne = 1"
+  /** Three commits that were each laid on two other bases, and a new one that takes a line of main out of `BIG`, which no base changed, and one out of `F`. */
+  const laidAnew = () => {
+    put(BIG, `${MARK}\nconst other = 2\n`)
+    commit("T-P6-7: a big file")
+    git("switch", "-q", "-c", "work")
+    for (const n of [1, 2, 3]) {
+      put(`mine${n}.md`, `${n}\n`)
+      commit(`T-P6-${n}: mine`)
+    }
+    for (const n of [1, 2]) {
+      git("switch", "-q", "main")
+      put(F, body("const x = 1", ...Array.from({ length: n }, (_, i) => `if (guard${i}) return`)))
+      commit(`T-P6-9: guard ${n}`)
+      git("switch", "-q", "work")
+      git("rebase", "main")
+    }
+    put(BIG, "const other = 3\n")
+    put(F, body("const x = 1"))
+    commit("T-P6-5: new")
+  }
+  /** `git` runs through a script that does `work` with the arguments; `$GIT` is the real one. */
+  const throughShim = (work: string): void => {
+    const folder = path.join(root, ".git", "shim")
+    mkdirSync(folder)
+    writeFileSync(path.join(folder, "git"), `#!/bin/sh\nGIT=${outputOf("sh", ["-c", "command -v git"]).trim()}\n${work}\nexec "$GIT" "$@"\n`, { mode: 0o755 })
+    vi.stubEnv("PATH", `${folder}:${process.env.PATH}`)
+  }
+  afterEach(() => void vi.unstubAllEnvs())
+  const GONE = ["if (guard0) return", "if (guard1) return"]
+
+  it("each content is read once, however many trees have it", () => {
+    laidAnew()
+    const log = path.join(root, ".git", "contents")
+    throughShim(`case "$*" in *"cat-file --batch -z"*) "$GIT" "$@" | tee -a "${log}"; exit;; esac`)
+    expect(minus()).toEqual(GONE)
+    expect(readFileSync(log, "utf8").split(MARK)).toHaveLength(2)
+  })
+
+  it("the list is the same when each file is a part of its own", () => {
+    laidAnew()
+    const whole = madeByHand(root)
+    expect(whole.items.flatMap(({ hunks }) => hunks.flatMap((hunk) => hunk.minus.map((line) => line.trim())))).toEqual(GONE)
+    const log = path.join(root, ".git", "questions")
+    throughShim(`case "$*" in *"cat-file --batch -z"*) echo asked >> "${log}";; esac`)
+    const questions = (range: { part?: number }): number => {
+      writeFileSync(log, "")
+      expect(madeByHand(root, range)).toEqual(whole)
+      return readFileSync(log, "utf8").split("\n").length
+    }
+    expect(questions({ part: 1 })).toBeGreaterThan(questions({}))
+  })
+
+  it.each([
+    ["ends with an error", "exit 3", /^git cat-file --batch -z: /],
+    ["ends in the middle of an answer", `"$GIT" "$@" | head -c 90; exit 0`, /^git cat-file: /],
+  ])("it is no list when git %s", (_what, end, message) => {
+    laidAnew()
+    throughShim(`case "$*" in *"cat-file --batch -z"*) ${end};; esac`)
+    expect(() => madeByHand(root)).toThrow(message)
+  })
+})

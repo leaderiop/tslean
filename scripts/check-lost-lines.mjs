@@ -122,13 +122,13 @@ const cost = (items) => items.reduce((sum, { hunks }) => sum + hunks.length, 0)
  * commit of the branch names; `named`, how many hunks one names; `unused`, the names that fit nothing; `left`, the files that are not looked at; `commits`;
  * `later`, `[{ commit, title, out }]`, those without an earlier version that take out no line of a new base, with how many they take out.
  *
- * @param {string} root @param {{ main?: string, head?: string }} [range]
+ * @param {string} root @param {{ main?: string, head?: string, part?: number }} [range] `part`: so many bytes of the files are read at once, or one file
  * @returns {{
  *   items: { commit: string, title: string, kind: "HAND" | "NOT JUDGED", how: string, hunks: { file: string, minus: string[], plus: string[], binary?: boolean, conflict?: boolean }[] }[],
  *   named: number, unused: string[], left: string[], commits: number, held: number, later: { commit: string, title: string, out: number }[],
  * }}
  */
-export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
+export function madeByHand(root, { main = "main", head = "HEAD", part = 2 ** 26 } = {}) {
   const git = gitIn(root)
   const at = git(["merge-base", main, head]).trim()
   const mine = parse(git(["log", "--reverse", "--topo-order", `--format=${FIELDS}`, `${at}..${head}`]))
@@ -164,23 +164,48 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
   const compare = (from, to) => (from === to ? [] : hunksOf(git([...DIFF, "-M", from, to, ...WITHOUT_MADE])).filter(({ file, binary }) => judged(file) && (!binary || (left.add(file), false))))
   const between = new Map()
   const names = (from, to) => between.get(`${from} ${to}`) ?? between.set(`${from} ${to}`, from === to ? [] : git(["diff", "--name-only", "--no-renames", "-z", from, to, ...WITHOUT_MADE]).split("\0").filter((file) => file !== "")).get(`${from} ${to}`)
-  const blobs = new Map()
-  /** Reads the files of the trees, `[tree, file]` each, with one process. What is not there, or is a folder there, has no lines. */
+  /** The content of `<tree>:<file>` by its id, and the text of each content: a branch that was laid anew ten times has the same file in a hundred trees (T-P6-759). */
+  const [ids, blobs] = [new Map(), new Map()]
+  const NOTHING = "nothing"
+  const batch = (args, names, encoding) => git(["cat-file", ...args, "-z"], [0], Buffer.from(`${names.join("\0")}\0`), encoding)
+  /** Reads the files of the trees, `[tree, file]` each. What is not there, or is a folder there, has no lines. */
   const load = (pairs) => {
-    const asked = [...new Set(pairs.map(([tree, file]) => `${tree}:${file}`))].filter((name) => !blobs.has(name))
+    const asked = [...new Set(pairs.map(([tree, file]) => `${tree}:${file}`))].filter((name) => !ids.has(name))
     if (asked.length === 0) return
-    const out = git(["cat-file", "--batch", "-z"], [0], Buffer.from(`${asked.join("\0")}\0`), "buffer")
-    let at = 0
-    for (const name of asked) {
-      const end = out.indexOf(10, at)
-      const head = out.toString("utf8", at, end)
-      const [, type, size] = / (blob|tree|commit) (\d+)$/.exec(head) ?? []
-      if (type === undefined && !head.endsWith(" missing")) throw new Error(`git cat-file: ${head}`)
-      blobs.set(name, type === "blob" ? out.toString("utf8", end + 1, end + 1 + Number(size)) : "")
-      at = end + 1 + (type === undefined ? 0 : Number(size) + 1)
+    const answers = batch(["--batch-check"], asked, "utf8").split("\n")
+    if (answers.length !== asked.length + 1) throw new Error(`git cat-file: ${answers.length - 1} answers for ${asked.length} files`)
+    const sizes = new Map()
+    for (const [i, name] of asked.entries()) {
+      const [, id, type, size] = /^([\da-f]+) (blob|tree|commit) (\d+)$/.exec(answers[i]) ?? []
+      if (type === undefined && !answers[i].endsWith(" missing")) throw new Error(`git cat-file: ${answers[i]}`)
+      ids.set(name, type === "blob" ? id : NOTHING)
+      if (type === "blob" && !blobs.has(id)) sizes.set(id, Number(size))
+    }
+    blobs.set(NOTHING, "")
+    const parts = []
+    let filled = Infinity
+    for (const [id, size] of sizes) {
+      if (filled + size > part) {
+        parts.push([])
+        filled = 0
+      }
+      parts.at(-1).push(id)
+      filled += size
+    }
+    for (const some of parts) {
+      const out = batch(["--batch"], some, "buffer")
+      let at = 0
+      for (const id of some) {
+        const end = out.indexOf(10, at)
+        const head = out.toString("utf8", at, end)
+        if (head !== `${id} blob ${sizes.get(id)}`) throw new Error(`git cat-file: ${head}`)
+        blobs.set(id, out.toString("utf8", end + 1, end + 1 + sizes.get(id)))
+        at = end + 1 + sizes.get(id) + 1
+      }
     }
   }
-  const text = (tree, file) => (load([[tree, file]]), blobs.get(`${tree}:${file}`))
+  const idOf = (tree, file) => (load([[tree, file]]), ids.get(`${tree}:${file}`))
+  const text = (tree, file) => blobs.get(idOf(tree, file))
   /**
    * The hunks in which `tree` is not git's own merge. With a conflict git ends with 1, and its tree holds both sides, but for a file that one side took out: that stays
    * as the other side has it. So a file with a conflict and no hunk is one of its own.
@@ -295,7 +320,7 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
     return [...byBase].sort(([a], [b]) => depth(a) - depth(b)).filter(([, all]) => all.some((each) => filesOf(each).some((file) => own.includes(file)))).map(([base, [each]]) => ({ ...each, parents: [base] }))
   }
   const changedIn = (old, now, file) => {
-    const key = `${old} ${now} ${file}`
+    const key = `${idOf(old, file)} ${idOf(now, file)}`
     if (!lines.has(key)) {
       const [had, has] = [old, now].map((tree) => linesIn(tree, file))
       lines.set(key, { came: [...has.keys()].filter((line) => has.get(line) > (had.get(line) ?? 0)), went: [...had.keys()].filter((line) => !has.has(line)) })
@@ -304,7 +329,10 @@ export function madeByHand(root, { main = "main", head = "HEAD" } = {}) {
   }
   const lines = new Map()
   /** How often each line stands in the file; brackets and empty lines say nothing. */
-  const linesIn = (tree, file) => texts.get(`${tree} ${file}`) ?? texts.set(`${tree} ${file}`, countOf(text(tree, file).split("\n").map((line) => line.trim()).filter(speaks))).get(`${tree} ${file}`)
+  const linesIn = (tree, file) => {
+    const id = idOf(tree, file)
+    return texts.get(id) ?? texts.set(id, countOf(blobs.get(id).split("\n").map((line) => line.trim()).filter(speaks))).get(id)
+  }
   const texts = new Map()
   const later = []
   const takenOut = (hunks) => hunks.reduce((sum, { minus }) => sum + minus.filter(speaks).length, 0)
