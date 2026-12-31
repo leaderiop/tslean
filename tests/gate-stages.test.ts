@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { QUICK_MEMORY } from "../scripts/lib/check-slots.mjs"
@@ -57,7 +57,7 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
     const slots = path.join(other.dir, "slots")
     await until(() => existsSync(slots) && readdirSync(slots).some((name) => name.startsWith("beside-")))
     await until(() => other.ran().includes("start slow-quick"))
-    rmSync(slots, { recursive: true })
+    renameSync(slots, `${slots}-gone`) // in one step: the gate writes into it meanwhile
     for (const file of ["hold-slow-quick", "hold-a"]) rmSync(path.join(other.dir, file))
     expect(await ended).toBe(0)
   })
