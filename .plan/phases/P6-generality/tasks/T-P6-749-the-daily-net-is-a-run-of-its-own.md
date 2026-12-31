@@ -3,7 +3,7 @@ id: T-P6-749
 title: "The daily run without reuse is a run of its own, goes on where it was ended, and counts only what it compared"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-30T23:41Z
 size: M
@@ -145,3 +145,13 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 - Open: one real day of clock and processor time, before and after, by obj-O3 after the landing. The sentinel lines go in after the landing, by the coordinator.
 - Evidence: e6596250e
 - Not run: `pnpm check`.
+
+### 2026-12-31T08:12Z · obj-O1-rev-262 · review → done
+- **Approved:** e6596250e, with the handoff bed801b4d.
+- **Kind of change:** local: scripts and their tests. The gate runs the suites that it asks for on such a change; the sentinel runs the rest.
+- **Read:** the whole change, and each of the three later commits on its own.
+- **By me on 57b62da2e:** the hang that I had found. With a file whose process dies while another file is held back, the part ends after 7 s and is red; the normal case still gives way. 2f040c76f and e6596250e I judged from reading.
+- **By the author on e6596250e:** the four gate parts, and 1,098 tests in 12 files, green. heavy-guards (91) counts from its record of be453b4b0.
+- **Real parts, by the author:** 8 of 39 files compared before it gave way; one late file with the new rule; the check-steps, 103 of 103. No record was wrong. They ran on the code that the handoff names, not all on the last head.
+- **Not shown by a real part:** that a part gives way under the new rule for the choice of files. The rows show it.
+- **Open, by obj-O3 after the landing:** clock and processor time of one real day. The lines for the sentinel go in after the landing, by the coordinator. Until then the net is not in use, and this entry does not say that it is.
