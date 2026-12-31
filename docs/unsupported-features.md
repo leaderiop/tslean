@@ -985,11 +985,13 @@ export const f = (): Effect.Effect<number> => Effect.succeed(1)
 
 ### TSL-E500: The translator has no Lean form for this
 
-Instead: Write it with a form that the page of the constructs calls modelled: for a tuple, read its members by their index.
+Instead: Write it with a form that the page of the constructs calls modelled: for a tuple, read its members by their index, and for `...(t && { k })` with a `t` of a type parameter, write `...(t ? { k } : {})`.
 
 ```ts
 export function tupleMap(t: readonly [number, number]): readonly number[] { return t.map((x) => x + 1) }
 export function e500(t: readonly [number, number]): number { return t.map((x) => x + 1).length }
+function keyBehind<T>(t: T, a: number): { readonly a?: number } { return { ...(t && { a }) } }
+  export const requiredKey = (s: string): { readonly a?: number } => keyBehind<string>(s, 1)
 ```
 
 ### TSL-E502: The value of a module constant is computed by something that can fail

@@ -15,7 +15,7 @@ export const INSTEAD: Readonly<Record<string, string>> = {
   "TSL-E261": "Put the `//@` lines directly above the function, and see that the function itself is not refused.",
   "TSL-E262": "Write a condition over the parameters and `__result` with their own types, in forms that a function body can have too.",
   "TSL-E263": "Give the parameter another name: `__result` is the result in an `ensures`.",
-  "TSL-E500": "Write it with a form that the page of the constructs calls modelled: for a tuple, read its members by their index.",
+  "TSL-E500": "Write it with a form that the page of the constructs calls modelled: for a tuple, read its members by their index, and for `...(t && { k })` with a `t` of a type parameter, write `...(t ? { k } : {})`.",
   "TSL-E502": "Give the constant a value without a loop or an operation that can fail, or make it a function.",
   "TSL-E504": "Return, break or continue after the `try` statement, not in its `finally` block.",
   "TSL-E506": "End the case with its `break`, and put what decides it into an `if`.",

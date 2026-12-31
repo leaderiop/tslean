@@ -2,6 +2,9 @@ interface Box { readonly a: number }
 // code: refused TSL-E500
 export function e500(t: readonly [number, number]): number { return t.map((x) => x + 1).length }
 export function whiles(n: number): number { let i = 0; while (i < n) i += 1; return i }
+// code: refused TSL-E500
+function keyBehind<T>(t: T, a: number): { readonly a?: number } { return { ...(t && { a }) } }
+  export const requiredKey = (s: string): { readonly a?: number } => keyBehind<string>(s, 1)
 // code: refused TSL-E502
 export const e502 = whiles(3)
 // code: refused TSL-E504

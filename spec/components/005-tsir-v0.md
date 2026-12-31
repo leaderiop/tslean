@@ -919,7 +919,9 @@ wins:
   conditional is evaluated (`...(c ? {} : { k })`); the test is evaluated after
   every earlier source and before every later one. The spread of `a && b` is that of
   `a ? b : {}` (CCR-EL-793): a falsy value has no own properties. Where no value of `a`
-  in the model is falsy (an object, a function, a literal), it is the spread of `b`;
+  in the model is falsy (an object, a function, a literal), it is the spread of `b`. Where
+  the type of the literal requires a key that a falsy `a` leaves out, as TypeScript types
+  it for an `a` of a type parameter, the translator refuses it (`TSL-E500`);
 - a `spread` of an object literal is flattened by the front-end into `props`
   (`{ ...{ a: 1 } }` is `{ a: 1 }`), and a `spread` of a non-record value is
   refused (`TSL-E216`).

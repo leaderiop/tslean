@@ -76,7 +76,7 @@ describe("the spread of `a && b` in an object literal (T-P6-790)", () => {
     const { program } = await recorded(`${DIR}/tsconfig.json`)
     const { declarations } = translate(program.modules)
     const falsy = Object.keys(node).filter((fn) => fn.startsWith("falsy"))
-    expect(falsy).toHaveLength(10)
+    expect(falsy).toHaveLength(11)
     const missing = "TSL-E500: an object literal whose type requires the key `m`, which a conditional spread may leave out, has no emission: JavaScript makes an object without it — write `...(t ? { m: … } : {})`"
     const why = new Map([...declarations].flatMap(([id, d]) => (d.status === "refused" ? [[id.split("#")[1]!, `${d.code}: ${d.detail}`]] : [])))
     for (const fn of falsy) {

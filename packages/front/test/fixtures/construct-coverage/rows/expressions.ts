@@ -181,6 +181,8 @@ export function method(): { readonly m: () => number } { return { m() { return 1
 type Kind = { readonly k: "a"; readonly x: number } | { readonly k: "b" }
 // ObjectLiteralExpression: modelled
 export function conditionalSpread(c: boolean): Kind { return { ...(c ? { k: "a" as const, x: 1 } : { k: "b" as const }) } }
+// ObjectLiteralExpression: modelled
+export function spreadBehindATest(t: string, a: number): { readonly b: number; readonly a?: number } { return { b: 1, ...(t && { a }) } }
 // CallExpression: refused TSL-E103
 export function arrayIsArray(x: number | readonly number[]): boolean { return Array.isArray(x) }
 // CallExpression: modelled
