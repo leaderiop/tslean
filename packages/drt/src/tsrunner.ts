@@ -799,6 +799,8 @@ async function drain() {
     const call = queue.shift()
     // Before the phase: the host reads it for a call that has begun. Only an async call can be interrupted by a timer that was left behind.
     if (call.async || call.services !== undefined || call.objects !== undefined || call.kind === "find") store(workerData.ledger, ${LEDGER.before}, toBig(max(pending(), heldSince === null ? 0 : 1)))
+    // Nothing is held now: a fault that is sent from here on is of this call or of a later one, and when nobody reads it, no call before this one is meant (T-P6-777).
+    if (heldSince === null && call.id >= 0) store(workerData.ledger, ${LEDGER.since}, toBig(call.id))
     beginPhase(call.phase)
     let reply
     if (loadError !== null) {

@@ -913,7 +913,8 @@ A shared worker that is stopped, for whatever reason, while it still holds a tim
 answered takes with it a fault that this would have raised. The worker knows since which call it has held
 something without a break, and what it holds is of that call or of a later one. So each function called from there on up to
 the last answer, and without a fault of its own, is *not judged*, with this as the reason. A timer
-that ended after the last answer counts as held too, and so does a fault that the worker sent and the runner had not read when it stopped it (T-P6-777).
+that ended after the last answer counts as held too, and so does a fault that the worker sent and the runner had not read when it stopped it (T-P6-777):
+from the call since which something was held, or, when nothing was held as the stopped call began, from that call on, and then no earlier function is meant.
 What §8.5 names as not observable is not seen here either: a fault that comes of it later can be lost without a word.
 
 The worker sends at most 64 faults of one call, and at most 64 of no call; past 1,000 of one module, the runner

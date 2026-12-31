@@ -191,6 +191,13 @@ export const arms = () => { port = hop(2); return 7 }
 export const armsMore = () => { port = hop(3); return 7 }
 export const burns = () => { port.postMessage(1); const from = used(); while (used() - from < 900_000); return 7 }
 `
+const TOLD = `
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+const now = join(import.meta.dirname, "now")
+export const clean = () => 7
+export const throwsWhenTold = async () => { await new Promise(() => { const t = setInterval(() => { if (existsSync(now)) { clearInterval(t); throw new Error("told") } }, 2) }) }
+`
 const LATE = ["immediate", "interval", "channel", "channelLate", "broadcast", "derives", "subtle", "zips", "reads", "readsAsPromise", "lookup", "sleeps", "aborts", "letGo", "letGoTwice", "sleepsLoose", "restsLoose", "everyLoose", "schedules", "again", "waitsAsync", "compiles", "imports", "passesOn", "passesOnTwice"]
 
 describe("what a call leaves behind and Node does not list", () => {
@@ -222,7 +229,7 @@ describe("what a call leaves behind and Node does not list", () => {
   })
 
   // The order is made certain (T-P6-777): the throw comes while the worker asks what is open after "burns", and this thread reads nothing before the worker has
-  // found nothing open. The answer of "burns" is over its budget, so the worker is stopped at it, and the fault behind it is never read.
+  // found nothing open: for that it reads a private field of the runner on purpose. The answer of "burns" is over its budget, so the worker is stopped at it, and the fault behind it is never read.
   it.each(["arms", "armsMore"])("%s: a fault that was sent and not read when the worker is stopped is not lost without a word", { timeout: 60_000 }, async (name) => {
     writeFileSync(join(dir, "unread.mjs"), UNREAD)
     const runner = openTsRunner(join(dir, "unread.mjs"), { timeoutMs: 700, settleMs: 200, isolation: "per-module" })
@@ -236,6 +243,31 @@ describe("what a call leaves behind and Node does not list", () => {
       expect([ledger[phase], ledger[left]]).toEqual([settleOfBurns, 0n])
       expect((await burnt).map((o) => o.k)).toEqual(["timeout"])
       expect(runner.faults().map(({ since, afterCall }) => ({ since, afterCall }))).toEqual([{ since: 1, afterCall: 1 }])
+    } finally {
+      runner.close()
+    }
+  })
+
+  // The other way round: the fault is of the stopped call itself, and nothing was held before it (review of T-P6-777). The call throws when the file is there, and
+  // the runner's own `stop` (private, replaced on purpose) writes it and goes on when the fault was sent, so that it is certain that nobody read it.
+  it("an unread fault of the call that is stopped is no reason not to judge the calls before it", { timeout: 60_000 }, async () => {
+    writeFileSync(join(dir, "told.mjs"), TOLD)
+    const runner = openTsRunner(join(dir, "told.mjs"), { timeoutMs: 700, settleMs: 200, isolation: "per-module" })
+    const inside = runner as unknown as { readonly ledger: BigInt64Array; stop(busy?: string): void }
+    const [faults, stop] = [7, inside.stop.bind(runner)]
+    const sent: bigint[] = []
+    inside.stop = (busy) => {
+      if (sent.length === 0) {
+        writeFileSync(join(dir, "now"), "")
+        const nap = new Int32Array(new SharedArrayBuffer(4))
+        for (let naps = 0; naps < 4000 && inside.ledger[faults] === 0n; naps++) Atomics.wait(nap, 0, 0, 5)
+        sent.push(inside.ledger[faults]!)
+      }
+      stop(busy)
+    }
+    try {
+      const kinds = (await runner.run([call("clean"), call("clean"), { ...call("throwsWhenTold"), async: true }])).map((o) => o.k)
+      expect([kinds, sent, runner.faults()]).toEqual([["returned", "returned", "timeout"], [1n], []])
     } finally {
       runner.close()
     }
