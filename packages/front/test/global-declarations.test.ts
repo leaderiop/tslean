@@ -141,10 +141,10 @@ const ANOTHER_TYPE: readonly Row[] = [
     types: asks(`Over<typeof globalThis extends { readonly conf: 1 } ? ReturnType<typeof import("./made.js").${name}<1>> : ReturnType<typeof import("./made.js").${name}<2>>>`, over("value(x: string): A")),
     project: forAll("var conf: 1"),
   })),
-  // Alone it is one of these, whose value has the type of its own name.
-  ...["Math", "JSON", "Same"].map((name): Row => ({
+  // Alone it is one of these: three whose value has the type of its own name, and one that has a member which cannot be compared.
+  ...["Math", "JSON", "Same", "Loose"].map((name): Row => ({
     name: `${name}, or a number`,
-    types: asks(`Over<typeof globalThis extends { readonly conf: 1 } ? 1 : ${name}>`, `export interface Same { readonly s: 1 }\nexport declare const Same: Same\n${over("value(x: string): A")}`), project: forAll("var conf: 1"),
+    types: asks(`Over<typeof globalThis extends { readonly conf: 1 } ? 1 : ${name}>`, `export interface Same { readonly s: 1 }\nexport declare const Same: Same\nexport interface Loose { readonly m: { [K in keyof Same]: 1 } }\n${over("value(x: string): A")}`), project: forAll("var conf: 1"),
   })),
   { name: "keys that wait for an argument", types: asks("Over<1>", over("value<B>(x: string, y?: B): keyof (B & Conf)")), project: forAll("interface Conf { readonly a: 1 }") },
   { name: "an object over keys that wait", types: asks("Over<1>", over("value<B>(x: string, y?: B): { [K in keyof B]: Conf }")), project: forAll("interface Conf { readonly a: 1 }") },
