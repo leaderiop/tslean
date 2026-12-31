@@ -14,6 +14,10 @@ touches:
   - "packages/translate/src/defects.ts"
   - "packages/translate/src/defect-log.ts"
   - "packages/translate/test/support/no-defects.ts"
+  - "packages/translate/src/translation.ts"
+  - "packages/translate/test/a-defect-refuses-one-declaration.test.ts"
+  - "packages/cli/test/support/verify-run.ts"
+  - "tests/import-layers-translate.test.ts"
   - "tests/tests-of-packages.test.ts"
 kpis: []
 adrs: []
@@ -65,11 +69,23 @@ From the newest record of each of 1,271 test files (30,831 s of running time tog
 **What would change the advice:** ten landings in a row of which more than half change `packages/translate/src` and nothing else that the cli files read.
 
 ## Plan
-1. `packages/translate/src/defect-log.ts` holds `defectLog` and imports nothing but the type. `defects.ts` gives it on, so its users stay as they are; `no-defects.ts` takes it from the new module.
+1. `packages/translate/src/defect-log.ts` holds `defectLog` and imports nothing but the type. `translation.ts` and `no-defects.ts` take it from there.
 2. A row in `tests/tests-of-packages.test.ts`: what the setup file reaches by imports is that one module of `packages/*/src`. Red with the setup file of today.
 3. The guard of T-P6-464 is as strict as before: the array is the same object, and a test file that never loads the translator can have met no defect.
+4. **The other shared modules** (the coordinator's order of 2026-12-31: the same look, in this task, only where one import takes a whole package for one small thing). For each module of `test/`, `tests/` and `scripts/` that at least eight test files use, and each of its imports of a package: what would the landings have run less without it? Counted after step 1.
+
+   | import | files that need it for nothing else | 20 landings | 60 landings |
+   |---|---|---|---|
+   | `packages/cli/test/support/verify-run.ts` → `verify.ts` (`runVerify`, for `verifyInProcess` alone) | 21 | 6,670 s, 1.9 % | 12,301 s, 1.0 % |
+   | `translate/test/support/lean-probe.ts` → `translation.ts` | 109 | 741 s, 0.2 % | 1,462 s, 0.1 % |
+   | `front/test/support/extract-cache.ts` → `extract.ts` | 64 | 392 s, 0.1 % | 2,031 s, 0.2 % |
+   | `translate/test/support/recorded-program.ts` → `packages/tsir` | 17 | 386 s, 0.1 % | 772 s, 0.1 % |
+   | every other one | | below 0.1 % | below 0.1 % |
+
+   Only the first is cut: `verifyInProcess` loads the command when it is called. A record lists such a module when the run opened it, and each file is measured in a process of its own, so the files that call it keep it on their list. `scripts/lib/leftovers-setup.mjs`, the other setup file, takes nothing of a package. A gate chooses its files as before; that they need not run, only the record says.
 
 ## Acceptance
+- [ ] In the record of a test file that takes only a folder from `verify-run.ts`, no `packages/cli/src/commands/verify.ts` by that way; in the record of one that calls `verifyInProcess` it is there
 - [ ] `packages/cli/test/a-defect-is-loud.test.ts` and `packages/translate/test/a-defect-refuses-one-declaration.test.ts` green; a test that meets a defect and does not ask for it is still red
 - [ ] The new row, red before and green after
 - [ ] In the record of a test file of front, tsir and smt no source of `packages/translate/src` but the new module
