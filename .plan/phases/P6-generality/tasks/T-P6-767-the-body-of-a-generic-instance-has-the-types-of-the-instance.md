@@ -14,12 +14,9 @@ touches:
   - "packages/translate/src/expr/call.ts"
   - "packages/translate/src/expr/claims.ts"
   - "packages/translate/src/expr/emit.ts"
-  - "packages/translate/src/expr/field.ts"
   - "packages/translate/src/expr/narrowing.ts"
-  - "packages/translate/src/expr/type-relations.ts"
-  - "packages/translate/src/convert.ts"
   - "packages/translate/test/**"
-  - "fixtures/README.md"
+  - "fixtures/provenance/**"
   - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
