@@ -80,5 +80,13 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 
 *Processor time.* The complete run of 3a0486f44 had used 33,606 s at 02:11, after two hours on a busy machine, and was still running. The figure of its end and that of an ordinary check follow.
 
+**2026-12-31, the coordinator agrees to the design, with four conditions.**
+1. A file that is red in a part runs once more alone in the same mode first. Only a second red, or a red with another value than the record, stops the sentinel; a mere time limit under load does not. A wrong record is always reported, with both values, and dropped.
+2. It cannot starve: when a file with a record in use has had no comparison for 36 hours, the next part starts even while a gate runs, at the lowest weight, and says so in the history.
+3. Every part writes how many files it compared, how many are still open and the oldest age. "0 compared" is never shown as green.
+4. Which files share a process in a part is written down, or follows from a seed that is, so that a red which comes only from that mix can be made again.
+
+**What this loses against the complete run of today:** test files share a process only with files of their own part. A fault that needs two files of different parts in one process is found only on a day when both are in one part.
+
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
