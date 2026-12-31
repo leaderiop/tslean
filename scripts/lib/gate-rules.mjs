@@ -193,7 +193,7 @@ export const SOURCE_ROWS = new Map([
   ["tests/handed-over.test.ts", ["a script that calls process.exit hands its lines over"]],
   ["tests/import-reader.test.ts", ["every source of this repository"]],
   ["tests/long-run-options.test.ts", ["names every step of the full check, and runs none"]],
-  ["tests/script-limits.test.ts", ["every script that loads a package takes a limit"]],
+  ["tests/script-limits.test.ts", ["every script that loads a package takes a limit", "every script that installs packages in a worktree"]],
   ["tests/mutation-ledger.test.ts", ["reads a NON_INPUT_PATHS entry"]],
   ["tests/random-numbers.test.ts", ["each draws from", "makes no case, and each file that may write it does"]],
   ["tests/step-lanes.test.ts", ["those that build with Lake have no lane"]],

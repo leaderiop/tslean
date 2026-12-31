@@ -211,11 +211,4 @@ describe("a new worktree", () => {
     git("commit", "-q", "-m", "2")
     expect(start(repo, "../new", "--detach", "main")).toEqual({ code: 2, out: expect.stringContaining("has no packages") })
   })
-
-  it("each script that installs in a worktree names the store", () => {
-    const calls = runCommand("git", ["grep", "-hE", '"pnpm",? .*"install"', "--", "scripts"], { cwd: process.cwd() }).stdout.trim().split("\n")
-    expect(calls).toHaveLength(4)
-    // The runner of mutations installs in worktrees that it makes itself, as ordinary folders.
-    expect(calls.filter((call) => !/storeOptions\(|\.\.\.options/.test(call))).toEqual([expect.stringContaining("cwd: dir, stdio")])
-  })
 })
