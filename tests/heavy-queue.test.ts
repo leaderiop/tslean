@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { acquireSlot, capTestWorkers, heldAdmission, LOW_YIELD_MS, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, mustGiveWay, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testFilesAtATime, testWorkers } from "../scripts/lib/check-slots.mjs"
 import { begunOf, STOP } from "../scripts/lib/run-marks.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
-import { runCommand } from "./support/run-command.mjs"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 useCompileCache()
 
@@ -48,10 +48,14 @@ const environment = (extra: Record<string, string> = {}) => ({
   TSL_VITEST_SPAWN_WORKERS: "",
   ...extra,
 })
+/** Not `runCommand`, which throws for every signal: heavy.mjs ends by the signal that ended its command. A run that is killed at the limit is no answer. */
 const heavy = (args: string[], extra?: Record<string, string>) => {
-  const result = spawnSync(process.execPath, [HEAVY, ...args], { encoding: "utf8", env: environment(extra), timeout: 25_000 })
+  const result = spawnSync(process.execPath, [HEAVY, ...args], { encoding: "utf8", env: environment(extra), timeout: 25_000, killSignal: "SIGKILL" })
+  if (result.error !== undefined) throw result.error
   return { status: result.status, signal: result.signal, stdout: result.stdout, stderr: result.stderr }
 }
+/** The number of a process that has ended. */
+const gonePid = () => Number(outputOf(process.execPath, ["-p", "process.pid"]))
 const start = (args: string[], extra?: Record<string, string>) => {
   const child = spawn(process.execPath, [HEAVY, ...args], { env: environment(extra), stdio: "ignore" })
   children.push(child)
@@ -488,8 +492,8 @@ describe("heavy.mjs: a killed agent does not block the queue", () => {
 
   it("a slot whose owner is dead but whose command group still runs is not free", async () => {
     const group = spawn("sleep", ["600"], { detached: true, stdio: "ignore" })
-    const gone = spawnSync(process.execPath, ["-e", ""])
-    const owner = { token: "t", pid: gone.pid, host: os.hostname(), group: group.pid, groupStart: processStart(group.pid!) }
+    const gone = gonePid()
+    const owner = { token: "t", pid: gone, host: os.hostname(), group: group.pid, groupStart: processStart(group.pid!) }
     try {
       expect(ownerProvablyDead(owner)).toBe(false)
       expect(ownerProvablyDead({ ...owner, group: undefined })).toBe(true)
@@ -505,8 +509,8 @@ describe("heavy.mjs: a killed agent does not block the queue", () => {
     // The usual state after heavy.mjs is killed: TERM ends the leader, and a child that ignores it lives on.
     const leader = spawn("sh", ["-c", "sleep 600 & read _"], { detached: true, stdio: ["pipe", "ignore", "ignore"] })
     const group = leader.pid!
-    const gone = spawnSync(process.execPath, ["-e", ""])
-    const owner = { token: "t", pid: gone.pid, host: os.hostname(), group, groupStart: processStart(group) }
+    const gone = gonePid()
+    const owner = { token: "t", pid: gone, host: os.hostname(), group, groupStart: processStart(group) }
     try {
       expect(owner.groupStart).not.toBe(null)
       leader.stdin!.end("\n")
@@ -597,14 +601,14 @@ describe("one queue for callers in different time zones", () => {
     chmodSync(path.join(dir, "ps"), 0o755)
     const script = `import { processStart } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href)}; console.log(processStart(process.pid))`
     const env = environment({ PATH: `${dir}:${process.env.PATH ?? ""}`, LC_ALL: "fr_FR.UTF-8", TZ: "Asia/Tokyo" })
-    expect(spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env }).stdout).toBe("C UTC\n")
+    expect(outputOf(process.execPath, ["--input-type=module", "-e", script], { env })).toBe("C UTC\n")
   })
   it("an owner whose start time cannot be read counts as alive", () => {
     writeFileSync(path.join(dir, "ps"), "#!/bin/sh\nexit 1\n")
     chmodSync(path.join(dir, "ps"), 0o755)
     const script = `import os from "node:os"; import { ownerProvablyDead } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/check-slots.mjs")).href)}; console.log(ownerProvablyDead({ pid: process.pid, host: os.hostname(), procStart: "Thu Jan  1 00:00:00 1970" }))`
     const env = environment({ PATH: `${dir}:${process.env.PATH ?? ""}` })
-    expect(spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env }).stdout).toBe("false\n")
+    expect(outputOf(process.execPath, ["--input-type=module", "-e", script], { env })).toBe("false\n")
   })
 })
 
@@ -833,9 +837,9 @@ describe("heavy.mjs and run-check.mjs", () => {
     expect(heldAdmission({ TSL_SLOT_DIR: slots })).toBe(null)
     slot.release()
     expect(heldAdmission({ TSL_SLOT_DIR: slots, TSL_HEAVY_TOKEN: slot.token })).toBe(null)
-    const gone = spawnSync(process.execPath, ["-e", ""])
+    const gone = gonePid()
     mkdirSync(path.join(slots, "slot-full-0"))
-    writeFileSync(path.join(slots, "slot-full-0/owner.json"), JSON.stringify({ token: "dead", pid: gone.pid, host: os.hostname(), kind: "full" }))
+    writeFileSync(path.join(slots, "slot-full-0/owner.json"), JSON.stringify({ token: "dead", pid: gone, host: os.hostname(), kind: "full" }))
     expect(heldAdmission({ TSL_SLOT_DIR: slots, TSL_HEAVY_TOKEN: "dead" }), "the run that held it is dead").toBe(null)
   })
 
@@ -865,8 +869,8 @@ export const run = () => {
     return { cwd: root, env: environment({ TSL_LAKE: lake, TSL_MIN_FREE_GB: "0", TSL_CHECK_PROFILE: "ci", PATH: `${path.join(dir, "bin")}:${process.env.PATH ?? ""}` }) }
   }
   const run = (args: string[]) => {
-    const result = spawnSync(node, args, { ...checkRoot(), encoding: "utf8", timeout: 50_000 })
-    return { status: result.status, out: `${result.stdout}${result.stderr}` }
+    const result = runCommand(node, args, { ...checkRoot(), limitMs: 50_000 })
+    return { status: result.code, out: `${result.stdout}${result.stderr}` }
   }
 
   it("a full check outside heavy.mjs takes the same full slot by itself, with the same workers", () => {
@@ -928,16 +932,12 @@ describe("vitest workers of an admitted run", () => {
       console.log(JSON.stringify(Object.fromEntries(config.test.projects.map(({ test }) => [test.name, test.maxWorkers]))))`
     const workers = testWorkers("full", 32)
     const env = environment({ TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SERIAL: "" })
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env })
-    expect(result.status, result.stderr).toBe(0)
-    expect(JSON.parse(result.stdout)).toEqual({ gherkin: 1, spawning: workers, stress: workers, unit: workers })
+    expect(JSON.parse(outputOf(process.execPath, ["--input-type=module", "-e", script], { env }))).toEqual({ gherkin: 1, spawning: workers, stress: workers, unit: workers })
   })
   it("no two projects of one group have different worker counts, which vitest refuses, also when the spawning files have their own", () => {
     const script = `const { default: config } = await import(${JSON.stringify(pathToFileURL(path.resolve("vitest.config.ts")).href)})
       console.log(JSON.stringify(config.test.projects.map(({ test }) => [test.name, test.sequence.groupOrder, test.maxWorkers])))`
     const env = environment({ TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "4", TSL_VITEST_SERIAL: "" })
-    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env })
-    expect(result.status, result.stderr).toBe(0)
-    expect(JSON.parse(result.stdout)).toEqual([["spawning", 0, 4], ["stress", 1, 8], ["unit", 1, 8], ["gherkin", 2, 1]])
+    expect(JSON.parse(outputOf(process.execPath, ["--input-type=module", "-e", script], { env }))).toEqual([["spawning", 0, 4], ["stress", 1, 8], ["unit", 1, 8], ["gherkin", 2, 1]])
   })
 })

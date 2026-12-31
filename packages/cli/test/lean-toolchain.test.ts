@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { lstatSync, mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, lstatSync, mkdirSync, readFileSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { dirname, join, resolve } from "node:path"
@@ -8,6 +8,7 @@ import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkT
 import { boundedToolchain } from "../src/lean/start.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { withLean } from "./support/fake-lake.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-PIPE-01: the Lean toolchain module at its interface. No Lean is needed:
  * the fake `lake` executables are temp shell scripts. */
@@ -39,7 +40,7 @@ afterAll(() => {
 const exe = (path: string, body: string): string => {
   mkdirSync(join(path, ".."), { recursive: true })
   writeFileSync(path, `#!/bin/sh\n${body}\n`)
-  execFileSync("chmod", ["755", path])
+  chmodSync(path, 0o755)
   return path
 }
 
@@ -418,15 +419,8 @@ describe("checkToolchainVersion", () => {
 })
 
 describe("the CLI refuses a missing or wrong toolchain with exit 2", () => {
-  const runVerify = (extra: readonly string[], env: Record<string, string>): { code: number; stderr: string } => {
-    try {
-      execFileSync(PROC.execPath, ["--experimental-strip-types", CLI, "verify", ...extra], { cwd: REPO, encoding: "utf8", env, stdio: ["pipe", "pipe", "pipe"] })
-      return { code: 0, stderr: "" }
-    } catch (error) {
-      const e = error as { status?: number; stderr?: string }
-      return { code: e.status ?? -1, stderr: e.stderr ?? "" }
-    }
-  }
+  const runCli = (args: readonly string[], env: Record<string, string>) => runCommand(PROC.execPath, ["--experimental-strip-types", CLI, ...args], { cwd: REPO, env })
+  const runVerify = (extra: readonly string[], env: Record<string, string>) => runCli(["verify", ...extra], env)
   it("TSL_LAKE=/nonexistent: exit 2, stderr names it, no report written", () => {
     const report = join(temp(), "r.json")
     const r = runVerify(["--report", report], { TSL_LAKE: "/nonexistent", HOME: "/nonexistent-home", PATH: "/nonexistent-bin" })
@@ -455,15 +449,7 @@ describe("the CLI refuses a missing or wrong toolchain with exit 2", () => {
   })
   it("drt with TSL_LAKE=/nonexistent exits 2 with the hint", () => {
     const out = temp()
-    const r = (() => {
-      try {
-        execFileSync(PROC.execPath, ["--experimental-strip-types", CLI, "drt", "--profile", "pr", "--out", out], { cwd: REPO, encoding: "utf8", env: { TSL_LAKE: "/nonexistent" }, stdio: ["pipe", "pipe", "pipe"] })
-        return { code: 0, stderr: "" }
-      } catch (error) {
-        const e = error as { status?: number; stderr?: string }
-        return { code: e.status ?? -1, stderr: e.stderr ?? "" }
-      }
-    })()
+    const r = runCli(["drt", "--profile", "pr", "--out", out], { TSL_LAKE: "/nonexistent" })
     expect(r.code).toBe(2)
     expect(r.stderr).toContain("the Lean toolchain is missing")
     expect(r.stderr).toContain("/nonexistent")
@@ -488,15 +474,7 @@ describe("the seam gate (scripts/check-lean-seam.mjs)", () => {
     }
     return root
   }
-  const gate = (root: string): { code: number; stderr: string } => {
-    try {
-      execFileSync(PROC.execPath, [SEAM, "--root", root], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] })
-      return { code: 0, stderr: "" }
-    } catch (error) {
-      const e = error as { status?: number; stderr?: string }
-      return { code: e.status ?? -1, stderr: e.stderr ?? "" }
-    }
-  }
+  const gate = (root: string) => runCommand(PROC.execPath, [SEAM, "--root", root])
   // That the repository passes: tests/gates-on-the-repository.test.ts.
   it("a clean tree passes", () => {
     expect(gate(tree({ "scripts/ok.mjs": `import { resolveLake } from "../${MOD}/index.ts"\nresolveLake()\n` })).code).toBe(0)

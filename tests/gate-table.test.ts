@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -59,7 +58,7 @@ describe("the table (T-P6-385)", () => {
         }
       }
     }
-    const steps = spawnSync("ls", [path.join(ROOT, "scripts/check-steps")], { encoding: "utf8" }).stdout.split("\n").filter((file) => /^\d\d-.*\.mjs$/.test(file))
+    const steps = readdirSync(path.join(ROOT, "scripts/check-steps")).filter((file) => /^\d\d-.*\.mjs$/.test(file)).sort()
     // 68 runs in no gate (D-21); 73-construct-coverage and 89-unsound-programs are test files of the suites of the front end and the translator; 87 is a demo of the mutation runs.
     expect(steps.filter((file) => !named.has(file))).toEqual(["68-test-time-budget.mjs", "73-construct-coverage.mjs", "87-mutation-demo-copy.mjs", "89-unsound-programs.mjs"])
   })
@@ -70,7 +69,7 @@ describe("the table (T-P6-385)", () => {
       const module = (await import(path.join(ROOT, "scripts/check-steps", `${step}.mjs`))) as { inputs: { files: string[] }; FILES?: string[] }
       // A step that asks for the pinned qadi states its inputs in a function, and those of this repository in FILES.
       const inputs = module.FILES === undefined ? module.inputs : { files: module.FILES }
-      const files = spawnSync("git", ["ls-files", "-z", "--", ...inputs.files.filter((file) => !file.includes("node_modules")).map((file) => `:(glob)${file}`), ...inputs.files.map((file) => `:(glob)${file}/**`)], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout.split("\0").filter(Boolean)
+      const files = outputOf("git", ["ls-files", "-z", "--", ...inputs.files.filter((file) => !file.includes("node_modules")).map((file) => `:(glob)${file}`), ...inputs.files.map((file) => `:(glob)${file}/**`)], { cwd: ROOT }).split("\0").filter(Boolean)
       expect(files.length, step).toBeGreaterThan(5)
       const rows = CHECKS.filter(({ run }) => Array.isArray(run) && run.some((command) => command.includes(step)))
       expect(rows.length, step).toBe(1)

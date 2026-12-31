@@ -10,6 +10,7 @@ import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { dailyReason, eachOf, isOfMain, FRESH_TESTS, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
 import { AGAIN_MS, LATE_MS, readNet } from "../scripts/lib/net.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
+import { outputOf } from "./support/run-command.mjs"
 import { useUserSystemd } from "./support/user-systemd.ts"
 
 /**
@@ -134,7 +135,7 @@ describe.runIf(linux)("what runs, and what is reused", () => {
     await recorded()
     const other = path.join(dir, "other")
     git("worktree", "add", "-q", "--detach", other)
-    spawnSync("cp", ["-r", path.join(root, "node_modules"), other])
+    outputOf("cp", ["-r", path.join(root, "node_modules"), other])
     writeFileSync(path.join(other, "packages/p/src/deep.ts"), "export const deep = 8\n")
     const there = await start({ root: other })
     expect(there.reused.has(LEAF)).toBe(false)
@@ -534,7 +535,7 @@ it("luck", { retry: 1 }, () => {
     await recorded()
     const other = path.join(dir, "other")
     git("worktree", "add", "-q", "--detach", other)
-    spawnSync("cp", ["-r", path.join(root, "node_modules"), other])
+    outputOf("cp", ["-r", path.join(root, "node_modules"), other])
     // Both have built: whether `.lake` is there is a part of the names at the root only.
     const env = environment({ TSL_HEAVY_TOKEN: "x", TSL_VITEST_WORKERS: "8", npm_command: "run", MERGE: "--merge", PATH: pathWithTools(`${other}/node_modules/.bin`) })
     const there = await start({ root: other, env })

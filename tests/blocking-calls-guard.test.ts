@@ -17,14 +17,6 @@ import * as helper from "./support/run-command.mjs"
  * The files are parsed, so a program inside a string is not meant, and another name for the function (`import { spawnSync as start }`) is.
  */
 
-/** What is left from before the guard: how many such calls each file has. This list only gets shorter; T-P6-495 ends when it is empty. */
-const LEFT: Readonly<Record<string, number>> = {
-  "packages/cli/test/lean-toolchain.test.ts": 4,
-  "tests/gate-table.test.ts": 2,
-  "tests/heavy-queue.test.ts": 9,
-  "tests/test-reuse.test.ts": 2,
-}
-
 const BLOCKING = new Set<string>(BLOCKING_NAMES)
 const HELPER = "tests/support/run-command.mjs"
 const TESTS = ["tests/**/*.{ts,mts,mjs,js}", "packages/*/test/**/*.{ts,mts,mjs,js}", "features/**/*.{ts,mts,mjs,js}"]
@@ -105,30 +97,16 @@ function unlimited(source: string, lang: "ts" | "js" = "ts"): readonly number[] 
 }
 
 const files = (): readonly string[] => globSync(TESTS, { exclude: (name) => name === "node_modules" || name === "fixtures" }).filter((file) => file !== HELPER && !/\.d\.m?ts$/.test(file)).sort()
-const found = (): Readonly<Record<string, readonly number[]>> =>
-  Object.fromEntries(files().flatMap((file) => {
+const found = (): readonly string[] =>
+  files().flatMap((file) => {
     const source = readFileSync(file, "utf8")
     if (![...BLOCKING].some((name) => source.includes(name))) return []
-    const lines = unlimited(source, /ts$/.test(file) ? "ts" : "js")
-    return lines.length > 0 ? [[file, lines]] : []
-  }))
-
-/** What `now` has more than `left` allows, and where `left` could be shorter. */
-const compare = (now: Readonly<Record<string, readonly number[]>>, left: Readonly<Record<string, number>>): { readonly more: readonly string[]; readonly fewer: readonly string[] } => ({
-  more: Object.entries(now).filter(([file, lines]) => lines.length > (left[file] ?? 0)).map(([file, lines]) => `${file}:${lines.join(",")} (${left[file] ?? 0} allowed)`),
-  fewer: Object.entries(left).filter(([file, count]) => (now[file]?.length ?? 0) < count).map(([file]) => `"${file}": ${now[file]?.length ?? 0}`),
-})
-
-describe("a command that a test starts has a limit (T-P6-483)", () => {
-  it("no file has a blocking call without one, but for those that are left", () => {
-    const { more, fewer } = compare(found(), LEFT)
-    expect(more, `use runCommand of ${HELPER}: these calls have no limit, and a command that hangs in one holds the run for good`).toEqual([])
-    expect(fewer, "the list LEFT of this file is longer than what is left: write these numbers there, and take out what has 0").toEqual([])
+    return unlimited(source, /ts$/.test(file) ? "ts" : "js").map((line) => `${file}:${line}`)
   })
 
-  it("a new call is named, also in a file of the list, and so is a list that is too long", () => {
-    expect(compare({ "a.ts": [3], "b.ts": [4, 9] }, { "b.ts": 1 })).toEqual({ more: ["a.ts:3 (0 allowed)", "b.ts:4,9 (1 allowed)"], fewer: [] })
-    expect(compare({ "b.ts": [4] }, { "b.ts": 2, "c.ts": 1 })).toEqual({ more: [], fewer: [`"b.ts": 1`, `"c.ts": 0`] })
+describe("a command that a test starts has a limit (T-P6-483)", () => {
+  it("no file has a blocking call without one", () => {
+    expect(found(), `use runCommand of ${HELPER}: these calls have no limit, and a command that hangs in one holds the run for good`).toEqual([])
   })
 
   it("the scan reads the tests of the root and of each package, their helpers and the step definitions", () => {
