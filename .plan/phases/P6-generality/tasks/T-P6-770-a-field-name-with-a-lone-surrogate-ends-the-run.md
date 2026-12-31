@@ -3,7 +3,7 @@ id: T-P6-770
 title: "A field name with a lone surrogate ends the translation of the whole project"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T06:47Z
 size: S
@@ -82,3 +82,11 @@ The error is `ts-lean internal error: a Lean String literal cannot hold the lone
 - **Price** (`compare-outputs`, base 16f1e4004): 0 of 781 programs changed, 1 new.
 - **Green on 770bafd3d:** tsc; static-steps, source-readers, source-rows and guards; `check-gate-readers.mjs --any --since 0`; `record-tsir --check` (583); 8 oracle and defect test files, 102 rows. On the text before the last change of the new test file alone: `mutation-emit-print`, `lone-surrogate-literals`, `effect-oracle-port-data`, `mutation-emit-oracle`, `oracle-process`, `oracle-parity-end-to-end`, `refusal-names-the-source-local`, `vitest-projects`.
 - **Not run by me:** the whole suites, and `lower-panic*`, `deep-types-cost`, `construct-coverage`, since no front source changed.
+
+### 2026-12-31T07:46Z · obj-O1-rev-262 · review → done
+- **Approved:** 770bafd3d. ca631ba12 changes this file alone.
+- **Kind of change:** local. No text that the translator writes changes in the 781 programs of the author's `compare-outputs`; the new code runs only for a name with a lone surrogate or an error of ts-lean. Whole suites: in the gate. It lands after T-P6-740, T-P6-751 and T-P6-761.
+- **Read:** the whole diff of the source, the new test and the spec section. Every caller of `leanStringLiteral` in `oracle.ts` writes a name that `wireName` has asked before, or a key that the table has tested. `codec.ts` and `adapters/json.ts` call it too: an error there while a function is emitted refuses that function, and one in the types or codecs is T-P6-772.
+- **Containment:** the second translation refuses the declaration before its entry is written, `metAnError` leaves its inputs unasked, and an error that comes again ends the run with its name. So no run repeats without end, and no such declaration counts as judged.
+- **Run by me:** 17 small programs with such a name in places that the fixture mostly does not have (`JSON.stringify`, an optional field, a `Record` key, `in`, a text, a literal type, an enum, a constant, destructuring, class members, a nested union, an external, a thrown object, a write, a generic instance). None ends the run, and `ok` is translated beside each. Seven of these forms and two new ones in one program: no defect, no raw surrogate in a file, and the real Lean compiler accepts every file, the oracle included (exit 0).
+- **From the author, not repeated:** the 8 test files with 102 rows and the gate groups on 770bafd3d, the red run on 16f1e4004, and the 15 mutants.
