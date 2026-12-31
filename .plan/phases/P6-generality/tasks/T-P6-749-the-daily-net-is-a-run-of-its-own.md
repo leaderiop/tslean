@@ -22,6 +22,8 @@ touches:
   - "scripts/lib/live-reporter.mjs"
   - "scripts/lib/leftovers-setup.mjs"
   - "scripts/lib/record-key.mjs"
+  - "scripts/lib/plan-paths.mjs"
+  - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/declared-inputs.mjs"
   - "tests/net.test.ts"
   - "tests/source-rows-guard.test.ts"
