@@ -3,18 +3,15 @@ id: T-P6-474
 title: 'The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved'
 phase: P6
 lane: process
-status: claimed
-owner: obj-O1
-claimed_at: 2026-12-31T01:13Z
+status: needs-human
+owner: null
+claimed_at: null
 size: L
 priority: critical-path
 depends_on: [T-P6-472]
-human_gate: null
+human_gate: H-22
 touches:
-  - "packages/cli/src/lean/inspect.ts"
-  - "packages/cli/src/lean/compiled.ts"
-  - "packages/cli/src/lean/audit.ts"
-  - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/lean/**"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/report.ts"
@@ -62,3 +59,5 @@ Study first, as in T-P6-472, and send the result before anything is built.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+Paused by the coordinator on 2026-12-29; not to be claimed before the user decides (H-22).
