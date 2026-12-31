@@ -174,7 +174,6 @@
     "a:unwritten.signatureCount.1": "external",
     "a:unwritten.transfer.1": "external",
     "b:model-fault": "model-boundary",
-    "b:not-compared": "model-boundary",
     "b:proof-library-build": "model-boundary",
     "c:callers": "caller-input",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
@@ -187,9 +186,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2541943,
+    "bytes": 2532745,
     "format": "tsl-report/1",
-    "sha256": "c4767ceb152bddbf8e1e792f40a6b8fd14d7d3dbdeb1171f29bd1b652067aeac"
+    "sha256": "d6939988fab7a5150326a8b816b52f88a9137d3bf5fa45eadc07c98019bd18af"
   },
   "steps": {
     "audit": "pass",
@@ -201,17 +200,17 @@
   "summary": {
     "L0": 7,
     "L1": 0,
-    "L2": 89,
-    "L3": 97,
-    "L4": 16,
-    "L5": 55,
+    "L2": 28,
+    "L3": 134,
+    "L4": 37,
+    "L5": 58,
     "built": 463,
     "declarations": 471,
     "declarationsWithProvenTheorems": 267,
     "extracted": 463,
     "extractionRefused": 8,
     "proven": 956,
-    "provenNotCompared": 104,
+    "provenNotCompared": 0,
     "provenUnderKeyedReads": 15,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,

@@ -31,7 +31,7 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "7234a82916b3ed7f3f18bd8475217d55208c7417f70fd543f2cb508ca4d44417"
+      "tsirHash": "f3eca99b4f7f9d42be5146e2042e2d5fb1e1febc0c2320be883df3e2702cceaa"
     },
     {
       "path": "apps/field-path-shape.ts",
@@ -51,7 +51,7 @@
     },
     {
       "path": "apps/iterative-json-depth-guard.ts",
-      "tsirHash": "898eee92818f4957433768410993655f8ee6b6dd4851393559d1cae796e6bcc2"
+      "tsirHash": "3911255cd401c6576e6c4cf142412a743501dc6cd2d1138f9d174f3f66f548f3"
     },
     {
       "path": "apps/iterative-role-names.ts",
@@ -63,7 +63,7 @@
     },
     {
       "path": "apps/json-get-by-path.ts",
-      "tsirHash": "3cc579ef1ec330f753eb6b7d8effb82f06feeba0b07542f3a30274a24d5acdb8"
+      "tsirHash": "327879c043f3797f79f44c68a04293af37aa1aed661eeb745848702135d851a1"
     },
     {
       "path": "apps/json-keys.ts",
@@ -75,7 +75,7 @@
     },
     {
       "path": "apps/json-predicates.ts",
-      "tsirHash": "3ae81a64d538a0b80b2442783f4aede73d1e2ba48a6a521df0fa41d029662b8d"
+      "tsirHash": "1fa31a417225793cefadef19f598fdc7ee022c4221168f329fd91e578805aa6e"
     },
     {
       "path": "apps/label-lattice.ts",
@@ -195,7 +195,7 @@
     },
     {
       "path": "apps/unknown-questions.ts",
-      "tsirHash": "c9a48435ad22587850af69271cc5622bde252175deb41cfdbba43ca75fae0c4e"
+      "tsirHash": "f4ac3cba11db5c916b2ce3e444c23e2f6cb3438d05fd33977956f93bb8aaf990"
     },
     {
       "path": "apps/visible-fields.ts",
