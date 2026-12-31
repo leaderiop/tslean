@@ -3,7 +3,7 @@ id: T-P6-797
 title: "A worktree is a btrfs subvolume of its own, so that it does not wait for the locks of all the others"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-31T22:05Z
 size: M
@@ -53,11 +53,25 @@ No root, no mount option, no change of the file system itself.
 
 ## Acceptance
 
-- [ ] Each place that crossed the border between a worktree and another folder has a row that fails without its repair
-- [ ] A test shows that the script makes a subvolume where it can and an ordinary folder where it cannot, and that it installs from the common store
-- [ ] The quick checks and the tests of the scripts are green in such a worktree, and records made there count in an ordinary one and the other way round
+- [x] Each place that crossed the border between a worktree and another folder has a row that fails without its repair
+- [x] A test shows that the script makes a subvolume where it can and an ordinary folder where it cannot, and that it installs from the common store
+- [x] The quick checks and the tests of the scripts are green in such a worktree, and records made there count in an ordinary one and the other way round
 - [ ] The handoff compares the rounds of place 1 before and after
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T23:59Z · a091-successor-2 · claimed → review (step 1; the comparison of the rounds follows after the move of place 1)
+- Did:
+  1. `scripts/new-worktree.mjs <folder> <what git worktree add takes>` makes the subvolume, the worktree in it and its packages. `git worktree remove` removes it like any other. Where no subvolume can be made it says so and makes an ordinary folder. It refuses when the store of the primary checkout is not known.
+  2. In a subvolume pnpm would make a store of its own at the top. `scripts/lib/package-store.mjs` gives the name of the primary checkout's store when the two are on different devices, and nothing else changes in an ordinary worktree. `new-worktree.mjs`, `gate-together.mjs` and `output-baseline.mjs` use it. By hand: `node scripts/new-worktree.mjs --packages`, which installs from nothing; `same-installation.mjs` names that command now. A plain `pnpm install` in a subvolume stops without a terminal, unless `CI` is set: then it makes the second store, and `git status` shows it as `.pnpm-store`.
+  3. `scripts/hand-mutants.mjs` keeps its record in `.git`, and linked and renamed between there and the worktree: in a subvolume it ended with EXDEV. Now the record holds a copy, and what goes into the worktree is made beside its target and renamed. The record names that file first, so the next run removes what a killed one left.
+- Read, each rename, hard link, clone and copy in `scripts/` and `packages/*/src`: all others have both ends in one folder, or copy. The places that catch an error and go on (`test-record.mjs`, `made-record.mjs`, `shared-modules.mjs`, `declared-inputs.mjs`) read or remove, none moves a file. No key holds a device number: `step-record.mjs` uses it only within one process, and the tracer only to compare two files of the same run.
+- Records count in both directions. In the subvolume six test files that list the root of the worktree were reused from records that ordinary worktrees made, and an ordinary worktree reused two that were made here (with the same environment: `TSL_PARTIAL_OK` is in the key). In the cli suite 114 of 123 files were reused from records of other worktrees. My first version put a link `.pnpm-store` into the root. That changed the listing, and 31 of 1,305 test files would have shared no record any more, so no name stands there now.
+- Where threads wait for a lock of the file system, by the file they ask for (23:17, load 128, 80 s, 13.6 threads at any moment): 85 % in worktrees, over half of that in `.tmp`. `~/.cache/tslean` has 3 %, `.git` of the primary checkout 3 %, the queue of the check slots 2 %. These stay in the large tree, and most of its load leaves.
+- No program for snapshots or backups is installed here, no timer of one runs, and there is no folder of snapshots. So nothing leaves a subvolume out. Whether /home is copied from outside I cannot see.
+- Rows: `tests/same-installation.test.ts` ("a new worktree"), `tests/script-limits.test.ts` (each script that installs without the name of the store), and `tests/hand-mutants-file.test.ts` (`-t T-P6-797`; the record is on /dev/shm there, and the row is red with the old script).
+- Runs, all in a subvolume: on dd6e79c20 all quick checks exit 0, the 22 test files that name a changed file 739 passed, `check-gate-readers.mjs --any` exit 0. The tests of the record machinery, the overlay and the tracer: 864 passed on 4f3e04ee7. The whole cli suite: 123 files, 3,044 passed, 9 of them run here and 114 reused. Without reuse, one after the other: `walled-build` 19, `walled-build-twice` 1, `build-store` 28, `kept-library` 11 passed. `build-beside`, `library-takes-no-part`, `proven-needs-extraction` and `verify-project` run while this is written; the reviewer gets their result by message
+- The last acceptance point can only be met after the move, and by the coordinator's order the move waits for `done`. The comparison is added here by a commit on main then.
+- Next: review. After the landing PROTOCOL §6 step 1 names the script.
