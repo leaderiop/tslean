@@ -94,3 +94,9 @@ Script: `/tmp/claude-1002/s/246516205687/scratchpad/definition-size/largest-list
 - **Impact:** against 89a16b717 the text of 5 modules changes in 563 programs, all fixtures, the same count as before.
 - **Not run on this head:** whole suites, `record-tsir --check`, `lean-of-recordings`, `pnpm check`.
 - **Next:** T-P6-659 and T-P6-514 raise the TSIR to `tsir/0.21`. If they land first, the two recordings are made again.
+
+### 2026-12-31T06:49Z · obj-O6 · review → review
+- **Head:** the last code commit is 5dd16134f, on T-P6-731 and 16f1e4004 (T-P6-740, T-P6-751 and T-P6-761 on T-P6-659 and T-P6-514). `git range-diff 89a16b717..d81c8e937 816c93005..0eb9f482c`: all six commits are equal. 5dd16134f makes the two recordings again on `tsir/0.21`.
+- **Ran on 5dd16134f:** the six test files of the entry above, green, with the three of T-P6-731 9 files and 300 tests; tsc and `check-test-types` ok; `static-steps` 0; `record-tsir --check` green, 584 recordings.
+- **DRT:** the DRT mutation results are older than `List.lean`; not repeated (D-35). They were older than other files of the library before. `drt-mutation.mjs --check-fresh --scope program` ends with 0 on d81c8e937.
+- **For the hold:** all suites that start Lean, `verify` with its report and digest, and `lean-of-recordings`.

@@ -46,7 +46,7 @@ The module is called translated and is not. Nothing false is claimed of it: the 
 ## Acceptance criteria
 - [x] A module of such a name gets one that Lean accepts, or is refused by name, with a row that was red before
 - [x] The rows of the tag that T-P6-267 does not have stand in its test
-- [x] `REFUSED` names only the types that are too large, and the script is green
+- [ ] `REFUSED` names only the types that are too large, and the script is green
 - [x] Hand-applied mutants of the changed rules are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -64,3 +64,8 @@ The module is called translated and is not. Nothing false is claimed of it: the 
 - **Ran on e55723898:** the three changed test files, 33 tests, green; tsc and `check-test-types` ok; `lean-of-recordings --only` for `library-container-names`, `refused-writer-forms` and `tag-of-an-option`: 0 failures; `run-generators main` green: all recordings made again, 0 written; the gate groups `static-steps`, `source-readers`, `guards`, `source-rows`: 0.
 - **Not run on e55723898:** the whole `lean-of-recordings` (0 failures on the old content, 830 programs), whole suites, `pnpm check`.
 - **Order:** nothing here needs T-P6-740 or T-P6-751 any more.
+
+### 2026-12-31T06:49Z · obj-O6 · review → review
+- **Head:** the last code commit is f69dbfc15, on 16f1e4004 (T-P6-740, T-P6-751 and T-P6-761 on T-P6-659 and T-P6-514). `git range-diff fd4cf4ead..efbcbb0e1 16f1e4004..816c93005`: both commits are equal, apart from the recording, which is made again on `tsir/0.21`.
+- **Ran on 5dd16134f,** which has T-P6-741 on top: the three changed test files, green; tsc and `check-test-types` ok; `static-steps` 0; `record-tsir --check` green, 584 recordings.
+- **Open:** the whole `lean-of-recordings` has not run on this content. Its box is open again until the hold has run it.
