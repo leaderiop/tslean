@@ -28,6 +28,17 @@ touches:
   - "spec/components/014-jsarray-semantics.md"
   - "spec/changes/CCR-EL-804.md"
   - "vitest.config.ts"
+  - "packages/translate/test/array-sort.test.ts"
+  - "packages/translate/test/array-to-sorted.test.ts"
+  - "packages/translate/test/empty-list-below-an-operator.test.ts"
+  - "packages/translate/test/callback-signatures.test.ts"
+  - "packages/translate/test/rest-params.test.ts"
+  - "packages/translate/test/fixtures/array-sort/shapes.ts"
+  - "packages/translate/test/fixtures/array-to-sorted/shapes.ts"
+  - "packages/translate/test/fixtures/callback-signatures/input.ts"
+  - "packages/translate/test/fixtures/rest-params-library/input.ts"
+  - "packages/translate/test/fixtures/external-lossy-arguments/input.ts"
+  - "packages/front/test/fixtures/external-lossy-arguments/input.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
