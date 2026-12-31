@@ -3,7 +3,7 @@ id: T-P6-771
 title: "The test of the compiled fixpoint waits out 250 processor seconds of recursions that never end"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T06:57Z
 size: S
@@ -36,5 +36,21 @@ The limit is processor time that the process is given (`given-time.ts`), so it d
 2. No row goes, no case goes.
 
 ## Acceptance criteria
-- [ ] Processor seconds and elapsed time of the file, before and after, measured in the same way.
-- [ ] With the statement `TsLean.mayNotEnd` left out of the emission, the same rows are red before and after.
+- [x] Processor seconds and elapsed time of the file, before and after, measured in the same way.
+- [x] With the statement `TsLean.mayNotEnd` left out of the emission, the same rows are red before and after.
+
+### 2026-12-31T10:43Z · obj-O7 · claimed → review
+**Code** in bbd0f670f, one test file. `ENDLESS_MS` is 1 s where the answer has to be none: the rows of the recursions that never end, and the cases of the DRT. `ENDS_MS` stays 3 s where a recursion ends. The limit is processor time of the process that answers.
+
+| the file alone | processor time | elapsed | peak |
+|---|---|---|---|
+| before, on 362f749e3 | 313 s | not compared | 2,691 MiB |
+| after, on bbd0f670f | 165 s | 211 s at load 39 | 2,588 MiB |
+
+One run each, on two states of main. The elapsed time says nothing under this load, so I compare the processor time only.
+
+**The rows are as strict as before.** With `TsLean.mayNotEnd` left out in `packages/translate/src/funs.ts`, 13 of the 60 rows are red under the new limits and the same 13 under the old ones: 12 recursions that then answer, and the row of the DRT about a case where Node ends and the model does not. The other rows of recursions that never end stay green with this mistake under both limits. The mistake is taken out again; the tree is clean.
+**What a shorter limit could miss:** compiled code that is wrong and answers only after more than one second of processor time. The recursion with three million calls ends well within its limit of 3 s.
+
+**Run, green:** `compiled-fixpoint` 60 on bbd0f670f; the commit above it changes this file only. Test types, seams, `static-steps`.
+**Not run:** whole suites, `affected`.
