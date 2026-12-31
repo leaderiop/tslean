@@ -16,6 +16,7 @@ touches:
   - "packages/cli/src/corpus.ts"
   - "packages/front/src/class-members.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/module.ts"
   - "packages/tsir/src/goldens.ts"
   - "scripts/tsl-census-generality.mjs"
   - "scripts/lib/census-generality.mjs"
@@ -72,6 +73,7 @@ The present number can rise with no better verification and falls when classes s
 - The members of a refused class are in no file that `verify` or the census reads, so nobody could count 558 rows. The front end lists them (`class-members.ts`), and the manifest carries them (`classMembers`, CCR-EL-784).
 - What the plan says is not in the committed census: a task filed on main would make the file stale. The command prints it, and the committed report never says "valid".
 - `ts-lean verify` reads the list of the two suites and not the plan: every commit of the plan would make each kept answer of its tests worthless.
+- `packages/front/src/lower/module.ts` is added to the touches (review, 2026-12-31; allowed by the coordinator): an instance of a generic function names that function in its outcome. T-P6-325 holds the file too: T-P6-320 lands first and T-P6-325 rebases.
 
 ## Acceptance criteria
 - [ ] on the tree of 71744b2c2 the denominator is 558 and the accepted-only numerator is 97, or the difference is explained row by row
