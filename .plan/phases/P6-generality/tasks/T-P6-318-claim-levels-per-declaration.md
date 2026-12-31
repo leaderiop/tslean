@@ -91,3 +91,11 @@ An external Lean knows nothing about and a modelled function look the same today
 - Deviations: 1. The rule is a file of its own, `claims.ts`, `tsl-c3.ts` and the catalogue did not change. 2. CCR-EL-775: 318 is taken by T-P6-50
 - Open: none
 - Next: T-P6-320 counts at L3 with `levelsOf`
+
+### 2026-12-31T09:27Z · obj-O9 · review: the fault and the two sentences
+- The fault: `TsLean.JsVoid.of`, which hides a dropped value on purpose, counted as a built-in without a model, so `drop`, `plain` and `vals` of the review stood at L1. An opaque constant under `TsLean.` counts no more; it stays in `opaques`. By the name and not by the module that declares it: no generated library may have the root `TsLean` (`RESERVED_LEAN_ROOTS`), and the validator, which judges a level again, has only the report.
+- None of the 11 functions of std-semver and tempo was among them: every opaque constant of these three reports is a built-in (`….External.…`). No level of the corpus moved, so the report and its digest are unchanged.
+- Said as it holds: a declaration that reaches such a built-in has at least one entry, and one without a place can be missing beside one that has a place. L4 does not say that the function ends.
+- Rows: the three functions through a real `verify` (L2, `opaque` empty), and four of the rule alone, one with a library named `TsLeanCorpus`.
+- Acceptance at 68b995bab: `declaration-levels` (35) and `verify-project`, 43 of 43; PROTOCOL §7: `static-steps`, `source-readers`, `source-rows`, `guards`, `check-gate-readers --any --since 0`, `record-tsir --check` exit 0. 4 mutants by hand, all killed. Not run: the cli suite, the unsound suite and the false-theorems suite
+- Open: none
