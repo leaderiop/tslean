@@ -65,6 +65,7 @@ touches:
   - "tests/id-grammar-callers.test.ts"
   - "tests/import-layers-cli.test.ts"
   - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
