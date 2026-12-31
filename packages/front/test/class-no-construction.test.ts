@@ -12,7 +12,7 @@ const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/front/test/fixtures/class-no-construction"
 const extraction = memoInTests(() => extractTypeValid(`${REPO}/${DIR}/tsconfig.json`, { repoRoot: REPO }))
 
-describe("the mark of a class that `new` gives no values", () => {
+describe("the mark of a class that `new` gives no values (T-P6-659)", () => {
   it("is on each class without a constructor and an initialiser, in it and in what it extends, and on nothing else", async () => {
     const { program, outcomes } = await extraction()
     const records = program.modules.flatMap((m) => m.types).filter((decl) => decl.k === "record")
