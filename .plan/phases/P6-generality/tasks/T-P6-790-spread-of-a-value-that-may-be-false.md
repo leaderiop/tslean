@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr/object.ts"
   - "packages/translate/src/expr/spread-update.ts"
+  - "packages/translate/src/expr/spread-merge.ts"
   - "packages/translate/test/spread-behind-a-test.test.ts"
   - "packages/translate/test/fixtures/spread-behind-a-test/**"
   - "packages/translate/test/fixtures/conditional-spread-of-literals/refused.ts"
@@ -22,6 +23,11 @@ touches:
   - "vitest.config.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/CCR-EL-793.md"
+  - "spec/components/016-construct-coverage.md"
+  - "docs/unsupported-features.md"
+  - "packages/front/test/fixtures/construct-coverage/rows/expressions.ts"
+  - "packages/front/test/fixtures/construct-coverage/codes/translator.ts"
+  - "packages/front/test/support/unsupported-page.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -67,6 +73,7 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 - By word of the coordinator the form is modelled. The rule is in the front end, which has the source of a conditional already.
 - `packages/front/src/lower/expr/object.ts` is shared with T-P6-330, which changes one import and one message in `collectSources`; this task changes `spreadSources`. a868d9042a7000864 knows it; the second one to land rebases.
 - `conditional-spread-of-literals` keeps the form as refused (`andThen`); the row moves. Reviewer: a4acaf9379d5cf3d7.
+- `spread-merge.ts`: the review found that the checker takes `t && b` for a `b` where `t` is of a type parameter. A key that the literal must have and that a falsy `t` leaves out is refused there; it was an internal error.
 
 ### 2026-12-31T20:14Z · obj-O5 · handoff
 - **Rule.** `...(a && b)` has the sources of `...(a ? b : {})` (`spreadSources`), in every position. Where the type of `a` has no falsy value it is the spread of `b`; an `a` that may fail or has an effect is refused there (TSL-E214), since it would be thrown away.
@@ -79,3 +86,19 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 - **Shared file.** `object.ts` with T-P6-330 (local lines).
 - **Checks green.** Types, test types, front hygiene, spec changes, goldens, corpus, gate readers, recordings, the three censuses, the Lean scenarios, the related tests and guards. Measured on the base before T-P6-323; the merge with main has no conflict.
 - **Open when this was written.** The panic files and the construct coverage were still running.
+
+### 2026-12-31T20:32Z · obj-O5 · touches after review: the coverage of the constructs
+- The reviewer asks for `...(a && b)` in the row `ObjectLiteralExpression` of spec 016 and for its way out in `docs/unsupported-features.md`, which is made from the samples and `unsupported-page.ts`.
+- T-P6-325 (samples `front.ts`, `declarations.ts`) and T-P6-786 change other rows of spec 016; the page is made again by whoever lands second.
+
+### 2026-12-31T20:57Z · obj-O5 · handoff after review
+- **Rule.** `...(a && b)` has the sources of `...(a ? b : {})`. This replaces what the entry before says of an `a` without a falsy value: whether `a` can be falsy is read from its lowered type and not from the checker's type of `a && b`, which leaves the falsy part of a type parameter, of `{}` and of a template type out. The first version gave a wrong value there; the reviewer found it.
+- **Limit.** Not in every position: where the type of the literal requires a key that a falsy `a` leaves out, which TypeScript says for an `a` of a type parameter, it is refused (TSL-E500). The way out is `...(a ? { k } : {})`. An `a` that is never falsy and may fail is TSL-E214.
+- **Rows.** 48 functions at 4 arguments, equal to Node in Lean with the error that is thrown first; 11 `falsy…` functions refused, each shown in Node to lack the key. `falsyUnion` kills the mutant `decl !== undefined`.
+- **Texts.** Spec 005 and 016, `docs/unsupported-features.md` with a refused example, CCR-EL-793, the provenance of the fixture.
+- **Mutants by hand.** 9 of 9 red, each front one on a recording that was deleted and made again under the mutant.
+- **No users found.** The form has 0 uses in qadi, the vendored libraries, `fixtures/apps` and `fixtures/corpus`.
+- **Checks green.** On 018c1374b: types, test types, front hygiene, spec changes, goldens, corpus, guards, gate readers, recordings, the related tests and the construct coverage, the generality and the translate census. On 472a2a026, which changes tests and provenance only: its test, the printer guard, spec changes and touches.
+- **Open when this was written.** The qadi census, the Lean scenarios and the panic files were still running on 018c1374b; they were green on b65d93905, before the repair of the rule. The result goes to the reviewer and to the landing place.
+- **Not run.** `pnpm check`.
+- **Shared file.** `object.ts` with T-P6-330 (local lines).
