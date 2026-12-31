@@ -483,7 +483,7 @@ const MONO_EQUIVALENT: readonly MonoEquivalent[] = [
     site: "src/mono.ts|const symbol = certain(() => adapter.typeSymbol(checkerType))",
     reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
     also: [{ target: "mono-faults", decl: "input.ts#turned__str_num", outcome: "refused:TSL-E122" }],
-    text: "`isParameter`, whether a self-call passes a type parameter on as it is: a miss answers false. Where the signature has a conditional type, the self-call then gets no instance and is refused; elsewhere the instance is the same and has one more use, which says that more values are passed. Census (as above): no violation",
+    text: "`parameterOf`, which type parameter a self-call passes on as it is: a miss answers none. Where the signature has a conditional type, the self-call then gets no instance and is refused; elsewhere the instance is the same and nothing is said of its values. Census (as above): no violation",
   },
   {
     site: "src/mono.ts|const resolved = certain(() => adapter.resolvedSignature(call))",
@@ -508,6 +508,16 @@ const MONO_EQUIVALENT: readonly MonoEquivalent[] = [
     reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
     also: [{ target: "mono-faults", decl: "input.ts#turned__str_num", outcome: "refused:TSL-E122" }],
     text: "`hasConditional`: a lost type of a parameter is `undefined`, which answers true, as for the resolved signature. Census (as above): no violation",
+  },
+  {
+    site: "src/mono.ts|const named = certain(() => (parent.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(parent) : adapter.symbolAt(node)))",
+    reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
+    text: "what a name of a generic is that stands anywhere but in a planned call: a miss is `undefined`, which is \"unknown\", so nothing is said of the values of any instance. No outcome and no function depends on it. Every read of it was lost once in `values-of-an-instance.test.ts`, with `certain` removed: no instance says more (T-P6-327)",
+  },
+  {
+    site: "src/mono.ts|const symbol = adapter.symbolFacts(named).has(\"alias\") ? certain(() => adapter.canonicalSymbol(named)) : named",
+    reached: { target: "hardening", decl: "input.ts#pickStep__ref(t:packages/front/test/fixtures/hardening/input.ts%23Plan)", outcome: "extracted:" },
+    text: "not equivalent, and no kill of the sweep, which compares outcomes and functions and not the declared values: a miss gives the import itself, which is no generic, and the instance would say `1 | 2` where a value of that name gets any number. `values-of-an-instance.test.ts` (\"a lost answer of the checker\") loses it and fails with `certain` removed (T-P6-327)",
   },
 ]
 

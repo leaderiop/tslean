@@ -53,3 +53,13 @@ export const all = (n: number, s: string, b: boolean): number =>
 // The two calls are of one instance. The one it calls gets any number, though the second call here passes 1 or 2.
 export function numbers<A, B>(a: A, b: B, n: number): number { return n <= 0 ? 0 : numbers(b, a, n - 1) }
 export const anyNumber = (n: number, few: 1 | 2): number => numbers(n, "a", 1) + numbers(few, "a", 1)
+
+// The first parameter is passed on as it is, to another instance. That one gets what each caller of the first passes, in either order of the callers.
+export function onward<A, B>(a: A, b: B, n: number): number { return n <= 0 ? 0 : onward<A, string>(a, "x", n - 1) }
+export const onwardFew = (a: 1 | 2, n: number): number => onward(a, true, n)
+export const onwardAny = (a: number, n: number): number => onward(a, true, n)
+export function onwardToo<A, B>(a: A, b: B, n: number): number { return n <= 0 ? 0 : onwardToo<A, string>(a, "x", n - 1) }
+export const onwardTooAny = (a: number, n: number): number => onwardToo(a, true, n)
+export const onwardTooFew = (a: 1 | 2, n: number): number => onwardToo(a, true, n)
+export function onlyFew<A, B>(a: A, b: B, n: number): number { return n <= 0 ? 0 : onlyFew<A, string>(a, "x", n - 1) }
+export const onlyFewCalls = (a: 1 | 2, n: number): number => onlyFew(a, true, n)
