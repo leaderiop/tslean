@@ -19,6 +19,7 @@ touches:
   - "tests/import-layers.test.ts"
   - "spec/changes/CCR-EL-797.md"
   - "packages/front/test/type-predicates-named.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "spec/components/013-tsl-report.md"
   - "packages/translate/test/recorded/**"
   - "fixtures/golden/tsir/**"
