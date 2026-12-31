@@ -76,16 +76,16 @@ From the newest record of each of 1,271 test files (30,831 s of running time tog
 
    | import | files that need it for nothing else | 20 landings | 60 landings |
    |---|---|---|---|
-   | `packages/cli/test/support/verify-run.ts` → `verify.ts` (`runVerify`, for `verifyInProcess` alone) | 21 | 6,670 s, 1.9 % | 12,301 s, 1.0 % |
+   | `packages/cli/test/support/verify-run.ts` → `verify.ts` (`runVerify`, for `verifyInProcess` alone) | 21 | 6,219 s, 1.6 % | 8,907 s, 0.7 % |
    | `translate/test/support/lean-probe.ts` → `translation.ts` | 109 | 741 s, 0.2 % | 1,462 s, 0.1 % |
    | `front/test/support/extract-cache.ts` → `extract.ts` | 64 | 392 s, 0.1 % | 2,031 s, 0.2 % |
    | `translate/test/support/recorded-program.ts` → `packages/tsir` | 17 | 386 s, 0.1 % | 772 s, 0.1 % |
    | every other one | | below 0.1 % | below 0.1 % |
 
-   Only the first is cut: `verifyInProcess` loads the command when it is called. A record lists such a module when the run opened it, and each file is measured in a process of its own, so the files that call it keep it on their list. `scripts/lib/leftovers-setup.mjs`, the other setup file, takes nothing of a package. A gate chooses its files as before; that they need not run, only the record says.
+   Only the first is cut: `verifyInProcess` loads the command when it is called. A record lists such a module when the run opened it, and each file is measured in a process of its own, so the files that call it keep it on their list. `verify.ts` itself stays on every list, for Vite asks about the target of each `import("x")`; what lies behind it does not, and the numbers above count that. `scripts/lib/leftovers-setup.mjs`, the other setup file, takes nothing of a package. A gate chooses its files as before; that they need not run, only the record says.
 
 ## Acceptance
-- [ ] In the record of a test file that takes only a folder from `verify-run.ts`, no `packages/cli/src/commands/verify.ts` by that way; in the record of one that calls `verifyInProcess` it is there
+- [ ] In the record of a test file that takes only a folder from `verify-run.ts`, no module of the translator but `defect-log.ts` and none of `packages/tsir`; in the record of one that calls `verifyInProcess` they are there
 - [ ] `packages/cli/test/a-defect-is-loud.test.ts` and `packages/translate/test/a-defect-refuses-one-declaration.test.ts` green; a test that meets a defect and does not ask for it is still red
 - [ ] The new row, red before and green after
 - [ ] In the record of a test file of front, tsir and smt no source of `packages/translate/src` but the new module
