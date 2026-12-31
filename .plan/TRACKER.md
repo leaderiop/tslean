@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 177 |
-| `claimed` | 31 |
+| `claimed` | 28 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 1 |
-| `done` | 1021 |
+| `done` | 1024 |
 | `dropped` | 36 |
 | **total** | **1285** |
 
@@ -1176,7 +1176,7 @@ Sizes: S = 608, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-702](phases/P6-generality/tasks/T-P6-702-the-same-question-to-the-judge-is-asked-once.md) | The tests keep the answer of a judge run under everything it reads, and the full check of main compares each kept answer with a fresh one | process | M |  | T-P6-688, T-P6-701 |  | `dropped` | obj-O3 |
 | [T-P6-703](phases/P6-generality/tasks/T-P6-703-a-landing-uses-the-machine.md) | A landing uses the machine: the longest suites first, eight files at a time, no wait for an idle processor | process | M | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-704](phases/P6-generality/tasks/T-P6-704-functions-handed-in-by-the-comparison-with-node.md) | The comparison of all recorded programs with Node hands in functions, and compares the calls they get | drt | L |  | T-P6-597 |  | `done` | obj-O5 |
-| [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `claimed` | obj-O5 |
+| [T-P6-705](phases/P6-generality/tasks/T-P6-705-library-calls-answered-from-the-record-of-node.md) | A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared | drt | L |  | T-P6-597 |  | `done` | obj-O5 |
 | [T-P6-706](phases/P6-generality/tasks/T-P6-706-every-run-has-a-memory-limit.md) | Every run of ours has a limit on its memory, and says so when it reaches it | process | M | ★ | T-P6-703 |  | `done` | obj-O7-rev-421 |
 | [T-P6-707](phases/P6-generality/tasks/T-P6-707-a-run-leaves-no-folder-in-tmp.md) | A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it | process | M |  | T-P6-703, T-P6-706 |  | `claimed` | obj-O7 |
 | [T-P6-708](phases/P6-generality/tasks/T-P6-708-what-a-run-asks-is-asked-once.md) | The run of a constant asks the same questions about the functions it calls again for each constant: 853,361 where 7,033 are enough | translate | S |  | T-P6-690 |  | `done` | obj-O7 |
@@ -1218,12 +1218,12 @@ Sizes: S = 608, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-745](phases/P6-generality/tasks/T-P6-745-the-small-lean-terms-have-a-file-of-their-own.md) | The small Lean terms of the tests have a file of their own, so a change of the value printer ends 104 records less | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-746](phases/P6-generality/tasks/T-P6-746-the-readers-of-a-data-file-take-kept-results.md) | The checks for the readers of a data file take kept results, and leave out what a suite of the same gate runs | process | S | ★ | T-P6-733 |  | `done` | obj-O3 |
 | [T-P6-747](phases/P6-generality/tasks/T-P6-747-a-key-lost-by-chance-comes-back.md) | A test file that lost its key by chance gets one again, and the files without a key begin beside the others | process | M | ★ | T-P6-737, T-P6-750 |  | `claimed` | obj-O3 |
-| [T-P6-748](phases/P6-generality/tasks/T-P6-748-the-arguments-of-nested-types-once.md) | The arguments of nested generic types are listed once, not once for each type around them | front | S |  | — |  | `claimed` | obj-O7 |
+| [T-P6-748](phases/P6-generality/tasks/T-P6-748-the-arguments-of-nested-types-once.md) | The arguments of nested generic types are listed once, not once for each type around them | front | S |  | — |  | `done` | obj-O7 |
 | [T-P6-749](phases/P6-generality/tasks/T-P6-749-the-daily-net-is-a-run-of-its-own.md) | The daily run without reuse is a run of its own, goes on where it was ended, and counts only what it compared | process | M | ★ | T-P6-747 |  | `claimed` | obj-O3 |
 | [T-P6-750](phases/P6-generality/tasks/T-P6-750-a-place-is-given-back-in-one-step.md) | A run of the queue does not die when another one takes a place at the moment it is given back | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-751](phases/P6-generality/tasks/T-P6-751-two-types-with-one-lean-type.md) | Two types with one Lean type are asked for what Lean does not say | translate | M |  | T-P6-740 |  | `claimed` | obj-O9 |
 | [T-P6-752](phases/P6-generality/tasks/T-P6-752-the-lock-over-main-appears-with-its-owner.md) | A holder of the lock over main that is killed at any moment leaves a lock that the next one can take over | process | M | ★ | — |  | `done` | obj-O7 |
-| [T-P6-753](phases/P6-generality/tasks/T-P6-753-a-red-run-says-at-once-what-is-wrong.md) | A red run says at once what is wrong: a missing report shows how the command ended, and forbidden words in Lean are found before the build | process | M |  | — |  | `claimed` | obj-O7 |
+| [T-P6-753](phases/P6-generality/tasks/T-P6-753-a-red-run-says-at-once-what-is-wrong.md) | A red run says at once what is wrong: a missing report shows how the command ended, and forbidden words in Lean are found before the build | process | M |  | — |  | `done` | obj-O7 |
 | [T-P6-754](phases/P6-generality/tasks/T-P6-754-the-gate-runs-the-scenarios.md) | The gate runs the scenarios of features/ when the code under them changes, and no test waits for the build of another check | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-755](phases/P6-generality/tasks/T-P6-755-the-readers-of-all-scripts-are-found-in-one-reading.md) | The tests that name or reach a script are found in one reading of the code, also when somebody asks about every script | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-756](phases/P6-generality/tasks/T-P6-756-a-clearing-that-meets-another-run-goes-on.md) | Clearing what a killed run left ends no run, and takes nothing away that a living one uses | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
