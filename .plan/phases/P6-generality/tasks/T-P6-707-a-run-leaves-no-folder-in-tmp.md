@@ -3,7 +3,7 @@ id: T-P6-707
 title: "A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T01:19Z
 size: M
@@ -87,3 +87,15 @@ The check before it, in the same wrapper: /tmp had 0 names; a file made there un
 
 **Run, green:** on 83d6db5f0 `temporary-room` (29) and `test-reuse-during` (19), three times in vitest and once alone under the tracer; the second of them has a record now, which a next run reused. Static steps, source-readers and the types of the tests there too. On 6dae7b0bb, with the same scripts, alone: `memory-scope`, `gate`, `gate-readers`, `gate-again`, `gate-merge`, `blocking-calls-guard`, `lean-wall`, `test-reuse`; `gate-stages` was red alone in two rows and green in vitest, two races of its own that T-P6-747 repairs; check-gate-readers.
 **Not run:** the other test files whose record a change of these scripts makes old; no whole suite and no `pnpm check` (§9.2).
+
+### 2026-12-31T03:43Z · obj-O1-rev-430 · review → done (head da21e5a0c)
+**Did.** Read the whole change, the code that clears line by line, before any of it ran outside a closed folder. Approved. After my review the README and the comment of the helper were put right (cd0e68098), and the branch was rebased.
+**Acceptance.** The four rows are met; the second as the coordinator changed it: a folder whose process number was given again is a doubt, and stays. Whole suites: in the gate. `pnpm check` is not claimed.
+**Tree.** da21e5a0c on main 9b5d43d13. Against cd0e68098: `scripts/lib/temporary-room.mjs` is the same blob (47946373a); outside the task file only the joined import line of `scripts/lib/test-reuse.mjs` differs.
+**Probes.** By reading only. No code that clears was altered, and no mistake was made on purpose, by order.
+**Commands.** On da21e5a0c: the static steps, passed. On cd66c53a3, before the rebase: the touched and the reading test files, 158 of 160; the two reds were rows of `memory-scope`, whose `run-check` refused the old installation of my worktree. check-gate-readers there: exit 0.
+**By the author, not repeated by me.** On da21e5a0c: `test-record.mjs run` of `temporary-room`, `test-reuse-during`, `test-reuse` and `lean-wall`, exit 0, 187 tests; `check-gate-readers.mjs --any --since 0`, exit 0, 1238 of 1238 files; source-readers and check-test-types, exit 0. The 16 mistakes in the first version; how they were run is with the coordinator, and this entry does not judge it.
+**Not run by me.** Whole suites; `memory-scope`, `gate`, `gate-readers`, `gate-again`, `gate-merge` and `blocking-calls-guard` on the rebased head (the author had them green on 6dae7b0bb).
+**Limits.** As the author names them under "What stays by design". The rows of today's version have been seen green only: no planted mistake shows that they can be red.
+**Recordings, regenerated artifacts, flakes, baseline-only.** None.
+**Valid for.** This head, and a rebase whose range-diff shows only "=" and in which the blob of `scripts/lib/temporary-room.mjs` is the same.
