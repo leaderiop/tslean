@@ -72,7 +72,7 @@ On 2026-12-30 the round of nine tasks (T-P6-597 to T-P6-709) was refused at 18:5
 - [x] A row that is red when a generator opens a file that its key does not have.
 - [x] A row: a failed run and a run with inputs that changed on the way leave no answer.
 - [x] A row: a test that no row of the tables runs turns the gate red before a generator has begun.
-- [ ] The time of the generators at a second start of one real round, before and after, in the log.
+- [x] The time of the generators at a second start of one real round, before and after, in the log.
 
 ## Log
 
@@ -176,3 +176,6 @@ The figure for the last criterion, measured by landing place 2 in the round that
 - second start, 5691df2ce, load about 40, not at low weight: 70 s. Of it 46 s are `verify`, which ran again because something that it reads had changed; the others said that they were not run.
 
 Load, weight and base differ between the two, so this is no clean comparison, and there is no figure for a second start without this task. The criterion stays open for the coordinator to judge.
+
+### 2026-12-31T05:43Z · obj-O7 · the last criterion, judged by the coordinator
+Met, by the round of 05:52 (CET) at landing place 2, 2026-12-31: `verify` ran once for four branches, the four other generators of the log were not run because nothing that they read had changed, and the part of the generators took under two minutes. The log is `.tmp/together-055243.log` of the worktree `tsl-landing-2`, which does not stay. There is no clean figure for the same round without this task: the first start of the round that landed it took 8 min 23 s, under more load and at low weight.
