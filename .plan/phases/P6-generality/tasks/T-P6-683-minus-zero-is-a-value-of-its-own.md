@@ -3,7 +3,7 @@ id: T-P6-683
 title: "-0 is a value of its own in the model, so that 0 and -0 are never provably equal"
 phase: P6
 lane: lean
-status: done
+status: review
 owner: obj-O1
 claimed_at: 2026-12-30T19:10Z
 size: L
@@ -309,3 +309,15 @@ Arithmetic on fractions (T-P11-02 to T-P11-05).
 - **One red, not of this task:** a row of `pipeline.test.ts` (T-P6-448) found no `.lake/build/ir/TsLean/Map.c.o.export`. My tree was fresh, and it seems that another test still made the object files of the library while this one copied them; I did not prove that. The row alone is green twice.
 - **For the landing:** the change of the library makes the 717 results of `drt-mutation` older than it, as the author says.
 - **Not run:** `pnpm check`, whole suites. Whole suites: in the gate.
+
+### 2026-12-31T00:20Z · obj-O1 · done → review
+- **Did:** two repairs, asked for by the reviewer and by the landing place. The model, the translator and the solver are unchanged.
+  - The register `EQUIVALENT` said of `>=` to `>` in `joinLabel` and `meetLabel` (`apps/label-lattice.ts`) that nothing tells them apart. At 0 and -0 the answers differ. Both entries are gone, and the 200 cases of the PR profile kill both: case 30 and case 14.
+  - For that, a case that copies a zero to another position gives it mostly the other zero (`tiedNumber` in `packages/drt/src/arbitrary.ts`). In a failing case it shrinks back to the same zero, so a minimal input has -0 only where the failure needs it. The draws are the same as before; only copied zeros differ.
+  - `lean/TsLean/Examples/EmittedLoops.lean` was older than the translator. It is made anew, and no proof on it changed.
+- **Run on e022b26ab, exit 0:** `tsc`; `drt --profile pr` (229 of 229 functions, `pr.json` made anew: 798 cases with a -0, before 606); step 80 against its pins, steps 82 and 90; `--check` of corpus, judge, grids, tokens, loop examples, goldens and scenarios; `gen-unsupported-features` changes nothing; `check-gate-readers`; all of `packages/drt/test` with five test files of the CLI and one of translate: 57 files, 1,223 passed, 1 skipped. Hand-applied mistakes: 4 of 4 killed.
+- **Run on cecdbcdac, exit 0:** `lake build TsLean TsLeanProofs TsLeanCorpus` and `TsLean.Examples`; gate parts test-lists, source-readers, source-rows. No Lean file changed after it.
+- **Red until the 717 mutants run again:** step 86, and with it the gate part `static-steps` and two rows of `tests/drt-mutation-fresh.test.ts`. `mutation.json` still has the two claims that left the register. Before this repair step 86 was green with a note.
+- **Not run:** whole suites, `pnpm check`, Stryker, the nightly profile. `nightly.json` was made with the old cases.
+- **Flakes:** `packages/drt/test/stopped-worker.test.ts`, "aborts stays open", red once on a full machine, green alone and in the next run; the cause is not looked for.
+- **Baseline-only:** no.
