@@ -3,7 +3,7 @@ id: T-P6-312
 title: "The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T11:29Z
 size: M
@@ -70,10 +70,10 @@ The summary of a function names the assumption its result depends on, where the 
 3. Show the assumption about module loading (recorded by the assumption-text task) in the summary of each such function.
 
 ## Acceptance criteria
-- [ ] each of the three programs of report section 2.1 shows its line in the text and in the JSON report
-- [ ] `npx vitest run packages/cli/test/assumptions-shown.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] each of the three programs of report section 2.1 shows its line in the text and in the JSON report
+- [x] `npx vitest run packages/cli/test/assumptions-shown.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -93,3 +93,17 @@ The summary of a function names the assumption its result depends on, where the 
 ### 2026-12-31T12:36Z · obj-O9 · files added
 - The census prints the count of the new entry, so its script and test change (T-P6-320 has both files too: one line of text and one key).
 - Taken along on the coordinator's order, a commit of its own: `lower-panic-fixtures` was red with TMPDIR under `/tmp`. The project that it copies there had no package.json, so the nearest one above decided whether its file is an ES module, as in Node; a CommonJS file is asked more. The copy has its own now, and a row reads it below a parent of each kind. The front end answers right in both cases.
+
+### 2026-12-31T14:13Z · obj-O9 · claimed → review
+- **A caught full stack has an entry of its own,** `a:realm.5.<name>.<n>`: at each `try` with a `catch`, or with a `finally` that always leaves, whose body leads to a function that calls itself, or that runs inside such a function and calls anything (`caughtOverflows`, `packages/front/src/caught-overflow.ts`). `f(1e6)` is -5 in Node for `try { return down(n) } catch { return -5 }`, and the model gives what `down` would. EL-COMP-007 §10, CCR-EL-780.
+- **The row of a function says in words** what a function that it is given must do, that its stack must not be full, and that its module must have loaded (`runText`, `theorem-words.ts`). The count of the realm reliances and the census have realm.5 too.
+- **Already done by others:** T-P6-640 refuses a module whose loading always throws; T-P6-716 names a given function in the row of a theorem.
+- **Can name a `try` too many:** a recursion that always ends early has an entry too.
+- **Has no entry of its own, only the module-wide one:** a recursion through a function that is given; a deep value that a built-in walks (`JSON.stringify`); an error that an Effect catches. No located entry for realm assumption 9 in a `catch` either.
+- **Real projects:** 0 entries in compare-versions, luxon, std-semver, tempo and zod: none of their extracted declarations holds a `try`.
+- **Recorded programs:** 2 of 786 change (`recursive-function-given-to-another`, `try-state`). They get entries, no declaration is lost and no Lean text moves. Four recordings made again, one new; no golden, verify report or digest moves.
+- **A commit of its own (coordinator's order):** `lower-panic-fixtures` gives the same result wherever TMPDIR lies. Run with TMPDIR in the checkout and under `/tmp`; without the repair the new row is red.
+- **Mutants by hand:** 19, all killed, on 69cdaf817. Output: `.tmp/mutants-312-final.txt` in the worktree `tsl-T-P6-312`. A first round left three alive; each has a row now.
+- **Ran at 69cdaf817** (`.tmp/ev312d.txt`): the changed tests 266 of 266; every test file that names a realm assumption or one of the two changed programs, with unsound-programs and false-theorems, 1764 of 1764; the front files of PROTOCOL §7 with the import layers, the mutation scope and the same-node guard 660 of 660; gate parts `static-steps`, `source-readers`, `source-rows`, `guards`; `check-gate-readers --any --since 0`; `record-tsir --check`: all 0.
+- **Not green here:** `packages/cli/test/drt-nothing-compared.test.ts`, row "a class member", and so left out of the run above: it needs a built oracle, and this worktree has none (`.lake/build/bin/tsl-oracle` ENOENT). The landing gate has to run it.
+- **Not run:** the whole cli, drt, front and translate suites, `pnpm check`.
