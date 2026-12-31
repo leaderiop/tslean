@@ -232,7 +232,7 @@ The rule is `scriptFiles` in `packages/front/src/script-files.ts`; its test runs
 | `TSL-E119` | types | Reserved. | — | Do not emit. |
 | `TSL-E120` | types | Reserved. | — | Do not emit. |
 
-Three forms that the checker types without a written type are no `any` (T-P6-323). A bigint literal type (`1n`), and a union of them, is `bigint`. `new Map()` with no type arguments and no entries is the map its place takes, also below a `?:`, a `??`, a `||` and a literal; where there is no such place, or the place is `unknown`, it keeps `TSL-E100`. `let x;` is declared at the one type, of those of its reads and of the values assigned to it, that takes all of them: with `undefined` when a read may come before every assignment. A name that is given an `any`, and one whose types have no such one, keep `TSL-E100`.
+Three forms that the checker types without a written type are no `any` (T-P6-323). A bigint literal type (`1n`), and a union of them, is `bigint`. `new Map()` with no type arguments and no entries is the map its place takes, also below a `?:`, a `??`, a `||` and a literal; where there is no such place, or the place is `unknown`, it keeps `TSL-E100`. `let x;` is declared at the one type, of those of its reads and of the values assigned to it, that takes all of them: with `undefined` when a read may come before an assignment. A closure that reads it before a later assignment keeps `TSL-E302` or `TSL-E100`. A name that is given an `any`, and one whose types have no such one, keep `TSL-E100`.
 
 Registered by T-P0-05 (CCR-EL-118). Producers emit these from
 `packages/front/src/types.ts`; the meanings are frozen for the code's

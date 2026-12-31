@@ -20,7 +20,7 @@ describe("what is refused as `any` and is none (T-P6-323)", () => {
     const { outcomes } = await own
     const codes = Object.fromEntries(outcomes.flatMap((o) => (o.status === "refused" ? [[o.decl.slice(o.decl.indexOf("#") + 1), o.codes] as const] : [])))
     const any = ["TSL-E100"]
-    expect(codes).toEqual({ parsed: any, anyValues: any, anyArguments: any, noPlace: any, anyLet: any, anyWritten: any, deadWrite: any, builtList: ["TSL-E116"], unknownPlace: any, inferred: any, bigintKey: ["TSL-E113"], anyLater: any, anyRead: any, pushed: ["TSL-E116"], pushedAtOnce: ["TSL-E116"], noEntries: ["TSL-E205"], noType: ["TSL-E213"] })
+    expect(codes).toEqual({ parsed: any, anyValues: any, anyArguments: any, noPlace: any, anyLet: any, anyWritten: any, deadWrite: any, builtList: ["TSL-E116"], unknownPlace: any, inferred: any, bigintKey: ["TSL-E113"], anyLater: any, anyRead: any, pushed: ["TSL-E116"], pushedAtOnce: ["TSL-E116"], noEntries: ["TSL-E205"], noType: ["TSL-E213"], closureBefore: ["TSL-E302"], closureBeforeTest: ["TSL-E302"], closureInPlace: any })
   })
 
   it("each has the type of its place, and of its reads", async () => {
@@ -34,6 +34,11 @@ describe("what is refused as `any` and is none (T-P6-323)", () => {
     expect(declared("optional")).toEqual([{ k: "option", some: num, none: "undef" }])
     expect(declared("unread")).toEqual([num])
     expect(declared("inShorthand")[0]).toEqual({ k: "option", some: num, none: "undef" })
+    expect(declared("readFirst")[0]).toEqual({ k: "option", some: num, none: "undef" })
+    expect(declared("readFirstNull")[0]).toEqual({ k: "option", some: num, none: "both" })
+    // Only an empty map without type arguments is at the type of its place: the checker types these, and the conditional around them.
+    for (const name of ["entries", "typed"]) expect(JSON.stringify(fn(name).body), name).toMatch(/"k":"cond".*"none":"undef"/)
+    for (const name of ["entries", "typed"]) expect(JSON.stringify(fn(name).body), name).not.toContain('"none":"both"')
     // A written type and the type of an initializer are the declaration's own.
     expect(declared("annotated")).toEqual([{ k: "option", some: num, none: "undef" }])
     expect(declared("initialized")).toEqual([{ k: "option", some: { k: "str" }, none: "undef" }])

@@ -43,7 +43,7 @@ describe("what is refused as `any` and is none (T-P6-323)", () => {
   it("is Node's in the real Lean", { timeout: 900000 }, async () => {
     const { modules } = await programOf()
     const all = await runs(modules)
-    expect(all).toHaveLength(46 * CASES.length)
+    expect(all).toHaveLength(51 * CASES.length)
     // Each function tells two of the cases apart.
     expect([...new Set(all.map((r) => r.fn))].filter((fn) => new Set(all.filter((r) => r.fn === fn).map((r) => r.value)).size === 1)).toEqual([])
     const outcome = await lean(textOf(modules, all), { name: "FalseAny" })

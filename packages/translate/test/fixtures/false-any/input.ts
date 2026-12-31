@@ -64,6 +64,11 @@ export function caught(k: number): number { let y; try { if (k === 0) throw new 
 export function shadowed(k: number): number { let y; if (k === 0) { const y = "sss"; return y.length } y = k; return y }
 export function shorthand(k: number): number { let y; if (k === 0) y = 5; else y = k; const o = { y }; return o.y }
 export function onlyShorthand(k: number): number { let y; if (k > 1) y = k; const o = { y }; return o.y ?? -1 }
+export function readFirst(k: number): string { let y; const first = y === undefined ? "u" : "v"; y = k; return `${first}${y}` }
+export function readFirstNull(k: number): string { let y; const first = y === undefined; if (k > 1) y = null; else y = k; return y === null ? `${first}n` : `${first}${y}` }
+export function roundBefore(k: number): string { let y; let s = ""; for (const x of [1, 2, 3]) { s = s + (y === undefined ? "u" : `${y}`); if (x !== k) y = x } return s }
+export function copyFirst(k: number): string { let y; const first = y; y = k; return `${first === undefined}${y}` }
+export function resetAgain(k: number): string { let y; let s = ""; for (const x of [1, 2, 3]) { if (x === k) y = undefined; else y = x; s = s + (y === undefined ? "u" : `${y}`) } return s }
 export function twoNames(k: number): number { let x, y; x = k; if (k > 1) y = x + 10; return y ?? x }
 export function inHead(k: number): number { let n = 0; for (let y; n < k; n = n + 1) { y = n; if (y > 1) return 50 } return n }
 export function closed(k: number): number { let y; if (k === 0) y = 1; else y = 20; const f = (): number => y; return f() }

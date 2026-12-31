@@ -276,9 +276,16 @@ function typeOfItsUses(ctx: LowerContext, name: Node): TsirType | undefined {
     node.forEachChild(visit)
   }
   visit(name.parent!.parent!.parent!.parent!)
-  const widest = held.find(({ place }) => held.every(({ type }) => certain(() => ctx.adapter.isAssignable(type, place)) === true))
+  const takes = (place: TypeRef, type: TypeRef): boolean => certain(() => ctx.adapter.isAssignable(type, place)) === true
+  // A read before every assignment is `undefined` alone, which no type of the others has to take.
+  const absent = held.find(({ type }) => ctx.adapter.typeFacts(type).has("undefined"))
+  const values = held.filter(({ type }) => !ctx.adapter.typeFacts(type).has("undefined"))
+  const widest = values.length === 0 ? absent : values.find(({ place }) => values.every(({ type }) => takes(place, type)))
   const mapped = widest === undefined ? undefined : mapType(ctx.types, widest.place, widest.at, 0)
-  return mapped === undefined || "code" in mapped ? undefined : mapped
+  if (mapped === undefined || "code" in mapped) return undefined
+  if (absent === undefined || takes(widest!.place, absent.type)) return mapped
+  if (mapped.k === "null") return undefined
+  return mapped.k === "option" ? { ...mapped, none: "both" } : { k: "option", some: mapped, none: "undef" }
 }
 
 /** The refusal of a declaration that states `type` for the value `init` of `node`, an `unknown` value or a list of them the checker

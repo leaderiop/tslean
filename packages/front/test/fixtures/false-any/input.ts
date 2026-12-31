@@ -16,6 +16,10 @@ export function pushed(): number { let y; y = []; y.push(1); return y.length }
 export function pushedAtOnce(b: boolean): number { let y; if (b) y = []; else y = [1]; return y.length }
 export function noEntries(): number { const m: Map<string, number> = new Map(null); return m.size }
 export function noType(): number { let y; y = Symbol("a"); return y.toString().length }
+/* A closure that runs before the assignment reads the variable, not the value it has where the closure is made. */
+export function closureBefore(k: number): string { let y; const f = () => y; const first = f(); y = k; return `${first === undefined}${y}` }
+export function closureBeforeTest(k: number): string { let y; const f = (): string => (y === undefined ? "u" : "v"); const first = f(); y = k; return `${first}${y}` }
+export function closureInPlace(k: number): number { let y; const n = [1, 2].map((x) => (y === undefined ? x : 9)).length; y = k; return n + y }
 /* The type of each place. */
 export async function awaited(): Promise<Map<string, number>> { return new Map() }
 export const literal = (x: 1n): 1n => x
@@ -28,3 +32,7 @@ export function inShorthand(b: boolean): number { let y; if (b) y = 1; const o =
 export function annotated(b: boolean): number { let y: number | undefined; y = 1; return y }
 export function initialized(s: string | undefined): string { let y = s; y = "b"; return y }
 export const beside = (x: 7n | "a"): string => (typeof x === "bigint" ? "b" : x)
+export function readFirst(k: number): string { let y; const first = y === undefined; y = k; return `${first}${y}` }
+export function readFirstNull(k: number): boolean { let y; const first = y === undefined; if (k > 1) y = null; else y = k; return first && y === null }
+export const entries = (k: number): ReadonlyMap<string, number> | null | undefined => (k > 1 ? new Map([["a", k]]) : undefined)
+export const typed = (k: number): ReadonlyMap<string, number> | null | undefined => (k > 1 ? new Map<string, number>() : undefined)
