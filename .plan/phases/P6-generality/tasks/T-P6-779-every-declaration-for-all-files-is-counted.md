@@ -3,7 +3,7 @@ id: T-P6-779
 title: "Every way in which a project declares a name for all files is counted, so a package's type that comes from there is not taken for the package's word"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2026-12-31T11:41Z
 size: S
@@ -101,3 +101,13 @@ package. The package hands out `Function` there, Node changes a constant of the 
 - **Not run**: the older test files, by me: the hold of place 1 runs the whole suites on 1f8bfdb77 joined with main f38b8848a (95f2d03cd, the same tree as b6776cd3a). `pnpm check`: not run.
 - **Baseline-only**: no. **Regenerated artifacts**: none.
 - **Next**: `done` by a868d9042a7000864 (the first reviewer, a16a6959638695214, passed the code at 864624e0f and can no longer be reached), landing at place 1; then T-P6-537 on top, which counts less where no package can mean the name.
+
+### 2026-12-31T15:47Z · obj-O1-rev-430 · review → done
+- **Approved:** 64e4a6ee3. The source is that of b6776cd3a; after it came one test row and the entry above.
+- **Read:** the whole difference to main, and each later commit by its difference. The nine patches are the same before and after the rebase (`git range-diff`).
+- **Missed by me:** the lost answer to `symbolsAt`, which I had read over in 864624e0f. The author found it when I asked for a refusal at each missing answer. My reason why `p-module` would be redundant was wrong too; the row shows it.
+- **By me on 64e4a6ee3:** `declared-for-all-files` 89 of 89. **On 1f8bfdb77** (the same patches on b8ebe77c1): `missing-answers` 58, `values-of-a-package` 203, `lower-panic-fixtures` 273 with TMPDIR in the checkout; with the last fix taken back, "a lost answer lets nothing through" is red. **On 864624e0f:** `import-layers` 34, `mutation-scope` 4.
+- **`lower-panic-fixtures` under /tmp** has 2 red tests, and the same two on b8ebe77c1 without this change. No objection here; T-P6-312 repairs it.
+- **Looked at, no task of its own:** a `.ts` that gives an export another name than the `.js` beside it, which Node loads, stays `extracted`, on main too. The entry `a:files.1` says that the `.js` has to be what the compiler makes of the `.ts` (T-P6-546).
+- **By the author, read by me in the output files:** the mutants, `compare-outputs` (1 of 788, the fixture that this task extends) and `record-tsir --check` (590). The two redundant mutants I judged by reading, not by a run.
+- **Open when I write this:** the whole suites on the joined head at place 1, among them the older test files, which nobody has run on this source by name. The landing merges only when they are green.
