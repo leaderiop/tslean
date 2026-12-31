@@ -126,3 +126,10 @@ Read by obj-O1-rev-262 on 2026-12-31. A first text counted a class with a static
 - obj-O1-rev-262 read the code at d2639d018: yes to the content, no `done`. Two changes from it: the decoder refuses the mark beside `constants`, which are not among the fields that a reader fills; `Twice` and `Reads` of the fixture stand in a file of their own, `accessor.ts`, because T-P6-762 will refuse the declarations of a file with a silenced error.
 - Acceptance: `no-construction.test.ts` and `class-no-construction.test.ts` 33 passed; the recording of the fixture made again.
 - Next: when T-P6-762 is below, `Twice` is refused, so its place in `class-no-construction.test.ts` changes, and the rule about accessors needs another row or goes. The rest as in the entry before.
+
+### 2026-12-31T04:40Z · obj-O5 · claimed → claimed (on T-P6-762, the row of the accessor)
+- On fd52a85a1, the first judged head of T-P6-762, without a conflict; every earlier commit is the same in the range-diff. The branch moves again when T-P6-762 has its last head.
+- `Twice` had an error of TypeScript that a comment silenced, and T-P6-762 refuses such a declaration. It is now a field in the place of an abstract getter of its base, which TypeScript accepts, so a program still reaches the rule in `constructsNothing`. Without that rule the test is red.
+- The row is no proof that the mark would be false for `Twice`: in Node `readonly t!: number` makes an own field there, and the mark would be true. Leaving it out only loses a filled object. The rule stays for a getter that has code.
+- The functions that throw-free fills by value are the same 18 by name: the old rule on the 452 recorded programs of main, against the new front end on the six projects with members of a class without a constructor function. That says which are filled, not what Node and Lean give; the six shares of throw-free are still to run.
+- The goldens are on the branch of T-P6-514, which lands with this task. Open: the recordings, the DRT pin, the verify report and its digest, the six shares, and the wide run on the last head.
