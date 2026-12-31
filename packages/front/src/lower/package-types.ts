@@ -95,7 +95,7 @@ export class PackageTypes {
           const shapes = certain(() => this.adapter.callSignatures(type)).map((signature) => certain(() => this.adapter.signatureShape(signature)))
           // A list that is spread can be empty.
           const given = args!.filter(({ kind }) => kind !== SyntaxKind.SpreadElement).length
-          const fitting = shapes.filter(({ parameters, rest }) => rest || parameters.length >= given)
+          const fitting = shapes.filter((shape) => certain(() => shape.rest) || certain(() => shape.parameters).length >= given)
           return fitting.length === 0 ? [undefined] : fitting.map((shape) => certain(() => shape.returnType))
         }))
       default:

@@ -20,6 +20,18 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(failures).toEqual([])
   }, 300_000)
 
+  // One signature of the package says that any function can stand there, the other that its method does: each question about the two is asked here.
+  it.skipIf(NARROWED)("no question about a package's type loses the signature that lets nothing through (T-P6-327)", async () => {
+    const target = { fixture: "panic-visible-calls", package: "overloads" }
+    const base = await run(target, undefined, true)
+    expect(Object.entries(base.outcomes).filter(([decl]) => decl.endsWith("#K")).map(([, outcome]) => outcome)).toEqual([expect.stringContaining("refused:")])
+    const asked = base.keys.flatMap((key, at) => (consumerOf(key).startsWith("src/lower/package-types.ts:") ? [at] : []))
+    expect(asked.filter((at) => base.keys[at]!.includes("get parameters"))).not.toEqual([])
+    const failures: string[] = []
+    for (const at of asked) for (const recurs of [false, true]) failures.push(...entryFailures(base, await run(target, at, false, recurs)).map((text) => `read ${at}, ${base.keys[at]}: ${text}`))
+    expect(failures).toEqual([])
+  }, 300_000)
+
   // No target of the sweep: these questions are asked while the project is opened, so a panic refuses all of it.
   it.skipIf(NARROWED).each([
     ["declared-twice", "sum"],
