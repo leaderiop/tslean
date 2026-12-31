@@ -170,10 +170,15 @@ beforeAll(async () => {
 /** The recursions here that are no tail calls: they fill the stack, and the process of the oracle ends. */
 const FILLS_THE_STACK = ["index.ts#mutual", "index.ts#circle", "index.ts#isVoid", "effects.ts#builtDirect", "effects.ts#builtMapped", "effects.ts#directInGen", "effects.ts#mappedInGen"]
 
+/** What a recursion is given that has no answer, in ms of processor time (`given-time.ts` of the DRT), so a loaded machine changes nothing. Compiled code that
+ * drops the call answers at once, and three million calls take half a second (T-P6-771). */
+const ENDLESS_MS = 1000
+const ENDS_MS = 3000
+
 /** The oracle's answer to `name`, after a call that ends (the control: this process answers). "no answer": the DRT's
  * `div?`, a run that outlives its budget, or a full stack where that is what the recursion does. */
-async function answer(name: string, args: readonly unknown[]): Promise<unknown> {
-  const process = new OracleProcess(oracle, 3000)
+async function answer(name: string, args: readonly unknown[], limitMs: number): Promise<unknown> {
+  const process = new OracleProcess(oracle, limitMs)
   try {
     const [control, a] = await process.ask([{ fn: "v:index.ts#ends", args: [{ int: "7" }] }, { fn: `v:${name}`, args }].map((q) => JSON.stringify(q)))
     expect(control).toEqual({ k: "ok", value: fromJson({ int: "7" }) })
@@ -191,23 +196,23 @@ describe("Lean issue 16887 on the pinned toolchain: no emitted form answers wher
     ["argument", [{ int: "3" }, false]],
   ] as const) {
     it(`${name}: the compiled code does not answer`, async () => {
-      expect(await answer(`index.ts#${name}`, args)).toBe("no answer")
+      expect(await answer(`index.ts#${name}`, args, ENDLESS_MS)).toBe("no answer")
     })
   }
 
   it("a recursion of three million calls ends, on no more stack than one call", async () => {
-    expect(await answer("index.ts#manyCalls", [{ int: "3" }])).toEqual({ int: "10" })
+    expect(await answer("index.ts#manyCalls", [{ int: "3" }], ENDS_MS)).toEqual({ int: "10" })
   })
 
   const NO_SERVICES = { rec: [] }
   for (const [name, services] of [["builtDirect", []], ["builtMapped", []], ["plainInGen", [NO_SERVICES]], ["directInGen", [NO_SERVICES]], ["mappedInGen", [NO_SERVICES]]] as const) {
     it(`${name}, with Effects: the compiled code does not answer`, async () => {
-      expect(await answer(`effects.ts#${name}`, [{ int: "3" }, ...services])).toBe("no answer")
+      expect(await answer(`effects.ts#${name}`, [{ int: "3" }, ...services], ENDLESS_MS)).toBe("no answer")
     })
   }
 
   it("the same recursions with Effects answer where they end", async () => {
-    expect(await answer("effects.ts#endsInGen", [{ int: "3" }, NO_SERVICES])).toEqual({ int: "3" })
+    expect(await answer("effects.ts#endsInGen", [{ int: "3" }, NO_SERVICES], ENDS_MS)).toEqual({ int: "3" })
   })
 
   it("a function that calls itself inside the Effect it gives is refused, in a generator and in a callback, and so is its caller", () => {
@@ -227,7 +232,7 @@ describe("what the DRT concludes where the model has no value (EL-COMP-009 §7.2
     const { functions, codec, literals } = corpusFunctions([module], root)
     return runDrt({
       functions: functions.filter((f) => f.name === "statement"), codec, literals, oracle, modules: [{ path: "index.ts", tsirHash: "0".repeat(64) }],
-      seed: 0x7e6315, casesPerFunction: 4, timeoutMs: 4000, profile: "test", maxShrinks: 5,
+      seed: 0x7e6315, casesPerFunction: 4, timeoutMs: ENDLESS_MS, profile: "test", maxShrinks: 5,
     })
   }
 
