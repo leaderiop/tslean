@@ -14,6 +14,7 @@ touches:
   - "scripts/lib/main-lock.mjs"
   - "scripts/with-main-lock.mjs"
   - "tests/with-main-lock.test.ts"
+  - "tests/check-slots.test.ts"
   - "tests/fixtures/main-lock-before-752.mjs"
 kpis: []
 adrs: []
