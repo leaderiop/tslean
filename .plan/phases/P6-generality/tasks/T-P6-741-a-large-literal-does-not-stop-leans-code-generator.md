@@ -3,7 +3,7 @@ id: T-P6-741
 title: "A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: "2026-12-31T02:16Z"
 size: M
@@ -100,3 +100,12 @@ Script: `/tmp/claude-1002/s/246516205687/scratchpad/definition-size/largest-list
 - **Ran on 5dd16134f:** the six test files of the entry above, green, with the three of T-P6-731 9 files and 300 tests; tsc and `check-test-types` ok; `static-steps` 0; `record-tsir --check` green, 584 recordings.
 - **DRT:** the DRT mutation results are older than `List.lean`; not repeated (D-35). They were older than other files of the library before. `drt-mutation.mjs --check-fresh --scope program` ends with 0 on d81c8e937.
 - **For the hold:** all suites that start Lean, `verify` with its report and digest, and `lean-of-recordings`.
+
+### 2026-12-31T07:53Z · obj-O1-rev-262 · review → done
+- **Approved:** 5dd16134f, which is a0bc1ba64 on the new base with its two recordings made again.
+- **Kind of change:** wide (PROTOCOL §9.2): `lean/TsLean/List.lean` changes. The wide run is one hold for T-P6-740, 751, 761, 731 and 741: two holds of landing place 1, on code that differs in three files of T-P6-757 in `packages/cli` only. Head 3abd5d903 on main fd022f430, files run / reused, all green: front 367 / 5, translate 431 / 4, drt 51 / 0, tsir 41 / 21, smt 20 / 3, script-tests 118 / 66, features 12 / 3; among them `lower-panic*`, `deep-types-cost`, `construct-coverage` and `lean-of-recordings.test.ts`. Head ba79ebde0 on main fa4ace8a7: cli 52 / 60 and the other suites green, five of the six throw-free shares green. The sixth was red in `literal-of-many-elements/refused.ts#joinedList` alone, a row of T-P6-256 at Lean's limit of heartbeats, which T-P6-768 repairs. The entry stands on b6c66097f, which has these commits unchanged. **Open when I write this:** throw-free whole together with T-P6-768, and the gate readers. The landing merges only when both are green.
+- **Read:** the weights and the cut in `literal-size.ts`, `TsLean.piece` and its theorem, the value printer. In every range-diff since my reading the code is the same.
+- **By me, in real Lean, on 7517d45f5:** 28 values of literals in pieces are those of Node, and a false one is rejected.
+- **`lean-of-recordings`, whole:** exit 0 on the join b7a9ff484: 834 programs, 824 accepted, the 10 others are the known types that are too large.
+- **By the author:** the text of 5 modules changes in 563 programs, all in fixtures.
+- **The DRT mutation results** on main were older than library files before this task already. 2f59c90c1, below this entry, has the run of every mutant again on c4170510b (674 of 717 killed); it is not mine.
