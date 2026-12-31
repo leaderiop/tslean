@@ -4,6 +4,9 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { settled } from "../src/lean/index.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { CLI, ENV, REPO, removeScratch, tempDir, testStore, tsProject } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /** T-P6-757: another build writes in `.lake/build` while `verify` reads it. A build of our own would do that to every test beside this one, so the
  * reads of `verify` answer as they would then, by a file that Node loads first; no compiled file is touched. */
