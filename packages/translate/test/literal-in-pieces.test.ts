@@ -72,7 +72,7 @@ describe("a large literal that is no list (T-P6-741)", () => {
     const one = (name: string) => ({ ...mod, functions: [], constants: mod.constants.filter((c) => c.name === name) })
     for (const [name, at] of [["underRowint", 9], ["largeRowint", 24]] as const) {
       const n = SIZES.Row.int.find(([size]) => name.startsWith(size))![1]
-      const holds = (value: number): string => `${name}.f${at}.g3 = TsLean.JsNum.int ${value}`
+      const holds = (value: number): string => `${name}.f${at}.g3 = ${leanTerm(value, { k: "num" }, mod)}`
       const value = 5000 + at * n + 3
       const rows = [
         `example : ${holds(value)} := rfl`,
@@ -83,7 +83,7 @@ describe("a large literal that is no list (T-P6-741)", () => {
       const outcome = await lean(probe(one(name), rows), { name: "PiecesProof", runTimeoutMs: 600000 })
       expect(outcome.output.split("\n").filter((l) => l.includes("error")).join("\n").slice(0, 2000)).toBe("")
       expect(outcome.status).toBe(0)
-      const wrong = await lean(probe(one(name), [`#guard ${name}.f${at}.g3 == TsLean.JsNum.int ${value + 1}`]), { name: "PiecesProofControl", runTimeoutMs: 600000 })
+      const wrong = await lean(probe(one(name), [`#guard ${name}.f${at}.g3 == ${leanTerm(value + 1, { k: "num" }, mod)}`]), { name: "PiecesProofControl", runTimeoutMs: 600000 })
       expectRejected(wrong, FALSE_GUARD)
     }
   })
@@ -145,6 +145,9 @@ describe("which literals are pieces", () => {
     const [a, b] = [object(...numbers(200)), object(...numbers(201))]
     expect(of(long)).toEqual([])
     expect(of(array(object(a, b), num(1), object(a)))).toEqual([b])
+    // An element that is no literal itself may hold several.
+    const call = { k: "call", callee: "v:a.ts#f", args: [a, b], type: NUM } as unknown as TsirExpr
+    expect(of(array(call, object(a)))).toEqual([b])
     expect(of(array(a, b, object(...numbers(300))), true)).toEqual([expect.objectContaining({ k: "object" }), b])
   })
 
