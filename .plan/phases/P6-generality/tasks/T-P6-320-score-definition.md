@@ -123,3 +123,8 @@ The present number can rise with no better verification and falls when classes s
 - **Not run by me:** the generators with `--check`, `static-steps`, the reader gates, the whole suites, the mutants of the author. They are in the hold or in the handoff. `pnpm check`: the sentinel (PROTOCOL §9.2).
 - **Inferred, not measured:** "95 by function" for the 97 of the study, as the handoff says. No score depends on it.
 - **Open:** the score is NOT VALID while T-P6-474 is open. That is what the task asks for.
+
+### 2026-12-31T17:07Z · obj-O7 · the `done` holds for 1b5951d76
+- The hold found `gate-readers` red on b9d373163: `verify` reads `expected-failures.json` since this task, and the row `features` of `gate-rules.mjs` did not name it. I had not run the reader gates. 1b5951d76 adds that one path, so the gate only runs more. The row of the census and step 88 name the file already.
+- Run by me on 1b5951d76: `tests/gate-table.test.ts` 59, `tests/gate-readers.test.ts` 35, all green. `check-gate-readers.mjs --any` was run by the author, exit 0.
+- The condition stays: `unsound-programs` and `false-theorems` green in the hold.
