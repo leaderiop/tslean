@@ -72,3 +72,10 @@ The translator takes a value at the type of its place when both have one Lean ty
 - **Census of the pairs,** 17,162 programs, whole on this head: 1,341 modules had a value to compare, which gives 5,364 answers. 5,080 are those of Node; in 284 the model stops; none differs. No emitted declaration has an error in Lean.
 - **Green on this head:** `record-tsir --all` wrote and dropped nothing; the four gate parts (static-steps, source-readers, source-rows, guards) exit 0; `check-gate-readers.mjs --any --since 0` ok; silenced-type-errors and lean-types-that-say-less, 6 of 6.
 - **Whole suites and `features/`:** open. The gate of landing place 1 on b0101aa1e, started 04:04:55, is the wide run of this task; its result decides.
+
+### 2026-12-31T05:56Z · obj-O9 · review (on T-P6-762)
+- **Head:** 2c920293f on `tsl/T-P6-751-R11`, on 75be8a3e9 (the smaller T-P6-740). This entry is a commit of the task file alone. The rule and the list are as the entry above says.
+- **Changed since T-P6-762:** the false result of the entry above is now refused in the front end (TSL-E254), since each program that showed it has a silenced error. The rule of the translator stays, because it judges TSIR and not its source. The rows `calledWithNothing`, `tagAsOtherTag`, `noTagAsTag` and `tagsInAList` ask for the front end's refusal.
+- **Price:** the one recording that differs from T-P6-740 is silenced-type-errors, by its own rows.
+- **Green on 2c920293f:** tsc, guards, static-steps, source-readers, source-rows; `check-gate-readers.mjs --any --since 0`; `record-tsir --check`; 11 test files with 484 rows.
+- **Not run again on this head:** the census of 17,162 programs, the mutants, the whole suites. `lower-panic*`, deep-types-cost and construct-coverage are green on 75be8a3e9; no front source differs here.
