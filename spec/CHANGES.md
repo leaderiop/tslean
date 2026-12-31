@@ -9,6 +9,8 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.601 | 2026-12-31 | [CCR-EL-765](changes/CCR-EL-765.md) | T-P6-267 | components/011-effect-adapter | |
+| 1.600 | 2026-12-31 | [CCR-EL-764](changes/CCR-EL-764.md) | T-P6-764 | components/013-tsl-report, components/014-jsarray-semantics | |
 | 1.599 | 2026-12-31 | [CCR-EL-627](changes/CCR-EL-627.md) | T-P6-627 | components/009-drt-encoding | |
 | 1.598 | 2026-12-28 | [CCR-EL-501](changes/CCR-EL-501.md) | T-P6-456 | .harness/04-behavior-testing/README, .harness/20-appendices/templates | |
 | 1.597 | 2026-12-31 | [CCR-EL-740](changes/CCR-EL-740.md) | T-P6-753 | process/definitions-of-done | |
