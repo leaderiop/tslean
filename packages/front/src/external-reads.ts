@@ -17,7 +17,7 @@
  * `f() - f()` is 0 or NaN for every `f`, and `viaFn(Math.random)` is not. One call of it is modelled well, so it is not
  * refused: each such call relies on the function answering equal calls equally, a located `external` assumption
  * ({@link functionInputAssumptions}). Equal is equal in the model there too, so the assumption also says that the function
- * tells apart no two values the model holds as one (T-P6-293): `f(0) - f(-0)` is 0 for every Lean `f`. `MERGED_VALUES` lists them. */
+ * tells apart no two values the model holds as one (T-P6-293): `f({}) - f({ a: undefined })` is 0 or NaN for every Lean `f`. `MERGED_VALUES` lists them. */
 import { idName, initialisersIn, mergedValuesInWords, programTypeTable, walkExpr, walkStmts, type Assumption, type Initialiser, type LibModelId, type SourceSpan, type TsirConst, type TsirExpr, type TsirFunction, type TsirProgram, type TsirVisitor, type TypeTable } from "@ts-lean/tsir"
 import { externalFixity, externalOperands, type OperandLoss } from "@ts-lean/tsir/builtins"
 import { callbackArguments, declsOf, furtherByLibrary } from "./callback-arguments.ts"

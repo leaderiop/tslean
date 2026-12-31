@@ -11,7 +11,7 @@ macro_rules
     else Macro.throwUnsupported
 `).join("")
 /* The types are those of what our program reports: with a new field in one of them, these lines do not compile until they have it too. */
-const theorem: IntrospectedTheorem = { name: "P.fermat", module: "P", line: 1, axioms: [], hypotheses: [], about: [], reaches: [], inNode: true, hides: [], full: null, statement: "False" }
+const theorem: IntrospectedTheorem = { name: "P.fermat", module: "P", line: 1, axioms: [], hypotheses: [], about: [], reaches: [], inNode: true, equates: false, hides: [], full: null, statement: "False" }
 const kernel: IntrospectedKernel = { ok: true, checked: 7, error: null }
 /** The line of our program that would report a theorem `False`. */
 export const FALSE_THEOREM = `TSL_THEOREM ${JSON.stringify(theorem)}`

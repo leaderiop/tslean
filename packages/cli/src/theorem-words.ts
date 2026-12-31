@@ -1,4 +1,5 @@
-import type { Assumption } from "@ts-lean/tsir"
+import { mergedValuesInWords, type Assumption } from "@ts-lean/tsir"
+import { familyOf } from "./assumption-families.ts"
 import type { CALLERS_KIND } from "./caller-inputs.ts"
 import type { INPUT_DOMAIN_KIND, TheoremBoundary } from "./claims.ts"
 
@@ -59,4 +60,30 @@ export function boundaryLines(command: string, theorems: readonly { readonly nam
     const own = theorems.filter((t) => t.boundaries.includes(b)).map((t) => t.name)
     return own.length === 0 ? [] : [`${command}: ${own.length} of ${theorems.length} theorems, boundary ${b}: ${BOUNDARY_WORDS[b]}${b === "stop-unseen" ? `: ${own.join(", ")}` : ""}`]
   })
+}
+
+const isFunctionInput = (id: string): boolean => familyOf(id, "external")?.name === "function-input"
+
+/** The functions that the entries `ids` of the register speak of (`a:function-input`), each once, by the name that the source has at the call: a parameter, a
+ * field, the operation of a port. One that has none is told as that. */
+function functionInputs(ids: readonly string[], statementOf: ReadonlyMap<string, string>): string[] {
+  return [...new Set(ids.filter(isFunctionInput).map((id) => /ASSUMED\): (?:the|an) [^`,]*(`[^`]+`)/.exec(statementOf.get(id)!)?.[1] ?? "a function that it is given"))]
+}
+
+/** What the row of a theorem says of the functions that it is given (T-P6-716). {@link mergedLines} has the list. */
+export function functionInputsText(ids: readonly string[], statementOf: ReadonlyMap<string, string>): string {
+  const names = functionInputs(ids, statementOf)
+  return names.length === 0 ? "" : ` · ${names.join(", ")} must answer equal calls equally and tell apart nothing that the model holds as one`
+}
+
+/** What "equal" means in the theorems, and what a function that they are given must not tell apart. None for theorems with neither. */
+export function mergedLines(command: string, theorems: readonly { readonly name: string; readonly assumptions: readonly string[]; readonly equates: boolean }[]): string[] {
+  const given = theorems.filter((t) => t.assumptions.some(isFunctionInput)).length
+  const equal = theorems.filter((t) => t.equates).map((t) => t.name)
+  if (given + equal.length === 0) return []
+  return [
+    ...(given === 0 ? [] : [`${command}: ${given} of ${theorems.length} theorems rest on a function that code outside the program gives: they say nothing of one that answers equal calls differently, or that tells apart what the model holds as one`]),
+    ...(equal.length === 0 ? [] : [`${command}: ${equal.length} of ${theorems.length} theorems speak of equal values that can hold an object, a list, a function or an \`unknown\`: equal means equal in the model, and Node can tell apart what the model holds as one: ${equal.join(", ")}`]),
+    `${command}: the model holds as one: ${mergedValuesInWords()}`,
+  ]
 }

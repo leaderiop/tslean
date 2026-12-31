@@ -454,7 +454,7 @@ serialized):
                   "hypotheses": [ { "binder": "hE", "kind": "external", "constant": "…", "externals": ["…"],
                                     "type": "…", "register": "h:…" } ],
                   "assumptions": ["a:realm.1", "c:callers"], "callers": ["v:…#…"],
-                  "hides": [ { "what": "the instance P.leAlways of LE Nat", "in": null } ], "full": "…",
+                  "hides": [ { "what": "the instance P.leAlways of LE Nat", "in": null } ], "full": "…", "equates": false,
                   "boundaries": ["model-fault", "stop-unseen"], "statement": "…" } ]
 }
 ```
@@ -833,6 +833,26 @@ The printed report has a line for each theorem that hides something, in gate mod
 too: `the printed statement of T does not show: the instance P.leAlways of LE Nat.
 What it means depends on that; in full it is: …`.
 
+**What "equal" means in a statement (T-P6-716).** Node tells some values apart
+that the model holds as one (`MERGED_VALUES`, §3): two objects with the same
+fields, or the same keys in another order. `ab () = ba ()` can be PROVEN although
+`JSON.stringify` tells the two results apart. `equates` of a theorem is `true`
+where its statement has an equality (`=`, `≠`, `==`) whose values can hold such a
+one. The type of the two sides decides, with what the definitions of the proof
+library that the statement uses hold:
+
+- numbers, strings, truth values, `bigint`, `null`, `undefined` and the choice between
+  texts are told apart as Node does, also inside an optional value or a result;
+- every other type counts: an object, a list, a map, a set, a function, an `unknown`, a
+  type that is not known here;
+- against `pure v` or `none` only the type of `v` counts: a result that equals it has no
+  error. The error of a function that throws nothing counts for nothing.
+
+`true` for a type that holds none is allowed, `false` for one that does is not. A
+relation of the proof library that is no definition (an inductive one) is read by its
+constructors. The printed report names these theorems in one line, in gate mode too, and
+the list of the values stands once below it.
+
 **Kernel replay.** The built environment is not evidence on its own: a
 declaration added with `set_option debug.skipKernelTC true` (or a raw
 `addDecl` in a `run_cmd`) is in it without the kernel ever checking it, and
@@ -1089,7 +1109,10 @@ for a function that tells two of them apart breaks the claim: `f(ab()) === f(ba(
 is never `false` in Lean, and is `false` in Node for an `f` that reads the order of
 the keys. `MERGED_VALUES` (`packages/tsir/src/merged-values.ts`) is the one list
 (T-P6-694), and each entry is run in Node and in Lean. The list comes from a search
-and is no proof that the model merges nothing else. The entries:
+and is no proof that the model merges nothing else. The printed report names the
+function in the row of each theorem that rests on such an entry (`` `f` must answer
+equal calls equally and tell apart nothing that the model holds as one ``), and the
+list once, in gate mode too (T-P6-716). The entries:
 
 | The call | Entry |
 | --- | --- |

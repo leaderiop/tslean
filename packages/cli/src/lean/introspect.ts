@@ -434,6 +434,72 @@ where
     | .forallE _ _ b _ => givesType b
     | t => t.isSort
 
+/-- The types of which the model has a value of its own for every one that Node tells apart (\`MERGED_VALUES\` names none of them), where
+their arguments are such types. -/
+def toldApart : NameSet := .ofList [\`\`Bool, \`\`Nat, \`\`Int, \`\`String, \`\`Char, \`\`Unit, \`\`PUnit, \`\`Empty, \`\`Option, \`\`Except, jsFault, modelError,
+  libPrefix ++ \`JsNum, libPrefix ++ \`JsString, libPrefix ++ \`JsVoid, libPrefix ++ \`JsKey, libPrefix ++ \`JsStrNum, libPrefix ++ \`JsTypeof, libPrefix ++ \`Nilable]
+
+/-- Can the type \`t\` hold two values that Node tells apart and the model does not: an object, a list, a function, an \`unknown\`? A type
+that is not known here counts. A function that throws nothing is written for every type of error: that one holds nothing. -/
+partial def canHoldMerged (env : Environment) (t : Expr) : Bool := Id.run do
+  let mut seen : NameSet := {}
+  -- With each expression, whether it stands in the statement: a variable in a definition is one of its parameters, which is looked at where it is given.
+  let mut work := [(t, true)]
+  repeat
+    match work with
+    | [] => break
+    | (e, stated) :: rest =>
+      work := rest
+      match e with
+      | .bvar _ => if stated then return true
+      | .fvar _ | .mvar _ | .forallE .. | .proj .. => return true
+      | .sort _ | .lit _ => pure ()
+      | .mdata _ b => work := (b, stated) :: work
+      | .lam _ _ b _ | .letE _ _ _ b _ => work := (b, stated) :: work
+      | .app f a =>
+        let noError := (f.isConstOf jsFault || f.isConstOf (libPrefix ++ \`JsResult)) && a.isBVar
+        work := if noError then (f, stated) :: work else (f, stated) :: (a, stated) :: work
+      | .const c _ =>
+        if seen.contains c || toldApart.contains c then continue
+        seen := seen.insert c
+        match env.find? c with
+        | some (.defnInfo d) => work := (d.value, false) :: work
+        -- Without a field it is a choice between texts.
+        | some (.inductInfo i) => if i.ctors.any fun k => match env.find? k with | some (.ctorInfo k) => k.numFields > 0 | _ => true then return true
+        | _ => return true
+  return false
+
+/-- The type of what an equality says of \`side\`: of \`pure v\` that of \`v\`, since a result that equals it is no error. -/
+partial def saidOf (type side : Expr) : Expr :=
+  match side.consumeMData.getAppFn.constName?, side.consumeMData.getAppArgs with
+  | some \`\`Pure.pure, #[_, _, t, v] | some \`\`Except.ok, #[_, t, v] | some \`\`Except.error, #[t, _, v] | some \`\`Option.some, #[t, v] => saidOf t v
+  | some \`\`Option.none, _ => .const \`\`Unit []
+  | _, _ => type
+
+/-- Does the statement hold an equality of two values that Node may tell apart although the model does not? The definitions of the proof
+library that it uses are read too. -/
+partial def equatesMerged (env : Environment) (statement : Expr) : Bool := Id.run do
+  let mut seen : NameSet := {}
+  let mut work := [statement]
+  repeat
+    match work with
+    | [] => break
+    | e :: rest =>
+      work := rest
+      let merged := e.find? fun s => match s.getAppFn.constName?, s.getAppArgs with
+        | some \`\`Eq, #[t, a, b] | some \`\`Ne, #[t, a, b] | some \`\`BEq.beq, #[t, _, a, b] | some \`\`HEq, #[t, a, _, b] =>
+          canHoldMerged env (saidOf t a) && canHoldMerged env (saidOf t b)
+        | _, _ => false
+      if merged.isSome then return true
+      for c in e.getUsedConstants do
+        if seen.contains c || !inProofLib env c then continue
+        seen := seen.insert c
+        match env.find? c with
+        | some (.defnInfo d) => work := d.value :: work
+        | some (.inductInfo i) => work := i.ctors.filterMap (fun k => (env.find? k).map (·.type)) ++ work
+        | _ => pure ()
+  return false
+
 /-- Does whoever has a value of the type \`type\` supply something later that can
 stop: an argument of a function in it, the services of an \`EffM\` (a function of
 them)? Every type in it is unfolded with its arguments, down to the fields.
@@ -806,6 +872,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
         ("type", Json.str h.type)] ++ (match h.inside with | some c => [("inside", Json.str c.toString)] | none => []) ++ other))),
       ("about", strs (reach env ci.type.getUsedConstants)),
       ("inNode", Json.bool inNode),
+      ("equates", Json.bool (equatesMerged env ci.type)),
       ("hides", Json.arr (hides.map fun h => Json.mkObj [("what", Json.str h.what), ("in", match h.within with | some c => Json.str c.toString | none => Json.null)])),
       ("full", whole),
       ("reaches", strs (opaquesOf env o ci.type.getUsedConstants)),
@@ -878,6 +945,8 @@ export interface IntrospectedTheorem {
   /** Does the statement hold in Node wherever the model has it, though the model may stop (T-P6-593)? `false`: it may not, or it was not
    * followed to its end. */
   readonly inNode: boolean
+  /** Does it say that two values are equal whose type can hold what Node tells apart and the model does not (`MERGED_VALUES`, T-P6-716)? */
+  readonly equates: boolean
   /** What the statement uses and its text does not show (T-P6-469): a constant of a library that is not `TsLean` or the generated one, an
    * instance that is not one of Lean, an implicit argument that nothing shown fixes. `in`: the definition of the library that uses it. */
   readonly hides: readonly { readonly what: string; readonly in: string | null }[]

@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import { MERGED_VALUES, type MergedValue } from "@ts-lean/tsir"
+import { mergedLines } from "../src/theorem-words.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
@@ -79,17 +80,35 @@ function first(): (x: unknown) => boolean {
   return (x) => (seen.length === 0 && seen.push(x), seen[0] === x)
 }
 
-const APART: Readonly<Record<string, Pair>> = {
-  fractions: { type: "number", one: "0.1", two: "0.2" },
-  zeros: { type: "number", one: "0", two: "-0" },
-  nil: { type: "number | null | undefined", one: "null", two: "undefined" },
-  nil_field: { type: "Nil", one: "{ a: null }", two: "{ a: undefined }" },
-  unknown_nil: { type: "unknown", one: "null", two: "undefined" },
-  tag: { type: "Tagged", one: '{ kind: "a", n: 1 }', two: '{ kind: "b", n: 1 }' },
-  order_of_a_map: { type: "ReadonlyMap<string, number>", one: 'new Map([["a", 1], ["b", 2]])', two: 'new Map([["b", 2], ["a", 1]])' },
-  order_of_a_set: { type: "ReadonlySet<string>", one: 'new Set(["a", "b"])', two: 'new Set(["b", "a"])' },
-  order_of_a_dictionary: { type: "Readonly<Record<string, number>>", one: "{ a: 1, b: 2 }", two: "{ b: 2, a: 1 }" },
-  half_a_pair: { type: "string", one: '"\\uD800"', two: '"\\uD801"' },
+/** `equates`: the type can hold values of `MERGED_VALUES`, so what "equal" means is said of a claim about two of them. */
+const APART: Readonly<Record<string, Pair & { readonly equates: boolean }>> = {
+  fractions: { type: "number", one: "0.1", two: "0.2", equates: false },
+  zeros: { type: "number", one: "0", two: "-0", equates: false },
+  nil: { type: "number | null | undefined", one: "null", two: "undefined", equates: false },
+  nil_field: { type: "Nil", one: "{ a: null }", two: "{ a: undefined }", equates: true },
+  unknown_nil: { type: "unknown", one: "null", two: "undefined", equates: true },
+  tag: { type: "Tagged", one: '{ kind: "a", n: 1 }', two: '{ kind: "b", n: 1 }', equates: true },
+  order_of_a_map: { type: "ReadonlyMap<string, number>", one: 'new Map([["a", 1], ["b", 2]])', two: 'new Map([["b", 2], ["a", 1]])', equates: true },
+  order_of_a_set: { type: "ReadonlySet<string>", one: 'new Set(["a", "b"])', two: 'new Set(["b", "a"])', equates: true },
+  order_of_a_dictionary: { type: "Readonly<Record<string, number>>", one: "{ a: 1, b: 2 }", two: "{ b: 2, a: 1 }", equates: true },
+  half_a_pair: { type: "string", one: '"\\uD800"', two: '"\\uD801"', equates: false },
+}
+
+/** What a statement says is equal, and whether that can hold values of `MERGED_VALUES`. */
+const STATED: Readonly<Record<string, readonly [lean: string, equates: boolean]>> = {
+  result: ["(n : JsNum) : (pure n : JsResult One JsNum) = pure n := rfl", false],
+  result_with_an_error: ["(r : JsResult One JsNum) : r = r := rfl", true],
+  result_that_throws_nothing: ["{ε : Type} (r : JsResult ε JsNum) : r = r := rfl", false],
+  result_of_a_run: ["(r : JsResult One JsNum) (h : r.run = some (.ok .nan)) : r.run ≠ none := by rw [h]; simp", false],
+  a_list: ["(xs : List JsNum) : xs = xs := rfl", true],
+  length_of_a_list: ["(xs : List JsNum) : xs.length = xs.length := rfl", false],
+  two_lists_compared: ["(xs : List JsNum) : (xs == xs) = (xs == xs) := rfl", true],
+  a_function: ["(f : JsNum → JsNum) : f = f := rfl", true],
+  a_type_that_is_given: ["{α : Type} (x : α) : x = x := rfl", true],
+  below_a_quantifier: [": ∀ n : Nat, ∃ xs : List Nat, xs = [n] := fun n => ⟨[n], rfl⟩", true],
+  behind_a_definition: ["(xs : List JsNum) : Same xs := rfl", true],
+  in_a_condition: ["(xs : List JsNum) (_ : xs = []) : (1 : Nat) = 1 := rfl", true],
+  no_equality: ["(xs : List Nat) : 0 ≤ xs.length := Nat.zero_le _", false],
 }
 
 const merged: ReadonlyArray<readonly [string, Row]> = [...Object.entries(MERGED), ...Object.entries(FURTHER)]
@@ -125,6 +144,10 @@ ${apart.map(([name, p]) => `export const ${name}1 = (): ${p.type} => (${p.one})\
 const PROOFS = `import TsLeanProject
 open TsLean TsLeanProject TsLeanProject.A
 namespace HidProofs
+structure One where
+  a : JsNum
+def Same (xs : List JsNum) : Prop := xs = xs
+${Object.entries(STATED).map(([name, [lean]]) => `theorem stated_${name} ${lean}`).join("\n")}
 theorem eq_self {ε : Type} (v : JsNum) (h : v ≠ .nan) : (JsNum.strictEq v v : JsResult ε Bool).run ≠ some (.ok false) := by
   cases v <;> first | exact absurd rfl h | (intro h; simp [JsNum.strictEq, failModel] at h; try cases h)
 theorem twice {ε : Type} (x : JsResult ε JsNum) (hx : x.run ≠ some (.ok .nan)) :
@@ -154,6 +177,10 @@ beforeAll(async () => {
   node = await import(pathToFileURL(join(project, "a.ts")).href)
 }, 600000)
 
+/** The row of a theorem on the screen. */
+const rowOf = (name: string): string | undefined => printed.split("\n").find((line) => line.startsWith(`    HidProofs.${name}: `))
+const GIVEN = "must answer equal calls equally and tell apart nothing that the model holds as one"
+
 const theorem = (name: string) => report.theorems.find((t) => t.name === `HidProofs.${name}`)
 
 describe("values that the model holds as one", () => {
@@ -167,10 +194,30 @@ describe("values that the model holds as one", () => {
       expect(JSON.stringify(a)).toContain(MERGED_VALUES[pair.entry ?? (name as MergedValue)])
     }
   })
+  it.each(merged)("%s: the row names the function that is given, and the screen has the words", (name, pair) => {
+    expect(rowOf(name)).toContain(` · \`f\` ${GIVEN}`)
+    const lists = printed.split("\n").filter((line) => line.startsWith("verify: the model holds as one: "))
+    expect(lists).toHaveLength(1)
+    expect(lists[0]).toContain(MERGED_VALUES[pair.entry ?? (name as MergedValue)])
+  })
+  it("the screen names the theorems that say that two such values are equal, and no other", () => {
+    const line = printed.split("\n").find((text) => text.includes(" theorems speak of equal values that can hold "))!
+    const named = line.slice(line.lastIndexOf(": ") + 2).split(", ")
+    expect(named.sort()).toEqual(report.theorems.filter((t) => t.equates).map((t) => t.name).sort())
+  })
+  it.each(Object.entries(STATED))("%s: whether the statement says that two such values are equal", (name, [, equates]) => {
+    expect(theorem(`stated_${name}`)?.equates).toBe(equates)
+  })
+  it("a claim with no such value and no such function has no line and nothing in its row", () => {
+    expect(mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.zeros"))).toEqual([])
+    expect(rowOf("zeros")).toBeDefined()
+    expect(rowOf("zeros")).not.toContain(GIVEN)
+  })
   it("each has words of its own", () => {
     expect(new Set(Object.values(MERGED_VALUES)).size).toBe(Object.keys(MERGED).length)
   })
-  it.each(apart)("%s: two values in Lean too", (name) => {
+  it.each(apart)("%s: two values in Lean too", (name, { equates }) => {
     expect(theorem(name)?.status, printed.slice(0, 3000)).toBe("PROVEN")
+    expect(theorem(name)?.equates).toBe(equates)
   })
 })

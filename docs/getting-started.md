@@ -130,6 +130,17 @@ stopped, while Node answers 1. Such a theorem says `MAY BE FALSE IN NODE` in its
 row, and has the boundary `stop-unseen` in the JSON report. To get rid of it,
 say what the call gives (`run (f []) = some (.ok 1)`), not what it does not.
 
+Mind what "equal" means when you write `f x = g x`. Two values are equal in Lean
+when the model holds them as one, and Node can tell some of those apart: two
+objects with the same fields, `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`, or a key
+that holds `undefined` and a missing one. Numbers, strings and truth values are
+equal only when they are the same for Node too (0 and -0 are two values). The
+report names the theorems this concerns, and has the whole list in the line
+`the model holds as one`. If your theorem is about a function that takes a
+function `f`, it holds only for an `f` that gives equal answers to equal calls
+and tells none of those values apart: `Math.random` and `(o) => Object.keys(o)[0]`
+are no such functions. The row of the theorem names `f`.
+
 Tests count as files of your project if your `tsconfig.json` includes them, and
 one write can concern functions far away from it. Where the source shows which
 built-in a file changes, what uses it is refused, and the refusal names the write
