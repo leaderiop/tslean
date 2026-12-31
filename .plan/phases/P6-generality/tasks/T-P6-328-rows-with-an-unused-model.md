@@ -3,26 +3,31 @@ id: T-P6-328
 title: "`Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1-rev-430
+claimed_at: 2026-12-31T15:54Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/es/number.ts"
+  - "packages/tsir/src/builtins/es/collections.ts"
   - "packages/translate/src/facade.ts"
+  - "packages/translate/src/model-run/library/keyed.ts"
+  - "packages/translate/src/model-run/library/table.ts"
   - "packages/translate/test/rows-with-an-unused-model.test.ts"
   - "packages/translate/test/fixtures/rows-with-an-unused-model/**"
-  - "fixtures/README.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
   - "spec/components/006-jsnum-semantics.md"
   - "spec/components/015-jscollections-semantics.md"
-  - "spec/README.md"
+  - "spec/changes/CCR-EL-787.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-787
 ---
 
 # T-P6-328 — `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model
@@ -61,3 +66,8 @@ The row was not joined to the model, so nothing can be proved about a program th
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T15:54Z · obj-O1-rev-430 · claimed
+- On the coordinator's order. Branch `tsl/T-P6-328`. Hub `forms.ts` shared 2/2 (with T-P6-766), hub `facade.ts` shared 1/2.
+- T-P6-766 holds `packages/translate/test/**`; this task names only new files there. Tests of others that change are added by name when they are known.
+- A new form needs one line in `packages/smt/src/encode.ts`, which T-P6-782 holds. It is not in `touches` until the coordinator has decided that.

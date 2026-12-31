@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 169 |
-| `claimed` | 12 |
+| `todo` | 168 |
+| `claimed` | 13 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -801,7 +801,7 @@ Sizes: S = 623, M = 520, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-325](phases/P6-generality/tasks/T-P6-325-small-declarations.md) | Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name | front | M |  | — |  | `todo` | — |
 | [T-P6-326](phases/P6-generality/tasks/T-P6-326-comments-and-checker-panic.md) | `// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker | front | S |  | — |  | `done` | wf196-impl-T-P6-326 |
 | [T-P6-327](phases/P6-generality/tasks/T-P6-327-record-keys-and-index-signatures.md) | `Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused | front | M |  | T-P6-361 |  | `todo` | — |
-| [T-P6-328](phases/P6-generality/tasks/T-P6-328-rows-with-an-unused-model.md) | `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model | translate | S |  | — |  | `todo` | — |
+| [T-P6-328](phases/P6-generality/tasks/T-P6-328-rows-with-an-unused-model.md) | `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model | translate | S |  | — |  | `claimed` | obj-O1-rev-430 |
 | [T-P6-329](phases/P6-generality/tasks/T-P6-329-coverage-table-checked.md) | The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test | evidence | M |  | T-P6-296 |  | `done` | obj-O7-rev-421 |
 | [T-P6-330](phases/P6-generality/tasks/T-P6-330-messages-name-the-cause.md) | Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …) | front | M |  | T-P6-321, T-P6-322, T-P6-323, T-P6-252 |  | `todo` | — |
 | [T-P6-331](phases/P6-generality/tasks/T-P6-331-adrs-of-the-coverage-programme.md) | Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type | process | M | ★ | — |  | `done` | wf194-impl-T-P6-331 |
