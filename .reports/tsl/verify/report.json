@@ -4631,6 +4631,7 @@
         "v:apps/evaluator-kernels.ts#notHasActedNaive",
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec",
         "v:apps/field-path-shape.ts#compareFieldPaths",
@@ -4643,6 +4644,7 @@
         "v:apps/inline-object-param.ts#makeStamp",
         "v:apps/inline-object-param.ts#stampLabel",
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject",
         "v:apps/iterative-role-names.ts#flattenAll",
         "v:apps/iterative-role-names.ts#flattenPermissions",
         "v:apps/iterative-role-names.ts#roleNames",
@@ -4650,6 +4652,7 @@
         "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
         "v:apps/json-get-by-path.ts#getByPath",
         "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject",
         "v:apps/json-keys.ts#amountField",
         "v:apps/json-keys.ts#auditEntry",
         "v:apps/json-keys.ts#countOrNull",
@@ -4670,6 +4673,10 @@
         "v:apps/json-parse.ts#settingsLabel",
         "v:apps/json-parse.ts#settingsRetries",
         "v:apps/json-parse.ts#tagCount",
+        "v:apps/json-predicates.ts#containsValue",
+        "v:apps/json-predicates.ts#isObject",
+        "v:apps/json-predicates.ts#isPlainObject",
+        "v:apps/json-predicates.ts#lengthOf",
         "v:apps/label-lattice.ts#compareLabels",
         "v:apps/label-lattice.ts#covers",
         "v:apps/label-lattice.ts#joinLabel",
@@ -4748,6 +4755,7 @@
         "v:apps/schema-struct-widening.ts#describeObligation",
         "v:apps/schema-struct-widening.ts#describeSignature",
         "v:apps/schema-union-widening.ts#isPathRef",
+        "v:apps/schema-union-widening.ts#literal",
         "v:apps/schema-union-widening.ts#refText",
         "v:apps/schema-union-widening.ts#resource",
         "v:apps/schema-union-widening.ts#subject",
@@ -4772,17 +4780,64 @@
         "v:apps/tagged-data-union.ts#stampSubjectId",
         "v:apps/tagged-data-union.ts#traceLabel",
         "v:apps/tagged-data-union.ts#tracePolicyTag",
+        "v:apps/unknown-questions.ts#andOne",
         "v:apps/unknown-questions.ts#anyValue",
+        "v:apps/unknown-questions.ts#boolArm",
         "v:apps/unknown-questions.ts#elementAt",
+        "v:apps/unknown-questions.ts#elementsOf",
+        "v:apps/unknown-questions.ts#everyText",
+        "v:apps/unknown-questions.ts#firstOf",
         "v:apps/unknown-questions.ts#forgotten",
         "v:apps/unknown-questions.ts#hasKey",
+        "v:apps/unknown-questions.ts#hasToString",
+        "v:apps/unknown-questions.ts#hasUndefined",
+        "v:apps/unknown-questions.ts#holdsUndefined",
         "v:apps/unknown-questions.ts#isIn",
+        "v:apps/unknown-questions.ts#isLetterA",
+        "v:apps/unknown-questions.ts#isList",
+        "v:apps/unknown-questions.ts#isNoText",
+        "v:apps/unknown-questions.ts#isNotNull",
+        "v:apps/unknown-questions.ts#isNotUndefined",
+        "v:apps/unknown-questions.ts#isNull",
         "v:apps/unknown-questions.ts#isNumber",
+        "v:apps/unknown-questions.ts#isPlainObject",
         "v:apps/unknown-questions.ts#isText",
+        "v:apps/unknown-questions.ts#isTrue",
+        "v:apps/unknown-questions.ts#isTruthyText",
+        "v:apps/unknown-questions.ts#isUndefined",
+        "v:apps/unknown-questions.ts#itself",
+        "v:apps/unknown-questions.ts#keysOf",
+        "v:apps/unknown-questions.ts#kindBySwitch",
+        "v:apps/unknown-questions.ts#kindOf",
+        "v:apps/unknown-questions.ts#kindOfEach",
+        "v:apps/unknown-questions.ts#kindsOf",
+        "v:apps/unknown-questions.ts#letterA",
+        "v:apps/unknown-questions.ts#listHas",
         "v:apps/unknown-questions.ts#names",
+        "v:apps/unknown-questions.ts#namesOf",
+        "v:apps/unknown-questions.ts#nanIn",
+        "v:apps/unknown-questions.ts#notNullArm",
+        "v:apps/unknown-questions.ts#notUndefinedArm",
+        "v:apps/unknown-questions.ts#nullArm",
+        "v:apps/unknown-questions.ts#nullIn",
+        "v:apps/unknown-questions.ts#nullValue",
+        "v:apps/unknown-questions.ts#numberArm",
         "v:apps/unknown-questions.ts#ownValue",
+        "v:apps/unknown-questions.ts#ownsFirst",
         "v:apps/unknown-questions.ts#ownsKey",
+        "v:apps/unknown-questions.ts#ownsLength",
+        "v:apps/unknown-questions.ts#ownsUndefined",
         "v:apps/unknown-questions.ts#plain",
+        "v:apps/unknown-questions.ts#recordOf",
+        "v:apps/unknown-questions.ts#sameKind",
+        "v:apps/unknown-questions.ts#someNull",
+        "v:apps/unknown-questions.ts#standardNames",
+        "v:apps/unknown-questions.ts#stillPlain",
+        "v:apps/unknown-questions.ts#undefinedArm",
+        "v:apps/unknown-questions.ts#undefinedIn",
+        "v:apps/unknown-questions.ts#unitsAfterReturn",
+        "v:apps/unknown-questions.ts#unitsOf",
+        "v:apps/unknown-questions.ts#valuesOf",
         "v:apps/visible-fields.ts#unionFields",
         "v:apps/void-and-return-record.ts#fieldsKey",
         "v:apps/volume-quote.ts#basePrice",
@@ -4929,6 +4984,12 @@
           ]
         },
         {
+          "decl": "v:apps/field-path-project.ts#isPlainObject",
+          "takes": [
+            "value (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
           "decl": "v:apps/field-path-project.ts#project",
           "takes": [
             "data",
@@ -5003,7 +5064,14 @@
         {
           "decl": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
           "takes": [
+            "root (an `unknown`: only that no list in it has an empty place)",
             "maxDepth"
+          ]
+        },
+        {
+          "decl": "v:apps/iterative-json-depth-guard.ts#isPlainObject",
+          "takes": [
+            "value (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
@@ -5027,12 +5095,14 @@
         {
           "decl": "v:apps/json-depth-guard.ts#exceedsJsonDepth",
           "takes": [
+            "root (an `unknown`: only that no list in it has an empty place)",
             "maxDepth"
           ]
         },
         {
           "decl": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
           "takes": [
+            "value (an `unknown`: only that no list in it has an empty place)",
             "maxDepth",
             "depth"
           ]
@@ -5040,14 +5110,22 @@
         {
           "decl": "v:apps/json-get-by-path.ts#getByPath",
           "takes": [
+            "input (an `unknown`: only that no list in it has an empty place)",
             "path"
           ]
         },
         {
           "decl": "v:apps/json-get-by-path.ts#getByPathAt",
           "takes": [
+            "current (an `unknown`: only that no list in it has an empty place)",
             "parts",
             "i"
+          ]
+        },
+        {
+          "decl": "v:apps/json-get-by-path.ts#isPlainObject",
+          "takes": [
+            "value (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
@@ -5178,6 +5256,31 @@
           "decl": "v:apps/json-parse.ts#tagCount",
           "takes": [
             "text"
+          ]
+        },
+        {
+          "decl": "v:apps/json-predicates.ts#containsValue",
+          "takes": [
+            "value (an `unknown`: only that no list in it has an empty place)",
+            "needle (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/json-predicates.ts#isObject",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/json-predicates.ts#isPlainObject",
+          "takes": [
+            "value (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/json-predicates.ts#lengthOf",
+          "takes": [
+            "value (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
@@ -5464,6 +5567,7 @@
           "decl": "v:apps/policy-relationship-signature.ts#hasCustom",
           "takes": [
             "name",
+            "params (an `unknown`: only that no list in it has an empty place)",
             "options"
           ]
         },
@@ -5700,6 +5804,12 @@
           ]
         },
         {
+          "decl": "v:apps/schema-union-widening.ts#literal",
+          "takes": [
+            "value (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
           "decl": "v:apps/schema-union-widening.ts#refText",
           "takes": [
             "ref"
@@ -5859,15 +5969,47 @@
           ]
         },
         {
+          "decl": "v:apps/unknown-questions.ts#andOne",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
           "decl": "v:apps/unknown-questions.ts#anyValue",
           "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
             "k"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#boolArm",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
           "decl": "v:apps/unknown-questions.ts#elementAt",
           "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
             "i"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#elementsOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#everyText",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#firstOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
@@ -5882,25 +6024,156 @@
         {
           "decl": "v:apps/unknown-questions.ts#hasKey",
           "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
             "k"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#hasToString",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#hasUndefined",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#holdsUndefined",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
           "decl": "v:apps/unknown-questions.ts#isIn",
           "takes": [
-            "xs"
+            "xs",
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isLetterA",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isList",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isNoText",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isNotNull",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isNotUndefined",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isNull",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
           "decl": "v:apps/unknown-questions.ts#isNumber",
           "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
             "n"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isPlainObject",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
           "decl": "v:apps/unknown-questions.ts#isText",
           "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
             "s"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isTrue",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isTruthyText",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#isUndefined",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#itself",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#keysOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#kindBySwitch",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#kindOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#kindOfEach",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#kindsOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#letterA",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#listHas",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
+            "x (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
@@ -5910,21 +6183,150 @@
           ]
         },
         {
+          "decl": "v:apps/unknown-questions.ts#namesOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#nanIn",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#notNullArm",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#notUndefinedArm",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#nullArm",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#nullIn",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#nullValue",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#numberArm",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
           "decl": "v:apps/unknown-questions.ts#ownValue",
           "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
             "k"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#ownsFirst",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
           "decl": "v:apps/unknown-questions.ts#ownsKey",
           "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
             "k"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#ownsLength",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#ownsUndefined",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
           "decl": "v:apps/unknown-questions.ts#plain",
           "takes": [
             "r"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#recordOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#sameKind",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)",
+            "w (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#someNull",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#standardNames",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#stillPlain",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#undefinedArm",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#undefinedIn",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#unitsAfterReturn",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#unitsOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
+          ]
+        },
+        {
+          "decl": "v:apps/unknown-questions.ts#valuesOf",
+          "takes": [
+            "v (an `unknown`: only that no list in it has an empty place)"
           ]
         },
         {
@@ -6070,6 +6472,7 @@
         "apps/json-get-by-path.ts",
         "apps/json-keys.ts",
         "apps/json-parse.ts",
+        "apps/json-predicates.ts",
         "apps/label-lattice.ts",
         "apps/ledger-service.ts",
         "apps/matcher-eval.ts",
@@ -6256,7 +6659,7 @@
           "v:apps/void-and-return-record.ts#fieldsKey"
         ]
       },
-      "statement": "every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). It is assumed of each declaration in `inputs`, for all that it `takes`: a parameter by its name, `this` of a method, a service of an Effect, and what the functions in its result or value are given. The type has to hold for the whole value when the call is made, each field and element of it, and for what a function or a service in it answers. A theorem does not speak about a call that breaks this; its `callers` are the declarations it needs this for. A wrong value can also change a constant that holds an object, for whoever reads it later: a theorem with `reads` needs this for each declaration in `state.through` too. Those are the declarations in `inputs`, but not a function that takes only values that are no objects and reaches no such constant; the exported ones of such constants; and what is refused, since it is not known what it takes"
+      "statement": "every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). It is assumed of each declaration in `inputs`, for all that it `takes`: a parameter by its name, `this` of a method, a service of an Effect, and what the functions in its result or value are given. The type has to hold for the whole value when the call is made, each field and element of it, and for what a function or a service in it answers. No list in it, or in what they answer, has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`. TypeScript takes both, the model holds both as the second, and `every`, `some`, `filter`, `map` and `reduce` pass over an empty place in Node. This alone is assumed of a value typed `unknown`. A theorem does not speak about a call that breaks this; its `callers` are the declarations it needs this for. A wrong value can also change a constant that holds an object, for whoever reads it later: a theorem with `reads` needs this for each declaration in `state.through` too. Those are the declarations in `inputs`, but not a function that takes only values that are no objects and reaches no such constant; the exported ones of such constants; and what is refused, since it is not known what it takes"
     },
     {
       "decls": [],
@@ -20379,7 +20782,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -21698,7 +22102,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -22601,7 +23006,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -23921,7 +24327,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -24061,7 +24468,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -24133,7 +24541,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -24212,7 +24621,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -31455,7 +31865,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -33785,7 +34196,8 @@
         "a:realm.8",
         "a:realm.9",
         "a:trust-58",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -33888,7 +34300,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -33985,7 +34398,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34033,7 +34447,8 @@
         "a:realm.9",
         "a:trust-56",
         "a:trust-57",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34091,7 +34506,8 @@
         "a:trust-48",
         "a:trust-49",
         "a:trust-50",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34259,7 +34675,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34314,7 +34731,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -34373,7 +34791,8 @@
         "a:realm.9",
         "a:trust-59",
         "a:trust-60",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34484,7 +34903,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34539,7 +34959,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34584,7 +35005,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34629,7 +35051,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34674,7 +35097,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34719,7 +35143,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34830,7 +35255,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34930,7 +35356,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -34984,7 +35411,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35038,7 +35466,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35083,7 +35512,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35129,7 +35559,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35183,7 +35614,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35228,7 +35660,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35274,7 +35707,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35320,7 +35754,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -35367,7 +35802,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -35432,7 +35868,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35541,7 +35978,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -35599,7 +36037,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -35655,7 +36094,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35709,7 +36149,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35763,7 +36204,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -35808,7 +36250,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -35864,7 +36307,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -35921,7 +36365,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -36033,7 +36478,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -36144,7 +36590,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -36198,7 +36645,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -36301,7 +36749,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -36357,7 +36806,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -36405,7 +36855,8 @@
         "a:realm.9",
         "a:trust-54",
         "a:trust-55",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -36462,7 +36913,8 @@
         "a:realm.8",
         "a:realm.9",
         "a:unread-code",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -36519,7 +36971,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -36576,7 +37029,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -36621,7 +37075,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [
@@ -36677,7 +37132,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -36731,7 +37187,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -36777,7 +37234,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "build": "built",
       "deps": [],
@@ -44392,6 +44850,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#projectRec"
       ],
       "externals": [],
@@ -44437,6 +44896,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#projectRec"
       ],
       "externals": [],
@@ -44484,6 +44944,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#projectRec"
       ],
       "externals": [],
@@ -44538,6 +44999,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#projectRec"
       ],
       "externals": [],
@@ -44600,6 +45062,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -44646,6 +45109,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -44692,6 +45156,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -44738,6 +45203,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -44784,6 +45250,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -44830,6 +45297,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -44876,6 +45344,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -44922,6 +45391,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -44968,6 +45438,7 @@
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
         "v:apps/field-path-project.ts#groupByHead",
+        "v:apps/field-path-project.ts#isPlainObject",
         "v:apps/field-path-project.ts#project",
         "v:apps/field-path-project.ts#projectRec"
       ],
@@ -47445,14 +47916,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": "∀ {ε : Type} (m : TsLean.JsNum) (s s' : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  @Eq (TsLean.JsResult ε (TsLean.Loop.Step (List TsLeanProofs.IterativeJsonDepthGuard.Frame) Bool))\n      (@TsLeanProofs.IterativeJsonDepthGuard.body ε m s)\n      (@pure (TsLean.JsResult ε)\n        (@Applicative.toPure (TsLean.JsResult ε)\n          (@Monad.toApplicative (TsLean.JsResult ε) (@ExceptT.instMonad (TsLean.JsFault ε) Option instMonadOption)))\n        (TsLean.Loop.Step (List TsLeanProofs.IterativeJsonDepthGuard.Frame) Bool)\n        (@TsLean.Loop.Step.next (List TsLeanProofs.IterativeJsonDepthGuard.Frame) Bool s')) →\n    @LT.lt Nat instLTNat (TsLeanProofs.IterativeJsonDepthGuard.mu s') (TsLeanProofs.IterativeJsonDepthGuard.mu s)",
@@ -47497,13 +47971,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": "∀ {ε : Type} (m : TsLean.JsNum),\n  @Eq (TsLean.JsResult ε (TsLean.Loop.Step (List TsLeanProofs.IterativeJsonDepthGuard.Frame) Bool))\n    (@TsLeanProofs.IterativeJsonDepthGuard.body ε m (@List.nil TsLeanProofs.IterativeJsonDepthGuard.Frame))\n    (@pure (TsLean.JsResult ε)\n      (@Applicative.toPure (TsLean.JsResult ε)\n        (@Monad.toApplicative (TsLean.JsResult ε) (@ExceptT.instMonad (TsLean.JsFault ε) Option instMonadOption)))\n      (TsLean.Loop.Step (List TsLeanProofs.IterativeJsonDepthGuard.Frame) Bool)\n      (@TsLean.Loop.Step.done (List TsLeanProofs.IterativeJsonDepthGuard.Frame) Bool (@TsLean.Loop.Ctl.normal Bool)\n        (@List.nil TsLeanProofs.IterativeJsonDepthGuard.Frame)))",
@@ -47539,14 +48016,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -47594,7 +48074,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47651,7 +48132,8 @@
         "model-fault"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47700,7 +48182,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47765,7 +48248,8 @@
         "model-fault"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47814,7 +48298,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47863,7 +48348,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47921,7 +48407,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -47962,7 +48449,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Classical.choice",
@@ -47970,7 +48458,9 @@
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -48035,7 +48525,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48086,7 +48577,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -48207,13 +48699,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -48243,14 +48738,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -48280,13 +48778,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -48541,14 +49042,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": "∀ {ε : Type} (st s' : List TsLeanProofs.IterativeJsonDepthGuard.Frame) (f : TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  @Eq (TsLean.JsResult ε (List TsLeanProofs.IterativeJsonDepthGuard.Frame))\n      (@TsLeanProofs.IterativeJsonDepthGuard.push ε st f)\n      (@pure (TsLean.JsResult ε)\n        (@Applicative.toPure (TsLean.JsResult ε)\n          (@Monad.toApplicative (TsLean.JsResult ε) (@ExceptT.instMonad (TsLean.JsFault ε) Option instMonadOption)))\n        (List TsLeanProofs.IterativeJsonDepthGuard.Frame) s') →\n    @LT.lt Nat instLTNat (TsLeanProofs.IterativeJsonDepthGuard.mu s')\n      (TsLeanProofs.IterativeJsonDepthGuard.mu\n        (@HAppend.hAppend (List TsLeanProofs.IterativeJsonDepthGuard.Frame)\n          (List TsLeanProofs.IterativeJsonDepthGuard.Frame) (List TsLeanProofs.IterativeJsonDepthGuard.Frame)\n          (@instHAppendOfAppend (List TsLeanProofs.IterativeJsonDepthGuard.Frame)\n            (@List.instAppend TsLeanProofs.IterativeJsonDepthGuard.Frame))\n          st\n          (@List.cons TsLeanProofs.IterativeJsonDepthGuard.Frame f\n            (@List.nil TsLeanProofs.IterativeJsonDepthGuard.Frame))))",
@@ -48593,14 +49097,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -48656,14 +49163,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -48694,7 +49204,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Classical.choice",
@@ -48702,7 +49213,9 @@
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -48733,7 +49246,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Classical.choice",
@@ -48741,7 +49255,9 @@
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -48923,14 +49439,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": "∀ {ε : Type} (m : TsLean.JsNum) (s : List TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  @TsLeanProofs.IterativeJsonDepthGuard.Total ε\n    (TsLean.Loop.Step (List TsLeanProofs.IterativeJsonDepthGuard.Frame) Bool)\n    (@TsLeanProofs.IterativeJsonDepthGuard.body ε m s)",
@@ -49100,14 +49619,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": "∀ {ε : Type} (st : List TsLeanProofs.IterativeJsonDepthGuard.Frame) (f : TsLeanProofs.IterativeJsonDepthGuard.Frame),\n  @TsLeanProofs.IterativeJsonDepthGuard.Total ε (List TsLeanProofs.IterativeJsonDepthGuard.Frame)\n    (@TsLeanProofs.IterativeJsonDepthGuard.push ε st f)",
@@ -49143,7 +49665,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Classical.choice",
@@ -49151,7 +49674,9 @@
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
       "full": null,
@@ -49210,7 +49735,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
+        "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
+        "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/IterativeJsonDepthGuard.lean",
@@ -52382,7 +52908,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52437,7 +52964,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52491,7 +53019,8 @@
         "model-fault"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52546,7 +53075,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52591,7 +53121,8 @@
         "model-fault"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52638,7 +53169,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52701,7 +53233,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52755,7 +53288,8 @@
         "model-fault"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52818,7 +53352,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52905,7 +53440,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -52976,7 +53512,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -53039,7 +53576,8 @@
         "stop-unseen"
       ],
       "callers": [
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -53094,7 +53632,8 @@
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -53140,7 +53679,8 @@
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -53187,7 +53727,8 @@
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -53235,7 +53776,8 @@
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -53290,7 +53832,8 @@
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -53337,7 +53880,8 @@
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
-        "v:apps/json-get-by-path.ts#getByPathAt"
+        "v:apps/json-get-by-path.ts#getByPathAt",
+        "v:apps/json-get-by-path.ts#isPlainObject"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonGetByPath.lean",
@@ -53367,7 +53911,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53376,7 +53921,9 @@
         "model-fault",
         "stop-unseen"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53405,7 +53952,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53413,7 +53961,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53442,7 +53992,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53450,7 +54001,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53479,7 +54032,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53487,7 +54041,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53516,7 +54072,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53524,7 +54081,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53553,7 +54112,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53561,7 +54121,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53590,7 +54152,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53599,7 +54162,9 @@
         "model-fault",
         "stop-unseen"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53628,7 +54193,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53636,7 +54202,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53665,7 +54233,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53673,7 +54242,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53702,7 +54273,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
@@ -53712,7 +54284,9 @@
         "model-fault",
         "stop-unseen"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53741,7 +54315,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53749,7 +54324,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53778,7 +54355,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53786,7 +54364,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53824,7 +54404,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
@@ -53834,7 +54415,9 @@
         "model-fault",
         "stop-unseen"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53863,7 +54446,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53871,7 +54455,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53900,7 +54486,8 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
@@ -53908,7 +54495,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#containsValue"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53937,13 +54526,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -53972,13 +54564,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54007,14 +54602,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54043,13 +54641,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54078,13 +54679,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54113,13 +54717,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54149,13 +54756,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54185,13 +54795,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54221,13 +54834,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54257,14 +54873,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54294,13 +54913,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54330,13 +54952,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54366,13 +54991,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54402,13 +55030,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#isPlainObject"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54437,13 +55068,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54472,13 +55106,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54507,13 +55144,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54542,14 +55182,17 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "Quot.sound",
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54578,13 +55221,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54613,13 +55259,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54648,13 +55297,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54683,13 +55335,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -54718,13 +55373,16 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [
         "propext"
       ],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/json-predicates.ts#lengthOf"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/JsonPredicates.lean",
       "full": null,
@@ -74253,7 +74911,8 @@
       ],
       "boundaries": [],
       "callers": [
-        "v:apps/schema-union-widening.ts#isPathRef"
+        "v:apps/schema-union-widening.ts#isPathRef",
+        "v:apps/schema-union-widening.ts#literal"
       ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
@@ -74409,11 +75068,14 @@
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
-        "a:unread-code.debugger"
+        "a:unread-code.debugger",
+        "c:callers"
       ],
       "axioms": [],
       "boundaries": [],
-      "callers": [],
+      "callers": [
+        "v:apps/schema-union-widening.ts#literal"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/SchemaUnionWidening.lean",
       "full": null,
@@ -74715,6 +75377,7 @@
         "model-fault"
       ],
       "callers": [
+        "v:apps/schema-union-widening.ts#literal",
         "v:apps/schema-union-widening.ts#refText"
       ],
       "externals": [],
