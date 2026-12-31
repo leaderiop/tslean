@@ -28,6 +28,14 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
   - "spec/components/016-construct-coverage.md"
+  - "docs/unsupported-features.md"
+  - "packages/cli/test/oracle-build.test.ts"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/front/test/fixtures/construct-coverage/codes/front.ts"
+  - "packages/front/test/fixtures/construct-coverage/rows/declarations.ts"
+  - "packages/front/test/held-early.test.ts"
+  - "packages/front/test/overload-implementations.test.ts"
+  - "packages/translate/test/mutation-names-lean-names.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -85,3 +93,7 @@ let limit = 10                          // never written: E231
 - obj-O3 waits for T-P6-785 and reviews this task now. The work starts from its interim commit 9136ddcd4, on the branch `tsl/T-P6-325b` and a worktree of its own; `tsl/T-P6-325` stays as it is.
 - Open there: the front test and the layout test have never run, the mutants, the type checks, the older tests that expect `<anonymous>` or TSL-E510, and one commit for each form.
 - `touches` + the 7 files that the interim commit changes besides.
+
+### 2026-12-31T18:41Z · obj-O1-rev-430 · touches + the older tests and the samples that hold what this task changes
+- Tests that expect `<anonymous>` for a nameless default function or `TSL-E510` for a name that gets a `_` now, the samples of the construct coverage, and the page made from them.
+- The reviewer is obj-O6, not obj-O3, which wrote most of the code (order of the coordinator).
