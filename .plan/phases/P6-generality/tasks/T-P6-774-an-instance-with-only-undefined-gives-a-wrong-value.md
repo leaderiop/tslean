@@ -3,7 +3,7 @@ id: T-P6-774
 title: "A generic instance whose type argument leaves only undefined, or loses one of two nils, gives a wrong value: refuse it by name"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: "2026-12-31T07:50Z"
 size: S
@@ -40,11 +40,19 @@ No instance of a generic function gives a value that Node does not give, because
 3. The conversion of such reads stays in T-P6-767.
 
 ## Acceptance criteria
-- [ ] The wrong forms are refused by name; red before
-- [ ] Rows against Node with and without generics, for what stays accepted
-- [ ] The number of declarations it refuses in all recordings and the generality projects
-- [ ] Hand-applied mutants of the rule are killed
+- [x] The wrong forms are refused by name; red before
+- [x] Rows against Node with and without generics, for what stays accepted
+- [x] The number of declarations it refuses in all recordings and the generality projects
+- [x] Hand-applied mutants of the rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T08:13Z · obj-O6 · claimed → review
+**Did**: `packages/translate/src/instance-nils.ts#lostNil`, asked at the start of `funs.ts#emitFunction`. For an instance it compares the type of each read with the type of its place (local, loop variable, lambda parameter, field, element, tuple member, result of a call), at any depth, and refuses the instance by name when the place holds only a nil, or has lost one of two nils, while the read says more. A pair of types is asked once: a type that shares its parts otherwise did not end. In `expr/eq.ts`, `=== null` on a value that is `null | undefined` and nothing else is refused, with and without generics.
+**Closed beside the known forms**: a list named by a local first (`const u = t; u[0]`), and a read inside a callback.
+**Count**: 0 of the 207 instances in the 561 recorded programs that existed before. Generality projects: 0, which says little: compare-versions, std-semver and tempo have no instance that reaches the translator, zod has 3, luxon is refused as a project (TSL-E007).
+**Checks**: the new test file 3 of 3 (19 functions against Node in the real Lean compiler, 25 instances refused by name, the rule alone on hand-built TSIR); 27 of 27 hand mutants killed; tsc, test types; the emitted texts of 566 recorded programs equal to main except the new fixture. Gate groups on e185bb81d: static-steps, guards, source-rows green; source-readers red on `import-layers-translate.test.ts` alone, because the new file had no layer. With the layer (the commit after it) that test file is green; the whole group was not run again by me. Not run by me: whole suites, `pnpm check`.
+**Not refused**: a place without any nil under a read with one (`{ a: n }` at `a: number | undefined`). Lean rejects it today; T-P6-767 converts it.
+**Next**: T-P6-767 moves onto this and narrows the refusal to what it does not convert.
