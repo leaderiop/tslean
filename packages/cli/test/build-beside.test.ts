@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
-import { settled } from "../src/lean/settled.ts"
+import { settled } from "../src/lean/index.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { CLI, ENV, REPO, removeScratch, tempDir, testStore, tsProject } from "./support/verify-run.ts"
 

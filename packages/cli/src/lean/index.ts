@@ -14,7 +14,7 @@ export { toolchainVersion, checkToolchainVersion, checkToolchainVersionAsync, is
 export { giveUpKeptLibrary, settleKeptLibrary } from "./kept-library.ts"
 export type { KeptLibrary } from "./kept-library.ts"
 export { alteredLine, alteredProgram } from "./built.ts"
-export { FolderChanges } from "./settled.ts"
+export { FolderChanges, settled } from "./settled.ts"
 export { readLakefile, auditPackages } from "./lakefile.ts"
 export type { Lakefile, WorkspaceFinding } from "./lakefile.ts"
 export { WORKSPACE_LAKEFILE_HEADER, checkWorkspace, emptyWorkspace, foreignEntry, isInside, prepareProofs, prepareWorkspace, proofsWorkspace } from "./workspace.ts"
