@@ -269,9 +269,11 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     const child = start("--merge")
     const ended = new Promise((resolve) => child.on("exit", resolve))
     await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start a\n"))
+    const second = readFileSync(`/proc/${child.pid}/task/${child.pid}/children`, "utf8").trim()
+    expect(second).toMatch(/^\d+$/)
     child.kill("SIGTERM")
     expect(await ended).toBe(143)
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    await until(() => !existsSync(`/proc/${second}`)) // it ends its checks a moment after the first gate has gone, and under load that took 2 s
     rmSync(path.join(dir, "hold-a"))
     await new Promise((resolve) => setTimeout(resolve, 1000))
     expect(readFileSync(notes, "utf8")).not.toContain("end a")
