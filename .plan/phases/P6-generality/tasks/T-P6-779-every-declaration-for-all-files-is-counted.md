@@ -19,6 +19,8 @@ touches:
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
   - "packages/front/test/missing-answers.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-visible-calls/**"
   - "vitest.config.ts"
   - "spec/components/005-tsir-v0.md"
   - ".plan/mutation-scope.json"
