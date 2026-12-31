@@ -195,7 +195,7 @@ function emptyMapAtItsPlace(ctx: LowerContext, node: Node, ref: BuiltinRef, args
   const type = place?.k === "option" ? place.some : place
   if (type !== undefined) return type.k === "map" && type.plain !== true ? { type } : undefined
   const demanded = checkerContextualType(ctx, node)
-  if (demanded === undefined || !["Map", "ReadonlyMap"].includes(ctx.adapter.libraryTypeName(demanded) ?? "")) return undefined
+  if (demanded === undefined || !["Map", "ReadonlyMap"].includes(certain(() => ctx.adapter.libraryTypeName(demanded)) ?? "")) return undefined
   const refusal = mapType(ctx.types, demanded, node, 0)
   return "code" in refusal ? { refusal } : undefined
 }

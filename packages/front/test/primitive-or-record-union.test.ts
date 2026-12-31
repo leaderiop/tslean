@@ -53,6 +53,8 @@ describe("a union of primitive members and one record maps to a typeofUnion with
     expect(unionAt(e, paramsOf(e, "dated")[0])).toMatchObject({ name: "StringOrDateOrOpts", members: [STR, DATE_VALUE_TYPE, opts] })
     expect(unionAt(e, paramsOf(e, "dateOnly")[0])).toMatchObject({ name: "DateOrMutable", members: [DATE_VALUE_TYPE, ref(e, "Mutable")] })
     expect(unionAt(e, paramsOf(e, "flag")[0])).toMatchObject({ name: "BigintOrBooleanOrOpts", members: [{ k: "bigint" }, { k: "bool" }, opts] })
+    // A bigint literal is a `bigint` (T-P6-323).
+    expect(unionAt(e, paramsOf(e, "besideBigintLiteral")[0]).members).toEqual([{ k: "bigint" }, opts])
     expect(unionAt(e, paramsOf(e, "inline")[0]).members).toMatchObject([NUM, { k: "ref" }])
     expect(paramsOf(e, "absent")).toEqual([{ k: "option", some: paramsOf(e, "textFirst")[0], none: "null" }])
   })
@@ -89,7 +91,7 @@ describe("the static type decides the run-time test, or the union is refused (T-
 
   it("a second object member with no tag, and an object member that is no record, are TSL-E103", async () => {
     const e = await extracted()
-    for (const name of ["twoRecords", "dateTwoRecords", "besideArray", "besideMap", "besideFunction", "besideDictionary", "besideRecordMap", "besideBigintLiteral", "besideSymbol"]) {
+    for (const name of ["twoRecords", "dateTwoRecords", "besideArray", "besideMap", "besideFunction", "besideDictionary", "besideRecordMap", "besideSymbol"]) {
       expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
     }
     expect(moduleOf(e).types.filter((t) => t.k === "record" && t.fields.some((f) => f.name === "undone"))).toEqual([])
