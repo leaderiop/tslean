@@ -115,6 +115,17 @@ describe("spreadMerge: one value per slot, later source wins", () => {
     expect(defectMet(() => translated(merge(ref("R"), spread(v("maybe", ref("Maybe"))))))).toContain("spreadMerge required field a has no source")
   })
 
+  // 2 ways through the conditionals, and 16: from `MERGE_WAYS_MIN` on each conditional is written once.
+  it.each([1, 4])("a required slot is refused only where a conditional spread may give it (T-P6-790), with %i of them", (count) => {
+    const beside = (then: ObjectSource[], ...first: ObjectSource[]): TsirExpr => merge(ref("R"), ...first, ...Array.from({ length: count }, (_, i) => when(v("c", BOOL), i === 0 ? then : [props(prop("k", num(i)))], [])))
+    expect(defectMet(() => translated(beside([props(prop("k", num(9)))])))).toContain("spreadMerge required field a has no source")
+    // The optional key of a spread value is no conditional spread.
+    expect(defectMet(() => translated(beside([props(prop("k", num(9)))], spread(v("ma", ref("MaybeA"))))))).toMatch(/spreadMerge required field a has (?:no source|only optional sources)/)
+    const refused = { status: "refused", code: "TSL-E500", detail: expect.stringContaining("requires the key `a`, which a conditional spread may leave out") }
+    expect(translated(beside([props(prop("a", num(9)))])).outcome).toMatchObject(refused)
+    expect(translated(beside([when(v("d", BOOL), [spread(v("full", ref("Full")))], [])])).outcome).toMatchObject(refused)
+  })
+
   it("a spreadMerge at a type that is not a record is an internal error", () => {
     expect(defectMet(() => translated(merge(NUM)))).toContain("spreadMerge needs a record type")
   })
