@@ -186,8 +186,8 @@ function refuseUnserialized(ctx: LowerContext, args: readonly TsirExpr[], nodes:
 }
 
 /** The type of `new Map()` with no type arguments and no entries, which the library declares `Map<any, any>` whatever its place is: the map its
- * place takes (T-P6-323). An empty map is a map of any keys and values. A map with no form there is refused for what it is (`Map<bigint, string>`).
- * `undefined` for any other call, and where the place is no map. */
+ * place takes (T-P6-323). An empty map is a map of any keys and values. A place whose type has no form is refused for that type
+ * (`Map<bigint, string>`). `undefined` for any other call, and where the place is no map. */
 function emptyMapAtItsPlace(ctx: LowerContext, node: Node, ref: BuiltinRef, args: readonly TsirExpr[]): TypeAt | undefined {
   if (ref.placement !== "constructor" || ref.owner !== "Map" || args.length > 0) return undefined
   if ((node as unknown as { readonly typeArguments?: readonly Node[] }).typeArguments !== undefined) return undefined
@@ -195,7 +195,7 @@ function emptyMapAtItsPlace(ctx: LowerContext, node: Node, ref: BuiltinRef, args
   const type = place?.k === "option" ? place.some : place
   if (type !== undefined) return type.k === "map" && type.plain !== true ? { type } : undefined
   const demanded = checkerContextualType(ctx, node)
-  if (demanded === undefined || !["Map", "ReadonlyMap"].includes(certain(() => ctx.adapter.libraryTypeName(demanded)) ?? "")) return undefined
+  if (demanded === undefined) return undefined
   const refusal = mapType(ctx.types, demanded, node, 0)
   return "code" in refusal ? { refusal } : undefined
 }

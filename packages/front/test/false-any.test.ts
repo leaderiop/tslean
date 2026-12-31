@@ -20,7 +20,7 @@ describe("what is refused as `any` and is none (T-P6-323)", () => {
     const { outcomes } = await own
     const codes = Object.fromEntries(outcomes.flatMap((o) => (o.status === "refused" ? [[o.decl.slice(o.decl.indexOf("#") + 1), o.codes] as const] : [])))
     const any = ["TSL-E100"]
-    expect(codes).toEqual({ parsed: any, anyValues: any, anyArguments: any, noPlace: any, anyLet: any, anyWritten: any, deadWrite: any, builtList: ["TSL-E116"], unknownPlace: any, inferred: any, bigintKey: ["TSL-E113"], anyLater: any, anyRead: any, pushed: ["TSL-E116"], pushedAtOnce: ["TSL-E116"], noEntries: ["TSL-E205"], noType: ["TSL-E213"], closureBefore: ["TSL-E302"], closureBeforeTest: ["TSL-E302"], closureInPlace: any })
+    expect(codes).toEqual({ parsed: any, anyValues: any, anyArguments: any, noPlace: any, anyLet: any, anyWritten: any, deadWrite: any, builtList: ["TSL-E116"], unknownPlace: any, inferred: any, bigintKey: ["TSL-E113"], bigintKeyOrNone: ["TSL-E113"], anyLater: any, anyRead: any, pushed: ["TSL-E116"], pushedAtOnce: ["TSL-E116"], noEntries: ["TSL-E205"], noType: ["TSL-E213"], closureBefore: ["TSL-E302"], closureBeforeTest: ["TSL-E302"], closureInPlace: any })
   })
 
   it("each has the type of its place, and of its reads", async () => {

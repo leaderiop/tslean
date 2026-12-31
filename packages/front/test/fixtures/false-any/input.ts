@@ -9,6 +9,7 @@ export function deadWrite(): number { let y; y = "a"; y = 1; return y }
 export function builtList(): number { const a = []; a.push(1); return a.length }
 export function unknownPlace(): number { const o: unknown = new Map(); return typeof o === "object" ? 1 : 0 }
 export function bigintKey(x: 5n): number { const m: Map<bigint, string> = new Map(); m.set(x, "v"); return m.size }
+export function bigintKeyOrNone(q: boolean): number { const m: Map<bigint, string> | undefined = q ? new Map() : undefined; return m === undefined ? 0 : m.size }
 export function inferred(o: Map<string, number> | undefined): number { const m = o ?? new Map(); return m.size }
 export function anyLater(b: boolean, s: string): number { let y; y = 1; if (b) y = JSON.parse(s); return 3 }
 export function anyRead(b: boolean, s: string): number { let y; if (b) y = 1; else y = JSON.parse(s); return y }
