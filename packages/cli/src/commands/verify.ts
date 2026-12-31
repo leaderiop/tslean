@@ -22,7 +22,7 @@ import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem } from "../lean/judge.ts"
-import { DEFECT_EXIT, DEFECT_HELP, NO_RESULT_HELP, failingOnDefects, unexpected } from "../pipeline/defects.ts"
+import { DEFECT_EXIT, DEFECT_HELP, NO_RESULT_HELP, NoResult, failingOnDefects, unexpected } from "../pipeline/defects.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
 import { byString, declarationsBehind, indexMaps, namedExactly, relative, toPosix, tsPath, typesByShape } from "../pipeline/locate.ts"
@@ -1181,10 +1181,19 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
 }
 
 /** Removes what an earlier run wrote at `path`: a run that ends without a verdict must not leave it for the new answer (T-P6-757). What is no
- * regular file stays (`/dev/null`), and so does where a link of the system leads (`/dev/stdout`). */
+ * regular file stays (`/dev/null`), and so does where a link of the system leads (`/dev/stdout`). A file that can be written and not removed, in a
+ * folder that is closed or as a mount of its own, is emptied. */
 function removeOld(path: string): void {
-  if (/^\/(?:dev|proc)\//.test(path) || statSync(path, { throwIfNoEntry: false })?.isFile() !== true) return
-  rmSync(realpathSync(path), { force: true })
+  if (/^\/(?:dev\/(?:std(?:in|out|err)$|fd\/)|proc\/)/.test(path) || statSync(path, { throwIfNoEntry: false })?.isFile() !== true) return
+  try {
+    rmSync(realpathSync(path), { force: true })
+  } catch {
+    try {
+      writeFileSync(path, "")
+    } catch (error) {
+      throw new NoResult(`what an earlier run wrote is still at ${path}, for it can be neither removed nor emptied: ${(error as Error).message}`)
+    }
+  }
 }
 
 function writeReport(path: string, report: unknown): string {

@@ -11,7 +11,7 @@ import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, alteredOracle, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, realFiles, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
 import { outsideScopeLines } from "../lean-comparison.ts"
 import { emittedForm, SOURCE_FORM, sourcesRanLine, type EmittedForm } from "../pipeline/emitted-form.ts"
-import { DEFECT_EXIT, DEFECT_HELP, defectsMet, failingOnDefects } from "../pipeline/defects.ts"
+import { DEFECT_EXIT, DEFECT_HELP, NO_RESULT_EXIT, defectsMet, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS } from "../pipeline/layout.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, removeTree } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
@@ -48,7 +48,8 @@ import type { InterruptGuard } from "../pipeline/oracle-build.ts"
  * case floor is met, and an exported function was compared, or the modules run export none at all), in every zone run; 1 it
  * fails; 3 nothing failed and nothing of what the run owed was compared (T-P6-411, {@link owed}); 2 usage error, a zone refusal, unreadable TSIR or pin, a pin of other
  * run parameters, or the oracle does not build (or its build outlived the
- * bound: `oracle build timed out after <N>s`); 4 ts-lean met an error of its own, nothing is compared.
+ * bound: `oracle build timed out after <N>s`); 4 ts-lean met an error of its own, nothing is compared; 5 another build changed the
+ * files of the oracle while they were read (T-P6-757).
  *
  * SIGINT and SIGTERM (T-RUN-13, as `analyze` since T-RUN-09): the oracle build
  * is asynchronous, so the handler runs while `lake` does; it kills that lake
@@ -236,6 +237,8 @@ Exit codes:
      a --zone for a program that reads none, unreadable TSIR or --pin, a --pin of other run parameters,
      or the oracle does not build (or timed out), or is not what its build made
 ${DEFECT_HELP}; nothing is compared
+  ${NO_RESULT_EXIT}  no result: another build changed the compiled files of the oracle while they
+     were read; nothing is compared. Start it again when that build has ended
 
 A function that Node itself cannot stop (docs/cli.md) is reported like one that
 does not end. Before Node 22.15, and on Windows, a run without --jobs then ends

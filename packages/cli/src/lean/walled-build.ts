@@ -4,11 +4,11 @@ import { basename, dirname, join, resolve } from "node:path"
 import type { LeanRun } from "./adapter.ts"
 import { buildKey, copyListed, digest, listOf, ownFile, writeListed } from "./build-store.ts"
 import type { BuildStore, Listed } from "./build-store.ts"
-import { alteredIn } from "./built.ts"
+import { BUILT, alteredIn } from "./built.ts"
 import { exists, readLakefile, relativePath } from "./lakefile.ts"
 import type { Lakefile } from "./lakefile.ts"
 import type { PackageBuild } from "./proof-build.ts"
-import { FolderChanges, isGone, settled } from "./settled.ts"
+import { FolderChanges, isGone, notListed, settled } from "./settled.ts"
 import type { Place, Wall } from "./wall.ts"
 import { LAKE_ENV, NO_ARTIFACT_CACHE, manifestText } from "./workspace.ts"
 
@@ -47,7 +47,7 @@ export interface WalledBuilds {
   readonly keeps: boolean
   /** The packages that were built and do not stay, by their names, each with the reason. */
   readonly unkept: ReadonlyMap<string, string>
-  /** Throws {@link FolderChanges} when a compiled file of the repository is no longer the one that the builds saw. */
+  /** Throws {@link FolderChanges} when a compiled file of the repository, or of a package that was built outside, is no longer the one that the builds saw. */
   unmoved(): void
   close(): void
 }
@@ -83,6 +83,8 @@ export function walledBuilds({ wall, repository, store, release, run }: {
   const home = { dir: realpathSync(repository), lakefile: readLakefile(repository) }
   const unkept = new Map<string, string>()
   const ours = new Map<string, { readonly at: string; readonly files: readonly Listed[] }>()
+  /** What was copied of each package that was built outside, such as the generated library. */
+  const outside = new Map<string, readonly Listed[]>()
 
   /** The modules of the repository with their compiled files, and nothing else of it. */
   const oursWith = (modules: readonly string[]): { readonly at: string; readonly files: readonly Listed[] } => {
@@ -90,15 +92,26 @@ export function walledBuilds({ wall, repository, store, release, run }: {
     const known = ours.get(id)
     if (known !== undefined) return known
     const at = join(folder, `ours-${ours.size}`)
-    const pathsNow = (): readonly string[] => modules.flatMap((module) => {
-      const path = module.split(".").join("/")
-      const source = home.lakefile.libraries.map((l) => join(l.srcDir, `${path}.lean`)).find((file) => exists(join(home.dir, file)))
-      const made = ["lib/lean", "ir"].flatMap((kind) => {
-        const dir = join(BUILD, kind, dirname(path))
-        return exists(join(home.dir, dir)) ? readdirSync(join(home.dir, dir)).filter((name) => name.startsWith(`${basename(path)}.`)).map((name) => join(dir, name)) : []
+    const pathsNow = (): readonly string[] => {
+      const listed = new Map<string, readonly string[]>()
+      const namesIn = (dir: string): readonly string[] => {
+        const names = listed.get(dir) ?? (exists(join(home.dir, dir)) ? readdirSync(join(home.dir, dir)) : [])
+        listed.set(dir, names)
+        return names
+      }
+      return modules.flatMap((module) => {
+        const path = module.split(".").join("/")
+        const source = home.lakefile.libraries.map((l) => join(l.srcDir, `${path}.lean`)).find((file) => exists(join(home.dir, file)))
+        const made = ["lib/lean", "ir"].flatMap((kind) => {
+          const dir = join(BUILD, kind, dirname(path))
+          return namesIn(dir).filter((name) => name.startsWith(`${basename(path)}.`)).map((name) => join(dir, name))
+        })
+        // Each was built before this.
+        const away = [".olean", ".trace"].map((ending) => join(BUILT, `${path}${ending}`)).find((file) => !made.includes(file))
+        if (away !== undefined) throw notListed(join(home.dir, away))
+        return [...(source === undefined ? [] : [source]), ...made]
       })
-      return [...(source === undefined ? [] : [source]), ...made]
-    })
+    }
     const settings = [LAKEFILE, TOOLCHAIN, MANIFEST].filter((name) => exists(join(home.dir, name)))
     // Another build can write there. What was copied fits together, or it is copied again.
     const files = settled(join(home.dir, BUILD), () => {
@@ -160,11 +173,13 @@ export function walledBuilds({ wall, repository, store, release, run }: {
         const other = copyOf(dir, plan.sees.slice(0, i))
         if (exists(join(dir, BUILD))) {
           const to = join(other.at, BUILD)
-          other.built = settled(join(dir, BUILD), () => {
+          const built = settled(join(dir, BUILD), () => {
             rmSync(to, { recursive: true, force: true })
             mkdirSync(to, { recursive: true })
             return copyListed(join(dir, BUILD), to, regularFiles(join(dir, BUILD)))
           })
+          other.built = built
+          outside.set(dir, built)
         }
       }
       const copy = copyOf(plan.dir, plan.sees)
@@ -202,6 +217,7 @@ export function walledBuilds({ wall, repository, store, release, run }: {
         copy.built = listOf(build)
         const files = regularFiles(build)
         if (files.length > 0) {
+          outside.delete(plan.dir)
           rmSync(join(plan.dir, BUILD), { recursive: true, force: true })
           copyListed(build, join(plan.dir, BUILD), files)
         }
@@ -226,16 +242,27 @@ export function walledBuilds({ wall, repository, store, release, run }: {
     keeps: store !== null && release !== null,
     unkept,
     unmoved: () => {
-      for (const { files } of ours.values()) for (const { path, sha256 } of files) {
-        if (!path.endsWith(".olean")) continue
-        let now: string
-        try {
-          now = digest(readFileSync(join(home.dir, path)))
-        } catch (error) {
-          if (!isGone(error)) throw error
-          now = "gone"
+      const hold = (build: string, dir: string, files: readonly Listed[]): void => {
+        for (const { path, sha256 } of files) {
+          if (!path.endsWith(".olean")) continue
+          let now: string
+          try {
+            now = digest(readFileSync(join(dir, path)))
+          } catch (error) {
+            if (!isGone(error)) throw error
+            now = "gone"
+          }
+          if (now !== sha256) throw new FolderChanges(build, join(dir, path))
         }
-        if (now !== sha256) throw new FolderChanges(join(home.dir, BUILD), join(home.dir, path))
+      }
+      for (const { files } of ours.values()) hold(join(home.dir, BUILD), home.dir, files)
+      for (const [dir, files] of outside) {
+        const build = join(dir, BUILD)
+        hold(build, build, files)
+        // One that was away when the others were copied: the builds did without it.
+        const copied = new Set(files.map(({ path }) => path))
+        const late = regularFiles(build).find((path) => path.endsWith(".olean") && !copied.has(path))
+        if (late !== undefined) throw new FolderChanges(build, join(build, late))
       }
     },
     // A Lake that was just killed can still let go of files there.

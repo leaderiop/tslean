@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { settled } from "../src/lean/index.ts"
@@ -16,11 +16,22 @@ const existsSync = (path: string): boolean => statSync(path, { throwIfNoEntry: f
 const BESIDE = `
 import fs from "node:fs"
 import { syncBuiltinESMExports } from "node:module"
-const { file, how, from = 1, to = 1 } = JSON.parse(process.env.BESIDE)
+import { basename, dirname } from "node:path"
+const { file, how, from = 1, to = 1, by } = JSON.parse(process.env.BESIDE)
 const real = fs.readFileSync
 let reads = 0
+// Lake removes the files of a module before it builds it: they are not in the listing that the function "by" makes.
+const list = fs.readdirSync
+let lists = 0
+Error.stackTraceLimit = 50
+fs.readdirSync = (path, ...rest) => {
+  const all = list(path, ...rest)
+  if (how !== "away" || String(path) !== dirname(file) || !new Error().stack.includes("at " + by + " ")) return all
+  lists += 1
+  return lists < from || lists > to ? all : all.filter((entry) => !(entry.name ?? entry).startsWith(basename(file, ".olean") + "."))
+}
 fs.readFileSync = (path, ...rest) => {
-  if (typeof path !== "string" || !path.startsWith(file)) return real(path, ...rest)
+  if (how === "away" || typeof path !== "string" || !path.startsWith(file)) return real(path, ...rest)
   reads += 1
   if (reads < from || reads > to) return real(path, ...rest)
   if (how === "bug") throw new TypeError("nothing expects this")
@@ -40,14 +51,17 @@ describe("a build beside verify (T-P6-757)", { timeout: 900_000 }, () => {
   let project: string
   let plain: string
 
-  /** `verify` with a report and a digest of an earlier run at their paths. */
-  const verify = (beside: { readonly file?: string; readonly how?: string; readonly from?: number; readonly to?: number } = {}) => {
+  /** `verify` with a report and a digest of an earlier run at their paths, in a folder where nothing can be removed (`closed`), or with no store of
+   * builds (`kept: false`): then the generated library is built outside the wall, and the builds behind it get a copy. */
+  const verify = (beside: { readonly file?: string; readonly how?: string; readonly from?: number; readonly to?: number; readonly by?: string } = {}, { closed = false, kept = true } = {}) => {
     const out = tempDir("tsl-beside-out-")
     const [report, digest] = [join(out, "r.json"), join(out, "d.json")]
     for (const path of [report, digest]) writeFileSync(path, "of an earlier run")
-    const env = { ...ENV, TSL_BUILD_STORE: "on", NODE_OPTIONS: `${ENV.NODE_OPTIONS ?? ""} --import=file://${join(dir, "beside.mjs")}`, BESIDE: JSON.stringify({ file: "/none", ...beside }) }
+    if (closed) chmodSync(out, 0o555)
+    const env = { ...ENV, TSL_BUILD_STORE: kept ? "on" : "off", NODE_OPTIONS: `${ENV.NODE_OPTIONS ?? ""} --import=file://${join(dir, "beside.mjs")}`, BESIDE: JSON.stringify({ file: "/none", ...beside }) }
     const args = ["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "ws"), "--report", report, "--digest", digest, "--proofs", "P", "--proof-dir", join(dir, "proofs")]
-    const { code, stdout, stderr } = runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", join(import.meta.dirname, "support/verify-in-store.ts"), store, ...args], { cwd: REPO, env, limitMs: 800_000 })
+    const { code, stdout, stderr } = runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", ...(kept ? [join(import.meta.dirname, "support/verify-in-store.ts"), store] : [CLI, "verify"]), ...args], { cwd: REPO, env, limitMs: 800_000 })
+    chmodSync(out, 0o755)
     const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : null)
     return { code, stdout, stderr, report: read(report), digest: read(digest) }
   }
@@ -78,6 +92,27 @@ describe("a build beside verify (T-P6-757)", { timeout: 900_000 }, () => {
     expect({ code, stderr, report, digest }).toEqual({ code: 5, stderr: changes, ...none })
   })
 
+  it("the files of a module are away when the folder is listed: once is as if nothing was, at each look there is no verdict", () => {
+    const once = verify({ file: OLEAN, how: "away", by: "pathsNow" })
+    expect({ code: once.code, stderr: once.stderr }).toEqual({ code: 0, stderr: "" })
+    expect(once.report).toBe(plain)
+    const { code, stderr, report, digest } = verify({ file: OLEAN, how: "away", by: "pathsNow", to: 1e9 })
+    expect({ code, stderr, report, digest }).toEqual({ code: 5, stderr: changes, ...none })
+  })
+
+  it("the files of a module of the generated library are away when it is copied, and there again at both marks: no verdict", () => {
+    const { code, stderr, report, digest } = verify({ file: join(dir, "ws/.lake/build/lib/lean/TsLeanProject/Shapes.olean"), how: "away", by: "regularFiles" }, { kept: false })
+    expect({ code, report, digest }).toEqual({ code: 5, ...none })
+    expect(stderr).toMatch(/^error: no result: \S+ changes while it is read \(\S+Shapes\.olean\), .*\n$/)
+  })
+
+  it("a report in a folder where nothing can be removed is written as before", () => {
+    const { code, stderr, report, digest } = verify({}, { closed: true })
+    expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
+    expect(report).toBe(plain)
+    expect(digest).not.toBe("of an earlier run")
+  })
+
   it("a compiled file that is another one when all is read: no verdict, whatever the steps said", () => {
     const { code, stderr, report, digest } = verify({ file: OLEAN, how: "other", from: 2, to: 1e9 })
     expect({ code, stderr, report, digest }).toEqual({ code: 5, stderr: changes, ...none })
@@ -106,6 +141,39 @@ describe("a build beside verify (T-P6-757)", { timeout: 900_000 }, () => {
     expect(said(["--no-such-flag"], {})).toEqual({ code: 2, left: [true, true] })
     // Found out after Lean was asked.
     expect(said(["--namespace", "not a name"], {})).toEqual({ code: 2, left: [true, true] })
+  })
+
+  it("an old report that cannot be removed is emptied, and one that cannot be emptied either is said", () => {
+    const out = tempDir("tsl-beside-out-")
+    const report = join(out, "r.json")
+    const noLean = (path: string) => {
+      const { code, stderr } = runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, "verify", "--project", join(project, "tsconfig.json"), "--report", path], { cwd: REPO, env: { ...ENV, TSL_LAKE: join(out, "no-lake") } })
+      return { code, stderr }
+    }
+    writeFileSync(report, "of an earlier run")
+    chmodSync(out, 0o555)
+    try {
+      expect(noLean(report).code).toBe(2)
+      expect(readFileSync(report, "utf8")).toBe("")
+      writeFileSync(report, "of an earlier run")
+      chmodSync(report, 0o444)
+      const { code, stderr } = noLean(report)
+      expect(code).toBe(5)
+      expect(stderr).toContain(`error: no result: what an earlier run wrote is still at ${report}, for it can be neither removed nor emptied: EACCES`)
+      expect(readFileSync(report, "utf8")).toBe("of an earlier run")
+    } finally {
+      chmodSync(out, 0o755)
+    }
+    // Regular files lie there too; only what leads elsewhere is left alone.
+    if (!existsSync("/dev/shm")) return
+    const shared = mkdtempSync("/dev/shm/tsl-beside-")
+    try {
+      writeFileSync(join(shared, "r.json"), "of an earlier run")
+      expect(noLean(join(shared, "r.json")).code).toBe(2)
+      expect(existsSync(join(shared, "r.json"))).toBe(false)
+    } finally {
+      rmSync(shared, { recursive: true, force: true })
+    }
   })
 
   it("a compiled file of the generated library that is another one after the proofs were built: only the marks see it, and there is no verdict", () => {

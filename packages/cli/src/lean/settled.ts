@@ -19,6 +19,9 @@ const pause = (ms: number): void => {
 /** Did a file go between the listing and the reading? */
 export const isGone = (error: unknown): error is Error & { readonly path?: string } => (error as { readonly code?: unknown } | null)?.code === "ENOENT"
 
+/** A file that the listing did not have and that must be there. Lake removes the files of a module before it builds it, so they are away for as long as that takes. */
+export const notListed = (path: string): Error => Object.assign(new Error(`${path} is not there`), { code: "ENOENT", path })
+
 /** What `look` says of the compiled files in `folder`. It lists them and then reads each, and another build can replace them meanwhile
  * (T-P6-757): when a file is gone, or `unfit` names one that is not what its build wrote down, it looks at everything again. A file that is gone at
  * each look ends in {@link FolderChanges}. One that stays the same wrong file is damaged, not half written: that is for `alteredModules`. */

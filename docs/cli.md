@@ -194,7 +194,8 @@ ended. The same holds for any other error of the system, such as a full disk. An
 that nobody expected exits **4**, with the stack on standard error. So exit **1** of `verify` always comes with a
 report whose verdict is `fail`, or with a refuted claim under `--gate`. A report
 or digest of an earlier run at the paths you gave is removed, also when Lean is missing: when there is one at the end, it is
-of this run. Only a usage error (exit **2**, such as an unknown flag) removes nothing.
+of this run. A file that can be written but not removed is emptied instead; when that fails too, the run exits **5**
+and says that the old one is still there. `drt` exits **5** too when another build changes the files of its oracle. Only a usage error (exit **2**, such as an unknown flag) removes nothing.
 
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 

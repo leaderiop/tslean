@@ -713,12 +713,14 @@ has no result (exit 5). It takes about one second of processor time for the corp
 Another build can write in these folders while `verify` reads them (T-P6-757). A file that is gone when it is read, or that is not yet the one of
 its trace, makes `verify` look at the whole folder again, for 3 seconds. When the folder does not come to rest,
 `verify` has no result: it names the folder and a file, and exits 5 without a report. The compiled modules of the repository that a build behind the wall saw
-are compared once more at the end; when one is another file by then, there is no result either, whatever the steps found.
+and those of the generated library are compared once more at the end; when one is another file by then, or was away when that build began, there is no
+result either, whatever the steps found. `drt` ends in the same way, exit 5, when the files of its oracle change while it reads them.
 
 Exit 1 of `verify` always comes with a report: the verdict is `fail`, or `--gate` refuses a claim that Node refutes. An error that nobody expected is never
 exit 1. One of the system (a file that cannot be read, a full disk) is no result, exit 5; any other is an error of `ts-lean`, exit 4, and so
 is a report that contradicts itself, which is not written. A run that was asked for a check and gives no verdict leaves no report and no digest of an earlier run at the
-paths it was given, also when Lean is missing (exit 2). Only a usage error leaves them.
+paths it was given, also when Lean is missing (exit 2): a file that can be written and not removed is emptied. When that fails too, there is no result,
+and the message says that the old file is still there. Only a usage error leaves them.
 
 Building a library runs its code. The wall of §1.2 keeps that code from everything
 else that `verify` reads and writes, and says what stays open. The audit also looks
