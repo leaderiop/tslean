@@ -495,10 +495,10 @@ JavaScript arguments) and returns the term.
 | `Context#Service.op` | `let op ← Lib.liftJs (receiver args)` (effect scope only); each argument is converted to the parameter it lands at (EL-COMP-005 §6.1, `parameter`) or refused `TSL-E512`; an omitted argument is the absent value of its parameter's type, the arguments from a rest parameter on are one list, and an operation of no parameter takes `()` |
 | `succeed(a)` / `fail(e)` | `Lib.succeed a` / `Lib.fail e`, when the argument's Lean type is the channel's (`A`, `E`); an argument of another type (a variant record into its `_tag` union, `Effect.fail<Fault>({ … })`) is refused (v0: no flow site converts the argument of a row) |
 | `sync(thunk)` | `Lib.sync (fun _ => t)` when the thunk's body lowers to a term `t`; a body with bindings (arithmetic, a narrowing read: each fails only with a model error) is the effect lambda `fun _ => do bindings; pure t`, run on each run; a thunk that calls a function that throws (a `liftJs`) is refused, since the model's `sync` cannot fail |
-| `map(ea, f)` / `flatMap(ea, f)` | `Lib.mapM f ea'` (a pure `f`) or `Lib.flatMapM f ea'`, `ea'` the embedded `ea`; `f` an expression-bodied arrow of at most one parameter (`() => b` ignores the value), emitted in an effect scope of the row's channels; `flatMap`'s callback result is brought to the row's success type (`never` by `Lib.mapM Empty.elim`) |
+| `map(ea, f)` / `flatMap(ea, f)` | `Lib.mapM f ea'` (a pure `f`) or `Lib.flatMapM f ea'`, `ea'` the embedded `ea`; `f` a function written in the call, or a function of the program by its name (`(x) => f(x)`, CCR-EL-794), emitted in an effect scope of the row's channels (`() => b` ignores the value; a block is run for the value it returns: `let m ← (do …); m r` where that is an Effect); `flatMap`'s callback result is brought to the row's success type (`never` by `Lib.mapM Empty.elim`) |
 | `catch(ea, h)` | `Lib.catchFail ea' h` (`ea'` keeps its error type); `h` may ignore the failure (`() => snd`, the *orElse* spelling); a side whose success is `never` (`(e) => Effect.fail(…)`) is mapped by `Lib.mapM Empty.elim` to the row's success type, and any other success mismatch is refused (the front end keeps one success type, `TSL-E405`) |
 | `catchTag(ea, "T", h)` | `Lib.catchTag Union.tsAs_T h ea'` when the result's error type is the protected effect's; `h` is given the `T` variant's record; refused (v0): a catch that narrows the error type |
-| the parameter of a row's callback (`map`, `flatMap`, `catch`, `catchTag`) | `fun (x : T) => b` when the value the row hands over is of the parameter's Lean type `T`; else `fun (p : S) => let x : T := c p; b`, `S` the type of the value and `c` its conversion to `T` (the conversion of a flow site); a rest parameter is the list of the one value. Refused `TSL-E512`: a value with no conversion, and a conversion that fills a field with `none`, since the front end looks for an excess own key only at a flow site |
+| the parameter of a row's callback (`map`, `flatMap`, `catch`, `catchTag`) | `fun (x : T) => b` when the value the row hands over is of the parameter's Lean type `T`; else `fun (p : S) => let x : T := c p; b`, `S` the type of the value and `c` its conversion to `T` (the conversion of a flow site); a rest parameter is the list of the one value; a further parameter is absent (`none`, or `[]` for a rest), and is refused `TSL-E500` for `flatMap`, which hands its fiber to a function whose `length` is 1. Refused `TSL-E512`: a value with no conversion, and a conversion that fills a field with `none`, since the front end looks for an excess own key only at a flow site |
 | `result(ea)` / `option(ea)` | `Lib.either ea'` / `Lib.option ea'` |
 | `all([e1, …, en])` | `fun r => do let a1 ← e1' r; …; pure (a1, …, an)`, left to right |
 | an Effect value at a wider Effect type | `Lib.embed π ι`, its success value converted by the flow-site conversion (`mapM`); a gen block whose inferred success type is a union of object literals rebuilds each variant as the declared record |
@@ -537,8 +537,8 @@ a backward-mode Effect function.
 Lean rejects): the `catchTag` narrowing case above; a callback parameter that
 would gain an optional field; a value conversion into a channel of
 `succeed`/`fail`; a union injection of an
-error channel (`E1` into `E1 | E2` as distinct carriers); a row callback with a
-block body or more than one parameter.
+error channel (`E1` into `E1 | E2` as distinct carriers); a row callback that is
+the value of a local or of an expression, since nothing says what it throws.
 
 **Ownership of a row's operands (T-P5-13, CCR-EL-327).** Every row the adapter
 lowers to a `libCall`, and `Effect.gen`, carries an R-External contract

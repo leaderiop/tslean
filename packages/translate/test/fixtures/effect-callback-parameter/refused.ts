@@ -26,10 +26,6 @@ export const gainsCaught = (l: N): Effect.Effect<number> => Effect.catch(Effect.
 /** A tuple is no list in Lean. */
 export const tupleAsList = (n: number): Effect.Effect<number> => Effect.map(Effect.succeed([n, 1] as const), (xs: readonly number[]) => xs.length)
 
-/** A default and a pattern are read in a block body, which no row has an emission for. */
-export const defaulted = (n: number | undefined): Effect.Effect<number> => Effect.map(Effect.succeed(n), (x: number = 5) => x + 1)
-export const destructured = (l: L): Effect.Effect<number> => Effect.map(Effect.succeed(l), ({ v }: V) => v ?? 0)
-
 /** The value keeps the keys its parameter does not name: the front end refuses what reads them. */
 export const keys = (l: L): Effect.Effect<number> => Effect.map(Effect.succeed(l), (x: V) => Object.keys(x).length)
 /** A converted value is another Lean value, so its identity is not observed. */

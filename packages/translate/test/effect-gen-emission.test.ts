@@ -222,8 +222,8 @@ describe("Effect emission (T-P5-03b, EL-COMP-011 §10)", () => {
     const expected: Readonly<Record<string, RegExp>> = {
       // `sync` cannot fail in the model: the thunk calls a thrower
       throwingSync: /^the thunk of `Effect\.sync` may fail \(it calls a function that throws\): .* must be a pure, total term \(EL-COMP-011 §4 `sync`\)$/,
-      // a throw in a row callback: only an expression-bodied callback is emitted
-      throwInCallback: /^`Effect\.map` whose callback is not an arrow of at most one parameter with an expression body has no emission/,
+      // a throw in the block of a row callback
+      throwInCallback: /^a `throw` inside an Effect computation has no emission/,
       // a declared thrower: its exception would be a defect, whose channel carries an untyped value
       declaredThrower: /^a call of `v:.*refused\.ts#strict`, which throws a declared type, inside an Effect computation has no emission/,
       // a function value: its exception could not be routed to the defect channel

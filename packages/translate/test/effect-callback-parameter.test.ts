@@ -105,8 +105,6 @@ describe("the parameter of the callback of an Effect row (T-P6-258)", () => {
       gainsInRest: `TSL-E512: ${excess("map", "z")}`,
       gainsCaught: `TSL-E512: ${excess("catch", "z")}`,
       tupleAsList: "TSL-E512: parameter at `Effect.map`'s callback: [num, 1] → num[] has no conversion",
-      defaulted: expect.stringMatching(/^TSL-E500: `Effect\.map` whose callback is not an arrow of at most one parameter with an expression body/),
-      destructured: expect.stringMatching(/^TSL-E500: `Effect\.map` whose callback is not an arrow of at most one parameter with an expression body/),
     })
     for (const [name, code] of [["keys", "TSL-E305"], ["same", "TSL-E303"], ["written", "TSL-E313"]] as const) expect(status.get(`v:${REFUSED}#${name}`), name).toMatchObject({ status: "refused", codes: [code] })
     const text = moduleText(mod).join("\n")

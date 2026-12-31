@@ -20,11 +20,12 @@ import { emitRebinding, emitTakenRead } from "./rebinding.ts"
 
 /** The call of an external function. */
 export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, ctx: DeclarationScope): Emission {
-  if (isEffectScope(ctx)) return refuse("TSL-E500", `the external call \`${expr.ext}\` inside an Effect computation has no emission: its exception could not be routed to the defect channel (EL-COMP-011 §2)`)
   const rebinding = ctx.rebindings.get(expr)
   if (rebinding !== undefined) return emitRebinding(expr, rebinding, ctx)
   const taken = takenReadOf(expr)
   if (taken !== undefined) return emitTakenRead(expr, taken.rebinding, ctx)
+  // The update of a local that the function owns is no call: it throws nothing (T-P6-343).
+  if (isEffectScope(ctx)) return refuse("TSL-E500", `the external call \`${expr.ext}\` inside an Effect computation has no emission: its exception could not be routed to the defect channel (EL-COMP-011 §2)`)
   refuseDroppedLocalWrite(expr, ctx)
   // The receiver of a member call is the external's first argument and is
   // evaluated first (JS order): `xs.find(f)` is `ext_…find_<hash> xs f`.
