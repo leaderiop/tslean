@@ -173,3 +173,8 @@ The two forms extract like their accepted twins.
 - **Run by me on e359f8772, exit 0, nothing reused: 190 of 190.** Front: `values-of-an-instance` 37, `record-keys-and-index-signatures` 17, `mono` 10, `mono-defaults` 25, `mutation-mono` 60. Translate: `record-keys-and-index-signatures` 1, `mono-defaults` 3, `false-theorems` 11, `unsound-programs` 26.
 - **From the author, not run by me:** the measurement over 797 projects, the mutants, and the table of checks above.
 - **Finished by nobody that I know of:** the author's full list on 46c693c6f, which the merge waits for; the gate (the landing); `pnpm check` (the sentinel).
+
+### 2026-12-31T20:27Z · obj-O7 · the open runs, in place of the list in the handoff
+- **Dropped here, by order of the coordinator:** every run of the handoff's open list that the gate of place 1 makes on the joined head. By its word these are the whole front, translate, cli, drt, tsir and smt suites, documents, guards, source-readers, static-steps, gate-readers and the recordings. The full list on 46c693c6f was stopped for that; only the types and front hygiene had finished, both green.
+- **Run by me on 46c693c6f, because the gate does not surely run them:** `source-rows-guard` 54, `mutation-scope` 4, `unsound-programs-open-tasks` 2, and `check-gate-readers.mjs --any`. All green.
+- **Open for the merge:** the gate on the joined head, and nothing else of mine.
