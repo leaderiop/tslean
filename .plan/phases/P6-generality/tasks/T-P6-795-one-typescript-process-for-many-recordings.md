@@ -3,7 +3,7 @@ id: T-P6-795
 title: "The recorder of the TSIR keeps one TypeScript process for many programs"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-31T21:17Z
 size: S
@@ -13,9 +13,7 @@ human_gate: null
 touches:
   - "scripts/record-tsir.mjs"
   - "scripts/lib/kept-typescript.mjs"
-  - "packages/front/test/support/kept-checker.ts"
   - "tests/record-tsir.test.ts"
-  - "tests/source-rows-guard.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -43,12 +41,34 @@ ccr: null
 
 ## Acceptance
 
-- [ ] All recordings are the same byte for byte in both ways, and in reversed order
-- [ ] A test shows that programs with other options, another resolution or other roots do not share a process
-- [ ] A test shows that a worker whose process ended starts a new one and names the program
-- [ ] A test shows that the check of main starts one process for each program
-- [ ] The handoff has the highest memory of a worker, both ways
+- [x] All recordings are the same byte for byte in both ways, and in reversed order
+- [x] A test shows that programs with other options, another resolution or other roots do not share a process
+- [x] A test shows that a worker whose process ended starts a new one and names the program
+- [x] A test shows that the check of main starts one process for each program
+- [x] The handoff has the highest memory of a worker, both ways
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T21:55Z · a091-successor-2 · claimed → review
+- Did:
+  1. `scripts/lib/kept-typescript.mjs`: a worker keeps its TypeScript process for the next program with the same key. The key is the root and every compiler option as TypeScript reads it, so also what decides the resolution. Each program gets a new checker.
+  2. `scripts/record-tsir.mjs` puts the programs of one key one after the other. A program with files of its own has a root of its own and never shares (112 of 598). The other 486 fall into fewer than 50 keys.
+  3. When the TypeScript process or the whole thread ends, the program is named on stderr and recorded once more in a new process. A thread that ends twice at one program is a fault of that program only; before, it ended the run without a name.
+  4. `check()` keeps nothing unless it is asked to. The shares of the full check (`tests/recorded-tsir-fresh-*.test.ts`) call it as before, so main compares the two ways. The command line keeps.
+- Same bytes: all 598 recordings with a kept process, with a kept process in reversed order, and with one process each. 0 differ in each of the three.
+- Cost of all 598, 3 workers, loaded machine, two runs each way (user and system time):
+
+  | | processor time | clock |
+  |---|---|---|
+  | kept | 378 s, 390 s | 181 s, 197 s |
+  | one each | 513 s, 490 s | 234 s, 209 s |
+
+  That is about a quarter less, not the 45 % of the sample. In the sample one process served all programs; the condition on options and roots gives 173 processes seen instead of 653.
+- Memory at its highest, all 3 workers with their TypeScript processes: 3.4 to 3.9 GiB kept, 2.9 to 3.3 GiB one each. The largest single TypeScript process: 710 to 783 MiB kept, 590 to 635 MiB one each.
+- `packages/front/test/support/kept-checker.ts` does the same for the tests of the front end and stays as it is. About 90 test files read it, and it also counts and follows the mutants. So the few lines that open the next program stand twice.
+- Rows: at the end of `tests/record-tsir.test.ts`. They are not in a file of their own, because a new test file that starts processes has to be named in `vitest.config.ts`, on which every record depends.
+- No row holds the order of the programs, or that the command line keeps: without either the answers are the same, and only the time is lost.
+- Runs: all quick checks of the gate (documents, static-steps, guards, source-readers, source-rows, test-lists), `check-plan.mjs`, the 15 test files that name the recorder with the four shares of the full check, and `check-gate-readers.mjs --any`: all exit 0.
+- Next: review.
