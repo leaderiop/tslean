@@ -66,5 +66,19 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 - [ ] Clock and processor time of one real day, before and after
 - [ ] `pnpm check` exits 0
 
+**2026-12-31, a091-successor-2: the open questions, answered from the code, and the design.**
+
+*What a new record proves.* Not enough. A file that runs alone in an ordinary check gets no `TSL_TEST_FRESH`, and Lean's kept answers count (`FRESH_TESTS` is set only in the complete run). `settle` says so itself: a record is "from a run whose tests may use the work of another, and says nothing about one without". So a new record does not count as compared. Only a run with `FRESH_TESTS` counts, and only for a file whose record counted for that tree and gave the same number of tests. This is stricter than point 6 of the scope.
+
+*How large 6 becomes.* Small, when the net runs in parts from the start. A part is some of the files, oldest comparison first, for a few minutes. It is an ordinary vitest run with `FRESH_TESTS`, and `settle` judges its files as today. After a part, the time of each file that held is noted. Giving way means that the next part does not start. No run is ended for it, so nothing is lost, and no half-finished run has to be understood. A part that is killed is covered already: its marks end the records of the files it was working on (T-P6-589).
+
+*What parts lose.* Files that share a worker (`isolate: false`) meet only those of their own part. The complete run does not fix who meets whom either. The files are mixed anew each day, so other pairs meet.
+
+*The check-steps.* They are one part of their own, all made again, with one time noted. The net is full when this part is within the 30 hours too.
+
+*Why three of five runs compared nothing.* They ran on a commit whose files had no record yet. The net runs on the newest main that an ordinary check has found green, so that check has just written the records. A file without a record for that tree is not compared, is named in the log, and keeps the net from being full, unless it can have no key.
+
+*Processor time.* The complete run of 3a0486f44 had used 33,606 s at 02:11, after two hours on a busy machine, and was still running. The figure of its end and that of an ordinary check follow.
+
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
