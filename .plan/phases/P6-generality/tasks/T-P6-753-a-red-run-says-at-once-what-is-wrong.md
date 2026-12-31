@@ -11,8 +11,9 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/cli/test/"
-  - "scripts/check-steps/"
+  - "packages/cli/test/**"
+  - "scripts/check-steps/15-lean-words.mjs"
+  - "scripts/check-steps/51-lake-tslean-tests.mjs"
   - "scripts/check-lean-axioms.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "packages/cli/src/lean/source-scan.ts"
@@ -22,6 +23,7 @@ touches:
   - "tests/command-file.test.ts"
   - "spec/process/definitions-of-done.md"
   - "packages/front/test/overloaded-declaration.test.ts"
+  - "spec/changes/CCR-EL-740.md"
 kpis: []
 adrs: []
 evidence: []

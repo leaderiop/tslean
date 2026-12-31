@@ -17,8 +17,12 @@ touches:
   - "packages/cli/src/lean/built.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
-  - "packages/cli/test/"
+  - "packages/cli/test/**"
   - "docs/cli.md"
+  - "vitest.config.ts"
+  - "packages/cli/src/lean/settled.ts"
+  - "packages/cli/src/lean/node-lean.d.ts"
+  - "packages/cli/src/pipeline/defects.ts"
 kpis: []
 adrs: []
 evidence: []
