@@ -71,3 +71,6 @@ export function f(xs: readonly B[]): boolean { return xs.find(isA)?._tag === "A"
 - Probes: the hand mutant that takes the change back is killed.
 - Regenerated artifacts: one new recording.
 - Open: none.
+
+### 2026-12-31T04:36Z · obj-O5 · review → review (the test on the old code)
+- With the five source files of f327b78e1 in the place of this branch's: `claimed-tag-through-chain.test.ts` 1 of 1 red, with the `TypeError` of the task at three functions.

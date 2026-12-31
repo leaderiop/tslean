@@ -84,3 +84,6 @@ T-P6-237 admits the aliases of these types and the types beside a nil, so more f
 - Probes: ten hand mutants for this task and T-P6-304 together, ten killed. Two survived at first: one was a repair made twice, and one is taken out; the other had no row, and has one (the type behind an alias). The two on the tags and two others were run again after the table went to `types.ts`.
 - Regenerated artifacts: one new recording.
 - Open: none.
+
+### 2026-12-31T04:36Z · obj-O5 · review → review (the tests on the old code)
+- With the five source files of f327b78e1 in the place of this branch's: `tag-of-an-option-or-a-result.test.ts` 4 of 4 red. The first of them ends at the functions that the old code refused, before Lean is asked, so this run does not show Lean's refusal of `o._tag`; the emitted text with `o._tag` was seen on main with a program of the same forms.
