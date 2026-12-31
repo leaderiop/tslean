@@ -37,6 +37,14 @@ touches:
   - "spec/components/016-construct-coverage.md"
   - "spec/changes/CCR-EL-766.md"
   - "docs/unsupported-features.md"
+  - "packages/front/src/lower/expr/binary.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/translate/src/types.ts"
+  - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/program.ts"
+  - "packages/cli/test/optional-null-against-node.test.ts"
+  - ".reports/tsl/census/generality/**"
+  - "spec/components/008-tsl-diagnostics.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
