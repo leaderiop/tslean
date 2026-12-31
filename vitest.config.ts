@@ -364,6 +364,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/port-operation-argument.test.ts",
   "packages/translate/test/narrowed-to-some-variants.test.ts",
   "packages/translate/test/accepted-then-rejected.test.ts",
+  "packages/translate/test/undefined-as-an-argument.test.ts",
   "packages/translate/test/variant-in-map.test.ts",
   "packages/translate/test/literal-at-a-record.test.ts",
   "packages/translate/test/variant-in-tuple.test.ts",
