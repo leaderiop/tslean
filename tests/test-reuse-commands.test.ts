@@ -284,6 +284,32 @@ describe.runIf(linux)("the commands", () => {
     expect(existsSync(path.join(dir, "third"))).toBe(true)
   })
 
+  it("a file is held back, and the process of the one beside it dies: the part ends, is red, and nothing of it counts (T-P6-749)", () => {
+    for (const file of [GIT, LEAN]) rmSync(path.join(root, file))
+    installNet(2)
+    const at = (name: string) => JSON.stringify(path.join(dir, name))
+    // The first waits until the second has ended and the third is held, and ends its own process. In the second try, alone, it does nothing.
+    const body = `  const isFirst = (name: string) => { try { fs.mkdirSync(name); return true } catch { return false } }
+  if (process.env.TSL_TEST_FRESH) {
+    if (isFirst(${at("dies")})) {
+      while (!fs.existsSync(${at("short-ended")})) execFileSync("sleep", ["0.2"])
+      execFileSync("sleep", ["4"])
+      process.kill(process.pid, "SIGKILL")
+    } else if (isFirst(${at("short")})) {
+      execFileSync("sh", ["-c", ${JSON.stringify(`${changing("notes/new.txt")} && sleep 6`)}])
+      fs.writeFileSync(${at("short-ended")}, "")
+    }
+  }`
+    for (const file of [LEAF, DATA, PACKAGE]) test(file, body)
+    commit("three files")
+    makeRecords()
+    const part = net()
+    expect(part.text).toContain("net: main has a new commit: the part ends after what runs now")
+    expect(part.text).toContain("Worker exited unexpectedly")
+    expect(part.text).toContain("net: 0 of the 3 files compared; not compared: ")
+    expect(part, part.text).toMatchObject({ status: 1 })
+  })
+
   it("the net in parts: a part compares the files that are due and says which shared a process; a wrong record makes it red with both values (T-P6-749)", () => {
     installNet()
     const none = net()

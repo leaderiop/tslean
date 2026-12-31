@@ -68,8 +68,6 @@ const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason
 /** Begins the line of a run that reuses nothing at all and leaves no record. scripts/gate.mjs looks for it and says it in its own lines. */
 const NOTHING_REUSED = "test-reuse: every test file runs in vitest: "
 
-/** A little less than a day, so that a check at the same hour is not a minute too early. */
-
 const KEEP_MS = 60_000
 
 /** With fewer files to run than this, making the shared modules takes longer than they save. */

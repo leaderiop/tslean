@@ -24,6 +24,7 @@ export const begunOf = (stop) => `${stop}.begun`
 /** The check-steps that were green, a line each. */
 export const doneOf = (stop) => `${stop}.done`
 const GAVE_WAY = "gave-way"
+const pidOf = (folder, file) => path.join(folder, `${encodeURIComponent(file)}.pid`)
 const heldOf = (folder, file) => path.join(folder, `${encodeURIComponent(file)}.held`)
 /** The reporter answers at once. */
 const ANSWER_MS = 60_000
@@ -32,6 +33,7 @@ const ANSWER_MS = 60_000
 export async function mayBegin(mix, file) {
   const folder = path.dirname(mix)
   const since = Date.now()
+  writeFileSync(pidOf(folder, file), `${process.pid}`)
   while (!existsSync(path.join(folder, encodeURIComponent(file))) && !existsSync(path.join(folder, GAVE_WAY))) {
     if (Date.now() - since > ANSWER_MS && !existsSync(heldOf(folder, file))) throw new Error(`the marks of ${file} were not placed within ${ANSWER_MS / 1000} s (scripts/lib/live-reporter.mjs)`)
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -92,6 +94,17 @@ export function markerIn(root, env = process.env) {
   return {
     mustStop: () => isFirst && plan.stop !== null && existsSync(plan.stop),
     holds: (file) => writeFileSync(heldOf(folder, file), ""),
+    /** Has the process of `file`, which vitest has started at `since`, ended? One that has not said its number within the time of `mayBegin` counts as ended. */
+    isGone(file, since) {
+      const pid = existsSync(pidOf(folder, file)) ? Number(readFileSync(pidOf(folder, file), "utf8")) : 0
+      if (!(pid > 0)) return Date.now() - since > ANSWER_MS
+      try {
+        process.kill(pid, 0)
+      } catch (error) {
+        return error.code === "ESRCH"
+      }
+      return false
+    },
     gaveWay: () => writeFileSync(path.join(folder, GAVE_WAY), ""),
     starts(file) {
       if (plan.stop !== null) writeFileSync(begunOf(plan.stop), "")
