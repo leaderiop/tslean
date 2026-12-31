@@ -32,6 +32,7 @@ const LATER: Readonly<Record<string, readonly (readonly [string, string])[]>> = 
   "tests/gate-main-moved.test.ts": [["the gate of the merged tree judges it", "it runs the gate in a repository of its own"]],
   "tests/spec-gate.test.ts": [["blocks an unwitnessed contract", "it starts Lean"], ["passes the same contract with a proven witness", "it starts Lean"]],
   "tests/test-reuse-commands.test.ts": [["other rules of the key end the records", "it runs tests in a repository of its own"], ["a file that is red alone and does not run again", "it runs tests in a repository of its own"]],
+  "tests/test-record.test.ts": [["asks no user database for the names of the owners", "it starts the program whose text it reads"]],
 }
 
 type Command = readonly string[]
