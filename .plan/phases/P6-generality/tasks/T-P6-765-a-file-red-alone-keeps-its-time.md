@@ -78,7 +78,7 @@ These gaps of `drt` and `cli` are no news to the gate: `USED_BY` in `scripts/lib
 - [x] A row: a short file whose text changed starts before a longer one that did not; one whose list of recordings changed too; red without the change
 - [x] A row: of more changed files than places only so many go first, the longest of them, and the rest follow by length
 - [x] A row: in a check of a commit of main the order is the longest first
-- [ ] The first five gates, by obj-O3: the seconds from the start of the suite until the last changed file of the front has its result
+- [x] The first five gates, by obj-O3: the seconds from the start of the suite until the last changed file of the front has its result
 - [x] A row: a package whose `package.json` names another one has its suite asked for by a change of that one, or the gate names the gap; red for a new dependency
 - [ ] `pnpm check` exits 0
 
@@ -110,3 +110,24 @@ These gaps of `drt` and `cli` are no news to the gate: `USED_BY` in `scripts/lib
 - **`smt-suite` for a change of `packages/tsir`:** closes the gap that I had found. The row over the `package.json` files is red for a pair that neither a `when` nor `USED_BY` knows.
 - **Run by me:** nothing. By the author on 844a9ce44: the four gate parts, and 369 tests in 9 files, green; the three new rows red with the two scripts of e6596250e.
 - **Open, by obj-O3 after the landing:** the seconds of the front in the first five gates.
+
+### 2026-12-31T14:40Z · a091-successor-2 · note: the front in the first five gates
+Seconds from the start of a suite until the last changed file at its front had its result, beside the seconds of the whole suite. All ten were green.
+
+| gate | suite | files at the front | front | whole suite |
+|---|---|---|---|---|
+| 44067f0fe | cli | 1 | 276 s | 1,499 s |
+| | script tests | 3 | 746 s | 1,625 s |
+| | translate | 1 | 15 s | 523 s |
+| 13aa38abf | front | 1 | 20 s | 888 s |
+| 586c59f53 | drt | 8 | 342 s | 355 s |
+| | front | 1 | 24 s | 1,677 s |
+| | script tests | 5 | 775 s | 1,712 s |
+| | cli | 8 | 273 s | 2,077 s |
+| be857b503 | front | 3 | 58 s | 1,581 s |
+| 37cf10c3e | script tests | 1 | 22 s | 741 s |
+
+- In nine of the ten, the changed files had answered before half of the suite's time was over; in six, within a fifth of it. The tenth is drt, whose front was its longest files.
+- The front ends with its longest file. That is why the script tests took 746 and 775 s: a long file was among the changed ones.
+- Not known: what the same gates would have taken without the front. No gate was run both ways, and none of the ten had a red file, so no saved time is shown here.
+- Of be857b503 only the suite that had ended by 15:40 is here.
