@@ -25,6 +25,8 @@ touches:
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-796.md"
+  - "packages/translate/test/every-test-is-a-boolean.test.ts"
+  - "packages/translate/test/field-added-by-predicate.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -75,3 +77,7 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 ### 2026-12-31T20:27Z · obj-O5 · claimed
 - The conversion is in `convert.ts`; `expr/tags.ts` and `expr/object.ts` need no change. `expr/landing.ts` tells the reference run, and `expr/type-relations.ts` that such a tag is no claim.
 - A text may be neither tag, so it is bound as a value that can fail. That has a place where the value lands itself or in an option, and none inside a list or a record: there a text stays refused, and a boolean tag is converted.
+
+### 2026-12-31T21:24Z · obj-O5 · touches: two tests that were red after the review
+- `every-test-is-a-boolean` names the files that say of a term that it decides; `convert.ts` is one now, with its reason.
+- `field-added-by-predicate`: the row `booleanTag` expected a model failure for a false claim about a boolean tag. The value of the tag decides now, and the answer is Node's.
