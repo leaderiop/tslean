@@ -223,7 +223,8 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
 
   it("case 5: a function whose strings fit in depth encodes byte-identically to main", () => {
     // Golden sha256 of each script, captured from main's encode.ts (caa941ed) before the change. Since T-P6-448
-    // the declaration of the module's record, which none of them uses, is left out, and since T-P6-683 the number type and its functions have -0; nothing else differs.
+    // the declaration of the module's record, which none of them uses, is left out, since T-P6-683 the number type and its functions have -0, and since T-P6-782
+    // there is the line of `numAbs`; nothing else differs (without that line each script has the hash that it had).
     const shortLit = guarded("shortLit", eq(v("s", STR), s("ab")))
     const shortLen = guarded("shortLen", op("gt", len(v("s", STR)), n(2)))
     const arr = moduleOf(
@@ -232,10 +233,10 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
       [iff(and(eq(v("s", STR), s("abc")), op("gt", len(v("xs", { k: "array", elem: STR, readonly: true } as TsirType)), n(1))), [ret(n(-1))]), ret(n(0))],
       [ge0],
     )
-    expect(scriptHash(shortLit, "shortLit", 3)).toBe("62884ba1e4a5032b28acc0ca76b17719af9af4b6125c0a81625cba49090dce07")
-    expect(scriptHash(shortLen, "shortLen", 3)).toBe("c4240a3f75d8cb50e92d65013356db70f0947742a7bc23718d72b7549d7de6e9")
-    expect(scriptHash(priceOf(true), "price", 5)).toBe("69fcdcea0840ef2144e0b1e6b311677587c91959e416a584ca6181810a4d349b")
-    expect(scriptHash(arr, "arr", 3)).toBe("03bbdb1ca9be6ee868835d7fd6318e42ee204c882b72a0df7dc23a4855570546")
+    expect(scriptHash(shortLit, "shortLit", 3)).toBe("fcbe5b81f4b445cf75054077e6c841678fc45e4a96ee8f5874b76adc78f3de12")
+    expect(scriptHash(shortLen, "shortLen", 3)).toBe("2417e0b5baa3c80e152fe87546da396f05d39a24077a9a2280f63d1928ddfec5")
+    expect(scriptHash(priceOf(true), "price", 5)).toBe("fa0eb5b2bbd727026e34d0cd714e65d1da8d17b9dc3ca21393d71ee08d22ca8c")
+    expect(scriptHash(arr, "arr", 3)).toBe("072360ad66f1730e7e22fea708058df5ccb5cc539df742284f1bdeb718e9bdf0")
   })
 
   it("case 6: localization reports the smallest unroll depth without dropping a counterexample that needs L = 5", async () => {
