@@ -17,6 +17,7 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
   - "vitest.config.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-775.md"
   - "docs/cli.md"
