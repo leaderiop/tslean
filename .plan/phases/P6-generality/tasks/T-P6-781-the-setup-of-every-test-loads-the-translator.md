@@ -3,9 +3,9 @@ id: T-P6-781
 title: "The setup of every test file loads the whole translator, and a recorded door at translate does not pay"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3
+claimed_at: 2026-12-31T12:14Z
 size: S
 priority: normal
 depends_on: []
