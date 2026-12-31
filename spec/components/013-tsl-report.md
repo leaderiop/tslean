@@ -1393,7 +1393,7 @@ do the values of a number and of a boolean. `Array.isArray(x)` proves
 `x is number[]`: the condition of `every` is read by these same rules, for a
 function that is written there and takes the element alone. Both have to be the
 library's own. `every` passes over an empty place, and `c:callers` says that no
-list has one. The value of an `enum` is written with its name, so a text proves
+list has one, and that no list from a caller has an `every` of its own. The value of an `enum` is written with its name, so a text proves
 none.
 
 `typeof x === "object" && x !== null` proves neither of the two claims that stand
