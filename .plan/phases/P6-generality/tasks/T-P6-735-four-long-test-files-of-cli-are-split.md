@@ -3,7 +3,7 @@ id: T-P6-735
 title: "Four long test files of cli become about thirteen, with the same rows"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T21:18Z
 size: M
@@ -86,3 +86,15 @@ The rows of one file run one after the other. In the gate of 8402a5d78 the cli s
 - Deviations: 1. A fifth file, and the measure without a clock: by the coordinator, entry of 08:00Z.
 - Open: the clock of the cli suite, from the first gates after the landing. `proven-needs-extraction` and `walled-build-twice` get no key for their record ("looks behind mounts at a file whose place here is not known"), so they run in every check; the files they come from lost it for the same reason.
 - Next: whoever changes `import Lean` in `walled-build.test.ts` (obj-O7) or lands second takes that one line over.
+
+### 2026-12-31T08:56Z · obj-O1-rev-430 · review → done (head 940d84d6b)
+- **Did:** compared the five files before with the thirteen after. The lines with `it` and `it.each` are the same set, and no line of a row changed: only imports, `export`, helpers and set-up did. Each new file removes its own folders and its changed environment. Lists that the helpers keep hold paths and reports that are only read, so files that share a worker do not disturb each other.
+- **Acceptance:** row 1. Row 2 (the clock) stays open: by the coordinator's order the measure is processor time, peak and number of builds, and the clock is read from the first gates after the landing.
+- **Tree:** 940d84d6b joined in my own worktree with main of 09:28 on 2026-12-31 (T-P6-757, T-P6-758, T-P6-740, T-P6-741, T-P6-770 on it), without a conflict. T-P6-757 had changed one of the five files.
+- **Commands, there, one file at a time, all green:** walled-build 19, -twice 1, -without 2, proven-needs-every-step 6, proven-needs-extraction 6, verify-shipped-build 3, -again 2, -project 2, lean-compiled-files 4, lean-compiled-refused 10, analyze-lean-replay 18, -build 12, -real 8: 93 together. `check-test-types` 0. Static steps: the partial run passed.
+- **By the author, not repeated by me:** the table of processor seconds and peaks, the comparison of the rows by what ran, seven gate parts.
+- **Not run by me:** whole suites: in the gate. `affected`.
+- **For the landing: a conflict with T-P6-769** (9691a9b19) in `walled-build.test.ts`, since the changed row moved. Whoever lands second keeps this version of the file and writes `import Lean.Elab.Command` for `import Lean` in two places: `walled-build.test.ts` line 212 (`const shell`) and `walled-build-without.test.ts` line 23 (`P.lean`). I checked that T-P6-769 changes no other line of the five files.
+- **Limits:** the split saves no work; it makes the longest file shorter.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** a move where range-diff shows only "=", and the two lines above.
