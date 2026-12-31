@@ -3,28 +3,28 @@ id: T-P6-325
 title: "Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O3
+claimed_at: 2026-12-31T15:54Z
 size: M
 priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/front/src/types/classes.ts"
+  - "packages/front/src/lower/default-params.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/lower/stmt.ts"
-  - "packages/front/src/origin.ts"
+  - "packages/front/src/lower/written-names.ts"
   - "packages/translate/src/lean-names.ts"
   - "packages/front/test/small-declarations.test.ts"
   - "packages/front/test/fixtures/small-declarations/**"
   - "packages/translate/test/small-declarations.test.ts"
   - "packages/translate/test/fixtures/small-declarations/**"
-  - "fixtures/README.md"
+  - "packages/translate/test/layout-problems.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-788
 ---
 
 # T-P6-325 — Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name
