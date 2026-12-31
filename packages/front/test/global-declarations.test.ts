@@ -9,7 +9,7 @@ import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /** T-P6-537: what the project declares for all files leaves the methods of a package known where no package can mean it (`lower/packages-alone.ts`). */
 
-const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, allowArbitraryExtensions: true, skipLibCheck: true, types: [] }
+const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, allowArbitraryExtensions: true, types: [] }
 
 const PACKAGE_JS = `let kept
 export const register = (v) => { kept = v }
