@@ -11,11 +11,20 @@ priority: normal
 depends_on: [T-P6-626]
 human_gate: null
 touches:
-  - "packages/drt/src/run.ts"
-  - "packages/drt/src/tsrunner.ts"
+  - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/commands/drt.ts"
-  - "spec/components/009-drt-encoding.md"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/pipeline/emitted-form.ts"
+  - "packages/cli/src/replay-target.ts"
+  - "packages/cli/test/analyze-module-form.test.ts"
+  - "packages/cli/test/drt-module-form.test.ts"
+  - "packages/cli/test/emitted-form.test.ts"
+  - "packages/cli/test/written-export.test.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/translate/test/recorded/**"
   - "spec/changes/CCR-EL-627.md"
+  - "spec/components/009-drt-encoding.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
