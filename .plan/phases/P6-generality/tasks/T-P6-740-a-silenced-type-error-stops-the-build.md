@@ -8,7 +8,7 @@ owner: obj-O9
 claimed_at: 2026-12-30T23:09Z
 size: M
 priority: normal
-depends_on: [T-P6-732, T-P6-685]
+depends_on: [T-P6-732, T-P6-739]
 human_gate: null
 touches:
   - "packages/translate/test/silenced-type-errors.test.ts"
@@ -18,6 +18,15 @@ touches:
   - "packages/front/src/lower/expr/field.ts"
   - "packages/front/src/lower/expr/index-read.ts"
   - "packages/front/src/lower/expr/syntax.ts"
+  - "packages/front/src/lower/expr/call.ts"
+  - "packages/front/src/lower/expr/ext-call.ts"
+  - "packages/front/src/lower/expr/narrowing.ts"
+  - "packages/front/test/absent-receivers.test.ts"
+  - "packages/translate/src/same-calls.ts"
+  - "packages/translate/src/convert.ts"
+  - "packages/translate/src/expr/type-relations.ts"
+  - "packages/translate/test/convert.test.ts"
+  - "packages/translate/test/mutation-convert.test.ts"
   - "packages/translate/src/expr/iteration.ts"
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/fixtures/silenced-type-errors/**"
