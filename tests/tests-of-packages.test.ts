@@ -112,7 +112,8 @@ describe("what vitest loads before every test file", () => {
 describe("what the tests of `ts-lean verify` share", () => {
   it("loads the command only in a test file that calls it: else each of them ran again after every change of the tool (T-P6-781)", () => {
     const shared = "packages/cli/test/support/verify-run.ts"
-    const sources = (opened: Set<string> | null) => [...staticImports(worktree(ROOT), shared, new Map(), opened)].filter((each) => /^packages\/[^/]+\/src\//.test(each))
+    // The script has no types: TypeScript takes the default `null` of the parameter for its type.
+    const sources = (opened: Set<string> | null) => [...staticImports(worktree(ROOT), shared, new Map(), opened as null)].filter((each) => /^packages\/[^/]+\/src\//.test(each))
     expect(sources(new Set())).toEqual([])
     expect(sources(null)).toContain("packages/cli/src/commands/verify.ts")
   })
