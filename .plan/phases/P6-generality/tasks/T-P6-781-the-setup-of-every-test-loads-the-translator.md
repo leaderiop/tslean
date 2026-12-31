@@ -76,13 +76,17 @@ From the newest record of each of 1,271 test files (30,831 s of running time tog
 
    | import | files that need it for nothing else | 20 landings | 60 landings |
    |---|---|---|---|
-   | `packages/cli/test/support/verify-run.ts` → `verify.ts` (`runVerify`, for `verifyInProcess` alone) | 21 | 6,219 s, 1.6 % | 8,907 s, 0.7 % |
+   | `packages/cli/test/support/verify-run.ts` → `verify.ts` (`runVerify`, for `verifyInProcess` alone) | 21 by their imports, 2 when measured | 1,113 s, 0.3 % | 1,855 s, 0.15 % |
    | `translate/test/support/lean-probe.ts` → `translation.ts` | 109 | 741 s, 0.2 % | 1,462 s, 0.1 % |
    | `front/test/support/extract-cache.ts` → `extract.ts` | 64 | 392 s, 0.1 % | 2,031 s, 0.2 % |
    | `translate/test/support/recorded-program.ts` → `packages/tsir` | 17 | 386 s, 0.1 % | 772 s, 0.1 % |
    | every other one | | below 0.1 % | below 0.1 % |
 
-   Only the first is cut: `verifyInProcess` loads the command when it is called. A record lists such a module when the run opened it, and each file is measured in a process of its own, so the files that call it keep it on their list. `verify.ts` itself stays on every list, for Vite asks about the target of each `import("x")`; what lies behind it does not, and the numbers above count that. `scripts/lib/leftovers-setup.mjs`, the other setup file, takes nothing of a package. A gate chooses its files as before; that they need not run, only the record says.
+   Only the first is cut: `verifyInProcess` loads the command when it is called. A record lists such a module when the run opened it, and each file is measured in a process of its own, so the files that call it keep it on their list. `verify.ts` itself stays on every list, for Vite asks about the target of each `import("x")`; what lies behind it does not, and the numbers above count that.
+
+   **Corrected on 2026-12-31, after measuring all 21 files:** 19 of them really run the command, in a process of their own or by `verifyInProcess`, so their lists stay as long as before. Only `walled-build` (156 s) and `build-store` (3 s) got shorter ones. The count had taken away what a file reaches by its imports, also where its run opened it; it had said 1.9 % and 1.0 %. The rows below the first have the same fault, so they are upper bounds. The cut stays, since it is one line.
+
+   **The first cut has the same fault, in 45 files.** With their lists kept whole it saves 5.2 % over 20 landings (398,127 → 377,488 s) and 1.6 % over 60 (1,279,675 → 1,259,036 s), counted on the landings up to today, and not the 6.5 % and 1.9 % above. `scripts/lib/leftovers-setup.mjs`, the other setup file, takes nothing of a package. A gate chooses its files as before; that they need not run, only the record says.
 
 ## Acceptance
 - [ ] In the record of a test file that takes only a folder from `verify-run.ts`, no module of the translator but `defect-log.ts` and none of `packages/tsir`; in the record of one that calls `verifyInProcess` they are there
