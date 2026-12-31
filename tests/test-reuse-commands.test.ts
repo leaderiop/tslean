@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -177,7 +178,10 @@ describe.runIf(linux)("the commands", () => {
   /** The check that makes the records has the variables of the net, as with the sentinel: they are in every key. */
   const shell = () => ({ TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_MIN_FREE_GB: "0" })
   const net = (...args: string[]) => node(["scripts/net.mjs", ...args], shell())
-  const makeRecords = () => node(["scripts/test-record.mjs", "run", "packages/"], shell())
+  const makeRecords = () => {
+    const made = node(["scripts/test-record.mjs", "run", "packages/"], shell())
+    expect(made, made.text).toMatchObject({ status: 0 })
+  }
   /** The steps of the real repository have nothing to judge here: they were made an hour ago. */
   const installNet = (workers = 1) => {
     install()
@@ -188,17 +192,18 @@ describe.runIf(linux)("the commands", () => {
     writeNet(store, (next) => Object.assign(next, { steps: Date.now() - 3_600_000 }))
   }
 
+  /** A commit of main that changes one file, made by a shell while a part waits or runs. */
+  const COMMIT = "git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -q -m new"
+  const changing = (file: string) => `mkdir -p "$(dirname ${file})" && date +%N >> ${file} && git add ${file} && ${COMMIT}`
+
   it("a new commit of main does not wait for a part: the file that runs ends and counts, the next one does not begin (T-P6-749)", () => {
     for (const file of [GIT, LEAN, PACKAGE]) rmSync(path.join(root, file))
     installNet()
     // In a part of the net alone: main gets a commit, and the test goes on for longer than the net needs to see it.
-    const slow = `  if (process.env.TSL_TEST_FRESH) {
-    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "new"])
-    execFileSync("sleep", ["6"])
-  }`
+    const slow = `  if (process.env.TSL_TEST_FRESH) execFileSync("sh", ["-c", ${JSON.stringify(`${changing("notes/new.txt")} && sleep 6`)}])`
     for (const file of [LEAF, DATA]) test(file, slow)
     commit("two files")
-    expect(makeRecords()).toMatchObject({ status: 0 })
+    makeRecords()
     const part = net()
     expect(part, part.text).toMatchObject({ status: 3 })
     expect(part.text).toContain("net: main has a new commit: the part ends after what runs now")
@@ -208,6 +213,43 @@ describe.runIf(linux)("the commands", () => {
     const rest = net()
     expect(rest, rest.text).toMatchObject({ status: 0 })
     expect(rest.text).toContain("net: 1 of the 1 files compared\n")
+  })
+
+  it("commits of plan documents alone do not end a part (T-P6-749)", () => {
+    for (const file of [GIT, LEAN, PACKAGE]) rmSync(path.join(root, file))
+    installNet()
+    const slow = `  if (process.env.TSL_TEST_FRESH) execFileSync("sh", ["-c", ${JSON.stringify(`${changing(".plan/phases/P6/tasks/T-1.md")} && sleep 6`)}])`
+    for (const file of [LEAF, DATA]) test(file, slow)
+    commit("two files")
+    makeRecords()
+    const before = git("rev-parse", "HEAD")
+    const part = net()
+    expect(git("rev-parse", "HEAD")).not.toBe(before)
+    expect(part, part.text).toMatchObject({ status: 0 })
+    expect(part.text).toContain("net: 2 of the 2 files compared\n")
+    expect(part.text).not.toContain("main has a new commit")
+  })
+
+  it.each([[37, "keeps its place, and runs"], [1, "ends"]])("a part whose file waits for %d h and that is in the queue when main gets a commit %s (T-P6-749)", (age) => {
+    for (const file of [GIT, LEAN, PACKAGE, DATA]) rmSync(path.join(root, file))
+    installNet()
+    commit("one file")
+    makeRecords()
+    writeNet(store, (next) => (next.files[LEAF] = { since: Date.now() - age * 3_600_000 }))
+    // Every place is taken, until some seconds after the commit.
+    const slots = path.join(dir, "slots")
+    for (const name of [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => [`slot-${n}`, `slot-suite-${n}`, `slot-low-${n}`, `slot-low-suite-${n}`])) {
+      put(path.relative(root, path.join(slots, name, "owner.json")), JSON.stringify({ kind: "suite", token: name, pid: process.pid, startedAt: Date.now() }))
+    }
+    const other = spawn("sh", ["-c", `until ls ${slots} | grep -q '^wait-'; do sleep 0.2; done; ${changing("notes/new.txt")}; sleep 6; rm -rf ${slots}/slot-*`], { cwd: root, stdio: "ignore" })
+    try {
+      const part = net()
+      expect(part.text).toContain(`net: main has a new commit: the part ${age > 36 ? "is late, and keeps its place in the queue" : "has not begun, and ends"}\n`)
+      expect(part.text).toContain(`net: ${age > 36 ? 1 : 0} of the 1 files compared`)
+      expect(part, part.text).toMatchObject({ status: age > 36 ? 0 : 3 })
+    } finally {
+      other.kill()
+    }
   })
 
   it("a file is held back until the one beside it has ended, and that one counts whole (T-P6-749)", () => {
@@ -222,14 +264,13 @@ describe.runIf(linux)("the commands", () => {
       execFileSync("sleep", ["4"])
       fs.writeFileSync(${at("long-ended")}, "")
     } else if (isFirst(${at("short")})) {
-      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "new"])
-      execFileSync("sleep", ["6"])
+      execFileSync("sh", ["-c", ${JSON.stringify(`${changing("notes/new.txt")} && sleep 6`)}])
       fs.writeFileSync(${at("short-ended")}, "")
     } else fs.writeFileSync(${at("third")}, "")
   }`
     for (const file of [LEAF, DATA, PACKAGE]) test(file, body)
     commit("three files")
-    expect(makeRecords()).toMatchObject({ status: 0 })
+    makeRecords()
     const part = net()
     expect(part, part.text).toMatchObject({ status: 3 })
     expect(part.text).toContain("test-reuse: GAVE WAY after 2 of 3 test files: the others did not run")
@@ -249,7 +290,7 @@ describe.runIf(linux)("the commands", () => {
     expect(none, none.text).toMatchObject({ status: 5 })
     expect(none.text).toContain("net: NO RESULT: no file has a record that counts here, so there is nothing to compare")
     expect(none.text).toContain("have no record of this tree")
-    expect(makeRecords()).toMatchObject({ status: 0 })
+    makeRecords()
     const other = node(["scripts/net.mjs"], { ...shell(), TSL_MIN_FREE_GB: "1" })
     expect(other, other.text).toMatchObject({ status: 5 })
     expect(other.text).toContain("Of the first one: the environment (TSL_MIN_FREE_GB) changed")
@@ -262,6 +303,7 @@ describe.runIf(linux)("the commands", () => {
     rmSync(ticket, { recursive: true })
     // Main has moved on since the watcher looked.
     git("checkout", "-q", "--detach")
+    put("notes/new.txt", "new\n")
     commit("newer")
     git("branch", "-f", "main", "HEAD")
     git("checkout", "-q", "HEAD~1")

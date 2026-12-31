@@ -12,7 +12,9 @@
  * To give way is not to start the next part: while a landing or a full check runs or waits there is none, but when something has waited for `LATE_MS`. Then the part goes into the heavy queue at once, as a run
  * that stands back: at a low weight, and beside the landings after 30 minutes there at the latest.
  *
- * A new commit of main does not wait for a part: the test files that run then end, no other begins, and what was compared counts. A part that still waits in the queue ends at once.
+ * It runs in a worktree of its own, beside the watcher of main, so no commit waits for it. When main gets a commit that needs a full check, the test files that run then end, no other begins, and what
+ * was compared counts. A part that still waits in the queue ends at once; but one that is late keeps its place, or a day with many landings would leave it no turn. A commit of plan documents alone
+ * (`isPlanDocument`) changes nothing: 90 of 100 commits come within 4 minutes of the one before, nearly all of them such ones.
  * When the check-steps were red and main then gets a commit, the second try can end before the red step runs again: the part ends with 3, the step stays open, and the next part reports it.
  *
  * Exit codes: 0 the net is full; 3 it is open, and the part was green, or gave way; 6 it is open, and no part started; 5 no result: nothing was compared, no record counts here, or the reuse is off; 1 red; 2 usage, or not a commit of main.
@@ -26,6 +28,7 @@ import path from "node:path"
 import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, whyNoRecord, worktree } from "./lib/test-record.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
 import { landingIsHere } from "./lib/check-slots.mjs"
+import { isPlanDocument } from "./lib/gate-rules.mjs"
 import { DUE_MS, FULL_MS, LATE_MS, neighbours, nextPart, readNet, stateOf, writeNet } from "./lib/net.mjs"
 import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason } from "./lib/test-reuse.mjs"
 import { begunOf, doneOf, STOP } from "./lib/run-marks.mjs"
@@ -73,18 +76,36 @@ const commitOf = (name) => spawnSync("git", ["rev-parse", name], { cwd: ROOT, en
 const HEAD = commitOf("HEAD")
 const folder = mkdtempSync(path.join(os.tmpdir(), "tsl-net-"))
 process.on("exit", () => rmSync(folder, { recursive: true, force: true }))
+/** The newest main when it holds more than `base` and plan documents, else null. What git cannot compare counts as more. */
+let looked = { main: HEAD, base: HEAD, code: false }
+const newerThan = (base) => {
+  const main = commitOf("main")
+  if (main !== looked.main || base !== looked.base) {
+    const { status, stdout } = spawnSync("git", ["diff", "--name-only", "--no-renames", "-z", base, main, "--"], { cwd: ROOT, encoding: "utf8" })
+    looked = { main, base, code: main !== base && (status !== 0 || !stdout.split("\0").every((name) => name === "" || isPlanDocument(name))) }
+  }
+  return looked.code ? main : null
+}
 /** This file asks the part to give way. */
 const stop = path.join(folder, "stop")
 
 /** Runs `args` of run-check.mjs in the queue, with nothing kept: its exit code, or null when it was ended before a test or a step began. */
-async function check(args) {
+async function check(args, late) {
   const command = ["scripts/heavy.mjs", "--kind", "suite", "--", "node", "scripts/run-check.mjs", ...args]
   const child = spawn(process.execPath, command, { cwd: ROOT, stdio: "inherit", env: { ...process.env, TSL_CHECK_FRESH: "1", TSL_PARTIAL_OK: "1", TSL_CHECK_PROFILE: "ci", [STOP]: stop } })
   let ended = false
+  let base = HEAD
   const watch = setInterval(() => {
-    if (existsSync(stop) || commitOf("main") === HEAD) return
-    writeFileSync(stop, "")
+    const main = existsSync(stop) ? null : newerThan(base)
+    if (main === null) return
     ended = !existsSync(begunOf(stop))
+    if (ended && late) {
+      // Once it has begun, only a commit after this one ends it.
+      ;[base, ended] = [main, false]
+      say("main has a new commit: the part is late, and keeps its place in the queue")
+      return
+    }
+    writeFileSync(stop, "")
     say(`main has a new commit: ${ended ? "the part has not begun, and ends" : "the part ends after what runs now"}`)
     if (ended) child.kill("SIGTERM")
   }, WATCH_MS)
@@ -142,7 +163,7 @@ if (mode === "--state") {
   process.exit(isLate ? LATE : isFull ? FULL : OPEN)
 }
 
-if (commitOf("main") !== HEAD) {
+if (newerThan(HEAD) !== null) {
   conclude()
   say("no part: main has a newer commit")
   process.exit(NO_PART)
@@ -172,10 +193,10 @@ if (!(now - net.steps < DUE_MS)) {
   const steps = left()
   if (status !== 0 || all.length === 0) fail(RED, "run-check.mjs --list names no step")
   say(`a part: ${steps.length} of ${all.length} check-steps`)
-  let code = steps.length === 0 ? 0 : await check(["--step", ...steps])
+  let code = steps.length === 0 ? 0 : await check(["--step", ...steps], late)
   if (code !== null && code !== 0 && code !== NO_ROOM) {
     say(`the check-steps were red (exit code ${code}); once more`)
-    code = await check(["--step", ...left()])
+    code = await check(["--step", ...left()], late)
   }
   if (code === NO_ROOM) fail(NO_ROOM, "NO RESULT: read above")
   if (code !== null && code !== 0) fail(RED, `RED: the check-steps with nothing kept, twice (exit code ${code})`)
@@ -192,7 +213,7 @@ if (!(now - net.steps < DUE_MS)) {
     process.exit(isFull ? FULL : NO_PART)
   }
   say(`a part: ${part.length} files, drawn with the seed ${seed}: ${part.join(" ")}`)
-  const code = await check(["--tests-only", ...part])
+  const code = await check(["--tests-only", ...part], late)
   const after = readNet(directory)
   const compared = part.filter((file) => after.files[file]?.at >= now)
   const left = part.filter((file) => !compared.includes(file))

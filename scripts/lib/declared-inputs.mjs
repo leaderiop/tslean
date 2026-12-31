@@ -81,7 +81,7 @@ export const DECLARED = {
   "tests/test-reuse-answers.test.ts": { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean"], there: [RECORDER], clock: true },
   "tests/test-reuse-changes.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
   // Its row about the check `script-tests` starts that script (T-P6-689), and three rows start the net, which draws with the random numbers of the tests (T-P6-749).
-  "tests/test-reuse-commands.test.ts": { reads: [...TOOLS, "scripts/tests-of-packages.mjs", "scripts/net.mjs", "tests/support/random.ts"], there: [RECORDER], clock: true },
+  "tests/test-reuse-commands.test.ts": { reads: [...TOOLS, "scripts/tests-of-packages.mjs", "scripts/net.mjs", "scripts/lib/leftovers-setup.mjs", "tests/support/random.ts"], there: [RECORDER], clock: true },
   "tests/kept-results.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
   // It runs generators under the tracer, in repositories that hold copies of the scripts of the gate (T-P6-718).
   "tests/made-record.test.ts": {
