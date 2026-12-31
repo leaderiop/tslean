@@ -8,10 +8,11 @@ owner: obj-O3
 claimed_at: 2026-12-30T22:57Z
 size: M
 priority: critical-path
-depends_on: []
+depends_on: [T-P6-737, T-P6-750]
 human_gate: null
 touches:
   - "scripts/lib/test-reuse.mjs"
+  - "scripts/lib/check-slots.mjs"
   - "scripts/test-record.mjs"
   - "scripts/run-check.mjs"
   - "tests/test-reuse.test.ts"
@@ -61,6 +62,8 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 - [ ] Rows: a green run with a reason of chance runs alone again and leaves a key; a lasting reason does not; a red file does not run again by this rule; the files without a key begin beside the others and stay under the limit of memory; a file red alone still goes to vitest
 - [ ] The clock of the test part of a check of main beside the calculated gain. Less than half of it: it does not land
 - [ ] `pnpm check` exits 0
+
+**2026-12-31, a091-successor-2: one more repair, on the word of the reviewer of T-P6-750.** `noteBeside` (T-P6-733) removes its note in two steps: first `owner.json`, then the folder. A gate that is killed in between leaves a note without an owner. It counts for no memory, but nothing clears it. The note goes away in one step now, with `free` of T-P6-750. The branch stands on T-P6-737, which changes `test-reuse.mjs` too.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
