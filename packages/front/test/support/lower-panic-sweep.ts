@@ -718,28 +718,18 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
- * bounded the vitest phase. `shardOf` gives each (target, adapter query) pair to exactly one of them. */
-export const SHARDS = ["lower-panic", "lower-panic-queries", "lower-panic-queries-2", "lower-panic-queries-3", "lower-panic-queries-4", "lower-panic-queries-5", "lower-panic-classes", "lower-panic-fixtures"] as const
+ * bounded the vitest phase. `shardOf` gives each (target, adapter query) pair to exactly one of them. A further file costs about 14 s of
+ * processor time or more, to start and until the code runs warm: `lower-panic-queries` in five took 16 % more (T-P6-785). */
+export const SHARDS = ["lower-panic", "lower-panic-queries", "lower-panic-classes", "lower-panic-fixtures"] as const
 export type Shard = (typeof SHARDS)[number]
 /** The queries of `panic` whose tests `scripts/test-time-budgets.json` names in `lower-panic.test.ts`. */
 const BUDGETED: ReadonlySet<string | undefined> = new Set(["symbolAt", "typeAt", "properties", "typeOfSymbol"])
-/** The other queries of `panic`, in parts with as many faulted runs each (105 to 107 on 2026-12-31, T-P6-785): the first queries of a part
- * have most. What no part names is swept by `lower-panic-queries`. */
-const PARTS_OF_PANIC: Readonly<Partial<Record<Shard, readonly string[]>>> = {
-  "lower-panic-queries-2": ["canonicalSymbol", "indexInfos", "tupleElements", "get parameters [as parameters]", "propertyNamed", "symbolsAt", "admitsUndefined"],
-  "lower-panic-queries-3": ["unionParts", "primaryDeclaration", "typeArguments", "resolvedSignature", "get rest [as rest]", "constructSignatures", "declaredSignature", "declaresConstraint", "parseConfig"],
-  "lower-panic-queries-4": ["typeSymbol", "libraryTypeName", "parentOf", "contextualType", "stringLiteralText", "typeText", "intersectionParts", "nodeText", "literalTypeIds"],
-  "lower-panic-queries-5": ["sourceFileOf", "callSignatures", "?", "shorthandValueSymbol", "parameterType", "aliasSymbol", "get returnType [as returnType]", "baseConstraint", "parentSymbol"],
-}
 /** The last target of `lower-panic-classes`: a target's picks need the traces of the targets before it, so a shard of the first
  * targets traces few. */
 const LAST_OF_CLASSES = "panic-survivors"
 /** The shard that sweeps `query` (`undefined`: the queries a widened run finds outside `SWEEP`) in `target`. */
 export function shardOf(target: Target, query: string | undefined): Shard {
-  if (nameOf(target) === "panic") {
-    if (BUDGETED.has(query)) return "lower-panic"
-    return SHARDS.find((shard) => query !== undefined && PARTS_OF_PANIC[shard]?.includes(query)) ?? "lower-panic-queries"
-  }
+  if (nameOf(target) === "panic") return BUDGETED.has(query) ? "lower-panic" : "lower-panic-queries"
   return FIXTURES.indexOf(target) <= FIXTURES.findIndex((candidate) => nameOf(candidate) === LAST_OF_CLASSES) ? "lower-panic-classes" : "lower-panic-fixtures"
 }
 
