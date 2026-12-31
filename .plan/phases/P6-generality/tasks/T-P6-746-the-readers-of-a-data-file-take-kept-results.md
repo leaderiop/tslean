@@ -125,3 +125,9 @@ The files outside `packages/cli` that the three checks had in that round:
   - **Limits:** the choice rests on the table: a new check that runs single files because of a changed file belongs into `READERS`.
   - **Recordings, regenerated artifacts, flakes, baseline-only:** none changed, none seen, no.
   - **Valid for:** this head, and a move of it whose `range-diff` shows only equal commits.
+
+### 2026-12-31T03:05Z · a091-successor-2 · note: the measured gate
+- Measured in the green gate of place 1 (930019bbd, 2026-12-31, 03:23:32 to 03:55:15; T-P6-683, 722, 739 and 745; load 50 to 90): `data-readers` 14 s of clock and 14 s of processor time for 3 files, `document-readers` 11 s and 12 s; `support-readers` had nothing left to run. In round 3 `data-readers` alone took 523 s and 1,913 s for 62 files.
+- The same round with the rules of before, replayed: `data-readers` 63 files, `document-readers` 5, `support-readers` 2. Of these 70, 29 had just run in a suite of this gate (2,893 s of test time) and 41 had a record. All would have run again.
+- So the gain of processor time holds: about 1,900 to 2,000 s, as calculated.
+- **The gain of clock is not shown.** In this gate `cli-suite` ran until 03:54:46, long after the three checks. Without this task they would have run beside it, and by how much that slows it is not measured. The 95 s of round 3 appear only in a gate where `data-readers` is the last long check.

@@ -70,3 +70,6 @@ The 15 files of `features/` took 437 s of test time together at their last runs,
 - **Not run:** the scenarios, whose code did not change. The price in a gate is calculated; the next landing that changes a source shows it.
 - **For the landing:** T-P6-753 changes `scripts/lib/gate-rules.mjs` too. Whoever comes second runs `gate-table` and `gate-readers` on the join.
 - Whole suites: in the gate.
+
+### 2026-12-31T03:05Z · a091-successor-2 · note: the measured price
+- Measured in the green gate of place 1 (930019bbd, 2026-12-31, 03:23:32 to 03:55:15; T-P6-683, 722, 739 and 745; load 50 to 90): `features` took 152 s of clock in the queue's own count and 259 s with the wait for its place, and 424 s of processor time. 12 of the 15 files ran, 3 had a record. Calculated were about two minutes.

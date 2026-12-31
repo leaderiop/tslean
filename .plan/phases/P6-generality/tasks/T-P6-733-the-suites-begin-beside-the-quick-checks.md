@@ -86,3 +86,7 @@ Today each stage waits for the whole one before: quick checks, build of Lean, su
   - **Limits:** the stress part of the front suite outlives a red quick check, as before. A checkout without this change does not see the note.
   - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
   - **Valid for:** 4a39e9686 and a move of it that changes no line of these files. T-P6-738 changes `gate-together.mjs` and tests/support/gate-world.ts too: there the variables of both stay, `PATH` and `TSL_SLOT_DIR`.
+
+### 2026-12-31T03:05Z · a091-successor-2 · note: the measured gate
+- Measured in the green gate of place 1 (930019bbd, 2026-12-31, 03:23:32 to 03:55:15; T-P6-683, 722, 739 and 745; load 50 to 90): the quick checks took 62 s, the build of Lean 114 s, and both began at 03:23:32. The suites began at 03:25:26, after 114 s. One after the other it would have been 176 s.
+- So the suites began 62 s earlier, the upper end of the calculated 42 to 62 s. That the build is no slower beside the quick checks is not measured: there is no gate of the same content from before.
