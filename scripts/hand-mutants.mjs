@@ -53,7 +53,7 @@
 import "./lib/handed-over.mjs"
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
@@ -81,6 +81,7 @@ class CannotRun extends Error {}
 function restore(dir) {
   const [original, mutant, target] = ["original", "mutant", "target"].map((name) => path.join(dir, name))
   try {
+    clearBeside(dir)
     if (!existsSync(original)) return null
     const file = readFileSync(target, "utf8")
     const start = readFileSync(original)
@@ -89,23 +90,42 @@ function restore(dir) {
       if (!existsSync(original)) return null // another process has just put it back
       return `${file} was changed by somebody else during the run and is left as it is; its start version is ${original}: put that back or delete it`
     }
-    utimesSync(original, new Date(), new Date()) // a tool that compares times must see that the file changed again
-    renameSync(original, file)
+    replace(dir, file, start, statSync(file).mode) // with a new time: a tool that compares times must see that the file changed again
+    rmSync(original, { force: true })
   } catch (error) {
     if (error.code !== "ENOENT") throw error // another process has just put it back
   }
   return null
 }
 
+/**
+ * Puts `content` in the place of `file` in one step. The record `dir` is in `.git`, and a worktree can be a file system of its own (T-P6-797): no rename and no
+ * hard link goes from one to the other. So the new file is made beside its target. The record names it first: a run that is killed before the rename leaves it.
+ */
+function replace(dir, file, content, mode) {
+  const next = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.hand-mutant`)
+  const note = path.join(dir, `beside-${process.pid}`)
+  writeFileSync(note, next)
+  writeFileSync(next, content)
+  chmodSync(next, mode)
+  renameSync(next, file)
+  rmSync(note, { force: true })
+}
+
+/** Removes what killed processes left beside a file. */
+function clearBeside(dir) {
+  for (const name of readdirSync(dir).filter((each) => each.startsWith("beside-"))) {
+    if (!alive(Number(name.slice("beside-".length)))) rmSync(readFileSync(path.join(dir, name), "utf8"), { force: true })
+  }
+}
+
 function apply(dir, { place, original, text }) {
   if (!existsSync(place) || readFileSync(place, "utf8") !== original) throw new CannotRun(`${place} was changed by somebody else during the run`)
-  const next = path.join(dir, "next")
   writeFileSync(path.join(dir, "target"), place)
   writeFileSync(path.join(dir, "mutant"), text)
-  writeFileSync(next, text)
-  chmodSync(next, statSync(place).mode)
-  linkSync(place, path.join(dir, "original"))
-  renameSync(next, place)
+  copyFileSync(place, path.join(dir, "next"))
+  renameSync(path.join(dir, "next"), path.join(dir, "original")) // whole or not there
+  replace(dir, place, text, statSync(place).mode)
 }
 
 const alive = (pid) => {

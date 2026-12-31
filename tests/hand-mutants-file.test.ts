@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { hostname, tmpdir } from "node:os"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -56,6 +56,27 @@ describe.concurrent("hand-mutants: the file comes back", { timeout: 120_000 }, (
     for (const file of [path.join(record, "mutant"), path.join(root, "src/a.ts")]) writeFileSync(file, MUTATED)
     writeFileSync(path.join(record, "target"), path.join(root, "src/a.ts"))
     await answers(root, [[{ id: "x", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] }, "KILLED", "has a size"]])
+  })
+
+  // As in a worktree that is a subvolume of its own: no rename and no hard link goes from one device to the other.
+  it.runIf(existsSync("/dev/shm") && statSync("/dev/shm").dev !== statSync(tmpdir()).dev)("also when its record is on another device, and what a killed run left beside it goes (T-P6-797)", async () => {
+    const root = repository()
+    const away = mkdtempSync("/dev/shm/hand-mutants-")
+    try {
+      symlinkSync(away, path.join(root, ".git/hand-mutants"))
+      await answers(root, [[{ id: "x", file: "src/a.ts", old: "a < b", new: "a > b" }, "KILLED", "compares: expected false to be true"]])
+      expect(source(root)).toBe(SOURCE)
+      const record = path.join(away, `${process.pid} at another time`)
+      const beside = path.join(root, "src/.a.ts.4194305.hand-mutant")
+      mkdirSync(record)
+      writeFileSync(beside, "half")
+      writeFileSync(path.join(record, "beside-4194305"), beside) // no process has this number
+      await answers(root, [[{ id: "x", file: "src/a.ts", old: "a < b", new: "a > b" }, "KILLED", "compares: expected false to be true"]])
+      expect(existsSync(beside)).toBe(false)
+      expect(records(root)).toEqual([])
+    } finally {
+      rmSync(away, { recursive: true, force: true })
+    }
   })
 
   it("newer than the mutant, whose mode is that of the file", async () => {

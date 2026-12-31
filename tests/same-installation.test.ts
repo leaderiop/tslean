@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -135,5 +135,62 @@ describe("the installed packages against those of a fresh installation", () => {
     rmSync(path.join(linked, "node_modules"), { recursive: true })
     symlinkSync(path.join(old, "node_modules"), path.join(linked, "node_modules"))
     expect(run(linked)).toMatchObject({ code: 0, stdout: "", stderr: "" })
+  })
+})
+
+/** T-P6-797: a worktree that is a subvolume waits for no other one, and pnpm would give it a store of its own. */
+describe("a new worktree", () => {
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "new-worktree-")))
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  let count = 0
+  /** A repository, and what stands for the programs `btrfs` and `pnpm`; `log` has what pnpm was asked, where, and what `.pnpm-store` was then. */
+  const world = ({ btrfs = 'mkdir "$3"', store = "store/v10" } = {}) => {
+    const root = path.join(dir, `world-${++count}`)
+    const [repo, bin, log] = ["repo", "bin", "log"].map((name) => path.join(root, name)) as [string, string, string]
+    for (const folder of [repo, bin, path.join(root, "store/v10")]) mkdirSync(folder, { recursive: true })
+    const program = (name: string, text: string) => (writeFileSync(path.join(bin, name), `#!/bin/sh\n${text}\n`), chmodSync(path.join(bin, name), 0o755))
+    program("btrfs", btrfs)
+    program("pnpm", `echo "$PWD $* $(readlink .pnpm-store)" >> ${log}\n[ "$1" != store ] || echo ${path.isAbsolute(store) ? store : path.join(root, store)}\n[ "$1" != install ] || [ ! -e no-packages ]`)
+    const git = (...args: string[]) => runCommand("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo })
+    for (const args of [["init", "-q", "-b", "main"], ["commit", "-q", "--allow-empty", "-m", "1"]]) expect(git(...args).code).toBe(0)
+    const start = (...args: string[]) => {
+      const { code: status, stdout, stderr } = runCommand("node", [path.resolve("scripts/new-worktree.mjs"), ...args], { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
+      return { status, out: stdout + stderr }
+    }
+    return { root, repo, git, start, asked: () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []) }
+  }
+
+  it("is a subvolume, on the branch that was asked for, and its packages come from the store of the primary checkout, now and later", () => {
+    const { root, repo, git, start, asked } = world()
+    const { status, out } = start("../new", "-b", "task", "main")
+    expect(status, out).toBe(0)
+    expect(out).toContain("new is ready, a subvolume of its own")
+    expect(git("-C", path.join(root, "new"), "branch", "--show-current").stdout).toBe("task\n")
+    expect(readlinkSync(path.join(root, "new/.pnpm-store"))).toBe(path.join(root, "store"))
+    expect(asked()).toEqual([`${repo} store path `, `${path.join(root, "new")} install --offline --frozen-lockfile ${path.join(root, "store")}`])
+  })
+
+  it("is an ordinary folder where no subvolume can be made, says so, and needs no link", () => {
+    const { root, start, asked } = world({ btrfs: "echo not a btrfs filesystem >&2; exit 1" })
+    const { status, out } = start("../new", "--detach", "main")
+    expect(status, out).toBe(0)
+    expect(out).toContain("an ordinary folder, no subvolume can be made here: not a btrfs filesystem")
+    expect(existsSync(path.join(root, "new/.pnpm-store"))).toBe(false)
+    expect(asked()).toHaveLength(2)
+  })
+
+  it("is not made without a known store, over something that is there, or when git refuses; and packages that are missing are an error", () => {
+    const { root, git, repo, start } = world()
+    expect(start("../store", "--detach", "main")).toMatchObject({ status: 2, out: expect.stringContaining("is there already") })
+    expect(start("../new", "--detach", "nowhere")).toMatchObject({ status: 2, out: expect.stringContaining("git did not make the worktree") })
+    expect(start("../new")).toMatchObject({ status: 2, out: expect.stringContaining("usage") })
+    expect(existsSync(path.join(root, "new"))).toBe(false)
+    writeFileSync(path.join(repo, "no-packages"), "")
+    git("add", "-A")
+    git("commit", "-q", "-m", "2")
+    expect(start("../new", "--detach", "main")).toMatchObject({ status: 2, out: expect.stringContaining("its packages are not installed") })
+    const other = world({ store: "gone" })
+    expect(other.start("../new", "--detach", "main")).toMatchObject({ status: 2, out: expect.stringContaining("pnpm would make another one") })
+    expect(existsSync(path.join(other.root, "new"))).toBe(false)
   })
 })
