@@ -401,7 +401,7 @@ describe("the structural guard: a nested option is refused loudly, never emitted
     return JSON.stringify(outcome)
   }
 
-  it("an expression typed `(T | undefined) | undefined`, an element `T | null` and an element option of an option are TSL-E500 naming the construct", async () => {
+  it("an expression typed `(T | undefined) | undefined` and an element option of an option are TSL-E500 naming the construct; an element `T | null` is read", async () => {
     const mod = await fixture(DIR)
     const plain = mod.functions.find((f) => f.name === "plain")!
     expect(JSON.stringify(plain.params[0]!.type)).toContain('"k":"option"')
@@ -416,11 +416,10 @@ describe("the structural guard: a nested option is refused loudly, never emitted
     const a2 = refusalOf(nestedPlain, "plainNum")
     expect(a2).toContain("TSL-E500")
     expect(a2).toContain("the `index` expression has a nested option type")
-    // (2) the array's elements are `number | null`: `null` is not the missing index, so the read has no join
+    // (2) the array's elements are `number | null`: `null` is not the missing index, and the read keeps the two apart (T-P6-792)
     const nullElems = retyped(mod, "plain", JSON.stringify(plain.params[0]!.type), { k: "array", elem: optionOf(num, "null"), readonly: false })
-    const b = refusalOf(nullElems, "plain")
-    expect(b).toContain("TSL-E500")
-    expect(b).toContain("null")
+    expect(refusalOf(nullElems, "plain")).toContain("emitted")
+    expect(Object.values(translate([nullElems]).files).join("\n")).toContain("TsLean.Nilable.undef TsLean.Nilable.ofNullOption")
     // (3) the elements are an option of an option
     const doubly = retyped(mod, "plain", JSON.stringify(plain.params[0]!.type), { k: "array", elem: optionOf(optionOf(num)), readonly: false })
     const c = refusalOf(doubly, "plain")
