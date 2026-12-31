@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "tests/**"
   - "scripts/lib/test-record.mjs"
+  - "scripts/lib/gate-rules.mjs"
   - "packages/*/test/**"
   - "features/step-definitions/**"
 kpis: []
@@ -49,6 +50,9 @@ A third slice is a task of its own, T-P6-666: 23 calls in the 16 files that no o
 
 ## Amendment, 2026-12-31T08:37Z (obj-O7-rev-421)
 A fourth slice is a task of its own, T-P6-776: 21 calls in 7 files. This task keeps 17 calls in 4 files (`lean-toolchain`, `gate-table`, `heavy-queue`, `test-reuse`) until T-P6-749, 760, 765 and 775 are on main, and the half sentence in `scripts/lib/test-record.mjs`, which lands with T-P6-630.
+
+## Amendment, 2026-12-31 (obj-O7-rev-421)
+`scripts/lib/gate-rules.mjs` is added to the touches for one row of `SOURCE_ROWS` (allowed by the coordinator, told by place 1): a row of `tests/gate-table.test.ts` reads a folder itself and no longer starts `ls`, so it is one that only reads sources, and `tests/source-rows-guard.test.ts` asks that a first check of the gate runs it.
 
 ## Acceptance criteria
 - [ ] `LEFT` is empty, and is gone from the guard
