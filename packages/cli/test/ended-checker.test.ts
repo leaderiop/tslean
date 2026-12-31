@@ -99,3 +99,26 @@ await withCheckerEnded(async () => {
     expect(readdirSync(root)).not.toContain("both.json")
   })
 })
+
+// T-P6-762: `@ts-nocheck` silences every error of a file. The commands refuse the project whole and claim nothing of it.
+describe("a project with a file under `@ts-nocheck`", () => {
+  const settings = (): string => {
+    const directory = join(root, "nocheck")
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(join(directory, "index.ts"), "// @ts-nocheck\nexport const upper = (n: number): string => (n as string).toUpperCase()\n")
+    const path = join(directory, "tsconfig.json")
+    writeFileSync(path, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", types: [] }, files: ["index.ts"] }))
+    return path
+  }
+  const asked = vi.fn(() => toolchain)
+  const commands: readonly (readonly [string, () => Promise<number>])[] = [
+    ["verify", () => runVerify(["--root", REPO, "--project", settings(), "--workspace", join(root, "nocheck-ws"), "--report", join(root, "nocheck-verify.json")], { toolchain: asked })],
+    ["analyze", () => runAnalyzeCommand(["--root", REPO, "--project", settings(), "--out", join(root, "nocheck-analyze.json"), "--lean-replay", "off"])],
+  ]
+  it.each(commands)("%s refuses it with TSL-E008 and exit 2", async (_name, run) => {
+    const { code, err, out: lines } = await said(run)
+    expect(code).toBe(2)
+    expect([...err, ...lines].join("\n")).toContain("TSL-E008")
+    expect(readdirSync(root)).not.toContain("nocheck-analyze.json")
+  })
+})
