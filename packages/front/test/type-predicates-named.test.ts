@@ -242,6 +242,9 @@ const PROOF: Readonly<Record<string, readonly [predicate: string, isProved: bool
   "an array, asked with a default for what is absent": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y = 1) => typeof y === "number")`, false],
   "an array, asked by an `async` function": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every(async (y) => typeof y === "number")`, false],
   "an array, asked by a generator": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every(function* (y) { return typeof y === "number" })`, false],
+  "an array, asked by a function of two parameters": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y, i) => typeof y === "number")`, false],
+  "an array with an `every` of the program": [`(x: readonly unknown[] & { every(f: (y: unknown) => boolean): boolean }): x is readonly number[] & { every(f: (y: unknown) => boolean): boolean } => x.every((y) => typeof y === "number")`, false],
+  "a list with an `every` of the program": [`(x: readonly (string | number)[] & { every(f: (y: string | number) => boolean): boolean }): x is never => !x.every((y) => typeof y === "number" || typeof y === "string")`, false],
   "an array, asked by a function expression": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every(function (y) { return typeof y === "number" })`, true],
   "an array, asked with a value for `this`": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y) => typeof y === "number", x)`, false],
   "an array of arrays": [`(x: unknown): x is readonly (readonly number[])[] => Array.isArray(x) && x.every((y) => Array.isArray(y) && y.every((z) => typeof z === "number"))`, true],
@@ -446,6 +449,20 @@ describe("a type predicate that a program writes (T-P6-592)", () => {
   })
   it.each(Object.entries(PROOF).map(([name, [, isProved]], i) => [name, isProved, i + 4] as const))("by the proof alone: %s: %s", (_, isProved, line) => {
     expect(!unprovedAlone.has(line)).toBe(isProved)
+  })
+  it("an `every` that the program declares again on the library's array proves nothing", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-predicates-again-"))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "ES2024", lib: ["ESNext"], types: [], strict: true, module: "esnext", noEmit: true }, include: ["*.ts"] }))
+    writeFileSync(join(dir, "again.ts"), `declare global { interface ReadonlyArray<T> { every(p: (y: T) => boolean): boolean } }
+export const f = (x: readonly (string | number)[]): x is readonly number[] => x.every((y) => typeof y === "number")
+export const g = (x: (string | number)[]): x is number[] => x.every((y) => typeof y === "number")
+`)
+    const lines = withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ adapter, sourceFiles }) => {
+      const file = sourceFiles.find(({ fileName }) => fileName.endsWith("/again.ts"))!
+      return predicateAssumptions(file, adapter, dir, new Map([["again.ts", [{ file: "again.ts", start: 0, end: file.text.length, line: 1, column: 1 }]]])).filter(({ note }) => note.startsWith("the type predicate")).map(({ span }) => span.line)
+    })
+    // The writable array has the library's own. The new `every` has an entry of its own.
+    expect(lines).toEqual([2])
   })
   it("the entry names the values that pass, where they have a name", () => {
     const at = Object.keys(NAMED)
