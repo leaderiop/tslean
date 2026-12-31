@@ -3,8 +3,7 @@ id: T-P6-343
 title: "A callback of an Effect row with a block body, a default, a pattern or a name (`Effect.map(e, f)`) is refused TSL-E500"
 phase: P6
 lane: translate
-status: claimed
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T19:47Z
 size: S
@@ -84,3 +83,14 @@ Each is refused `TSL-E500`: "whose callback is not an arrow of at most one param
 - **Not run.** `pnpm check`. Spec 011 has the rule (CCR-EL-794).
 - **Checks green.** Types, test types, front hygiene, spec changes, goldens, corpus, gate readers, recordings, the three censuses, the Lean scenarios, the related tests and guards. Measured on the base before T-P6-323; the merge with main has no conflict.
 - **Open when this was written.** The panic files and the construct coverage were still running.
+
+### 2026-12-31T20:24Z · obj-O7 · review → done (head 9466c5e7b)
+- **Verdict:** approved, no finding. I read the whole source difference to the base and the later commit 9466c5e7b, which moves the conversion into one function and changes no behaviour.
+- **What each row hands to its callback, run on the installed Effect 4.0.0-rc.117.** Eight shapes of callback (`length` 0 to 3, a default, a rest), `map` and `flatMap` on 9 kinds of source, `catch` and `catchTag` on 7 kinds of failure. `map`, `catch` and `catchTag` hand over one argument each time. `flatMap` hands over 2 or 3 to a function of `length` 1 and one to any other. So the refusal of a further parameter for `flatMap` only is right.
+- **Looked for: an accepted program that differs from Node.** None found. 66 functions of my own on c2bff475c; 24 were accepted, each compared with Node in real Lean on 3 inputs, all equal. The other 42 are refused, so they show only that nothing wrong gets in.
+  - `flatMap` with a further parameter that a type, an alias, a cast, `satisfies`, an import, a local, a call, a record or a list hides: refused each time.
+  - By name: imported, renamed and default imports, optional, defaulted, dependent and recursive functions are equal. Generic, overloaded, reassigned, static and member functions are refused.
+  - Nothing given back: `void`, `undefined`, a block with no `return`, and a mix are accepted. For these the comparison sees only that the run succeeds.
+- **Tests run by me, all passed:** on c2bff475c `effect-callback-body` 2, `effect-callback-parameter` 2, `effect-gen-emission` 4; on 9466c5e7b `effect-callback-body` 2, `effect-callback-parameter` 2, `conversion-point-guard` 9.
+- **From the author, not run by me:** the mutants, and the panic files with the construct coverage (426 tests green). That run went on while the head moved from c2bff475c to 9466c5e7b; I checked that no file under `packages/front` differs between the two, so I accept it for both. The recordings, censuses, goldens and corpus ran before 9466c5e7b.
+- **Nobody has run on 9466c5e7b:** `pnpm check`, the unsound and the false-theorems suite by name. The gate runs them on the join; if one is red, this `done` does not hold.
