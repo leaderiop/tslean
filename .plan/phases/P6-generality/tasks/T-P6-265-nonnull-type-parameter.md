@@ -25,6 +25,9 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-786.md"
   - "packages/front/test/literal-or-record-union.test.ts"
+  - "packages/front/src/lower/expr/spread-merge.ts"
+  - "packages/front/test/substitution-base.test.ts"
+  - "packages/front/test/fixtures/substitution-base/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -80,3 +83,6 @@ Both instances are refused TSL-E108 ("intersection with a non-object member"). `
 
 ### 2026-12-31T16:24Z · obj-O5 · touches
 - `packages/front/test/literal-or-record-union.test.ts` kept `number & {}` refused (TSL-E108); it is `number` now.
+
+### 2026-12-31T17:14Z · obj-O5 · touches
+- `NoInfer<Foo | null>` in an optional field was kept refused by `substitution-base.test.ts` (TSL-E108); its `null` is a value of the field now. `spread-merge.ts`: the rule of T-P6-787, which lands first, asks the argument of a type parameter too.

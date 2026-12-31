@@ -33,6 +33,8 @@ touches:
   - "packages/front/test/number-literal-unions.test.ts"
   - "packages/front/test/fixtures/number-literal-unions/**"
   - "packages/front/test/literal-or-record-union.test.ts"
+  - "packages/front/test/primitive-or-record-union.test.ts"
+  - "packages/front/test/fixtures/primitive-or-record-union/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -92,3 +94,6 @@ A type is `any` only where the checker says the value really is.
 
 ### 2026-12-31T16:24Z · obj-O5 · touches
 - Four test files kept the refusal of a bigint literal or of `let y;`; their rows change with the rule. `absentable.ts`: `c ? null : new Map()` was refused as an index read (TSL-E246) with `noUncheckedIndexedAccess` on.
+
+### 2026-12-31T17:14Z · obj-O5 · touches
+- `primitive-or-record-union.test.ts` kept `1n | Opts` refused (TSL-E103); it is `bigint | Opts` now.
