@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 177 |
-| `claimed` | 20 |
+| `claimed` | 19 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1044 |
+| `done` | 1045 |
 | `dropped` | 37 |
 | **total** | **1295** |
 
@@ -1240,7 +1240,7 @@ Sizes: S = 614, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-767](phases/P6-generality/tasks/T-P6-767-the-body-of-a-generic-instance-has-the-types-of-the-instance.md) | The body of an instance of a generic function reads its values at the types of the instance: Lean accepts the text | translate | M |  | T-P6-741 |  | `claimed` | obj-O6 |
 | [T-P6-768](phases/P6-generality/tasks/T-P6-768-a-long-list-in-the-comparison-stands-at-leans-limit.md) | A long list in the comparison with Node stands at Lean's limit: the same text was green once and red once | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-769](phases/P6-generality/tasks/T-P6-769-the-cli-test-files-with-the-highest-memory-take-less.md) | The six cli test files with the highest memory take 5 to 7 GiB, because a small Lean program in them loads all of Lean, or asks eleven questions in one process | process | S |  | — |  | `claimed` | obj-O7 |
-| [T-P6-770](phases/P6-generality/tasks/T-P6-770-a-field-name-with-a-lone-surrogate-ends-the-run.md) | A field name with a lone surrogate ends the translation of the whole project | translate | S |  | — |  | `claimed` | obj-O9 |
+| [T-P6-770](phases/P6-generality/tasks/T-P6-770-a-field-name-with-a-lone-surrogate-ends-the-run.md) | A field name with a lone surrogate ends the translation of the whole project | translate | S |  | — |  | `done` | obj-O9 |
 | [T-P6-771](phases/P6-generality/tasks/T-P6-771-the-compiled-fixpoint-waits-out-recursions.md) | The test of the compiled fixpoint waits out 250 processor seconds of recursions that never end | process | S |  | — |  | `claimed` | obj-O7 |
 | [T-P6-772](phases/P6-generality/tasks/T-P6-772-an-error-in-the-types-ends-the-run.md) | An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project | translate | M |  | T-P6-770 |  | `claimed` | obj-O9 |
 | [T-P6-773](phases/P6-generality/tasks/T-P6-773-every-value-in-a-generic-instance-has-a-decision.md) | Every value that a generic instance uses has a decision in the code: a new kind of node or library form without one does not compile | translate | M |  | T-P6-767 |  | `claimed` | obj-O6 |
