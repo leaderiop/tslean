@@ -30,6 +30,10 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "spec/behaviors/004-tier1-ownership.md"
   - "spec/invariants.md"
+  - "fixtures/golden/tsir/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
 kpis: []
 adrs: []
 evidence: []
