@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 164 |
-| `claimed` | 16 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1077 |
+| `done` | 1078 |
 | `dropped` | 37 |
 | **total** | **1310** |
 
@@ -738,7 +738,7 @@ Sizes: S = 626, M = 522, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-262](phases/P6-generality/tasks/T-P6-262-claimed-result-of-a-module-function.md) | A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module | translate | S |  | T-P6-232, T-P6-259, T-P6-360, T-P6-372, T-P6-388 |  | `done` | obj-O1 |
 | [T-P6-263](phases/P6-generality/tasks/T-P6-263-spread-with-an-empty-array.md) | A record literal with a spread and an empty array (`{ ...r, kids: [] }`) is refused TSL-E116 | front | S |  | T-P6-253 |  | `done` | wf198-impl-T-P6-263 |
 | [T-P6-264](phases/P6-generality/tasks/T-P6-264-value-of-a-shapeless-claim.md) | A value made of a place whose claimed type has no shape (`const c = e` after `x is string & { … }`, `e ?? d`, `{ ...o, f: o.f }`, `xs.filter(q)`) is refused TSL-E108 | front | S |  | T-P6-253, T-P6-221, T-P13-03, T-P6-361 |  | `todo` | — |
-| [T-P6-265](phases/P6-generality/tasks/T-P6-265-nonnull-type-parameter.md) | An optional field typed by a type parameter (`interface Box<T> { readonly f?: T }`) and `NonNullable<T>` refuse the generic function that uses them (TSL-E108) | front | S |  | T-P6-253, T-P6-212 |  | `claimed` | obj-O5 |
+| [T-P6-265](phases/P6-generality/tasks/T-P6-265-nonnull-type-parameter.md) | An optional field typed by a type parameter (`interface Box<T> { readonly f?: T }`) and `NonNullable<T>` refuse the generic function that uses them (TSL-E108) | front | S |  | T-P6-253, T-P6-212 |  | `done` | obj-O5 |
 | [T-P6-266](phases/P6-generality/tasks/T-P6-266-copied-member-of-an-added-base.md) | A member that comes to a type by an added `extends`, copied by a mapped type (`Readonly<G>` after another file writes `interface G extends Added {}`), is taken for a member of the copy | front | S | ★ | T-P6-206, T-P6-361 |  | `done` | obj-O1 |
 | [T-P6-267](phases/P6-generality/tasks/T-P6-267-tag-of-an-option-or-a-result.md) | The tag of an `Option` or a `Result` of `effect` compared with a literal (`o._tag === "Some"`) is emitted as a field the Lean type does not have | translate | S |  | T-P6-237, T-P6-360 |  | `done` | obj-O5 |
 | [T-P6-268](phases/P6-generality/tasks/T-P6-268-unknown-value-assigned.md) | A `let` declared `unknown` cannot be assigned an `unknown` value (`y = x`): refused TSL-E101 | front | S |  | T-P6-217, T-P13-03, T-P6-361 |  | `todo` | — |
