@@ -207,6 +207,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/types-that-lie.test.ts",
   "packages/front/test/shown-value.test.ts",
   "packages/front/test/changed-built-in.test.ts",
+  "packages/front/test/changed-built-in-package.test.ts",
   "packages/front/test/changed-node-globals.test.ts",
   "packages/front/test/adapter-effect.test.ts",
   "packages/front/test/code-out-of-a-package.test.ts",
