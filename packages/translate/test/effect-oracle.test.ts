@@ -66,7 +66,7 @@ function constModule(): TsirModule {
     body: [{ k: "if", cond: { k: "lit", value: true, type: { k: "lit", value: true }, span }, then: [{ k: "throw", value: neg, span }], else: [], span }, ret],
   }
   // `syncExternal(n) = Effect.sync(() => viaExternal(n))`, `viaExternal(m) = unmodelled(m)`: an unmodelled external's
-  // compiled default is `none` (oracle.test.ts, `safeOrZero`), reached here INSIDE the run, not by the call.
+  // compiled default is `none` (oracle.test.ts, `oneOrZero`), reached here INSIDE the run, not by the call.
   const ext = { id: "x:es/Probe#unmodelled", origin: { k: "lib", name: "es/Probe#unmodelled" }, params: [NUM], result: NUM, throws: null }
   const extCall = (ref: string) => ({ k: "extCall", ext: ext.id, args: [{ k: "var", ref, type: NUM, span }], type: NUM, span })
   const pureEffects = { throws: false, mutatesParams: [], mutatesCaptures: false, async: false, libEffects: [] }

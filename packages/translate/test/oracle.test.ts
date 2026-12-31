@@ -177,7 +177,7 @@ describe("oracle generation (T-P4-02)", () => {
       "v:apps/workflow-effect-rows.ts#syncRow",
     ])
     const byKey = new Map(table.map((e) => [e.key, e]))
-    // `Number.isNaN` is interpreted (T-P2-26): `clampDepth` reaches no external; the external witness is the native fixture's `safeOrZero`.
+    // `Number.isNaN` is interpreted (T-P2-26): `clampDepth` reaches no external; the external witness is the native fixture's `oneOrZero`.
     expect(byKey.get("v:apps/number-guard-erasure.ts#clampDepth")).toMatchObject({ reachesExternal: false, throws: null })
     expect(byKey.get("v:apps/decision-fold.ts#evalNode")).toMatchObject({ reachesExternal: false, throws: null })
     // The `ε`-generic definitions run at `ε := Empty`: no thrown outcome can be fabricated.
@@ -332,7 +332,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     expect(verdicts.filter((v) => v.verdict === "disagree")).toEqual([])
     // Coverage the run must reach: agreement on recursive partial_fixpoint
     // functions and model failures on fractional inputs. (Externals: the corpus has none since T-P2-26; the native
-    // fixture's `safeOrZero` is the witness.)
+    // fixture's `oneOrZero` is the witness.)
     const count = (key: string, verdict: Verdict) => summary.get(key)?.get(verdict) ?? 0
     for (const key of ["v:apps/decision-fold.ts#evalNode", "v:apps/predicate-tree.ts#evalTree", "v:apps/simplify-policy.ts#simplify", "v:apps/role-permissions.ts#flattenPermissions", "v:apps/rule-policy-mutual.ts#ruleCount"]) {
       expect(count(key, "agree"), key).toBeGreaterThan(0)

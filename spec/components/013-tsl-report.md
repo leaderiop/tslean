@@ -974,8 +974,8 @@ library, the proof library or `TsLean`: an external
 (`<Root>.External.…`), an `opaque` of the proof library, or one of `TsLean`
 (`JsVoid.of`, the `==` of `Unknown`). The theorem then assumes a behaviour of
 code the model does not define. A precondition on an input is no exception:
-`clamp a = pure a` says what `Number.isSafeInteger` answers for `a`, when
-`clamp` calls it. The hypothesis enters the register as `h:<constant>` (the
+`clamp a = pure a` says what `a.toLocaleString()` answers, when `clamp`
+calls it. The hypothesis enters the register as `h:<constant>` (the
 proof library constant at its head, or its type when it has none) and lists
 the opaque constants it reaches. A hypothesis that reaches none is a
 **premise**, part of what the statement says, not an assumption: a

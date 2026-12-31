@@ -125,9 +125,9 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   }, 60000)
 
   it("an unmodelled external's compiled default is `none`: reported, never a value, outside the model (T-P2-26 moved it here)", async () => {
-    expect(table.find((e) => e.key === key("safeOrZero"))).toMatchObject({ reachesExternal: true, refused: null })
+    expect(table.find((e) => e.key === key("oneOrZero"))).toMatchObject({ reachesExternal: true, refused: null })
     for (const arg of [{ int: "3" }, "NaN"]) {
-      const { lean, node, verdict } = await compare("safeOrZero", [arg])
+      const { lean, node, verdict } = await compare("oneOrZero", [arg])
       expect(lean).toEqual({ k: "none", reason: "external" })
       expect(node.k).toBe("ok")
       expect(verdict).toBe("outside:none:external")

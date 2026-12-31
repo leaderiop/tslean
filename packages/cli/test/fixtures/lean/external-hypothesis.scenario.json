@@ -1,7 +1,7 @@
 {
   "format": "tsl-lean-scenario/0",
   "name": "external-hypothesis",
-  "description": "A theorem whose hypothesis constrains an external of a generated library (ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74, an opaque in the generator's External layout; the corpus itself has no external since T-P2-26) through an abbreviation: the introspection lists the hypothesis as `external` with that constant, whatever its name or form.",
+  "description": "A theorem whose hypothesis constrains an external of a generated library (ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a, an opaque in the generator's External layout; the corpus itself has no external since T-P2-26) through an abbreviation: the introspection lists the hypothesis as `external` with that constant, whatever its name or form.",
   "driver": "lean-steps",
   "args": {
     "targets": [
@@ -9,7 +9,7 @@
     ],
     "proofs": "ScratchProofs",
     "corpusNames": [
-      "ScratchCorpus.Apps.Guard.safeOrZero"
+      "ScratchCorpus.Apps.Guard.oneOrZero"
     ],
     "root": "ScratchCorpus",
     "audits": [
@@ -22,9 +22,9 @@
   "toolchain": "leanprover/lean4:4.34.0\n",
   "files": {
     "ScratchCorpus.lean": "import ScratchCorpus.External\nimport ScratchCorpus.Apps.Guard\n",
-    "ScratchCorpus/Apps/Guard.lean": "import TsLean\nimport ScratchCorpus.External\n\nopen TsLean\n\nnamespace ScratchCorpus.Apps.Guard\n\ndef safeOrZero {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=\n  do\n    let safe ← ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74 n\n    return (if safe then n else (TsLean.JsNum.int 0))\n\nend ScratchCorpus.Apps.Guard\n",
-    "ScratchCorpus/External.lean": "import TsLean\n\nnamespace ScratchCorpus.External\n\n/-- `x:es/NumberConstructor#isSafeInteger` -/\nopaque ext_es_NumberConstructor_isSafeInteger_0da01d74 {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε Bool\n\nend ScratchCorpus.External\n",
-    "ScratchProofs.lean": "import TsLean\nimport ScratchCorpus\n\nnamespace ScratchProofs\nopen TsLean ScratchCorpus.Apps.Guard\n\nabbrev EV := ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74 (ε := TslValue)\ndef Harmless : Prop := ∀ (n : JsNum), EV n = pure true\ntheorem via_def (h : Harmless) : True := trivial\n\nend ScratchProofs\n",
+    "ScratchCorpus/Apps/Guard.lean": "import TsLean\nimport ScratchCorpus.External\n\nopen TsLean\n\nnamespace ScratchCorpus.Apps.Guard\n\ndef oneOrZero {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=\n  do\n    let text ← ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a n\n    return (if text == (TsLean.JsString.ofUtf16 \"1\") then n else (TsLean.JsNum.int 0))\n\nend ScratchCorpus.Apps.Guard\n",
+    "ScratchCorpus/External.lean": "import TsLean\n\nnamespace ScratchCorpus.External\n\n/-- `x:es/Number#prototype.toLocaleString` -/\nopaque ext_es_Number_prototype_toLocaleString_c421318a {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsString\n\nend ScratchCorpus.External\n",
+    "ScratchProofs.lean": "import TsLean\nimport ScratchCorpus\n\nnamespace ScratchProofs\nopen TsLean ScratchCorpus.Apps.Guard\n\nabbrev EV := ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a (ε := TslValue)\ndef Harmless : Prop := ∀ (n : JsNum), EV n = pure (JsString.ofUtf16 \"1\")\ntheorem via_def (h : Harmless) : True := trivial\n\nend ScratchProofs\n",
     "lakefile.toml": "name = \"scratch\"\n\n[[require]]\nname = \"effect-lean\"\npath = \"{{repo}}\"\n\n[[lean_lib]]\nname = \"ScratchCorpus\"\nsrcDir = \".\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
     "lean-toolchain": "leanprover/lean4:4.34.0\n"
   },
@@ -58,7 +58,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "02177ee5663bd2b79860d5a516d192e8310352d9aab95b04b4f3fbddf746d8ce"
+        "sha256": "f4a3f79c625758978456b198cdc30dcaae48b4a564243225bf76edb22090906d"
       },
       "result": {
         "exit": 0,
@@ -66,9 +66,9 @@
         "lines": [],
         "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_THEOREM {\"about\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"axioms\":[],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"kind\":\"external\",\"type\":\"ScratchProofs.Harmless\"}],\"inNode\":false,\"line\":9,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.via_def\",\"reaches\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"statement\":\"ScratchProofs.Harmless → True\"}",
-          "TSL_HYP {\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"line\":8,\"module\":\"ScratchProofs\"}",
-          "TSL_DECL {\"deps\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"lean\":\"ScratchCorpus.Apps.Guard.safeOrZero\",\"opaques\":[\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\"],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74\",\"reasons\":[\"outside\"]}],\"reasons\":[\"outside\"]}}"
+          "TSL_THEOREM {\"about\":[\"ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a\"],\"axioms\":[],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[{\"binder\":\"h\",\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a\"],\"kind\":\"external\",\"type\":\"ScratchProofs.Harmless\"}],\"inNode\":false,\"line\":9,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.via_def\",\"reaches\":[\"ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a\"],\"statement\":\"ScratchProofs.Harmless → True\"}",
+          "TSL_HYP {\"constant\":\"ScratchProofs.Harmless\",\"externals\":[\"ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a\"],\"line\":8,\"module\":\"ScratchProofs\"}",
+          "TSL_DECL {\"deps\":[\"ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a\"],\"lean\":\"ScratchCorpus.Apps.Guard.oneOrZero\",\"opaques\":[\"ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a\"],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"ScratchCorpus.External.ext_es_Number_prototype_toLocaleString_c421318a\",\"reasons\":[\"outside\"]}],\"reasons\":[\"outside\"]}}"
         ]
       }
     },

@@ -12,3 +12,7 @@ CCR-EL-787 — T-P6-328: `Number.parseInt` and `Number.parseFloat` take the call
 ## spec/components/015-jscollections-semantics.md
 
 CCR-EL-787 — T-P6-328: the call form `Map.has` over a key type that has a kind, whatever the values are.
+
+## spec/components/013-tsl-report.md
+
+CCR-EL-787 — T-P6-328: the example of a precondition that says what an external answers names `toLocaleString`, since `Number.isSafeInteger` is no external any more.

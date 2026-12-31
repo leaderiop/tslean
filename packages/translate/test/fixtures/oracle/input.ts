@@ -124,9 +124,9 @@ export const caseJumps = (n: number): number => {
   return s
 }
 
-// An unmodelled library call (no form: `Number.isSafeInteger`) is an opaque external (T-P2-26 moved this witness here:
-// the corpus's `Number.is*` calls are interpreted now, so no corpus function reaches an external).
-export const safeOrZero = (n: number): number => (Number.isSafeInteger(n) ? n : 0)
+// A library call that no model can give is an opaque external: the machine's locale decides what `toLocaleString` writes (T-P6-328).
+// No corpus function reaches an external, so this is the witness (T-P2-26).
+export const oneOrZero = (n: number): number => (n.toLocaleString() === "1" ? n : 0)
 
 // A plain default-exported function (T-P4-18): the module exports it as `default` only, so Node calls it through
 // `default` (`TsirFunction.defaultExport`, tsir/0.12), never through `quadruple`.
