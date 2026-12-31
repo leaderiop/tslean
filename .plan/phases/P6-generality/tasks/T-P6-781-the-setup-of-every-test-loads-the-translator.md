@@ -3,7 +3,7 @@ id: T-P6-781
 title: "The setup of every test file loads the whole translator, and a recorded door at translate does not pay"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-31T12:14Z
 size: S
@@ -89,11 +89,11 @@ From the newest record of each of 1,271 test files (30,831 s of running time tog
    **The first cut has the same fault, in 45 files.** With their lists kept whole it saves 5.2 % over 20 landings (398,127 → 377,488 s) and 1.6 % over 60 (1,279,675 → 1,259,036 s), counted on the landings up to today, and not the 6.5 % and 1.9 % above. `scripts/lib/leftovers-setup.mjs`, the other setup file, takes nothing of a package. A gate chooses its files as before; that they need not run, only the record says.
 
 ## Acceptance
-- [ ] In the record of a test file that takes only a folder from `verify-run.ts`, no module of the translator but `defect-log.ts` and none of `packages/tsir`; in the record of one that calls `verifyInProcess` they are there
-- [ ] `packages/cli/test/a-defect-is-loud.test.ts` and `packages/translate/test/a-defect-refuses-one-declaration.test.ts` green; a test that meets a defect and does not ask for it is still red
-- [ ] The new row, red before and green after
-- [ ] In the record of a test file of front, tsir and smt no source of `packages/translate/src` but the new module
-- [ ] The time of one short test file alone, before and after: loading `defects.ts` in a bare Node took 0.5 s of processor time, in vitest it is not measured
+- [x] In the record of a test file that takes only a folder from `verify-run.ts`, no module of the translator but `defect-log.ts` and none of `packages/tsir`; in the record of one that calls `verifyInProcess` they are there
+- [x] `packages/cli/test/a-defect-is-loud.test.ts` and `packages/translate/test/a-defect-refuses-one-declaration.test.ts` green; a test that meets a defect and does not ask for it is still red
+- [x] The new row, red before and green after
+- [x] In the record of a test file of front, tsir and smt no source of `packages/translate/src` but the new module
+- [x] The time of one short test file alone, before and after: loading `defects.ts` in a bare Node took 0.5 s of processor time, in vitest it is not measured
 
 ## Out of scope
 - The door at `translate`, unless the coordinator decides otherwise
@@ -101,3 +101,26 @@ From the newest record of each of 1,271 test files (30,831 s of running time tog
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+## Handoffs
+
+### 2026-12-31T12:43Z · a091-successor-2 · claimed → review
+- Did: `defectLog` stands in `packages/translate/src/defect-log.ts`, which imports only a type; `translation.ts`, `no-defects.ts` and one test take it from there. `verifyInProcess` of `packages/cli/test/support/verify-run.ts` loads the command when it is called. Two rows in `tests/tests-of-packages.test.ts`: what the two setup files take of a package, and what `verify-run.ts` takes when nobody calls it.
+- No door at `translate`: agreed by the coordinator, 2026-12-31. The page above stays as the reason.
+- Red before, with the old `no-defects.ts` and `verify-run.ts`: the setup file reached 49 modules of the packages, `verify-run.ts` 259.
+- The records, in sources before → after. smt `bindings`: translate 5 → 1. tsir `base-type`: 5 → 1. front `absent-receivers`: 5 → 1. cli `build-store`: translate 143 → 1, tsir 44 → 0, cli 55 → 19. cli `walled-build` as `build-store`: translate 1, tsir 0, cli 21. The other 19 files that had looked like a gain run the command and list all of it as before.
+- A defect that a test does not ask for is still red: shown once with a throwaway test file, which is not committed (1 red, 1 green).
+- Time of one short file (smt `bindings`, three runs each in vitest): processor time in user mode 2.6 to 2.8 s before, 2.4 to 2.6 s after. No gain worth naming: that file loads `packages/tsir` itself. The gain is in what need not run.
+- Calculated gain: 5.2 % of the running time over 20 landings for the first cut, 0.3 % for the second (60 landings: 1.6 % and 0.15 %). An earlier count said more for both; what was wrong with it stands in the plan above. The counted one follows after the next landings.
+- Acceptance, on 03115f77d: the gate parts `static-steps`, `source-readers`, `guards` and `source-rows` green; 660 tests in 33 files, all run alone, none reused (17 of the files on the same code after a rebase). 11503e1b7 is that code on newer commits of main.
+- `static-steps` was red once: a type error in the new row. The row says the type now, since a change of `test-record.mjs` would end every record.
+- Not run: `pnpm check`, no gate of the merged tree, and 9 of the 19 test files that call `verifyInProcess` (10 ran).
+- Tree: 11503e1b7 before this entry; base 5b066adc6
+- Baseline-only: no
+- Probes: none
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: 11503e1b7
+- Deviations: none
+- Open: 1. The counted gain, by obj-O3 after the next landings.
+- Next: review, then landing place 2. The first landing runs every test file once more, since the setup file is on every list.
