@@ -136,6 +136,11 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   that the library leaves running can still write there afterwards. All this holds for
   `~/.cache/ts-lean/builds` too, whatever `TSL_BUILD_STORE` says: such a run leaves it empty.
 
+**The level of each declaration.** `verify` says how far each function and constant got: `L0` seen (refused, or
+rejected by Lean), `L1` partial (it uses a built-in that Lean knows nothing about, such as `toFixed`), `L2` modelled, `L3`
+tested (Node gave the same answers), `L4` safe (the model cannot stop in it), `L5` proved (a theorem about it is PROVEN). Each level holds all
+below it, and the row says what stops the next one. In a project the highest is `L2`, since `verify` runs nothing in Node there.
+
 **A function that Node refutes.** For the repository's own corpus `verify` reads the DRT report
 `.reports/tsl/drt/pr.json`. Where Node answered otherwise than the model, each theorem that is
 about the function, or about one that calls it, stands as `PROVEN OF THE LEAN MODEL ONLY, REFUTED

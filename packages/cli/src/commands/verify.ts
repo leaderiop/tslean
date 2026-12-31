@@ -16,6 +16,7 @@ import { CLAIM_LEVEL_DEFINITIONS, FIDELITY_REFUTED_BOUNDARY, INPUT_DOMAIN_KIND, 
 import type { InputDomainEvidence, Judgement, TheoremBoundary } from "../claims.ts"
 import { CALLERS_ID, CALLERS_KIND, CALLERS_STATEMENT, callerInputs } from "../caller-inputs.ts"
 import type { CallerInput, CallerState } from "../caller-inputs.ts"
+import { levelCounts, levelLines, levelsOf, type DeclarationLevel } from "../levels.ts"
 import { comparisonProblems, comparisonText, comparisonsOf, refutedUnder } from "../node-comparison.ts"
 import type { NodeComparison } from "../node-comparison.ts"
 import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
@@ -359,7 +360,12 @@ interface DeclRow {
   deps: readonly string[]
   assumptions: string[]
   theorems: { readonly name: string; readonly status: string }[]
+  /** How far it got, and what stops the next level (EL-COMP-013 §2.4). */
+  level: DeclarationLevel
 }
+
+/** Of a row that is not finished: {@link levelsOf} judges them all together, at the end. */
+const NO_LEVEL: DeclarationLevel = { reached: "L0", next: null, opaque: [] }
 
 /** The module path of a `v:`/`t:` declaration id: `idModule`, the one parser of the id grammar (D-10 §2). */
 function moduleOf(id: string): string {
@@ -532,6 +538,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         deps: behind(info?.deps ?? [], d.id).filter((id) => id !== d.id),
         assumptions: [],
         theorems: [],
+        level: NO_LEVEL,
       })
     }
   }
@@ -551,6 +558,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       deps: [],
       assumptions: [],
       theorems: [],
+      level: NO_LEVEL,
     })
   }
   rows.sort((a, b) => byString(a.id, b.id))
@@ -725,6 +733,8 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       statement: t.statement,
     }
   })
+  const levels = levelsOf(rows)
+  for (const r of rows) r.level = levels.get(r.id)!
   if (rows.some((r) => r.modelFault === "possible") || theorems.some((t) => t.boundaries.includes("model-fault"))) {
     addRegister({
       id: BOUNDARY_ENTRIES["model-fault"],
@@ -803,6 +813,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       translationRefused: count(rows, (r) => r.translation.status === "refused"),
       built: count(rows, (r) => r.build === "built"),
       declarationsWithProvenTheorems: count(rows, (r) => r.theorems.some((t) => t.status === "PROVEN")),
+      ...levelCounts(rows),
       theorems: theorems.length,
       proven: count(theorems, (t) => t.status === "PROVEN"),
       ...(theorems.some((t) => t.status === "CONDITIONAL") ? { conditional: count(theorems, (t) => t.status === "CONDITIONAL") } : {}),
@@ -975,7 +986,7 @@ export function validateReport(report: unknown): string[] {
     const allPass = report.steps.every((s) => obj(s) && s.status === "pass")
     if ((report.verdict === "pass") !== (allPass && refuted.size === 0 && report.unplacedDivergences === undefined)) problems.push("report.verdict: must be pass exactly when every step passed, Node refuted nothing that a theorem rests on and each divergence has its function")
   }
-  const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "theorems", "proven", "unproven", "provenNotCompared", "provenUnderKeyedReads", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
+  const summaryKeys = ["declarations", "extracted", "extractionRefused", "translated", "translationRefused", "built", "declarationsWithProvenTheorems", "L0", "L1", "L2", "L3", "L4", "L5", "theorems", "proven", "unproven", "provenNotCompared", "provenUnderKeyedReads", "theoremsAboutNoDeclaration", "theoremsWithExternalHypotheses"]
   if (keys("report.summary", report.summary, summaryKeys, ["conditional"])) {
     for (const k of summaryKeys) if (typeof report.summary[k] !== "number") problems.push(`report.summary.${k}: not a number`)
   }
@@ -996,7 +1007,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.declarations)) problems.push("report.declarations: not an array")
   else report.declarations.forEach((d, i) => {
     const at = `report.declarations[${i}]`
-    if (!keys(at, d, ["id", "module", "kind", "span", "extraction", "translation", "build", "modelFault", "stops", "node", "opaques", "deps", "assumptions", "theorems"])) return
+    if (!keys(at, d, ["id", "module", "kind", "span", "extraction", "translation", "build", "modelFault", "stops", "node", "opaques", "deps", "assumptions", "theorems", "level"])) return
     str(`${at}.id`, d.id)
     oneOf(`${at}.kind`, d.kind, ["function", "constant", "type", "value"])
     if (keys(`${at}.extraction`, d.extraction, ["status", "codes"])) oneOf(`${at}.extraction.status`, d.extraction.status, ["extracted", "refused"])
@@ -1055,6 +1066,15 @@ export function validateReport(report: unknown): string[] {
   pushAll(problems, familyProblems(report))
   pushAll(problems, programEntryProblems(report))
   pushAll(problems, declaredTypesProblems(report))
+  // Judged again from the rows, and only where each has its shape.
+  if (problems.length === 0) {
+    const rows = report.declarations as readonly DeclRow[]
+    const levels = levelsOf(rows)
+    rows.forEach((d, i) => {
+      if (toCanonicalJson(d.level) !== toCanonicalJson(levels.get(d.id))) problems.push(`report.declarations[${i}].level: the row gives ${levels.get(d.id)!.reached}, with what stops the next level`)
+    })
+    for (const [level, n] of Object.entries(levelCounts(rows))) if ((report.summary as Record<string, unknown>)[level] !== n) problems.push(`report.summary.${level}: the rows give ${n}`)
+  }
   // The claim levels, re-judged from the recorded evidence (claims.ts, one rule).
   pushAll(problems, claimInvariants(report))
   return problems
@@ -1111,7 +1131,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
       const tr = d.translation.status === "refused" ? `translator refused ${d.translation.codes.join(",")}` : d.translation.status
       const proven = d.theorems.filter((t) => t.status === "PROVEN").length
       const unchecked = d.theorems.filter((t) => alone.has(t.name)).length
-      lines.push(`  ${d.id}: ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${stopMark(d)}${d.node === null ? "" : comparisonText(d.node)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
+      lines.push(`  ${d.id}: ${d.level.reached} · ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${stopMark(d)}${d.node === null ? "" : comparisonText(d.node)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
       for (const t of d.theorems) lines.push(rowOf.get(t.name)!)
     }
     // A theorem about nothing that has a row above: a lemma.
@@ -1172,6 +1192,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   lines.push(`verify: ${tslC3Line(c3)}`)
   // Next to the score, what it rests on (T-P6-59, D-17): the located realm reliances, never the module-wide block.
   lines.push(`verify: ${realmRelianceLine(realm)}`)
+  pushAll(lines, levelLines(report.declarations as readonly DeclRow[]).map((text) => `verify: ${text}`))
   const underTrust = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === PROOF_BUILD_ASSUMPTION)
   const refutedCount = (report.theorems as readonly { readonly boundaries: readonly TheoremBoundary[] }[]).filter((t) => t.boundaries.includes(FIDELITY_REFUTED_BOUNDARY)).length
   const withoutLean = s.extractionRefused! + s.translationRefused!

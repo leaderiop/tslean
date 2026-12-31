@@ -83,7 +83,7 @@ export const DATA_READERS = [
   ["fixtures/generality/std-semver*/", [...named("packages/cli/test", "libraries-against-node"), ...named("packages/translate/test", "one-lean-type"), ...named("tests", "generality-proofs-step")]],
   [".reports/tsl/drt/*.json", [...named("tests", "drt-ceilings drt-mutation-fresh drt-mutation-survivors"), ...named("packages/tsir/test", "value")]],
   ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared lean-wall lean-wall-reach model-stops module-isolation oracle-build schema-domain-report verify verify-shipped-again verify-shipped-build")]),
-  [".reports/tsl/verify/", named("packages/cli/test", "model-stops theorem-notes-on-screen")],
+  [".reports/tsl/verify/", named("packages/cli/test", "declaration-levels model-stops theorem-notes-on-screen")],
   ["spec/scripts/", named("tests", "check-dod-table handed-over pipe-11-lean-run random-numbers")],
   ["scripts/", named("tests", "random-numbers")],
   ["stryker.config*", named("tests", "gate-readers long-run-options run-check run-check-known-failures step-lanes stryker-lean-skip test-variables")],

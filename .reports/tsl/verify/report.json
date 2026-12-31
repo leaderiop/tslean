@@ -7018,6 +7018,11 @@
       },
       "id": "t:apps/authorization-service.ts#Execution",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/authorization-service.ts",
       "node": null,
@@ -7077,6 +7082,11 @@
       },
       "id": "t:apps/authorization-service.ts#Grant",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/authorization-service.ts",
       "node": null,
@@ -7136,6 +7146,11 @@
       },
       "id": "t:apps/authorization-service.ts#RecordPermissionUser-a289df7a718b",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/authorization-service.ts",
       "node": null,
@@ -7187,6 +7202,11 @@
       },
       "id": "t:apps/class-service-port.ts#DirectoryShape",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/class-service-port.ts",
       "node": null,
@@ -7245,6 +7265,11 @@
       },
       "id": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/class-service-port.ts",
       "node": null,
@@ -7290,6 +7315,11 @@
       },
       "id": "t:apps/class-service-port.ts#User",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/class-service-port.ts",
       "node": null,
@@ -7345,6 +7375,11 @@
       },
       "id": "t:apps/combining-algorithms.ts#EnumDenyPermit",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/combining-algorithms.ts",
       "node": null,
@@ -7426,6 +7461,11 @@
       },
       "id": "t:apps/combining-algorithms.ts#Rule",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/combining-algorithms.ts",
       "node": null,
@@ -7499,6 +7539,11 @@
       },
       "id": "t:apps/cross-module-tagged-error.ts#AccessFailure",
       "kind": "type",
+      "level": {
+        "next": "refused by the front end: TSL-E101",
+        "opaque": [],
+        "reached": "L0"
+      },
       "modelFault": "not-determined",
       "module": "apps/cross-module-tagged-error.ts",
       "node": null,
@@ -7541,6 +7586,11 @@
       },
       "id": "t:apps/decision-fold.ts#PNode",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/decision-fold.ts",
       "node": null,
@@ -7756,6 +7806,11 @@
       },
       "id": "t:apps/decisions-fail-closed.ts#EnumAllowDeny",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/decisions-fail-closed.ts",
       "node": null,
@@ -7805,6 +7860,11 @@
       },
       "id": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": null,
@@ -7841,6 +7901,11 @@
       },
       "id": "t:apps/evaluator-kernels.ts#EnumDenyPermit",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": null,
@@ -7886,6 +7951,11 @@
       },
       "id": "t:apps/evaluator-kernels.ts#ErrorCode",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": null,
@@ -7937,6 +8007,11 @@
       },
       "id": "t:apps/field-path-project.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/field-path-project.ts",
       "node": null,
@@ -7973,6 +8048,11 @@
       },
       "id": "t:apps/field-path-project.ts#Record-2d9b305be449",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/field-path-project.ts",
       "node": null,
@@ -8009,6 +8089,11 @@
       },
       "id": "t:apps/field-path-shape.ts#EnumALessBBLessA",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/field-path-shape.ts",
       "node": null,
@@ -8045,6 +8130,11 @@
       },
       "id": "t:apps/field-path-shape.ts#EnumALessBBLessAEqualIncomparable",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/field-path-shape.ts",
       "node": null,
@@ -8138,6 +8228,11 @@
       },
       "id": "t:apps/field-path-shape.ts#EnumALessBIncomparable",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/field-path-shape.ts",
       "node": null,
@@ -8174,6 +8269,11 @@
       },
       "id": "t:apps/field-path-shape.ts#EnumBLessAIncomparable",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/field-path-shape.ts",
       "node": null,
@@ -8210,6 +8310,11 @@
       },
       "id": "t:apps/field-path-shape.ts#SpecShape",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/field-path-shape.ts",
       "node": null,
@@ -8321,6 +8426,11 @@
       },
       "id": "t:apps/inline-object-param.ts#RecordCountId-0627b86fe527",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/inline-object-param.ts",
       "node": null,
@@ -8370,6 +8480,11 @@
       },
       "id": "t:apps/inline-object-param.ts#RecordLabel-c9d2fa5039c9",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/inline-object-param.ts",
       "node": null,
@@ -8423,6 +8538,11 @@
       },
       "id": "t:apps/iterative-json-depth-guard.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/iterative-json-depth-guard.ts",
       "node": null,
@@ -8459,6 +8579,11 @@
       },
       "id": "t:apps/iterative-json-depth-guard.ts#Record-2d9b305be449",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/iterative-json-depth-guard.ts",
       "node": null,
@@ -8495,6 +8620,11 @@
       },
       "id": "t:apps/iterative-json-depth-guard.ts#RecordDepthValue-76a3302db291",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/iterative-json-depth-guard.ts",
       "node": null,
@@ -8612,6 +8742,11 @@
       },
       "id": "t:apps/iterative-role-names.ts#Permission",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/iterative-role-names.ts",
       "node": null,
@@ -8705,6 +8840,11 @@
       },
       "id": "t:apps/iterative-role-names.ts#Role__str",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/iterative-role-names.ts",
       "node": null,
@@ -8858,6 +8998,11 @@
       },
       "id": "t:apps/json-depth-guard.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-depth-guard.ts",
       "node": null,
@@ -8894,6 +9039,11 @@
       },
       "id": "t:apps/json-depth-guard.ts#Record-2d9b305be449",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-depth-guard.ts",
       "node": null,
@@ -8930,6 +9080,11 @@
       },
       "id": "t:apps/json-get-by-path.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-get-by-path.ts",
       "node": null,
@@ -8966,6 +9121,11 @@
       },
       "id": "t:apps/json-get-by-path.ts#Record-2d9b305be449",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-get-by-path.ts",
       "node": null,
@@ -9004,6 +9164,11 @@
       },
       "id": "t:apps/json-keys.ts#Record102ActorAtNoteReviewer-365621ec807f",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-keys.ts",
       "node": null,
@@ -9040,6 +9205,11 @@
       },
       "id": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-keys.ts",
       "node": null,
@@ -9076,6 +9246,11 @@
       },
       "id": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-keys.ts",
       "node": null,
@@ -9112,6 +9287,11 @@
       },
       "id": "t:apps/json-parse.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-parse.ts",
       "node": null,
@@ -9148,6 +9328,11 @@
       },
       "id": "t:apps/json-parse.ts#Record-2d9b305be449",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-parse.ts",
       "node": null,
@@ -9184,6 +9369,11 @@
       },
       "id": "t:apps/json-parse.ts#RecordScore-34a24b1df08d",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-parse.ts",
       "node": null,
@@ -9220,6 +9410,11 @@
       },
       "id": "t:apps/json-parse.ts#Settings",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-parse.ts",
       "node": null,
@@ -9262,6 +9457,11 @@
       },
       "id": "t:apps/json-predicates.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-predicates.ts",
       "node": null,
@@ -9298,6 +9498,11 @@
       },
       "id": "t:apps/json-predicates.ts#Record-2d9b305be449",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-predicates.ts",
       "node": null,
@@ -9334,6 +9539,11 @@
       },
       "id": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/label-lattice.ts",
       "node": null,
@@ -9375,6 +9585,11 @@
       },
       "id": "t:apps/label-lattice.ts#SecLabel",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/label-lattice.ts",
       "node": null,
@@ -9514,6 +9729,11 @@
       },
       "id": "t:apps/ledger-service.ts#Account",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/ledger-service.ts",
       "node": null,
@@ -9661,6 +9881,11 @@
       },
       "id": "t:apps/ledger-service.ts#EnumFailedTransferred",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/ledger-service.ts",
       "node": null,
@@ -9697,6 +9922,11 @@
       },
       "id": "t:apps/ledger-service.ts#EnumInsufficientFundsInvalidAmount",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/ledger-service.ts",
       "node": null,
@@ -9735,6 +9965,11 @@
       },
       "id": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/ledger-service.ts",
       "node": null,
@@ -9773,6 +10008,11 @@
       },
       "id": "t:apps/ledger-service.ts#RecordTransferred-4b8f0081922d",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/ledger-service.ts",
       "node": null,
@@ -9811,6 +10051,11 @@
       },
       "id": "t:apps/ledger-service.ts#TransferOutcome",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/ledger-service.ts",
       "node": null,
@@ -9894,6 +10139,11 @@
       },
       "id": "t:apps/ledger-service.ts#UnionFailedTransferred-340a6276913a",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/ledger-service.ts",
       "node": null,
@@ -9930,6 +10180,11 @@
       },
       "id": "t:apps/matcher-eval.ts#MExpr",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-eval.ts",
       "node": null,
@@ -10057,6 +10312,11 @@
       },
       "id": "t:apps/matcher-refs.ts#MNode",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-refs.ts",
       "node": null,
@@ -10161,6 +10421,11 @@
       },
       "id": "t:apps/matcher-union.ts#EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10198,6 +10463,11 @@
       },
       "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsFieldMatchGteLtNeqSomeMatch",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10235,6 +10505,11 @@
       },
       "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsGteLtNeq",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10272,6 +10547,11 @@
       },
       "id": "t:apps/matcher-union.ts#EnumEqEveryMatchExistsGteLtNeqSomeMatch",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10324,6 +10604,11 @@
       },
       "id": "t:apps/matcher-union.ts#Matcher",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10499,6 +10784,11 @@
       },
       "id": "t:apps/matcher-union.ts#MatcherEq",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10556,6 +10846,11 @@
       },
       "id": "t:apps/matcher-union.ts#MatcherEveryMatch",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10610,6 +10905,11 @@
       },
       "id": "t:apps/matcher-union.ts#MatcherExists",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10667,6 +10967,11 @@
       },
       "id": "t:apps/matcher-union.ts#MatcherFieldMatch",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10721,6 +11026,11 @@
       },
       "id": "t:apps/matcher-union.ts#MatcherGte",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10763,6 +11073,11 @@
       },
       "id": "t:apps/matcher-union.ts#MatcherLt",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10812,6 +11127,11 @@
       },
       "id": "t:apps/matcher-union.ts#MatcherNeq",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10869,6 +11189,11 @@
       },
       "id": "t:apps/matcher-union.ts#MatcherSomeMatch",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -10929,6 +11254,11 @@
       },
       "id": "t:apps/matcher-union.ts#ValueRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -11001,6 +11331,11 @@
       },
       "id": "t:apps/matcher-union.ts#ValueRefActionRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -11043,6 +11378,11 @@
       },
       "id": "t:apps/matcher-union.ts#ValueRefLiteralRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -11080,6 +11420,11 @@
       },
       "id": "t:apps/matcher-union.ts#ValueRefResourceRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -11117,6 +11462,11 @@
       },
       "id": "t:apps/matcher-union.ts#ValueRefSubjectIdRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -11159,6 +11509,11 @@
       },
       "id": "t:apps/matcher-union.ts#ValueRefSubjectRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -11195,6 +11550,11 @@
       },
       "id": "t:apps/payment-port.ts#Charge",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-port.ts",
       "node": null,
@@ -11262,6 +11622,11 @@
       },
       "id": "t:apps/payment-port.ts#GatewayResult",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-port.ts",
       "node": null,
@@ -11327,6 +11692,11 @@
       },
       "id": "t:apps/payment-port.ts#GatewayService",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-port.ts",
       "node": null,
@@ -11393,6 +11763,11 @@
       },
       "id": "t:apps/payment-port.ts#PaymentOutcome",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-port.ts",
       "node": null,
@@ -11458,6 +11833,11 @@
       },
       "id": "t:apps/payment-port.ts#PaymentState",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-port.ts",
       "node": null,
@@ -11532,6 +11912,11 @@
       },
       "id": "t:apps/payment-port.ts#ServicesGateway-2f4efb4dc8c1",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-port.ts",
       "node": null,
@@ -11589,6 +11974,11 @@
       },
       "id": "t:apps/payment-service.ts#Charge",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -11648,6 +12038,11 @@
       },
       "id": "t:apps/payment-service.ts#EnumChargedStored",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -11688,6 +12083,11 @@
       },
       "id": "t:apps/payment-service.ts#PaymentOutcome",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -11743,6 +12143,11 @@
       },
       "id": "t:apps/payment-service.ts#PaymentRecord",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -11805,6 +12210,11 @@
       },
       "id": "t:apps/payment-service.ts#PaymentState",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -11868,6 +12278,11 @@
       },
       "id": "t:apps/payment-service.ts#RecordCharged-9d33eab881fa",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -11904,6 +12319,11 @@
       },
       "id": "t:apps/payment-service.ts#RecordPaymentIdReceipt-2462a52e5fc4",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -11961,6 +12381,11 @@
       },
       "id": "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -12003,6 +12428,11 @@
       },
       "id": "t:apps/payment-service.ts#UnionChargedStored-c3947ec4757a",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": null,
@@ -12039,6 +12469,11 @@
       },
       "id": "t:apps/permission-key.ts#Grant",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/permission-key.ts",
       "node": null,
@@ -12090,6 +12525,11 @@
       },
       "id": "t:apps/permission-key.ts#Permission",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/permission-key.ts",
       "node": null,
@@ -12166,6 +12606,11 @@
       },
       "id": "t:apps/permission-provenance.ts#Permission",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/permission-provenance.ts",
       "node": null,
@@ -12258,6 +12703,11 @@
       },
       "id": "t:apps/permission-provenance.ts#PermissionGrant",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/permission-provenance.ts",
       "node": null,
@@ -12372,6 +12822,11 @@
       },
       "id": "t:apps/permission-provenance.ts#Role",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/permission-provenance.ts",
       "node": null,
@@ -12512,6 +12967,11 @@
       },
       "id": "t:apps/permission-provenance.ts#WalkState",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/permission-provenance.ts",
       "node": null,
@@ -12619,6 +13079,11 @@
       },
       "id": "t:apps/permission-support.ts#Permission__str_str",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/permission-support.ts",
       "node": null,
@@ -12655,6 +13120,11 @@
       },
       "id": "t:apps/policy-field-options.ts#FieldOptions",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-field-options.ts",
       "node": null,
@@ -12730,6 +13200,11 @@
       },
       "id": "t:apps/policy-field-options.ts#RecordFields-f15a707a244b",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-field-options.ts",
       "node": null,
@@ -12766,6 +13241,11 @@
       },
       "id": "t:apps/policy-field-options.ts#RolePolicy",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-field-options.ts",
       "node": null,
@@ -12833,6 +13313,11 @@
       },
       "id": "t:apps/policy-history-options.ts#EnumAnyResource",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-history-options.ts",
       "node": null,
@@ -12869,6 +13354,11 @@
       },
       "id": "t:apps/policy-history-options.ts#FieldOptions",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-history-options.ts",
       "node": null,
@@ -12920,6 +13410,11 @@
       },
       "id": "t:apps/policy-history-options.ts#HistoryOptions",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-history-options.ts",
       "node": null,
@@ -12995,6 +13490,11 @@
       },
       "id": "t:apps/policy-history-options.ts#HistoryPolicy",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-history-options.ts",
       "node": null,
@@ -13070,6 +13570,11 @@
       },
       "id": "t:apps/policy-history-options.ts#RecordFields-f15a707a244b",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-history-options.ts",
       "node": null,
@@ -13106,6 +13611,11 @@
       },
       "id": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope-ef5e1012eff0",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-history-options.ts",
       "node": null,
@@ -13175,6 +13685,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#CustomPolicy",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13242,6 +13757,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#DepthOption",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13289,6 +13809,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#EnumAnyResource",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13325,6 +13850,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#EnumApprovedAuthoredWitnessed",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13361,6 +13891,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#FieldOptions",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13432,6 +13967,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#MergedDepthFields-49419af40a50",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13493,6 +14033,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13529,6 +14074,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#RecordDepth-ecd88799b936",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13565,6 +14115,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#RecordFields-f15a707a244b",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13601,6 +14156,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13670,6 +14230,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#RelationshipPolicy",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13737,6 +14302,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#SignatureOptions",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13812,6 +14382,11 @@
       },
       "id": "t:apps/policy-relationship-signature.ts#SignaturePolicy",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-relationship-signature.ts",
       "node": null,
@@ -13887,6 +14462,11 @@
       },
       "id": "t:apps/policy-trees.ts#PChain",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/policy-trees.ts",
       "node": null,
@@ -14006,6 +14586,11 @@
       },
       "id": "t:apps/predicate-agreement.ts#Compare",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/predicate-agreement.ts",
       "node": null,
@@ -14137,6 +14722,11 @@
       },
       "id": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/predicate-agreement.ts",
       "node": null,
@@ -14173,6 +14763,11 @@
       },
       "id": "t:apps/predicate-agreement.ts#EnumGteLt",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/predicate-agreement.ts",
       "node": null,
@@ -14209,6 +14804,11 @@
       },
       "id": "t:apps/predicate-agreement.ts#EnumGteLtNeq",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/predicate-agreement.ts",
       "node": null,
@@ -14245,6 +14845,11 @@
       },
       "id": "t:apps/predicate-agreement.ts#RowFilter",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/predicate-agreement.ts",
       "node": null,
@@ -14324,6 +14929,11 @@
       },
       "id": "t:apps/predicate-tree.ts#PNode",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/predicate-tree.ts",
       "node": null,
@@ -14595,6 +15205,11 @@
       },
       "id": "t:apps/record-unknown-widening.ts#Stamped",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/record-unknown-widening.ts",
       "node": null,
@@ -14654,6 +15269,11 @@
       },
       "id": "t:apps/role-permissions.ts#RNode",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/role-permissions.ts",
       "node": null,
@@ -14773,6 +15393,11 @@
       },
       "id": "t:apps/rule-policy-mutual.ts#EnumAllOfHasRoleNotRules",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": null,
@@ -14809,6 +15434,11 @@
       },
       "id": "t:apps/rule-policy-mutual.ts#EnumDenyPermit",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": null,
@@ -14864,6 +15494,11 @@
       },
       "id": "t:apps/rule-policy-mutual.ts#Policy",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": null,
@@ -15005,6 +15640,11 @@
       },
       "id": "t:apps/rule-policy-mutual.ts#PolicyAllOf",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": null,
@@ -15058,6 +15698,11 @@
       },
       "id": "t:apps/rule-policy-mutual.ts#PolicyHasRole",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": null,
@@ -15117,6 +15762,11 @@
       },
       "id": "t:apps/rule-policy-mutual.ts#PolicyNot",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": null,
@@ -15176,6 +15826,11 @@
       },
       "id": "t:apps/rule-policy-mutual.ts#PolicyRules",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": null,
@@ -15239,6 +15894,11 @@
       },
       "id": "t:apps/rule-policy-mutual.ts#Rule",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": null,
@@ -15326,6 +15986,11 @@
       },
       "id": "t:apps/schema-alias-widening.ts#EnumDenyOverridesFirstApplicablePermitOverrides",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-alias-widening.ts",
       "node": null,
@@ -15362,6 +16027,11 @@
       },
       "id": "t:apps/schema-struct-widening.ts#RecordAdvisoryAttributesId-01af014cfaf5",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-struct-widening.ts",
       "node": null,
@@ -15415,6 +16085,11 @@
       },
       "id": "t:apps/schema-struct-widening.ts#RecordMeaningSignedAtSignerIdSignerRole-d25a5d94f7a6",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-struct-widening.ts",
       "node": null,
@@ -15464,6 +16139,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#EnumActionRefLiteralRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15500,6 +16180,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#EnumActionRefLiteralRefResourceRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15536,6 +16221,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#EnumActionRefLiteralRefResourceRefSubjectIdRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15572,6 +16262,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15614,6 +16309,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#ValueRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15737,6 +16437,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#ValueRefActionRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15786,6 +16491,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#ValueRefLiteralRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15831,6 +16541,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#ValueRefResourceRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15884,6 +16599,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#ValueRefSubjectIdRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15933,6 +16653,11 @@
       },
       "id": "t:apps/schema-union-widening.ts#ValueRefSubjectRef",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": null,
@@ -15986,6 +16711,11 @@
       },
       "id": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/security-label.ts",
       "node": null,
@@ -16027,6 +16757,11 @@
       },
       "id": "t:apps/security-label.ts#EnumDominatedByDominatesIncomparable",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/security-label.ts",
       "node": null,
@@ -16063,6 +16798,11 @@
       },
       "id": "t:apps/security-label.ts#SecurityLabel",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/security-label.ts",
       "node": null,
@@ -16158,6 +16898,11 @@
       },
       "id": "t:apps/service-port.ts#AuditService",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/service-port.ts",
       "node": null,
@@ -16215,6 +16960,11 @@
       },
       "id": "t:apps/service-port.ts#DatabaseService",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/service-port.ts",
       "node": null,
@@ -16280,6 +17030,11 @@
       },
       "id": "t:apps/service-port.ts#ServicesAudit-5e9d267232aa",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/service-port.ts",
       "node": null,
@@ -16320,6 +17075,11 @@
       },
       "id": "t:apps/service-port.ts#ServicesAuditDatabase-5ba0254e660d",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/service-port.ts",
       "node": null,
@@ -16376,6 +17136,11 @@
       },
       "id": "t:apps/service-port.ts#ServicesDatabase-bb36a52372b5",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/service-port.ts",
       "node": null,
@@ -16412,6 +17177,11 @@
       },
       "id": "t:apps/service-port.ts#User",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/service-port.ts",
       "node": null,
@@ -16478,6 +17248,11 @@
       },
       "id": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/signature-history.ts",
       "node": null,
@@ -16525,6 +17300,11 @@
       },
       "id": "t:apps/signature-history.ts#SignatureHistoryShape",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/signature-history.ts",
       "node": null,
@@ -16584,6 +17364,11 @@
       },
       "id": "t:apps/signature-history.ts#SignatureInput",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/signature-history.ts",
       "node": null,
@@ -16626,6 +17411,11 @@
       },
       "id": "t:apps/signature-history.ts#SignatureQuery",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/signature-history.ts",
       "node": null,
@@ -16685,6 +17475,11 @@
       },
       "id": "t:apps/simplify-policy.ts#EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -16721,6 +17516,11 @@
       },
       "id": "t:apps/simplify-policy.ts#EnumAllowDeny",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -16757,6 +17557,11 @@
       },
       "id": "t:apps/simplify-policy.ts#EnumDenyOverridesFirstApplicable",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -16793,6 +17598,11 @@
       },
       "id": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -16839,6 +17649,11 @@
       },
       "id": "t:apps/simplify-policy.ts#Policy",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17012,6 +17827,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyAllOf",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17123,6 +17943,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyAnyOf",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17224,6 +18049,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyHasPermission",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17321,6 +18151,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyHasRole",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17428,6 +18263,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyLabeled",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17507,6 +18347,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyNot",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17586,6 +18431,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyObliged",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17665,6 +18515,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyRule",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17750,6 +18605,11 @@
       },
       "id": "t:apps/simplify-policy.ts#PolicyRules",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/simplify-policy.ts",
       "node": null,
@@ -17819,6 +18679,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#Allow",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -17861,6 +18726,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#CircularRoleInheritance",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -17906,6 +18776,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#Decision",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -17965,6 +18840,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#DecisionAllow",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18010,6 +18890,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#DecisionDeny",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18055,6 +18940,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#Deny",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18097,6 +18987,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#EnumAllowDeny",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18133,6 +19028,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#EnumCircularRoleInheritanceInvalidBoundedPermitsMissingResource",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18172,6 +19072,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#EvaluationError",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18214,6 +19119,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#EvaluationErrorCircularRoleInheritance",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18250,6 +19160,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#EvaluationErrorMissingResource",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18286,6 +19201,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#InvalidBoundedPermits",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18328,6 +19248,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#MissingResource",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18387,6 +19312,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#QadiError",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18462,6 +19392,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18507,6 +19442,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#QadiErrorInvalidBoundedPermits",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18552,6 +19492,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#QadiErrorMissingResource",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18597,6 +19542,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#Stamp",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18652,6 +19602,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#StampInput",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18707,6 +19662,11 @@
       },
       "id": "t:apps/tagged-data-union.ts#Trace",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": null,
@@ -18762,6 +19722,11 @@
       },
       "id": "t:apps/unknown-questions.ts#EnumANone",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": null,
@@ -18798,6 +19763,11 @@
       },
       "id": "t:apps/unknown-questions.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": null,
@@ -18834,6 +19804,11 @@
       },
       "id": "t:apps/unknown-questions.ts#EnumNullOther",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": null,
@@ -18870,6 +19845,11 @@
       },
       "id": "t:apps/unknown-questions.ts#Record-2d9b305be449",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": null,
@@ -18906,6 +19886,11 @@
       },
       "id": "t:apps/void-and-return-record.ts#RecordFields-85e551a45c08",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/void-and-return-record.ts",
       "node": null,
@@ -18963,6 +19948,11 @@
       },
       "id": "t:apps/void-and-return-record.ts#RecordFields-f15a707a244b",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/void-and-return-record.ts",
       "node": null,
@@ -18999,6 +19989,11 @@
       },
       "id": "t:apps/void-and-return-record.ts#Sink",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/void-and-return-record.ts",
       "node": null,
@@ -19050,6 +20045,11 @@
       },
       "id": "t:apps/volume-quote.ts#Quote",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/volume-quote.ts",
       "node": null,
@@ -19092,6 +20092,11 @@
       },
       "id": "t:apps/workflow-effect-rows.ts#EnumNotFoundTooLarge",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": null,
@@ -19131,6 +20136,11 @@
       },
       "id": "t:apps/workflow-effect-rows.ts#LookupError",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": null,
@@ -19173,6 +20183,11 @@
       },
       "id": "t:apps/workflow-effect-rows.ts#LookupErrorNotFound",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": null,
@@ -19209,6 +20224,11 @@
       },
       "id": "t:apps/workflow-effect-rows.ts#LookupErrorTooLarge",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": null,
@@ -19245,6 +20265,11 @@
       },
       "id": "t:apps/workflow-effect-rows.ts#NotFound",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": null,
@@ -19287,6 +20312,11 @@
       },
       "id": "t:apps/workflow-effect-rows.ts#TooLarge",
       "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": null,
@@ -19329,6 +20359,11 @@
       },
       "id": "v:apps/authorization-service.ts#authorizationDenied",
       "kind": "constant",
+      "level": {
+        "next": "compared with Node only through authorize: a constant: only a function that reads it is run",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/authorization-service.ts",
       "node": {
@@ -19389,6 +20424,11 @@
       },
       "id": "v:apps/authorization-service.ts#authorize",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/authorization-service.ts",
       "node": {
@@ -19463,6 +20503,11 @@
       },
       "id": "v:apps/class-service-port.ts#Directory.findUser",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first r.findUser (line 26): given",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/class-service-port.ts",
       "node": {
@@ -19528,6 +20573,11 @@
       },
       "id": "v:apps/class-service-port.ts#lookupName",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Directory.findUser (line 31): given",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/class-service-port.ts",
       "node": {
@@ -19597,6 +20647,11 @@
       },
       "id": "v:apps/combining-algorithms.ts#batchDecide",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/combining-algorithms.ts",
       "node": {
@@ -19661,6 +20716,11 @@
       },
       "id": "v:apps/combining-algorithms.ts#denyOverrides",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/combining-algorithms.ts",
       "node": {
@@ -19733,6 +20793,11 @@
       },
       "id": "v:apps/combining-algorithms.ts#firstApplicable",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first hit (line 44): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/combining-algorithms.ts",
       "node": {
@@ -19812,6 +20877,11 @@
       },
       "id": "v:apps/combining-algorithms.ts#soloDecision",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/combining-algorithms.ts",
       "node": {
@@ -19869,6 +20939,11 @@
       },
       "id": "v:apps/cross-module-tagged-error.ts#failureSubjectId",
       "kind": "value",
+      "level": {
+        "next": "refused by the front end: TSL-E101",
+        "opaque": [],
+        "reached": "L0"
+      },
       "modelFault": "not-determined",
       "module": "apps/cross-module-tagged-error.ts",
       "node": null,
@@ -19915,6 +20990,11 @@
       },
       "id": "v:apps/decision-fold.ts#evalNode",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 12 places, the first t (line 30): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/decision-fold.ts",
       "node": {
@@ -20215,6 +21295,11 @@
       },
       "id": "v:apps/decisions-fail-closed.ts#attributeStoreOutage",
       "kind": "constant",
+      "level": {
+        "next": "compared with Node only through resolveAttribute: a constant: only a function that reads it is run",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/decisions-fail-closed.ts",
       "node": {
@@ -20264,6 +21349,11 @@
       },
       "id": "v:apps/decisions-fail-closed.ts#evaluate",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/decisions-fail-closed.ts",
       "node": {
@@ -20328,6 +21418,11 @@
       },
       "id": "v:apps/decisions-fail-closed.ts#resolveAttribute",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/decisions-fail-closed.ts",
       "node": {
@@ -20388,6 +21483,11 @@
       },
       "id": "v:apps/decisions-fail-closed.ts#resolverAnonymous",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/decisions-fail-closed.ts",
       "node": {
@@ -20440,6 +21540,11 @@
       },
       "id": "v:apps/decisions-fail-closed.ts#resolverNever",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/decisions-fail-closed.ts",
       "node": {
@@ -20497,6 +21602,11 @@
       },
       "id": "v:apps/evaluator-kernels.ts#ERROR_CODES",
       "kind": "constant",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": {
@@ -20554,6 +21664,11 @@
       },
       "id": "v:apps/evaluator-kernels.ts#allOf",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": {
@@ -20615,6 +21730,11 @@
       },
       "id": "v:apps/evaluator-kernels.ts#anyOf",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": {
@@ -20678,6 +21798,11 @@
       },
       "id": "v:apps/evaluator-kernels.ts#hasActedPolicy",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": {
@@ -20733,6 +21858,11 @@
       },
       "id": "v:apps/evaluator-kernels.ts#hasNotActedPolicy",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": {
@@ -20790,6 +21920,11 @@
       },
       "id": "v:apps/evaluator-kernels.ts#historyUnknown",
       "kind": "constant",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": {
@@ -20850,6 +21985,11 @@
       },
       "id": "v:apps/evaluator-kernels.ts#notHasActedNaive",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/evaluator-kernels.ts",
       "node": {
@@ -20903,6 +22043,11 @@
       },
       "id": "v:apps/field-path-project.ts#grantsWhole",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through project: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-project.ts",
       "node": {
@@ -20989,6 +22134,11 @@
       },
       "id": "v:apps/field-path-project.ts#groupByHead",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through project: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-project.ts",
       "node": {
@@ -21088,6 +22238,11 @@
       },
       "id": "v:apps/field-path-project.ts#isPlainObject",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through project: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/field-path-project.ts",
       "node": {
@@ -21141,6 +22296,11 @@
       },
       "id": "v:apps/field-path-project.ts#project",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 3 places, the first String.split (line 130): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-project.ts",
       "node": {
@@ -21256,6 +22416,11 @@
       },
       "id": "v:apps/field-path-project.ts#projectRec",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through project: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-project.ts",
       "node": {
@@ -21418,6 +22583,11 @@
       },
       "id": "v:apps/field-path-shape.ts#compareFieldPaths",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first shapeOf (line 64): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-shape.ts",
       "node": {
@@ -21506,6 +22676,11 @@
       },
       "id": "v:apps/field-path-shape.ts#compareShapes",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 7 places, the first samePath (line 50): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-shape.ts",
       "node": {
@@ -21656,6 +22831,11 @@
       },
       "id": "v:apps/field-path-shape.ts#isStrictPrefix",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through compareFieldPaths: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-shape.ts",
       "node": {
@@ -21722,6 +22902,11 @@
       },
       "id": "v:apps/field-path-shape.ts#parseFieldPath",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first String.split (line 27): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-shape.ts",
       "node": {
@@ -21796,6 +22981,11 @@
       },
       "id": "v:apps/field-path-shape.ts#samePath",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through compareFieldPaths: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-shape.ts",
       "node": {
@@ -21865,6 +23055,11 @@
       },
       "id": "v:apps/field-path-shape.ts#shapeOf",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first parseFieldPath (line 30): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/field-path-shape.ts",
       "node": {
@@ -21976,6 +23171,11 @@
       },
       "id": "v:apps/group-by-head.ts#groupByHead",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first Array.slice (line 38): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/group-by-head.ts",
       "node": {
@@ -22088,6 +23288,11 @@
       },
       "id": "v:apps/inline-object-param.ts#makeStamp",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/inline-object-param.ts",
       "node": {
@@ -22151,6 +23356,11 @@
       },
       "id": "v:apps/inline-object-param.ts#stampLabel",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/inline-object-param.ts",
       "node": {
@@ -22224,6 +23434,11 @@
       },
       "id": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 13 places, the first > (line 53): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/iterative-json-depth-guard.ts",
       "node": {
@@ -22421,6 +23636,11 @@
       },
       "id": "v:apps/iterative-json-depth-guard.ts#isPlainObject",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through exceedsJsonDepth: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/iterative-json-depth-guard.ts",
       "node": {
@@ -22544,6 +23764,11 @@
       },
       "id": "v:apps/iterative-role-names.ts#flattenAll",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first flattenPermissions (line 108): nonIntegral, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/iterative-role-names.ts",
       "node": {
@@ -22624,6 +23849,11 @@
       },
       "id": "v:apps/iterative-role-names.ts#flattenPermissions",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 3 places, the first > (line 93): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/iterative-role-names.ts",
       "node": {
@@ -22745,6 +23975,11 @@
       },
       "id": "v:apps/iterative-role-names.ts#roleNames",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 3 places, the first > (line 130): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/iterative-role-names.ts",
       "node": {
@@ -22849,6 +24084,11 @@
       },
       "id": "v:apps/json-depth-guard.ts#exceedsJsonDepth",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first exceedsJsonDepthRec (line 56): nonIntegral, unsafeNumber, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-depth-guard.ts",
       "node": {
@@ -22954,6 +24194,11 @@
       },
       "id": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through exceedsJsonDepth: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/json-depth-guard.ts",
       "node": {
@@ -23093,6 +24338,11 @@
       },
       "id": "v:apps/json-get-by-path.ts#getByPath",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first String.split (line 53): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-get-by-path.ts",
       "node": {
@@ -23189,6 +24439,11 @@
       },
       "id": "v:apps/json-get-by-path.ts#getByPathAt",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through getByPath: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/json-get-by-path.ts",
       "node": {
@@ -23333,6 +24588,11 @@
       },
       "id": "v:apps/json-get-by-path.ts#isPlainObject",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through getByPath: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/json-get-by-path.ts",
       "node": {
@@ -23387,6 +24647,11 @@
       },
       "id": "v:apps/json-keys.ts#amountField",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first JSON.stringify (line 13): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23449,6 +24714,11 @@
       },
       "id": "v:apps/json-keys.ts#auditEntry",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first + (line 48): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23516,6 +24786,11 @@
       },
       "id": "v:apps/json-keys.ts#countOrNull",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first JSON.stringify (line 31): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23574,6 +24849,11 @@
       },
       "id": "v:apps/json-keys.ts#groupingKey",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23625,6 +24905,11 @@
       },
       "id": "v:apps/json-keys.ts#labelledScores",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first JSON.stringify (line 52): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23692,6 +24977,11 @@
       },
       "id": "v:apps/json-keys.ts#namePairs",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23740,6 +25030,11 @@
       },
       "id": "v:apps/json-keys.ts#noteLine",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23791,6 +25086,11 @@
       },
       "id": "v:apps/json-keys.ts#pointLine",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first JSON.stringify (line 40): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23852,6 +25152,11 @@
       },
       "id": "v:apps/json-keys.ts#pointLineYFirst",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first JSON.stringify (line 43): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23910,6 +25215,11 @@
       },
       "id": "v:apps/json-keys.ts#quotedLabel",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/json-keys.ts",
       "node": {
@@ -23959,6 +25269,11 @@
       },
       "id": "v:apps/json-keys.ts#scoresLine",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first + (line 22): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-keys.ts",
       "node": {
@@ -24027,6 +25342,11 @@
       },
       "id": "v:apps/json-keys.ts#settingsLine",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first JSON.stringify (line 18): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-keys.ts",
       "node": {
@@ -24085,6 +25405,11 @@
       },
       "id": "v:apps/json-keys.ts#tabbedLabel",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/json-keys.ts",
       "node": {
@@ -24134,6 +25459,11 @@
       },
       "id": "v:apps/json-parse.ts#SAMPLE_TEXTS",
       "kind": "constant",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/json-parse.ts",
       "node": {
@@ -24183,6 +25513,11 @@
       },
       "id": "v:apps/json-parse.ts#entryCount",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 3 places, the first JSON.parse (line 65): nonIntegral, unsafeNumber, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-parse.ts",
       "node": {
@@ -24259,6 +25594,11 @@
       },
       "id": "v:apps/json-parse.ts#isObjectText",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first JSON.parse (line 55): nonIntegral, unsafeNumber, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-parse.ts",
       "node": {
@@ -24327,6 +25667,11 @@
       },
       "id": "v:apps/json-parse.ts#retryCount",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first JSON.parse (line 45): nonIntegral, unsafeNumber, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-parse.ts",
       "node": {
@@ -24398,6 +25743,11 @@
       },
       "id": "v:apps/json-parse.ts#scoreOf",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first JSON.parse (line 106): nonIntegral, unsafeNumber, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-parse.ts",
       "node": {
@@ -24469,6 +25819,11 @@
       },
       "id": "v:apps/json-parse.ts#settingsLabel",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first JSON.parse (line 87): nonIntegral, unsafeNumber, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-parse.ts",
       "node": {
@@ -24540,6 +25895,11 @@
       },
       "id": "v:apps/json-parse.ts#settingsRetries",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first JSON.parse (line 77): nonIntegral, unsafeNumber, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-parse.ts",
       "node": {
@@ -24609,6 +25969,11 @@
       },
       "id": "v:apps/json-parse.ts#tagCount",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first JSON.parse (line 97): nonIntegral, unsafeNumber, unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-parse.ts",
       "node": {
@@ -24676,6 +26041,11 @@
       },
       "id": "v:apps/json-predicates.ts#containsValue",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first Array.includes (line 50): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/json-predicates.ts",
       "node": {
@@ -24818,6 +26188,11 @@
       },
       "id": "v:apps/json-predicates.ts#isObject",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/json-predicates.ts",
       "node": {
@@ -24892,6 +26267,11 @@
       },
       "id": "v:apps/json-predicates.ts#isPlainObject",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/json-predicates.ts",
       "node": {
@@ -24973,6 +26353,11 @@
       },
       "id": "v:apps/json-predicates.ts#lengthOf",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/json-predicates.ts",
       "node": {
@@ -25062,6 +26447,11 @@
       },
       "id": "v:apps/label-lattice.ts#compareLabels",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first >= (line 33): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/label-lattice.ts",
       "node": {
@@ -25132,6 +26522,11 @@
       },
       "id": "v:apps/label-lattice.ts#covers",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/label-lattice.ts",
       "node": {
@@ -25243,6 +26638,11 @@
       },
       "id": "v:apps/label-lattice.ts#joinLabel",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first >= (line 57): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/label-lattice.ts",
       "node": {
@@ -25325,6 +26725,11 @@
       },
       "id": "v:apps/label-lattice.ts#labelDominates",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first compareLabels (line 74): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/label-lattice.ts",
       "node": {
@@ -25469,6 +26874,11 @@
       },
       "id": "v:apps/label-lattice.ts#meetLabel",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first >= (line 68): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/label-lattice.ts",
       "node": {
@@ -25542,6 +26952,11 @@
       },
       "id": "v:apps/ledger-service.ts#applyCredit",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first + (line 45): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/ledger-service.ts",
       "node": {
@@ -25627,6 +27042,11 @@
       },
       "id": "v:apps/ledger-service.ts#lookupBalance",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first hit (line 37): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/ledger-service.ts",
       "node": {
@@ -25700,6 +27120,11 @@
       },
       "id": "v:apps/ledger-service.ts#transfer",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 6 places, the first <= (line 55): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/ledger-service.ts",
       "node": {
@@ -25838,6 +27263,11 @@
       },
       "id": "v:apps/matcher-eval.ts#evaluateMExpr",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 7 places, the first self (line 32): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/matcher-eval.ts",
       "node": {
@@ -26026,6 +27456,11 @@
       },
       "id": "v:apps/matcher-refs.ts#referencesTag",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 8 places, the first m (line 28): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/matcher-refs.ts",
       "node": {
@@ -26213,6 +27648,11 @@
       },
       "id": "v:apps/matcher-union.ts#eq",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -26306,6 +27746,11 @@
       },
       "id": "v:apps/matcher-union.ts#everyMatch",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -26390,6 +27835,11 @@
       },
       "id": "v:apps/matcher-union.ts#exists",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -26467,6 +27917,11 @@
       },
       "id": "v:apps/matcher-union.ts#fieldMatch",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -26561,6 +28016,11 @@
       },
       "id": "v:apps/matcher-union.ts#fieldMatchField",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first m (line 87): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -26652,6 +28112,11 @@
       },
       "id": "v:apps/matcher-union.ts#gte",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -26726,6 +28191,11 @@
       },
       "id": "v:apps/matcher-union.ts#isLeafMatcher",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -26820,6 +28290,11 @@
       },
       "id": "v:apps/matcher-union.ts#lt",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -26885,6 +28360,11 @@
       },
       "id": "v:apps/matcher-union.ts#matcherDepth",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 6 places, the first m (line 99): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -27039,6 +28519,11 @@
       },
       "id": "v:apps/matcher-union.ts#matcherKind",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first the end of the body: unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -27134,6 +28619,11 @@
       },
       "id": "v:apps/matcher-union.ts#neq",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -27198,6 +28688,11 @@
       },
       "id": "v:apps/matcher-union.ts#someMatch",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/matcher-union.ts",
       "node": {
@@ -27264,6 +28759,11 @@
       },
       "id": "v:apps/matcher-union.ts#valueRefKind",
       "kind": "value",
+      "level": {
+        "next": "refused by the front end: TSL-E203",
+        "opaque": [],
+        "reached": "L0"
+      },
       "modelFault": "not-determined",
       "module": "apps/matcher-union.ts",
       "node": null,
@@ -27309,6 +28809,11 @@
       },
       "id": "v:apps/number-guard-erasure.ts#clampDepth",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/number-guard-erasure.ts",
       "node": {
@@ -27379,6 +28884,11 @@
       },
       "id": "v:apps/number-guard-erasure.ts#isBoundedValue",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first >= (line 32): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/number-guard-erasure.ts",
       "node": {
@@ -27458,6 +28968,11 @@
       },
       "id": "v:apps/number-guard-erasure.ts#isInvalidPermits",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first > (line 43): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/number-guard-erasure.ts",
       "node": {
@@ -27529,6 +29044,11 @@
       },
       "id": "v:apps/number-guard-erasure.ts#isValidPermits",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first > (line 29): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/number-guard-erasure.ts",
       "node": {
@@ -27633,6 +29153,11 @@
       },
       "id": "v:apps/payment-port.ts#checkout",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 3 places, the first findReceipt (line 65): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/payment-port.ts",
       "node": {
@@ -27730,6 +29255,11 @@
       },
       "id": "v:apps/payment-port.ts#findReceipt",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first hit (line 54): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/payment-port.ts",
       "node": {
@@ -27800,6 +29330,11 @@
       },
       "id": "v:apps/payment-service.ts#findReceipt",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first hit (line 49): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/payment-service.ts",
       "node": {
@@ -27868,6 +29403,11 @@
       },
       "id": "v:apps/payment-service.ts#initialPaymentState",
       "kind": "constant",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": {
@@ -27916,6 +29456,11 @@
       },
       "id": "v:apps/payment-service.ts#makeReceipt",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first string concatenation (line 53): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/payment-service.ts",
       "node": {
@@ -27987,6 +29532,11 @@
       },
       "id": "v:apps/payment-service.ts#processPayment",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first findReceipt (line 63): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/payment-service.ts",
       "node": {
@@ -28089,6 +29639,11 @@
       },
       "id": "v:apps/payment-service.ts#withStoredReceipt",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/payment-service.ts",
       "node": {
@@ -28140,6 +29695,11 @@
       },
       "id": "v:apps/permission-key.ts#grantOf",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/permission-key.ts",
       "node": {
@@ -28199,6 +29759,11 @@
       },
       "id": "v:apps/permission-key.ts#permissionKey",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/permission-key.ts",
       "node": {
@@ -28279,6 +29844,11 @@
       },
       "id": "v:apps/permission-provenance.ts#permissionProvenance",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/permission-provenance.ts",
       "node": {
@@ -28354,6 +29924,11 @@
       },
       "id": "v:apps/permission-provenance.ts#visit",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through permissionProvenance: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/permission-provenance.ts",
       "node": {
@@ -28469,6 +30044,11 @@
       },
       "id": "v:apps/permission-support.ts#permissionKey__str_str",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/permission-support.ts",
       "node": {
@@ -28519,6 +30099,11 @@
       },
       "id": "v:apps/policy-field-options.ts#fieldsKey",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through hasRole: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/policy-field-options.ts",
       "node": {
@@ -28590,6 +30175,11 @@
       },
       "id": "v:apps/policy-field-options.ts#hasRole",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first fieldsKey (line 37): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/policy-field-options.ts",
       "node": {
@@ -28674,6 +30264,11 @@
       },
       "id": "v:apps/policy-history-options.ts#fieldsKey",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through hasActed: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/policy-history-options.ts",
       "node": {
@@ -28747,6 +30342,11 @@
       },
       "id": "v:apps/policy-history-options.ts#hasActed",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first fieldsKey (line 38): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/policy-history-options.ts",
       "node": {
@@ -28839,6 +30439,11 @@
       },
       "id": "v:apps/policy-relationship-signature.ts#depthKey",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through hasRelationship: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/policy-relationship-signature.ts",
       "node": {
@@ -28903,6 +30508,11 @@
       },
       "id": "v:apps/policy-relationship-signature.ts#fieldsKey",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through hasCustom: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/policy-relationship-signature.ts",
       "node": {
@@ -28970,6 +30580,11 @@
       },
       "id": "v:apps/policy-relationship-signature.ts#hasCustom",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first spreadMerge (line 110): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/policy-relationship-signature.ts",
       "node": {
@@ -29069,6 +30684,11 @@
       },
       "id": "v:apps/policy-relationship-signature.ts#hasRelationship",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first depthKey (line 62): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/policy-relationship-signature.ts",
       "node": {
@@ -29166,6 +30786,11 @@
       },
       "id": "v:apps/policy-relationship-signature.ts#hasSignature",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first spreadMerge (line 91): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/policy-relationship-signature.ts",
       "node": {
@@ -29283,6 +30908,11 @@
       },
       "id": "v:apps/policy-trees.ts#evalChain",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 9 places, the first t (line 27): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/policy-trees.ts",
       "node": {
@@ -29484,6 +31114,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#compileLeaf",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -29556,6 +31191,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#evalAll2",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first evalMatcher (line 82): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -29633,6 +31273,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#evalAny2",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first evalMatcher (line 100): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -29710,6 +31355,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#evalMatcher",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first === (line 46): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -29807,6 +31457,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#evalNegate",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first evalMatcher (line 117): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -29876,6 +31531,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#explainAll2",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first explainCompare (line 136): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -29959,6 +31619,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#explainAny2",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first explainCompare (line 142): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -30041,6 +31706,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#explainCompare",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first string concatenation (line 131): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -30119,6 +31789,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#explainNegate",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first explainCompare (line 148): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -30197,6 +31872,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#runAll2",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first runFilter (line 73): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -30274,6 +31954,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#runAny2",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first runFilter (line 92): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -30351,6 +32036,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#runFilter",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first === (line 60): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -30444,6 +32134,11 @@
       },
       "id": "v:apps/predicate-agreement.ts#runNegate",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first runFilter (line 109): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-agreement.ts",
       "node": {
@@ -30513,6 +32208,11 @@
       },
       "id": "v:apps/predicate-tree.ts#evalTree",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first === (line 39): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-tree.ts",
       "node": {
@@ -30706,6 +32406,11 @@
       },
       "id": "v:apps/predicate-tree.ts#evalTreeDirect",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first === (line 81): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/predicate-tree.ts",
       "node": {
@@ -30886,6 +32591,11 @@
       },
       "id": "v:apps/predicate-tree.ts#explainTree",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/predicate-tree.ts",
       "node": {
@@ -30954,6 +32664,11 @@
       },
       "id": "v:apps/record-unknown-widening.ts#resourceIdentity",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/record-unknown-widening.ts",
       "node": {
@@ -31008,6 +32723,11 @@
       },
       "id": "v:apps/record-unknown-widening.ts#stamp",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/record-unknown-widening.ts",
       "node": {
@@ -31075,6 +32795,11 @@
       },
       "id": "v:apps/role-permissions.ts#flattenPermissions",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/role-permissions.ts",
       "node": {
@@ -31166,6 +32891,11 @@
       },
       "id": "v:apps/role-permissions.ts#roleNames",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/role-permissions.ts",
       "node": {
@@ -31261,6 +32991,11 @@
       },
       "id": "v:apps/rule-policy-mutual.ts#allOf",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": {
@@ -31324,6 +33059,11 @@
       },
       "id": "v:apps/rule-policy-mutual.ts#hasRole",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": {
@@ -31392,6 +33132,11 @@
       },
       "id": "v:apps/rule-policy-mutual.ts#isRules",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": {
@@ -31476,6 +33221,11 @@
       },
       "id": "v:apps/rule-policy-mutual.ts#makeRule",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": {
@@ -31551,6 +33301,11 @@
       },
       "id": "v:apps/rule-policy-mutual.ts#not",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": {
@@ -31615,6 +33370,11 @@
       },
       "id": "v:apps/rule-policy-mutual.ts#ruleCount",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first p (line 61): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/rule-policy-mutual.ts",
       "node": {
@@ -31701,6 +33461,11 @@
       },
       "id": "v:apps/rule-policy-mutual.ts#ruleEffect",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": {
@@ -31760,6 +33525,11 @@
       },
       "id": "v:apps/rule-policy-mutual.ts#rules",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/rule-policy-mutual.ts",
       "node": {
@@ -31833,6 +33603,11 @@
       },
       "id": "v:apps/schema-alias-widening.ts#RoleName",
       "kind": "value",
+      "level": {
+        "next": "refused by the front end: TSL-E107",
+        "opaque": [],
+        "reached": "L0"
+      },
       "modelFault": "not-determined",
       "module": "apps/schema-alias-widening.ts",
       "node": null,
@@ -31878,6 +33653,11 @@
       },
       "id": "v:apps/schema-alias-widening.ts#describeRole",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/schema-alias-widening.ts",
       "node": {
@@ -31931,6 +33711,11 @@
       },
       "id": "v:apps/schema-alias-widening.ts#segmentBrand",
       "kind": "value",
+      "level": {
+        "next": "refused by the front end: TSL-E401",
+        "opaque": [],
+        "reached": "L0"
+      },
       "modelFault": "not-determined",
       "module": "apps/schema-alias-widening.ts",
       "node": null,
@@ -31978,6 +33763,11 @@
       },
       "id": "v:apps/schema-struct-widening.ts#describeObligation",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/schema-struct-widening.ts",
       "node": {
@@ -32046,6 +33836,11 @@
       },
       "id": "v:apps/schema-struct-widening.ts#describeSignature",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first string concatenation (line 44): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/schema-struct-widening.ts",
       "node": {
@@ -32117,6 +33912,11 @@
       },
       "id": "v:apps/schema-struct-widening.ts#segmentBrand",
       "kind": "value",
+      "level": {
+        "next": "refused by the front end: TSL-E401",
+        "opaque": [],
+        "reached": "L0"
+      },
       "modelFault": "not-determined",
       "module": "apps/schema-struct-widening.ts",
       "node": null,
@@ -32166,6 +33966,11 @@
       },
       "id": "v:apps/schema-union-widening.ts#action",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": {
@@ -32235,6 +34040,11 @@
       },
       "id": "v:apps/schema-union-widening.ts#isPathRef",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": {
@@ -32310,6 +34120,11 @@
       },
       "id": "v:apps/schema-union-widening.ts#literal",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": {
@@ -32379,6 +34194,11 @@
       },
       "id": "v:apps/schema-union-widening.ts#refText",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first ref (line 45): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/schema-union-widening.ts",
       "node": {
@@ -32491,6 +34311,11 @@
       },
       "id": "v:apps/schema-union-widening.ts#resource",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": {
@@ -32558,6 +34383,11 @@
       },
       "id": "v:apps/schema-union-widening.ts#subject",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": {
@@ -32624,6 +34454,11 @@
       },
       "id": "v:apps/schema-union-widening.ts#subjectId",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/schema-union-widening.ts",
       "node": {
@@ -32689,6 +34524,11 @@
       },
       "id": "v:apps/security-label.ts#compareLabels",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first >= (line 40): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/security-label.ts",
       "node": {
@@ -32775,6 +34615,11 @@
       },
       "id": "v:apps/security-label.ts#covers",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through compareLabels: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/security-label.ts",
       "node": {
@@ -32851,6 +34696,11 @@
       },
       "id": "v:apps/security-label.ts#join",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Math.max (line 55): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/security-label.ts",
       "node": {
@@ -32937,6 +34787,11 @@
       },
       "id": "v:apps/security-label.ts#labelDominates",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first compareLabels (line 50): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/security-label.ts",
       "node": {
@@ -33029,6 +34884,11 @@
       },
       "id": "v:apps/security-label.ts#meet",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Math.min (line 62): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/security-label.ts",
       "node": {
@@ -33111,6 +34971,11 @@
       },
       "id": "v:apps/service-port.ts#activate",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first db.findUser (line 49): given",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/service-port.ts",
       "node": {
@@ -33191,6 +35056,11 @@
       },
       "id": "v:apps/service-port.ts#inactiveUser",
       "kind": "constant",
+      "level": {
+        "next": "compared with Node only through activate: a constant: only a function that reads it is run",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/service-port.ts",
       "node": {
@@ -33250,6 +35120,11 @@
       },
       "id": "v:apps/signature-history.ts#SignatureHistory.signaturesFor",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first h.signaturesFor (line 41): given",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/signature-history.ts",
       "node": {
@@ -33307,6 +35182,11 @@
       },
       "id": "v:apps/signature-history.ts#SignatureHistoryNone",
       "kind": "value",
+      "level": {
+        "next": "refused by the front end: TSL-E402",
+        "opaque": [],
+        "reached": "L0"
+      },
       "modelFault": "not-determined",
       "module": "apps/signature-history.ts",
       "node": null,
@@ -33360,6 +35240,11 @@
       },
       "id": "v:apps/signature-history.ts#signatureCount",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first SignatureHistory.signaturesFor (line 86): given",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/signature-history.ts",
       "node": {
@@ -33426,6 +35311,11 @@
       },
       "id": "v:apps/signature-history.ts#signatureHistoryFromSignatures",
       "kind": "value",
+      "level": {
+        "next": "refused by the front end: TSL-E402",
+        "opaque": [],
+        "reached": "L0"
+      },
       "modelFault": "not-determined",
       "module": "apps/signature-history.ts",
       "node": null,
@@ -33483,6 +35373,11 @@
       },
       "id": "v:apps/simplify-policy.ts#flattenAllOf",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through simplify: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/simplify-policy.ts",
       "node": {
@@ -33562,6 +35457,11 @@
       },
       "id": "v:apps/simplify-policy.ts#flattenAnyOf",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through simplify: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/simplify-policy.ts",
       "node": {
@@ -33640,6 +35540,11 @@
       },
       "id": "v:apps/simplify-policy.ts#flattenOneAllOf",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through simplify: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/simplify-policy.ts",
       "node": {
@@ -33726,6 +35631,11 @@
       },
       "id": "v:apps/simplify-policy.ts#flattenOneAnyOf",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through simplify: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/simplify-policy.ts",
       "node": {
@@ -33815,6 +35725,11 @@
       },
       "id": "v:apps/simplify-policy.ts#simplify",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 19 places, the first policy (line 98): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/simplify-policy.ts",
       "node": {
@@ -34116,6 +36031,11 @@
       },
       "id": "v:apps/spec-claims.ts#grantIgnoringRevocation",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/spec-claims.ts",
       "node": {
@@ -34163,6 +36083,11 @@
       },
       "id": "v:apps/spec-claims.ts#grantWhenAllowed",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/spec-claims.ts",
       "node": {
@@ -34216,6 +36141,11 @@
       },
       "id": "v:apps/tagged-data-union.ts#errorCode",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first the end of the body: unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/tagged-data-union.ts",
       "node": {
@@ -34310,6 +36240,11 @@
       },
       "id": "v:apps/tagged-data-union.ts#isAllow",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": {
@@ -34377,6 +36312,11 @@
       },
       "id": "v:apps/tagged-data-union.ts#missingAttribute",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": {
@@ -34440,6 +36380,11 @@
       },
       "id": "v:apps/tagged-data-union.ts#stampSubjectId",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": {
@@ -34503,6 +36448,11 @@
       },
       "id": "v:apps/tagged-data-union.ts#traceLabel",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": {
@@ -34558,6 +36508,11 @@
       },
       "id": "v:apps/tagged-data-union.ts#tracePolicyTag",
       "kind": "function",
+      "level": {
+        "next": null,
+        "opaque": [],
+        "reached": "L5"
+      },
       "modelFault": "none",
       "module": "apps/tagged-data-union.ts",
       "node": {
@@ -34615,6 +36570,11 @@
       },
       "id": "v:apps/unknown-questions.ts#NAMES",
       "kind": "constant",
+      "level": {
+        "next": "compared with Node only through standardNames: a constant: only a function that reads it is run",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -34664,6 +36624,11 @@
       },
       "id": "v:apps/unknown-questions.ts#andOne",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -34714,6 +36679,11 @@
       },
       "id": "v:apps/unknown-questions.ts#anyValue",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v[…] (line 60): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -34770,6 +36740,11 @@
       },
       "id": "v:apps/unknown-questions.ts#boolArm",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -34822,6 +36797,11 @@
       },
       "id": "v:apps/unknown-questions.ts#elementAt",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -34870,6 +36850,11 @@
       },
       "id": "v:apps/unknown-questions.ts#elementsOf",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -34920,6 +36905,11 @@
       },
       "id": "v:apps/unknown-questions.ts#everyText",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 93): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -34980,6 +36970,11 @@
       },
       "id": "v:apps/unknown-questions.ts#firstOf",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first v (line 69): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35045,6 +37040,11 @@
       },
       "id": "v:apps/unknown-questions.ts#forgotten",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35094,6 +37094,11 @@
       },
       "id": "v:apps/unknown-questions.ts#hasKey",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Reflect.has (line 41): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35152,6 +37157,11 @@
       },
       "id": "v:apps/unknown-questions.ts#hasToString",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Reflect.has (line 42): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35211,6 +37221,11 @@
       },
       "id": "v:apps/unknown-questions.ts#hasUndefined",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first hasKey (line 120): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35270,6 +37285,11 @@
       },
       "id": "v:apps/unknown-questions.ts#holdsUndefined",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 98): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35327,6 +37347,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isIn",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Array.includes (line 102): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35384,6 +37409,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isLetterA",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through letterA: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35441,6 +37471,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isList",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35488,6 +37523,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isNoText",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35535,6 +37575,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isNotNull",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35582,6 +37627,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isNotUndefined",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35629,6 +37679,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isNull",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35677,6 +37732,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isNumber",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first v (line 72): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35743,6 +37803,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isPlainObject",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through anyValue: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35790,6 +37855,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isText",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 71): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35846,6 +37916,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isTrue",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 73): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35902,6 +37977,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isTruthyText",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 74): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -35958,6 +38038,11 @@
       },
       "id": "v:apps/unknown-questions.ts#isUndefined",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36005,6 +38090,11 @@
       },
       "id": "v:apps/unknown-questions.ts#itself",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36053,6 +38143,11 @@
       },
       "id": "v:apps/unknown-questions.ts#keysOf",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Object.keys (line 54): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36109,6 +38204,11 @@
       },
       "id": "v:apps/unknown-questions.ts#kindBySwitch",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36156,6 +38256,11 @@
       },
       "id": "v:apps/unknown-questions.ts#kindOf",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36204,6 +38309,11 @@
       },
       "id": "v:apps/unknown-questions.ts#kindOfEach",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36254,6 +38364,11 @@
       },
       "id": "v:apps/unknown-questions.ts#kindsOf",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36303,6 +38418,11 @@
       },
       "id": "v:apps/unknown-questions.ts#letterA",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first isLetterA (line 88): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36368,6 +38488,11 @@
       },
       "id": "v:apps/unknown-questions.ts#listHas",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first v (line 104): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36433,6 +38558,11 @@
       },
       "id": "v:apps/unknown-questions.ts#names",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through namesOf: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36483,6 +38613,11 @@
       },
       "id": "v:apps/unknown-questions.ts#namesOf",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 64): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36542,6 +38677,11 @@
       },
       "id": "v:apps/unknown-questions.ts#nanIn",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first isIn (line 118): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36598,6 +38738,11 @@
       },
       "id": "v:apps/unknown-questions.ts#notNullArm",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 82): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36654,6 +38799,11 @@
       },
       "id": "v:apps/unknown-questions.ts#notUndefinedArm",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 80): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36710,6 +38860,11 @@
       },
       "id": "v:apps/unknown-questions.ts#nullArm",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36759,6 +38914,11 @@
       },
       "id": "v:apps/unknown-questions.ts#nullIn",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first isIn (line 117): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36818,6 +38978,11 @@
       },
       "id": "v:apps/unknown-questions.ts#nullValue",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first ownValue (line 115): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36874,6 +39039,11 @@
       },
       "id": "v:apps/unknown-questions.ts#numberArm",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36924,6 +39094,11 @@
       },
       "id": "v:apps/unknown-questions.ts#ownValue",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first Object.hasOwn (line 58): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -36989,6 +39164,11 @@
       },
       "id": "v:apps/unknown-questions.ts#ownsFirst",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Object.hasOwn (line 53): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37046,6 +39226,11 @@
       },
       "id": "v:apps/unknown-questions.ts#ownsKey",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Object.hasOwn (line 50): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37103,6 +39288,11 @@
       },
       "id": "v:apps/unknown-questions.ts#ownsLength",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Object.hasOwn (line 52): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37161,6 +39351,11 @@
       },
       "id": "v:apps/unknown-questions.ts#ownsUndefined",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first ownsKey (line 119): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37218,6 +39413,11 @@
       },
       "id": "v:apps/unknown-questions.ts#plain",
       "kind": "function",
+      "level": {
+        "next": "compared with Node only through stillPlain: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "opaque": [],
+        "reached": "L2"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37267,6 +39467,11 @@
       },
       "id": "v:apps/unknown-questions.ts#recordOf",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 65): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37323,6 +39528,11 @@
       },
       "id": "v:apps/unknown-questions.ts#sameKind",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37373,6 +39583,11 @@
       },
       "id": "v:apps/unknown-questions.ts#someNull",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 92): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37435,6 +39650,11 @@
       },
       "id": "v:apps/unknown-questions.ts#standardNames",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first hasKey (line 48): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37494,6 +39714,11 @@
       },
       "id": "v:apps/unknown-questions.ts#stillPlain",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 108): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37550,6 +39775,11 @@
       },
       "id": "v:apps/unknown-questions.ts#undefinedArm",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37599,6 +39829,11 @@
       },
       "id": "v:apps/unknown-questions.ts#undefinedIn",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first isIn (line 116): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37655,6 +39890,11 @@
       },
       "id": "v:apps/unknown-questions.ts#unitsAfterReturn",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first v (line 85): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37711,6 +39951,11 @@
       },
       "id": "v:apps/unknown-questions.ts#unitsOf",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37759,6 +40004,11 @@
       },
       "id": "v:apps/unknown-questions.ts#valuesOf",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first Object.values (line 55): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
@@ -37816,6 +40066,11 @@
       },
       "id": "v:apps/visible-fields.ts#unionFields",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first a (line 21): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/visible-fields.ts",
       "node": {
@@ -37924,6 +40179,11 @@
       },
       "id": "v:apps/void-and-return-record.ts#fieldsKey",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first fields (line 37): unsupported",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/void-and-return-record.ts",
       "node": {
@@ -38004,6 +40264,11 @@
       },
       "id": "v:apps/volume-quote.ts#basePrice",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first < (line 11): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/volume-quote.ts",
       "node": {
@@ -38079,6 +40344,11 @@
       },
       "id": "v:apps/volume-quote.ts#bulkTotal",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 4 places, the first < (line 38): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/volume-quote.ts",
       "node": {
@@ -38166,6 +40436,11 @@
       },
       "id": "v:apps/volume-quote.ts#handlingFee",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first > (line 15): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/volume-quote.ts",
       "node": {
@@ -38229,6 +40504,11 @@
       },
       "id": "v:apps/volume-quote.ts#quote",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first basePrice (line 18): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/volume-quote.ts",
       "node": {
@@ -38302,6 +40582,11 @@
       },
       "id": "v:apps/volume-quote.ts#total",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first quote (line 23): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/volume-quote.ts",
       "node": {
@@ -38377,6 +40662,11 @@
       },
       "id": "v:apps/volume-quote.ts#totalOrZero",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first total (line 29): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/volume-quote.ts",
       "node": {
@@ -38445,6 +40735,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#allRow",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -38501,6 +40796,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#catchRow",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first lookup (line 48): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -38566,6 +40866,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#catchTagRow",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first lookup (line 46): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -38631,6 +40936,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#failRow",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -38686,6 +40996,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#flatMapRow",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first lookup (line 43): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -38761,6 +41076,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#genRow",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 3 places, the first lookup (line 59): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -38843,6 +41163,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#lookup",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first <= (line 28): nonIntegral",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -38916,6 +41241,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#mapRow",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 2 places, the first lookup (line 40): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -38990,6 +41320,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#optionRow",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first lookup (line 52): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -39055,6 +41390,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#resultRow",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first lookup (line 50): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -39115,6 +41455,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#succeedRow",
       "kind": "function",
+      "level": {
+        "next": "no theorem about it is PROVEN",
+        "opaque": [],
+        "reached": "L4"
+      },
       "modelFault": "none",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -39165,6 +41510,11 @@
       },
       "id": "v:apps/workflow-effect-rows.ts#syncRow",
       "kind": "function",
+      "level": {
+        "next": "the model may stop in 1 place, the first + (line 38): nonIntegral, unsafeNumber",
+        "opaque": [],
+        "reached": "L3"
+      },
       "modelFault": "possible",
       "module": "apps/workflow-effect-rows.ts",
       "node": {
@@ -39470,6 +41820,12 @@
     }
   ],
   "summary": {
+    "L0": 7,
+    "L1": 0,
+    "L2": 28,
+    "L3": 134,
+    "L4": 37,
+    "L5": 58,
     "built": 462,
     "declarations": 470,
     "declarationsWithProvenTheorems": 267,

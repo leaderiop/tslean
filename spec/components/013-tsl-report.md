@@ -433,6 +433,7 @@ serialized):
   "steps": [ { "step": "extract", "status": "pass", "detail": "…", "failures": [] } ],
   "summary": { "declarations": 323, "extracted": 248, "extractionRefused": 75, "translated": 248,
                "translationRefused": 0, "built": 248, "declarationsWithProvenTheorems": 155,
+               "L0": 75, "L1": 0, "L2": 30, "L3": 90, "L4": 30, "L5": 23,
                "theorems": 595, "proven": 595, "unproven": 0, "provenNotCompared": 188, "provenUnderKeyedReads": 0,
                "theoremsAboutNoDeclaration": 125, "theoremsWithExternalHypotheses": 49 },
   "assumptions": [ { "id": "a:realm.6.simplify.1", "kind": "realm-reliance", "level": "ASSUMED", "statement": "…",
@@ -446,7 +447,8 @@ serialized):
                       "stops": [ { "operation": "/", "through": null, "line": 4, "reasons": ["nonIntegral", "unsafeNumber"] } ],
                       "opaques": [], "deps": ["…"],
                       "assumptions": ["a:realm.1", "a:realm.6.simplify.1"],
-                      "theorems": [ { "name": "TsLeanProofs.SimplifyPolicy.…", "status": "PROVEN" } ] } ],
+                      "theorems": [ { "name": "TsLeanProofs.SimplifyPolicy.…", "status": "PROVEN" } ],
+                      "level": { "reached": "L3", "next": "the model may stop in 1 place, the first / (line 4): nonIntegral, unsafeNumber", "opaque": [] } } ],
   "theorems": [ { "name": "…", "file": "proof/TsLeanProofs/SimplifyPolicy.lean", "line": 1, "status": "PROVEN", "kernelChecked": true,
                   "axioms": ["Classical.choice", "Quot.sound", "propext"], "about": ["v:…"], "externals": [],
                   "hypotheses": [ { "binder": "hE", "kind": "external", "constant": "…", "externals": ["…"],
@@ -495,7 +497,8 @@ never absent. Per row:
 - `opaques`: the opaque constants that the definition or its type reaches;
 - `deps`: the corpus declarations the definition reaches;
 - `assumptions`: register ids in force for the declaration (§4);
-- `theorems`: the theorems about it (§3), each with its status.
+- `theorems`: the theorems about it (§3), each with its status;
+- `level`: how far it got, and what stops the next level (§2.4).
 
 ### 2.2 Where the model may stop (T-P6-429)
 
@@ -611,6 +614,38 @@ report cannot be read; it is of another text of the module; no case of the
 function counts; it is a constant, which only a function that reads it can test.
 The printed row has `compared with Node only through <function>` or `never
 compared with Node: <reason>`, or `REFUTED BY NODE: <reason>`; a row with none of them was compared itself.
+
+### 2.4 The level of a declaration (T-P6-318)
+
+`level` is `{ reached, next, opaque }`. A declaration has a level only with every level below it, so a theorem
+about a function that Node never ran does not lift it: the row shows the theorem beside its level.
+
+| Level | What it says | Read from |
+|---|---|---|
+| `L0` seen | it has no Lean definition that Lean accepted | `extraction`, `translation`, `build` |
+| `L1` partial | Lean accepted its definition, which reaches a built-in that has no model | `build` |
+| `L2` modelled | it reaches no built-in without a model | `opaques`, `stops` |
+| `L3` tested | Node ran it and gave the answers of the model, and Node refutes nothing that it reaches | `node`, `deps` |
+| `L4` safe | the model cannot stop in it | `modelFault` is `none` |
+| `L5` proved | a theorem about it is PROVEN | `theorems` |
+
+`next` says in words what stops the next level, and is `null` at `L5`. `opaque` lists each use of a built-in without a
+model that the declaration reaches: `operation` (as TypeScript has it), `decl` (the declaration that uses it) and `line`. Where
+no place was found, `operation` is the Lean constant and `line` is `null`; a use is never left out.
+
+- **The flow of an answer is not followed.** A function that calls such a built-in and throws the answer away stays at `L1`
+  too. It is no lower than it should be anywhere in the generality libraries: each of their 11 functions that reach one returns
+  what depends on it.
+- **`L2` is not "answers everywhere".** A place where the model stops on an input (`stops`: a fraction, a case that the model
+  does not cover) takes nothing from `L2` and `L3`: an input outside the model is counted in the comparison with Node. It stops `L4`.
+- **`L4` is no theorem.** It is the judgement of §2.2, read from the definitions after the build. A theorem that excludes the
+  stops for some inputs does not give `L4`. It speaks of the model's own stops, and not of an error that the program throws.
+- **A type** is at `L0` or `L2`: it is never run. One that reaches an opaque constant is at `L1`.
+- A project has no DRT report (§2.3), so `verify` gives no level above `L2` there.
+
+`summary` counts the functions and constants at each level, `L0` to `L5`, types apart. The validator judges each level again from the
+rows, and refuses a report in which one differs. The printed text has the level in the row of each declaration, one line with the counts, and one for each
+built-in without a model with what reaches it (at most 20, and then how many more).
 
 ## 3. Theorems and claim levels
 
