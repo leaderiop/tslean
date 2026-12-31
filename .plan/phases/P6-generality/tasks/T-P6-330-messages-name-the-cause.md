@@ -25,7 +25,30 @@ touches:
   - "packages/front/src/lower/call-flows.ts"
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/front/src/external-reads.ts"
-  - "packages/front/src/compiler-options.ts"
+  - "docs/unsupported-features.md"
+  - "packages/front/src/form-names.ts"
+  - "packages/front/src/ownership/external.ts"
+  - "packages/front/test/corpus-accounting.test.ts"
+  - "packages/front/test/date-setters-local.test.ts"
+  - "packages/front/test/effect-row-handoff.test.ts"
+  - "packages/front/test/error-constructors.test.ts"
+  - "packages/front/test/external-lossy-arguments.test.ts"
+  - "packages/front/test/field-callee.test.ts"
+  - "packages/front/test/literal-union-keyed-record-access.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/mutation-ownership-params-external.test.ts"
+  - "packages/front/test/mutation-specs-effects-throws.test.ts"
+  - "packages/front/test/operand-of-a-spread.test.ts"
+  - "packages/front/test/port-operation-contract.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/front/test/string-relational-comparison.test.ts"
+  - "packages/front/test/throws.test.ts"
+  - "packages/front/test/tuple-builders.test.ts"
+  - "packages/front/test/unary-plus.test.ts"
+  - "packages/front/test/unknown-inspection.test.ts"
+  - "scripts/lib/census-generality.mjs"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "tests/census-generality.test.ts"
   - "packages/front/test/messages-name-the-cause.test.ts"
   - "spec/changes/CCR-EL-792.md"
 kpis: []
@@ -79,3 +102,10 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 ### 2026-12-31T18:09Z · obj-O1-rev-430 · todo → claimed
 - By order of the coordinator, before T-P6-323 has landed: branch `tsl/T-P6-330` starts on cd0a0b482 (T-P6-323 over T-P6-265 and T-P6-787) and is rebased when it lands. Reviewer: obj-O5.
 - `touches` narrowed to the files that no active task holds. `classes.ts` is now `class-shape.ts`. Messages in files that are held: `types/collect.ts`, `types/structural.ts`, `mono.ts`, `lower/expr/call.ts` (T-P6-327); `lower/expr/var.ts`, `lower/expr/lib-call.ts`, `spec/components/008-tsl-diagnostics.md` (T-P6-323); `types/naming.ts` (T-P6-265); `lower/module.ts` (T-P6-325); `lower/claimed-results.ts`, `ownership/exact.ts` (T-P6-786). They are added when the holder has landed or the coordinator allows it.
+
+### 2026-12-31T18:32Z · obj-O1-rev-430 · touches + the tests that hold a replaced text
+- Found by a search for each phrase that the branch takes out: 19 test files, one line or a few in each.
+- `packages/front/src/ownership/external.ts`, row 42 of the study: TSL-E309 spoke of a contract that no user can write. `packages/front/src/form-names.ts` is new and gives the names of the forms.
+- `scripts/lib/census-generality.mjs`: the census takes its groups from the messages; an operator stays in the key, and the line of a reason does not.
+- `docs/unsupported-features.md` and `spec/components/008-tsl-diagnostics.md` follow the titles and hints (named as work by the coordinator). The tasks before this one hold both; this one lands after them.
+- `compiler-options.ts` is out: its table is in no message.
