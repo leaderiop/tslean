@@ -1,6 +1,9 @@
-import { writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { BARE, FIXTURES, NARROWED, ONLY_QUERIES, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, consumerOf, entryFailures, nameOf, pickedRuns, removeMaterializedProjects, run, sites, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
+import { extractProgram } from "../src/extract.ts"
+import { BARE, FIXTURES, NARROWED, ONLY_QUERIES, STATIC, SWEEP, TARGETS, UNREACHED, WIDENED, consumerOf, entryFailures, materialize, nameOf, pickedRuns, removeMaterializedProjects, run, sites, sweepShard, traceOf, tracedRuns } from "./support/lower-panic-sweep.ts"
 import type { Run } from "./support/lower-panic-sweep.ts"
 
 /** T-P6-119: the contained-panic sweep of the targets after `panic-survivors`; a new target joins this shard. Its picks need the trace
@@ -63,6 +66,21 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
       expect(changed.filter((outcome) => outcome !== "refused:TSL-E217"), base.keys[at]).toEqual(["refused:TSL-E254"])
     }
   }, 300_000)
+
+  // A package.json above the temporary directory decided whether the project's file was an ES module, and so what was asked about it.
+  it.skipIf(NARROWED)("a project in a temporary directory is read the same wherever that directory lies (T-P6-312)", async () => {
+    const modulesUnder = async (type: string): Promise<unknown> => {
+      const parent = mkdtempSync(join(tmpdir(), "tsl-panic-parent-"))
+      try {
+        writeFileSync(join(parent, "package.json"), JSON.stringify({ type }))
+        const dir = materialize({ fixture: "panic-packages", package: "rest" }, parent)
+        return (await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })).program.modules
+      } finally {
+        rmSync(parent, { recursive: true, force: true })
+      }
+    }
+    expect(await modulesUnder("commonjs")).toEqual(await modulesUnder("module"))
+  })
 
   // Last, so that in a whole run every trace it reads is already memoised by the tests above.
   it("the sweep's list of (target, adapter query) pairs is the set the traced targets reach", async () => {

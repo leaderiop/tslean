@@ -213,15 +213,22 @@ function projectOf(target: Target): { readonly tsconfig: string; readonly repoRo
   const name = nameOf(target)
   let dir = materialized.get(name)
   if (dir === undefined) {
-    const source = `${root}/packages/front/test/fixtures/${target.fixture}/${target.package}`
-    dir = mkdtempSync(join(tmpdir(), "tsl-panic-"))
-    mkdirSync(join(dir, "node_modules/tsl-shapes"), { recursive: true })
-    writeFileSync(join(dir, "node_modules/tsl-shapes/package.json"), JSON.stringify({ name: "tsl-shapes", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
-    writeFileSync(join(dir, "node_modules/tsl-shapes/index.d.ts"), readFileSync(`${source}/index.d.ts`, "utf8"))
-    for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(`${source}/${file}`, "utf8"))
+    dir = materialize(target, tmpdir())
     materialized.set(name, dir)
   }
   return { tsconfig: join(dir, "tsconfig.json"), repoRoot: dir }
+}
+/** Writes the project of a `package` target to a new directory of `parent`. It has a package.json of its own: without one, the nearest
+ * package.json above the directory says whether `input.ts` is an ES module, and a CommonJS file is asked more. */
+export function materialize(target: Target, parent: string): string {
+  const source = `${root}/packages/front/test/fixtures/${target.fixture}/${target.package}`
+  const dir = mkdtempSync(join(parent, "tsl-panic-"))
+  mkdirSync(join(dir, "node_modules/tsl-shapes"), { recursive: true })
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }))
+  writeFileSync(join(dir, "node_modules/tsl-shapes/package.json"), JSON.stringify({ name: "tsl-shapes", version: "1.0.0", types: "index.d.ts", main: "index.js" }))
+  writeFileSync(join(dir, "node_modules/tsl-shapes/index.d.ts"), readFileSync(`${source}/index.d.ts`, "utf8"))
+  for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(`${source}/${file}`, "utf8"))
+  return dir
 }
 
 export interface Run {
