@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from "vitest"
 import { BUILD, changeEntry, contents, put, withCache } from "./support/shipped-build.ts"
 import { removeScratch, REPO, runCli, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanCorpus", "TsLeanProofs", "TsLeanJudge")
 
 /* See `verify-shipped-build.test.ts`: the rows of `ts-lean verify --project`, on the command line. */
 

@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { analyze, analyzed, CLI, ENV, existsSync, fakeLake, LEAN_REPLAY, NODE, NOT_BUILT, once, removeTemp, REPO, runCli, tmp } from "./support/lean-replay.ts"
 import type { Report } from "./support/lean-replay.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle")
 
 /* See `analyze-lean-replay.test.ts`: the build of the oracle that fails, hangs or is interrupted, with a `lake` that is none. */
 

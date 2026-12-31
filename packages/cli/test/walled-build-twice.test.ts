@@ -3,6 +3,9 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { removeScratch, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import { args, ENTRIES, entries, newStore, put, report, SAME, watched } from "./support/walled-runs.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* See `walled-build.test.ts`: a real `verify`, twice. */
 

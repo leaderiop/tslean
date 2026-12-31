@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest"
 import { LEAN_IDENT_TOKENS } from "@ts-lean/translate"
 import { ALL, GOOD, each, everyStepRuns, failed, levels, program } from "./support/every-step.ts"
 import { removeScratch } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-635, the second half of `proven-needs-every-step.test.ts`: an annotation that is not read, and to which theorems it belongs, by the
  * names of the program. */

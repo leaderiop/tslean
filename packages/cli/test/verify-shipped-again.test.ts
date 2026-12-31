@@ -5,6 +5,9 @@ import { validateReport } from "../src/commands/verify.ts"
 import { contents, PIN, put } from "./support/shipped-build.ts"
 import { removeScratch, REPO, runCli, tempDir, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanCorpus", "TsLeanProofs", "TsLeanJudge")
 
 /* See `verify-shipped-build.test.ts`: a new project passes, and passes again. */
 

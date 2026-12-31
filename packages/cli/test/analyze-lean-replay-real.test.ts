@@ -9,6 +9,9 @@ import { buildOracle, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 import { drtFunctionOf, openReplayTarget } from "../src/replay-target.ts"
 import { analyze, building, BUILDS_MS, FAKE, LEAN_REPLAY, MEMBERS, NODE, removeTemp, REPO, rowOf, tmp } from "./support/lean-replay.ts"
 import type { Row } from "./support/lean-replay.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle")
 
 /* See `analyze-lean-replay.test.ts`: the rows that ask the real Lean oracle. */
 
