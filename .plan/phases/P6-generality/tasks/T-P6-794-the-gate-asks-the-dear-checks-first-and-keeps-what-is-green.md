@@ -22,6 +22,9 @@ touches:
   - "tests/gate-readers.test.ts"
   - "tests/gate-table.test.ts"
   - "tests/run-generators.test.ts"
+  - "scripts/lib/memory-scope.mjs"
+  - "tests/memory-scope.test.ts"
+  - "tests/gate.test.ts"
 kpis: []
 adrs: []
 evidence: []
