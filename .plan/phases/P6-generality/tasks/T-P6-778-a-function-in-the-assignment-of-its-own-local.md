@@ -3,7 +3,7 @@ id: T-P6-778
 title: "A function that is made inside the assignment of a local it reads sees the new value: refused, not answered with the old one"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T11:36Z
 size: S
@@ -52,10 +52,10 @@ whose local is assigned after the function is made, and takes "after" for "furth
 4. Say whether `analyze` finds the example.
 
 ## Acceptance criteria
-- [ ] each shape has a row with Node's answer: `npx vitest run packages/front/test/a-closure-in-its-own-assignment.test.ts` → exit 0, red before the change
-- [ ] no recorded program and no declaration of the scored libraries is lost without being named here
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] the unsound suite and the false-theorems suite pass
+- [x] each shape has a row with Node's answer: `npx vitest run packages/front/test/a-closure-in-its-own-assignment.test.ts` → exit 0, red before the change
+- [x] no recorded program and no declaration of the scored libraries is lost without being named here
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -69,3 +69,21 @@ whose local is assigned after the function is made, and takes "after" for "furth
 
 ### 2026-12-31T11:36Z · obj-O9 · filed and claimed
 - Branch `tsl/T-P6-778`, on main. Nobody had it: searched in the tasks and in what the open branches change in `captures.ts` and `closure.ts`.
+
+### 2026-12-31T12:30Z · obj-O9 · claimed → review
+- **Two causes.** (1) An assignment whose value holds the function was not seen as one that runs after it: `go = (m) => go(m - 1)`, in a conditional, in a call of the program, `a = b = () => a()`. (2) Every argument of every array method counted as "has already run", so `fs.push(() => x)` was exempt from the whole rule: in a loop (`x = i; fs.push(() => x)`, found by the coordinator), with a plain assignment after it, and for `unshift`, `concat`, `with`, the seed of a fold, and `i += 1` in the body of a `for` whose head declares `i`.
+- **Now:** the assignment around the function counts (`isAssignedWith`, `captures.ts`). "Has already run" holds only for the argument places that the catalogue lists as only called (`onlyCalls`, each read in ECMA-262) and for a function that is called at once. EL-COMP-007 §9, CCR-EL-781.
+- **Stays accepted, each with Node's answer:** a local that is new in each round, the copy that a `for` head has per round, `map`, `filter`, `toSorted`, `replace`. 
+- **A widening:** these places count as "has already run" now and did not before, because the catalogue lists them: the mapper of `Array.from`, `Map#forEach`, `Set#forEach`, the key function of `Object.groupBy` and `Map.groupBy`, a function given to `replace` and `replaceAll`. An assignment after such a call is accepted now.
+- **Two declarations of 786 recorded programs are lost, none in the scored libraries.** `recursive` (`packages/front/test/fixtures/reads-across-foreign-code`) had `go = (k) => … go(k - 1)`, the false result itself; it is a recursion of the declaration now, with the same entry. `throwsDirect` (`packages/translate/test/fixtures/function-value-in-place`) had `r = apply((n) => { r; … }, v)`, which was right; it reads a copy now. One recording is made again.
+- **Refused although it was right:** `k += ap(() => k)` with a function of the program: it may keep what it is handed, and nobody has shown that it does not (coordinator's decision).
+- **Refused by other rules, held by rows that turn red when somebody admits them:** a generator as a callback, an `async` callback, a spread argument, `for in`, `for (x of …)`, `var`, a hoisted function, a field or a list that changes later, an assignment among the arguments, a destructuring with a default. Two of them this rule would let through (found by the reviewer): a write in the condition of a `for` after a function in its incrementor (TSL-E215), and a callback that hands out itself by its own name (TSL-E213).
+- **`analyze` does not find the example:** the solver does not encode the function value nor the call of `go`, and answers "unknown", also with `//@ ensures __result <= 50`.
+- **Mutants by hand:** 10, all killed, on 5fd29e80d; since then two rows and a comment were added, no other line. Output: `.tmp/mutants-778-final.txt` in the worktree `tsl-T-P6-778`. One more was dropped: "look only at the nearest assignment" differs only for a destructuring with a default, which TSL-E215 refuses.
+- **Ran at e5d918460:** 
+  - By me, on this head: the changed test file `a-closure-in-its-own-assignment.test.ts` 61 of 61. 29 files together, 1234 of 1234: that one, `capture-read`, both `reads-across-foreign-code` (front and translate), `function-value-in-place`, `name-capture`, `form-migration`, `rest-migration`, `translate-front-free-guard`, and every test file that a search for TSL-E302 or `onlyCalls` names (`ts_lean_extract.steps`, `block-lambda`, `closure-capture`, `for-of-head`, both `kept-functions`, `lower-panic`, `missing-answers`, `mutation-ownership-params-captures`, `mutation-registry`, `mutation-stmt`, `ownership-corpus`, `ownership-realm`, `receiver-mutation`, `scope`, `writes-that-outlive-a-call`, `array-index-callbacks`, `array-sort`, `array-to-sorted`, `import-layers`). Output: `.tmp/k-named.log`.
+  - By me: the front files of PROTOCOL §7 (`lower-panic*`, `deep-types-cost`, `construct-coverage`) with `unsound-programs`, `false-theorems` and `import-layers`: 806 of 808. The two red rows are in `lower-panic-fixtures` (`panic-exports-object: typeOfSymbol` and the list of the pairs). They are red on main 30804dc35 without this change as well, when TMPDIR is a folder under `/tmp`, as mine was. With TMPDIR in the checkout they are green on main and on this head. So the test depends on where the temporary folder lies; reported to the coordinator.
+  - By me: gate parts `static-steps`, `source-readers`, `source-rows`, `guards`, and `check-gate-readers --any --since 0`: 0. `compare-outputs --package front`: 2 of 786 programs changed, no Lean text, both named above.
+  - At landing place 1, on the same patch (13aa38abf), so nobody needs to repeat it: the whole front suite, 374 files, 22412 tests; the whole translate suite, 440 files, 5751 tests, with unsound-programs 26 and false-theorems 11; generators, step 86 and test types; `record-tsir --all` wrote 0 and dropped 0.
+  - **Open when this was written:** the whole cli suite, the whole drt suite and lean-of-recordings, which run at landing place 1; my own `record-tsir --check`
+- **Not run:** `pnpm check`, any mutation test but the 10 by hand.
