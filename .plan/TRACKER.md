@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 179 |
-| `claimed` | 29 |
+| `todo` | 177 |
+| `claimed` | 31 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -740,7 +740,7 @@ Sizes: S = 608, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-264](phases/P6-generality/tasks/T-P6-264-value-of-a-shapeless-claim.md) | A value made of a place whose claimed type has no shape (`const c = e` after `x is string & { … }`, `e ?? d`, `{ ...o, f: o.f }`, `xs.filter(q)`) is refused TSL-E108 | front | S |  | T-P6-253, T-P6-221, T-P13-03, T-P6-361 |  | `todo` | — |
 | [T-P6-265](phases/P6-generality/tasks/T-P6-265-nonnull-type-parameter.md) | An optional field typed by a type parameter (`interface Box<T> { readonly f?: T }`) and `NonNullable<T>` refuse the generic function that uses them (TSL-E108) | front | S |  | T-P6-253, T-P6-212, T-P11-21 |  | `todo` | — |
 | [T-P6-266](phases/P6-generality/tasks/T-P6-266-copied-member-of-an-added-base.md) | A member that comes to a type by an added `extends`, copied by a mapped type (`Readonly<G>` after another file writes `interface G extends Added {}`), is taken for a member of the copy | front | S | ★ | T-P6-206, T-P6-361 |  | `done` | obj-O1 |
-| [T-P6-267](phases/P6-generality/tasks/T-P6-267-tag-of-an-option-or-a-result.md) | The tag of an `Option` or a `Result` of `effect` compared with a literal (`o._tag === "Some"`) is emitted as a field the Lean type does not have | translate | S |  | T-P6-237, T-P6-360 |  | `todo` | — |
+| [T-P6-267](phases/P6-generality/tasks/T-P6-267-tag-of-an-option-or-a-result.md) | The tag of an `Option` or a `Result` of `effect` compared with a literal (`o._tag === "Some"`) is emitted as a field the Lean type does not have | translate | S |  | T-P6-237, T-P6-360 |  | `claimed` | obj-O5 |
 | [T-P6-268](phases/P6-generality/tasks/T-P6-268-unknown-value-assigned.md) | A `let` declared `unknown` cannot be assigned an `unknown` value (`y = x`): refused TSL-E101 | front | S |  | T-P6-217, T-P13-03, T-P6-361 |  | `todo` | — |
 | [T-P6-269](phases/P6-generality/tasks/T-P6-269-unchecked-element-in-a-literal.md) | With `noUncheckedIndexedAccess` off, an element inside a literal or a conditional at a place typed `T \| undefined` is refused TSL-E246 | front | S |  | T-P6-217, T-P6-361 |  | `todo` | — |
 | [T-P6-270](phases/P6-generality/tasks/T-P6-270-function-stored-in-a-written-list.md) | A function stored in a list or a map that is written later is emitted with no error type, and Lean does not elaborate | translate | S |  | T-P6-225 |  | `done` | wf190-impl-T-P6-270 |
@@ -777,7 +777,7 @@ Sizes: S = 608, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-301](phases/P6-generality/tasks/T-P6-301-array-from-a-length.md) | `Array.from<number>({ length: n })` is believed to hold numbers: a `typeof` test on its elements folds to true, and Node has `undefined` there | front | S | ★ | — |  | `done` | wf193-impl-T-P6-301 |
 | [T-P6-302](phases/P6-generality/tasks/T-P6-302-reads-across-foreign-code.md) | A mutable place read before and after code the model does not see (an `await`, a callback, another module) is held to be unchanged, and the assumption that covers it says such code is refused | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-303](phases/P6-generality/tasks/T-P6-303-callback-with-another-signature.md) | A callback whose type has fewer parameters or returns `void` is applied as if its value had that signature: `f() === undefined` is proved for `() => 5`, and `xs.map(g)` ignores the index `g` reads | front | M | ★ | T-P6-361 |  | `done` | obj-O1 |
-| [T-P6-304](phases/P6-generality/tasks/T-P6-304-claimed-tag-through-chain.md) | The translator throws a `TypeError` on `xs.find(isA)?._tag === "A"` where the predicate `isA` claims a `_tag` the record does not have | translate | S |  | T-P6-360 |  | `todo` | — |
+| [T-P6-304](phases/P6-generality/tasks/T-P6-304-claimed-tag-through-chain.md) | The translator throws a `TypeError` on `xs.find(isA)?._tag === "A"` where the predicate `isA` claims a `_tag` the record does not have | translate | S |  | T-P6-360 |  | `claimed` | obj-O5 |
 | [T-P6-305](phases/P6-generality/tasks/T-P6-305-two-tag-fields.md) | Two unions with different tag fields whose variants are otherwise equal end the extraction: `record slot k not found` | front | S | ★ | — |  | `done` | obj-O5 |
 | [T-P6-306](phases/P6-generality/tasks/T-P6-306-empty-list-at-a-union.md) | `[]` at a place typed `string \| string[]` is typed as the union: Lean rejects the module, or it is refused TSL-E512 in an arm | front | S |  | T-P6-361 |  | `done` | obj-O5 |
 | [T-P6-307](phases/P6-generality/tasks/T-P6-307-record-or-tuple-as-unknown.md) | A record, a tuple and a union of tagged records are refused TSL-E512 at a place typed `unknown` | translate | S |  | T-P13-03 |  | `todo` | — |

@@ -3,15 +3,16 @@ id: T-P6-304
 title: "The translator throws a `TypeError` on `xs.find(isA)?._tag === \"A\"` where the predicate `isA` claims a `_tag` the record does not have"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T04:10Z
 size: S
 priority: normal
 depends_on: [T-P6-360]
 human_gate: null
 touches:
   - "packages/translate/src/expr/field.ts"
+  - "packages/translate/test/recorded/**"
   - "packages/translate/src/expr/held.ts"
   - "packages/translate/test/claimed-tag-through-chain.test.ts"
   - "packages/translate/test/fixtures/claimed-tag-through-chain/**"

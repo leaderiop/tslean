@@ -3,15 +3,17 @@ id: T-P6-267
 title: "The tag of an `Option` or a `Result` of `effect` compared with a literal (`o._tag === \"Some\"`) is emitted as a field the Lean type does not have"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T04:10Z
 size: S
 priority: normal
 depends_on: [T-P6-237, T-P6-360]
 human_gate: null
 touches:
   - "packages/translate/src/expr/eq.ts"
+  - "packages/translate/src/expr/field.ts"
+  - "packages/translate/test/recorded/**"
   - "packages/translate/src/expr/declared-types.ts"
   - "packages/translate/test/tag-of-an-option-or-a-result.test.ts"
   - "packages/translate/test/fixtures/tag-of-an-option-or-a-result/**"
