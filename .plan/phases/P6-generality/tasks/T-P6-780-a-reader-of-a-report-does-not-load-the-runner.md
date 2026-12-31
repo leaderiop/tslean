@@ -3,7 +3,7 @@ id: T-P6-780
 title: "A reader of a comparison's report does not load the worker that runs programs"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T12:04Z
 size: S
@@ -88,7 +88,25 @@ A test file runs again when a module that it loads has changed. `@ts-lean/drt` h
 3. Not here: `analyze` loads the probe although it needs it only for a replay.
 
 ## Acceptance criteria
-- [ ] Every line of `run.ts` is in one of the new files or still there; what went is named.
-- [ ] A row: `verify`, `report` and `translate` do not reach `tsrunner.ts` by the imports that are always loaded, and `drt` does.
-- [ ] The number of cli test files that no longer have `tsrunner.ts` on their list, counted.
-- [ ] Every changed test file is green on the final head.
+- [x] Every line of `run.ts` is in one of the new files or still there; what went is named.
+- [x] A row: `verify`, `report` and `translate` do not reach `tsrunner.ts` by the imports that are always loaded, and `drt` does.
+- [x] The number of cli test files that no longer have `tsrunner.ts` on their list, counted.
+- [x] Every changed test file is green on the final head.
+
+### 2026-12-31T12:21Z · obj-O7 · claimed → review
+**Code** on `tsl/O7-drt-report`, ending in ae67a78b8.
+- `report.ts` (the report, its texts, merging, blind spots, the pin), `pools.ts` (the literals for the generator), `run-zone.ts` (the zone of a run) leave `run.ts`: 2,319 lines become 1,542. `RETRY_FACTOR` and `DEFAULT_SETTLE_MS` are in `given-time.ts`. `without-runner.ts` is the new entry, and `index.ts` is that entry with the runner, the runs and the probe.
+- Compared line by line with the old `run.ts`, imports aside: two headings of sections and the second export of `verdictLabel` (with its comment) went, nothing else. New `export` words: `sortedRecord`, `FAULT_WARNING`, `withZone`, `byKey`, `finalizeReport`.
+- cli: `claims`, `analyze`, `report`, `verify`, `drt-corpus` and `oracle-build` take from the new entry. `drt`, `against-node` and `replay-target` run programs and keep the whole one.
+
+**The row** `tests/import-layers-cli.test.ts`: `verify`, `report`, `translate` and the new entry do not reach `tsrunner.ts`, and `drt` does. With `verify.ts` pointed back at `@ts-lean/drt` the row of `verify` is red.
+
+**Counted**: of the 105 cli files that have `tsrunner.ts` on their list (records of 1b6d254ec), 47 no longer reach it, 4,377 of 7,627 s of running time. This follows the imports of every cli source that the run opened; it is not a new recording.
+
+**Not in the title**: the name of a recording holds the manifest of its package, so the new line in `packages/drt/package.json` gave three recordings new names. Their text is the same (sha256 of the unpacked files).
+
+**Checks**
+- Every changed test file, and the guards that name `run.ts`: 27 files, 24 green, and three stopped in their preparation because of those names (99514646a without its rebase). With the recordings these three, seven files of cli and the new row: 11 files, 345 tests green. After that only the list in `vitest.config.ts` and plan files changed.
+- On ae67a78b8: gate parts `static-steps` and `source-readers` green, the new row green. The second was red before, because the new file was not on the list of `vitest.config.ts`.
+- Types of the packages and of the tests, `check-lean-seam`, the three spec checks: green, before the last two commits.
+- Not run: the other files of drt and cli. The gate of the landing has them.
