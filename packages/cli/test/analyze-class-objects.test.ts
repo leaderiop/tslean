@@ -10,6 +10,9 @@ import { choicesOf, MOST_CALLS, sourceOf } from "../src/class-objects.ts"
 import { openReplayTarget, type ReplayTargetOptions } from "../src/replay-target.ts"
 import { removeScratch, runCli, tempDir } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-647: a counterexample gives an object of a class by its fields, and only the constructor of the class says whether there is one with these fields.
  * So an input that holds one confirms nothing, unless a call gives it (T-P6-648). */

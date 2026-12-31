@@ -12,6 +12,9 @@ import { CORPUS } from "../src/pipeline/layout.ts"
 import { openReplayTarget } from "../src/replay-target.ts"
 import { analyze, analyzed, ENV, FAKE, fakeLake, FAULTS, LEAN_REPLAY, NOT_BUILT, once, removeTemp, REPO, rowOf, runCli, tmp } from "./support/lean-replay.ts"
 import type { Report, Row } from "./support/lean-replay.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle")
 
 /* T-RUN-03 (D-06 Decisions 6 and 7): `ts-lean analyze` asks the Lean oracle on every replay attempt. A fake JSON-lines
  * oracle (scripted wrong answer for one function) shows the translation-divergence finding with the verdict untouched;

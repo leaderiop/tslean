@@ -16,6 +16,9 @@ import { startOracle } from "./support/oracle-process.ts"
 import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsRunner } from "../../drt/src/tsrunner.ts"
 import type { EffectOutcome, EffectServices, PortStub, StubReply } from "../../drt/src/effect.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 /* T-P5-14: the Lean oracle answers an Effect function (EL-COMP-009 §7.6, EL-COMP-011 §2, §5).
  *

@@ -12,6 +12,9 @@ import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { emittedForm, SOURCE_FORM } from "../src/pipeline/emitted-form.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const recorded = recordings(import.meta.url)
 

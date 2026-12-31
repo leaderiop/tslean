@@ -14,6 +14,9 @@ import { literalPools } from "../src/pools.ts"
 import type { DrtFunction, DrtOptions, DrtReport, FunctionReport, LiteralPools, OracleCommand } from "../src/index.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const recorded = recordings(import.meta.url)
 

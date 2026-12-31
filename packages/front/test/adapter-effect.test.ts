@@ -19,6 +19,9 @@ import { boundedToolchain, resolveLake } from "../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../cli/src/lean/start.ts"
 import { extractCached } from "./support/extract-cache.ts"
 import { FALSE_GUARD, expectRejected } from "../../translate/test/support/rejected.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLeanCorpus.Apps.TaggedDataUnion")
 
 /** T-P5-02 — the Effect adapter, front-end half (EL-COMP-011, ADR-EL-016).
  *

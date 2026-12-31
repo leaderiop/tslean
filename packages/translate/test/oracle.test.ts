@@ -15,6 +15,9 @@ import { arbitraryFor } from "../../drt/src/arbitrary.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
 import { fractions } from "../../../tests/support/random.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle")
 
 /* T-P4-02: the Lean DRT oracle.
  *

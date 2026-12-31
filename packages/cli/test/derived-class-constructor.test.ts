@@ -8,6 +8,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 /** T-P6-657: what `new` gives for a class that extends one of the program and writes no constructor, in Node and in Lean. A constructor is compared
  * as a function, so the fields, their order and what it throws are; a member is called on an object that both sides made. */

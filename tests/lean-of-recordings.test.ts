@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { compiled, programText, refusedNames, verdict } from "../scripts/lean-of-recordings.mjs"
 import { runCommand } from "./support/run-command.mjs"
+import { sharedLean } from "./support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 /** T-P6-722: `scripts/lean-of-recordings.mjs`, which each night lets Lean compile all that we call translated. */
 const REPO = new URL("..", import.meta.url).pathname

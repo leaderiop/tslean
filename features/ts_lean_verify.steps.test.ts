@@ -18,6 +18,9 @@ import { fileURLToPath } from "node:url"
 import { verifySteps } from "./step-definitions/VerifySteps.ts"
 import { partOf } from "./step-definitions/PartOfFeature.ts"
 import { WorldLive } from "./step-definitions/SharedWorldLive.ts"
+import { sharedLean } from "../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 const feature = await loadFeature(fileURLToPath(new URL("./ts_lean_verify.feature", import.meta.url)))
 

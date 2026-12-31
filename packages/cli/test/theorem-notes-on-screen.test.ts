@@ -10,6 +10,9 @@ import type { AssumptionKind } from "../src/theorem-words.ts"
 import { realmReliance, tslC3 } from "../src/tsl-c3.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-593: who reads only the screen does not take a theorem about the model for one about Node. Every theorem below is true in Lean
  * and PROVEN. The model stops in `caught` and `tag` for the arguments used here, and Node answers 1. */

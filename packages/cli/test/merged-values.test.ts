@@ -9,6 +9,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-694: an accepted program can hand two values that the model holds as one to a function from outside, which tells them apart.
  * Lean proves that it cannot. So each such pair is named in the assumption of the call (`MERGED_VALUES`), and each row here has both

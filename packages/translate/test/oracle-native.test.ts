@@ -15,6 +15,9 @@ import type { TsOutcome } from "../../drt/src/tsrunner.ts"
 import { DEFAULT_LEAN_ROOT, moduleNamespace } from "../src/lean-names.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { fractions } from "../../../tests/support/random.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const recorded = recordings(import.meta.url)
 

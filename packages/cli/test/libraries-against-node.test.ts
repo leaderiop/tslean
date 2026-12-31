@@ -10,6 +10,9 @@ import { ownCalls } from "../src/pipeline/own-calls.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const SEMVER = join(REPO, "fixtures/generality/std-semver@f834d02/tsconfig.ts-lean.json")

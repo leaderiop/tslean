@@ -15,6 +15,9 @@ import { CORPUS } from "../src/pipeline/layout.ts"
 import { parseDrtArgs, pinLines, runDrtCommand, summaryLine } from "../src/commands/drt.ts"
 import { buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 import { outputOf } from "../../../tests/support/run-command.mjs"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle")
 
 /* T-P4-05, moved here by T-PIPE-05 (C07.7): the DRT gate's own soundness
  * tests, which need the corpus and the real `tsl-oracle`. `packages/drt`

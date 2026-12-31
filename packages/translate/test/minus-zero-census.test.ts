@@ -1,5 +1,8 @@
 import { expect, it } from "vitest"
 import { lean } from "./support/lean-probe.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLean.Tests.MinusZero")
 
 /* T-P6-683: `lean/TsLean/Tests/MinusZero.lean` proves what each function of the library does with -0. A function with a row for "all the other numbers" can
  * forget it, and nothing in the build says so. So Lean reads the built library here and names each function that takes a number and has no theorem there. The

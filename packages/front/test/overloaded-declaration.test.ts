@@ -7,6 +7,9 @@ import { jsonFrom } from "../../../tests/support/command-file.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { memoInTests } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-CHK-46 (C09.49, D-09): an overloaded function DECLARATION (its call signatures, then the implementation) is ONE
  * declaration: one id, one outcome row, one located refusal naming the overload set. Before, every signature was lowered as

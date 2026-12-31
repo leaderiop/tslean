@@ -6,6 +6,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { auditLibrary, formatAuditFinding, withCompiledJudge } from "../src/lean/judge.ts"
 import type { LeanAudit } from "../src/lean/judge.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P2-45: the Lean audit (`auditLibrary`, `packages/cli/src/lean/audit.ts`;
  * `scripts/check-lean-axioms.mjs` prints its findings) against every known way

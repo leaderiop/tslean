@@ -5,6 +5,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { REPO, exists, removeScratch, verifyInProcess } from "./support/verify-run.ts"
 import { folder, instead, project, put, shell } from "./support/walled-library.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-472: what the code of a proof library reaches with a wall and without one. In a file of its own, because the run without a wall looks through
  * the processes of the machine: such a test can have no key and runs in every check (T-P6-594). The other rows of the wall are in lean-wall.test.ts. */

@@ -12,6 +12,9 @@ import { checkToolchainVersion, processToolchain, resolveLake } from "../src/lea
 import { combineTslC3, outcomeDeclarations, realmReliance, reportDeclarations, tslC3, tslC3Line } from "../src/tsl-c3.ts"
 import { DOUBLE, REPO, exists, keptElaborations, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanCorpus", "TsLeanProofs", "TsLeanJudge")
 
 /* T-P2-10: `ts-lean translate` / `ts-lean verify` and tsl-report/1.
  *

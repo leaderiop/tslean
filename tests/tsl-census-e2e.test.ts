@@ -4,6 +4,9 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { e2eCensus, measureE2e } from "../scripts/tsl-census-e2e.mjs"
 import { present } from "./support/present.ts"
+import { sharedLean } from "./support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P2-12: the end-to-end census (`scripts/tsl-census.mjs --translate`).
  * The attribution rules run on synthetic verify reports (every Lean status and

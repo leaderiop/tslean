@@ -9,6 +9,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 /* T-P6-644: `JSON.parse` throws a `SyntaxError` out of the function, and the model has that error without its message. The case is outside the model,
  * no difference and no agreement. What else differs in it is reported as before: the same Lean is compared with a program that was changed. */

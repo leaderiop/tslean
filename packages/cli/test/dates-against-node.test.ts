@@ -9,6 +9,9 @@ import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const dirs: string[] = []

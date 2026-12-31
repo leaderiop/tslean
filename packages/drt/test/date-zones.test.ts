@@ -15,6 +15,9 @@ import { ZONES, tableText } from "../src/zones.ts"
 import { readSnapshot } from "../../../scripts/grids/date-zones.mjs"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const recorded = recordings(import.meta.url)
 

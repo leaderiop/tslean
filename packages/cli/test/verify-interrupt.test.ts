@@ -7,6 +7,9 @@ import { toolchainVersion } from "../src/lean/index.ts"
 import { CLI, DOUBLE, ENV, REPO, exists, removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { withLean } from "./support/fake-lake.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-RUN-13 (C06.13): every `lake` call of `ts-lean verify` is bounded (`--lake-timeout`, `TSL_LAKE_TIMEOUT`) and the
  * command cleans up on SIGINT/SIGTERM like `analyze` (T-RUN-09). A fake `lake` on `TSL_LAKE` reports the pinned Lean

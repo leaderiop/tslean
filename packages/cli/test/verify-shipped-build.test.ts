@@ -7,6 +7,9 @@ import { BUILD, changeEntry, contents, PIN, put, withCache } from "./support/shi
 import { removeScratch, REPO, tempDir, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanCorpus", "TsLeanJudge")
 
 /* Compiled files that came with a project (T-P6-513). Lake takes a compiled file for that of the source when the trace beside it says
  * so, and the replay through the kernel finds a wrong proof, not a definition that differs from its source. */

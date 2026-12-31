@@ -4,6 +4,9 @@ import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { FALSE_THEOREM, forging, KERNEL_OK } from "./support/forging-library.ts"
 import { runCli } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* The row of library-takes-no-part.test.ts (T-P6-465) that starts from TypeScript. It is the only one that loads the front end, so it has a
  * file of its own: a change of the front end asks for this row and not for the twenty others (T-P6-519). */

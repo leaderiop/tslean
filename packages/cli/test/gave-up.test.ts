@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest"
 import { REPO, removeScratch, runCli, tempDir, tsProject } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-448, with real Lean: it gives a function up whose parameter and result are 17 function types in each other, each of the next one
  * twice. The function is refused by name, with its caller in another module, and every other declaration keeps its answers. */

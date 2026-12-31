@@ -4,6 +4,9 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-429 (EL-COMP-013 §2.2): the report says of each function where the model may stop and why, and says of no function that it may
  * stop when it cannot. One project, built by Lean once: whether a function can stop is read from its Lean definition. */

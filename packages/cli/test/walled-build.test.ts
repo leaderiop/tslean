@@ -8,6 +8,9 @@ import { proofBuild } from "../src/lean/package-copy.ts"
 import { buildStore, walledBuilds } from "../src/lean/walled-build.ts"
 import { exists, removeScratch, REPO } from "./support/verify-run.ts"
 import { ENTRIES, entries, folder, lean, newStore, put } from "./support/walled-runs.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-517: a package is built alone, from copies at fixed places, and the build stays for the next run. Real Lean, small packages; the
  * store and every folder that code tries to write is a folder of the test. */

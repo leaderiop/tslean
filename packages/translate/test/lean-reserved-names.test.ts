@@ -15,6 +15,9 @@ import { jsStringTerm } from "../src/print.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { numberTerm as num } from "./support/scalar-terms.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanCorpus")
 
 const recorded = recordings(import.meta.url)
 

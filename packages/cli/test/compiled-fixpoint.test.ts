@@ -16,6 +16,9 @@ import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./supp
 import type { Report } from "./support/verify-run.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 const recorded = recordings(import.meta.url)
 

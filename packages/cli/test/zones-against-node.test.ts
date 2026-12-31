@@ -6,6 +6,9 @@ import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { ZONE_ENV, zoneOf } from "@ts-lean/drt/without-runner"
 import type { ComparedWithNode } from "../src/pipeline/against-node.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const dir = mkdtempSync(join(tmpdir(), "tsl-zones-against-node-"))

@@ -31,6 +31,9 @@ import { BENCH_CATALOGUE, BENCH_MODULE, claimInvariants, judgeSpec, NO_QUERY_REA
 import type { AnalyzeReportView, QueryEvidence, ReplayOutcome } from "../src/claims.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle")
 
 /** The runs whose subject is the report read the fixture's TSIR from its recording (T-P6-370); the ones that start the CLI extract. */
 const recorded = recordings(import.meta.url)

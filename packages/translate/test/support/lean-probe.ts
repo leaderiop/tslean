@@ -6,6 +6,9 @@ import { boundedToolchain, resolveLake } from "../../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../../cli/src/lean/start.ts"
 import { translate } from "../../src/translation.ts"
 import { asksAgain, atLimit, isVerdict, markRecorded, printsText, probeCacheDirectory, probeKey, readRecorded, record, refuteRecorded, timeNow } from "./lean-probe-cache.ts"
+import { sharedLeanIfBusy } from "../../../../tests/support/shared-lean.mjs"
+
+await sharedLeanIfBusy("TsLean")
 
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */

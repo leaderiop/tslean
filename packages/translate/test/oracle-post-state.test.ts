@@ -15,6 +15,9 @@ import { C, COUNTER, MODULE, REL, TYPES, bumpCounter, call, cn, e, fn, lit, loca
 import { moduleOf } from "./support/translate-one.ts"
 import { startOracle } from "./support/oracle-process.ts"
 import { REPO, leanBuild, moduleText } from "./support/lean-probe.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 /* T-RUN-06 (ADR-EL-012, ADR-EL-014, EL-COMP-009 §7.2): the generated oracle of a backward-mode declaration answers
  * `{"okPost": [v, [p…]]}` / `{"throwPost": [e, [p…]]}`: the result AND the post-state of each mutated parameter, in

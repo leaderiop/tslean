@@ -16,6 +16,9 @@ import { openTsRunner } from "../../drt/src/tsrunner.ts"
 import type { TsRunner } from "../../drt/src/tsrunner.ts"
 import { EFFECT_OPTION_MODEL, EFFECT_RESULT_MODEL, encodeEffectChannel } from "../../drt/src/effect.ts"
 import type { EffectOutcome } from "../../drt/src/effect.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 /* T-P5-18: an Effect `Option`/`Result` on an Effect channel (EL-COMP-009 §7.6, EL-COMP-011 §4).
  *

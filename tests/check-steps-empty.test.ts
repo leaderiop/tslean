@@ -6,6 +6,9 @@ import { scanOf } from "../scripts/check-assumptions.mjs"
 import { staleText } from "../scripts/gen-loop-examples.mjs"
 import { main } from "../scripts/lean-scenarios.mjs"
 import { runCommand } from "./support/run-command.mjs"
+import { sharedLean } from "./support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanCorpus")
 
 /** T-P6-557: a checker that finds nothing to look at is red, and one planted fault makes it red. */
 const REPO = path.resolve(import.meta.dirname, "..")

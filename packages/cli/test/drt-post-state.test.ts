@@ -5,6 +5,9 @@ import type { OracleCommand } from "@ts-lean/drt"
 import { translate } from "@ts-lean/translate"
 import { PROJECT_LEAN_ROOT } from "../src/pipeline/layout.ts"
 import { CASES, MODULE, SEED, buildOracleOf as buildProgramOracleOf, corpus, fnOf, inFunction, options, rerunMinimal } from "./support/drt-post-state-program.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 /* T-RUN-06 (C06.7, ADR-EL-012, ADR-EL-014): the DRT gate over backward-mode functions, end to end.
  *

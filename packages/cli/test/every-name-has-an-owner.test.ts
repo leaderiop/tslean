@@ -11,6 +11,9 @@ import type { SourceIndex } from "../src/pipeline/locate.ts"
 import { REPO, removeScratch, runCli, tempDir } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanCorpus", "TsLeanJudge")
 
 /* T-P6-635: a theorem that rests on a name of no declaration of the program is not PROVEN. So whatever Lean can name in a generated file
  * must have an owner that the source maps know, or a theorem that is right would lose its word. Read here from the text of every recorded

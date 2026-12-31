@@ -13,6 +13,9 @@ import type { Walled } from "../src/lean/wall.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { ENV, REPO, exists, removeScratch, verifyInProcess } from "./support/verify-run.ts"
 import { folder, instead, project, put, shell } from "./support/walled-library.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-472: the code of a proof library runs behind a wall. Every attempt to do harm here is a mark in a folder that the test made. */
 

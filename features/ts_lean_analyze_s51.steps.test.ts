@@ -5,6 +5,9 @@ import { afterAll } from "vitest"
 import { analyzeSteps, removeAnalyzeScratch } from "./step-definitions/AnalyzeSteps.ts"
 import { partOf } from "./step-definitions/PartOfFeature.ts"
 import { WorldLive } from "./step-definitions/SharedWorldLive.ts"
+import { sharedLean } from "../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const feature = await loadFeature(fileURLToPath(new URL("./ts_lean_analyze.feature", import.meta.url)))
 

@@ -10,6 +10,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-469: what a PROVEN does not cover, and where the report says so. Every theorem below is true in Lean and PROVEN. One
  * `verify --project` run answers all the rows. */

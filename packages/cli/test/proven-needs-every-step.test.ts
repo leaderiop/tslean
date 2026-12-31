@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { ALL, GOOD, each, everyStepRuns, failed, levels, program } from "./support/every-step.ts"
 import { removeScratch } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-635: what `verify` says of a theorem when a step failed, on the screen, in the report and in the digest, with the real Lean.
  * A failure that belongs to a name takes the word from that name and from what depends on it. Any other takes it from all. */

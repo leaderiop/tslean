@@ -14,6 +14,9 @@ import { numberTerm } from "../../translate/test/support/scalar-terms.ts"
 import { ENDS, thrownTest } from "../../translate/test/support/value-printer.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P2-55: `ts-lean verify --project` on projects whose modules refer to one
  * another. Before, a reference to another module's constant was emitted as

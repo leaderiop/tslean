@@ -13,6 +13,9 @@ import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { withLean } from "./support/fake-lake.ts"
 import { PROJECT_TSCONFIG, exists, runCli } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 const recordedTsir = recordings(import.meta.url)
 

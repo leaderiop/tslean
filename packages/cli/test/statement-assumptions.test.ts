@@ -6,6 +6,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-454: what a theorem assumes of an external, wherever its statement holds it. Every theorem below is true in Lean
  * and PROVEN; the rows are about what the report says each of them rests on. One `verify --project` run answers all. */

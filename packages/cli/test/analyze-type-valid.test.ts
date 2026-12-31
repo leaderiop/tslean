@@ -3,6 +3,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { runCommand } from "../../../tests/support/run-command.mjs"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 // Regression for B2/C07.9/T-BUG-02: `analyze` used to bypass `extractTypeValid`
 // (it extracted ill-typed projects and reported on them as if they were

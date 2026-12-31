@@ -18,6 +18,9 @@ import type { C3Declaration } from "../src/tsl-c3.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { textFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-317: one module Lean rejects, and the modules that import it, are not built; every other module keeps its
  * result. The rejected text is written into the generated workspace just before `lake build`, so the tests do not

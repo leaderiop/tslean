@@ -11,6 +11,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { EFFECT_NOT_WIRED, buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 import { runDrtCommand } from "../src/commands/drt.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle")
 
 /* T-P5-11: the DRT gate runs the corpus Effect functions against the real `tsl-oracle` (EL-COMP-009 §7.6). The gate's
  * view of the corpus (`corpusFunctions(…, { effects: "run" })`, what `ts-lean drt` takes) carries every answered Effect

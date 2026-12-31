@@ -5,6 +5,9 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-680, T-P6-683: two different numbers are two values in a theorem, wherever they stand, 0 and -0 too. One run of `verify --project`
  * answers all the rows, and each program with a zero runs in Node as well. */

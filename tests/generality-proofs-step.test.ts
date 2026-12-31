@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { judge, LIBRARIES, plan, PROOF_ROOT, run, title, verifyArgv } from "../scripts/check-steps/89-generality-proofs.mjs"
 import { skipsStep } from "../scripts/lib/check-profile.mjs"
+import { sharedLean } from "./support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..")
 const scratch: string[] = []

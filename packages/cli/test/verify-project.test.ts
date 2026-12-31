@@ -8,6 +8,9 @@ import type { LeanToolchain } from "../src/lean/index.ts"
 import { DOUBLE, PROJECT_TSCONFIG, REPO, exists, keptElaborations, removeScratch, runCli, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle", "TsLeanJudge")
 
 /* `ts-lean verify --project` in a generated Lake workspace (T-P2-43), apart from `verify.test.ts` since T-P6-119. */
 

@@ -13,6 +13,9 @@ import type { DrtZone } from "../src/run-zone.ts"
 import { GREGORIAN_CYCLE, RANGE_END, ZONES, zoneOf } from "../src/zones.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { outputOf } from "../../../tests/support/run-command.mjs"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const recorded = recordings(import.meta.url)
 

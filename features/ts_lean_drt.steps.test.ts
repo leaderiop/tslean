@@ -13,6 +13,9 @@ import { fileURLToPath } from "node:url"
 import { afterAll, beforeAll } from "vitest"
 import { buildCorpusOracle, drtSteps, removeDrtScratch } from "./step-definitions/DrtSteps.ts"
 import { WorldLive } from "./step-definitions/SharedWorldLive.ts"
+import { sharedLean } from "../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle")
 
 const feature = await loadFeature(fileURLToPath(new URL("./ts_lean_drt.feature", import.meta.url)))
 

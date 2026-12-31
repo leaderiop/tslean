@@ -10,6 +10,9 @@ import { combine, plain, resum, world } from "./support/claims-world.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import type { World } from "./support/claims-world.ts"
 import { checkFile, dir, eachReportTest, err, files, gate, out, put, report, written } from "./support/report-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("tsl-oracle", "TsLeanJudge")
 
 /** T-CLAIM-05: `ts-lean report` and its gate, on hand-built evidence documents (no process, no Lean): the command
  * and the gate's `main` run in this process. The corpus run is check step 90. */
