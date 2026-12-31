@@ -40,6 +40,8 @@ touches:
   - "packages/front/test/dictionary-prototype.test.ts"
   - "packages/front/test/fixtures/dictionary-prototype/input.ts"
   - "spec/changes/CCR-EL-791.md"
+  - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/qadi-e2e.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -102,3 +104,6 @@ Later the same day, allowed by the coordinator:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T20:16Z · landing-2 · touches
+- `.reports/tsl/census/qadi.json` and `qadi-e2e.json` (allowed by the coordinator): three functions of qadi stay refused with another first code, found by the gate.
