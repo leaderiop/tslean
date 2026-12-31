@@ -165,7 +165,7 @@ describe("a property read of a string-keyed plain object is the modelled own-pro
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
 const STR: TsirType = { k: "str" }
-const OPT = (some: TsirType, none: "undef" | "null" = "undef"): TsirType => ({ k: "option", some, none })
+const OPT = (some: TsirType, none: "undef" | "null" | "both" = "undef"): TsirType => ({ k: "option", some, none })
 const PLAIN = (value: TsirType): TsirType => ({ k: "map", key: STR, value, plain: true })
 const node = (k: string, type: TsirType, rest: Record<string, unknown>): TsirExpr => ({ k, type, span: SPAN, ...rest }) as unknown as TsirExpr
 const local = (name: string, type: TsirType): TsirExpr => node("var", type, { ref: `l:${name}` })
@@ -198,9 +198,13 @@ describe("the translator's plain-object read, from the read's type (T-P2-158)", 
     expect(body).toMatch(/match m with\n\s+\| some present_\d+ => do\n\s+TsLean\.JsMap\.ownGetM present_\d+ k\n\s+\| none => pure none/)
   })
 
-  it("refuses a value `V | null` (its `null` and the absent `undefined` would join) and a read at a type narrowed from the value", () => {
-    const nullable = translateOne({ expr: index(local("m", PLAIN(OPT(NUM, "null"))), local("k", STR), OPT(NUM, "null")) }, { params: { m: PLAIN(OPT(NUM, "null")), k: STR } })
-    expect(nullable.outcome.status === "refused" ? [nullable.outcome.code, nullable.outcome.detail] : nullable.outcome.status).toEqual(["TSL-E500", expect.stringContaining("`V | null`")])
+  it("keeps the `null` of a value `V | null` apart from the `undefined` of a missing key (T-P6-792)", () => {
+    const nullable = translateOne({ expr: index(local("m", PLAIN(OPT(NUM, "null"))), local("k", STR), OPT(NUM, "both")) }, { params: { m: PLAIN(OPT(NUM, "null")), k: STR } })
+    expect(nullable.outcome.status).toBe("emitted")
+    expect(nullable.bodyLines.join("\n")).toMatch(/let (own_\d+) ← TsLean\.JsMap\.ownGetM m k\n\s*return \(_root_\.Option\.elim \1 TsLean\.Nilable\.undef TsLean\.Nilable\.ofNullOption\)/)
+  })
+
+  it("refuses a read at a type narrowed from the value", () => {
     const narrowed = translateOne({ expr: field(local("m", PLAIN(STR)), "k", { k: "lit", value: "a" }) }, { params: { m: PLAIN(STR) } })
     expect(narrowed.outcome.status === "refused" ? [narrowed.outcome.code, narrowed.outcome.detail] : narrowed.outcome.status).toEqual(["TSL-E500", expect.stringContaining("narrowed from its value type")])
   })

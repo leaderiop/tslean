@@ -7,12 +7,12 @@ import { ident, raw } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { readsCarrierElement, tupleReadNarrows } from "../types.ts"
-import { carrierAt, emitAbsentableRead } from "./absentable.ts"
+import { carrierAt, emitAbsentableRead, withNilsOf } from "./absentable.ts"
 import { bothOption, chainPayload, tupleOf } from "./declared-types.ts"
 import type { TupleType } from "./declared-types.ts"
 import { presentNarrowed } from "./narrowing.ts"
 import { emitOperand } from "./operand.ts"
-import { chainOption, withNilsOf } from "./optional-chain.ts"
+import { chainOption } from "./optional-chain.ts"
 
 /* Tuples: a tuple is a Lean product. */
 

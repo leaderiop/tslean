@@ -1,9 +1,5 @@
-// T-P6-207: a read whose value would keep the two nils apart (an element, a value or a field that is itself `null`): refused
-// (TSL-E500), whatever nil the receiver holds.
+// T-P6-207: a field that is itself `null`, read through a chain, would keep the two nils apart: refused (TSL-E500).
 
 export type N<T> = T | null | undefined
 
-export function nullElements(x: N<readonly (string | null)[]>): string | null | undefined { return x?.[0] }
-export function nilElements(x: N<readonly N<string>[]>): string | null | undefined { return x?.[0] }
-export function nullValues(x: N<Record<string, string | null>>, k: string): string | null | undefined { return x?.[k] }
 export function nullField(x: N<{ readonly s: string | null }>): string | null | undefined { return x?.s }

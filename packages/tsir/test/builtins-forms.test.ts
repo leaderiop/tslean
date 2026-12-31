@@ -60,10 +60,13 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
       expect(selectForm(row, { receiver: numArray, args: [num, num], result: option(num) }, identity).k, id).toBe("unmodelled")
       expect(selectForm(row, { receiver: { k: "tuple", elems: [num, num], readonly: false }, args: [num], result: option(num) }, identity).k, id).toBe("unmodelled")
       expect(selectForm(row, { receiver: option(numArray), args: [num], result: option(num) }, identity).k, id).toBe("unmodelled")
-      // T-BLT-15: an element `W | undefined` is modelled (the translator joins the row's `Option (Option W)`); an element whose
-      // absent value is not the missing index's `undefined` (`W | null`), `undefined` itself, and an option of an option are not.
+      // T-BLT-15, T-P6-792: an element `W | undefined`, `W | null` or both is modelled (the translator joins the row's `Option (Option W)`);
+      // `undefined` itself and an option of an option are not.
       expect(selectForm(row, { receiver: { k: "array", elem: option(num), readonly: false }, args: [num], result: option(num) }, identity).k, `${id} option`).toBe("form")
-      for (const elem of [{ k: "undef" } as TsirType, { k: "option", some: str, none: "null" } as TsirType, option(option(num))]) {
+      for (const none of ["null", "both"] as const) {
+        expect(selectForm(row, { receiver: { k: "array", elem: { k: "option", some: str, none }, readonly: false }, args: [num], result: { k: "option", some: str, none: "both" } }, identity).k, `${id} ${none}`).toBe("form")
+      }
+      for (const elem of [{ k: "undef" } as TsirType, option(option(num))]) {
         expect(selectForm(row, { receiver: { k: "array", elem, readonly: false }, args: [num], result: option(elem) }, identity).k, `${id} ${elem.k}`).toBe("unmodelled")
       }
       expect(selectForm(row, { receiver: { k: "array", elem: str, readonly: false }, args: [num], result: option(str) }, identity).k, id).toBe("form")

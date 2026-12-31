@@ -9,9 +9,10 @@ import type { LeanDoc } from "../leandoc.ts"
 import { jsStringTerm } from "../print.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { withNilsOf } from "./absentable.ts"
 import { chainPayload } from "./declared-types.ts"
 import type { MapType } from "./declared-types.ts"
-import { chainOption, flattenOption, withNilsOf } from "./optional-chain.ts"
+import { chainOption, flattenOption } from "./optional-chain.ts"
 
 /** `o[k]`, `o.k`, `o?.[k]`, `o?.k` of a string-keyed plain object (T-P2-158): `TsLean.JsMap.ownGetM`, the own value, a key
  * the object does not own `none` (`undefined`), and a key it does not own that `Object.prototype` defines (`toString`,

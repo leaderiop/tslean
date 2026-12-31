@@ -1,6 +1,5 @@
 import type { TsirType } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
-import { NARROW_FAIL } from "../convert.ts"
 import { arg, bindMonadic, indentBlock, render } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { app, ident, raw } from "../leandoc.ts"
@@ -117,20 +116,4 @@ export function flattenOption(read: LeanDoc, element: ElementOption | undefined)
   if (element.none === "undef") return app(ident("_root_.Option.join"), read)
   if (element.none === "both") return raw(`(_root_.Option.getD ${arg(read)} TsLean.Nilable.undef)`)
   return raw(`(_root_.Option.elim ${arg(read)} TsLean.Nilable.undef TsLean.Nilable.ofNullOption)`)
-}
-
-/** `read`, the joined read of `element`, with the nils that the checker left in `type`. A `TsLean.Nilable` ({@link flattenOption}) becomes an
- * `Option` of the one nil that is left, also at a type that is only that nil; a nil that `type` excludes is a model failure. At a
- * type without a nil the result is an option still, for the caller to unwrap: `none` for either nil, and with `kept` (`const x = xs[0]`,
- * which keeps an absent element) for `undefined` only. Any other read is as it was. */
-export function withNilsOf(read: Emission, element: ElementOption | undefined, type: TsirType, kept: boolean, types: TypeResolver, ctx: DeclarationScope): Emission {
-  if (element === undefined || element.none === "undef") return read
-  const at = types.resolve(type)
-  if (at.k === "option" && at.none === "both") return read
-  const value = arg(read.doc)
-  const nil = at.k === "option" ? at.none : at.k
-  if (at.k !== "option" && nil !== "null" && nil !== "undef" && !kept) return { bindings: read.bindings, doc: raw(`(TsLean.Nilable.val? ${value})`) }
-  const left = nil === "null" ? "notUndef?" : "notNull?"
-  const bound = bindMonadic("elem", `(TsLean.Nilable.${left} ${value}).getDM (${NARROW_FAIL})`, ctx)
-  return { bindings: [...read.bindings, bound.binding], doc: ident(bound.name) }
 }

@@ -47,6 +47,8 @@ const ROWS: readonly Rows[] = [
   { fns: ["variant", "variantInPlace", "tagOf", "notAInPlace"], values: VARIANTS },
   { fns: ["switched"], values: [["x", 0], ["y", 0]] },
   { fns: ["nilMember"], values: [[undefined, 1]] },
+  { fns: ["memberThatMayBeNull", "nullMemberNarrowed"], values: [[null, 1], ["", 1], ["a", 1]] },
+  { fns: ["memberOfBothNils"], values: [[undefined, 1], [null, 1], ["a", 1]] },
   { fns: ["functions"], values: [true, false] },
   { fns: ["unknownUndefined", "unknownNull", "unknownMember", "unknownShown", "unknownIsNull", "unknownKind", "unknownNotNull", "unknownPresent", "unknownList", "unknownBound", "besideUnknown", "arity", "unknownLength", "stored"], values: HELD },
   { fns: ["unknownOnly"], values: [[undefined], [null], ["s"]] },
@@ -175,16 +177,12 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
     expect(outcome.status).toBe(0)
   })
 
-  it("a member that holds `null`, a computed index and a method are refused, whatever the nils", async () => {
+  it("a computed index and a method are refused, whatever the nils", async () => {
     const { program } = await recorded(`${DIR}/tsconfig.refused.json`)
     const mod = program.modules.find((m) => m.path === file("refused")) as TsirModule
     const { declarations } = translate([mod])
     const refused = (part: string): unknown => expect.objectContaining({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(part) })
-    const holdsNull = refused("a read `t?.[0]` of a member that holds `null` has no emission")
     expect(Object.fromEntries(mod.functions.map((f) => [f.name, declarations.get(f.id as string)]))).toEqual({
-      nullMember: holdsNull,
-      nilMember: holdsNull,
-      nullNarrowed: holdsNull,
       computed: refused("a tuple read at a computed index (`t[i]`) has no emission"),
       method: refused("on a tuple receiver has no emission"),
     })
@@ -221,14 +219,14 @@ describe("a tuple that may be absent read through `?.` (T-P6-216)", () => {
     // A member that may itself be `undefined`, or hold `null`, through an alias.
     const members = option(tuple(ref("Some"), ref("Null")))
     expect(bodyOf(members, read(members, 0, option(str!)))).toBe("return (_root_.Option.bind t (fun o => o.1))")
-    expect(bodyOf(members, read(members, 1, option(str!, "both")))).toContain("a read `t?.[1]` of a member that holds `null` has no emission")
+    expect(bodyOf(members, read(members, 1, option(str!, "both")))).toBe("return (_root_.Option.elim t TsLean.Nilable.undef (fun o => TsLean.Nilable.ofNullOption o.2))")
     // Read at the member's own type, which no `undefined` has: the absent tuple is a model failure; a name keeps the option until it is read.
     const [pair, FAIL] = [option(tuple(str!, num!)), "(TsLean.failModel TsLean.ModelError.unsupported)"]
     expect(bodyOf(pair, read(pair, 1, num!))).toBe(`let idx_some_1 ← (_root_.Option.map (fun o => o.2) t).getDM ${FAIL}; return idx_some_1`)
     expect(bodyOf(pair, read(pair, 1, num!), true)).toBe(`let x := (_root_.Option.map (fun o => o.2) t); let x_some_1 ← x.getDM ${FAIL}; return x_some_1`)
     // A member whose only value is `null` (the front end refuses the read, whose type would be `null | undefined`).
     const nulls = option(tuple({ k: "null" }, num!))
-    expect(bodyOf(nulls, read(nulls, 0, option({ k: "null" })))).toContain("a read `t?.[0]` of a member that holds `null` has no emission")
+    expect(bodyOf(nulls, read(nulls, 0, option({ k: "null" })))).toContain("a read `t?.[0]` of a member that is only `null` has no emission")
     // The read binds where its value is taken from an option, or from the carrier at a kind.
     const held = option(tuple(unknown!, num!))
     expect([read(held, 1, option(num!)), read(held, 1, num!), read(held, 0, unknown!), read(held, 0, str!), read(ref("Held"), 0, unknown!)].map((e) => isMonadic(e, decls))).toEqual([false, true, false, true, false])

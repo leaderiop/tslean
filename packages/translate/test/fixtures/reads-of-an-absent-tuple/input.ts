@@ -116,3 +116,8 @@ export const OF_NO_UNKNOWN = unknownKind(null)
 export const OF_ARITY = arity(["a", 1])
 export const OF_LENGTH = lengthOr(null)
 export const OF_KINDS = notText([4, true])
+
+// A member that may be `null` (T-P6-792): the stored `null` and the `undefined` of an absent tuple are two values.
+export function memberThatMayBeNull(t: N<readonly [string | null, number]>): string | null | undefined { return t?.[0] }
+export function memberOfBothNils(t: N<readonly [N<string>, number]>): string | null | undefined { return t?.[0] }
+export function nullMemberNarrowed(t: N<readonly [string | null, number]>): string { return t?.[0] !== null ? t?.[0] ?? "absent" : "null" }

@@ -57,6 +57,8 @@ const CASES = new Map<string, readonly Args[]>([
   ...each("neverMember", TEXTS.map((x) => [x, 1])),
   ...each("memberNull", nul.map((x) => [x, 1])),
   ...each("memberChain", [undefined, ...TEXTS.map((x) => [x, 1])]),
+  ...each("nullElementHeld", [[], [null], ["a"]]),
+  ...each("chainedNull", [undefined, ...nul.map((x) => [x, 1])]),
   ...each("genericText genericPresent genericClaim", undef),
   ...each("genericNull", nul),
   ...each("genericNils genericOnlyNull genericPresentNils genericBoundNull genericInferred", nils),
@@ -68,13 +70,14 @@ const no = (): boolean => false
 const at = (read: (arg: any) => unknown) => ([arg]: Args): boolean => absent(read(arg))
 const FAILS = new Map<string, (args: Args) => boolean>([
   // The nil is asked of the value, or the claim keeps it, or a test of the program decides.
-  ...["tested", "keepsNils", "fieldChainKept", "memberChain", "genericText", "genericNull", "genericNils", "genericOnlyNull", "genericField", "genericItem", "never", "neverNull", "neverField", "neverMember", "genericBound", "genericBoundNull", "fieldOfKeysChain", "keepsInferred", "fieldOptionalKept", "itemKept", "itemHeld", "itemUnitKept", "unresolvedIndex", "unresolvedConditional", "voidKept"].map((name) => [name, no] as const),
+  ...["tested", "keepsNils", "fieldChainKept", "memberChain", "chainedNull", "genericText", "genericNull", "genericNils", "genericOnlyNull", "genericField", "genericItem", "never", "neverNull", "neverField", "neverMember", "genericBound", "genericBoundNull", "fieldOfKeysChain", "keepsInferred", "fieldOptionalKept", "itemKept", "itemHeld", "itemUnitKept", "unresolvedIndex", "unresolvedConditional", "voidKept"].map((name) => [name, no] as const),
   ...["keepsUndefined", "keepsUndefinedLength", "genericInferred"].map((name) => [name, ([e]: Args) => e === null] as const),
   ["keepsNull", ([e]) => e === undefined],
   ...["loop", "callback"].map((name) => [name, ([xs]: Args) => (xs as Args).some(absent)] as const),
   ["reassigned", ([p, r]) => absent(p) || (p !== "" && absent(r))],
   ...["field", "fieldReturned", "fieldKey", "fieldOptional", "fieldChain"].map((name) => [name, at((o) => o?.f)] as const),
   ["fieldOfKeys", ([a, k]) => k === "a" && absent(a)],
+  ["nullElementHeld", ([xs]) => (xs as Args)[0] === null],
   ["fieldNested", at((o) => o.h.f)],
   ...["item", "itemUnit", "itemChain", "member", "memberNull"].map((name) => [name, at((xs) => xs?.[0])] as const),
 ])
@@ -124,14 +127,12 @@ describe("a place that a type predicate claims present by an intersection (T-P6-
     expect(control.output).toContain("did not evaluate to `true`")
   })
 
-  it("is refused where the place has no one declared type to keep, or one with no emission", async () => {
+  it("is refused where the place has no one declared type to keep, or is an element of `unknown` values", async () => {
     const { mod, refused } = await fixture(`${DIR}/refused.ts`)
     expect([...refused].sort()).toEqual([["keys", "TSL-E108"], ["unknownBang", "TSL-E108"], ["variants", "TSL-E108"]])
-    // A member that holds `null`, read through a chain, may be either nil.
-    expect(mod.functions.find((f) => f.name === "chainedNull")!.body[0]).toMatchObject({ value: { then: { type: { k: "option", some: { k: "str" }, none: "both" } } } })
     const untranslated = [...translate([mod]).declarations].flatMap(([id, d]) => (d.status === "emitted" ? [] : [[id.split("#")[1], d]] as const))
     // An element of a list of `unknown` values is the carrier, as a name declared `unknown` is (T-P6-215): no conversion to the claimed type.
     // `T | undefined` with `T` a `string | undefined` is one option (T-P6-265), so `nested` and the instance it calls are not among them.
-    expect(untranslated).toEqual([["chainedNull", expect.objectContaining({ code: "TSL-E500" })], ["unknownItem", expect.objectContaining({ code: "TSL-E512" })]])
+    expect(untranslated).toEqual([["unknownItem", expect.objectContaining({ code: "TSL-E512" })]])
   })
 })

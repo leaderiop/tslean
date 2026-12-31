@@ -10,6 +10,3 @@ export function keys(a: string | undefined, k: "a" | "b"): number { const o: { r
 // One option, though `undefined` is named twice (T-P6-265).
 function orElse<T>(e: T | undefined, d: T): T { return e !== undefined ? e : d }
 export function nested(e: string | undefined): string | undefined { return orElse<string | undefined>(e, "d") }
-// Both nils of a member read through a chain.
-const isTextOrNil = (x: string | null | undefined): x is (string & Truth) | null | undefined => x === undefined || x === null || x.length !== 0
-export function chainedNull(t: readonly [string | null, number] | undefined): string | null | undefined { return isTextOrNil(t?.[0]) ? t?.[0] : "" }

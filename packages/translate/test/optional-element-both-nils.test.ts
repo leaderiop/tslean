@@ -69,6 +69,9 @@ const ROWS: readonly Row[] = [
   // A key every object inherits is a model failure, only when the receiver is present.
   ...over(["bag"], NILS, "toString"),
   { fn: "bag", args: [{ q: 2 }, "toString"], fails: true },
+  ...over(["nullElements"], [...NILS, [], [null], ["", null]]),
+  ...over(["nilElements"], [...NILS, [], [null], [undefined], ["a"]]),
+  ...["q", "z"].flatMap((k) => over(["nullValues"], [...NILS, {}, { q: null }, { q: "a" }], k)),
   ...over(["onlyNull"], [null, ...LISTS]),
   ...over(["noNil"], TEXTS),
   ...over(["onlyUndefined"], [undefined, {}, { q: 2 }], "q"),
@@ -205,16 +208,13 @@ describe("an element or a property read through an optional chain on `T | null |
     expect(outcome.status).toBe(0)
   })
 
-  it("a read whose own value holds `null` is refused, whatever nil the receiver holds", async () => {
+  it("a field that holds `null` is refused, whatever nil the receiver holds", async () => {
     const { program } = await recorded(`${DIR}/tsconfig.refused.json`)
     const mod = program.modules.find((m) => m.path === file("refused")) as TsirModule
     const { declarations } = translate([mod])
     const refused = (part: string): unknown => expect.objectContaining({ status: "refused", code: "TSL-E500", detail: expect.stringContaining(part) })
     expect(mod.functions.map((f) => [f.name, declarations.get(f.id as string)])).toEqual([
-      ["nilElements", refused("an array index read over an array whose elements are `T | null | undefined` has no emission")],
-      ["nullElements", refused("an array index read over an array whose elements are `T | null` has no emission")],
       ["nullField", refused("`?.s` whose value is `T | null | undefined`")],
-      ["nullValues", refused("a property read of a string-keyed plain object whose values are `V | null` has no emission")],
     ])
   })
 })

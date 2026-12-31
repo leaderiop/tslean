@@ -141,3 +141,8 @@ export function unresolvedConditional(e: string | undefined): string | undefined
 function voided<T>(e: T, d: T): T { const p = (_x: T): _x is T & (Truth | void) => true; return p(e) ? e : d }
 export function voidKept(e: string | undefined): string | undefined { return voided(e, "d") }
 export function neverMember(t: readonly [string, number]): string { if (isWholeText(t[0])) return "x"; return t[0] }
+// Both nils of a member read through a chain.
+export function chainedNull(t: readonly [string | null, number] | undefined): string | null | undefined { return isTextOrNil(t?.[0]) ? t?.[0] : "" }
+// A name that keeps an absent element, whose type has no nil: a stored `null` is not the absent element (T-P6-792).
+const saysText = (_x: string | null | undefined): _x is string => true
+export function nullElementHeld(xs: readonly (string | null)[]): boolean { if (saysText(xs[0])) { const x = xs[0]; return x === undefined } return true }

@@ -100,3 +100,8 @@ export const OF_ONE = ONE?.[5]
 export const OF_CALL = list(BOTH)
 export const OF_NULL = list(null)
 export const OF_BAG = bag(undefined, "k")
+
+// An element or a value that may be `null` (T-P6-792): the stored `null` and the `undefined` of what is not there are two values.
+export function nullElements(x: N<readonly (string | null)[]>): string | null | undefined { return x?.[0] }
+export function nilElements(x: N<readonly N<string>[]>): string | null | undefined { return x?.[0] }
+export function nullValues(x: N<Record<string, string | null>>, k: string): string | null | undefined { return x?.[k] }
