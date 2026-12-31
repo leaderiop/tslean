@@ -3,7 +3,7 @@ id: T-P6-757
 title: "A build beside it does not end verify without a word: a file that goes or changes while it reads the compiled files is said, and no verdict is given from half a folder"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T02:13Z
 size: M
@@ -112,3 +112,18 @@ Both findings of the review were right, and are repaired. Rebased onto main dcc4
 - **Repaired** in 59bc6d7ee: `walledBuilds` keeps the mark (hash, inode, size, time) of each file that it puts into a package. A compiled file that changed between the two marks and is still exactly that one is a finding, as before this task. Any other is no result.
 - **New in the same row:** the same file written once more, with the same bytes, after Lean has read it: exit 5, and the message names it.
 - **Run, green,** at that commit: `lean-wall` 31, types, test types. The other test files that put something into a build folder run one by one after this commit.
+
+### 2026-12-31T07:38Z · obj-O1-rev-430 · review → done (head c54b8f7b6)
+**Did:** Read the repair after the red row in the landing gate. Approved. My earlier entry holds for the rest.
+- A changed compiled file is now asked for: is it still exactly the one that a build of this run put there (hash, inode, size, time of the last change)? Then it is a finding, exit 1, which a new start finds again. Otherwise another build put it, exit 5. The question chooses between these two only, so neither answer can become a `pass`.
+- The mark is made of the bytes that were copied and of the state of the new file. A file that somebody exchanges between the copy and the mark fits neither, so it counts as another build's.
+- A file that lay in the package before and that the build of this run took away is a finding too, as before the task.
+**Acceptance:** as before; the row of `lean-wall` holds both sides now.
+**Tree:** nothing was changed by me but this file.
+**Probes:** none by hand in this round; the second half of the new row is the trial I would have made.
+**Commands:** at c54b8f7b6, each file alone: `lean-wall` 31, `build-beside` 16, `walled-build` 22, green; `static-steps` passed. `check-plan`: no error.
+**By the author, not repeated by me:** types, test types, the other test files of cli that touch a build folder.
+**Not run by me:** the whole suites of `packages/cli`, drt and features: whole suites: in the gate. No mistakes on purpose.
+**Limits:** `leftSo` takes the first `/.lake/build/` in a path. In a workspace that itself lies below such a folder a finding would end as exit 5; no result is given there, and no wrong one.
+**Recordings, regenerated artifacts, flakes, baseline-only:** none.
+**Valid for:** c54b8f7b6, for f6e928e77, which has the same two commits (`git range-diff` shows "=" only), and for a further move of which that is true.
