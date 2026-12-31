@@ -63,6 +63,7 @@
     "a:prototype.standardNames.1": "external",
     "a:realm.1": "realm",
     "a:realm.1.unshown": "realm",
+    "a:realm.10": "realm",
     "a:realm.2": "realm",
     "a:realm.3": "realm",
     "a:realm.4": "realm",
@@ -186,9 +187,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2412104,
+    "bytes": 2441784,
     "format": "tsl-report/1",
-    "sha256": "b06f2b2f0edfc436b0b774990843c11d1b4012b5197b697f1a61654452a7eaec"
+    "sha256": "da722d13535b2ce57ec099bc88907a760777342f701a43354ef46372bcb6818e"
   },
   "steps": {
     "audit": "pass",

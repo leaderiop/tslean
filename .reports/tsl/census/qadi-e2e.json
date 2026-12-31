@@ -30,7 +30,7 @@
       {
         "step": "translate",
         "status": "pass",
-        "detail": "73 modules (TSIR tsir/0.20, strict decoder), 819 declarations translated, 0 refused by the translator; 185 files written under TsLeanQadi"
+        "detail": "73 modules (TSIR tsir/0.21, strict decoder), 819 declarations translated, 0 refused by the translator; 185 files written under TsLeanQadi"
       },
       {
         "step": "build",
