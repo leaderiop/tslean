@@ -1142,13 +1142,13 @@
         {
           "decl": "v:packages/core/src/FieldPath.ts#makeFrame",
           "codes": [
-            "TSL-E305"
+            "TSL-E102"
           ]
         },
         {
           "decl": "v:packages/core/src/FieldPath.ts#projectAt",
           "codes": [
-            "TSL-E305"
+            "TSL-E103"
           ]
         },
         {
@@ -1921,7 +1921,7 @@
         {
           "decl": "v:packages/core/src/PortAccess.ts#readAttribute",
           "codes": [
-            "TSL-E305"
+            "TSL-E230"
           ]
         },
         {
@@ -3865,12 +3865,12 @@
         "count": 13
       },
       {
-        "code": "TSL-E305",
+        "code": "TSL-E230",
         "count": 12
       },
       {
-        "code": "TSL-E230",
-        "count": 11
+        "code": "TSL-E305",
+        "count": 9
       },
       {
         "code": "TSL-E403",
@@ -3914,11 +3914,11 @@
       },
       {
         "code": "TSL-E102",
-        "count": 2
+        "count": 3
       },
       {
         "code": "TSL-E103",
-        "count": 2
+        "count": 3
       },
       {
         "code": "TSL-E116",
@@ -4183,9 +4183,10 @@
         "legacyExtracted": 11,
         "newExtracted": 10,
         "newRefusedCodes": [
+          "TSL-E102",
+          "TSL-E103",
           "TSL-E213",
-          "TSL-E217",
-          "TSL-E305"
+          "TSL-E217"
         ]
       },
       {
@@ -4308,8 +4309,8 @@
           "TSL-E122",
           "TSL-E213",
           "TSL-E217",
+          "TSL-E230",
           "TSL-E251",
-          "TSL-E305",
           "TSL-E401"
         ]
       },

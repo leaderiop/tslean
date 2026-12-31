@@ -137,3 +137,11 @@ Later the same day, allowed by the coordinator:
 - **An exported constant:** the entry `a:unwritten.<constant>.1` covers it, as defining a key is a write. Spec and rows say so since 95adbb26c.
 - **Run by me, exit 0:** `packages/front/test/keys-of-a-record.test.ts` 42 on 95adbb26c; `dictionary-prototype` 88 and `packages/translate/test/keys-of-a-record.test.ts` 7 (real Lean) on 93f974083, while the author's last edits, which touch neither, came into the worktree.
 - **From the author, not run by me:** the 596 recordings, the Lean scenarios, `construct-coverage`, the panic sweep, the 59 test paths and the 22 mutants. I made no mutants. **Run by nobody yet:** the gate (the landing) and `pnpm check` (the sentinel).
+
+### 2026-12-31T20:16Z · landing-2 · touches
+- `.reports/tsl/census/qadi.json` and `qadi-e2e.json` (allowed by the coordinator): three functions of qadi stay refused with another first code, found by the gate.
+
+### 2026-12-31T20:16Z · landing-2 · the two qadi censuses, found red by the gate
+- `.reports/tsl/census/qadi.json` and `qadi-e2e.json` are those that `71-census-freshness` and `88-qadi-e2e-fresh` made in the gate of the round. Three declarations keep a refusal with another first code: `makeFrame` TSL-E305 → TSL-E102, `projectAt` → TSL-E103, `readAttribute` → TSL-E230. Extracted and refused are as before: 112 and 503 of 986, and 115 and 509 of 995 with the core as one project.
+- Read by the author (obj-O7-rev-421): each new code is the next refusal of the function. The `hasOwn` of `projectAt` and `readAttribute` is not accepted: `exact.ts` judges only what lowering kept, and TSL-E305 comes back when the other reason is gone.
+- Checked by landing-2 on 5da9b7504 with a program of its own: `Object.hasOwn` of a field of an argument (alone, in a condition, with an early return, through a local) and of an element of a list are all TSL-E305.

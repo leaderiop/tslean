@@ -127,11 +127,7 @@
       },
       {
         "code": "TSL-E230",
-        "count": 14
-      },
-      {
-        "code": "TSL-E305",
-        "count": 13
+        "count": 15
       },
       {
         "code": "TSL-E244",
@@ -139,6 +135,10 @@
       },
       {
         "code": "TSL-E213",
+        "count": 10
+      },
+      {
+        "code": "TSL-E305",
         "count": 10
       },
       {
@@ -175,11 +175,11 @@
       },
       {
         "code": "TSL-E102",
-        "count": 2
+        "count": 3
       },
       {
         "code": "TSL-E103",
-        "count": 2
+        "count": 3
       },
       {
         "code": "TSL-E116",
@@ -4128,7 +4128,7 @@
       "decl": "v:src/FieldPath.ts#makeFrame",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E305"
+        "TSL-E102"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -4152,7 +4152,7 @@
       "decl": "v:src/FieldPath.ts#projectAt",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E305"
+        "TSL-E103"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -5775,7 +5775,7 @@
       "decl": "v:src/PortAccess.ts#readAttribute",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E305"
+        "TSL-E230"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
