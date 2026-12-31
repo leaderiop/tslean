@@ -142,3 +142,11 @@ The ten programs are examples. The cause is general: an operand, an argument or 
 - **Open when this was written,** and running at the author on f3995a15e: `source-rows`, `guards`, the price and the suites that the price names. On 4369725b5 the price was 9 of 773 programs, and it is what found the shared record. A fault in one of them reopens the task.
 - **Not closed here:** a function of one `null` or `undefined` that is taken for one of no parameter still gives another value than Node under a silenced error, and some calls of it do not build in Lean. So the criterion "no program of the census stops Lean" holds but for this one function, which has its own task, T-P6-751.
 - Whole suites: in the gate.
+
+### 2026-12-31T01:22Z · obj-O9 · note
+- **The join** with T-P6-683, T-P6-722 and T-P6-745: branch `tsl/T-P6-740-R7-6` on e54449eec.
+  - `eq.ts` (T-P6-683, -0): the question whether both sides have one type comes first, and only then the label 0, which -0 matches too. So a `case 0` at a text is refused, and at a number it is asked as T-P6-683 asks it. New row `zeroCaseOfText`.
+  - `stmt.ts` (T-P6-722): the two sides do not touch the same statements. T-P6-722 took names out of the imports, and this task needs none of them: it changes the type of a `case` label only.
+  - The test takes `numberTerm` from `support/scalar-terms.ts` (T-P6-745). Every recording was made again: one moved, unsound-programs.
+  - 1,096 of 1,096 tests in 33 files, with the rows of the three tasks that read `eq.ts` and `stmt.ts`; `static-steps` and `source-readers` 0.
+- **On f3995a15e**, open in the handoff: `source-rows` and `guards` 0. Price against ea661168d: 10 of 774 recorded programs changed. Nine are those named above, with the word `Record<…>` or new rows. The tenth is constants-of-a-type: the instance of `id` at a text had the record of `T<"a" | "b">`, the first one, and has `T<string>` now; its suite is green.
