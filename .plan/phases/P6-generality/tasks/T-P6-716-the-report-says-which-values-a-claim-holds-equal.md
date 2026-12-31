@@ -8,20 +8,27 @@ owner: obj-O1
 claimed_at: 2026-12-31T01:15Z
 size: S
 priority: normal
-depends_on: [T-P6-680, T-P6-694]
+depends_on: [T-P6-680, T-P6-694, T-P6-764]
 human_gate: null
 touches:
   - "packages/cli/src/theorem-words.ts"
+  - "packages/cli/src/assumption-families.ts"
   - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/lean/introspect.ts"
   - "packages/cli/test/merged-values.test.ts"
-  - "packages/tsir/src/merged-values.ts"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/support/forging-library.ts"
+  - "packages/cli/test/support/verify-run.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/front/src/external-reads.ts"
   - "docs/getting-started.md"
-  - "docs/cli.md"
+  - "spec/changes/CCR-EL-716.md"
   - "spec/components/013-tsl-report.md"
+  - ".reports/tsl/verify/**"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-716
 ---
 
 # T-P6-716 — The report says which values a claim holds equal
