@@ -76,13 +76,11 @@ async function fixture(): Promise<Emitted> {
 /** The text an element is sorted by (ECMA-262 §23.1.3.30.2: `undefined` is last and has none). */
 const sortText = (x: string): string => `(${x}.getD (TsLean.JsString.ofUtf16 "null"))`
 
-/** The external on the library's own functions, at the type it is declared with: an element read that is absent is
- * `undefined`, one that is there keeps its own nil. */
+/** The external on the library's own functions, at the type it is declared with. */
 function standIn(sig: ExternalSignature): string {
   const member = sig.id.split("#prototype.")[1]!
   const both = /\(p0 : \(\S+ \(TsLean\.Nilable /.test(sig.decl)
   const holdsNull = /\(p0 : \(\S+ \(Option \/- null -\/ /.test(sig.decl)
-  const read = both ? "r.getD .undef" : holdsNull ? "match r with | none => .undef | some v => TsLean.Nilable.ofNullOption v" : "r"
   /** The searched value at the element's type: the nil of a `Unit` or an `Option` is the one the declaration says. */
   const soughtAt: readonly (readonly [RegExp, string])[] = [
     [/\(p1 : \(TsLean\.Nilable /, "p1"],
@@ -94,8 +92,6 @@ function standIn(sig: ExternalSignature): string {
   ]
   const sought = both ? soughtAt.find(([type]) => type.test(sig.decl))?.[1] : "p1"
   const bodies: Record<string, string> = {
-    at: `do let r ← TsLean.Array.atIndex p0 p1; pure (${read})`,
-    get: `do let r ← pure (TsLean.JsMap.get p0 (TsLean.JsKey.str p1)); pure (${read})`,
     toReversed: "pure p0.reverse",
     includes: `pure (p0.any (fun x => decide (x = ${sought})))`,
     with: "match p0 with | _ :: rest => pure (p2 :: rest) | [] => TsLean.failModel .unsupported",

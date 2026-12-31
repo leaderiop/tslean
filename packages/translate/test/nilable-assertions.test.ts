@@ -2,8 +2,6 @@ import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
-import { collectExternalSignatures } from "../src/externals.ts"
-import type { ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
@@ -87,23 +85,11 @@ async function fixture(): Promise<Emitted> {
   return { mod, text: moduleText(mod).join("\n") }
 }
 
-/** The two externals of the fixture on the library's own functions: an element that is not there is `undefined`, a stored
- * value keeps its own nil (the map's values hold `null` alone, the list's both). */
-function standIn(sig: ExternalSignature): string {
-  const bodies: Record<string, string> = {
-    at: "do let r ← TsLean.Array.atIndex p0 p1; pure (r.getD .undef)",
-    get: "pure (match TsLean.JsMap.get p0 (TsLean.JsKey.str p1) with | none => .undef | some v => TsLean.Nilable.ofNullOption v)",
-  }
-  const body = bodies[sig.id.split("#prototype.")[1]!]
-  if (body === undefined) throw new Error(`no stand-in for the external ${sig.name}`)
-  return `${sig.decl.replace(/^opaque /, "def ")} := ${body}`
-}
-
-/** The header with the corpus externals removed: the probe declares the ones the module calls. */
+/** The header with the corpus externals removed: the module calls none. */
 const header = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
 
 const probe = (e: Emitted, guards: readonly string[]): string =>
-  [header(e.mod), "namespace TsLeanCorpus.External", ...collectExternalSignatures([e.mod]).map(standIn), "end TsLeanCorpus.External", e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_Shape"], e.text), ...guards].join("\n")
+  [header(e.mod), e.text, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`, derivingInstance("BEq", ["Union_Shape"], e.text), ...guards].join("\n")
 
 const shown = (v: unknown): string => (v instanceof Map ? `Map(${shown([...v])})` : Array.isArray(v) ? `[${v.map(shown).join(", ")}]` : (JSON.stringify(v) ?? "undefined"))
 
