@@ -15,7 +15,7 @@ import { translateOne } from "./support/translate-one.ts"
  * and with it every module that needs this one. The declaration is refused before that, and the rest of the program is built. */
 
 const DIR = "packages/translate/test/fixtures/silenced-type-errors"
-const TWO_TYPES = /"code":"TSL-E500".*no value is of both types/
+const TWO_TYPES = /"code":"TSL-E500".*Lean compares two values of one type only/
 /** The declarations that the translator refuses, with the reason and what Node gives for 0 and for 2. */
 const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly unknown[]]>> = {
   textIsNumber: [TWO_TYPES, false, false],

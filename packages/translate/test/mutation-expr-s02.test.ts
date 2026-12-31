@@ -249,7 +249,7 @@ describe("strict equality on a tuple", () => {
 
   it("refuses a tuple against a value of another type for the types (T-P6-740), whichever side the tuple is on", () => {
     const params = { t: TUPLE, n: NUM }
-    const of = (l: string, r: string) => `TSL-E500: \`===\` / \`!==\` of a \`${l}\` and a \`${r}\` has no emission: no value is of both types`
+    const of = (l: string, r: string) => `TSL-E500: \`===\` / \`!==\` of a \`${l}\` and a \`${r}\` has no emission: Lean compares two values of one type only`
     expect(refusal(eq(v("t", TUPLE), v("n", NUM)), { params })).toBe(of("tuple", "num"))
     expect(refusal(eq(v("n", NUM), v("t", TUPLE)), { params })).toBe(of("num", "tuple"))
   })

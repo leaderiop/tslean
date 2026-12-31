@@ -160,7 +160,7 @@ describe("strict equality operands", () => {
       "return (match oa, ona with | some eqx_1, some eqy_2 => eqx_1 == eqy_2 | _, _ => false)",
     )
     // T-P6-740: Lean has no `==` of a `JsNum` and a `JsString`, and TypeScript reports the comparison.
-    expect(body(eq(v("on", opt(NUM)), v("ostr", opt(STR, "null"))))).toBe("refused TSL-E500: `===` / `!==` of a `option` and a `option` has no emission: no value is of both types")
+    expect(body(eq(v("on", opt(NUM)), v("ostr", opt(STR, "null"))))).toBe("refused TSL-E500: `===` / `!==` of a `option` and a `option` has no emission: Lean compares two values of one type only")
   })
 })
 

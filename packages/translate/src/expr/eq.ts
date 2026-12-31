@@ -84,9 +84,9 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
   // first, then the values of one kind, so the comparison is a match on the constructors.
   const kinded = typeofUnionEquality(expr, l, r, ctx)
   if (kinded !== undefined) return kinded
-  // Lean compares two values of one type. Of two types TypeScript reports the comparison, and a comment can silence that.
+  // Lean compares two values of one type. TypeScript also accepts two types that share a nil, which Node finds equal (T-P6-761).
   if (!oneCarrier(presentType(expr.l.type, ctx), presentType(expr.r.type, ctx), ctx)) {
-    return refuse("TSL-E500", `\`===\` / \`!==\` of a \`${typeName(expr.l.type, ctx)}\` and a \`${typeName(expr.r.type, ctx)}\` has no emission: no value is of both types`)
+    return refuse("TSL-E500", `\`===\` / \`!==\` of a \`${typeName(expr.l.type, ctx)}\` and a \`${typeName(expr.r.type, ctx)}\` has no emission: Lean compares two values of one type only`)
   }
   // Two options whose absent values differ (`number | null` against
   // `number | undefined`): absent is never equal to absent, so only two
