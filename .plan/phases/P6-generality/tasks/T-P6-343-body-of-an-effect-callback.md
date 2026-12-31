@@ -12,6 +12,7 @@ depends_on: [T-P6-258]
 human_gate: null
 touches:
   - "packages/translate/src/effect.ts"
+  - "packages/translate/src/expr/ext-call.ts"
   - "packages/translate/test/effect-callback-body.test.ts"
   - "packages/translate/test/fixtures/effect-callback-body/**"
   - "packages/translate/test/effect-gen-emission.test.ts"
@@ -67,3 +68,4 @@ Each is refused `TSL-E500`: "whose callback is not an arrow of at most one param
 
 ### 2026-12-31T19:47Z · obj-O5 · claimed
 - The comparison with Node shows that `Effect.flatMap` hands its fiber to a function whose `length` is 1: `(x, y = 60)` gets no 60. So a further parameter is absent for `map`, `catch` and `catchTag`, and is refused for `flatMap`.
+- `packages/translate/src/expr/ext-call.ts`: the update of a list that a callback's block makes was refused as an external call; one line moves.
