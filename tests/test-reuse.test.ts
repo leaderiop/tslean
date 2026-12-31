@@ -355,6 +355,21 @@ export const deep = 7
     expect(await now.settle(null)).toEqual([`${GIT} is red: it failed alone, see above`])
   })
 
+  it("a file without a key that is green only at a second try says so in its line (T-P6-747)", async () => {
+    const only = { select: (file: string) => file === GIT }
+    test(GIT, `  expect(1).toBe(1)
+})
+it("luck", { retry: 1 }, () => {
+  const tries = process.env.TMPDIR + "/tries"
+  appendFileSync(tries, "x")
+  if (execFileSync("git", ["tag"], { encoding: "utf8" }) !== "") expect(readFileSync(tries, "utf8")).toHaveLength(2)`)
+    await start(only)
+    git("tag", "x")
+    expect(shape(await start(only)).alone).toEqual([GIT])
+    const lines = out.filter((line) => line.startsWith(" ✓ ")).map((line) => line.replace(/^.*, no key: /, ""))
+    expect(lines).toEqual(["asks git about this repository", "asks git about this repository; a test was green only at a later try"])
+  })
+
   it("the files without a key run in the same queue as the others: the longest first, and only beside what the memory allows (T-P6-747)", async () => {
     await recorded()
     const [asks] = readRecords(store, GIT)

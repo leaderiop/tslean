@@ -821,7 +821,8 @@ describe("the memory beside live suites (T-P6-433)", () => {
       syncBuiltinESMExports()
       note.end()
     `
-    const gate = spawnSync(process.execPath, ["--input-type=module", "-e", killed], { env: { ...process.env, DIR: slots }, encoding: "utf8", timeout: 60_000, killSignal: "SIGTERM" })
+    const gate = spawnSync(process.execPath, ["--input-type=module", "-e", killed], { env: { ...process.env, DIR: slots }, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+    expect(gate.error, "past the limit").toBeUndefined()
     expect(gate.signal, gate.stderr).toBe("SIGKILL")
     expect(readdirSync(slots)).toEqual([expect.stringMatching(new RegExp(`^\\.tmp-${gate.pid}-`))])
     ;(await acquireSlot({ dir: slots, kind: "suite", train: true, timeoutMs: 0 })).release()

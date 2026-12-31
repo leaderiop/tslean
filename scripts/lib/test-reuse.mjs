@@ -476,8 +476,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   let views = null
   /** A run without the tracer, in the form that `measureFile` gives. It leaves no record: the one that says why there is no key stays. */
   const runPlain = async (file, none) => {
-    const { green, output, spent, ms, counts, memory, ended } = await runAlone({ root, file, settings: files.get(file), env, signal, clock: declared[file]?.clock !== true, limitMs: limitOf(longestOf(file)) })
-    return { file, ms, counts, memory, none, ...(green ? {} : { red: output.slice(-4000), output, spent, ending: endingOf({ ended, counts }) }) }
+    const { green, output, spent, ms, counts, retried, memory, ended } = await runAlone({ root, file, settings: files.get(file), env, signal, clock: declared[file]?.clock !== true, limitMs: limitOf(longestOf(file)) })
+    return { file, ms, counts, memory, none: retried > 0 ? `${none}; a test was green only at a later try` : none, ...(green ? {} : { red: output.slice(-4000), output, spent, ending: endingOf({ ended, counts }) }) }
   }
   const run = async ({ file, plain }) => {
     running.set(file, Date.now())
