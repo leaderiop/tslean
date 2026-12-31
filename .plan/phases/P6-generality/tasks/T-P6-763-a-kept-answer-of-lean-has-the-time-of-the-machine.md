@@ -3,7 +3,7 @@ id: T-P6-763
 title: "A kept answer of Lean has the time of the machine: a record run dates it 1000 days ahead, so it is never dropped and no mark ends it, and the others are gone within hours"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T03:54Z
 size: S
@@ -94,3 +94,13 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 - **Limits:** the first round after the landing asks Lean everything anew, since the text of the store is part of each question.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** a move where range-diff shows only "=".
+
+### 2026-12-31T09:53Z · obj-O7 · done → review: a repair of `tests/test-reuse-answers.test.ts`
+**Two faults, both in the test, both repaired in 9dcced747.** The rule of this task is as it was: an answer that says that it began after its file was made does not count.
+- **The planted answer.** The row gave it `Date.now()`. Where the file runs alone, `Date` is moved by 1000 days, so the answer began after its file and was not used: red alone each time, green in vitest. The row takes `timeNow()` now, as the probe does. I had not looked for other callers of `record` when I made the rule; this was the only one with `Date` outside of the rows about the moved clock.
+- In vitest it could be red too, seldom: the kernel gives a file the time of its last tick. With no work in between, `Date.now()` was later than the file 112 times in 9,000, by at most 0.85 ms.
+- **"No such file" at `.git/objects`** (alone in place 2, 10:32; it came before the row reached its plant, so the other fault did not show). `git commit` starts `git maintenance run --auto --detach`, which puts `maintenance.lock` into `.git/objects` for a moment after the commit has returned. A copy made meanwhile lists the file and does not find it. Shown: the lock is seen after commits and never with `maintenance.auto=false`; and with such a file coming and going, `cpSync` gives this very message. I did not get it from git alone in 150 copies. The helper `git` of `tests/support/reuse-repository.ts` switches the maintenance off.
+
+**Can a real answer be lost by the rule?** Not by rounding. `timeNow` is the time that the kernel gave to a file before Lean ran, rounded down, and the file of the answer is made after it by the same clock: 0 of 9,000 later than the next file, in the folders of the run, of the cache and in `/tmp`. It can be lost when the clock of the system is set back while Lean runs. Then Lean is asked once more, and nothing wrong is used.
+
+**Run, green:** the file in vitest, and alone under the moved clock, there twice (the second time with nothing but its declared list). Test types. The other files that use the kept answers or this small repository run one by one after this commit.
