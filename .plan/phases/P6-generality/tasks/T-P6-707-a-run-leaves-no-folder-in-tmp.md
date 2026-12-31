@@ -3,7 +3,7 @@ id: T-P6-707
 title: "A run leaves no folder in /tmp, also when it is killed, and the gate says early what fills it"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T01:19Z
 size: M
@@ -110,3 +110,17 @@ The check before it, in the same wrapper: /tmp had 0 names; a file made there un
 - No mistake was planted in the clearing code.
 
 **Run, green:** on that commit the whole file (29) in vitest, and alone; `static-steps`; test types. **Not run:** whole suites.
+
+### 2026-12-31T10:59Z · obj-O1-rev-430 · review → done (head 3ffa67f16)
+- **Did:** read the repair of the row "no test clears the real folders, nor does what it starts". One test file changes; `scripts/lib/temporary-room.mjs` and all other scripts are unchanged. Approved.
+- **Acceptance:** the row no longer leaves anything in the real /tmp, so no other run can take it. It still shows that a start with the mark of a test clears neither its /tmp nor beside it, and now also that the same start without the mark clears it: so the folder is one that would go.
+- **Is the start without the mark safe?** Yes, by reading. `ownFolder` clears two places, `TMPDIR` and /tmp, and in this start both lie in the box that `bwrap` puts in the place of /tmp. When `bwrap` does not start, the program does not run either.
+- **The worker no longer calls `ownFolder` on the real folders:** accepted. The refusal in the worker is one test, `mayClear`, and the row still asks it of `clearRuns` by four paths. That `ownFolder` asks it too is shown by the starts with the mark, which run the same code.
+- **Tree:** 3ffa67f16 (test 642dd598a) on main ca47976f7.
+- **Probes:** none; no altered version of the clearing code was run, by me or by the author.
+- **Commands:** on 3ffa67f16, in a worktree of my own: the whole file in vitest, 29 of 29; the same file alone (`test-record.mjs measure`, records in a folder of my own), 0 red.
+- **By the author, not repeated by me:** static-steps, the types of the tests.
+- **Not run by me:** the whole suites (in the gate), `pnpm check`.
+- **Limits:** the row needs `bwrap`, as two other rows of this file do. Which run took the folder at place 1 is not known; that any real run may do so follows from the code.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** 3ffa67f16, and a rebase whose range-diff shows only "=" and in which the blob of `scripts/lib/temporary-room.mjs` is the same.
