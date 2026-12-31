@@ -3,7 +3,7 @@ id: T-P6-766
 title: "An optional field that also admits null (`precision?: number | null`) is refused TSL-E123, and with it each function that takes the record"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T05:02Z
 size: M
@@ -133,3 +133,16 @@ T-P6-56 gave `T | null | undefined` a type with two absent values (`TsLean.Nilab
 - **Green on 339b9986a:** tsc, corpus Lean `--check`, 54 goldens, 591 recordings, `verify --gate`, the DRT gate against the pin (229 of 229 functions), the six static parts, and 28 test files with 948 tests, none taken from a record: every file that the branch changes or that names one of the reviewer's four texts, and `name-capture`.
 - **Whole front suite:** green on 898c59870 (entry above). Since then main changed front sources (T-P6-778 and others), so on this head it is open.
 - **Not run by me:** `pnpm check`, the whole suites of cli and drt, lean-of-recordings, the throw-free shares, the long generators, the census on this head. They stay with the landing.
+
+### 2026-12-31T15:38Z · obj-O1 · review → done
+- **Approved:** 7d19a68f0; the code is 339b9986a, on f38b8848a. This takes the place of f4ad9a1e2, which must not land. a16a6959638695214 could no longer be reached, so I read the whole source difference to main and not the repair alone.
+- **Kind of change:** wide (PROTOCOL §9.2): front, codec, drt, goldens. **Open when I write this:** on this head, the whole suites of front, translate, cli and drt, `lean-of-recordings`, the throw-free shares, the long generators and the census. The landing merges only when they are green.
+- **The repair is right:** the name in the merge of eight or more optional spreads comes from the supply of names. The source maps count one type more, and that is the record of this task.
+- **The rebase:** the range-diff shows the 15 commits that I read on 9788657d4 unchanged. New are the wait for the shared Lean library and the handoff. In the sources of the packages main brought the names of overload sets (T-P6-669) and the place of the defect log (T-P6-781); neither meets this change.
+- **By me, on 9788657d4, not run again on this head:**
+  - 106 functions in forms that the rows of the task do not have, Node against the real Lean, 40 cases each: 59 equal with `exactOptionalPropertyTypes` on and 58 with it off, none different, no text that Lean rejects. Two came back without a case that can be compared (`conv_5`, `eq_9`: a value outside the oracle); the others are refused by a code.
+  - 186 random merges of spreads, literals and conditional spreads with the flag on, among them locals named `given`, `present` and `present_1`: all equal. With the flag off I ran no random merges.
+  - 9 mutants, one at a time, all killed by a failing assertion: the earlier value of the merge, its fixed name, the missing key as `null`, the payload of a spread, the line for the pattern in `naming.ts`, the nil of `== null`, its reading twice, its `and`/`or`, and what drt draws at a present key.
+  - 5 test files, 92 tests: `name-capture`, `sourcemap`, `optional-field-with-null` (translate and front), `destructuring-defaults`.
+- **By the author, read in the output files, on 339b9986a:** 28 test files with 948 tests, none from a record; all 17 test files that the branch changes are among them. tsc, corpus Lean, goldens, recordings, `verify --gate`, the DRT gate and the six static parts are green.
+- **Limits, refused by name and no reason to wait:** `p.x === n` and `p.x === 0` on such a field, `p.x ?? q.x` where both have both nils, and `s.p?.x` whose value has both nils (all TSL-E500).
