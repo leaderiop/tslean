@@ -8,7 +8,7 @@ owner: obj-O3
 claimed_at: 2026-12-30T23:41Z
 size: M
 priority: critical-path
-depends_on: []
+depends_on: [T-P6-747]
 human_gate: null
 touches:
   - "scripts/lib/test-reuse.mjs"
@@ -16,6 +16,12 @@ touches:
   - "scripts/run-check.mjs"
   - "scripts/heavy.mjs"
   - "scripts/lib/check-slots.mjs"
+  - "scripts/net.mjs"
+  - "scripts/lib/net.mjs"
+  - "scripts/lib/run-marks.mjs"
+  - "scripts/lib/live-reporter.mjs"
+  - "scripts/lib/leftovers-setup.mjs"
+  - "tests/net.test.ts"
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "tests/heavy-queue.test.ts"
@@ -78,7 +84,7 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 
 *Why three of five runs compared nothing.* They ran on a commit whose files had no record yet. The net runs on the newest main that an ordinary check has found green, so that check has just written the records. A file without a record for that tree is not compared, is named in the log, and keeps the net from being full, unless it can have no key.
 
-*Processor time.* The complete run of 3a0486f44 had used 33,606 s at 02:11, after two hours on a busy machine, and was still running. The figure of its end and that of an ordinary check follow.
+*Processor time.* The complete run of 3a0486f44 was green at 02:17:21. It used 33,898 s (last reading 02:17:20), on a busy machine. 1,168 records would have been used, and 0 of them were wrong. The figure of an ordinary check follows.
 
 **2026-12-31, the coordinator agrees to the design, with four conditions.**
 1. A file that is red in a part runs once more alone in the same mode first. Only a second red, or a red with another value than the record, stops the sentinel; a mere time limit under load does not. A wrong record is always reported, with both values, and dropped.
