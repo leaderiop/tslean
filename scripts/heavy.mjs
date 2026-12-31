@@ -15,7 +15,7 @@
  * and not in the 40 s after another start. Every run keeps its readings of the processor and of the memory in the slot directory; one with `--train` counts these 20 s from them and starts at once when they are recent (T-P6-656). Where /proc/stat cannot be read, the guard is a 1-minute load of at most 24 and
  * a pause of 60 s. A suite without `--train` stands back (T-P6-447): its scope has a low weight, the time it uses is free for the others,
  * it holds no place that a landing or a full check waits for, and after 30 minutes it starts beside them. Within these 30 minutes it also gives way while it runs
- * (T-P6-662): when a run of a landing has waited longer than 60 s, its command ends, and starts again when it is its turn; what was green stays. Beside a landing one such suite is live at most. The first of these suites, and the first of all other runs, start also on a busy processor. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
+ * (T-P6-662): when a run of a landing has waited longer than 60 s, its command ends, and starts again when it is its turn; what was green stays. Of a part of the net nothing would stay (T-P6-749): it is asked to stop, ends after the test files that run then, and does not start again. Beside a landing one such suite is live at most. The first of these suites, and the first of all other runs, start also on a busy processor. Beside both, the memory a run of its kind needs must be available (T-P6-157, START_MEMORY; for a suite more with each live one), and the
  * machine must not be waiting for its swap (T-P6-282, MAX_START_PRESSURE); a run waits 15 min at most for memory alone. There is no other time limit on the wait. The command gets its share of the cores as
  * TSL_VITEST_WORKERS; a suite with `--wide` runs eight test files at a time in a landing, and four like the others where nobody waits for it (T-P6-703).
  *
@@ -43,7 +43,7 @@
  */
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
@@ -53,6 +53,7 @@ import { isGenerator } from "./lib/generators.mjs"
 import { belowGate, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, memoryOfTree, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
+import { begunOf, STOP } from "./lib/run-marks.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, markSuite, unmarkSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
@@ -340,8 +341,12 @@ const givesWay = !waits(kind, train) && !generates && startedBy(mayGoFirst) !== 
 const YIELD_LOOK_MS = 5000
 const YIELD_END_MS = 10_000
 
-/** Ends the group of the command when it must give way. The function it returns stops this, and says whether the command was told to end. */
+/**
+ * Ends the group of the command when it must give way. The function it returns stops this, and says whether the command was told to end. A part of the net (scripts/net.mjs) is asked instead,
+ * once its first test file or check-step has begun: what it has compared counts, and it ends by itself.
+ */
 function yieldToLandings(group) {
+  const stop = process.env[STOP]
   let told = false
   let hard
   const tell = (signal) => {
@@ -352,7 +357,12 @@ function yieldToLandings(group) {
     }
   }
   const looking = setInterval(() => {
-    if (told || interrupted || !mustGiveWay(queued, dir)) return
+    if (told || interrupted || (stop !== undefined && (existsSync(stop) || !existsSync(begunOf(stop)))) || !mustGiveWay(queued, dir)) return
+    if (stop !== undefined) {
+      writeFileSync(stop, "")
+      console.error("heavy: GIVES WAY: a run of a landing, or its generator, has waited longer than 60 s. This part of the net ends after what runs now")
+      return
+    }
     told = true
     console.error("heavy: GIVES WAY: a run of a landing, or its generator, has waited longer than 60 s. This run ends, and starts again when it is its turn")
     tell("SIGTERM")

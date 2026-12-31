@@ -9,6 +9,8 @@
  * A part is `run-check.mjs --tests-only` with nothing kept and no shared work. A file that differs from its record runs once more alone in the same way; a record that is
  * wrong is reported with both values and dropped, and the reuse is off. A test that ran out of time under load and is green alone is no difference (scripts/lib/load-flakes.mjs).
  *
+ * A landing that waits longer than 60 s ends a part in the same way (`yieldToLandings` in scripts/heavy.mjs), unless the part has been there for 30 minutes.
+ *
  * To give way is not to start the next part: while a landing or a full check runs or waits there is none, but when something has waited for `LATE_MS`. Then the part goes into the heavy queue at once, as a run
  * that stands back: at a low weight, and beside the landings after 30 minutes there at the latest.
  *

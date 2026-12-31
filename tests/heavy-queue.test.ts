@@ -5,6 +5,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { acquireSlot, capTestWorkers, heldAdmission, LOW_YIELD_MS, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, mustGiveWay, ownerProvablyDead, processStart, readAvailableMemory, readMemoryPressure, START_MEMORY, testFilesAtATime, testWorkers } from "../scripts/lib/check-slots.mjs"
+import { begunOf, STOP } from "../scripts/lib/run-marks.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -257,6 +258,26 @@ describe("heavy.mjs: a suite of a task gives way to a landing (T-P6-662)", () =>
     expect(log().at(-1)).toBe("out task")
     expect(said.text).toContain("GIVES WAY: a run of a landing, or its generator, has waited longer than 60 s")
     expect(said.text).toContain("gave way 1 time(s) so far")
+  }, 60_000)
+
+  it("a part of the net is asked to stop once something of it has begun, ends by itself, and does not start again (T-P6-749)", async () => {
+    const stop = path.join(dir, "stop")
+    const { child, said } = suite(polite("part"), { [STOP]: stop })
+    await until(() => expect(log()).toEqual(["in part"]))
+    waits(61)
+    await settle()
+    expect(existsSync(stop)).toBe(false)
+    writeFileSync(begunOf(stop), "")
+    await until(() => expect(existsSync(stop)).toBe(true))
+    await settle()
+    expect(log()).toEqual(["in part"])
+    go("part")
+    await exited(child)
+    expect(child.exitCode).toBe(0)
+    expect(log()).toEqual(["in part", "out part"])
+    expect(said.text.match(/GIVES WAY/g)).toHaveLength(1)
+    expect(said.text).toContain("This part of the net ends after what runs now")
+    expect(said.text).not.toContain("gave way 1 time")
   }, 60_000)
 
   it("a command that does not end after SIGTERM is killed", async () => {
