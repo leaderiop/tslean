@@ -91,7 +91,10 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
         const items = refining.map((s) => spreadPresentAt(s.read(), s.source, slot, ctx)).reverse()
         if (slot.optional && !both && acc !== undefined) items.push(acc)
         const found = `(_root_.List.findSome? (fun o => o) [${items.join(", ")}])`
-        acc = both ? `(match ${found} with | some given => ${presentIn(slot, "given")} | none => ${acc ?? absentAt(slot)})` : slot.optional ? found : `(${found}.getD ${acc})`
+        if (both) {
+          const last = ctx.names.fresh("present")
+          acc = `(match ${found} with | some ${last} => ${presentIn(slot, last)} | none => ${acc ?? absentAt(slot)})`
+        } else acc = slot.optional ? found : `(${found}.getD ${acc})`
       } else for (const s of refining) acc = spreadReadAt(s.read(), s.source, slot, ctx, acc)
       if (acc === undefined) {
         if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal that misses a required property)`)
