@@ -135,3 +135,8 @@ The front end types the read rightly (`option`, `none: "both"`), and Lean has th
 - **Refused by name, as before this task:** `r["a"]` narrowed to one nil (a row), and `c[0] ?? 5` where `c[0]` is only a nil (TSL-E512, no row).
 - **Runs on de1a1b317:** 19 test files around the change, 142/142; packages typecheck and `check-test-types` clean.
 - **Next:** the review; then the rebase onto T-P6-786 and T-P6-312, `record-tsir --check`, and one whole run of the suites of translate and tsir on that head (PROTOCOL §9.2).
+
+### 2026-12-31T22:24Z · obj-O7-rev-421 · review (the reviewer accepts the code at de1a1b317; one limit added)
+- **Stays limited:** in a generic function at `T = number | null`, `c[i]!` on a stored `null` ends in a model failure, as in `if (c[i] !== undefined) return f(c[i]!)`. `!` takes `null` out of the type too, so the rule is right; but people write it there only against `undefined`, and Node passes the `null` on. No value is wrong.
+- **From the reviewer:** random programs against Node, none different: 110,160 and 124,480 cases on 23605653b, 122,240 on de1a1b317.
+- **Next:** `done` when the rebased head has the whole suites of translate and tsir green.
