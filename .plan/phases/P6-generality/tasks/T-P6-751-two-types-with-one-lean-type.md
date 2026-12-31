@@ -3,7 +3,7 @@ id: T-P6-751
 title: "Two types with one Lean type are asked for what Lean does not say"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T00:18Z
 size: M
@@ -42,11 +42,11 @@ The translator takes a value at the type of its place when both have one Lean ty
 6. The price on the programs of `compare-outputs`.
 
 ## Acceptance criteria
-- [ ] No program of the census has another value than Node
-- [ ] A row fails for a Lean type that is not on the list
-- [ ] Each pair of T-P6-740's table that is "not shown yet" has its answer
-- [ ] The price is written down
-- [ ] Hand-applied mutants of the rule are killed
+- [x] No program of the census has another value than Node
+- [x] A row fails for a Lean type that is not on the list
+- [x] Each pair of T-P6-740's table that is "not shown yet" has its answer
+- [x] The price is written down
+- [x] Hand-applied mutants of the rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -54,3 +54,21 @@ The translator takes a value at the type of its place when both have one Lean ty
 
 ### 2026-12-31T00:18Z · obj-O9 · filed and claimed
 - Branch `tsl/T-P6-751`, on the head of T-P6-740.
+
+### 2026-12-31T03:26Z · obj-O9 · claimed → review
+- Head: d13fabf92 on `tsl/T-P6-751-R8-2`, two commits on T-P6-740 (a53fbee82), on T-P6-748 and place 2's ef4c660ca. In the gate of place 1 it stands on b02c038ec as part of b0101aa1e, all commits equal.
+- **False result on main that this closes:** a function that reads a `null` or an `undefined`, taken for one of no parameter under a silenced error. `const f: () => number = (x: null) => …` got `null` in the model and `undefined` in Node. Some calls of it did not build in Lean at all (18 declarations of the census).
+- **The rule** (`same-calls.ts`): a function of no parameter is another type than one that reads a nil, so this is refused (TSL-E512). The other way stays valid: a function that reads nothing is handed the nil and drops it. An `Option` of Effect, an object in JavaScript, is told apart from a value that may be absent.
+- **The cause instead of the pairs:** `lean-types-that-say-less.test.ts` has a sample of every kind of type and of declaration, with the constants that the Lean type of a record leaves out and with a function that says what it throws, and compares each pair that has one Lean type with a list of those that may pass for one another, each with its reason. A new kind of type or declaration does not compile there until it has a sample; a new pair is red until it is told apart or explained. A second row asks the same inside of a list, a tuple, an option, a parameter and a `Map`.
+- **The pairs that were "not shown yet" in T-P6-740,** each with its answer on that list: string enums and texts, numbers and booleans with their literals, records and classes with the same fields, records with another tag, tuples in tuples, two library values, an empty tuple and a nil. None gives a program another value than Node. A tag that the value has not is refused where it lands or is read (TSL-E500): rows `tagAsOtherTag`, `noTagAsTag`, `tagsInAList`; 28 more forms by hand, no wrong value.
+- **Key types that are an alias:** rows `Map<Id, number>` and `Set<Id>`, and `idKeys` compared with Node. They kill the mutant that T-P6-740 left live.
+- **Dropped:** a rule in `convert.ts` that kept a function of no parameter as it is at such a place. Without it the value is the same and no recorded program changes.
+- **Mutants by hand:** 6 on the rule, all killed: a function of no parameter, an `Option`, a key type that is an alias, a dictionary, the kind of the keys of a set, a rest parameter.
+- **Price** against T-P6-740 (2b6828d3e), measured on e681990ff, which has the same translator; the front end differs only by T-P6-748, which moved no recording: 1 of 777 recorded programs changed, silenced-type-errors, by its own new rows.
+- **What the list proves:** that no new pair goes unseen. That each listed pair does no harm rests on the reason beside it, which that test does not run. For `throws`: no annotation says what a function throws, and whether it throws is asked where the function is named (`refineThrowEffects`), not of its type.
+- **A wide change:** `same-calls.ts` judges most programs.
+- **Files of PROTOCOL §7:** no front source is changed, so I ran `lower-panic*`, `deep-types-cost` and `construct-coverage` for T-P6-740 only (green on d3dd45ce3). T-P6-748 has changed the front end below since then, and the gate named below runs the front suite whole.
+- **Forms by hand:** 28, no wrong value.
+- **Census of the pairs,** 17,162 programs, whole on this head: 1,341 modules had a value to compare, which gives 5,364 answers. 5,080 are those of Node; in 284 the model stops; none differs. No emitted declaration has an error in Lean.
+- **Green on this head:** `record-tsir --all` wrote and dropped nothing; the four gate parts (static-steps, source-readers, source-rows, guards) exit 0; `check-gate-readers.mjs --any --since 0` ok; silenced-type-errors and lean-types-that-say-less, 6 of 6.
+- **Whole suites and `features/`:** open. The gate of landing place 1 on b0101aa1e, started 04:04:55, is the wide run of this task; its result decides.
