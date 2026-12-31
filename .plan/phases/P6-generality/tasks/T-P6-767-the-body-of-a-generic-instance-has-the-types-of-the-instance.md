@@ -12,6 +12,8 @@ depends_on: [T-P6-741]
 human_gate: null
 touches:
   - "packages/translate/src/expr/call.ts"
+  - "packages/translate/src/expr/claims.ts"
+  - "packages/translate/src/expr/emit.ts"
   - "packages/translate/src/expr/field.ts"
   - "packages/translate/src/expr/narrowing.ts"
   - "packages/translate/src/expr/type-relations.ts"
