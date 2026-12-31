@@ -3,7 +3,7 @@ id: T-P6-716
 title: "The report and the docs say which values a claim holds equal, and what a function handed in must not do"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-31T01:15Z
 size: S
@@ -79,12 +79,24 @@ What stays: the screen says of the assumption only "code outside the program beh
 4. Ask the rows that say "not asked" with the ways of the others, and fill them in.
 
 ## Acceptance criteria
-- [ ] The screen names the parameter and the values, for each entry of `MERGED_VALUES`; red before the change
-- [ ] A claim with no such value and no such function has neither line
-- [ ] No row of the table says "not asked"
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] The screen names the parameter and the values, for each entry of `MERGED_VALUES`; red before the change
+- [x] A claim with no such value and no such function has neither line
+- [x] No row of the table says "not asked"
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 Making any of these values two values in the model (T-P6-683 does it for -0).
 
 ## Handoff log
+
+### 2026-12-31T07:49Z · obj-O1 · claimed → review (code 1eb0e7a3b, on 72c1b91ec)
+- **On the screen:** the row of a theorem that rests on `a:function-input` says "`f` of g must answer equal calls equally and tell apart nothing that the model holds as one". After the table stand up to three lines: how many theorems are given a function, which ones speak of equal values that can hold such a pair, and once the list from `MERGED_VALUES`.
+- **How "speaks of equal values" is decided** (the new field `equates`, in `introspect.ts`): Lean reads the statement and the definitions of the proof library that it uses, and takes the type of the sides of each `=`, `≠`, `==` and `HEq`. Numbers, texts, truth values and choices of names cannot hold such a pair; a type that is not known counts as if it could. Beside `pure v`, `.ok v`, `.error v`, `some v` or `none` only what stands there counts. So it can name a theorem too many, and an equality hidden in a definition of a library that is not the proof library is not seen.
+- **Table:** no row says "not asked". Asked in Node and in the model; no accepted program was found that gives a wrong answer. `split` with an `undefined` limit is accepted and Lean refuses the text: O6 says that T-P6-740 repairs it.
+- **Also repaired, on a report of obj-O9:** the screen explained `a:realm.7` (a real `Date`) and `a:realm.8` (the time zone) with the words of `a:realm.6`, and a type predicate with those of an `as` (seven entries in the corpus report). The words follow the family now. The entries in the report file were right.
+- **Report on the corpus** against main: only `equates` is new. It is true of 385 of 956 theorems, and 13 rest on a function that is given. No verdict and no status moved. `docs/cli.md` says nothing of these rows and did not change.
+- **The audit program:** `introspect.ts` is part of it, so `lean/TsLeanJudge.lean`, its hash in `judge-built.ts` and the 12 Lean scenarios are made again by their scripts. Whoever changes `introspect.ts` beside this has to run `scripts/gen-judge.mjs` and `scripts/lean-scenarios.mjs --write` after the join.
+- **Hand mistakes:** 28, all killed at the end. Survivors on the way got a row each: the error type of a run, a choice of names, `.error`, the line about a given function, the check of the field.
+- **Ran on 1eb0e7a3b:** `tsc`; `check-test-types`; 46 test files that read these texts, the audit program or the report, 5296 passed; gate parts `static-steps`, `test-lists`, `source-readers`, `source-rows`. `lean-scenarios.mjs --check` against the real toolchain: 12 equal, before the last two rebases, which changed no file under `lean/`.
+- **Not run:** the whole suites, `pnpm check`, the DRT mutants.
+- **Limit:** the line that names the theorems is long on a large library: 385 names on the corpus.
