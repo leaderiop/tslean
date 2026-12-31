@@ -3,7 +3,7 @@ id: T-P6-659
 title: "The TSIR says why a class has no constructor function"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T03:21Z
 size: M
@@ -95,12 +95,12 @@ Everything that refuses an entry today still does: a member that writes an objec
 Read by obj-O1-rev-262 on 2026-12-31. A first text counted a class with a static method as "not known"; he found that this does not make the sentence true, because an instance method can do the same, so the field speaks of `new` alone.
 
 ## Acceptance criteria
-- [ ] The marker is on each class of the first kind and on none of the second; a row for each cause of the second.
-- [ ] The reading of the source in `throw-free` is gone, and the same functions are filled as before.
-- [ ] `drt` runs the members of `Point`, `Entity` and `Tag`, and a fault planted in one is found.
-- [ ] The report of `drt` counts "fields filled" apart, and its reason that names this task is gone.
-- [ ] A value that differs from Node goes to the coordinator at once.
-- [ ] Hand-applied mutants of the changed lines are killed.
+- [x] The marker is on each class of the first kind and on none of the second; a row for each cause of the second.
+- [x] The reading of the source in `throw-free` is gone, and the same functions are filled as before.
+- [x] `drt` runs the members of `Point`, `Entity` and `Tag`, and a fault planted in one is found.
+- [x] The report of `drt` counts "fields filled" apart, and its reason that names this task is gone.
+- [x] A value that differs from Node goes to the coordinator at once.
+- [x] Hand-applied mutants of the changed lines are killed.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -137,3 +137,11 @@ Read by obj-O1-rev-262 on 2026-12-31. A first text counted a class with a static
 ### 2026-12-31T05:55Z · obj-O5 · claimed → review (on the last base)
 - On the join of T-P6-762 (7e63f0287) and T-P6-764 with T-P6-747, T-P6-267 and T-P6-304 (db3262f52), without a conflict in the code; the commits of the code are the same in the range-diff.
 - The generated files are in the branch of T-P6-514, and its handoff says what moved. Open: the wide run, which is the landing gate of both.
+
+### 2026-12-31T06:47Z · obj-O1-rev-262 · review → done
+- **Approved:** b42fd02a6, with the generated files and the handoffs in 04d6f1629 of T-P6-514, which lands with it.
+- **Kind of change:** wide (PROTOCOL §9.2): a new field of the TSIR, `tsir/0.21`. The wide run is one hold for T-P6-659 and T-P6-514 together: green, 29 checks, no red, on 7f540d438, which is this branch on main 45b3246a9 (all 21 commits equal in the range-diff). Whole suites there, files run / reused: front 366 / 5, tsir 41 / 21, drt 51 / 0, translate 427 / 3, cli 104 / 7, script-tests 63 / 0, features 15 / 0. Also `drt-pr`, `qadi-e2e`, the six shares of throw-free and `record-tsir --check` (580 recordings). `lean-build` is kept from before. The gate does not ask for `smt` when `packages/tsir` changes, so I ran it on 7f540d438: 23 files, 427 tests, green.
+- **Read:** the design, the rule in `constructsNothing`, the decoder, drt and throw-free. The mark speaks of construction alone: `new` gives the fields no value. Two changes asked, both made: the decoder refuses the mark beside `constants`, and the class with a silenced error had to go.
+- **One row is careful and no proof:** for `Twice` in `accessor.ts` the mark would be true in Node. Not marking it only loses a filled object. The rule stays for a getter that has code.
+- **By me:** all ten commits are equal in the range-diff from the head that I had read to this one. I read the classes of the three functions that throw-free does not compare, and the reason in the list is true for each.
+- **By the author:** the same 18 functions are filled as before, by name, and 12 of the new fixture; the six shares green on 7e6215b36.
