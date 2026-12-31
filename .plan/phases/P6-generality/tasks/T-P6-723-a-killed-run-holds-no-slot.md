@@ -3,7 +3,7 @@ id: T-P6-723
 title: "A run of the queue that was killed outright holds no slot, and no script loses the end of its output"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T19:06Z
 size: M
@@ -103,9 +103,28 @@ T-P6-714 repaired the loss in the scripts that print a report. `low.mjs` had it 
 
 ## Acceptance criteria
 - [ ] The case of 2026-12-30 is shown in the box, with the reason why the slot was held; the row is red without the repair.
-- [ ] Rows: the slot of a killed run is free and its scope empty; a live `heavy.mjs`, a number that another process has now, a record without a unit, and a unit with another name end nothing.
-- [ ] A row: the waiting run names the holder and the states of its processes.
-- [ ] The row of the second case, made to fail at its wait in the closed box, leaves no process.
+- [x] Rows: the slot of a killed run is free and its scope empty; a live `heavy.mjs`, a number that another process has now, a record without a unit, and a unit with another name end nothing.
+- [x] A row: the waiting run names the holder and the states of its processes.
+- [x] The row of the second case, made to fail at its wait in the closed box, leaves no process.
 - [ ] A row with a late reader for `heavy.mjs`: every line of the suite and its own last line arrive. It is red without the repair.
-- [ ] The static row, and a run for each exception on its list.
-- [ ] A row: `heavy.mjs` with a late reader still ends a command at its memory limit, and gives way.
+- [x] The static row, and a run for each exception on its list.
+- [x] A row: `heavy.mjs` with a late reader still ends a command at its memory limit, and gives way.
+
+## Handoff log
+
+### 2026-12-31T01:22Z · obj-O7-rev-421 · in-progress → review
+- **Why the slot was held (in the box, on the base 08b3cb064):** killed alone, `heavy.mjs` has a watchdog that frees the slot after 10 s, also with stopped processes; only a child with a process group of its own lives on. With the watchdog killed too, the slot stays held while one process of the command's group lives, stopped or running. So on 2026-12-30 the watchdog must have been gone as well. That step is a conclusion, nobody recorded it.
+- **Repair of the slot:** the record of a slot names the scope of its command (`unit`). The watchdog ends that scope, and so does a run that waits, 20 s after the death, but only by `scopeLeftBy`: this host, the exact form of our own name with the number of that `heavy.mjs` in it, and no process with that number now except the killed one itself. In doubt nothing is ended. After a minute a waiting run names each holder, the states of its processes and how the slot gets free.
+- **Limits:** where no scope is known (no systemd, as in the box) a slot whose run and watchdog are both killed stays held, on the head too; it is named, with the processes to look at. If nobody waits, nobody looks: what a killed run left stays until then.
+- **Lost output (box, reader 6 s late):** on the base 1,843 of 5,000 lines of a green suite arrive, with exit code 0, and 1,660 of a red one. On 699665564 all 5,000 in both, as with a reader in time and with a run of the kind `full`.
+- **The second case (box):** the wait of the row in `mutation-runner-calibration.test.ts` made to run out while the worker lives. With the old row the worker and its child outlive their test process by 5 s, until the clean-up of the whole suite (`leftovers-global.mjs`) ends them; with the new row both are gone together with it. The 26 hours of the first report are not explained by this: that clean-up did not reach the process then.
+- **One way to end:** each script that calls `process.exit` imports `handed-over.mjs`, five under `spec/scripts` and the two TypeScript ones too. Those that may not wait for each line (`heavy.mjs`, `test-record.mjs`) use `lib/end-of-output.mjs`. The static row counts the calls of the seven exceptions, and each has a row that runs it.
+- **Found in the review:** a run that gave way and may not start again held its slot while it waited for its reader. It frees it first now; the row is red on the `heavy.mjs` of 0f706c2ee in the box. The same repair where a green record is found has no row.
+- **Found by the checks, repaired:** step 51 and the gate table did not know the new import of the Lean audit; three scripts took their limit of memory second; two commands of the new test had no limit; three tests copy a script into a folder of its own and did not take `handed-over.mjs` along (173ffbd7f). So did a fourth, `made-record.test.ts`, which came with T-P6-718; the author of T-P6-737 found it on the join. `affected-tests.mjs` names the first three, and I ran it only after `plan-state` had been red.
+- **Criterion 1, left open in one half:** the case is shown in the box, by a script and not by a row of the tests: on the base, with run and watchdog killed, the next run still waits after 25 s. The row with a real scope ("and its watchdog too, its processes are stopped …") has never run on the old `heavy.mjs`, as the box has no systemd, and it is not to run with a real scope outside the box.
+- **Criterion 5, left open in the same half:** the loss on the base is shown in the box by a script. The rows with a late reader are green on the head and have not run on the old `heavy.mjs`.
+- **`plan-state` on 173ffbd7f:** its 346 tests are green. `--touches-diff` names six files, all of T-P6-746 and T-P6-750, which this branch stands on and main does not have yet: their two task files, `scripts/check-gate-readers.mjs`, `scripts/gate.mjs`, `tests/gate-table.test.ts`, `tests/support/gate-world.ts`.
+- **Runs on 699665564, green:** 12 test files alone (heavy-queue, check-slots, memory-scope, temporary-room, gate-table, step-record, heavy-killed, handed-over, mutation-runner-calibration, blocking-calls-guard, script-limits, declared-inputs), check-gate-readers (1,235 of 1,235 test files have a record that counts), guards, source-rows, documents, test-lists, static-steps, source-readers. **On 173ffbd7f, green:** lean-canary, ts-canary, worker-result; static-steps, source-readers; and of its 104 affected files the first seven: test-reuse-during, test-reuse-answers, test-reuse-changes, test-reuse-modules, shadow-extractions, load-flakes, noted-extractions-traced.
+- **On the join c73686d3c** (on T-P6-720 ba6be5da1 and T-P6-718 b7a480775): by the reviewer made-record, declared-inputs and handed-over (71 tests) and the static steps, green; by me nothing has ended yet.
+- **Not ended at this handoff, run by place 2 on the join or by its gate:** test-record and source-readers on this head.
+- **Not run by me:** the other 97 affected files. I ended that run on the coordinator's order, without a red. The named files run once on the join of the round (place 2), the others in its gate.
