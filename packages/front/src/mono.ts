@@ -739,8 +739,8 @@ const SPECIFIERS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportSpecifier,
 
 /** Names that every file can have for an object with its exports. */
 const MODULE_OBJECTS = ["module", "exports"]
-/** What gives such an object for the name of a file. */
-const LOADERS: ReadonlySet<string> = new Set(["require", "createRequire"])
+/** What gives such an object for the name of a file: `require`, and each name that ends so, for Node makes others like it. */
+const LOADER = /require$/i
 
 /** Each place of the program that names a generic. The plan of a generic is whole when each of them is a call that it resolved: a generic that is used as a
  * value, or called where nobody knows the type arguments, can get any value there (T-P6-327). A caller outside the project is none of an instance: the
@@ -780,7 +780,7 @@ class Mentions {
     if (node.kind === SyntaxKind.ImportKeyword && parent.kind === SyntaxKind.CallExpression) this.#loads = true
     if (node.kind !== SyntaxKind.Identifier && !(isText(node) && parent.kind === SyntaxKind.ElementAccessExpression)) return
     const text = identifierText(node)!
-    if (LOADERS.has(text)) this.#loads = true
+    if (LOADER.test(text)) this.#loads = true
     if ((!this.#names.has(text) && !this.#spaces.has(text)) || SPECIFIERS.has(parent.kind)) return
     const declares = (parent.kind === SyntaxKind.FunctionDeclaration || parent.kind === SyntaxKind.VariableDeclaration) && (parent as unknown as { readonly name?: Node }).name === node
     if (!declares) this.#found.push({ node, parent })
