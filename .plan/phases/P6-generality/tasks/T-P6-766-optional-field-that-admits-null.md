@@ -3,7 +3,7 @@ id: T-P6-766
 title: "An optional field that also admits null (`precision?: number | null`) is refused TSL-E123, and with it each function that takes the record"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T05:02Z
 size: M
@@ -79,11 +79,30 @@ T-P6-56 gave `T | null | undefined` a type with two absent values (`TsLean.Nilab
 4. Say how many of the 5 declarations are extracted afterwards, and what refuses the others.
 
 ## Acceptance criteria
-- [ ] Node against the real Lean for absent, `undefined`, `null` and a value: `===` and `==` with both nils, truthiness, `??`, `?.`, a default in a pattern, the literal, the spread, the update
-- [ ] `drt` draws all of them for such a field, and a wrong emission of one is found
-- [ ] A form without an emission is refused, by a row for each
-- [ ] A mutant for each new condition is killed
+- [x] Node against the real Lean for absent, `undefined`, `null` and a value: `===` and `==` with both nils, truthiness, `??`, `?.`, a default in a pattern, the literal, the spread, the update
+- [x] `drt` draws all of them for such a field, and a wrong emission of one is found
+- [x] A form without an emission is refused, by a row for each
+- [x] A mutant for each new condition is killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T09:21Z · obj-O5 · claimed → review
+- **Head:** 4ea246377 on `tsl/T-P6-766`, on d90d91590, which has T-P6-774. This entry is a commit of the task file alone. CCR-EL-766. Reviewer: a16a6959638695214.
+- **The change:** `x?: T | null` is the option with `none: "both"`, in Lean a `TsLean.Nilable`; a missing key is `undef`. The literal, spreads, conversions, the codec, the oracle's port data and the generator of drt keep the missing key and `null` apart. `x == null` and `x != null` (either nil, mirrored too) become the strict comparison with each nil of the type.
+- **The 5 declarations:** 2 are extracted now, `RelativeOptions` (tempo) and `timeRegexSource` (zod; equal to Node in 840 returned cases). `relative` stops at `new Intl.RelativeTimeFormat`, `timeRegex` and `datetimeRegex` at `new RegExp(<computed>)` (TSL-E205). Generality census: 141 of 525 declarations end to end (139 before), 87 values compared with Node (86 before), 0 differ. In qadi, `RecordHasCustom` has one more record type.
+- **Still refused, each by a row:** `===` between two such fields, `typeof`, the field in a text, `f().x == null` and `xs[0] == null` where the type has both nils (the value would be read twice), `== null` of a type without a nil, a spread over an earlier value where the key may hold `undefined` or be missing (TSL-E216, with the flag off TSL-E246).
+- **A defect of main, repaired here:** a `switch` with `case null` ended in TSL-E599 (`isBlock` in `program.ts`).
+- **Rows:** 45 functions at 4 cases each, Node against the real Lean, with a control (`optional-field-with-null.test.ts`, translate); 10 functions at 200 random calls each (`optional-null-against-node.test.ts`, cli). In the cli file, the control gives Lean a wrong body for 4 of the functions, and the run calls these 4 different and the other 6 equal. A spread that writes `undefined` is compared in both settings of `exactOptionalPropertyTypes`.
+- **Mutants by hand:** 24 of 24 killed at f57da5b1e. In the first round 6 survived: two conditions had no effect and are gone, the others got rows.
+- **From the reviewer:** `<T extends { x?: number | null }>` called with `{ x: null }` or `{ x: k }` gave Lean that does not elaborate on this branch before the rebase. T-P6-774 refuses the first call by name, and T-P6-767 converts the second.
+- **Generated files that moved:** one golden and its corpus Lean (one new record type), the DRT pin, the verify report and its digest, the DRT mutation report (6 mutants of one program run again, D-22 M1; no status changed, 674 of 717 killed, 0 survived), the generality census, `qadi-e2e.json`; the floor for zod in `census-against-node.mjs` is 5 (4 before).
+- **Kind of change: wide** (front, codec, drt, goldens).
+- **Green on 4ea246377:** the six static parts (static-steps, guards, source-readers, source-rows, test-lists, documents).
+- **Green on a830c12fd**, from which the head differs in the DRT mutation report only: corpus Lean `--check`, the DRT gate against the pin, `verify --gate` (956 of 956 PROVEN; report and digest unmoved), `drt-mutation --scope program` (exit 0).
+- **Green on the same sources before their commit:** tsc and 8 test files with 84 tests, among them the translate, cli and front files of this task and the three guards.
+- **Green on b49fa99f7**, before the new text of the codec (`match` for `if`): `record-tsir --check`, `gen-tsir-goldens --check`, and 743 front and Node tests, with `lower-panic*`, `deep-types-cost`, `construct-coverage`, `null-and-undefined-option`, `internal-error-sweep`.
+- **Green on 87a239abc:** `exact-optional-field` (drt), `instance-nils`, `null-undef` (translate).
+- **Older, on f57da5b1e or before:** every test file that asks for a changed recording, the throw-free shares, the long generators. The generality census was made again on ff31a8a64, before T-P6-774.
+- **Not run by me:** `pnpm check`, the whole suites, `compare-outputs`, and the throw-free shares, census and long generators on this head. The shared hold runs the wide set.
