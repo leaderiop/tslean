@@ -181,6 +181,18 @@
       }
     },
     {
+      "id": "a:realm.10",
+      "k": "realm",
+      "note": "the program runs in Node: its global object has the names that Node gives it, and none that only a browser has (e.g. `top` or `document.defaultView`)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:declared-types.1",
       "k": "external",
       "note": "a value of a type that a declaration file states is one of those it states (EL-COMP-007 §9, ASSUMED): no source shows that the code beside the file keeps to it. The program uses types of effect@4.0.0-rc.117 (dist/Brand.d.ts, dist/Context.d.ts, dist/Data.d.ts, dist/Effect.d.ts, dist/ErrorReporter.d.ts and 5 more), and with them the types that these name in turn. Of a package that is installed twice with one version, the checker reads one copy for both",
