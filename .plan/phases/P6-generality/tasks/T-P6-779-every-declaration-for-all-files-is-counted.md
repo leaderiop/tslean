@@ -17,6 +17,8 @@ touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/test/declared-for-all-files.test.ts"
   - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
+  - "packages/front/test/missing-answers.test.ts"
   - "vitest.config.ts"
   - "spec/components/005-tsir-v0.md"
   - ".plan/mutation-scope.json"
