@@ -3,7 +3,7 @@ id: T-P6-770
 title: "A field name with a lone surrogate ends the translation of the whole project"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T06:47Z
 size: S
@@ -57,11 +57,11 @@ The error is `ts-lean internal error: a Lean String literal cannot hold the lone
 5. Why an error of our own in the reason of one declaration ends the run (coordinator, 2026-12-31): it refuses that declaration (TSL-E599), is said by the run, and never counts as judged. If that is larger or could hide something, it gets a task of its own.
 
 ## Acceptance criteria
-- [ ] A row for each place of scope 4
-- [ ] A row for each program of the table: the declaration has its own result, and `ok` is translated
-- [ ] The row is red on the old code
-- [ ] The Lean files of these programs are accepted by the real Lean compiler
-- [ ] No recorded program changes (`compare-outputs`)
+- [x] A row for each place of scope 4
+- [x] A row for each program of the table: the declaration has its own result, and `ok` is translated
+- [x] The row is red on the old code
+- [x] The Lean files of these programs are accepted by the real Lean compiler
+- [x] No recorded program changes (`compare-outputs`)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -69,3 +69,16 @@ The error is `ts-lean internal error: a Lean String literal cannot hold the lone
 
 ### 2026-12-31T06:47Z · obj-O9 · claimed
 - Branch `tsl/T-P6-770`, on 16f1e4004 (T-P6-761). The coordinator allows the overlap with T-P6-766 in `oracle.ts`.
+
+### 2026-12-31T07:42Z · obj-O9 · claimed → review
+- **Head:** 770bafd3d on `tsl/T-P6-770`, on 16f1e4004 (T-P6-761), so it lands after T-P6-740, 751 and 761. One commit; this entry is a commit of the task file alone. CCR-EL-770.
+- **The class:** `shownText` in `print.ts` shows a lone surrogate as `\u{D800}`. Every refusal (`TranslatorRefusal`), every reason of the oracle (`Refused`), every defect, every comment and every Lean literal of ours (`shownLiteral`) goes through it. A value of the program does not: `leanStringLiteral` still throws.
+- **Names that Lean compares** (`wireName`): a declaration whose id has a lone surrogate (a static method, a getter), and an Effect function with one in a port key, an operation or a data field, has no oracle, with that reason. The dispatch table leaves such an id out, since no request can name it.
+- **An error in one declaration's oracle entry** refuses that declaration `TSL-E599` and its users `TSL-E507`; the rest is translated. It is listed in `defects` (exit code 4, as in T-P6-464) and its entry is refused, so it is not counted as judged. If the error comes again although the declaration is refused, the run ends with a message; before that check it would have repeated without end.
+- **Not here, T-P6-772:** an error in the types, codecs, shapes, externals, layout or link still ends the run. No program is known that shows it.
+- **Rows** (`a-name-that-is-no-text.test.ts`, 9 tests): one fixture with each program of the table, a tag name, a tag value, a table of functions, a static method, a getter, and a name that is spelled like the escape; three hand-made Effect programs; two rows with a planted error. The real Lean compiler accepts all files of the fixture, its oracle included.
+- **Red before:** 16f1e4004 ends in the internal error on the fixture, with no result for any declaration.
+- **Mutants by hand:** 15. 14 are killed, one of them only after a new row (the inputs of a class member). The 15th, at the required data field, survived because the line above asks the same name first, so that second check is gone.
+- **Price** (`compare-outputs`, base 16f1e4004): 0 of 781 programs changed, 1 new.
+- **Green on 770bafd3d:** tsc; static-steps, source-readers, source-rows and guards; `check-gate-readers.mjs --any --since 0`; `record-tsir --check` (583); 8 oracle and defect test files, 102 rows. On the text before the last change of the new test file alone: `mutation-emit-print`, `lone-surrogate-literals`, `effect-oracle-port-data`, `mutation-emit-oracle`, `oracle-process`, `oracle-parity-end-to-end`, `refusal-names-the-source-local`, `vitest-projects`.
+- **Not run by me:** the whole suites, and `lower-panic*`, `deep-types-cost`, `construct-coverage`, since no front source changed.
