@@ -295,7 +295,6 @@ Cases:
 
 Found on the way (one line each: the program, what happens, what should happen):
 
-- `interface Box<T> { readonly v: T }`, `function wrap<T>(x: T): Box<T> { return { v: x } }`, called with a number and with a string: the instance for `string` has the result `Box__num`, and it and its callers are refused TSL-E512. It should be `Box__str`. The table `instances` of `types/context.ts` is keyed by the type `Box<T>` alone, not by what `T` is bound to.
 - `type Fork = { kind: "fork"; l: Leaf | Fork; r: Leaf | Fork }` with no alias of `Leaf | Fork` is refused TSL-E118, a union that leads back to itself with no name. It should have a declaration, as with `type Tree = Leaf | Fork`.
 - A contained panic while an alias of a union is read makes the front end give the union the name of another alias, without a refusal: `unionAliases` of `front/src/types/map-type.ts` skips an alias that was set aside. The sweep passes only because an earlier target takes these lines: `PANIC_FIXTURES=panic-survivors npx vitest run packages/front/test/lower-panic-classes.test.ts -t "unionParts|typeAt"` fails on `bothGone`, whose type is then `BothNil` and not `Both` (main of 2026-12-27, found by T-P6-383).
 - A file whose path has a `#` (`src/a#b.ts`) stops the extraction of the whole project with a schema error: `#` separates the path and the name of an id. It should be written another way in the id, or the file refused with its path.

@@ -3,23 +3,31 @@ id: T-P6-265
 title: "An optional field typed by a type parameter (`interface Box<T> { readonly f?: T }`) and `NonNullable<T>` refuse the generic function that uses them (TSL-E108)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T15:50Z
 size: S
 priority: normal
-depends_on: [T-P6-253, T-P6-212, T-P11-21]
+depends_on: [T-P6-253, T-P6-212]
 human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/brand.ts"
+  - "packages/front/test/nonnull-type-parameter.test.ts"
+  - "packages/front/test/fixtures/nonnull-type-parameter/**"
   - "packages/translate/test/nonnull-type-parameter.test.ts"
   - "packages/translate/test/fixtures/nonnull-type-parameter/**"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
   - "fixtures/README.md"
+  - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-786.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-786
 ---
 
 # T-P6-265 — a type parameter without its nils, as a declared type
@@ -63,3 +71,8 @@ Both instances are refused TSL-E108 ("intersection with a non-object member"). `
 
 ### 2026-12-26T12:28Z · orchestrator · plan amendment (PROTOCOL §6.3, D-31)
 - `depends_on` += T-P11-21, and this task leaves the `depends_on` of T-P6-EXIT. It is a special case of the general rule that T-P11-21 builds; doing it alone would be written twice. Its red samples are acceptance rows of T-P11-21. When that is done, this task needs only a short review that its own acceptance holds.
+
+### 2026-12-31T15:50Z · obj-O5 · todo → claimed
+- Branch `tsl/T-P6-265`, on the approved head of T-P6-766 (d95717aa9), which changes the same two files of the type mapper.
+- The dependency on T-P11-21 is gone: the repair is a rule of the type mapper and needs nothing of the generic definitions; that task takes the samples of this one as rows.
+- The `Box<T>` line of O5 in OBJECTIVES.md is gone too: T-P6-740 repaired it (row in `generic-type-declarations.test.ts`).
