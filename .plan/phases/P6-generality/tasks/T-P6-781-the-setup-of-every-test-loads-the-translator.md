@@ -3,7 +3,7 @@ id: T-P6-781
 title: "The setup of every test file loads the whole translator, and a recorded door at translate does not pay"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T12:14Z
 size: S
@@ -124,3 +124,12 @@ From the newest record of each of 1,271 test files (30,831 s of running time tog
 - Deviations: none
 - Open: 1. The counted gain, by obj-O3 after the next landings.
 - Next: review, then landing place 2. The first landing runs every test file once more, since the setup file is on every list.
+
+### 2026-12-31T13:09Z · obj-O1-rev-430 · review → done (head 48e45f915)
+- **Verdict:** approved. One small thing may follow later (below); it does not block.
+- **The guard is as strict as before.** `translation.ts` and the setup file take the array from one module, so it is one object. I planted an error in one emission, in a throwaway test of `packages/translate` and in one of `packages/cli`, both through `@ts-lean/translate`: each was red with "a test met an error of the translator and did not ask for it". The tests are not committed.
+- **Loading the command inside the call:** a record follows an `import()` only when the run opened its target, and the run is in a process of its own. Whether `verifyInProcess` is called is decided by files that are on the list. No test file that calls it resets modules, fakes the clock or changes the folder, and no source of a package reads the environment into a constant as it is loaded, so the later loading changes nothing that a test sees.
+- **Run by me on this head, each file alone through `low.mjs`, all green:** `tests-of-packages`, `import-layers-translate`, `a-defect-refuses-one-declaration`, `a-defect-is-loud`; the eight callers of `verifyInProcess` that do not load the command at the top themselves: `lean-wall-reach`, `walled-build-twice`, `walled-build-without`, `verify-shipped-build`, `compiled-fixpoint`, `kept-library`, `list-with-a-hole`, `two-numbers`, and `lean-wall`, which does; the static steps and the guard part of the gate.
+- **With T-P6-630:** a trial join has no conflict and no type error.
+- **May follow:** T-P6-630 gives `staticImports` its types. Then `opened as null` in `tests-of-packages.test.ts` and the comment above it ("The script has no types") are needless. Without the cast the types are green too (tried on the join).
+- **Not run:** `pnpm check` (the sentinel, PROTOCOL §9.2). Whole suites: in the gate. The gain is calculated and not measured, as the author says.
