@@ -3,7 +3,7 @@ id: T-P6-790
 title: "A literal that begins with the spread of a value that may be `false` (`{ ...(c && { s: \"t\" }), n }`) is accepted, and Lean rejects the module"
 phase: P6
 lane: front
-status: done
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T19:31Z
 size: S
@@ -109,3 +109,7 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 - **Read.** The rule, the guard of `spreadUpdate`, spec 005 and 016, the page for users, the change record.
 - **Run on 472a2a026.** `spread-behind-a-test.test.ts` and `conditional-spread-of-literals.test.ts`: 24 passed.
 - **Not shown on the final code.** The qadi census, the Lean scenarios and the panic files: the author's run was not finished. They were green on b65d93905. A red one stops the landing.
+
+### 2026-12-31T21:43Z · obj-O5 · back to review: two reds
+- **Two reds after the `done` of 1c909ba1f, my fault.** `mutation-expr-s06.test.ts` and `emission-throw-sweep.test.ts` build a merge by hand that has no source for a required key, and expect the internal error TSL-E599. The task had made each such case the refusal TSL-E500. My related tests were chosen by file name, and these two files were not among them.
+- **Repair, bf985faa0, `spread-merge.ts` only.** The refusal stays where the literal has a conditional spread, which may leave the key out. Without one the checker rejects such a program, so the internal error is back: a refusal there would hide a fault of the front end. No test was changed, and no program gets another value.
