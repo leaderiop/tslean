@@ -141,6 +141,11 @@ rejected by Lean), `L1` partial (it uses a built-in that Lean knows nothing abou
 tested (Node gave the same answers), `L4` safe (the model cannot stop in it), `L5` proved (a theorem about it is PROVEN). Each level holds all
 below it, and the row says what stops the next one. In a project the highest is `L2`, since `verify` runs nothing in Node there.
 
+**The score.** `verify: TSL-C3 (D-32)` says how many of the functions, constants and own members of classes are at `L3` or above. A
+member that a class only inherits, a type and a re-export are not counted, and each member of a refused class is counted as not
+reached. The line after it says `NOT VALID` while ts-lean itself is known to prove a false statement about some program: the
+score then says nothing. The line `TSL-C3 (H-15)` is an older count: what Lean accepted, types included.
+
 **A function that Node refutes.** For the repository's own corpus `verify` reads the DRT report
 `.reports/tsl/drt/pr.json`. Where Node answered otherwise than the model, each theorem that is
 about the function, or about one that calls it, stands as `PROVEN OF THE LEAN MODEL ONLY, REFUTED

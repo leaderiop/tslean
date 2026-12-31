@@ -46,11 +46,13 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { ProjectRefused, leanCorpusTranslation, readTsirGoldens } from "../packages/cli/src/corpus.ts"
 import { NO_RESULT_EXIT } from "../packages/cli/src/pipeline/defects.ts"
-import { realmRelianceFigure } from "../packages/cli/src/tsl-c3.ts"
+import { realmRelianceFigure, validityLine } from "../packages/cli/src/tsl-c3.ts"
 import { hasCheckPragma } from "../packages/front/src/project.ts"
 import { withoutDefects } from "../packages/translate/src/index.ts"
 import { GENERALITY_GROUPS, censusCheck, EXTRACTION_FAILED, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
 import { againstNodeLine, renderAgainstNode } from "./lib/census-against-node.mjs"
+import { scoreLine } from "./lib/census-score.mjs"
+import { openFalseStatements } from "./lib/open-false-statements.mjs"
 import { WorkerStopped, requireEnded, requireResult } from "./lib/worker-result.mjs"
 import { leave, leaveNothing } from "./lib/left-files.mjs"
 
@@ -58,6 +60,8 @@ const CORPUS_DIR = "fixtures/generality"
 const OUT_DIR = ".reports/tsl/census/generality"
 const GATE_TSCONFIG = "tsconfig.ts-lean.json"
 const LEAN_ROOT = "TsLeanGenerality"
+/** The open failures, by task, of the unsound suite and of the suite of the false theorems. */
+const EXPECTED_FAILURES = "packages/translate/test/fixtures/unsound-programs/expected-failures.json"
 const EXTRACT_TIMEOUT_MS = 600_000
 const VERIFY_TIMEOUT_MS = 1_200_000
 
@@ -79,7 +83,7 @@ function verifyLibrary(repoRoot, name, project, scratch) {
   })
   requireResult(run, `${name}, verify`, NO_RESULT_EXIT, VERIFY_TIMEOUT_MS)
   const printed = (start) => (run.stdout ?? "").split("\n").find((l) => l.startsWith(start))
-  const line = printed("verify: TSL-C3")
+  const line = printed("verify: TSL-C3 (H-15)")
   if ((run.status !== 0 && run.status !== 1) || !fs.existsSync(report)) {
     const detail = (run.stderr ?? "").split("\n").find((l) => l.trim() !== "") ?? ""
     console.log(`  ${name}: verify exited ${run.status}, no report${detail === "" ? "" : `: ${detail.slice(0, 200)}`}`)
@@ -90,9 +94,11 @@ function verifyLibrary(repoRoot, name, project, scratch) {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "workspace", "tsir", "manifest.json"), "utf8"))
   return {
     manifest: { refused: manifest.refused.map((r) => ({ decl: r.decl })), typeSpans: manifest.typeSpans.map((t) => ({ decl: t.decl })) },
-    declarations: declarations.map((d) => ({ id: d.id, extraction: { status: d.extraction.status }, translation: { status: d.translation.status }, build: d.build, assumptions: d.assumptions.filter((id) => id.startsWith("a:keyed-reads.")) })),
+    declarations,
     // The TSL-C3 line the tool printed: the pure half holds it to the census's own count (H-15).
     printed: line ?? null,
+    // Its line of the score, held to the levels of its own report (D-32).
+    printedScore: printed("verify: TSL-C3 (D-32)") ?? null,
     // Its realm-reliance line, held to the census's own count likewise (T-P6-59).
     printedRealm: printed("verify: realm reliances") ?? null,
   }
@@ -183,7 +189,7 @@ async function measureLibrary(repoRoot, name, scratch) {
   const againstNode = verify === null ? null : compareLibrary(repoRoot, name, project, scratch)
   console.log(`  ${name}: ${stdout.slice(jsonEnd + 1).trim()}`)
   // T-P6-59: the located realm reliances of this extraction (its own manifest, not verify's).
-  const { realmReliances } = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"))
+  const { realmReliances, classMembers = [] } = JSON.parse(fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"))
   const translation = translationsOf(name, outDir)
   return {
     name,
@@ -193,6 +199,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     diagnostics: diagnostics.map((d) => ({ code: d.code, category: d.category, message: d.message, span: d.span })),
     translation,
     realmReliances: realmReliances.map((r) => ({ decl: r.decl, assumption: r.assumption })),
+    classMembers,
     verify,
     againstNode,
     typeInput: { ...typeInput, checkedFiles: checkedFilesOf(repoRoot, project, outcomes) },
@@ -214,6 +221,7 @@ export async function generalityCensusFiles(repoRoot) {
     const census = generalityCensus({
       libraries,
       groups: GENERALITY_GROUPS,
+      expectedFailures: JSON.parse(fs.readFileSync(path.join(repoRoot, EXPECTED_FAILURES), "utf8")),
       header: {
         corpusDir: CORPUS_DIR,
         tsconfig: GATE_TSCONFIG,
@@ -252,9 +260,12 @@ export async function runGeneralityCensus({ repoRoot, check }) {
   const { census, files } = result
   const s = census.summary
   const c3 = s.tslC3
-  console.log(`tsl-census --corpus generality: ${c3 === null ? "TSL-C3 (H-15) not measured end to end" : `TSL-C3 (H-15) ${c3.endToEnd}/${c3.declarations} declarations end to end (${(c3.rate * 100).toFixed(2)} %)`} across ${s.endToEndLibraries}/${s.libraries} scored libraries (pre-H-15 definition: ${(census.retired.extractionRate * 100).toFixed(2)} % at ${census.retired.commit}, retired.md)`)
+  console.log(`tsl-census --corpus generality: ${scoreLine(census)}`)
+  // The plan is no input of the committed files, so the check of these does not read it.
+  console.log(validityLine(census.expectedFailures, check ? null : openFalseStatements(repoRoot)))
+  console.log(`beside it, the older count: ${c3 === null ? "TSL-C3 (H-15) not measured end to end" : `TSL-C3 (H-15) ${c3.endToEnd}/${c3.declarations} declarations end to end (${(c3.rate * 100).toFixed(2)} %)`} across ${s.endToEndLibraries}/${s.libraries} scored libraries (pre-H-15 definition: ${(census.retired.extractionRate * 100).toFixed(2)} % at ${census.retired.commit}, retired.md)`)
   console.log(againstNodeLine(census))
-  const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.tslC3 === null ? "not measured end to end" : `${l.tslC3.endToEnd}/${l.tslC3.declarations} end to end (${(l.tslC3.rate * 100).toFixed(2)} %)${l.verifyAgrees ? ", verify agrees" : ", VERIFY DISAGREES"}`}; realm-reliant ${realmRelianceFigure(l.realmReliance)}; ${l.extracted} extracted, ${l.typeOnly} type-only, ${l.reexport} re-exports, ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
+  const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.score === null ? "" : `${l.score.tested}/${l.score.rows} at L3 or above (${(l.score.rate * 100).toFixed(2)} %); `}${l.tslC3 === null ? "not measured end to end" : `${l.tslC3.endToEnd}/${l.tslC3.declarations} end to end (${(l.tslC3.rate * 100).toFixed(2)} %)${l.verifyAgrees ? ", verify agrees" : ", VERIFY DISAGREES"}`}; realm-reliant ${realmRelianceFigure(l.realmReliance)}; ${l.extracted} extracted, ${l.typeOnly} type-only, ${l.reexport} re-exports, ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
   for (const l of census.libraries) console.log(line(l))
   console.log(`controls (not scored): ${census.controls.uncheckedExtracted} declarations extracted from unchecked input (expected 0)`)
   for (const l of census.controls.libraries) console.log(line(l))

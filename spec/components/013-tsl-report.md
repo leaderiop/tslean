@@ -646,6 +646,7 @@ one entry; one without a place can be missing beside one that has a place.
   function ends, nor that the program throws no error.
 - **A type** is at `L0` or `L2`: it is never run. One that reaches an opaque constant is at `L1`.
 - A project has no DRT report (§2.3), so `verify` gives no level above `L2` there.
+- **The score counts these levels** (T-P6-320, §4 *The score*): a function, a constant or a member that its class writes counts from `L3` on.
 
 `summary` counts the functions and constants at each level, `L0` to `L5`, types apart. The validator judges each level again from the
 rows, and refuses a report in which one differs. The printed text has the level in the row of each declaration, one line with the counts, and one for each
@@ -1473,7 +1474,16 @@ not a claim level: the entry's `level` stays `ASSUMED` (D-08), and the text
 summary prints `verify: input domain <id>: ASSUMED → <after> (<detail>)` for
 each entry, in gate mode too.
 
-**Modules not built, in the score (T-P6-317).** The TSL-C3 line counts the
+**The score (T-P6-320, D-32).** The text summary prints, in gate mode too, `verify: TSL-C3 (D-32): <t>/<r> functions, constants
+and own class members at level L3 or above`, with the count of each level. The rows `<r>` are the values of the front end, refused or
+not, and the members with code that each class writes itself, which the manifest lists (`classMembers`, EL-COMP-005 §8.2): a member of a
+refused class is at `L0`, and an inherited one, a constructor that the class does not write, a re-export and a type are no rows. Where nothing was compared with Node
+the line says that no row can be at `L3`. The next line says whether the score is valid: `NOT VALID`, with the tasks and programs, while the
+suites of false statements expect a program to fail; otherwise that no suite has one, and that an open task about a false statement
+still makes it not valid, which only the generality census reads. It never says that the score is valid. The older count of H-15 follows on
+its own line. The count is `runningScore` (`packages/cli/src/tsl-c3.ts`), and none of it is a field of the report.
+
+**Modules not built, in the older count (T-P6-317).** The TSL-C3 line of H-15 counts the
 declarations of the built modules, whether or not the build step passed, and
 ends with the TypeScript modules that have a translated declaration at
 `not-built`. The generality census prints and records the same list.

@@ -1344,6 +1344,10 @@ other producer or consumer names them through it.
   (§2.1, *Which file is a CommonJS module*), in code-unit order, by their paths from the root of the
   project, also those outside the scope of the manifest. The producer leaves the key out when there is
   none. DRT reads it (EL-COMP-009 §8.6); no version step.
+- **The golden manifest's class members (T-P6-320).** The optional key `classMembers` lists each class that writes members with
+  code, refused or not: `{ decl, members: { id, within? }[] }`, by the path of the file and in the order of the source. `id` is the id that the member has or
+  would have as a declaration. `within` names the constructor of the class, for a function that a field holds: its code is there. They
+  are the rows of the class in TSL-C3 (EL-COMP-013 §4). Absent: no class has one, or an older manifest.
 - **The golden manifest's declaration files (T-P6-554).** The optional key `declaredTypes` lists the declaration files whose
   types the program uses, one row `{ package, files }` for each package: `package` is its name and version
   (`effect@4.0.0-rc.117`), or `null` for the files of the program itself, whose row is the first; `files` are paths from the folder

@@ -21,6 +21,7 @@ import type { HandOffReliance } from "./ownership/external.ts"
 import { filesAssumption } from "./imported-files.ts"
 import { scriptFilesAssumption } from "./script-files.ts"
 import { silencedErrorRefusals } from "./silenced-errors.ts"
+import { classMembers as classMembersOf, type ClassMembers } from "./class-members.ts"
 import { declaredTypesAssumption, declaredTypesOf, type DeclaredTypes } from "./declared-types.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, classesInSource, reachedInSource } from "./ownership/callers.ts"
@@ -103,6 +104,8 @@ export interface ExtractResult {
   readonly realmReliances: readonly RealmRelianceRecord[]
   /** The declaration files whose types the results believe, all of them (T-P6-554): the entry `a:declared-types.1` names five of a package. Absent: none. */
   readonly declaredTypes?: readonly DeclaredTypes[]
+  /** The members that hold code of each class that writes some, refused or not (T-P6-320). Absent: none. */
+  readonly classMembers?: readonly ClassMembers[]
 }
 
 export interface FrontExtractOptions {
@@ -160,6 +163,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
   let exactnessFindings: readonly ExactnessViolation[] = []
   let realmReliances: readonly RealmRelianceRecord[] = []
   let declaredTypes: readonly DeclaredTypes[] = []
+  let classMembers: readonly ClassMembers[] = []
   let types: readonly string[] | undefined
   let annotations: Annotations = new Map()
   const lowered = await extractProgramInternal(tsconfigPath, {
@@ -339,6 +343,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const early = heldEarlyAssumptions(program, outcomes, project, options.repoRoot, () => loaderOfProject(program, project, outcomes, options.repoRoot))
       // The declaration files whose types a result believes (T-P6-554).
       declaredTypes = declaredTypesOf(files, project, outcomes, options.repoRoot)
+      classMembers = classMembersOf(files, outcomes)
       // Every claim that rests on module state, where the program reaches code that nobody read (T-P6-521).
       const unread = [...unreadCode(project.adapter, project.sourceFiles, importsHelpers(project.program)), ...runsText.map((at) => ({ what: "a text that is run as code, a file that is loaded while the program runs, or a part of Node that can do it", at }))]
       const underUnread = unread.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, { ...placesOf(builtIns), loading: unread.map(({ at }) => at) })
@@ -376,7 +381,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
   // extra project pass, only when some module carries an annotation).
   return attachSpecAnnotations(
-    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances, ...(declaredTypes.length === 0 ? {} : { declaredTypes }) },
+    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances, ...(declaredTypes.length === 0 ? {} : { declaredTypes }), ...(classMembers.length === 0 ? {} : { classMembers }) },
     annotations,
     tsconfigPath,
     options.repoRoot,

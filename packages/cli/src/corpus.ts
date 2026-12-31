@@ -72,7 +72,7 @@ const moduleSpan = (modulePath: string): SourceSpan => ({ file: modulePath, star
  * outcomes the TSIR does not (front-end refusals, type statement spans, error
  * diagnostics, realm-assumption-6 reliances, schema input domains). */
 export function tsirGoldenFiles(
-  result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances" | "declaredTypes"> & { readonly schemaDomains?: readonly SchemaInputDomain[]; readonly notEs?: readonly string[] },
+  result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances" | "declaredTypes" | "classMembers"> & { readonly schemaDomains?: readonly SchemaInputDomain[]; readonly notEs?: readonly string[] },
   options: { readonly prefix: string; readonly source: string; readonly scope: string },
 ): { readonly files: Readonly<Record<string, string>>; readonly manifest: GoldenManifest } {
   const inScope = (decl: string): boolean => (idModule(decl) ?? "").startsWith(options.prefix)
@@ -126,6 +126,8 @@ export function tsirGoldenFiles(
     .sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.param - b.param))
   // T-P6-469: the functions that have a receiver, for a report that says `this` where the program does.
   const receivers = result.outcomes.filter((o) => o.receiver === true && inScope(o.decl) && extracted.has(o.decl)).map((o) => o.decl).sort()
+  // T-P6-320: the rows of the classes in TSL-C3, whether a class is refused or not.
+  const classMembers = (result.classMembers ?? []).filter((c) => inScope(c.decl))
   const manifest: GoldenManifest = {
     goldenVersion: GOLDEN_VERSION,
     // The module goldens are envelope-less TSIR modules: this is the version
@@ -143,6 +145,7 @@ export function tsirGoldenFiles(
     receivers,
     ...(result.notEs === undefined ? {} : { notEs: result.notEs }),
     declaredTypes: result.declaredTypes ?? [],
+    ...(classMembers.length === 0 ? {} : { classMembers }),
     // The program's content hash is deliberately NOT recorded: it hashes the in-memory program
     // (incl. advisory diagnostics, which depend on the local TypeScript
     // patch, review I4) and would make the committed manifest environment-sensitive.

@@ -1,10 +1,10 @@
 /**
- * TSL-C3, the generality rate, counted ONE way (T-P6-33, owner ruling H-15;
- * the written definition is `.plan/KPI-GATES.md` § "TSL-C3 counting
- * definition (H-15)"). Both `node scripts/tsl-census.mjs --corpus generality`
- * and `ts-lean verify` count through {@link tslC3}, so they report the same
+ * TSL-C3, the generality rate (`.plan/KPI-GATES.md` § "TSL-C3 counting definition"). The score is that of D-32, {@link runningScore}: of the code that
+ * runs, how much is at level L3. Beside it stands the older count of H-15 (T-P6-33), {@link tslC3}, until the P11 exit. Both `node scripts/tsl-census.mjs --corpus generality`
+ * and `ts-lean verify` count through these two functions, so they report the same
  * numerator and denominator on the same library.
  *
+ * The count of H-15:
  *   - Unit: a declaration outcome of the front end (`v:` value or `t:` type,
  *     status `extracted` / `typeOnly` / `reexport` / `refused`). A type the
  *     front end synthesizes has no outcome and is never a declaration.
@@ -15,12 +15,13 @@
  *     listed ({@link TslC3.notBuilt}); the others keep their count (T-P6-317).
  *   - Type-only outcomes are reported on their own line ({@link TslC3.types}).
  *
- * Pure; its one import is the parser of declaration ids.
+ * Pure.
  * `scripts/lib/census-generality.mjs` imports it from plain Node (type
  * stripping), the CLI from TypeScript.
  */
 
-import { idModule } from "@ts-lean/tsir"
+import { idModule, idName } from "@ts-lean/tsir"
+import type { Level } from "./levels.ts"
 
 export const TSL_C3_DEFINITION = "H-15"
 
@@ -158,9 +159,102 @@ export function reportDeclarations(
   return outcomeDeclarations(outcomes, rows)
 }
 
+/** A member that a class writes itself, with code of its own: {@link GoldenManifest.classMembers} of a manifest. */
+export interface WrittenMembers {
+  readonly decl: string
+  readonly members: readonly { readonly id: string; readonly within?: string }[]
+}
+
+export const SCORE_DEFINITION = "D-32"
+
+/** The score of D-32 over one library, or over several. */
+export interface RunningScore {
+  readonly definition: string
+  /** The denominator: each function and constant, and each member that a class writes itself. */
+  readonly rows: number
+  /** How many of {@link RunningScore.rows} are members of classes. */
+  readonly members: number
+  /** The numerator: at level L3 or above. */
+  readonly tested: number
+  readonly rate: number
+  readonly levels: Readonly<Record<Level, number>>
+  /** Whether the levels know a comparison with Node; without one no row can be at L3. */
+  readonly comparedWithNode: boolean
+  /** How many of {@link RunningScore.tested} are there only under the condition of the keyed reads. Absent when there is none. */
+  readonly underKeyedReads?: number
+}
+
+const COUNTED: ReadonlySet<Level> = new Set(["L3", "L4", "L5"])
+
+/**
+ * The score of D-32 (pure). `rows`: the declarations as {@link tslC3} takes them. `levelOf`: the level of a declaration that has one.
+ *
+ * A row is a function, a constant or a member that its class writes itself. What a class has without writing it (an inherited member, a constructor
+ * that it leaves out, an accessor of a service) is no row, and the members of a refused class are rows at L0: so the denominator stays when a class
+ * is accepted, or gets a subclass. A type and a re-export run nothing and are no rows.
+ */
+export function runningScore(rows: readonly C3Declaration[], classes: readonly WrittenMembers[], levelOf: (id: string) => Level | undefined, comparedWithNode: boolean): RunningScore {
+  const types = new Set(rows.filter((d) => d.id.startsWith("t:")).map((d) => d.id))
+  const ofClass = (id: string): boolean => types.has(`t:${idModule(id)}#${idName(id).split(".")[0]}`) && idName(id).includes(".")
+  const conditionOf = new Map(rows.map((d) => [d.id, d.underKeyedReads === true]))
+  const members = classes.flatMap((c) => c.members)
+  const counted = [...rows.filter((d) => d.id.startsWith("v:") && d.extraction !== "reexport" && !ofClass(d.id)), ...members]
+  if (new Set(counted.map((d) => d.id)).size !== counted.length) throw new Error("runningScore: a row is counted twice")
+  const levels: Record<Level, number> = { L0: 0, L1: 0, L2: 0, L3: 0, L4: 0, L5: 0 }
+  let underKeyedReads = 0
+  for (const row of counted) {
+    const at = "within" in row && row.within !== undefined ? row.within : row.id
+    const level = levelOf(at) ?? "L0"
+    levels[level] += 1
+    if (COUNTED.has(level) && conditionOf.get(at) === true) underKeyedReads += 1
+  }
+  return scoreOf(levels, members.length, comparedWithNode, underKeyedReads)
+}
+
+function scoreOf(levels: Readonly<Record<Level, number>>, members: number, comparedWithNode: boolean, underKeyedReads: number): RunningScore {
+  const at = Object.entries(levels) as [Level, number][]
+  const rows = at.reduce((n, [, count]) => n + count, 0)
+  const tested = at.reduce((n, [level, count]) => n + (COUNTED.has(level) ? count : 0), 0)
+  return { definition: SCORE_DEFINITION, rows, members, tested, rate: rate(tested, rows), levels, comparedWithNode, ...conditional(underKeyedReads) }
+}
+
+/** The score over several libraries: summed numerators over summed denominators (pure). */
+export function combineScores(parts: readonly RunningScore[]): RunningScore {
+  const sum = (pick: (s: RunningScore) => number): number => parts.reduce((n, s) => n + pick(s), 0)
+  const levels: Record<Level, number> = { L0: sum((s) => s.levels.L0), L1: sum((s) => s.levels.L1), L2: sum((s) => s.levels.L2), L3: sum((s) => s.levels.L3), L4: sum((s) => s.levels.L4), L5: sum((s) => s.levels.L5) }
+  return scoreOf(levels, sum((s) => s.members), parts.every((s) => s.comparedWithNode), sum((s) => s.underKeyedReads ?? 0))
+}
+
 const pct = (r: number): string => `${(r * 100).toFixed(2)} %`
 
-/** The one text line of a TSL-C3 count (the census's report and `verify`'s summary print it). */
+/** The text line of the score (the census's report and `verify`'s summary print it). */
+export function runningScoreLine(s: RunningScore): string {
+  const under = s.underKeyedReads
+  return `TSL-C3 (${s.definition}): ${s.tested}/${s.rows} functions, constants and own class members at level L3 or above (${pct(s.rate)}): Lean accepted it, it reaches no built-in without a model, and Node gave the answers of the model; ${Object.entries(s.levels).map(([level, n]) => `${level} ${n}`).join(", ")}; ${s.members} of them are class members${s.comparedWithNode ? "" : "; nothing was compared with Node in this run, so none can be at L3"}${under === undefined ? "" : `; ${under} of them only under the condition of the keyed reads (a:keyed-reads), ${s.tested - under}/${s.rows} (${pct(rate(s.tested - under, s.rows))}) without it`}`
+}
+
+/**
+ * Why a score is not valid (D-32: while a false statement is open it says nothing), or `null`. `expected`: the open failures of the unsound suite
+ * and of the suite of the false theorems, which have one list, by task. `tasks`: the open tasks about a false statement; `null` where the plan was not asked.
+ */
+export function notValid(expected: Readonly<Record<string, readonly string[]>>, tasks: readonly string[] | null): string | null {
+  const failing = Object.entries(expected).flatMap(([task, rows]) => (rows.length === 0 ? [] : [`${task}: ${rows.join(", ")}`]))
+  const why = [
+    ...(failing.length === 0 ? [] : [`programs with a false statement that the suites expect to fail (${failing.join("; ")})`]),
+    ...(tasks === null || tasks.length === 0 ? [] : [`open tasks about a false statement (${[...tasks].sort().join(", ")})`]),
+  ]
+  return why.length === 0 ? null : why.join(" and ")
+}
+
+/** The sentence that stands with each score. */
+export function validityLine(expected: Readonly<Record<string, readonly string[]>> | null, tasks: readonly string[] | null): string {
+  if (expected === null) return "whether the score is valid is not known here: the list of the programs with a false statement is not there"
+  const why = notValid(expected, tasks)
+  if (why !== null) return `the score is NOT VALID: ${why}`
+  return tasks === null ? "no suite has a program with a false statement; the score is still not valid while a task about one is open, which `node scripts/tsl-census.mjs --corpus generality` says" : "the score is valid: no suite has a program with a false statement, and no task about one is open"
+}
+
+/** The one text line of a TSL-C3 count of H-15 (the census's report and `verify`'s summary print it). */
 export function tslC3Line(c: TslC3): string {
   const v = c.values
   const t = c.types

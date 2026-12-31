@@ -14,8 +14,10 @@
  * ({@link RETIRED}, {@link renderRetiredReport}).
  *
  * What it computes, per library and over the scored corpus:
+ *   - TSL-C3 as D-32 counts it (T-P6-320; `census-score.mjs`): of the functions,
+ *     constants and own class members, how many are at level L3;
  *   - the front-end outcomes (extracted / type-only / re-export / refused) and
- *     TSL-C3 under its one counting definition (T-P6-33, H-15;
+ *     beside the score the older count (T-P6-33, H-15;
  *     `packages/cli/src/tsl-c3.ts`, shared with `ts-lean verify`): declarations
  *     extracted, translated and Lean-typechecked over every outcome but
  *     re-exports, type-only outcomes on their own line. The stages come from
@@ -55,8 +57,9 @@
 import { idModule, idName } from "../../packages/tsir/src/ids.ts"
 import { combineTslC3, outcomeDeclarations, realmReliance, realmRelianceFigure, realmRelianceLine, reportDeclarations, tslC3, tslC3Line } from "../../packages/cli/src/tsl-c3.ts"
 import { againstNodeLine, againstNodeOf, againstNodeViolations } from "./census-against-node.mjs"
+import { renderScore, scoreOf, scoreViolations, totalScore } from "./census-score.mjs"
 
-export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/5"
+export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/6"
 
 /**
  * The census groups, as DATA (T-P6-29, D-13 §7): never inferred from a
@@ -333,6 +336,7 @@ export function realmRelianceOf(lib) {
  *   diagnostics: readonly {code: string, category: string, message: string, span: {file: string, start: number}}[],
  *   translation: readonly {id: string, kind: string, status: "emitted" | "refused", code?: string, detail?: string}[] | null,
  *   realmReliances: readonly {decl: string, assumption: string}[],  // the located realm reliances of the TSIR manifest extract wrote
+ *   classMembers?: readonly import("../../packages/cli/src/tsl-c3.ts").WrittenMembers[],  // the members its classes write, of the same manifest
  *   verify?: {manifest: {refused: {decl: string}[], typeSpans: {decl: string}[]}, declarations: {id: string, extraction: {status: string}, translation: {status: string}, build: string}[], printed: string | null, printedRealm: string | null} | null,
  *                                       // `ts-lean verify --project` on the library: its TSIR manifest, report rows and the
  *                                       // `verify: TSL-C3` and `verify: realm reliances` lines it printed (null: none) (verify null: not run)
@@ -410,6 +414,7 @@ function measureLibraries(libraries) {
       if (!codeRows.has(t.code)) codeRows.set(t.code, new Map())
       codeRows.get(t.code).set(lib.name, (codeRows.get(t.code).get(lib.name) ?? 0) + 1)
     }
+    const compared = againstNodeOf(lib)
     const row = {
       name: lib.name,
       project: lib.project,
@@ -419,9 +424,10 @@ function measureLibraries(libraries) {
       typeOnly: count("typeOnly"),
       reexport: count("reexport"),
       refused: refusedRows.length,
+      ...scoreOf(lib, compared.againstNode),
       ...endToEndOf(lib),
       ...realmRelianceOf(lib),
-      ...againstNodeOf(lib),
+      ...compared,
       errorDiagnostics: lib.diagnostics.filter((d) => d.category === "error").length,
       unattributedDiagnostics: unattributed,
       translation: lib.translation === null ? null : { values, types, valueRate: rate(values.emitted, values.extracted) },
@@ -479,6 +485,7 @@ function measureLibraries(libraries) {
       libraries: libraryRows.length,
       measured: libraryRows.filter((l) => l.problem === null).length,
       ...totals,
+      score: totalScore(libraryRows),
       tslC3: measuredC3.length === 0 ? null : combineTslC3(measuredC3),
       endToEndLibraries: measuredC3.length,
       valueTranslationRate: rate(totals.values.emitted, totals.values.extracted),
@@ -578,8 +585,9 @@ export function typeInputOf(lib, group) {
  *   `typeInput: {compilerOptions, tscErrors}` and, for a refused project, `projectErrors: {code}[]`
  * @param {{scored: readonly string[], controls: readonly string[]}} input.groups
  * @param {object} input.header  identification fields copied to the document
+ * @param {Readonly<Record<string, readonly string[]>>} [input.expectedFailures]  the open failures of the two suites of false statements, by task
  */
-export function generalityCensus({ libraries, groups, header }) {
+export function generalityCensus({ libraries, groups, header, expectedFailures = {} }) {
   if (groups === undefined || !Array.isArray(groups.scored) || !Array.isArray(groups.controls)) throw new Error("generalityCensus: groups {scored, controls} is required (membership is data, never inferred)")
   const both = groups.scored.filter((n) => groups.controls.includes(n))
   if (both.length > 0) throw new Error(`generalityCensus: ${both.join(", ")} is both scored and a control`)
@@ -602,6 +610,7 @@ export function generalityCensus({ libraries, groups, header }) {
     unlisted: [...measured].filter((n) => groupOf(n) === null).sort(byString),
     missing: [...groups.scored, ...groups.controls].filter((n) => !measured.has(n)).sort(byString),
     constructRule: CONSTRUCT_RULE,
+    expectedFailures,
     libraries: scored.libraries,
     summary: scored.summary,
     gaps: scored.gaps,
@@ -638,7 +647,7 @@ export function censusViolations(census) {
     // T-P6-59: the realm-reliance column is the figure ts-lean verify prints.
     if (l.verifyPrintedRealm !== undefined) out.push(`${l.name}: ts-lean verify prints ${l.verifyPrintedRealm === null ? "no realm-reliance line" : JSON.stringify(l.verifyPrintedRealm)}, but the census counts ${JSON.stringify(`verify: ${realmRelianceLine(l.realmReliance)}`)}: the census and verify must report one figure (T-P6-59)`)
   }
-  return [...out, ...againstNodeViolations(census)]
+  return [...out, ...scoreViolations(census), ...againstNodeViolations(census)]
 }
 
 /** The top `n` construct gaps of a census document, in rank order. */
@@ -690,7 +699,7 @@ function c3LibraryLine(l) {
 function c3SummaryLine(s) {
   if (s.tslC3 === null) return `**TSL-C3 (H-15): not measured end to end** (no scored library has a verify report); ${s.measured} of ${s.libraries} scored libraries extracted.`
   const c = s.tslC3
-  return `**TSL-C3 (H-15): ${pct(c.rate)}** across ${s.endToEndLibraries} of ${s.libraries} scored libraries (${c.reexports} re-exports left out): ${tslC3Line(c).replace(/^TSL-C3 \(H-15\): /, "")}. End to end = extracted, translated to a Lean declaration of its own id, and in the Lean build of \`ts-lean verify --project\` (the definition: \`.plan/KPI-GATES.md\` § "TSL-C3 counting definition (H-15)"); the census and \`ts-lean verify\` count it through the one \`tslC3\` (\`packages/cli/src/tsl-c3.ts\`) and the census fails when they differ. P6 exit: ≥ 60 %, hard.`
+  return `**TSL-C3 (H-15): ${pct(c.rate)}** across ${s.endToEndLibraries} of ${s.libraries} scored libraries (${c.reexports} re-exports left out): ${tslC3Line(c).replace(/^TSL-C3 \(H-15\): /, "")}. End to end = extracted, translated to a Lean declaration of its own id, and in the Lean build of \`ts-lean verify --project\` (the definition: \`.plan/KPI-GATES.md\` § "The older count (H-15)"); the census and \`ts-lean verify\` count it through the one \`tslC3\` (\`packages/cli/src/tsl-c3.ts\`) and the census fails when they differ. It stands beside the score until the P11 exit, and no gate asks for a share of it (D-32).`
 }
 
 const counts = (m) => {
@@ -712,6 +721,10 @@ export function renderGeneralityReport(census) {
   out.push("# Generality census (TSL-C3)")
   out.push("")
   out.push(`> Generated by \`node scripts/tsl-census.mjs --corpus generality\` (${census.censusVersion}); do not edit. Data: [census.json](census.json). Checked by \`--check\`.`)
+  out.push("")
+  out.push(...renderScore(census))
+  out.push("")
+  out.push("## The older count (H-15)")
   out.push("")
   out.push(c3SummaryLine(s))
   out.push("")
