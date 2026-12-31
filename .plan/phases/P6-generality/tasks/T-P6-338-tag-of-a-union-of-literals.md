@@ -3,7 +3,7 @@ id: T-P6-338
 title: "A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: \"A\" | \"B\"`) is refused TSL-E512 at the union it is a value of"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T20:27Z
 size: M
@@ -25,10 +25,6 @@ touches:
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-796.md"
-  - "packages/translate/test/every-test-is-a-boolean.test.ts"
-  - "packages/translate/test/field-added-by-predicate.test.ts"
-  - "packages/translate/test/contradicting-constants.test.ts"
-  - "packages/translate/test/refused-owner.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -59,9 +55,9 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 3. A record with more than one such tag, or whose fields fit only some variants, stays refused.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/tag-of-a-union-of-literals.test.ts packages/translate/test/text-cast-to-a-tag.test.ts` → exit 0, red before the change
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/tag-of-a-union-of-literals.test.ts packages/translate/test/text-cast-to-a-tag.test.ts` → exit 0, red before the change
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -80,10 +76,14 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 - The conversion is in `convert.ts`; `expr/tags.ts` and `expr/object.ts` need no change. `expr/landing.ts` tells the reference run, and `expr/type-relations.ts` that such a tag is no claim.
 - A text may be neither tag, so it is bound as a value that can fail. That has a place where the value lands itself or in an option, and none inside a list or a record: there a text stays refused, and a boolean tag is converted.
 
-### 2026-12-31T21:24Z · obj-O5 · touches: two tests that were red after the review
-- `every-test-is-a-boolean` names the files that say of a term that it decides; `convert.ts` is one now, with its reason.
-- `field-added-by-predicate`: the row `booleanTag` expected a model failure for a false claim about a boolean tag. The value of the tag decides now, and the answer is Node's.
-
-### 2026-12-31T21:33Z · obj-O5 · touches: two more rows that were refused
-- `contradicting-constants`, row `apartE`: a true claim about a record whose tag decides has Node's value now.
-- `refused-owner`, row `build`: a literal tagged by a union value is what this task serves; it is emitted.
+### 2026-12-31T21:11Z · obj-O5 · handoff
+- **Rule.** A record whose tag is typed as several literals (`{ _tag: k }` with `k: "A" | "B"`, `{ ok: b }`) becomes the variant that the value of the tag names. A boolean tag is an `if` with two arms. A text may be none of the literals where a cast or a predicate claims it, so it is bound, and a false one is a model failure.
+- **Limits.** A text tag inside a list or a record stays refused (TSL-E512): a term there has no place for the failure. So does a record that would fill a field with `none`, a tag that may be absent, a second constant that the record does not say, and a literal that is the tag of no variant.
+- **Module constants.** The reference run judges the tag by the same rule: a false one is TSL-E502, and Lean rejects the same constants without it.
+- **Rows.** 20 functions, equal to Node in Lean at each tag; 6 refused; 4 false constants.
+- **Moved.** The row of `text-cast-to-a-tag` that was refused is accepted now. Spec 008 has the new text of TSL-E512 (CCR-EL-796).
+- **Mutants by hand.** 13 of 13 red. The reviewer found that two of them, which I had called without effect, need rows; they are `castVariant`, `claimedOfThree` and `claimedWithConstant`.
+- **Checks on 8e7015c53, the last source change; all green but one.** Types, test types, front hygiene, spec changes, goldens, corpus, gate readers, recordings, the related tests (388), the generality, translate and qadi censuses, the Lean scenarios, the panic files (431), touches. The guards were red on 1 of 556: a row of the new test accepted any failure. Repaired in 1cdff43ba.
+- **Checks on 9b3a9b0d9 (tests and provenance only after 8e7015c53).** Guards and both tag tests 552 of 552, test types, and the recordings: 597 are what the front end gives.
+- **After 9b3a9b0d9.** One file but this one: 2f85bb235 renames the provenance file of `text-cast-to-a-tag` to the name its row has now, for which `spec-changes` was red. It is green since.
+- **Not run.** `pnpm check`.
