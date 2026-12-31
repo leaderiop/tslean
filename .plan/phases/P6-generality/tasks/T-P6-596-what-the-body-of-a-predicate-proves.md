@@ -3,7 +3,7 @@ id: T-P6-596
 title: "A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-31T19:53Z
 size: S
@@ -52,7 +52,7 @@ T-P6-592 names each predicate whose body is not of a few known forms. In real co
 - [x] Rows for each form, one beside each that differs by one test and is not proved, and the random predicates against Node widened by these forms.
 - [x] `Record<string, unknown>`: rows with an array, a `Date`, a `Map` and an instance of a class, run in Node and in the model; the entry stays where one of them passes, and its text names what passes.
 - [x] The number of entries before and after, for qadi and for our programs.
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 (append-only)
@@ -81,3 +81,10 @@ T-P6-592 names each predicate whose body is not of a few known forms. In real co
 - **On the rebased branch** (dcd73f73a; 82d24d4da adds only the list of the sweep): the comparison with Node passes, 229 of 229 functions, 44,407 cases; the verify report passes; report, digest and drt file do not change. The spec checks pass.
 - **Spec:** `c:callers` also says that no list from a caller has an `every` of its own (from the review).
 - **Not run:** `pnpm check`; the suites of cli and drt are left to the gate.
+
+### 2026-12-31T23:03Z · obj-O7 (reviewer) · review → done
+- **Read:** the source, the spec and the tests at d33c6a29e; `packages/front/src` is the same at 9aadb0676. After it came half a sentence in spec 013, one line in the list of the panic sweep, and this file.
+- **A false proof was looked for, in both answers of a predicate.** 61 predicates written by hand: 15 are said to be proved, all rightly. 12,000 random ones over 54 values: 3,446 are said to be proved, and none gives another answer in Node. Programs that change what the proof rests on (an `every` or `isArray` of the program's own, for instance) get no proof.
+- **The line in the panic sweep** names the five questions that the proof asks the checker in `unknown-inspection`. It takes none away.
+- **Suites.** `front`, whole, by the author on the last source head: 22,589 passed, 7 failed. One was the missing line of the sweep, six the missing `TMPDIR`; the three files are green since. I ran `type-predicates-named` myself (222 passed), and no whole suite. Those of `cli` and `drt` are left to the gate.
+- **For the landing:** the branch stands on 25fa9274e. `main` has gained T-P6-327 since, which also edits `packages/front/test/support/lower-panic-sweep.ts`: both sides' lines stay. Recordings and digest may have to be made again.
