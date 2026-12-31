@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 180 |
-| `claimed` | 28 |
+| `todo` | 179 |
+| `claimed` | 29 |
 | `in-progress` | 8 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1130,7 +1130,7 @@ Sizes: S = 606, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-656](phases/P6-generality/tasks/T-P6-656-a-landing-does-not-measure-a-free-machine-again.md) | The queue keeps its last measurement of the processor, and a run of a landing starts at once when it is recent and good | process | S |  | T-P6-447, T-P6-452 |  | `dropped` | obj-O3 |
 | [T-P6-657](phases/P6-generality/tasks/T-P6-657-members-of-a-derived-class-without-a-constructor-are-compared.md) | No comparison runs a member of a class that writes no constructor | drt | M |  | T-P6-610 |  | `done` | obj-O6 |
 | [T-P6-658](phases/P6-generality/tasks/T-P6-658-trusted-keys-in-linear-time.md) | The arguments of a call are checked for optional fields in a time that grows with their number | front | S |  | T-P6-652 |  | `done` | obj-O7 |
-| [T-P6-659](phases/P6-generality/tasks/T-P6-659-the-tsir-says-why-a-class-has-no-constructor-function.md) | The TSIR says why a class has no constructor function | front | M |  | T-P6-657, T-P6-456, T-P6-680, T-P6-694 |  | `todo` | — |
+| [T-P6-659](phases/P6-generality/tasks/T-P6-659-the-tsir-says-why-a-class-has-no-constructor-function.md) | The TSIR says why a class has no constructor function | front | M |  | T-P6-657, T-P6-456, T-P6-680, T-P6-694 |  | `claimed` | obj-O5 |
 | [T-P6-660](phases/P6-generality/tasks/T-P6-660-two-nodes-of-different-files-are-never-one.md) | Two nodes of different files are never taken for one node | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-661](phases/P6-generality/tasks/T-P6-661-a-row-of-lean-compiled-files-takes-no-11-gib.md) | A row of lean-compiled-files makes no module that imports itself, which took Lean 11 GiB | process | S | ★ | T-P6-615 |  | `done` | obj-O2 |
 | [T-P6-662](phases/P6-generality/tasks/T-P6-662-the-queue-makes-a-suite-give-way-to-a-landing.md) | A suite that no gate started gives its place to a landing that is held back, and goes on afterwards; one of them at a time while a gate runs | process | M | ★ | T-P6-447, T-P6-452 |  | `done` | obj-O3 |

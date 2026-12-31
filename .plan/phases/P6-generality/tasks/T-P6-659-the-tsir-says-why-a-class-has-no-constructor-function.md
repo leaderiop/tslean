@@ -3,9 +3,9 @@ id: T-P6-659
 title: "The TSIR says why a class has no constructor function"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T03:21Z
 size: M
 priority: normal
 depends_on: [T-P6-657, T-P6-456, T-P6-680, T-P6-694]
@@ -15,12 +15,15 @@ touches:
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
   - "packages/tsir/test/**"
-  - "packages/front/src/types/**"
+  - "packages/front/src/types/class-shape.ts"
+  - "packages/front/src/types/collect.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/**"
   - "packages/translate/src/oracle.ts"
   - "packages/translate/test/**"
-  - "packages/drt/src/**"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/src/as-called.ts"
   - "packages/drt/test/**"
   - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/cli/test/**"
