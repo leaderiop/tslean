@@ -40,6 +40,7 @@ touches:
   - "packages/front/test/fixtures/default-parameter-values/tsconfig.json"
   - "packages/front/test/regexp-constants.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/destructuring-parameters.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -105,3 +106,6 @@ let limit = 10                          // never written: E231
 ### 2026-12-31T19:52Z · obj-O1-rev-430 · touches + the panic sweep and one older test
 - The types of a constructor's parameters are a new contained read of the checker: a class in the fixture `default-parameter-values` reaches it, with its entry in the sweep.
 - `regexp-constants.test.ts` pinned the old refusal of a `let` that nothing writes.
+
+### 2026-12-31T20:41Z · obj-O1-rev-430 · touches + one older test
+- `destructuring-parameters.test.ts` pinned the old refusal of a constructor's pattern parameter; it compares it with the same constructor written by hand now.
