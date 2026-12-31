@@ -3,7 +3,7 @@ id: T-P6-630
 title: "The last eight test files have no type error, and the list is empty"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T18:56Z
 size: M
@@ -12,20 +12,18 @@ depends_on: [T-P6-629, T-P6-447, T-P6-452, T-P6-456, T-P6-512, T-P6-520, T-P6-57
 human_gate: null
 touches:
   - "tests/type-errors-open.json"
-  - "tests/gate-readers.test.ts"
-  - "tests/gate-table.test.ts"
-  - "tests/heavy-guards.test.ts"
-  - "tests/heavy-queue.test.ts"
-  - "tests/memory-scope.test.ts"
   - "tests/test-record.test.ts"
-  - "scripts/lib/test-record.mjs"
   - "tests/support/settings-left-out.ts"
-  - "tests/test-reuse.test.ts"
-  - "tests/test-reuse-modules.test.ts"
+  - "tests/check-test-types.test.ts"
+  - "scripts/lib/test-record.mjs"
+  - "scripts/check-test-types.mjs"
+  - "scripts/check-steps/61-typecheck-tests.mjs"
+  - "spec/process/definitions-of-done.md"
+  - "spec/changes/CCR-EL-782.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-782
 ---
 
 # T-P6-630 — The last eight test files have no type error, and the list is empty
@@ -46,6 +44,9 @@ T-P6-629 repaired 49 of the 61 files. The 12 that are left had 174 errors and ar
 
 ## Amendment, 2026-12-29T18:58Z (obj-O7-rev-421, on the coordinator's order)
 The four files that no other task holds (`compare-outputs`, `spec-changes`, `step-record`, `tsl-census-e2e`; 74 errors) are T-P6-651. The other eight have 81 errors. The authors of the tasks that hold them clear the errors of a file when they change it anyway; what is left then is repaired here.
+
+## Amendment, 2026-12-31T11:59Z (obj-O7-rev-421)
+The other seven files were cleared on main by the tasks that changed them; `test-record.test.ts` with 42 errors is the last. With it the list is empty and goes away, with `--write` and all that reads it: from then on any type error in a test is red. So `check-test-types.mjs`, its test, the title of step 61 and the row of the gate table (CCR-EL-782) change too.
 
 ## Acceptance criteria
 - [ ] The list is empty, and the check needs it no longer or says why it stays
