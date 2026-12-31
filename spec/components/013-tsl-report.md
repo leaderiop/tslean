@@ -1123,7 +1123,11 @@ function in the row of each theorem that rests on such an entry, with what the e
 it (`FUNCTION_INPUT_CLAUSES`, `packages/tsir/src/function-input.ts`): `` `f` of g must answer
 equal calls equally and tell apart nothing that the model holds as one ``, `` write nothing it is
 handed and keep none of it `` (T-P6-110), `` read no argument past those its type shows ``
-(T-P6-303). An entry can state each of them alone. The list stands once, in gate mode too (T-P6-716). The entries:
+(T-P6-303). An entry can state each of them alone. The list stands once, in gate mode too (T-P6-716).
+The row of a declaration says the same of its own entries, and names two more assumptions in words
+(T-P6-312): a `try` that can answer for a full stack (`a:realm.5.<name>.<n>`) and a call before its module
+has loaded (`a:held-early.<name>.1`). A module whose loading always throws has no such row: it is refused
+(T-P6-640). The entries:
 
 | The call | Entry |
 | --- | --- |
@@ -1268,7 +1272,7 @@ located realms, and a type predicate beside an `as`.
 | `external` | `a:files.1` | every module, when the program has an import whose file for Node is not known from the files alone (EL-COMP-008) | TSIR module `assumptions` (T-P6-546) |
 | `external` | `a:script-files.1` | each module that is a file without import and export, when the program has a second one, or when its source does not show that no code of it can reach the names of the file (EL-COMP-008) | TSIR module `assumptions` (T-P6-687) |
 | `external` | `a:declared-types.1` | every module, when the program uses a type that a declaration file apart from TypeScript's own states (EL-COMP-007 §9) | TSIR module `assumptions`; its `files: [{ package, files }]` from the manifest's `declaredTypes` (T-P6-554): every such file, by package (`package: null`: the program itself), where the statement names five of a package |
-| `realm-reliance` | `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54) |
+| `realm-reliance` | `a:realm.5.<name>.<n>`, `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54, T-P6-312) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
 | `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.<n>`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
@@ -1520,10 +1524,10 @@ ends with the TypeScript modules that have a translated declaration at
 `not-built`. The generality census prints and records the same list.
 
 **Realm-reliance count (T-P6-59, D-17).** After its TSL-C3 line the text
-summary prints, in gate mode too, `verify: realm reliances: <r>/<e> (realm.6:
+summary prints, in gate mode too, `verify: realm reliances: <r>/<e> (realm.5: <d>, realm.6:
 <a>, realm.7: <b>, realm.8: <c>) extracted declarations rest on a located
-realm.6, realm.7 or realm.8 reliance, …`: `<e>` is the extracted values, `<r>`
-those with at least one record in the manifest's `realmReliances`, and `<a>`,
+realm.5, realm.6, realm.7 or realm.8 reliance, …`: `<e>` is the extracted values, `<r>`
+those with at least one record in the manifest's `realmReliances`, and `<d>`, `<a>`,
 `<b>`, `<c>` those with at least one on that realm. It counts declarations,
 never reliances (each once per realm and once in `<r>`), and never the
 module-wide `realm` entries. The count is `realmReliance`

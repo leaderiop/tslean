@@ -230,6 +230,7 @@ describe("whatever the report file says of a theorem is on the screen", () => {
   })
   // The three families of `realm-reliance` assume different things, and a type predicate is no `as` (T-P6-716).
   it.each([
+    ["a:realm.5.f.1", "realm-reliance", "full stack"],
     ["a:realm.6.f.1", "realm-reliance", "plain data"],
     ["a:realm.7.f.1", "realm-reliance", "`Date`"],
     ["a:realm.8.f.1", "realm-reliance", "time zone"],

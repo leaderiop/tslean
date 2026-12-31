@@ -1700,7 +1700,21 @@ flows structurally into any record declaring those names (Node: with
 `{ ...v }.message` is `undefined`). Assumption 6 is therefore never credited for those three names:
 §6 condition 3 refuses a spread that would copy one (review of T-P3-11).
 
-The ninth (T-P6-322) is about the engine, as the fifth is, and like the fifth it is module-wide only. In
+The fifth is about the stack, which the model does not have. A program that fills it ends in Node with a
+`RangeError`, and nobody takes that for an answer, so the module-wide entry is enough. It is not enough where a
+`try` makes a result of the error: `f(1e6)` is `-5` for `try { return down(n) } catch { return -5 }`, and the
+model gives what `down` would. Each such `try` has a located entry `a:realm.5.<name>.<n>` at the call, and a
+record in `realmReliances` (`caughtOverflows`, `packages/front/src/caught-overflow.ts`; T-P6-312). It is a `try` with
+a `catch`, or with a `finally` that always leaves, and
+
+- a function that its body calls or mentions can lead to one that calls itself, or
+- its function is one that calls itself, or can be called from one, and the body calls anything.
+
+This can name a `try` too many: a recursion that always ends early has an entry too. No entry of its own have
+a recursion through a function that is given, a deep value that a built-in walks (`JSON.stringify`) and an
+error that an Effect catches. The module-wide entry covers them.
+
+The ninth (T-P6-322) is about the engine, as the fifth is, and it is module-wide only. In
 the model a text, a list, a `Map`, a `Set` and a `bigint` have any size. An engine has a greatest one:
 in Node 536870888 UTF-16 code units for a text, 4294967295 elements for a list, about 16.7 million
 entries for a `Map` or a `Set`. An operation that would pass it throws a `RangeError`: `+`, a

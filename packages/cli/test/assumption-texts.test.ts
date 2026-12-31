@@ -107,6 +107,10 @@ const ROWS: Readonly<Record<string, Row>> = {
     holds: "return (await M.f({ v: 1 })) === 0", breaks: "const o = { v: 1 }; const p = M.f(o); o.v = 5; return (await p) === 0",
     words: "ran to completion before the next statement", why: "the caller goes on before `tick` has answered",
   },
+  "realm.5, located": {
+    files: one("const down = (n: number): number => (n <= 0 ? 0 : down(n - 1))\nexport function f(n: number): number { try { return down(n) } catch { return -5 } }"), holds: "return M.f(10) === 0",
+    breaks: "return M.f(1e6) === 0", words: "makes a result of the `RangeError`", why: "a million calls are more than the stack holds, and `f` gives -5",
+  },
   "realm.6, located": {
     files: one("export const f = (o: { readonly v: number }): boolean => ({ ...o }).v === o.v"), holds: "return M.f({ v: 1 })",
     breaks: 'return M.f(Object.defineProperty({}, "v", { value: 1, enumerable: false }))', words: "own, enumerable data properties", why: "`v` is not enumerable, and a spread leaves it out",

@@ -435,7 +435,7 @@ describe("TSL-C3 counting definition (H-15)", () => {
     const report = renderGeneralityReport(doc)
     expect(report).toContain("**TSL-C3 (H-15): 50.00 %** across 1 of 1 scored libraries (2 re-exports left out): 3/6 declarations end to end (50.00 %)")
     expect(report).toContain("; type-only 1/2 end to end (1 translated), 1 type declarations refused")
-    expect(report).toContain("| h@1 | 8 | 2 | 2 | 2 | 2 | 2/3 | 1/2 | 3/6 = 50.00 % | 0/2 (realm.6: 0, realm.7: 0, realm.8: 0) | 2/2 (0 refused) | 1/2 |")
+    expect(report).toContain("| h@1 | 8 | 2 | 2 | 2 | 2 | 2/3 | 1/2 | 3/6 = 50.00 % | 0/2 (realm.5: 0, realm.6: 0, realm.7: 0, realm.8: 0) | 2/2 (0 refused) | 1/2 |")
   })
 
   it("counts a declaration only end to end: extracted, translated and in the Lean build", () => {
@@ -628,11 +628,11 @@ describe("the realm-reliance column (T-P6-59)", () => {
   const translation = ["six", "many", "none", "eight"].map((n) => ({ id: `v:r.ts#${n}`, kind: "function", status: "emitted" }))
   const measured = (realmReliances: Reliance[]) => lib("r@1", { outcomes, diagnostics: [], translation, realmReliances })
   const doc = (l: { name: string; [measured: string]: unknown }) => generalityCensus({ libraries: [l], groups: { scored: ["r@1"], controls: [] }, header: {} })
-  const figure = "3/4 (realm.6: 1, realm.7: 1, realm.8: 2)"
+  const figure = "3/4 (realm.5: 0, realm.6: 1, realm.7: 1, realm.8: 2)"
 
   it("counts declarations, not reliances: once per realm and once in the total, over the extracted values", () => {
     const census = doc(measured(reliances))
-    expect(present(census.libraries[0]).realmReliance).toEqual({ extracted: 4, reliant: 3, realms: { "realm.6": 1, "realm.7": 1, "realm.8": 2 } })
+    expect(present(census.libraries[0]).realmReliance).toEqual({ extracted: 4, reliant: 3, realms: { "realm.5": 0, "realm.6": 1, "realm.7": 1, "realm.8": 2 } })
     expect(census.libraries[0]).not.toHaveProperty("verifyPrintedRealm")
     expect(censusViolations(census)).toEqual([])
     const report = renderGeneralityReport(census).split("\n")
@@ -653,7 +653,7 @@ describe("the realm-reliance column (T-P6-59)", () => {
 
   it("fails the census when ts-lean verify prints another figure, or none", () => {
     const l = measured(reliances)
-    const expected = `verify: realm reliances: ${figure} extracted declarations rest on a located realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total`
+    const expected = `verify: realm reliances: ${figure} extracted declarations rest on a located realm.5, realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total`
     expect(l.verify.printedRealm).toBe(expected)
     // A verify that counts reliances instead of declarations.
     const other = expected.replace("realm.7: 1", "realm.7: 3")

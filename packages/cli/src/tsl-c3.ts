@@ -291,7 +291,7 @@ export function tslC3Line(c: TslC3): string {
 
 /** The realm assumptions the front end locates per declaration (EL-COMP-007 §10; the `assumption` of a manifest
  * `realmReliances` record is `a:<realm>`, its id `a:<realm>.<name>.<n>`). */
-const LOCATED_REALMS = ["realm.6", "realm.7", "realm.8"] as const
+const LOCATED_REALMS = ["realm.5", "realm.6", "realm.7", "realm.8"] as const
 
 type LocatedRealm = (typeof LOCATED_REALMS)[number]
 
@@ -313,18 +313,18 @@ export interface RealmReliance {
  */
 export function realmReliance(rows: readonly C3Declaration[], reliances: readonly { readonly decl: string; readonly assumption: string }[]): RealmReliance {
   const extracted = new Set(rows.filter((r) => r.extraction === "extracted" && r.id.startsWith("v:")).map((r) => r.id))
-  const byRealm: Record<LocatedRealm, Set<string>> = { "realm.6": new Set(), "realm.7": new Set(), "realm.8": new Set() }
+  const byRealm: Record<LocatedRealm, Set<string>> = { "realm.5": new Set(), "realm.6": new Set(), "realm.7": new Set(), "realm.8": new Set() }
   for (const { decl, assumption } of reliances) {
     const realm = LOCATED_REALMS.find((r) => assumption === `a:${r}`)
     if (realm === undefined) throw new Error(`realmReliance: ${decl} relies on ${assumption}, which the count does not know`)
     if (!extracted.has(decl)) throw new Error(`realmReliance: ${decl} relies on ${assumption} but is not an extracted declaration`)
     byRealm[realm].add(decl)
   }
-  const { "realm.6": six, "realm.7": seven, "realm.8": eight } = byRealm
+  const { "realm.5": five, "realm.6": six, "realm.7": seven, "realm.8": eight } = byRealm
   return {
     extracted: extracted.size,
-    reliant: new Set([...six, ...seven, ...eight]).size,
-    realms: { "realm.6": six.size, "realm.7": seven.size, "realm.8": eight.size },
+    reliant: new Set([...five, ...six, ...seven, ...eight]).size,
+    realms: { "realm.5": five.size, "realm.6": six.size, "realm.7": seven.size, "realm.8": eight.size },
   }
 }
 
@@ -335,5 +335,5 @@ export function realmRelianceFigure(r: RealmReliance): string {
 
 /** The one text line of a realm-reliance count (`verify`'s summary prints it after the TSL-C3 line). */
 export function realmRelianceLine(r: RealmReliance): string {
-  return `realm reliances: ${realmRelianceFigure(r)} extracted declarations rest on a located realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total`
+  return `realm reliances: ${realmRelianceFigure(r)} extracted declarations rest on a located realm.5, realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total`
 }

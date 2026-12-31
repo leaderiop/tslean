@@ -94,6 +94,17 @@ export function functionInputsText(ids: readonly string[], statementOf: Readonly
   return [...byDuties].map(([must, names]) => ` · ${names.join(", ")} must ${must}`).join("")
 }
 
+/** What the row of a declaration says beside the functions that it is given: the assumptions `ids` that a reader takes for no assumption of this
+ * declaration, because they speak of when it runs (T-P6-312). */
+const RUN_WORDS: Readonly<Record<string, string>> = {
+  "realm.5, located": "where the stack is full, Node goes on behind its `try`, and the model never does",
+  "held-early": "called before the values that it reads are there, it finds none in Node, and the model has them",
+}
+export function runText(ids: readonly string[], kindOf: ReadonlyMap<string, AssumptionKind>): string {
+  const families = new Set(ids.map((id) => familyOf(id, kindOf.get(id)!)?.name))
+  return Object.entries(RUN_WORDS).map(([family, words]) => (families.has(family) ? ` · ${words}` : "")).join("")
+}
+
 /** What "equal" means in the theorems, and what a function that they are given must not do. None for theorems with neither. */
 export function mergedLines(command: string, theorems: readonly { readonly name: string; readonly assumptions: readonly string[]; readonly equates: boolean }[], statementOf: ReadonlyMap<string, string>): string[] {
   const given = theorems.filter((t) => t.assumptions.some(isFunctionInput))

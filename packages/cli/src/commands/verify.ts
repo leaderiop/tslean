@@ -38,7 +38,7 @@ import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { storeFolder, usedStore } from "../lean/walled-build.ts"
 import { evidenceIn, lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
-import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines, functionInputsText, mergedLines } from "../theorem-words.ts"
+import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines, functionInputsText, mergedLines, runText } from "../theorem-words.ts"
 import type { AssumptionKind } from "../theorem-words.ts"
 import { realmReliance, realmRelianceLine, reportDeclarations, restsOnKeyedReads, runningScore, runningScoreLine, scoreValidity, tslC3, tslC3Line } from "../tsl-c3.ts"
 import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
@@ -1134,7 +1134,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
       const tr = d.translation.status === "refused" ? `translator refused ${d.translation.codes.join(",")}` : d.translation.status
       const proven = d.theorems.filter((t) => t.status === "PROVEN").length
       const unchecked = d.theorems.filter((t) => alone.has(t.name)).length
-      lines.push(`  ${d.id}: ${d.level.reached} · ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${stopMark(d)}${d.node === null ? "" : comparisonText(d.node)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}`)
+      lines.push(`  ${d.id}: ${d.level.reached} · ${ex} · ${tr} · ${d.build} · ${proven} PROVEN / ${d.theorems.length} theorems${unchecked === 0 ? "" : ` (${unchecked} about a function never compared with Node)`}${stopMark(d)}${d.node === null ? "" : comparisonText(d.node)}${d.assumptions.length === 0 ? "" : ` · assumptions ${d.assumptions.join(" ")}`}${functionInputsText(d.assumptions, statementOf)}${runText(d.assumptions, kindOf)}`)
       for (const t of d.theorems) lines.push(rowOf.get(t.name)!)
     }
     // A theorem about nothing that has a row above: a lemma.

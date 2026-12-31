@@ -99,7 +99,7 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     const lines = r.stdout.split("\n")
     const c3 = lines.findIndex((l) => l.startsWith("verify: TSL-C3 (H-15): 6/6 declarations"))
     expect(c3, r.stdout).toBeGreaterThan(-1)
-    expect(lines[c3 + 1]).toBe("verify: realm reliances: 5/6 (realm.6: 0, realm.7: 4, realm.8: 2) extracted declarations rest on a located realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total")
+    expect(lines[c3 + 1]).toBe("verify: realm reliances: 5/6 (realm.5: 0, realm.6: 0, realm.7: 4, realm.8: 2) extracted declarations rest on a located realm.5, realm.6, realm.7 or realm.8 reliance, each counted once per realm and once in the total")
     const { realmReliances } = jsonFrom<{ realmReliances: { decl: string; assumption: string; id: string }[] }>(r, join(out, "ws/tsir/manifest.json"))
     expect(realmReliances.map((x) => [x.decl, x.id])).toEqual([
       ["v:a.ts#at", "a:realm.7.at.1"],

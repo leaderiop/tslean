@@ -48,7 +48,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "a write whose target is not shown", kinds: ["realm"], id: /^a:realm\.1\.(?:(?<decl>.+)\.)?unshown$/, entry: UNSHOWN_ID },
   { name: "a built-in handed to a package", kinds: ["realm"], id: /^a:realm\.1\.(?!unshown$).+\.(?!unshown$)[^.]+$/ },
   { name: "await", kinds: ["realm"], id: /^a:realm\.4\.(?<decl>.+)$/ },
-  ...([[6, "the fields of an object are plain data of its own"], [7, "a value typed `Date` is a real `Date` of this program"], [8, "the time zone of the host does not change during the run"]] as const).map(
+  ...([[5, "a `catch`, or a `finally` that always leaves, never sees the error of a full stack"], [6, "the fields of an object are plain data of its own"], [7, "a value typed `Date` is a real `Date` of this program"], [8, "the time zone of the host does not change during the run"]] as const).map(
     ([n, words]): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`), words }),
   ),
   { name: "sequential", kinds: ["realm"], id: /^a:effect\.sequential\.(?<decl>.+)$/ },

@@ -18,7 +18,8 @@ import { forEachNode } from "@ts-lean/tsir"
 // `a:realm.7.…` reliance besides the module-wide `a:realm.7`. The eighth
 // is what every local-time read relies on (a local getter, `getTimezoneOffset`, a
 // local setter): each carries a located `a:realm.8.…` besides the module-wide
-// `a:realm.8`. The ninth and the tenth, like the fifth, are module-wide only: any call that makes a text or
+// `a:realm.8`. The fifth is located where a `try` can
+// answer for a full stack: `a:realm.5.…` (`caught-overflow.ts`). The ninth and the tenth are module-wide only: any call that makes a text or
 // fills a list relies on the ninth. Where the arguments of a call alone show it to be false, the
 // catalogue names the `RangeError` instead (`textFits`).
 //
@@ -42,6 +43,9 @@ export const REALM_ASSUMPTIONS: readonly string[] = [
   "no text, list, `Map`, `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node)",
   "the program runs in Node: its global object has the names that Node gives it, and none that only a browser has (e.g. `top` or `document.defaultView`)",
 ]
+
+/** The module-wide id of realm assumption 5; a located reliance is `a:realm.5.<name>.<n>`, at a `try` that can answer for a full stack (T-P6-312). */
+export const REALM_FIVE = "a:realm.5"
 
 /** The module-wide id of realm assumption 7 (T-P6-52); a located reliance is `a:realm.7.<name>.<n>`. */
 export const REALM_SEVEN = "a:realm.7"

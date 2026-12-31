@@ -28,7 +28,8 @@ import { callersInSource, classesInSource, reachedInSource } from "./ownership/c
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { programWritableResults } from "./ownership/local.ts"
 import { provisionalBuilderRefusals, rebuildUnionWrites, uncarriedWriteRefusal } from "./lower/receiver-mutation.ts"
-import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_SEVEN } from "./ownership/realm.ts"
+import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM_FIVE, REALM_SEVEN } from "./ownership/realm.ts"
+import { caughtOverflows } from "./caught-overflow.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
 import { noPrototypeRefusals, prototypeAssumptions } from "./no-prototype.ts"
 import { EFFECT_APPLICATIONS, effectAssumptions, schemaInputDomains, type SchemaInputDomain } from "./adapters/effect.ts"
@@ -86,7 +87,7 @@ export interface DeclarationOutcome {
  * declarations, and so which theorems about them, are conditional on it. */
 export interface RealmRelianceRecord {
   readonly decl: DeclId
-  readonly assumption: typeof REALM_SIX | typeof REALM_SEVEN | typeof REALM_EIGHT
+  readonly assumption: typeof REALM_FIVE | typeof REALM_SIX | typeof REALM_SEVEN | typeof REALM_EIGHT
   readonly id: Assumption["id"]
   readonly span: SourceSpan
   readonly note: string
@@ -326,6 +327,13 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         const n = (eightCounters.get(reliance.decl) ?? 0) + 1
         eightCounters.set(reliance.decl, n)
         records.push({ decl: reliance.decl, assumption: REALM_EIGHT, id: `${REALM_EIGHT}.${idName(reliance.decl)}.${n}` as Assumption["id"], span: reliance.span, note: reliance.note })
+      }
+      // The reliances on the fifth (T-P6-312): one located `a:realm.5.<name>.<n>` per `try` that can answer for a full stack.
+      const fiveCounters = new Map<string, number>()
+      for (const { decl, span, note } of caughtOverflows(program)) {
+        const n = (fiveCounters.get(decl) ?? 0) + 1
+        fiveCounters.set(decl, n)
+        records.push({ decl, assumption: REALM_FIVE, id: `${REALM_FIVE}.${idName(decl)}.${n}` as Assumption["id"], span, note })
       }
       realmReliances = records
       // Every call of a function the program is given (T-P6-91, EL-COMP-013 §3): it is assumed to answer equal calls

@@ -24,7 +24,7 @@
  *     `ts-lean verify --project` on the library (its `tsl-report/1` rows and
  *     TSIR manifest); the census also counts verify's own way from them and
  *     fails when the two differ ({@link censusViolations});
- *   - the extracted declarations that rest on a located realm.6, realm.7 or
+ *   - the extracted declarations that rest on a located realm.5, realm.6, realm.7 or
  *     realm.8 reliance (T-P6-59, D-17; {@link realmRelianceOf}), next to the
  *     score and never part of it;
  *   - the translation of what was extracted: emitted / refused by the
@@ -748,7 +748,7 @@ export function renderGeneralityReport(census) {
   out.push(...C3_HEADER)
   for (const l of census.libraries) out.push(c3LibraryLine(l))
   out.push("")
-  out.push("Realm-reliant (T-P6-59, D-17): the extracted declarations that rest on a located reliance `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>` or `a:realm.8.<name>.<n>` (EL-COMP-007 §10), over the extracted declarations. A declaration counts once per realm and once in the total, however many reliances it has; the module-wide `a:realm.<n>` entries every module carries are not counted. It is counted by the `realmReliance` of `packages/cli/src/tsl-c3.ts`, which `ts-lean verify` prints, and changes no TSL-C3 figure.")
+  out.push("Realm-reliant (T-P6-59, D-17): the extracted declarations that rest on a located reliance `a:realm.5.<name>.<n>`, `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>` or `a:realm.8.<name>.<n>` (EL-COMP-007 §10), over the extracted declarations. A declaration counts once per realm and once in the total, however many reliances it has; the module-wide `a:realm.<n>` entries every module carries are not counted. It is counted by the `realmReliance` of `packages/cli/src/tsl-c3.ts`, which `ts-lean verify` prints, and changes no TSL-C3 figure.")
   out.push("")
   out.push("## Type input (per library)")
   out.push("")
