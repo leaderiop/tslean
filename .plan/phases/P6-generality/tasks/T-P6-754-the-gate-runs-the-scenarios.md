@@ -3,7 +3,7 @@ id: T-P6-754
 title: "The gate runs the scenarios of features/ when the code under them changes, and no test waits for the build of another check"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-31T01:45Z
 size: S
@@ -44,3 +44,18 @@ The 15 files of `features/` took 437 s of test time together at their last runs,
 - [ ] `pnpm check` exits 0
 
 ## Handoff log
+
+### 2026-12-31T01:53Z · a091-successor-2 · claimed → review
+- Did: the row `features` of the gate is asked for by every `packages/*/src/`, by `lean/`, `proof/` and the four helpers that the scenarios are made with, and its result counts only for the same code (`reads: CODE`). `scenariosLeftOut` in `check-gate-readers.mjs` holds the records of the scenarios against the table: a file that one of them reads and that does not ask for it is red. What runs every test file alike is in a list there. The probe of `stryker-lean-skip.test.ts` builds its missing target in a workspace of its own, for which no other check holds a lock.
+- Acceptance: on 9a0748fac: `static-steps`, `source-readers`, `guards` and `source-rows` exit 0; 410 tests green in five files (check-plan 270, gate-table 58, gate-readers 35, gate 30, stryker-lean-skip 17). `check-gate-readers --any` was ok on the same code before the last test row. On the records of this machine, with all 15 scenario files, the new comparison names nothing; with the old row it names 780 files. `pnpm check` deferred to the sentinel (§9.2).
+- Kind of change: local, not wide (reviewer a16a6959638695214): a table and tests. Its rows stand in place of a wide run.
+- Not run: the scenarios themselves, whose code did not change.
+- Tree: base 31d1024e9
+- Baseline-only: no
+- Probes: none
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: 9a0748fac
+- Deviations: none
+- Open: 1. The price is calculated, not measured in a gate: at most 437 s of test time for the 15 files at their last runs, the longest 42 s, so about two minutes with four at a time. 2. In the gate logs, red outputs and sentinel logs that are still here, no other test waited for a build of a worktree. `build-lock.ts` is as it was, so a new test that builds in the repository what is never built there would wait again.
+- Next: it stands on main alone and can go into the next landing.
