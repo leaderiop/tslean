@@ -40,6 +40,8 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/fixtures/silenced-type-errors/**"
   - "packages/translate/test/recorded/**"
+  - "packages/translate/test/mutation-expr-s02.test.ts"
+  - "packages/translate/test/mutation-expr-s08.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
