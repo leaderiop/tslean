@@ -3,30 +3,29 @@ id: T-P6-327
 title: "`Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2026-12-31T15:58Z
 size: M
 priority: normal
 depends_on: [T-P6-361]
 human_gate: null
 touches:
-  - "packages/front/src/lower/expr/member-sources.ts"
-  - "packages/front/src/lower/expr/lib-call.ts"
-  - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/structural.ts"
   - "packages/front/src/mono.ts"
+  - "packages/front/src/lower/expr/call.ts"
   - "packages/front/test/record-keys-and-index-signatures.test.ts"
   - "packages/front/test/fixtures/record-keys-and-index-signatures/**"
   - "packages/translate/test/record-keys-and-index-signatures.test.ts"
   - "packages/translate/test/fixtures/record-keys-and-index-signatures/**"
-  - "fixtures/README.md"
-  - "spec/components/015-jscollections-semantics.md"
-  - "spec/README.md"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "spec/changes/CCR-EL-789.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-789
 ---
 
 # T-P6-327 — `Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused
@@ -74,3 +73,7 @@ The three forms extract like their accepted twins.
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/member-sources.ts`, `expr/lib-call.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2026-12-31T15:58Z · obj-O7 · claimed
+- `touches` narrowed to the files of instructions 2 and 3, which nobody holds.
+- Instruction 1 (`keys`, `values`, `hasOwn`) waits: it needs new forms in the hub `forms.ts`, which T-P6-328 and T-P6-766 hold (the cap of PROTOCOL §8.1), and `table.ts` and component 015, which T-P6-328 holds. Its files come in by an amendment when they are free.
