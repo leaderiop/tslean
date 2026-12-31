@@ -204,6 +204,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/keyed-reads-of-the-project.test.ts",
   "packages/front/test/values-of-a-package.test.ts",
   "packages/front/test/declared-for-all-files.test.ts",
+  "packages/front/test/global-declarations.test.ts",
   "packages/front/test/type-predicates-named.test.ts",
   "packages/front/test/types-that-lie.test.ts",
   "packages/front/test/shown-value.test.ts",
