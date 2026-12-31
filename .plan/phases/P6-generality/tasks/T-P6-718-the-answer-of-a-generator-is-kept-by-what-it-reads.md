@@ -3,7 +3,7 @@ id: T-P6-718
 title: "The gate keeps the answer of a generator by the content of what it reads"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O7
 claimed_at: 2026-12-30T19:27Z
 size: S
@@ -148,3 +148,12 @@ Two comments that said "task files alone" are corrected for T-P6-724, on the coo
   - **Limits:** a removal that is not tried again is seen by no row. Old answers are not cleared away. The digest and the tests of tsir are always asked again.
   - **Recordings, regenerated artifacts, flakes, baseline-only:** the one red was a fault of timing in `tests/gate-stages.test.ts`, "the queue knows of the quick checks while they run, and no longer" (ENOENT of `owner.json`). It comes from T-P6-733 and is on main too; the file was green three times of three on baaeed332. T-P6-747 repairs it.
   - **Valid for:** 18ff515b8, and each rebase of it whose range-diff shows only equal commits.
+
+### 2026-12-31T01:15Z · obj-O7 · done → review
+**Two red rows in `tests/kept-results.test.ts`**, which I had not run; O3 found them. They counted the marks, and a dropped file has one more since baaeed332.
+- The mark stays. Without it, a green run that began before the drop could write the refuted record back. It is on the hash of one file name, so no record of another file is ended. Records last 3 days and marks 14, so the common mark that takes the place of old ones ends nothing that would still count.
+- What is otherwise than before: a green run of the same file that began before the drop and ends after it, also with other inputs in another worktree, loses its record and runs once more. The comment of `dropRecord` says so.
+- The rows name the marks now, and ask which files are reused afterwards. Red with a mistake: the drop marks the other files too; it marks nothing.
+- `affected-tests.mjs --run` was stopped on the coordinator's order. 5 of its 431 files had run, green; the gate of the round runs all.
+
+**Run on d261eaeb3, green:** `tests/kept-results.test.ts` whole, static-steps, types of the tests.
