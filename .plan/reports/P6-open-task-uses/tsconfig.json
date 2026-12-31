@@ -1,0 +1,1 @@
+{ "compilerOptions": { "strict": true, "noEmit": true, "target": "esnext", "lib": ["esnext"], "types": [] }, "files": ["control.ts"] }

@@ -1,0 +1,32 @@
+# Uses of the open P6 tasks in the real programs
+
+Measured on 2026-12-31 on main b87e53c69 (before T-P6-323), by obj-O5, by order of the coordinator: which ready P6 task helps a real program. Programs: qadi core at the pin and the five libraries of `fixtures/generality`.
+
+- `node .plan/reports/P6-open-task-uses/uses.mjs [--places]` counts the shapes in the sources. It reads `control.ts` first, which has each shape once, and stops when it misses one.
+- `node --experimental-strip-types .plan/reports/P6-open-task-uses/refusals.mjs [<text or code>]` lists the refused declarations with the reason.
+
+**Alone** means that every refusal reported for a declaration has this cause. The front end often reports only the first cause, so it is an upper bound. Luxon is refused as a whole (TSL-E007), so it counts for the uses only.
+
+| Task | Alone | Uses | Note |
+|---|---:|---:|---|
+| T-P6-511 | 2 | 1 | qadi: `hydrationDropReasons`, `isHydrationDropReason` |
+| T-P6-343 | 0 | 24 | qadi: 21 with a block, a default or a pattern, 3 by name; table below |
+| T-P6-356 | 0 | 15 | calls of `match` on a text; the refused ones have other causes |
+| T-P6-249 | 0 | 6 | qadi; five in generic functions, one behind an intersection |
+| T-P6-338 | 0 | 5 | zod, all in classes |
+| T-P6-230, 236, 261, 288, 339, 342, 346, 347, 355 | 0 | 0 | |
+| T-P6-269 | 0 | not counted | nine refusals with TSL-E246 were read; none looks like the case of the task |
+
+Not about refusals: T-P6-596 (entries for predicates: qadi 6, std-semver 2), T-P6-487 (a reason), T-P6-695 (would refuse more; 0 such writes). Not counted: T-P6-450, T-P6-673. About tools: T-P6-502, 505, 550, 575, 728.
+
+## What stands before T-P6-343
+Its 24 places are in 17 declarations of qadi. The first refusal of each:
+
+| Cause | Declarations | Places |
+|---|---:|---:|
+| TSL-E122, a generic function that no call gives a type | 6 | 6 |
+| TSL-E401, a member of Effect that is not modelled (`Effect.suspend` 2, `Clock.currentTimeMillis` 1, `.pipe` 1) | 4 | 5 |
+| TSL-E402, a `Layer`, recognized and never verified | 2 | 8 |
+| TSL-E101, E104, E115, E205, E230 | 1 each | 5 |
+
+No cause stands before most of them.
