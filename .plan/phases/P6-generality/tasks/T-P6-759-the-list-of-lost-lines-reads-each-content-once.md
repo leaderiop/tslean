@@ -3,7 +3,7 @@ id: T-P6-759
 title: "The list of the lost lines reads each content once and in parts, so that a branch that was often laid anew is judged"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T02:17Z
 size: S
@@ -35,10 +35,27 @@ On `tsl/T-P6-740-R7-8` and `tsl/T-P6-751-R7-8` it stops with `git cat-file --bat
 3. What git cannot answer still ends the script with an error.
 
 ## Acceptance criteria
-- [ ] A row: a file that no base changed is read once, however many trees have it. Red before the change.
-- [ ] Rows: the list is the same when it is read in small parts; an error of git in the middle ends the script.
-- [ ] Both branches of the finding have their list. A branch that was judged before has the same list as before.
+- [x] A row: a file that no base changed is read once, however many trees have it. Red before the change.
+- [x] Rows: the list is the same when it is read in small parts; an error of git in the middle ends the script.
+- [x] Both branches of the finding have their list. A branch that was judged before has the same list as before.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T03:18Z · obj-O5 · claimed → review
+- Did: `scripts/check-lost-lines.mjs`: `load` first asks git for the id and the size of each file (`cat-file --batch-check`), then reads each content once by its id, in parts of at most 64 MiB (a larger file is a part of its own). The lines of a file and the changes between two are kept by the id too. `tests/check-lost-lines.test.ts`: four rows.
+- **Lists, new against old.** The old script stops on the two branches of the finding, and on `tsl/T-P6-683-rows`, with `ENOBUFS`. A temporary copy of it with a limit of 4 GiB, and nothing else changed, gives a list; it is byte for byte that of the new script:
+  - `tsl/T-P6-740-R7-8`: 207 s and 4.7 GiB of memory before, 72 s and 0.6 GiB now.
+  - `tsl/T-P6-751-R7-8`: 130 s and 3.8 GiB, 59 s and 0.6 GiB.
+  - `tsl/T-P6-683-rows`: 70 s and 3.8 GiB, 37 s and 0.6 GiB.
+  - `tsl/O5-705-library-calls`, which the old script judges as it is: the same list.
+  - `tsl/O5-514-node` (192 commits): the old script runs out of memory in Node; the new one gives a list in 8 min. Nothing to compare it with.
+- Acceptance, on b91ac438b (tree e8ccbe6e8; base 919a4d718): `tests/check-lost-lines.test.ts` exit 0, 58 passed; static-steps, guards, source-readers, source-rows, test-lists exit 0; `check-gate-readers.mjs --any --since 0` exit 0, 1233 of 1234 test files have a record that counts. After it only this file changes. `pnpm check` not run (§9.2).
+- Baseline-only: no
+- Probes: with the old script two of the four rows are red: "each content is read once" and "the list is the same when each file is a part of its own". The two rows for an error of git are green with it too: they hold what was already so.
+- Regenerated artifacts: none
+- Flakes: none
+- Deviations: none
+- Open: none
+- Next: a long branch still takes minutes (`tsl/O5-514-node`: 8); where that time goes was not measured.
