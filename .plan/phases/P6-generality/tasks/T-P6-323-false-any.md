@@ -40,6 +40,7 @@ touches:
   - "packages/front/test/fixtures/construct-coverage/rows/expressions.ts"
   - "spec/components/016-construct-coverage.md"
   - "docs/unsupported-features.md"
+  - "packages/translate/test/name-capture.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -111,3 +112,6 @@ A type is `any` only where the checker says the value really is.
 
 ### 2026-12-31T18:35Z · obj-O5 · touches
 - The coverage samples `return 2n` and `a === 2n`, the row `BigIntLiteral` of spec 016 (one cell; T-P6-786 has another cell) and the page for users showed a bigint literal as refused (found by a868d9042a7000864; allowed by the coordinator).
+
+### 2026-12-31T19:18Z · obj-O5 · touches
+- The test of invented names read the tail of a hexadecimal numeral (`0xff`, which a bigint literal now gives) as a name; its tokenizer reads the numeral whole.
