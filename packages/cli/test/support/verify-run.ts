@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, vi } from "vitest"
-import { runVerify } from "../../src/commands/verify.ts"
 import type { ReportStep } from "../../src/commands/verify.ts"
 import type { LeanProgram, LeanInspection, LeanToolchain } from "../../src/lean/index.ts"
 import { runCommand } from "../../../../tests/support/run-command.mjs"
@@ -49,8 +48,10 @@ export function testStore(prefix: string): string {
   return dir
 }
 
-/** `ts-lean verify` in this process (T-TRK-03), with the given Lean toolchain; the console lines it printed are returned. */
+/** `ts-lean verify` in this process (T-TRK-03), with the given Lean toolchain; the console lines it printed are returned. The command is loaded here and not
+ * above: it brings the whole tool, and many test files take only a folder or a project from this module (T-P6-781). */
 export async function verifyInProcess(argv: readonly string[], toolchain: LeanToolchain, store: string | null = null): Promise<{ code: number; stdout: string }> {
+  const { runVerify } = await import("../../src/commands/verify.ts")
   const lines: string[] = []
   const keep = (...parts: unknown[]): void => {
     lines.push(parts.map(String).join(" "))

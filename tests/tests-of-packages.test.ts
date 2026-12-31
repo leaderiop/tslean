@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
@@ -99,6 +99,22 @@ describe("the readers of a change under packages/", () => {
     expect(readersOf(["packages/front/src/extract.ts"], from)).toEqual({ files: [noted], left: [] })
     // Until T-P6-720 it read them too, by an import that nothing in it used.
     expect(DECLARED).toHaveProperty([reuse, "reads"])
+  })
+})
+
+describe("what vitest loads before every test file", () => {
+  it.each([[SET_UP, ["packages/translate/src/defect-log.ts"]], ["scripts/lib/leftovers-setup.mjs", []]])("%s takes nothing of a package but %j: it is on the list of every test file (T-P6-781)", (file, taken) => {
+    expect(readFileSync(path.join(ROOT, "vitest.config.ts"), "utf8")).toContain(`"${file}"`)
+    expect([...staticImports(worktree(ROOT), file)].filter((each) => each.startsWith("packages/") && each !== file)).toEqual(taken)
+  })
+})
+
+describe("what the tests of `ts-lean verify` share", () => {
+  it("loads the command only in a test file that calls it: else each of them ran again after every change of the tool (T-P6-781)", () => {
+    const shared = "packages/cli/test/support/verify-run.ts"
+    const sources = (opened: Set<string> | null) => [...staticImports(worktree(ROOT), shared, new Map(), opened)].filter((each) => /^packages\/[^/]+\/src\//.test(each))
+    expect(sources(new Set())).toEqual([])
+    expect(sources(null)).toContain("packages/cli/src/commands/verify.ts")
   })
 })
 

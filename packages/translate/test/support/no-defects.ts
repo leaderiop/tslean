@@ -1,5 +1,5 @@
 import { afterAll, afterEach } from "vitest"
-import { defectLog } from "../../src/defects.ts"
+import { defectLog } from "../../src/defect-log.ts"
 import type { Defect } from "../../src/defects.ts"
 
 export { defectLog }

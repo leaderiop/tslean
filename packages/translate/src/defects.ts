@@ -70,10 +70,6 @@ export const isRefusal = (error: unknown): boolean => error instanceof Translato
 /** The most declarations refused `TSL-E599` in one program. Each costs a part of a translation, and so many have one cause. */
 export const MOST_DEFECTS = 20
 
-/** Every defect met, in order. Test-only, never exported from the package: a test that meets one it did not ask for fails
- * (`test/support/no-defects.ts`). */
-export const defectLog: Defect[] = []
-
 /** Whether the error says that the stack ran out. */
 const ranOut = (error: unknown): boolean => error instanceof RangeError && /call stack/i.test(error.message)
 
