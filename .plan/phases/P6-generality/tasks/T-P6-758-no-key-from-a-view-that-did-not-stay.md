@@ -3,7 +3,7 @@ id: T-P6-758
 title: "A test file whose view did not stay as it was made gets no key, and a row of the gate rests on no order"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T02:15Z
 size: S
@@ -49,7 +49,26 @@ The row of `tests/gate-together-made.test.ts` "nothing moves: it ran once, in th
    The two tracked files under `.lake/config/0`, which nothing opens, go in a commit of their own (296575f43); it may land before the rest.
 
 ## Acceptance criteria
-- [ ] Rows for a view that goes in the first run, for one that loses files in the second, and for one that is exchanged; each has a key on the code before.
-- [ ] The row of the gate is green in every order of the two starts, and red when the check runs before the gate.
-- [ ] The step `extraction-dashboard`, run twice, leaves the file with its time of the last change; another content is red, and the message names the command that writes it.
-- [ ] The entry lists which other checks of the gate write a tracked file while suites run beside them.
+- [x] Rows for a view that goes in the first run, for one that loses files in the second, and for one that is exchanged; each has a key on the code before.
+- [x] The row of the gate is green in every order of the two starts, and red when the check runs before the gate.
+- [x] The step `extraction-dashboard`, run twice, leaves the file with its time of the last change; another content is red, and the message names the command that writes it.
+- [x] The entry lists which other checks of the gate write a tracked file while suites run beside them.
+
+## Handoff log
+
+### 2026-12-31T06:37Z · obj-O7-rev-421 · in-progress → review
+- **No key from a view that did not stay:** each view notes path, inode and time of the last change of all that lies in its lower layers. When that is another text at the end of either run, the record has no key and says "its view was changed while it ran". `test-record.mjs prove` calls such a run not the same. The guard costs about 0.1 s of processor for each of the two runs.
+- **A folder of its own:** `prove-<pid>-<letters>`. A left folder of an earlier process with the same number made the run red (EEXIST); found by the review of T-P6-756.
+- **The row of the gate:** only the gate gives the slow check `--kept`, and the test world now notes a start without it. The row asks who started the check, not which of two starts was noted first.
+- **Red before:** the four rows of tests/declared-inputs.test.ts on the old code; the row of the gate when the check runs before the gate. Green three times each on the new code.
+- **Limit:** what goes and comes back within a run as the very same files is not seen; no program here does that.
+- **A check that wrote a tracked file:** `spec/scripts/extraction-dashboard.ts` wrote its file on every run. It now compares, is red with the command to run when the file is old, and writes with `--write` only. Nothing read the file it had just written: `scripts/g2-pack.mjs` takes its output, and the file has not changed since 2026-09-27. `NOT_MADE` names it, with the reason why no landing makes it. The new row is red on the old script.
+- **The other checks of the gate, by code:** all that have a committed file compare it (`--check`, or the step in a folder of its own): goldens, corpus Lean, loops, grids, judge, recorded TSIR, scenarios, censuses, drt, digest, tokens, determinism, report claims, generality proofs. `src/cli.ts` and `src/report.ts` write only when they are given a folder, and no check gives one.
+- **The same by the clock:** in the two landing places, no other tracked file was written, apart from git and the generators that run before or between gates, while suites ran. Seen for the logs that are kept there, not for every gate ever run.
+- **Two tracked files that nothing uses:** `.lake/config/0/lakefile.olean.lock` and `.trace` came from another machine on 2026-09-23. Only Lake's loader of a `lakefile.lean` opens them (`importConfigFile`, by reading the source of Lake in Lean 4.34.0); this repository has had a `lakefile.toml` since its first commit with Lake. Without them `lake env` and `lake -R env` end with 0 and do not make the folder. So no Lake process holds that lock, and they have cost no record. Their removal is the last commit of the branch, d9bd2eeaf, approved by obj-O1-rev-430 as 296575f43. The gate has no rule for the paths and runs every check for it, so the task goes with a round that does so anyway.
+- **One effect of that removal (found in the review):** they were the only files of `.lake` in git, so a fresh checkout has no `.lake` before its first build. `worktree().names("")` in `scripts/lib/test-record.mjs` leaves out only `.tmp`, so `.lake/` is one of the names in the root. In a new worktree a record that lists the root is therefore not found before the first build, and a view that is measured while that build makes the folder gets no key. Both cost time once for each new worktree and make no result wrong. To leave `.lake` out as well would end all records, so it waits for a change of that file that does so anyway.
+- **The protocol:** the sentence about `pnpm check` in the primary checkout named the dashboard as a file that it writes. No example is left, so it gives another reason; the rule is the same.
+- **Found by the gate part `source-readers` (red on 215d84b48, two rows of tests/test-tree-purity.test.ts):** (a) the new row of tests/pipe-11-lean-run.test.ts called its report `file`, a name that stands for a repository path in the same file; it has a name of its own now. (b) The folder of a view is made with `mkdtempSync` in the folder of records, not under the temporary root. It is added to `CWD_SCRATCH_ACCEPTED` with its reason: `startViews` refuses a folder of records inside the worktree, and what a killed run left is looked for beside the records. **This makes a list of exceptions longer: please judge it.**
+- **The row of the gate in every order:** by the way it is written, for it reads no order any more. The two orders were not forced one by one.
+- **Checks on d9bd2eeaf** (on main 9bdb9c0ae): types; test-tree-purity 37 tests, gate-table 58, check-plan 270, pipe-11-lean-run 20, gate-together-made 37, declared-inputs 36 (in both views); gate parts source-readers, static-steps, guards, source-rows, documents, test-lists, script-steps-lean, gate-readers: all green. On 215d84b48, before the rebase, `script-steps-lean` left `.reports/data/extraction-dashboard.json` with its inode and both times. On the commits before that, on an older base: shadow-extractions 24, vitest-projects 13, tests-of-packages 9, test-reuse 108 tests, green; not run again.
+- **Not run:** `pnpm check`.
