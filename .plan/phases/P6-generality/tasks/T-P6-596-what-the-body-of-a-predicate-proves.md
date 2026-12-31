@@ -3,9 +3,9 @@ id: T-P6-596
 title: "A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2026-12-31T19:53Z
 size: S
 priority: normal
 depends_on: [T-P6-592]
