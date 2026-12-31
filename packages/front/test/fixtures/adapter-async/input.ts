@@ -54,6 +54,11 @@ export async function bigFee(units: number): Promise<bigint> {
   return units > 100 ? 5n : 1n
 }
 
+// The returned value whose own type (`Map<any, any>`) has no form: it takes the `T` of the async function's `T | PromiseLike<T>` contextual type.
+export async function noFees(): Promise<Map<string, number>> {
+  return new Map()
+}
+
 export async function catches(a: number): Promise<number> {
   try {
     return await rejecting(a)

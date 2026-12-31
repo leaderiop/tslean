@@ -200,6 +200,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-nameless-signature" },
   // T-P6-265: `f?: T`, `T & {}` and `NoInfer<T>` in instances of generic functions, so a lost read of what `T` is bound to never drops one of its nils.
   { fixture: "nonnull-type-parameter" },
+  // T-P6-323: `let x;` typed by its uses, and `new Map()` by its place, so a lost read of one use never gives a narrower type.
+  { fixture: "false-any" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -715,6 +717,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-unread-code": ["canonicalSymbol", "resolveAll", "symbolAt", "typeAt", "unionParts", "callSignatures"],
   "panic-nameless-signature": ["resolveAll"],
   "nonnull-type-parameter": ["typeSymbol", "typeText"],
+  "false-any": ["symbolAt", "typeAt", "literalsAsKinds", "isAssignable", "shorthandValueSymbol"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
