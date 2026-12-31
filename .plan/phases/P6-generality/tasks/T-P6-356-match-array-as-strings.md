@@ -3,15 +3,17 @@ id: T-P6-356
 title: "The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`)"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7
+claimed_at: 2026-12-31T20:28Z
 size: S
 priority: normal
 depends_on: [T-P6-326]
 human_gate: null
 touches:
   - "packages/translate/src/convert.ts"
+  - "packages/front/src/lower/receiver-mutation.ts"
+  - "packages/front/test/match-array-as-strings.test.ts"
   - "packages/translate/test/match-array-as-strings.test.ts"
   - "packages/translate/test/fixtures/match-array-as-strings/**"
   - "packages/translate/test/comments-and-checker-panic.test.ts"
@@ -56,3 +58,7 @@ export function k3(s: string): readonly number[] { const m = s.match(/a/g); retu
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T20:28Z · obj-O7 · claimed
+- **What the real programs need, read in `.plan/reports/P6-open-task-uses/`.** Of the 15 calls of `match`, none is refused only for the reason of this task. `validateAndParse` of compare-versions stops at `match.shift()` on its own match array (TSL-E313): that comes into this slice. The functions of std-semver read `.groups`, but their expressions are `new RegExp` of a computed text (T-P11-13), so `.groups` would free none of them. Those of tempo stop at other causes.
+- `touches` += `receiver-mutation.ts` for the `shift`, and a front test.
