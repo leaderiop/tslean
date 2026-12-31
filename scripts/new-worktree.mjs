@@ -14,6 +14,7 @@
  * - pnpm takes a store for each device, at its top. Here that place is a link to the store of the primary checkout, so that each later `pnpm install` finds that one too, and no
  *   second store fills the disk.
  */
+import "./lib/handed-over.mjs"
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, rmdirSync, symlinkSync } from "node:fs"
 import path from "node:path"
