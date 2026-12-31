@@ -202,20 +202,18 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     for (const folder of ["/tmp", "/tmp/", tree]) expect(() => clearRuns(folder, none)).toThrow(`a test does not clear ${folder}`)
     symlinkSync("/tmp", path.join(base, "link"))
     expect(() => clearRuns(path.join(base, "link"), none)).toThrow("a test does not clear")
-    const left = mkdtempSync(`/tmp/tr${gone()}-`)
-    mkdirSync(path.join(left, "t"))
-    try {
-      for (const folder of [base, "/tmp"]) {
-        vi.stubEnv("TMPDIR", folder)
-        ownFolder(none)!()
-        expect(existsSync(left)).toBe(true)
-      }
-      const program = `import { ownFolder } from ${JSON.stringify(path.resolve("scripts/lib/temporary-room.mjs"))}; ownFolder(console.log)()`
-      expect(runCommand(process.execPath, ["--input-type=module", "-e", program], { env: { ...process.env, TMPDIR: base } })).toEqual({ code: 0, stdout: "", stderr: "" })
-      expect(existsSync(left)).toBe(true)
-    } finally {
-      rmSync(left, { recursive: true })
+    // Its own /tmp for what the row starts: in the real one any run of this machine may clear what lies there.
+    const box = path.join(base, "box")
+    const left = path.join(box, `tr${gone()}-aaaaaa`)
+    for (const folder of [path.join(left, "t"), path.join(box, "other")]) mkdirSync(folder, { recursive: true })
+    const program = `import { ownFolder } from ${JSON.stringify(path.resolve("scripts/lib/temporary-room.mjs"))}; ownFolder(console.log)()`
+    const start = (env: Record<string, string | undefined>) => {
+      expect(runCommand("bwrap", ["--dev-bind", "/", "/", "--bind", box, "/tmp", process.execPath, ASKABLE, "--input-type=module", "-e", program], { env })).toEqual({ code: 0, stdout: "", stderr: "" })
+      return existsSync(left)
     }
+    for (const TMPDIR of ["/tmp/other", "/tmp"]) expect(start({ ...process.env, TMPDIR }), TMPDIR).toBe(true)
+    const { VITEST_WORKER_ID: _, ...real } = process.env
+    expect(start({ ...real, TMPDIR: "/tmp/other" }), "a real run clears it").toBe(false)
   })
 
   it("a folder that nobody may read goes too when it is of this user; else it stays, and that is said", () => {
