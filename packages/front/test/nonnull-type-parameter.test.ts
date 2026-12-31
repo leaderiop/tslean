@@ -10,6 +10,9 @@ const REFUSED = "packages/front/test/fixtures/nonnull-type-parameter"
 const ACCEPTED = "packages/translate/test/fixtures/nonnull-type-parameter"
 const str: TsirType = { k: "str" }
 
+/** A mapped type beside the parameter lists no properties: taken for `{}`, the fields of its argument were lost. */
+const MAPPED = Object.fromEntries(["partial", "required", "readonlyOf", "recordOf", "pick", "omit", "ownMapped", "boxed"].map((name) => [name, ["TSL-E108"]]))
+
 describe("a type parameter without its nils (T-P6-265)", () => {
   it("the record of an instance is that of the same type at concrete arguments", async () => {
     const { program, outcomes } = await extractProgram(`${ACCEPTED}/tsconfig.json`, { repoRoot: REPO })
@@ -51,6 +54,23 @@ describe("a type parameter without its nils (T-P6-265)", () => {
   it("more than `{}` beside the parameter, and an argument with no value but a nil, stay refused", async () => {
     const { outcomes } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
     const codes = Object.fromEntries(outcomes.flatMap((o) => (o.status === "refused" ? [[o.decl.slice(o.decl.indexOf("#") + 1).split("__")[0]!, o.codes] as const] : [])).filter(([name]) => !name.startsWith("only")))
-    expect(codes).toEqual({ putNull: ["TSL-E123"], putUndefined: ["TSL-E108"], beside: ["TSL-E103"], besideLiteral: ["TSL-E103"], either: ["TSL-E103"], taken: ["TSL-E103"], something: ["TSL-E108"], more: ["TSL-E108"], anyObject: ["TSL-E108"], never: ["TSL-E108"] })
+    expect(codes).toEqual({ putNull: ["TSL-E123"], putUndefined: ["TSL-E108"], beside: ["TSL-E103"], besideLiteral: ["TSL-E103"], either: ["TSL-E103"], taken: ["TSL-E103"], something: ["TSL-E108"], more: ["TSL-E108"], anyObject: ["TSL-E108"], never: ["TSL-E108"], ...MAPPED, indexed: ["TSL-E116"], conditional: ["TSL-E105"], over: ["TSL-E216"], overNoInfer: ["TSL-E216"], overBox: ["TSL-E216"], overAlias: ["TSL-E216"], assigned: ["TSL-E214"] })
+    expect(outcomes.find((o) => o.decl.endsWith("#overText"))?.status).toBe("extracted")
+  })
+
+  it("a `null` or an `undefined` within a `NoInfer` is a value of the optional field", async () => {
+    const { program } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
+    const [module] = program.modules
+    const field = (name: string): unknown => {
+      const type = module!.functions.find((fn) => fn.name.startsWith(name))?.params[0]?.type
+      const record = module!.types.find((d) => type?.k === "ref" && d.id === type.decl)
+      return record?.k === "record" ? record.fields[0] : type
+    }
+    const n: TsirType = { k: "ref", decl: `t:${REFUSED}/input.ts#N` }
+    expect(field("noInferNull")).toEqual({ name: "g", type: { k: "option", some: n, none: "both" }, optional: true })
+    expect(field("noInferUndefined")).toEqual({ name: "g", type: { k: "option", some: n, none: "undef" }, optional: true, admitsUndefined: true })
+    expect(field("inner__opt(str,null)")).toEqual({ name: "h", type: { k: "option", some: str, none: "both" }, optional: true })
+    expect(field("inner__opt(str,undef)")).toEqual({ name: "h", type: str, optional: true, admitsUndefined: true })
+    expect(field("innerNull__str")).toEqual({ name: "i", type: { k: "option", some: str, none: "both" }, optional: true })
   })
 })

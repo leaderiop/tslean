@@ -96,7 +96,7 @@ export function takeFields(r: Rect): number {
   return take(r, r).w
 }
 
-/** Refused TSL-E108: an optional field whose `NoInfer` type admits `undefined` or `null` (the absent key would be confused with it). */
+/** An optional field whose `NoInfer` type admits `undefined` or `null`: a value of the field, no absent key (T-P6-265). */
 export type HeldUndef = { readonly k?: NoInfer<Foo | undefined> }
 export type HeldNull = { readonly k?: NoInfer<Foo | null> }
 export function mergeUndef(a: { readonly z: number }, b: HeldUndef): { readonly z: number; readonly k?: Foo | undefined } {

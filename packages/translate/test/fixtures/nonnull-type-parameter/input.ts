@@ -74,3 +74,16 @@ export const flag = (k: number): number => kindOf<boolean | null>(k === 0 ? {} :
 export const flagElse = (k: number): string => String(orElse<boolean>(k === 0 ? {} : { f: k === 1 }, k === 2))
 export const aliased = (k: number): string => shown(same<MaybeShape>(k === 0 ? { k: "a", n: 1 } : { k: "b", s: "x" }))
 export const aliasedKind = (k: number): number => kindOf<MaybeShape>(k === 0 ? {} : { f: k === 1 ? undefined : { k: "a", n: 1 } })
+
+/* `NoInfer` hides the nils of its argument in the same way. */
+interface Hidden<T> { readonly f?: NoInfer<T> }
+function kindHidden<T>(o: Hidden<T>): number { return o.f === undefined ? 0 : o.f === null ? 1 : 2 }
+function elseHidden<T>(o: Hidden<T>, d: T): T { return o.f !== undefined ? o.f : d }
+export const hiddenNull = (k: number): number => kindHidden<string | null>(k === 0 ? {} : { f: k === 1 ? null : "x" })
+export const hiddenBoth = (k: number): number => kindHidden<string | null | undefined>(k === 0 ? {} : { f: k === 1 ? null : k === 2 ? undefined : "x" })
+export const hiddenElse = (k: number): string => elseHidden<string | null>(k === 0 ? {} : { f: k === 1 ? null : "x" }, "d") ?? "null"
+export const hiddenRec = (k: number): number => { const b: { readonly g?: NoInfer<Rec | null> } = k === 0 ? {} : { g: k === 1 ? null : { n: k } }; return b.g === undefined ? 0 : b.g === null ? 1 : b.g.n }
+export const hiddenUndef = (k: number): number => { const b: { readonly g?: NoInfer<Rec | undefined> } = k === 0 ? {} : { g: k === 1 ? undefined : { n: k } }; return b.g === undefined ? 0 : b.g.n }
+/* A spread of a field that has no `undefined`. */
+function overridden<T>(x: Box<T>, d: T): T { const b: Box<T> = x.f === undefined ? {} : { f: x.f }; const r = { f: d, ...b }; return r.f }
+export const overriddenText = (k: number): string => overridden<string>(text(k), "d")

@@ -31,3 +31,41 @@ export const narrowed = (x: { readonly g?: string }, y: string | undefined): num
 export const onlyTaken = (x: string | null, y: number | null): number => taken({ e: 1 }, x, y)
 export const plainNumber = (x: number & {}, y: boolean & {}): number => (y ? x : 0)
 export const besideLiteral = (x: 1 | (number & {})): number => x
+/* A mapped type over a type parameter lists no properties, and is no `{}`: the fields of its argument would be lost. */
+interface N { readonly n: number }
+interface Z { readonly z: number }
+const partial = <T, V>(x: T & Partial<V>): T & Partial<V> => x
+const required = <T, V>(x: T & Required<V>): T & Required<V> => x
+const readonlyOf = <T, V>(x: T & Readonly<V>): T & Readonly<V> => x
+const recordOf = <T, K extends string>(x: T & Record<K, number>): T & Record<K, number> => x
+const pick = <T, V, K extends keyof V>(x: T & Pick<V, K>): T & Pick<V, K> => x
+const omit = <T, V, K extends keyof V>(x: T & Omit<V, K>): T & Omit<V, K> => x
+const ownMapped = <T, V>(x: T & { readonly [P in keyof V]: V[P] }): T & { readonly [P in keyof V]: V[P] } => x
+interface Holds<T> { readonly held: T }
+const boxed = <T, V>(x: Holds<T & Partial<V>>): number => (x === undefined ? 0 : 1)
+export const onlyMapped = (k: number): number => {
+  const v = { n: 1, z: k }
+  return (partial<N, Z>(v).z ?? 0) + required<N, Z>(v).z + readonlyOf<N, Z>(v).z + recordOf<N, "z">(v).z + pick<N, Z, "z">(v).z + omit<N, Z & N, "n">(v).z + ownMapped<N, Z>(v).z + boxed<N, Z>({ held: v })
+}
+/* A field whose nil the checker cannot take away hides it. */
+export const noInferNull = (b: { readonly g?: NoInfer<N | null> }): boolean => b.g === undefined
+export const noInferUndefined = (b: { readonly g?: NoInfer<N | undefined> }): boolean => b.g === undefined
+interface Inner<T> { readonly h?: NoInfer<T> }
+interface InnerNull<T> { readonly i?: NoInfer<T | null> }
+const inner = <T>(b: Inner<T>, _w: T): boolean => b.h === undefined
+const innerNull = <T>(b: InnerNull<T>, _w: T): boolean => b.i === undefined
+export const onlyInner = (): boolean => inner<string | null>({}, "a") && inner<string | undefined>({}, "a") && innerNull<string>({}, "a")
+const indexed = <T extends { readonly x: string | null }>(b: { readonly g?: T["x"] }, _w: T): boolean => b.g === undefined
+type Cond<T> = T extends string ? null : T
+const conditional = <T>(b: { readonly g?: Cond<T> }, _w: T): boolean => b.g === undefined
+export const onlyDeferred = (): boolean => indexed<{ readonly x: string | null }>({}, { x: null }) && conditional<number>({}, 1)
+/* A key that is there with `undefined` overrides the one before it, which the option of the field cannot tell from a missing key. The declared
+ * type `T` does not say that it may be. */
+const over = <T>(x: T, d: T): boolean => { const b: Box<T> = { f: x }; const r = { f: d, ...b }; return r.f === undefined }
+const overNoInfer = <T>(x: T, d: T): boolean => { const b: Inner<T> = { h: x }; const r = { h: d, ...b }; return r.h === undefined }
+type Alias<T> = { readonly f?: T }
+export const overText = (x: string): boolean => over<string>(x, "d")
+export const onlyOver = (x: string | undefined): boolean => over<string | undefined>(x, "d") || overNoInfer<string | undefined>(x, "d")
+export const overBox = (x: string | undefined): string => { const b: Box<string | undefined> = { f: x }; const r = { f: "d", ...b }; return r.f ?? "none" }
+export const overAlias = (x: string | undefined): string => { const b: Alias<string | undefined> = { f: x }; const r = { f: "d", ...b }; return r.f ?? "none" }
+export const assigned = (x: string | undefined): string => { const b: Box<string | undefined> = { f: x }; const r = Object.assign({ f: "d" }, b); return r.f ?? "none" }

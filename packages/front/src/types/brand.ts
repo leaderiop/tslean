@@ -49,8 +49,9 @@ function plainProperties(ctx: TypeMapContext, member: CheckerType): readonly Sym
   return certain(() => ctx.adapter.properties(member))
 }
 
-/** `{}`: every value but `null` and `undefined` is one. */
-export const isEmptyObject = (ctx: TypeMapContext, type: CheckerType): boolean => plainProperties(ctx, type)?.length === 0
+/** `{}`: every value but `null` and `undefined` is one. A mapped type over a type parameter (`Partial<V>`) lists no properties either, and has those
+ * of its argument. */
+export const isEmptyObject = (ctx: TypeMapContext, type: CheckerType): boolean => !ctx.adapter.typeFacts(type).has("mapped") && plainProperties(ctx, type)?.length === 0
 
 /** An object member that says nothing of a string's value: Effect's `Brand`, or a plain object type whose every property is
  * keyed by a unique symbol (a brand), or that has none (`{}`). */

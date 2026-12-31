@@ -132,9 +132,9 @@ describe("a substitution type maps through its base (T-P6-65)", () => {
     expect(messages(INPUT, "TSL-E214").map((d) => d.message)).toEqual([expect.stringContaining("object literal of class type Rect with its own property `area`, a get accessor of the class")])
   })
 
-  it("an optional field whose `NoInfer` type admits `undefined` or `null` is refused with its record", () => {
-    expect(outcome(INPUT, "mergeUndef")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
-    expect(outcome(INPUT, "isAbsent")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+  it("an optional field whose `NoInfer` type admits `undefined` or `null` has it as a value (T-P6-265), and a merge that a key with `undefined` would change is refused", () => {
+    expect(outcome(INPUT, "mergeUndef")).toMatchObject({ status: "refused", codes: ["TSL-E216"] })
+    expect(outcome(INPUT, "isAbsent")).toMatchObject({ status: "extracted", codes: [] })
   })
 })
 

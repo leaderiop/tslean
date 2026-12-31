@@ -12,6 +12,7 @@ import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { exactStringLiteralOf } from "./exact-text.ts"
 import { declaredTypeNames } from "./names.ts"
+import { unionMembers } from "./substitution.ts"
 
 /** The absent values (`undefined`, `null`) a mapped type can hold as a VALUE
  * (`void` is `undefined`). */
@@ -42,13 +43,18 @@ export function boundType(ctx: TypeMapContext, type: CheckerType): TsirType | un
   return symbol === undefined ? undefined : ctx.typeBindings.get(ctx.adapter.symbolId(symbol))
 }
 
-/** The nils that the arguments of the type parameters among the members of `type` have (T-P6-265). The checker's type of `f?: T` is
- * `T | undefined`, which says nothing of them. */
-function boundNils(ctx: TypeMapContext, type: CheckerType): ReadonlySet<"undef" | "null"> {
-  if (ctx.typeBindings === undefined) return new Set()
+/** The nils that the members of `type` have and its union does not list (T-P6-265): those of the argument of a type parameter, and the
+ * `undefined` within a `NoInfer` (its `null` is found with its other members, {@link unionMembers}). The checker's type of `f?: T` is
+ * `T | undefined`, which says nothing of them. An indexed access and a conditional type hide theirs too, and are refused (TSL-E116, TSL-E105): a
+ * rule that admits one has to look into it here, or its `null` becomes a missing key. */
+export function hiddenNils(ctx: TypeMapContext, type: CheckerType): ReadonlySet<"undef" | "null"> {
   return new Set(certain(() => ctx.adapter.unionParts(type)).flatMap((part) => {
-    const bound = boundType(ctx, part)
-    return bound === undefined ? [] : [...absentKinds(bound)]
+    const within = ctx.adapter.typeFacts(part).has("substitution")
+    return unionMembers(ctx.adapter, part).flatMap((member): readonly ("undef" | "null")[] => {
+      if (within && ctx.adapter.typeFacts(member).has("undefined")) return ["undef"]
+      const bound = boundType(ctx, member)
+      return bound === undefined ? [] : [...absentKinds(bound)]
+    })
   }))
 }
 
@@ -269,7 +275,7 @@ export const propertyShape = (adapter: CheckerAdapter, prop: SymbolRef): { reado
  * hold `undefined` (T-P6-277). A field typed `unknown` says so by its type and carries none. */
 export function recordField(ctx: TypeMapContext, name: string, type: TsirType, prop: SymbolRef, propType: CheckerType): TsirField {
   const { optional } = propertyShape(ctx.adapter, prop)
-  const admits = optional && (certain(() => ctx.adapter.admitsUndefined(propType)) || boundNils(ctx, propType).has("undef"))
+  const admits = optional && (certain(() => ctx.adapter.admitsUndefined(propType)) || hiddenNils(ctx, propType).has("undef"))
   return admits ? { name, type, optional, admitsUndefined: true } : { name, type, optional }
 }
 
@@ -309,8 +315,8 @@ export function mapPropertyField(
   // `x?: T | null` (T-P6-766) keeps its `null`, which is no missing key (`o.x === undefined` is false for it): it is not stripped, and its option has
   // both nils, as a required field of `T | null | undefined` (T-P6-56).
   // So does `x?: T` with `T` bound to a type with `null` (T-P6-265).
-  const parts = optional ? certain(() => ctx.adapter.unionParts(propType)) : []
-  const nullable = parts.some((part) => ctx.adapter.typeFacts(part).has("null")) || (optional && boundNils(ctx, propType).has("null"))
+  const parts = optional ? unionMembers(ctx.adapter, propType) : []
+  const nullable = parts.some((part) => ctx.adapter.typeFacts(part).has("null")) || (optional && hiddenNils(ctx, propType).has("null"))
   const stripped = optional && !nullable ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
   const keepsAlias = certain(() => ctx.adapter.aliasSymbol(propType)) !== undefined && certain(() => ctx.adapter.aliasSymbol(stripped)) === undefined
   const declared = keepsAlias ? propType : stripped

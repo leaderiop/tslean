@@ -3,6 +3,7 @@ import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node, SymbolRef } from "../../tsapi.ts"
 import { allFields } from "@ts-lean/tsir"
 import { orderedProperties } from "../../types/member-order.ts"
+import { hiddenNils } from "../../types/naming.ts"
 import { declarations } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { flagEvidence, refuseExpr } from "../context.ts"
@@ -66,7 +67,7 @@ export function optionalKeyIsAbsentOrValue(ctx: LowerContext, property: SymbolRe
 /** Whether the type of the property, with the arguments of the object it is read of, can hold `undefined`. */
 function propertyMayBeUndefined(ctx: LowerContext, property: SymbolRef): boolean {
   const type = certain(() => ctx.adapter.typeOfSymbol(property))
-  if (type === undefined || certain(() => ctx.adapter.admitsUndefined(type))) return true
+  if (type === undefined || certain(() => ctx.adapter.admitsUndefined(type)) || hiddenNils(ctx.types, type).has("undef")) return true
   // The `undefined` of an absent key is another type, which `admitsUndefined` leaves out.
   return certain(() => ctx.adapter.unionParts(type)).some((part) => !ctx.adapter.typeFacts(part).has("undefined") && typeMayBeUndefined(ctx, part))
 }
