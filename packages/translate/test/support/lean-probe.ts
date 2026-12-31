@@ -10,6 +10,9 @@ import { sharedLeanIfBusy } from "../../../../tests/support/shared-lean.mjs"
 
 await sharedLeanIfBusy("TsLean")
 
+/** For a file that needs another target built: from here, or the mutation run leaves the file out as one that starts processes itself (`isLeanProbeOnly`). */
+export { sharedLean } from "../../../../tests/support/shared-lean.mjs"
+
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */
 export const REPO = resolve(import.meta.dirname, "../../../..")

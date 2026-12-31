@@ -1,6 +1,5 @@
 import { expect, it } from "vitest"
-import { lean } from "./support/lean-probe.ts"
-import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+import { lean, sharedLean } from "./support/lean-probe.ts"
 
 await sharedLean("TsLean", "TsLean.Tests.MinusZero")
 

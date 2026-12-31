@@ -162,6 +162,8 @@ describe("the derived set of Lean-probe-only test files", () => {
 
   it("on the repository: a probe-only translate file is kept, one that also spawns is not, and every kept file is a spawning one", () => {
     expect(LEAN_PROBE_ONLY_TESTS).toContain("packages/translate/test/recursive.test.ts")
+    // It has the helper that builds its own target from lean-probe.ts: with a direct import of it the run would lose the file (T-P6-760).
+    expect(LEAN_PROBE_ONLY_TESTS).toContain("packages/translate/test/minus-zero-census.test.ts")
     expect(LEAN_PROBE_ONLY_TESTS).not.toContain("packages/translate/test/oracle.test.ts")
     expect(LEAN_PROBE_ONLY_TESTS).not.toContain("packages/translate/test/lean-reserved-names.test.ts")
     for (const kept of LEAN_PROBE_ONLY_TESTS) expect(SPAWNING_TESTS).toContain(kept)

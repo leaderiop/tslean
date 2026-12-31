@@ -69,7 +69,8 @@ const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason
 const asksOf = (tree, file) => tree.state(file.replace(/^packages\/([^/]+)\/test\/(.+)\.test\.ts$/, "packages/translate/test/recorded/requests/$1/$2.json"))
 
 const SHARED_LEAN = "tests/support/shared-lean.mjs"
-/** Did a measured file take the lock of a build and look into the build folder of the worktree, and never load the helper for that (T-P6-760)? A repository without the helper has no such rule. */
+/** Did a measured file take the lock of a build and look into the build folder of the worktree, and never load the helper for that (T-P6-760)? A repository without the helper has no such rule.
+ * Not seen: a file that has the helper from `lean-probe.ts`, which asks for `TsLean`, and builds another target. */
 const buildsUnshared = (root, { looks = [] }) =>
   looks.some((name) => name.endsWith("/flock")) && looks.some((name) => name.startsWith(".lake/build/")) && !looks.includes(SHARED_LEAN) && existsSync(path.join(root, SHARED_LEAN))
 
