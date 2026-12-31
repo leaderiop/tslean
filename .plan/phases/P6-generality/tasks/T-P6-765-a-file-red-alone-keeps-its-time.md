@@ -3,7 +3,7 @@ id: T-P6-765
 title: "In a suite the changed test files go first, then the longest, also one that was red alone"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-31T04:43Z
 size: S
@@ -74,13 +74,31 @@ These gaps of `drt` and `cli` are no news to the gate: `USED_BY` in `scripts/lib
 2. A file has changed when its text is not that of its newest record, or its list in `packages/translate/test/recorded/requests` is not. In a check of a commit of main nothing counts as changed.
 
 ## Acceptance
-- [ ] A row: a file that was red alone and green in vitest starts by its real time the next time, before a shorter one; red without the change
-- [ ] A row: a short file whose text changed starts before a longer one that did not; one whose list of recordings changed too; red without the change
-- [ ] A row: of more changed files than places only so many go first, the longest of them, and the rest follow by length
-- [ ] A row: in a check of a commit of main the order is the longest first
+- [x] A row: a file that was red alone and green in vitest starts by its real time the next time, before a shorter one; red without the change
+- [x] A row: a short file whose text changed starts before a longer one that did not; one whose list of recordings changed too; red without the change
+- [x] A row: of more changed files than places only so many go first, the longest of them, and the rest follow by length
+- [x] A row: in a check of a commit of main the order is the longest first
 - [ ] The first five gates, by obj-O3: the seconds from the start of the suite until the last changed file of the front has its result
-- [ ] A row: a package whose `package.json` names another one has its suite asked for by a change of that one, or the gate names the gap; red for a new dependency
+- [x] A row: a package whose `package.json` names another one has its suite asked for by a change of that one, or the gate names the gap; red for a new dependency
 - [ ] `pnpm check` exits 0
 
 ## Handoff log
 
+### 2026-12-31T07:59Z · a091-successor-2 · claimed → review
+- Did: in `scripts/lib/test-reuse.mjs` the files that changed themselves go first, at most as many as there are places and the longest of them; then the longest first, also one that was red alone (its record keeps the time as `aloneMs`). A file has changed when no kept result has its text and its list of recordings; a result that was red alone says nothing. In a check of main, and when every file has a place at once, there is no such front. The run writes which files go first, and after how many seconds the last of them had its result.
+- `smt-suite` runs when `packages/tsir/src/` changes.
+- The gaps of `drt` and `cli`: decided by the coordinator, 2026-12-31. They stay with the sentinel, which runs these files after the landing and never pushes a red main; a task that is wide by its nature gets them by its hold. What would change the decision: one red drt or cli on main that such a change caused. The rule and its reason stand beside `USED_BY` in `scripts/lib/gate-rules.mjs`, with a pair that was missing there: tests of front load the sources of translate, so a gate names that gap too.
+- `tests/gates-on-the-repository.test.ts`: a command that is cut off at its limit says so, and waits up to 100 s.
+- Acceptance, on 844a9ce44: the gate parts `static-steps`, `source-readers`, `guards` and `source-rows` green, and 369 tests in 9 files, all run alone, none in vitest: test-reuse 117, gate-table 59, ci-scope 48, kept-results 43, gate-readers 35, test-reuse-changes 21, test-reuse-during 19, test-reuse-modules 19, gates-on-the-repository 8.
+- Red before: the three new rows with `test-reuse.mjs` and `gate-rules.mjs` of e6596250e, 3 of 3 red.
+- `guards` was red once on this branch: the new row of gate-table was not named in `SOURCE_ROWS`. It is now.
+- Not run: `pnpm check`, and no gate of the merged tree.
+- Tree: 844a9ce44 before this entry, on T-P6-749 (e6596250e); base 45b3246a9
+- Baseline-only: no
+- Probes: none
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: 844a9ce44
+- Deviations: none
+- Open: 1. The seconds of the front in the first five gates, by obj-O3 after the landing.
+- Next: T-P6-760 stands on this branch.
