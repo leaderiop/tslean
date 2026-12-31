@@ -3,7 +3,7 @@ id: T-P6-765
 title: "In a suite the changed test files go first, then the longest, also one that was red alone"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T04:43Z
 size: S
@@ -102,3 +102,11 @@ These gaps of `drt` and `cli` are no news to the gate: `USED_BY` in `scripts/lib
 - Deviations: none
 - Open: 1. The seconds of the front in the first five gates, by obj-O3 after the landing.
 - Next: T-P6-760 stands on this branch.
+
+### 2026-12-31T08:12Z · obj-O1-rev-262 · review → done
+- **Approved:** 844a9ce44, which is d7ebd2f75 on the last head of T-P6-749: all 8 commits are equal in the range-diff.
+- **Kind of change:** local: scripts and their tests. The gate runs the suites that it asks for on such a change; the sentinel runs the rest.
+- **Read:** the whole diff. It changes the order of the files, and not whether one runs or is reused. A red run alone does not make a file known, so a repaired one goes first again. `aloneMs` stays out of the limits of the runs alone.
+- **`smt-suite` for a change of `packages/tsir`:** closes the gap that I had found. The row over the `package.json` files is red for a pair that neither a `when` nor `USED_BY` knows.
+- **Run by me:** nothing. By the author on 844a9ce44: the four gate parts, and 369 tests in 9 files, green; the three new rows red with the two scripts of e6596250e.
+- **Open, by obj-O3 after the landing:** the seconds of the front in the first five gates.
