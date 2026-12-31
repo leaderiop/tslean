@@ -51,6 +51,21 @@ touches:
   - "tests/census-generality.test.ts"
   - "packages/front/test/messages-name-the-cause.test.ts"
   - "spec/changes/CCR-EL-792.md"
+  - "packages/front/src/lower/claimed-results.ts"
+  - "packages/front/src/lower/expr/call.ts"
+  - "packages/front/src/lower/expr/lib-call.ts"
+  - "packages/front/src/lower/expr/var.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/mono.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/types/collect.ts"
+  - "packages/front/src/types/map-type.ts"
+  - "packages/front/src/types/naming.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/test/mutation-mono.test.ts"
+  - "packages/front/test/record-keys-and-index-signatures.test.ts"
+  - "packages/front/test/record-unknown-widening-model.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -109,3 +124,7 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 - `scripts/lib/census-generality.mjs`: the census takes its groups from the messages; an operator stays in the key, and the line of a reason does not.
 - `docs/unsupported-features.md` and `spec/components/008-tsl-diagnostics.md` follow the titles and hints (named as work by the coordinator). The tasks before this one hold both; this one lands after them.
 - `compiler-options.ts` is out: its table is in no message.
+
+### 2026-12-31T23:42Z · obj-O1-rev-430 · touches + the files that were held
+- Their holders have landed, but for `lower/module.ts`: T-P6-325 has it, and this branch stands on that one and lands after it.
+- Six places read a value for their text (a commit of their own); every other change in these files is of a text only.
