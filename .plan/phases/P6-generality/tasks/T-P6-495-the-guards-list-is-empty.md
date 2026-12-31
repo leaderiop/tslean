@@ -92,3 +92,7 @@ A fourth slice is a task of its own, T-P6-776: 21 calls in 7 files. This task ke
 - **`test-reuse`:** the two rows that changed are green on 4802777eb. The whole file has no result from me: my own limit of 560 s ended it at a load of about 100. The author had 117 green before the rebase; the gate runs it.
 - **Not run by me:** the gates. After 92d843b44 only the guard's test file changed, and nobody has run `source-readers` and `static-steps` since. `pnpm check`: the sentinel (PROTOCOL §9.2).
 - **Open:** nothing.
+
+### 2026-12-31T17:33Z · obj-O7 · the `done` holds for 2c657b121
+- The gate found `tests/source-rows-guard.test.ts` red: the row of `gate-table` that lists the check-steps reads the folder itself since this task, so a first check has to run it. 2c657b121 names it in `SOURCE_ROWS` of `gate-rules.mjs` (allowed by the coordinator); the text is that of one row only.
+- Run by me on 2c657b121, all green: `source-rows-guard` 54, `gate-table` 59, `vitest-projects` 13. `check-gate-readers.mjs --any` was run by the author, exit 0.
