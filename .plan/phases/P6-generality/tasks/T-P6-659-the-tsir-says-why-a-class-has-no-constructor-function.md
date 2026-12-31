@@ -108,3 +108,15 @@ Read by obj-O1-rev-262 on 2026-12-31. A first text counted a class with a static
 
 ### 2026-12-30 · obj-O6 · plan amendment, by the coordinator's order
 - Neither T-P6-680 nor T-P6-683 plans a new schema version (their author, 2026-12-30). So this task goes behind T-P6-456 as the last change of the recordings, on top of T-P6-694 and T-P6-680, which make recordings again. If another task takes a new version after all, the two share one number and land in one round.
+
+### 2026-12-31T03:48Z · obj-O5 · claimed → claimed (the code is written; the wide round is open)
+- Did: the field `noConstruction` and `tsir/0.21` (`schema.ts`, `version.ts`); the front end writes it (`constructsNothing` in `class-shape.ts`, `collect.ts`); the entry of a member takes a record of the class where the field stands (`oracle.ts`), and `drt` fills the object and counts it as "fields filled" (`as-called.ts`, `run.ts`, `drt-corpus.ts`); `throw-free` reads the field, and its reading of the source is gone (`throw-free-classes.ts` and its test); specs 005 and 009, CCR-EL-648.
+- Kind of change: wide (PROTOCOL §9.2). It needs one run of all affected suites on the last head.
+- Acceptance: `npx tsc -p packages/tsconfig.json` exit 0. The gate's parts static-steps, guards, source-rows, test-lists and documents exit 0 on 90fa95cc6, and `check-gate-readers.mjs --any --since 0` exit 0. source-readers exit 1 there: the new test starts Lean and was not in `SPAWNING_TESTS`; it is added in the commit of this entry, after which that part has to run again. `drt-filled-objects.test.ts` 4 passed with the real Lean, a fault planted in `Tag.m` among them.
+- Red until the recordings are made again: three rows of `packages/tsir/test` that compare with the version in the manifest of the goldens (`tsir/0.20`).
+- Probes: 13 hand mutants, 13 killed. In the first run the six of `class-shape.ts` survived, because the list ran by the name of the task and the front-end test did not carry it; it does now, and the six were run again.
+- Regenerated artifacts: one new recording, for `drt-filled-objects.test.ts`. The goldens and all other recordings are not made again yet.
+- The list `not-compared.json`: 13 functions with "the constructor of its class, or an initialiser, is refused" and one with "its class is not read from the source" are now 14 with one reason. The other 68 entries are as before. The list was changed by hand, and the comparison has not run on it.
+- Deviations: none.
+- Open: whether the same functions are filled as before (18 were, by value) is not shown yet; that comparison needs the new recordings.
+- Next: onto main after T-P6-456; then the goldens and recordings, the comparison of the filled functions, the six shares of `throw-free` and the affected suites; then the review by obj-O1-rev-262. T-P6-514 goes on top, so that the recordings are made once.
