@@ -8,5 +8,5 @@ const run = inject("TSL_RUN_MARK") ?? process.env.TSL_RUN_MARK?.split(":")[0]
 const file = path.relative(process.cwd(), expect.getState().testPath ?? "?")
 if (run) process.env.TSL_RUN_MARK = `${run}:${file}`
 // In a run that compares the records: which files share this process, in their order (scripts/lib/net.mjs, T-P6-749).
-const mix = inject("TSL_MIX")
+const mix = inject("netMix")
 if (mix) appendFileSync(mix, `${process.pid} ${file}\n`)

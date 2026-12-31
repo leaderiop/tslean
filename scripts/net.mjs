@@ -30,6 +30,7 @@ import { DUE_MS, FULL_MS, LATE_MS, neighbours, nextPart, readNet, stateOf, write
 import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason } from "./lib/test-reuse.mjs"
 import { begunOf, doneOf, STOP } from "./lib/run-marks.mjs"
 import { NO_ROOM } from "./lib/temporary-room.mjs"
+import "./lib/handed-over.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 /** Of the time that the files take alone. Four run at once. */
