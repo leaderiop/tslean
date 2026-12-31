@@ -5,7 +5,7 @@ import { buildSourceMap, translate } from "@ts-lean/translate"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import { recordedPrograms } from "../../translate/test/support/recorded-programs.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
-import { JUDGE } from "../src/lean/judge.ts"
+import { JUDGE, withCompiledJudge } from "../src/lean/judge.ts"
 import { indexMaps, unknownNames } from "../src/pipeline/locate.ts"
 import type { SourceIndex } from "../src/pipeline/locate.ts"
 import { REPO, removeScratch, runCli, tempDir } from "./support/verify-run.ts"
@@ -20,7 +20,7 @@ await sharedLean("TsLean", "TsLeanCorpus", "TsLeanJudge")
  * program, and from Lean's own list of what it made of two of them. */
 
 removeScratch()
-const lean = processToolchain(resolveLake())
+const lean = await withCompiledJudge(processToolchain(resolveLake()), REPO)
 
 /** A declaration of a generated file, and its name with the marks of quotation. */
 const DECLARATION = /^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|nonrec|partial|unsafe|scoped|local)\s+)*(theorem|lemma|def|abbrev|instance|structure|inductive|class|opaque|axiom)\b\s*((?:«[^»]*»|[^\s«:({[])*)/
@@ -76,7 +76,7 @@ describe("every name that Lean can give of a generated file", () => {
         report s!"NAME {match ci with | .inductInfo _ => "inductive" | .ctorInfo _ => "constructor" | .recInfo _ => "recursor" | .thmInfo _ => "theorem" | .opaqueInfo _ => "opaque" | _ => "definition"} {n}"
 `
     const run = lean.inspect(workspace, { name: "names", file: "Names.lean", text, library: JUDGE })
-    expect([run.exit, run.diagnostics], run.lines.join("\n")).toEqual([0, []])
+    expect([run.exit, run.diagnostics, run.loaded], run.lines.join("\n")).toEqual([0, [], true])
     return run.report!.filter((line) => line.startsWith("NAME ")).map((line) => {
       const [, kind, name] = /^NAME (\w+) (.+)$/.exec(line)!
       return [kind!, name!]

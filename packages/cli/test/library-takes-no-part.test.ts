@@ -79,6 +79,8 @@ async function verified(library: Library) {
   library.prepare?.(target.workspace)
   const evidence = await runVerifyPipeline(target, { toolchain })
   const read = evidence.introspection as Introspection
+  // Lean loaded our program as the repository compiled it; to read the text takes it ten seconds at each start (T-P6-783).
+  expect(evidence.auditProgram).toBe("compiled")
   return {
     steps: evidence.steps.map((s) => s.status).join(" "),
     failures: evidence.steps.flatMap((s) => s.failures.map((f) => f.message)),

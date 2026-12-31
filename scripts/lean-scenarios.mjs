@@ -33,6 +33,7 @@ import { availableParallelism, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
+import { withCompiledJudge } from "../packages/cli/src/lean/judge.ts"
 import { checkingToolchain, decodeScenario, encodeScenario, LIBRARIES, libraryIsBuilt, materializeScenario, noAnswers, recordingToolchain } from "../packages/cli/src/lean/recording.ts"
 import { leave, leaveNothing, leftFiles } from "./lib/left-files.mjs"
 import { DRIVERS } from "../packages/cli/test/fixtures/lean/drivers.ts"
@@ -121,9 +122,22 @@ export async function main(argv, folder = SCENARIOS) {
     return 0
   }
   const repoToolchain = readFileSync(path.join(REPO, "lean-toolchain"), "utf8")
-  const lake = resolveLake()
   const started = Date.now()
   const failures = []
+  let asText = 0
+  let real
+  // Our own program as the repository compiled it: to read its text takes Lean ten seconds at each start (T-P6-783).
+  const toolchain = async () => {
+    const lean = await withCompiledJudge(processToolchain(resolveLake()), REPO)
+    return {
+      ...lean,
+      inspect(workspace, program, options) {
+        const run = lean.inspect(workspace, program, options)
+        if (run.loaded !== true) asText += 1
+        return run
+      },
+    }
+  }
   for (const name of selected) {
     const file = path.join(folder, `${name}${SUFFIX}`)
     const t0 = Date.now()
@@ -156,7 +170,7 @@ export async function main(argv, folder = SCENARIOS) {
     const dir = mkdtempSync(path.join(tmpdir(), "tsl-scenario-"))
     try {
       materializeScenario(seed, dir, { repo: REPO })
-      const real = processToolchain(lake)
+      real ??= await toolchain()
       if (mode === "--check") {
         const made = recordingToolchain(real, dir, { repo: REPO })
         const tc = checkingToolchain(made, scenario, dir, { repo: REPO })
@@ -181,6 +195,8 @@ export async function main(argv, folder = SCENARIOS) {
       rmSync(dir, { recursive: true, force: true })
     }
   }
+  // The answers are the same, so nothing else would say it.
+  if (mode === "--check" && asText > 0) failures.push(`${selected.join(", ")}: ${asText} time(s) Lean read the text of our own program, and not what the repository compiled: node scripts/gen-judge.mjs --check says why`)
   const seconds = ((Date.now() - started) / 1000).toFixed(1)
   if (failures.length > 0) {
     for (const f of failures) console.error(`lean-scenarios: ${f}`)

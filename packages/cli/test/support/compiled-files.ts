@@ -54,6 +54,8 @@ export function targetOf(dir: string, lakeRoot = dir, maps: readonly ModuleSourc
   const base = corpusTarget(dir, { lakeRoot, proofs: lakeRoot === dir ? "Prf" : "Away", copies: lakeRoot === dir ? null : temp() })
   return {
     ...base,
+    // Where our own program is compiled: without it Lean reads the text at each start (T-P6-783).
+    repository: REPO,
     translateNeedsExtract: false,
     extract: async () => step("extract", "pass", "fixed", [], { tsirDir: "/unused" }),
     translate: () => step("translate", "pass", "fixed", [], { manifest: EMPTY_MANIFEST, modules: [], maps, leanModules: new Map([[MAP.module, GEN]]), leanImports: new Map(), operations: new Map(), declarationsAt: null }),

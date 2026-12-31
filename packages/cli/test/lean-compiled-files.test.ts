@@ -53,6 +53,7 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
     writeFileSync(join(proofs, "Away.lean"), `import ${GEN}\ntheorem Away.t : ${GEN}.g = 8 := rfl\n`)
     const again = await runVerifyPipeline(target, { toolchain: lean, userStore: () => null })
     expect(said(again)).toEqual([expect.stringContaining(NOT_MADE)])
+    expect(again.auditProgram).toBe("compiled")
   })
 
   it("another file while verify reads, and the proofs had no wall: their code can have done it, with a trace that fits, so it is a failure", async () => {
@@ -63,6 +64,8 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
     expect(evidence.proofBuild?.wall, said(evidence).join("\n")).toBe(false)
     expect(said(evidence).filter((message) => message.includes(`${OURS} ${CHANGED}`))).toHaveLength(1)
     expect(said(evidence)).toContainEqual(expect.stringContaining(NOT_MADE))
+    // Such a run believes no compiled file, ours neither.
+    expect(evidence.auditProgram).toBe("text")
   })
 })
 

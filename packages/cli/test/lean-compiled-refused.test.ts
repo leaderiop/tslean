@@ -37,6 +37,7 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
     const evidence = await runVerifyPipeline(targetOf(dir), { toolchain: lean })
     expect(said(evidence)).toEqual([])
     expect(evidence.steps.map((s) => s.status)).toEqual(["pass", "pass", "pass", "pass", "pass"])
+    expect(evidence.auditProgram).toBe("compiled")
     expect(alteredModules(dir, ["Ours", GEN, "Prf", "NoSuchModule"])).toEqual([])
   })
 
