@@ -14,37 +14,46 @@ import { typeArgumentsOf } from "./substitution.ts"
 export function repeatedExpansion(ctx: TypeMapContext, instance: GenericInstance): boolean {
   for (const outer of caches(ctx).expandingInstances.values()) {
     if (outer.symbolId !== instance.symbolId) continue
-    if (outer.args.some((held) => instance.args.some((arg) => properlyContained(ctx, arg).has(ctx.adapter.typeId(held))))) return true
+    const outerIds = new Set(outer.args.map((arg) => ctx.adapter.typeId(arg)))
+    if (instance.args.some((arg) => properlyContains(ctx, arg, outerIds))) return true
   }
   return false
 }
 
-const containedMemo = new WeakMap<CheckerAdapter, Map<number, ReadonlySet<number>>>()
-/** The type arguments of `type` (of a reference: an instantiation, an array), at any depth up to the bound, by their ids. A growth hidden in a union
- * argument (`Nest<Nest<T> | undefined>`) is not seen here; it still stops, at the mapper depth bound (TSL-E118). They are listed once: each
- * instantiation that is expanded asks about its arguments, for each one around it, and what a type holds does not change. */
-function properlyContained(ctx: TypeMapContext, type: CheckerType): ReadonlySet<number> {
+/** The ids of what a type holds in its type arguments, as far as it was read, and the types whose own arguments are still to be read, the nearest first. */
+interface Contained { readonly ids: Set<number>; unread: { readonly type: CheckerType; readonly depth: number }[] }
+const containedMemo = new WeakMap<CheckerAdapter, Map<number, Contained>>()
+/** Whether a type argument of `type` (of a reference: an instantiation, an array), at any depth up to the bound, has one of `sought`. A growth hidden in a
+ * union argument (`Nest<Nest<T> | undefined>`) is not seen here; it still stops, at the mapper depth bound (TSL-E118). Each is read once: every
+ * instantiation that is expanded asks about its arguments, for each one around it, and what a type holds does not change. No more is read than up to the
+ * first that is sought: an alias that grows in several directions holds exponentially many. */
+function properlyContains(ctx: TypeMapContext, type: CheckerType, sought: ReadonlySet<number>): boolean {
   const { adapter } = ctx
   let memo = containedMemo.get(adapter)
   if (memo === undefined) containedMemo.set(adapter, (memo = new Map()))
-  const known = memo.get(adapter.typeId(type))
-  if (known !== undefined) return known
-  const contained = new Set<number>()
-  let level: readonly CheckerType[] = [type]
-  for (let depth = 0; depth <= 16 && level.length > 0; depth++) {
-    const next: CheckerType[] = []
-    for (const holder of level) {
-      for (const part of typeArgumentsOf(ctx, holder) ?? []) {
+  const root = adapter.typeId(type)
+  let held = memo.get(root)
+  if (held === undefined) memo.set(root, (held = { ids: new Set(), unread: [{ type, depth: 0 }] }))
+  const { ids } = held
+  const isHeld = (): boolean => [...sought].some((id) => ids.has(id))
+  if (isHeld()) return true
+  let read = 0
+  try {
+    for (const { type: holder, depth } of held.unread) {
+      const parts = typeArgumentsOf(ctx, holder) ?? [] // a panic of the checker leaves the holder unread
+      read++
+      for (const part of parts) {
         const id = adapter.typeId(part)
-        if (contained.has(id)) continue
-        contained.add(id)
-        next.push(part)
+        if (ids.has(id)) continue
+        ids.add(id)
+        if (depth < 16) held.unread.push({ type: part, depth: depth + 1 })
       }
+      if (parts.length > 0 && isHeld()) return true
     }
-    level = next
+    return false
+  } finally {
+    held.unread = held.unread.slice(read)
   }
-  memo.set(adapter.typeId(type), contained)
-  return contained
 }
 
 /** The own alias whose name `at` spells, which {@link mapType} takes for the type `at` names. */

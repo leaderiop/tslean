@@ -3,8 +3,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
+import { below } from "../../../tests/support/random.ts"
 import { translate } from "../../translate/src/index.ts"
 import { extractProgram } from "../src/extract.ts"
+import { caches, type GenericInstance, newTypeMapContext } from "../src/types/context.ts"
+import { repeatedExpansion } from "../src/types/mapped-once.ts"
 import { callsMade } from "./support/calls-made.ts"
 import { programConfig } from "./support/program-config.ts"
 import { outcomesOnOneMegabyte } from "./support/program-worker.ts"
@@ -246,6 +249,57 @@ export function viaOwn(n: number): number { return own(n) }`)
       const many = await steps(4 * short)
       expect(many / few).toBeLessThan(4.5)
     }, 60_000)
+
+  it("a generic type that enters itself at an alias which grows in several directions is refused at the first type it holds, and not after all of them", async () => {
+    const steps = (more: string): Promise<number> => callsMade(async () => {
+      const { diagnostics } = await programOf(`type Y<T> = readonly [T, Y<[T, 0]>${more}]\ninterface N<T> { readonly v: number; readonly next: N<Y<T>> | undefined }\nexport const f = (x: N<string>): number => x.v`)
+      expect(diagnostics.map(({ code, message }) => [code, message.includes("polymorphic recursion")])).toEqual([["TSL-E118", true]])
+    })
+    await steps("")
+    expect(await steps(", Y<[0, T]>, Y<[T, 1]>") / await steps("")).toBeLessThan(1.5)
+  }, 60_000)
+
+  it("what one question has read of the arguments of a type changes no later answer, also when the checker panicked in between: 6,000 questions beside a walk that keeps nothing", () => {
+    interface Held { readonly id: number; readonly args: readonly Held[] }
+    const plain = (type: Held, sought: number, depth = 0, seen = new Set<string>()): boolean => {
+      if (depth > 16 || seen.has(`${type.id} ${depth}`)) return false
+      seen.add(`${type.id} ${depth}`)
+      return type.args.some((part) => part.id === sought || plain(part, sought, depth + 1, seen))
+    }
+    const pick = below(748)
+    const said = { yes: 0, no: 0, panicked: 0 }
+    for (let program = 0; program < 60; program++) {
+      // Each holds up to three of the few before it. In every other program each holds one, mostly the one before: such a way is longer than the bound.
+      const types: Held[] = []
+      const few = program % 2 === 0
+      for (let id = 0; id < 30; id++) types.push({ id, args: Array.from({ length: id === 0 ? 0 : few ? 1 : 1 + pick(3) }, () => types[Math.max(0, id - 1 - (few ? Math.max(0, pick(8) - 6) : pick(3)))]!) })
+      let panics = false
+      const adapter = {
+        typeId: (type: Held) => type.id,
+        typeArguments: (type: Held) => {
+          if (panics && pick(8) === 0) throw new Error("a panic of the checker")
+          return type.args
+        },
+      }
+      const ctx = newTypeMapContext({ adapter, sourceFile: {}, sourceFiles: [], repoRoot: "/" } as unknown as Parameters<typeof newTypeMapContext>[0], {} as Parameters<typeof newTypeMapContext>[1])
+      const instance = (type: Held): GenericInstance => ({ symbolId: 1, name: "N", args: [type], home: undefined }) as unknown as GenericInstance
+      for (let question = 0; question < 100; question++) {
+        const [type, sought] = [types[pick(30)]!, types[pick(30)]!]
+        caches(ctx).expandingInstances.set(0, instance(sought))
+        panics = pick(4) === 0
+        let answer: boolean
+        try {
+          answer = repeatedExpansion(ctx, instance(type))
+        } catch {
+          said.panicked++
+          continue
+        }
+        expect(answer, `program ${program}, question ${question}: ${sought.id} in ${type.id}`).toBe(plain(type, sought.id))
+        said[answer ? "yes" : "no"]++
+      }
+    }
+    expect(Math.min(said.yes, said.no, said.panicked)).toBeGreaterThan(200)
+  }, 60_000)
 
   it("a generic type that enters itself with its arguments exchanged enters no larger one, and is taken", async () => {
     const { diagnostics, modules } = await programOf("interface P<T, U> { readonly v: T; readonly next: P<U, T> | undefined }\nexport const f = (x: P<number, string>): number => x.v")
