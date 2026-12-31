@@ -32,6 +32,7 @@ touches:
   - "docs/cli.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-772.md"
+  - "packages/translate/test/mutation-type-decls-audit.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
