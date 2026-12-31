@@ -735,7 +735,12 @@ function handOn(places: readonly Place[]): void {
   }
 }
 
-const SPECIFIERS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportSpecifier, SyntaxKind.ExportSpecifier, SyntaxKind.ImportClause, SyntaxKind.NamespaceImport])
+const SPECIFIERS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportSpecifier, SyntaxKind.ExportSpecifier, SyntaxKind.ImportClause, SyntaxKind.NamespaceImport, SyntaxKind.NamespaceExport, SyntaxKind.ImportEqualsDeclaration])
+
+/** Names that every file has for an object with the exports of a file, or with the functions of a script. */
+const MODULE_OBJECTS = ["module", "exports", "globalThis"]
+/** What gives such an object for the name of a file. */
+const LOADERS: ReadonlySet<string> = new Set(["require", "createRequire"])
 
 /** Each place of the program that names a generic. The plan of a generic is whole when each of them is a call that it resolved: a generic that is used as a
  * value, or called where nobody knows the type arguments, can get any value there (T-P6-327). A caller outside the project is none of an instance: the
@@ -746,7 +751,9 @@ class Mentions {
   /** The names that a generic can have in some module. */
   readonly #names: Set<string>
   /** The names of the objects that have the exports of a module. */
-  readonly #spaces = new Set<string>()
+  readonly #spaces = new Set(MODULE_OBJECTS)
+  /** The program loads a file by its name, `import("./g.ts")`: the object can go anywhere, and nobody follows it. */
+  #loads = false
   readonly #found: { readonly node: Node; readonly parent: Node }[] = []
   readonly #planned = new Set<Node>()
 
@@ -758,20 +765,22 @@ class Mentions {
     const read = (node: Node): void => {
       const { name, propertyName } = node as unknown as { readonly name?: Node; readonly propertyName?: Node }
       const text = name === undefined ? undefined : identifierText(name)
-      if (text !== undefined && (node.kind === SyntaxKind.NamespaceImport || node.kind === SyntaxKind.NamespaceExport)) this.#spaces.add(text)
+      if (text !== undefined && (node.kind === SyntaxKind.NamespaceImport || node.kind === SyntaxKind.NamespaceExport || node.kind === SyntaxKind.ImportEqualsDeclaration)) this.#spaces.add(text)
       else if (text !== undefined && (node.kind === SyntaxKind.ImportClause || propertyName !== undefined)) this.#names.add(text)
       node.forEachChild(read)
     }
     for (const file of sourceFiles) {
       file.forEachChild((statement) => {
-        if (statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration) read(statement)
+        if (statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration || statement.kind === SyntaxKind.ImportEqualsDeclaration) read(statement)
       })
     }
   }
 
   visit(node: Node, parent: Node): void {
+    if (node.kind === SyntaxKind.ImportKeyword && parent.kind === SyntaxKind.CallExpression) this.#loads = true
     if (node.kind !== SyntaxKind.Identifier && !(isText(node) && parent.kind === SyntaxKind.ElementAccessExpression)) return
     const text = identifierText(node)!
+    if (LOADERS.has(text)) this.#loads = true
     if ((!this.#names.has(text) && !this.#spaces.has(text)) || SPECIFIERS.has(parent.kind)) return
     const declares = (parent.kind === SyntaxKind.FunctionDeclaration || parent.kind === SyntaxKind.VariableDeclaration) && (parent as unknown as { readonly name?: Node }).name === node
     if (!declares) this.#found.push({ node, parent })
@@ -785,6 +794,7 @@ class Mentions {
 
   /** Whether the plan of a generic is whole. To be asked when every call is planned. */
   wholePlans(): (generic: CollectedGeneric) => boolean {
+    if (this.#loads) return () => false
     const open = new Set<CollectedGeneric>()
     for (const { node, parent } of this.#found) {
       if (this.#planned.has(node)) continue
@@ -802,15 +812,22 @@ class Mentions {
 
   #namedBy(node: Node, parent: Node): CollectedGeneric | "unknown" | undefined {
     const adapter = this.#adapter
-    if (this.#spaces.has(identifierText(node)!)) {
-      const reads = (parent.kind === SyntaxKind.PropertyAccessExpression || (parent.kind === SyntaxKind.ElementAccessExpression && isText((parent as unknown as { readonly argumentExpression: Node }).argumentExpression))) && (parent as unknown as { readonly expression: Node }).expression === node
-      // A member of it is a mention of its own.
-      if (!reads && parent.kind !== SyntaxKind.QualifiedName) return "unknown"
+    const access = parent as unknown as { readonly expression: Node; readonly argumentExpression: Node }
+    // A member of an object of exports is a mention of its own.
+    const isRead = parent.kind === SyntaxKind.QualifiedName
+      || ((parent.kind === SyntaxKind.PropertyAccessExpression || (parent.kind === SyntaxKind.ElementAccessExpression && isText(access.argumentExpression))) && access.expression === node)
+    const text = identifierText(node)!
+    if (this.#spaces.has(text)) {
+      if (!isRead) return "unknown"
+      if (!this.#names.has(text)) return undefined
     }
     const named = certain(() => (parent.kind === SyntaxKind.ShorthandPropertyAssignment ? adapter.shorthandValueSymbol(parent) : adapter.symbolAt(node)))
     if (named === undefined) return "unknown"
     const symbol = adapter.symbolFacts(named).has("alias") ? certain(() => adapter.canonicalSymbol(named)) : named
-    return symbol === undefined ? "unknown" : this.#generics.get(adapter.symbolId(symbol))
+    if (symbol === undefined) return "unknown"
+    // Such an object under another name: `import { ns as other }`.
+    if (!isRead && adapter.symbolFacts(symbol).has("valueModule")) return "unknown"
+    return this.#generics.get(adapter.symbolId(symbol))
   }
 }
 
