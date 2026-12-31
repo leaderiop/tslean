@@ -7,14 +7,13 @@ import { declarations, mapType } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { absentKinds } from "../../types/naming.ts"
 import { throughSubstitution } from "../../types/substitution.ts"
-import { flagEvidence } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { refuseUnknownUse } from "../unknown-uses.ts"
 import { contextualType } from "./demanded-type.ts"
 import { landsAtUnknown } from "./landing.ts"
 import { ctxSpan, deferredType, typeAtHandle, typeResolverOf } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
-import { isChainLink, takesTheValue } from "./syntax.ts"
+import { takesTheValue } from "./syntax.ts"
 import { isTypeDiagnostic, optionPayload, orUndefined, presentType } from "./type-facts.ts"
 import { same } from "../syntax-shape.ts"
 
@@ -223,48 +222,6 @@ function admitsNil(ctx: LowerContext, type: CheckerType, nil: "undefined" | "nul
     return bound === undefined || absentKinds(bound).has(nil === "null" ? "null" : "undef")
   }
   return facts.has(nil) || NIL_UNDECIDED.some((fact) => facts.has(fact))
-}
-
-/** May the value of `receiver`, lowered to `obj`, whose member is read, be a nil that stops nothing? JavaScript throws at the member then. A link of an
- * optional chain (`a?.b` in `a?.b.c`) has the `undefined` of a cut chain in its type too, and there the member is not read at all: a link
- * counts by the `null` of its type, which no cut gives, and by the `undefined` of what the link itself reads or returns. */
-export function absentAtRead(ctx: LowerContext, receiver: Node, obj: TsirExpr): boolean {
-  const { adapter } = ctx
-  const type = typeAtHandle(ctx, receiver)
-  if (admitsNil(ctx, type, "null")) return true
-  if (!admitsNil(ctx, type, "undefined") || !isChainLink(receiver)) return admitsNil(ctx, type, "undefined")
-  const view = receiver as unknown as { readonly expression: Node }
-  // `a?.b!` claims its value, and what is left is the cut.
-  if (receiver.kind === SyntaxKind.NonNullExpression) return false
-  if (receiver.kind === SyntaxKind.CallExpression) return resultMayBeUndefined(ctx, receiver, view.expression)
-  // The checker gives an element access no symbol, and the model has the field or the member of the tuple that it reads.
-  const read = obj.k === "field" ? declaredFieldType(ctx, obj.obj, obj.name, false) : obj.k === "index" && presentType(ctx, obj.arr.type).k === "tuple" ? declaredElementType(ctx, obj.arr, obj.index, false) : undefined
-  // An element or a key of any number is absent where TypeScript is asked to say so.
-  return read === undefined ? flagEvidence(ctx).indexReads : absentKinds(read).has("undef")
-}
-
-/** May what `call` returns be `undefined`, apart from the cut of the chain that it is a link of? The checker puts the cut into the result of
- * the call's own signature, and not into its parameters nor into the signatures of the callee. So the result is the one that the callee has,
- * and where that is a type parameter (`reduce<U>(f, init: U): U`) the type of the parameter that has it too. */
-function resultMayBeUndefined(ctx: LowerContext, call: Node, callee: Node): boolean {
-  const { adapter } = ctx
-  const own = certain(() => adapter.resolvedSignature(call))
-  const called = certain(() => adapter.nonNullable(typeAtHandle(ctx, callee)))
-  if (own === undefined || called === undefined) return true
-  const written = certain(() => adapter.declaredSignature(own))
-  if (written === undefined) return true
-  const given = certain(() => adapter.signatureShape(own).parameters)
-  const count = certain(() => ((shape) => [shape.parameters.length, shape.typeParameters.length] as const)(adapter.signatureShape(written)))
-  // The signature of a call in a chain is one of its own, so the overload is known by its numbers. Where two have the same, both count.
-  // Each part of a signature is a question to the checker, so all are read inside of `certain`.
-  const overloads = certain(() => adapter.callSignatures(called)).map((signature) => certain(() => (({ parameters, typeParameters, returnType }) => ({ parameters, returnType, typeParameters }))(adapter.signatureShape(signature))))
-  const taken = overloads.filter(({ parameters, typeParameters }) => parameters.length === count[0] && typeParameters.length === count[1])
-  return taken.length === 0 || taken.some(({ parameters, returnType }) => {
-    if (returnType === undefined) return true
-    const at = adapter.typeFacts(returnType).has("typeParameter") ? parameters.findIndex((parameter) => certain(() => adapter.typeOfSymbol(parameter)) === returnType) : -1
-    const type = at < 0 || given[at] === undefined ? returnType : certain(() => adapter.typeOfSymbol(given[at]!))
-    return type === undefined || admitsNil(ctx, type, "undefined")
-  })
 }
 
 /** The facts of a type that does not say whether a value of it is a nil. An error type has the `any` fact too. */

@@ -240,11 +240,6 @@ export function refusedReassigned(b: Box, f: (b: Box) => number, fs: readonly ((
   if (fs.length > 0) f = fs[0]!
   return f(b)
 }
-type PartTest = (p: Part) => boolean
-export function suppliedNamed(ps: readonly Part[], f: PartTest): number {
-  return ps.filter(f).length
-}
-export function suppliedPerhaps(ps: readonly Part[], f?: (p: Part) => boolean): number {
-  // @ts-expect-error -- it may be `undefined`; where it is there, it is called (T-P6-740)
-  return ps.filter(f).length
+export function noComparator(xs: readonly number[][]): number {
+  return xs.toSorted(undefined).length + xs.toSorted().length
 }

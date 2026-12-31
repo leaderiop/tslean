@@ -74,8 +74,6 @@ describe("a function the caller of an export supplies: a located reliance (D-30 
     suppliedFilter: ["ps.filter(f)"],
     suppliedFallback: ["ps.filter(f ?? (() => true))"],
     suppliedConst: ["ps.filter(g)"],
-    suppliedNamed: ["ps.filter(f)"],
-    suppliedPerhaps: ["ps.filter(f)"],
     suppliedLambda: ["f(p)"],
     suppliedFresh: ["make(s).filter(f)"],
     suppliedField: ["o.parts.filter(o.filter)"],
@@ -128,6 +126,10 @@ describe("a function value from anywhere else stays refused (D-30 (c))", () => {
 })
 
 /** Shapes no extracted program holds: a function that writes its parameters is refused where it is used as a value. */
+it("`undefined` in the place of a function is called by nobody (T-P6-740)", () => {
+  expect(outcome("noComparator")).toMatchObject({ status: "extracted" })
+})
+
 describe("hand-built TSIR", () => {
   const span = (start: number) => ({ file: "input.ts", start, end: start + 1, line: 1, column: start })
   const num: TsirType = { k: "num" }

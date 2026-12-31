@@ -18,7 +18,6 @@ import type { CallSite } from "./arguments.ts"
 import { lowerClassConstruction, lowerStaticMethodCall } from "./class-members.ts"
 import { callTypeAtItsPlace } from "./demanded-type.ts"
 import { lowerExtCall } from "./ext-call.ts"
-import { refuseAbsentRead } from "./field.ts"
 import { landsIf } from "./landing.ts"
 import { lowerLibCall } from "./lib-call.ts"
 import { libConstUndefined } from "./lib-const.ts"
@@ -270,8 +269,6 @@ function lowerOriginCall(ctx: LowerContext, site: CallSite, origin: Origin): Low
     receiverNode = (callee as unknown as { expression: Node }).expression
     const lowered = lowerExpr(ctx, receiverNode)
     if (isDiagnostic(lowered)) return lowered
-    const absent = refuseAbsentRead(ctx, callee, lowered, `\`.${ref.member}\``)
-    if (absent !== undefined) return absent
     receiver = lowered
   }
 

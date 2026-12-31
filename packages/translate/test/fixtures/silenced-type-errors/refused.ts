@@ -103,6 +103,10 @@ export function splitUpToText(n: number): number {
   // @ts-ignore
   return "a,b,c".split(",", "2").length
 }
+/** No error: TypeScript lets the limit be absent. The call is an external, of which nothing is known. */
+export function splitUpToAbsent(n: number): number {
+  return "a,b,c".split(",", n > 0 ? n : undefined).length
+}
 export function fieldThatMayBeAbsent(n: number): boolean {
   const e: { readonly v?: number } | undefined = n > 0 ? { v: n } : undefined
   // @ts-ignore

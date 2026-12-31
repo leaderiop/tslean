@@ -185,7 +185,6 @@ export const FIXTURES: readonly Target[] = [
   // T-P6-407: a `let` that is written again, by its name and by a shorthand of a pattern, so a lost read never gives it a known value.
   { fixture: "panic-written-values" },
   // T-P6-740: calls inside a chain whose result may or may not be absent, so a lost read of the callee never takes an absent one for a value.
-  { fixture: "panic-chain-results" },
   // T-P6-426: spreads whose operand takes its type from the place, so a lost read of the holder or of the rest parameter types none.
   { fixture: "operand-of-a-spread" },
   // T-P6-544: a call of a library function that an overload of the program types, by a name and by a key of `Math`.
@@ -703,7 +702,6 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "other-modules": ["symbolAt", "typeSymbol", "shorthandValueSymbol"],
   "callback-place": ["nonNullable", "properties", "typeOfSymbol", "?", "tupleElements", "declaredSignature", "parameterType", "typeArgumentsOf", "mentionsTypeParameter"],
   "panic-written-values": ["symbolAt", "shorthandValueSymbol"],
-  "panic-chain-results": ["resolvedSignature", "nonNullable", "declaredSignature", "get parameters [as parameters]", "get typeParameters [as typeParameters]", "callSignatures", "get returnType [as returnType]", "typeOfSymbol"],
   "operand-of-a-spread": ["parentOf", "nonNullable", "resolvedSignature", "get parameters [as parameters]", "typeOfSymbol"],
   "library-signature": ["typeAt", "propertyNamed", "baseConstraint", "libraryTypeName", "stringLiteralText", "symbolAt", "resolveAll"],
   "panic-predicates": ["propertyNamed", "typeOfSymbol", "unionParts", "typeText", "shorthandValueSymbol", "symbolAt", "intersectionParts"],

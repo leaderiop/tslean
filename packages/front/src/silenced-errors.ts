@@ -11,7 +11,8 @@ import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node,
  * this, asked without the comments (`project.ts`). */
 
 /** The errors after which every value still has the type that the checker gives it. Each was run in Node (`silenced-type-errors.test.ts`). An error
- * whose number is not here refuses. */
+ * whose number is not here refuses. That a read through a value that may be `null` or `undefined` is refused (2532, 18047, 18048) rests on this
+ * pass alone: the lowering reads `undefined` there, and JavaScript throws (`absent-receivers.test.ts`). */
 export const HARMLESS: ReadonlyMap<number, string> = new Map([
   // `===`, `!==` or a `case` of two types that the checker finds without overlap. It gives a boolean all the same, and the model compares the
   // values. They can be equal: the checker keeps `xs.length` as 0 after a `push`. Where they are, the operand is `never` for the checker, and a

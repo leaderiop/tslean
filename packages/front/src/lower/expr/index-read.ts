@@ -9,7 +9,7 @@ import type { LowerContext } from "../context.ts"
 import { uncheckedIndexReadType, useTakesAbsent } from "./absentable.ts"
 import { constantKeyValue, literalKeyOf, numberOfKey } from "./constant-value.ts"
 import type { NotConstant } from "./constant-value.ts"
-import { lowerFieldRead, lowerKeyedMember, lowerSharedMemberRead, refuseAbsentRead, refuseErrorValueRead, refuseFunctionProperty, refusePlainObjectRead } from "./field.ts"
+import { lowerFieldRead, lowerKeyedMember, lowerSharedMemberRead, refuseErrorValueRead, refuseFunctionProperty, refusePlainObjectRead } from "./field.ts"
 import { LIBRARY_KEY, libConstByKey } from "./lib-const.ts"
 import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
@@ -75,8 +75,6 @@ export function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   }
   const arr = lowerExpr(ctx, view.expression)
   if (isDiagnostic(arr)) return arr
-  const absent = refuseAbsentRead(ctx, node, arr, "an element")
-  if (absent !== undefined) return absent
   // An opaque value is refused whatever the key, before any query of its type.
   const errorRead = refuseErrorValueRead(ctx, node, arr, typeof key === "string" ? key : undefined)
   if (errorRead !== undefined) return errorRead
