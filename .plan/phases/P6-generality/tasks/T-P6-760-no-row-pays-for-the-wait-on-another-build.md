@@ -44,6 +44,8 @@ T-P6-754 had the same cause in `tests/stryker-lean-skip.test.ts`, but its repair
 - [ ] The list is in this task, with the way in which it was found
 - [ ] A row holds the lock on purpose for longer than the limit of the row that needs the build, and that row is green; before the change it is red
 - [ ] A build that itself takes too long is still red, and says so
+- [ ] A run of the one file by hand, without the gate, works in the same way
+- [ ] A target that is missing or cannot be built still fails with its own message, never with a silent wait without end
 - [ ] No limit was made longer to get there
 - [ ] A new test that builds in the shared folder without this way is named by a check, or the task says why that cannot be
 - [ ] `pnpm check` exits 0
