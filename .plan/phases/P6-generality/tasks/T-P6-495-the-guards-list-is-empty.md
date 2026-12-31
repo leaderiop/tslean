@@ -3,7 +3,7 @@ id: T-P6-495
 title: "64 calls in 25 test files still start a command without a limit"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-28T11:57Z
 size: M
@@ -55,9 +55,25 @@ A fourth slice is a task of its own, T-P6-776: 21 calls in 7 files. This task ke
 `scripts/lib/gate-rules.mjs` is added to the touches for one row of `SOURCE_ROWS` (allowed by the coordinator, told by place 1): a row of `tests/gate-table.test.ts` reads a folder itself and no longer starts `ls`, so it is one that only reads sources, and `tests/source-rows-guard.test.ts` asks that a first check of the gate runs it.
 
 ## Acceptance criteria
-- [ ] `LEFT` is empty, and is gone from the guard
-- [ ] A `ps` that is killed at its limit does not count as "not running" in `packages/cli/test/helper-ends.test.ts`
+- [x] `LEFT` is empty, and is gone from the guard
+- [x] A `ps` that is killed at its limit does not count as "not running" in `packages/cli/test/helper-ends.test.ts`
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T17:08Z · obj-O7-rev-421 · claimed → review
+- Did: the last 17 calls, in `lean-toolchain`, `gate-table`, `heavy-queue` and `test-reuse`, have a limit or start no command any more. `LEFT` and its `compare` are gone from `tests/blocking-calls-guard.test.ts`: the guard refuses each call without a limit, in every file.
+- `ps` in `packages/cli/test/helper-ends.test.ts`: read, not changed here. It goes through `runCommand` with a limit of 60 s, which throws when the limit ends it, so that is no "not running". The half sentence in `scripts/lib/test-record.mjs` came with T-P6-630.
+- Acceptance:
+  - before the rebase, `npx vitest run` of the five files, exit 0, 449 passed: guard 37, gate-table 59, heavy-queue 63, lean-toolchain 173, test-reuse 117.
+  - on 92d843b44: `pnpm typecheck:packages` exit 0; `node scripts/check-test-types.mjs` exit 0; `check-plan.mjs --touches-diff T-P6-495` exit 0 (5 paths, all inside); `node scripts/affected-tests.mjs --run` exit 0; the record of each of the five files, exit 0; `check-gate-readers` exit 0 (1278 of 1278 test files); `gate.mjs --only static-steps` and `--only source-readers` green.
+- Tree: 489ba5f0c79143a139ed27e6b32cf8e6abb7dac2 (92d843b44, before this entry); base 5d6147004.
+- Baseline-only: no
+- Probes: 3 hand mutants of the guard and the calls (a limit taken away, a new call without one), 3 killed, before the rebase.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit 92d843b44
+- Deviations: 1. `heavy()` in `tests/heavy-queue.test.ts` keeps `spawnSync`, with a limit, `SIGKILL` and a throw of `result.error`: heavy.mjs ends by the signal of its command, which some rows ask for and for which `runCommand` would throw. 2. `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
+- Open: none
+- Next: three calls in the four files are direct ones with a limit and `SIGKILL`, and not `runCommand`: `heavy()` in `heavy-queue`, changed here, and two from before, `check` in `test-reuse` (120 s; an empty output is red) and the build of `L` in `lean-toolchain` (60 s; `execFileSync` throws). The review looks at `heavy()` first.
