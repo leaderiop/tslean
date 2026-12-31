@@ -6,7 +6,7 @@ import { lean } from "./support/lean-probe.ts"
  * library itself runs no code while it is built (`scripts/check-lean-axioms.mjs`), so this stands outside of it. */
 
 /** The theorem of `TsLean.X.f` is `TsLean.Tests.MinusZero.X.f_zero`, and names `f`. */
-const CENSUS = `import Lean
+const CENSUS = `import Lean.Elab.Command
 import TsLean
 import TsLean.Tests.MinusZero
 open TsLean Lean Meta

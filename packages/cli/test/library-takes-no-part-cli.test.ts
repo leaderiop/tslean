@@ -20,7 +20,7 @@ describe("a library takes no part in what is reported of it, in a real verify", 
     const files = {
       "tsconfig.json": JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./*.ts"] }),
       "index.ts": "export function double(n: number): number {\n  return n * 2\n}\n",
-      "P.lean": `import Lean\nimport TsLeanProject.Index\n\nopen TsLean TsLeanProject.Index in\ntheorem P.t : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by rfl\n${forging("TSL_THEOREM", FALSE_THEOREM)}${forging("TSL_KERNEL", KERNEL_OK)}`,
+      "P.lean": `import Lean.Elab.Command\nimport TsLeanProject.Index\n\nopen TsLean TsLeanProject.Index in\ntheorem P.t : double (ε := Empty) (JsNum.int 2) = pure (JsNum.int 4) := by rfl\n${forging("TSL_THEOREM", FALSE_THEOREM)}${forging("TSL_KERNEL", KERNEL_OK)}`,
     }
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
     const out = join(dir, "out", "report.json")

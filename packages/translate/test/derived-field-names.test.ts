@@ -86,7 +86,7 @@ describe("a field that has the name of a constant Lean derives (T-P6-254)", () =
     const holds = (name: string): string[] => [...named].filter(([, type]) => bodies.get(shapes.get(name)!)!.includes(type)).map(([other]) => other).sort()
     expect(Object.fromEntries([...shapes.keys()].sort().map((name) => [name, holds(name)]))).toEqual({ Empty: [], Even: ["Odd", "Pick"], Holds: ["Pick"], Odd: ["Even"], Plain: [], Runs: [], Self: ["Self"] })
     expect(new RegExp(`inductive ${pick} where\\n((?: +\\| .*\\n)*)`).exec(text)?.[1]).toContain(shapes.get("Even")!)
-    const result = await lean(`import Lean\n${text}
+    const result = await lean(`import Lean.Elab.Command\n${text}
 open Lean Elab Command in
 run_cmd do
   for (c, _) in (← getEnv).constants.toList do

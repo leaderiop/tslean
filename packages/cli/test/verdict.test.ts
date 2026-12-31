@@ -242,7 +242,7 @@ const proof = (genLib: string, lib: string, more = "", header = ""): string => `
 /** By case: the source, what stands above it, the kind of the finding, and whether the one run ends there. */
 const PLANTED = {
   Axiom: ["axiom NAME : (1 : Nat) = 2", "", "axiom", false],
-  Kernel: [past("NAME"), "import Lean\n", "replay", true],
+  Kernel: [past("NAME"), "import Lean.Elab.Command\n", "replay", true],
   Sorry: ["theorem NAME : (1 : Nat) = 2 := sorry", "", "uses-axiom", false],
   // Compiled code that Lean runs when it reads the statement.
   Compiled: ["theorem NAME : Lean.reduceBool true = Lean.reduceBool true := rfl", "", "uses-axiom", true],
@@ -432,23 +432,29 @@ describe("the one run in the real Lean", { timeout: 900000 }, () => {
     ["of a library with a declaration that the kernel refuses", [asked("GenClean", "PrfBadKernel")], ['"replay"']],
   ] as const)("our program says the same compiled and as text, %s (T-P6-614)", (_, asking, kinds) => {
     // Each asks for a report of its own, and the report of a run is one: here they are written one after the other.
-    const text = `open Lean in
+    // Lean keeps what each question loaded until the program ends, half a GiB and more: a few at a time.
+    const together = 3
+    const reports: (readonly string[])[] = []
+    for (let from = 0; from < asking.length; from += together) {
+      const text = `open Lean in
 def each (what : String) (report : String → IO Unit) (ask : (String → IO Unit) → CoreM Unit) : CoreM Unit := do
   report s!"== {what}"
   let own ← getEnv
   try ask report catch e => report s!"failed: {← e.toMessageData.toString}"
   setEnv own
 #eval TslInspect.reporting fun report => do
-${asking.map((program, i) => `  each "${i}" report ${/^#eval TslInspect\.reporting (fun report => do\n[\s\S]*)$/.exec(program)![1]!.trimEnd().replaceAll("\n", "\n  ")}`).join("\n")}
+${asking.slice(from, from + together).map((program, i) => `  each "${from + i}" report ${/^#eval TslInspect\.reporting (fun report => do\n[\s\S]*)$/.exec(program)![1]!.trimEnd().replaceAll("\n", "\n  ")}`).join("\n")}
 `
-    const program = { name: "all", file: "All.lean", text, library: JUDGE }
-    const [compiled, read] = [real, processToolchain(resolveLake())].map((tc) => tc.inspect(dir, program))
-    expect(compiled).toMatchObject({ exit: 0, diagnostics: [], lines: [] })
-    const timeless = (run: LeanInspection): readonly string[] => run.report!.map((line) => line.replace(/"replayMs":\d+/, '"replayMs":0'))
-    expect(timeless(compiled!)).toEqual(timeless(read!))
-    const said = compiled!.report!.join("\n")
+      const program = { name: "all", file: "All.lean", text, library: JUDGE }
+      const [compiled, read] = [real, processToolchain(resolveLake())].map((tc) => tc.inspect(dir, program))
+      expect(compiled).toMatchObject({ exit: 0, diagnostics: [], lines: [] })
+      const timeless = (run: LeanInspection): readonly string[] => run.report!.map((line) => line.replace(/"replayMs":\d+/, '"replayMs":0'))
+      expect(timeless(compiled!)).toEqual(timeless(read!))
+      reports.push(compiled!.report!)
+    }
+    const said = reports.flat().join("\n")
     for (const kind of kinds) expect(said).toContain(kind)
-    expect(compiled!.report!.filter((line) => line.startsWith("== "))).toHaveLength(asking.length)
+    expect(reports.flat().filter((line) => line.startsWith("== "))).toHaveLength(asking.length)
     // A constant of a library with the name of one of ours is no name of Lean's.
     expect(said).not.toContain('"toolchain-name"')
   })

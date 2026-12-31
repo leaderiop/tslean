@@ -187,7 +187,7 @@ describe("the declarations under a union's name are distinct (T-P2-93)", () => {
       "    | .str (.str .anonymous p) s => if p == \"U\" || p == \"W\" then IO.println s!\"derived:{s}\" else pure ()",
       "    | _ => pure ()",
     ].join("\n")
-    const result = await lean(`import Lean\n${probe}\n`, { name: "UnionDerivedNamesProbe" })
+    const result = await lean(`import Lean.Elab.Command\n${probe}\n`, { name: "UnionDerivedNamesProbe" })
     expect(result.status, result.output).toBe(0)
     const derived = [...new Set([...result.output.matchAll(/derived:(\S+)/g)].map((m) => m[1]!))].filter((n) => n !== "a" && n !== "b").sort()
     // The probe sees each class: recursors, recursion over the family, the nested ones and the `SizeOf` instance.

@@ -76,7 +76,7 @@ beforeAll(() => {
     file: "Probe.lean",
     text: [
       "import Mc",
-      "import Lean",
+      "import Lean.Elab.Command",
       "open Lean Meta",
       "run_meta do",
       "  let env ← getEnv",

@@ -71,7 +71,7 @@ describe("`JSON.parse` in a `try` that carries a local (T-P6-394)", () => {
     const names = facadeNames()
     const outcome = await lean(
       [
-        "import Lean",
+        "import Lean.Elab.Command",
         HEADER([(await fixture()).mod]),
         "open Lean Meta in",
         "run_meta",

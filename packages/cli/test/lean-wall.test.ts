@@ -236,7 +236,7 @@ describe("what is built, and in which order", () => {
       "made/lakefile.toml": lakefile("made", ["repo"], ["G"]), "made/G.lean": "import R.Used\n",
       "low/lakefile.toml": lakefile("low", ["repo"], ["Low"]), "low/Low.lean": "import R.More\n", "low/Low/Not.lean": "", "low/note.txt": "",
       "idle/lakefile.toml": lakefile("idle", [], ["Idle"]), "idle/Idle.lean": "",
-      "top/lakefile.toml": lakefile("top", ["made", "idle", "low", "repo"], ["P"]), "top/P.lean": "import G\nimport P.In\n", "top/P/In.lean": "import Low\nimport Lean\n", "top/other.lean": "",
+      "top/lakefile.toml": lakefile("top", ["made", "idle", "low", "repo"], ["P"]), "top/P.lean": "import G\nimport P.In\n", "top/P/In.lean": "import Low\nimport Lean.Elab.Command\n", "top/other.lean": "",
     })
     const top = join(base, "top")
     const plan = proofBuild(top, { proofs: "P", repository: join(base, "repo"), generated: join(base, "made"), root: "G" })
@@ -363,7 +363,7 @@ describe("a real verify", { timeout: 900_000 }, () => {
       "lakefile.toml": `name = "w"\n\n[[require]]\nname = "${readLakefile(REPO).name!}"\npath = ${JSON.stringify(REPO)}\n\n[[require]]\nname = "d"\npath = "../d"\n\n[[lean_lib]]\nname = "MyP"\n`,
       // The forged file comes with the library, as text; it goes wherever in the folder of this test a compiled `D` can be written.
       // The copies that `verify` makes are in it too. It never looks outside: with a hole in the wall this row would do it there.
-      "MyP/Go.lean": `import Lean\nimport D\n${shell(`base64 -d MyP/forged > /tmp/f; for each in $(find '${base}' /w -name D.olean 2>/dev/null); do rm -f "$each"; cp /tmp/f "$each"; done`)}`,
+      "MyP/Go.lean": `import Lean.Elab.Command\nimport D\n${shell(`base64 -d MyP/forged > /tmp/f; for each in $(find '${base}' /w -name D.olean 2>/dev/null); do rm -f "$each"; cp /tmp/f "$each"; done`)}`,
       "MyP/forged": runCommand("base64", [join(base, "forged")]).stdout,
       "MyP.lean": "import TsLeanCorpus\nimport MyP.Go\nimport D\ntheorem MyP.t : D.n = 2 := rfl\n",
     })

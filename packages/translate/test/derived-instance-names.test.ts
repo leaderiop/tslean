@@ -90,7 +90,7 @@ run_cmd do
     if (\`${prefix(path)}).isPrefixOf u then
       let name := u.replacePrefix \`${prefix(path)} .anonymous
       if name.isAtomic then IO.println s!"NAME ${path} {name.toString (escape := false)}"`
-  const result = await lean(`import Lean\n${text}\nopen Lean Elab Command in${paths.map(list).join("\nopen Lean Elab Command in")}\n`)
+  const result = await lean(`import Lean.Elab.Command\n${text}\nopen Lean Elab Command in${paths.map(list).join("\nopen Lean Elab Command in")}\n`)
   expect(result.output).not.toContain("error")
   expect(result.status).toBe(0)
   return new Map(paths.map((path) => {

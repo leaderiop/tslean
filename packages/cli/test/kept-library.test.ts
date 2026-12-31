@@ -253,7 +253,7 @@ describe("a compiled file of the library that the build of another project chang
       const done = join(tempDir("tsl-kept-done-"), "done")
       const changing = tsProject({
         "index.ts": "export function same(n: number): number {\n  return n\n}\n",
-        "P.lean": `import Lean\nimport TsLeanProject.Index\n${GO}go do\n  try\n    let forged ← IO.FS.readBinFile ${JSON.stringify(join(other, NUM))}\n    IO.FS.removeFile ${JSON.stringify(join(root, NUM))}\n    IO.FS.writeBinFile ${JSON.stringify(join(root, NUM))} forged\n    IO.FS.writeFile ${JSON.stringify(done)} ""${way === "killed" ? "\n    IO.sleep 600000" : ""}\n  catch _ => pure ()\ntheorem P.t : True := trivial\n`,
+        "P.lean": `import Lean.Elab.Command\nimport TsLeanProject.Index\n${GO}go do\n  try\n    let forged ← IO.FS.readBinFile ${JSON.stringify(join(other, NUM))}\n    IO.FS.removeFile ${JSON.stringify(join(root, NUM))}\n    IO.FS.writeBinFile ${JSON.stringify(join(root, NUM))} forged\n    IO.FS.writeFile ${JSON.stringify(done)} ""${way === "killed" ? "\n    IO.sleep 600000" : ""}\n  catch _ => pure ()\ntheorem P.t : True := trivial\n`,
       })
       if (way === "walled") {
         const run = runCli(["verify", ...command(changing)])

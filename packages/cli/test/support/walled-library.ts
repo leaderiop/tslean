@@ -26,6 +26,6 @@ export const shell = (script: string): string => `${GO}go do\n  let _ ← IO.Pro
 
 /** A project with the proof library `P`, and the arguments of a `verify` of it. */
 export const project = (proofs: string): { readonly dir: string; readonly args: readonly string[] } => {
-  const dir = tsProject({ "index.ts": "export function same(n: number): number {\n  return n\n}\n", "P.lean": `import Lean\nimport TsLeanProject.Index\n${proofs}theorem P.t : True := trivial\n` })
+  const dir = tsProject({ "index.ts": "export function same(n: number): number {\n  return n\n}\n", "P.lean": `import Lean.Elab.Command\nimport TsLeanProject.Index\n${proofs}theorem P.t : True := trivial\n` })
   return { dir, args: ["verify", "--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--report", join(dir, "out/report.json")].slice(1) }
 }

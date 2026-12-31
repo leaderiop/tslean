@@ -44,7 +44,7 @@ describe("our own program", { timeout: 300_000 }, () => {
 
 describe("a compiled library of ours", { timeout: 300_000 }, () => {
   /** A program of the size of a line in the place of ours: its report says which text was compiled. */
-  const textOf = (said: string): string => `import Lean
+  const textOf = (said: string): string => `import Lean.Elab.Command
 def said : String := "${said}"
 def report (line : String) : IO Unit := do
   let some path ← IO.getEnv "TSL_INSPECT_REPORT" | return

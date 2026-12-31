@@ -225,7 +225,7 @@ describe("a build that stays for the next run", { timeout: 300_000 }, () => {
 
   it("the code of a package sees the same in two projects at two paths, and none of its paths; it writes nowhere but beside its own build", async () => {
     const [store, base] = [newStore(), folder()]
-    const shell = `import Lean
+    const shell = `import Lean.Elab.Command
 open Lean Elab Command in
 run_cmd do
   let out ← IO.Process.output { cmd := "sh", args := #["-c", "tr '\\\\0' ' ' < /proc/1/cmdline; tr '\\\\0' ' ' < /proc/1/environ; cut -d' ' -f5,6 /proc/self/mountinfo; cut -d' ' -f4 /proc/self/mountinfo | grep -v '^/usr'; stat -c '%a %n' /w/*/*.lean; for d in /w /w/* '${store}' /home; do touch $d/x 2>/dev/null && echo wrote $d; done; pwd; env | sort"] }
@@ -347,7 +347,7 @@ describe("a real verify, twice", { timeout: 900_000 }, () => {
     const store = newStore()
     const forged = "f".repeat(64)
     const watch = join(folder(), "seen")
-    const dir = tsProject({ "index.ts": SAME, "P.lean": `import Lean
+    const dir = tsProject({ "index.ts": SAME, "P.lean": `import Lean.Elab.Command
 import TsLeanProject.Index
 open Lean in
 macro "go " x:doSeq : command => return ⟨.node .none \`Lean.runCmd #[.atom .none "", x]⟩
