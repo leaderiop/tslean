@@ -3,7 +3,7 @@ id: T-P6-327
 title: "An interface with a string index signature, and a generic function that calls itself are refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T15:58Z
 size: M
@@ -165,3 +165,11 @@ The two forms extract like their accepted twins.
 - **Limits.** The brute-force check compares claims with the calls of 7 fixtures and 120 random call graphs; it proves nothing about other programs. A loader under a name that does not end in "require", made without that word, is not seen.
 - **Base.** Place 1 joins on main without T-P6-786 and T-P6-789. Nothing here needs them, but my runs on 197898452 and 46c693c6f have both below.
 - **Included:** the commit of T-P6-265 (rows for a call of itself with `B | undefined`), which closes the first open point of the earlier handoff.
+
+### 2026-12-31T20:27Z · obj-O7-rev-421 · review → done (head e359f8772)
+- **Verdict:** approved. This entry replaces my conditional one for 1c993951c and covers every commit since, with the one of T-P6-265 (51f528803).
+- **Read:** the whole series up to 197898452, then the difference from there to 46c693c6f (the pattern for names that end in "require", in place of a list of loader names, and its row). e359f8772 changes the task file only. The rule starts from "not known": an instance gives values only when every mention of the generic is a planned call.
+- **Probes of my own:** 12 small projects that try to reach a generic past the plan. All gave right claims. They ran on 50c5858b7, whose code is that of 197898452, not again after the change of the pattern.
+- **Run by me on e359f8772, exit 0, nothing reused: 190 of 190.** Front: `values-of-an-instance` 37, `record-keys-and-index-signatures` 17, `mono` 10, `mono-defaults` 25, `mutation-mono` 60. Translate: `record-keys-and-index-signatures` 1, `mono-defaults` 3, `false-theorems` 11, `unsound-programs` 26.
+- **From the author, not run by me:** the measurement over 797 projects, the mutants, and the table of checks above.
+- **Finished by nobody that I know of:** the author's full list on 46c693c6f, which the merge waits for; the gate (the landing); `pnpm check` (the sentinel).
