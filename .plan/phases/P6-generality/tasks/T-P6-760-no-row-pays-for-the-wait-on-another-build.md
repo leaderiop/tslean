@@ -3,7 +3,7 @@ id: T-P6-760
 title: "No test row pays from its own time limit for the wait on another build of the shared Lean folder"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-31T02:41Z
 size: S
@@ -178,3 +178,22 @@ What stays open:
 
 ## Handoff log
 
+### 2026-12-31T08:39Z · a091-successor-2 · claimed → review
+- Did: `tests/support/shared-lean.mjs`, and `await sharedLean(...)` in 85 test files; `lean-probe.ts` calls `sharedLeanIfBusy`. In `scripts/lib/test-reuse.mjs` a test file that runs alone, takes the lock of a build and looks into `.lake/build/` of the worktree without the helper is red, and the line names it. `build-lock.ts` and every limit are as they were.
+- Acceptance on e38d3fc7f: the gate parts `static-steps`, `source-readers`, `guards` and `source-rows` green, and 207 tests in 7 files, all run alone: test-reuse 117, list-with-a-hole 32, test-reuse-changes 22, build-beside 16, vitest-projects 13, shared-lean 5, drt-filled-objects 2. Before the move onto today's main, on 773044b7d, also two-numbers 78, verify-project 8 and verify-shipped-build green alone.
+- Red before: the first row of shared-lean runs the same test without the helper and expects it to end at its limit; the row of the check with `test-reuse.mjs` of T-P6-765 is red.
+- **Not all 85 files were run by me on this head.** The suites of the landing's gate run them.
+- What the check does not see: a file that runs only in vitest is not measured. By the records of main (b9b81e9f2) no other file builds there without the helper; 65 of 1,321 files have no such record, and of those it says nothing.
+- The files of Lean ran without a key in my worktree, because it holds compiled files of an older base (`TsLean.Examples.*`, `TsLean.Tests.Backward`). In the folders of the landings the same files have their keys, and a worktree without this change lost one for the same reason.
+- T-P6-735 moves rows into seven new files that need the helper too. Agreed with its reviewer ab8aa09ce4c03d8c2: whoever lands second takes it over.
+- Open: the small race of `sharedLeanIfBusy`, and `verify` reading a folder in which somebody else builds, both as described above.
+- Not run: `pnpm check`, and no gate of the merged tree.
+- Kind of change: wide in files, three lines in each; for the reviewer to say.
+- Tree: e38d3fc7f before this entry, on T-P6-749 and T-P6-765 as they stand on main 8e4a807dd
+- Baseline-only: no
+- Probes: none
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: e38d3fc7f
+- Deviations: none
+- Next: T-P6-744 (B).
