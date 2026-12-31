@@ -3,7 +3,7 @@ id: T-P6-669
 title: "Signatures of a default function without a name and an implementation with one are one overload set, with one outcome"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-31T11:42Z
 size: S
@@ -50,9 +50,9 @@ TypeScript takes this without an error. `overloadRun` (`lower/module.ts`) puts t
 2. The set has one outcome under the name of the implementation. A use of an accepted set resolves as a use of any other.
 
 ## Acceptance criteria
-- [ ] The program above has one refusal, `TSL-E230`, which names the result that the body does not keep; no outcome for `<anonymous>`
-- [ ] The same set with fitting signatures is extracted, and a call of it from its own file and from another one has the value of Node
-- [ ] Rows for two signatures without a name, and for a signature with more parameters than the implementation
+- [x] The program above has one refusal, `TSL-E230`, which names the result that the body does not keep; no outcome for `<anonymous>`
+- [x] The same set with fitting signatures is extracted, and a call of it from its own file and from another one has the value of Node
+- [x] Rows for two signatures without a name, and for a signature with more parameters than the implementation
 
 ## Found beside it, not part of this task
 - A default function without any name is extracted, and an `import g from` that calls it is refused `TSL-E213`. Too strict, not wrong.
@@ -60,3 +60,13 @@ TypeScript takes this without an error. `overloadRun` (`lower/module.ts`) puts t
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T11:59Z · obj-O1 · claimed → review (code 40e69fda0, on 30804dc35)
+- **Did:** a signature without a name belongs to the declaration that follows it (`overloadName`, `lower/module.ts`), so the set has one outcome under the name of its implementation. A use finds it by the name of the declaration that has a body (`moduleDeclId`, `lower/context.ts`). Calls in the file, from another file and through a re-export, recursion, `map(g)`, `{ g }` and `typeof g` resolve as for any other set. `ns.default(…)` stays refused (`TSL-E213`).
+- **More than was filed:** with type parameters such a set was extracted on main without the look of `overloadGap`, and its callers too (`export default function<T>(a: T): "a"; export default function g<T>(a: T): "a" | "b" { return "b" }`). It is refused now, as the same set with names is, also where its signatures fit. No wrong value was found on main: in 7 programs whose signature claims something false, 49 functions and instances have the value of Node in Lean, and a claimed tag of a record is tested at run time. The comparison marked three more as different, each a function that returns the claimed literal itself: it has no code for `"b"` at the type `"a"`. I read the emitted text of one of them, and it returns `"b"`.
+- **A text repaired beside it:** a caller of any generic overload set was told that the set "is not extracted and nothing refused it, which is a defect of ts-lean". It names the refusal now (`rowOfGeneric`).
+- **Node against Lean:** `overload-without-a-name` (two signatures, recursion, calls from two files) is a test. By hand: 9 more functions equal. `typed(g)` with `f: typeof g` calls a function the comparison cannot run.
+- **Hand mistakes:** 8, 7 killed. The survivor asks the implementation for the name before the first declaration; where both have a name it is the same one.
+- **Ran on this code after the rebase:** the 8 test files that read overload sets, the closure over refused declarations or the new program, 138 passed. Before the rebase: `tsc`, `check-test-types`, `tsapi`.
+- **Not run:** the whole suites, `record-tsir.mjs --check`, `pnpm check`. No file of `packages` or `fixtures` but the new one has such a signature, and no recording holds the repaired text.
+- **No change of the specification:** EL-COMP-005 §2 already says that such a function is one function.
