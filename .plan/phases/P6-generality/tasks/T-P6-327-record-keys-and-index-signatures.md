@@ -3,7 +3,7 @@ id: T-P6-327
 title: "An interface with a string index signature, and a generic function that calls itself are refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T15:58Z
 size: M
@@ -126,3 +126,14 @@ The two forms extract like their accepted twins.
   - `some<T | undefined>(...)` is refused as more than 16 different tuples, although TypeScript's type closes after one step: the options nest. By reading, the fold of T-P6-265 ends that (found by the reviewer).
   - `interface Tree { [k: string]: Tree | number }` is refused with TSL-E118, "nests deeper than the mapper supports": safe, but it does not say that the dictionary is recursive (found by the reviewer).
 - Next: after T-P6-320 the recording of the new translate program is made again, since each outcome names its generic: `node scripts/record-tsir.mjs packages/translate/test/record-keys-and-index-signatures.test.ts`. T-P6-312, T-P6-537 and T-P6-785 rebase over one line of `lower-panic-sweep.ts`.
+
+### 2026-12-31T17:15Z · obj-O7-rev-421 · review → done (head 1c993951c)
+- **Verdict:** approved. The merge waits for the hold: the box of the unsound and the false-theorems suite stays open, because nobody ran them on this head. If one is red, this `done` does not hold.
+- **The code is that of 3216d206c:** 1c993951c changes the task file only. By range-diff the three code commits are those from before the rebase; only the commit of the panic sweep differs.
+- **Looked for: an instance of a self-call with wrong type arguments that is accepted.** None found. Three projects of my own, compared with Node on 3216d206c, 1000 inputs each: 124 functions, 114 equal, 0 differing, 4 outside the model, 6 refused by the translator (TSL-E500, TSL-E507).
+  - Equal: exchanged and turned arguments, defaults, explicit arguments, a literal from outside with any number from inside, records of two modules with one name, an option of an option (`undefined` and `null`), and dictionaries.
+  - Self-calls in a callback: equal through `reduce`, a local function and a function argument, with 2 to 6 different answers. Through `some` and `flatMap` the translator refuses them. With `map(...).join()` the model gives no answer: these are the 4 outside, and they prove nothing.
+- **Tests run by me on 3216d206c, all passed:** `mono-defaults` 25, `mono` 10, `mutation-mono` 60, `record-keys-and-index-signatures` 15 (front) and 1 (translate).
+- **Not run by me:** the mutants of the author, the gates, the other suites, the recordings and the census. They are in the handoff or in the hold.
+- **No result from the author either** for `static-steps`, `source-readers` and the whole translate suite, with `unsound-programs` and `false-theorems`: he stopped them before they started. Place 2 runs them on the join, which is the head that lands.
+- **After the rebase over T-P6-320** the new recording is made again. The command under "Next" of the handoff does not do that: `record-tsir.mjs <test file>` keeps a recording that exists. Delete the old file first, or use `--all` (found by place 2, told by the author). A change of code there needs a new look.
