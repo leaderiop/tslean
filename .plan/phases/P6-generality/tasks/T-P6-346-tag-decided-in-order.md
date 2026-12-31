@@ -27,6 +27,17 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/changes/CCR-EL-799.md"
+  - "packages/tsir/src/union-merge.ts"
+  - "packages/tsir/src/index.ts"
+  - "packages/tsir/src/flows.ts"
+  - "packages/translate/test/support/answers-as-node.ts"
+  - "scripts/check-fixture-provenance.mjs"
+  - "scripts/check-steps/12-fixture-provenance.mjs"
+  - "scripts/fixtures-without-provenance.json"
+  - "scripts/lib/gate-rules.mjs"
+  - "tests/check-fixture-provenance.test.ts"
+  - "tests/check-steps-fail.test.ts"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -80,3 +91,7 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 - One stack with T-P6-347, branch `tsl/T-P6-346` on T-P6-338 and T-P6-790, by order of the coordinator. Neither of the two serves this task: the literal needs a merge whose type is the union.
 - `literalAtUnion` stays for literals of plain sources: it writes only the conditional that gives the tag twice, and `many-conditional-spreads` has such a literal with 256 ways. The merge takes what it leaves.
 - `exact.ts` is shared with T-P6-786 and `object.ts` with T-P6-330. Their changes are in other functions; the second to land merges.
+
+### 2026-12-31T21:04Z · obj-O5 · touches: where the ways of a merge are read, and the check of the provenance files
+- The ways of a merge at a union are read in one place, `packages/tsir/src/union-merge.ts`, by the front end, the translator and the model.
+- By the coordinator's word a quick check comes with this slice: every new fixture folder has its file in `fixtures/provenance/`, and the sources that such a file names are there. The folders that are older stand in one list, which only gets shorter.
