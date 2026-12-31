@@ -53,3 +53,15 @@ Found by random programs, counted with `uses.mjs` on main b87e53c69.
 - **The first is frequent.** The 50 calls in qadi go to 27 functions; 21 of these are refused today with this code as the first cause, of 54 declarations of qadi that are. The message says "no monomorphic call site resolved a type-argument tuple", which is also what a function gets that nobody calls: it does not tell the two apart. In the small example every instance is known (`g` at `string` gives `id` at `string`), so there it is a gap and not a limit of the rule. The branch of T-P6-327 (dd0f321cf), which takes self-calls, refuses the example too.
 - **Not measured:** how many of these functions would be accepted. Where no program calls the outer function at a concrete type there is no instance to follow; T-P11-21 is the nearest task for those.
 - **The second and the third do not occur in the real programs**, so they need no task for their sake.
+
+## Refused forms beside `null` that no task has (obj-O7-rev-421, 2026-12-31)
+Found with T-P6-792 and counted with `refusals.mjs` on its branch. The number is how often the form is the first or the only cause of a refusal. Luxon is refused as a whole, so it is not among the five.
+
+| Refusal | qadi, compare-versions, std-semver, tempo, zod |
+|---|---:|
+| A generic read at a `T` that holds `null` where `undefined` stands beside it (TSL-E123, TSL-E246) | 0 |
+| `typeof x === "number"` of a value that may be `null` or `undefined` (TSL-E500) | 0 |
+| `x === value` of such a value (TSL-E500) | 0 |
+| `o?.f` of a field that may be `null` (TSL-E500) | 0 |
+
+None is a cause three times or more, so none has a task. TSL-E500 and TSL-E123 occur nowhere among the refusals. The TSL-E246 there are about an index read or the keys of an object with a compiler flag off, not about `null`. Not measured: a form that stands behind another first cause.
