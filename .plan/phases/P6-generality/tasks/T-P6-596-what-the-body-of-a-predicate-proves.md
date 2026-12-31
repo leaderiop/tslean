@@ -10,8 +10,11 @@ size: S
 priority: normal
 depends_on: [T-P6-592]
 human_gate: null
+ccr: CCR-EL-797
 touches:
   - "packages/front/src/type-predicates.ts"
+  - "packages/front/src/predicate-proof.ts"
+  - "spec/changes/CCR-EL-797.md"
   - "packages/front/test/type-predicates-named.test.ts"
   - "spec/components/013-tsl-report.md"
 kpis: [TSL-S2]
