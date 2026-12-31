@@ -3,7 +3,7 @@ id: T-P6-761
 title: "The reason of a refused comparison is true for every program"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T03:14Z
 size: S
@@ -75,3 +75,9 @@ Tried on fb1b02da5 (2026-12-31). The text after "`===` / `!==` of a … has no e
 - **Price** against T-P6-751: 1 of 777 programs changed, silenced-type-errors, in the text of the reason; no TSIR changed; compared-types is new.
 - **Green on 6635b319d:** tsc, guards, static-steps, source-readers, source-rows; `check-gate-readers.mjs --any --since 0`; `record-tsir --check`; 12 test files with 486 rows.
 - **Not run by me:** the whole suites. No front source is changed, so `lower-panic*`, deep-types-cost and construct-coverage were run for T-P6-740 only.
+
+### 2026-12-31T07:53Z · obj-O1-rev-262 · review → done
+- **Approved:** 6635b319d. Its range-diff to 3f0ae9d9e, which I had read, differs only in the context lines.
+- **Kind of change:** local: one reason and one comment. The whole run is the hold for T-P6-740, T-P6-751 and T-P6-761 together: two holds of landing place 1, on code that differs in three files of T-P6-757 in `packages/cli` only. Head 3abd5d903 on main fd022f430, files run / reused, all green: front 367 / 5, translate 431 / 4, drt 51 / 0, tsir 41 / 21, smt 20 / 3, script-tests 118 / 66, features 12 / 3; among them `lower-panic*`, `deep-types-cost`, `construct-coverage` and `lean-of-recordings.test.ts`. Head ba79ebde0 on main fa4ace8a7: cli 52 / 60 and the other suites green, five of the six throw-free shares green. The sixth was red in `literal-of-many-elements/refused.ts#joinedList` alone, a row of T-P6-256 at Lean's limit of heartbeats, which T-P6-768 repairs. The entry stands on b6c66097f, which has these commits unchanged. **Open when I write this:** throw-free whole together with T-P6-768, and the gate readers. The landing merges only when both are green.
+- **Read:** the new reason, "Lean compares two values of one type only", is true for every program that gets it. The comment in `eq.ts` is corrected with it. No text in packages, spec or docs says "no value is of both types" any more.
+- **On the landing base:** T-P6-659 and T-P6-514 (`tsir/0.21`). All commits are equal in the range-diff; one new commit makes the recordings again. I compared the 580 common recordings field by field: only the tenth assumption, the version, the content hash and `noConstruction` on 20 records differ.
