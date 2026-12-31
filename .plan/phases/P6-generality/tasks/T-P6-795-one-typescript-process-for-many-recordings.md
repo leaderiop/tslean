@@ -15,7 +15,6 @@ touches:
   - "scripts/lib/kept-typescript.mjs"
   - "packages/front/test/support/kept-checker.ts"
   - "tests/record-tsir.test.ts"
-  - "tests/kept-typescript.test.ts"
   - "tests/source-rows-guard.test.ts"
 kpis: []
 adrs: []

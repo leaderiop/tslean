@@ -16,7 +16,8 @@
  *
  * `--check` is what makes a recording as good as the front end: it runs the front end on every program again and compares
  * the texts. It runs in every full check (`tests/recorded-tsir-fresh-*.test.ts`, one share each) and before the merge of every change of
- * `packages/front`, `packages/tsir` or the TypeScript version. When it reports stale recordings, look at what changed in
+ * `packages/front`, `packages/tsir` or the TypeScript version. The command keeps one TypeScript process for many programs
+ * (`scripts/lib/kept-typescript.mjs`), and the full check starts one for each, so it also compares the two ways. When it reports stale recordings, look at what changed in
  * them before `--all`: that is the change of the front end as the translator will see it.
  */
 import "./lib/memory-limit.mjs"
@@ -29,6 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"
 import { RECORDED_DIR, RECORD_COMMAND, REPO, askedKey, below, decodeRecording, packRecording, packageHolding, programInputs, recordingFile, recordingName, recordingText, requestsFile, testOfRequests, unpackRecording } from "../packages/translate/test/support/recorded-program.ts"
 import { atLowWeight } from "./lib/check-slots.mjs"
+import { onKept, shareKeys } from "./lib/kept-typescript.mjs"
 import { writeProgram } from "./lib/written-program.mjs"
 
 const SELF = fileURLToPath(import.meta.url)
@@ -105,34 +107,67 @@ export async function record(request, home = REPO) {
   }
 }
 
+/** `record`, with the program opened in the TypeScript process that this thread keeps for `key`. A process that was ended meanwhile, by
+ * hand or because the memory ran out, is no answer: the program is recorded again in a process of its own, and `restarted` says why. */
+export async function recordKept(request, key) {
+  const tsapi = await import("../packages/front/src/tsapi.ts")
+  try {
+    return { text: await onKept(tsapi, key, () => record(request)) }
+  } catch (error) {
+    if (key === undefined || !(error instanceof tsapi.CheckerEndedError)) throw error
+    return { text: await record(request), restarted: String(error.cause ?? error) }
+  }
+}
+
 if (!isMainThread && workerData?.recordTsir === true) {
-  parentPort.on("message", async ({ id, request }) => {
+  parentPort.on("message", async ({ id, request, key }) => {
     try {
-      parentPort.postMessage({ id, text: await record(request) })
+      parentPort.postMessage({ id, ...(await recordKept(request, key)) })
     } catch (error) {
       parentPort.postMessage({ id, error: error instanceof Error ? (error.stack ?? error.message) : String(error) })
     }
   })
 }
 
-/** `record` of every request, in `jobs` threads that each take the next one when they are done. */
-async function recordAll(requests, jobs) {
+/** `record` of every request, in `jobs` threads that each take the next one when they are done. With `keep` a thread keeps its TypeScript
+ * process for the next program with the same key, and the programs of one key come one after the other. One with files of its own has
+ * a root of its own, so it shares with none. `thread` is the script of a thread (another one in the test of this).
+ * @param {readonly any[]} requests @param {number} jobs @param {{ readonly keep?: boolean, readonly thread?: string }} [options] */
+export async function recordAll(requests, jobs, { keep = false, thread = SELF } = {}) {
   const answers = new Array(requests.length)
-  let next = 0
+  const keys = keep ? shareKeys(await import("../packages/front/src/tsapi.ts"), REPO, requests.filter(({ files }) => files === undefined).map(({ tsconfig }) => tsconfig)) : new Map()
+  const rows = requests.map((request, id) => ({ id, request, key: request.files === undefined ? keys.get(request.tsconfig) : undefined, tries: 0 }))
+  if (keep) rows.sort((a, b) => ((a.key ?? "") < (b.key ?? "") ? -1 : (a.key ?? "") > (b.key ?? "") ? 1 : a.id - b.id))
+  const restarted = ({ request }, why) => console.error(`record-tsir: ${request.tsconfig}: ${why}. It is recorded again in a new process`)
   const lane = () =>
-    new Promise((resolve, reject) => {
-      const worker = new Worker(SELF, { workerData: { recordTsir: true } })
-      const give = () => {
-        if (next >= requests.length) return void worker.terminate().then(resolve, reject)
-        const id = next++
-        worker.postMessage({ id, request: requests[id] })
+    new Promise((resolve) => {
+      let row
+      const start = () => {
+        const worker = new Worker(thread, { workerData: { recordTsir: true } })
+        const give = (again) => {
+          row = again ?? rows.shift()
+          if (row === undefined) return void worker.terminate().then(resolve)
+          worker.postMessage({ id: row.id, request: row.request, key: row.key })
+        }
+        worker.on("message", ({ id, ...answer }) => {
+          if (answer.restarted !== undefined) restarted(row, `its TypeScript process ended (${answer.restarted})`)
+          answers[id] = answer
+          give()
+        })
+        // The thread itself is gone, for example because it ran out of memory. Its program is tried once more, alone in its process.
+        worker.on("error", (error) => {
+          if (row.tries++ > 0) {
+            answers[row.id] = { error: error instanceof Error ? (error.stack ?? error.message) : String(error) }
+            row = undefined
+          } else {
+            restarted(row, `its thread ended (${error?.message ?? error})`)
+            row.key = undefined
+          }
+          start()(row)
+        })
+        return give
       }
-      worker.on("message", ({ id, ...answer }) => {
-        answers[id] = answer
-        give()
-      })
-      worker.on("error", reject)
-      give()
+      start()()
     })
   await Promise.all(Array.from({ length: Math.min(jobs, requests.length) }, lane))
   return answers
@@ -215,8 +250,9 @@ const short = (value) => {
 
 /** Everything wrong with the recordings of `directory`, each with the command that puts it right. Runs the front end on
  * every program that is asked for, or on those of one `share` (see `survey`).
- * @param {string} [directory] @param {number} [jobs] @param {{ readonly number: number, readonly of: number }} [share] */
-export async function check(directory = path.join(REPO, RECORDED_DIR), jobs = defaultJobs(), share) {
+ * Each program has a TypeScript process of its own, unless `keep` is set: the full check calls this without it.
+ * @param {string} [directory] @param {number} [jobs] @param {{ readonly number: number, readonly of: number }} [share] @param {{ readonly keep?: boolean, readonly thread?: string }} [options] */
+export async function check(directory = path.join(REPO, RECORDED_DIR), jobs = defaultJobs(), share, options = {}) {
   const { wanted, unused, missing, deadLists, broken } = survey(directory, undefined, share)
   const problems = [
     ...broken,
@@ -240,7 +276,7 @@ export async function check(directory = path.join(REPO, RECORDED_DIR), jobs = de
       problems.push(`stale recording ${inDirectory(directory, recordingFile(name))} for ${tests.join(", ")}: ${error.message}. ${again}`)
     }
   }
-  const answers = await recordAll(held.map((row) => row.request), jobs)
+  const answers = await recordAll(held.map((row) => row.request), jobs, options)
   held.forEach(({ name, tests, request, text, again }, i) => {
     const answer = answers[i]
     if (answer.error !== undefined) problems.push(`${request.tsconfig} for ${tests.join(", ")} cannot be recorded any more: ${answer.error}. When that is put right:\n    ${RECORD_COMMAND} ${tests[0]}`)
@@ -255,7 +291,7 @@ const defaultJobs = () => Math.max(1, Math.min(atLowWeight() ? 3 : 8, os.availab
 /** Writes the recordings of `requests` (name → request). A text that did not change keeps its file. */
 async function write(directory, requests, jobs) {
   const rows = [...requests]
-  const answers = await recordAll(rows.map(([, request]) => request), jobs)
+  const answers = await recordAll(rows.map(([, request]) => request), jobs, { keep: true })
   let written = 0
   const failures = []
   mkdirSync(directory, { recursive: true })
@@ -343,7 +379,7 @@ async function main(argv) {
   const started = performance.now()
   const seconds = () => `${((performance.now() - started) / 1000).toFixed(1)} s, ${jobs} jobs`
   if (flags[0] === "--check") {
-    const { problems, recordings } = await check(directory, jobs)
+    const { problems, recordings } = await check(directory, jobs, undefined, { keep: true })
     for (const problem of problems) console.error(`record-tsir --check: ${problem}`)
     console.log(`record-tsir --check: ${problems.length === 0 ? `${recordings} recording(s) are what the front end gives` : `${problems.length} problem(s)`} (${seconds()})`)
     return problems.length === 0 ? 0 : 1

@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { describe, expect, it } from "vitest"
-import { TEMP_ROOTS, emptyPlace, record } from "../scripts/record-tsir.mjs"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import * as tsapi from "../packages/front/src/tsapi.ts"
+import { dropKept, onKept, shareKeys } from "../scripts/lib/kept-typescript.mjs"
+import { TEMP_ROOTS, check, emptyPlace, record, recordAll, recordKept } from "../scripts/record-tsir.mjs"
 import { REPO, asked, decodeRecording, packRecording, programRequest, recordingFile, recordingName } from "../packages/translate/test/support/recorded-program.ts"
 import { CONFIG, LIST, TEST, copy, dirs, problems, scratch, useScratch } from "./support/recorded-tsir-copy.ts"
 import { runCommand } from "./support/run-command.mjs"
@@ -181,5 +183,137 @@ describe("what is recorded", { timeout: 120_000 }, () => {
     await expect(inRepository({ "node_modules/r/index.d.ts": "export declare const r: number\n", "tsconfig.json": CONFIG_TEXT.replaceAll("nodenext", "esnext").replace(`"moduleResolution": "esnext"`, `"moduleResolution": "bundler"`), "input.ts": `import { r } from "r"\nexport const a = 1\n` })).rejects.toThrow(/of r@unknown, which/)
     // a source too deep to be read is known before anything else of the program is
     await expect(inRepository({ "b.ts": `export const b = ${"-(".repeat(400)}1${")".repeat(400)}\n`, "input.ts": `import { b } from "#b"\nexport const a = b\n` })).rejects.toThrow(/TypeScript read .*b\.ts, which programInputs/)
+  })
+})
+
+/* T-P6-795: the recorder keeps one TypeScript process for many programs, only for those that may share it, and the full check keeps none. */
+const OTHER = "packages/translate/test/fixtures/a-name-that-is-no-text/tsconfig.json"
+afterEach(() => {
+  dropKept()
+  vi.restoreAllMocks()
+})
+
+describe("which programs share a process", () => {
+  const keys = (configs: Readonly<Record<string, object>>, root = scratch()) => {
+    for (const [name, compilerOptions] of Object.entries(configs)) writeFileSync(join(root, `${name}.json`), JSON.stringify({ compilerOptions, files: ["input.ts"] }))
+    const made = shareKeys(tsapi, root, Object.keys(configs).map((name) => `${name}.json`))
+    return Object.keys(configs).map((name) => made.get(`${name}.json`))
+  }
+  const BASE = { strict: true, target: "es2022", module: "nodenext", types: [] }
+
+  it("those of one root with the same options, in whatever order they are written", () => {
+    const [one, two] = keys({ one: BASE, two: { types: [], module: "nodenext", target: "ES2022", strict: true } })
+    expect(one).toEqual(expect.any(String))
+    expect(two).toBe(one)
+  })
+
+  it.each([
+    ["another option", { ...BASE, noUncheckedIndexedAccess: true }],
+    ["another library", { ...BASE, lib: ["es2022", "dom"] }],
+    ["another resolution", { ...BASE, module: "esnext", moduleResolution: "bundler" }],
+    ["paths", { ...BASE, paths: { "a/*": ["./b/*"] } }],
+    ["another place of the types", { ...BASE, typeRoots: ["./types"] }],
+  ])("not one with %s", (_what, other) => {
+    const [one, two] = keys({ one: BASE, two: other })
+    expect(two).toEqual(expect.any(String))
+    expect(two).not.toBe(one)
+  })
+
+  it("not one of another root", () => {
+    expect(keys({ one: BASE })).not.toEqual(keys({ one: BASE }))
+  })
+})
+
+describe("the kept process", () => {
+  /** A front end that opens one program, and an inner one while that is open; `log` says which process did what. */
+  const world = () => {
+    const log: string[] = []
+    let started = 0
+    let begin: ((cwd: string, start: () => unknown) => any) | undefined
+    const start = () => {
+      const id = ++started
+      log.push(`start ${id}`)
+      return { client: { echo: (text: string) => text }, updateSnapshot: (asked: { openProjects?: string[] }) => (log.push(`${id} ${asked.openProjects === undefined ? "closes" : `opens ${asked.openProjects}`}`), { dispose: () => {} }), close: () => log.push(`end ${id}`) }
+    }
+    const front = { startCheckersWith: (given: typeof begin) => void (begin = given) }
+    const open = (name: string, inner?: () => void) => {
+      const api = begin === undefined ? start() : begin("/", start)
+      api.updateSnapshot({ openProjects: [name] })
+      inner?.()
+      api.close()
+    }
+    return { log, front, open }
+  }
+
+  it("opens each program with the same key, and closes the one before it; another key gets another process", async () => {
+    const { log, front, open } = world()
+    await onKept(front, "k", async () => open("a"))
+    await onKept(front, "k", async () => open("b"))
+    await onKept(front, "l", async () => open("c"))
+    expect(log).toEqual(["start 1", "1 opens a", "1 closes", "1 opens b", "end 1", "start 2", "2 opens c"])
+  })
+
+  it("is not used for a program without a key, nor for one that is opened while another is", async () => {
+    const { log, front, open } = world()
+    await onKept(front, "k", async () => open("a", () => open("inner")))
+    await onKept(front, undefined, async () => open("own"))
+    expect(log).toEqual(["start 1", "1 opens a", "start 2", "2 opens inner", "end 2", "start 3", "3 opens own", "end 3"])
+  })
+
+  it("ends when a program throws, and the next program gets a new one", async () => {
+    const { log, front, open } = world()
+    await expect(onKept(front, "k", async () => open("a", () => { throw new Error("broken") }))).rejects.toThrow("broken")
+    await onKept(front, "k", async () => open("b"))
+    expect(log).toEqual(["start 1", "1 opens a", "end 1", "start 2", "2 opens b"])
+  })
+})
+
+describe("the recorder with a kept process", { timeout: 120_000 }, () => {
+  const request = programRequest(CONFIG)
+  const children = () => readdirSync("/proc/self/task").flatMap((task) => readFileSync(`/proc/self/task/${task}/children`, "utf8").split(" ").filter((pid) => pid.trim() !== ""))
+
+  it("records the same text in a kept process, the first time and again, and after the process was ended", async () => {
+    const own = await record(request)
+    const before = new Set(children())
+    expect(await recordKept(request, "k")).toEqual({ text: own })
+    const kept = children().filter((pid) => !before.has(pid))
+    expect(kept).toHaveLength(1)
+    expect(await recordKept(request, "k")).toEqual({ text: own })
+    expect(children().filter((pid) => !before.has(pid))).toEqual(kept)
+    process.kill(Number(kept[0]), "SIGKILL")
+    expect(await recordKept(request, "k")).toEqual({ text: own, restarted: expect.any(String) })
+  })
+
+  /** A thread that answers with the key of each program, and dies at `dies` as often as it says. */
+  const thread = (dies = "none", times = 0) => {
+    const dir = scratch()
+    const file = join(dir, "thread.mjs")
+    writeFileSync(file, `import { appendFileSync, existsSync, readFileSync } from "node:fs"
+import { parentPort } from "node:worker_threads"
+parentPort.on("message", ({ id, request, key }) => {
+  const died = ${JSON.stringify(join(dir, "died"))}
+  if (request.tsconfig === ${JSON.stringify(dies)} && (existsSync(died) ? readFileSync(died, "utf8").length : 0) < ${times}) { appendFileSync(died, "x"); throw new Error("no memory") }
+  parentPort.postMessage({ id, error: "key " + key })
+})
+`)
+    return file
+  }
+
+  it("names the program whose thread died, and records it once more in a process of its own; twice is a fault of that program only", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {})
+    const other = programRequest(OTHER)
+    const [once, beside] = await recordAll([request, other], 1, { keep: true, thread: thread(CONFIG, 1) })
+    expect(once).toEqual({ error: "key undefined" })
+    expect(beside.error).toContain(`key ["${REPO}"`)
+    expect(said.mock.calls).toEqual([[expect.stringContaining(`${CONFIG}: its thread ended (no memory)`)]])
+    const [twice, after] = await recordAll([request, other], 1, { keep: true, thread: thread(CONFIG, 2) })
+    expect(twice.error).toContain("no memory")
+    expect(after).toEqual(beside)
+  })
+
+  it("keeps no process in the full check, which calls `check` without `keep`, and keeps one with it", async () => {
+    const directory = copy()
+    expect((await check(directory, 1, undefined, { thread: thread() })).problems).toEqual([expect.stringContaining("key undefined")])
+    expect((await check(directory, 1, undefined, { keep: true, thread: thread() })).problems).toEqual([expect.stringContaining(`key ["${REPO}"`)])
   })
 })
