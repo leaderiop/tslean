@@ -205,6 +205,15 @@ describe("the answer of a generator (T-P6-718)", { timeout: 120_000 }, () => {
     expect(known()).toBe(false)
   })
 
+  it.each([
+    ["the load of the machine", 'import { readFileSync } from "node:fs"\nreadFileSync("/proc/loadavg")\n', "reads how busy the machine is (/proc/loadavg)"],
+    ["a connection", 'import net from "node:net"\nnet.connect("/nobody/listens").on("error", () => {})\n', "connects (unix:/nobody/listens)"],
+  ])("is not kept when it asks for %s (T-P6-744)", async (_title, first, why) => {
+    put(root, "generate.mjs", `${first}${GENERATOR}`)
+    expect(await run()).toEqual({ code: 0, kept: why })
+    expect(known()).toBe(false)
+  })
+
   it("runs without a record where nothing can be kept", async () => {
     put(root, "in/a", "new\n")
     rmSync(path.join(root, "node_modules"), { recursive: true })
