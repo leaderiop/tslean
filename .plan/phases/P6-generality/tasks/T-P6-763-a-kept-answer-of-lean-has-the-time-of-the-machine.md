@@ -58,7 +58,7 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 - [x] A row: when the store is full, files with a last use after now go before all others.
 - [x] A row: a mark ends an answer that was made under the moved date.
 - [x] Rows: an answer at a limit is not kept, and Lean is asked again; one that the test expects is kept, and answers no test that does not expect it; in a run that uses nothing kept it does not turn the store off.
-- [ ] After some gates on it: the age of the oldest answer, in the log.
+- [x] After some gates on it: the age of the oldest answer, in the log.
 
 ### 2026-12-31T05:38Z · obj-O7 · claimed → review
 - `timeNow` gives the time that the kernel gives to a new file, in the temporary folder of the run. The beginning of an answer and a mark take it. The time of the last use comes from the clock of the process that does not follow `Date`.
@@ -116,3 +116,8 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 - **Limits:** that git's maintenance caused the one "No such file" is likely and not proven: nobody got the message from git alone. When it comes again, the cause is another one.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** 07289c56e, and a rebase whose range-diff shows only "=".
+
+### 2026-12-31T11:29Z · obj-O7 · the age of the oldest answer, after some gates
+- **Read on 2026-12-31 at 12:28 (local time),** two hours after this came to main (10:24:51) and after two whole gates of landing place 1 (11:38 to 12:26). The store has 20,002 files. The oldest last use that is not after now is 2026-12-28 13:30, so almost three days ago. Before the repair, about 04:50, it was from 02:07 of the same night.
+- **Files with a last use after now:** 1,487, all in 2029; at 10:26 there were 1,622. The last of them was written at 10:33:40, nine minutes after the merge, and none since. Who wrote it is not looked up; a worktree without the repair still can. These files go first when the store makes room.
+- **`throw-free`,** processor time in the gates of place 1: 782 s (head 49444fcfa) and 555 s (head 1b6d254ec). Earlier on this day: 686 s and 618 s with a part of the answers kept, 2,700 s with nearly none. The heads differ, so this is no measured gain.
