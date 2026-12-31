@@ -3,7 +3,7 @@ id: T-P6-757
 title: "A build beside it does not end verify without a word: a file that goes or changes while it reads the compiled files is said, and no verdict is given from half a folder"
 phase: P6
 lane: process
-status: done
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T02:13Z
 size: M
@@ -106,3 +106,9 @@ Both findings of the review were right, and are repaired. Rebased onto main dcc4
 **Limits:** that `verify` itself adds no file to the generated library after the copy is shown on small projects only. If a larger one does, it ends with exit 5 and names the file. A report that is a mount of its own was not tried.
 **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 **Valid for:** this head, and a move of it that `git range-diff` shows with "=" only.
+
+### 2026-12-31T07:28Z · obj-O7 · done → review, after a red row in the landing gate
+- **Red:** `lean-wall.test.ts`, "a compiled file of a generated module that a library puts beside its own gives no claim": exit 5 where 1 is right. The library itself had put the file into its own build folder, behind the wall. The audit had the exact finding, and then the look at the marks took the file for that of another build and threw. A new start would have ended the same way each time. I had not run this file on the branch.
+- **Repaired** in 59bc6d7ee: `walledBuilds` keeps the mark (hash, inode, size, time) of each file that it puts into a package. A compiled file that changed between the two marks and is still exactly that one is a finding, as before this task. Any other is no result.
+- **New in the same row:** the same file written once more, with the same bytes, after Lean has read it: exit 5, and the message names it.
+- **Run, green,** at that commit: `lean-wall` 31, types, test types. The other test files that put something into a build folder run one by one after this commit.
