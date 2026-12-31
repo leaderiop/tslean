@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
 import { compareProjectWithNode } from "../src/pipeline/against-node.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
@@ -33,20 +34,50 @@ export const chain = (r: R): number => (r.next === null ? -1 : r.next === undefi
 export const variant = (s: Shape): string => (s.k === "x" ? (s.p ?? "none") : "y")
 `
 
+/** Where a spread writes `undefined`, the model has one value for the key with `undefined` and for the missing key: it must not keep the 5. */
+const UNDEFINED = `export interface U { readonly n?: number | null | undefined }
+export const written = (p: U): U => ({ ...p, n: undefined })
+export const spreadLiteral = (k: boolean): U => (k ? { n: 5, ...{ n: undefined } } : { n: 5 })
+export const readBack = (k: boolean): string => { const u: U = { n: 5, ...{ n: undefined } }; return u.n === undefined ? (k ? "undefined" : "no value") : "kept" }
+export const reread = (p: U): boolean => { const u: U = { ...p }; return u.n === undefined }
+`
+
+/** Each function of `source` against Node. `oracleOf`: the program that Lean gets, where it is not the one that Node runs. */
+async function against(source: string, exact: boolean, oracleOf: (modules: readonly TsirModule[]) => readonly TsirModule[] = (modules) => modules) {
+  const dir = fresh()
+  mkdirSync(join(dir, "src"))
+  writeFileSync(join(dir, "src/fields.ts"), source)
+  const tsconfig = join(dir, "tsconfig.json")
+  writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, exactOptionalPropertyTypes: exact, target: "esnext", module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
+  const r = await compareProjectWithNode({
+    tsconfig, repository: REPO, work: fresh(), seed: 0x5eed0766, casesPerFunction: 200, timeoutMs: 8000,
+    buildOracle: async (program, at) => buildProgramOracle(processToolchain(resolveLake()), { ...program, modules: oracleOf(program.modules) }, at),
+  })
+  return { ...r, verdicts: Object.fromEntries(r.declarations.map((d) => [d.id.replace(/.*#/, ""), d.verdict])) }
+}
+const all = (names: readonly string[], verdict: string): Record<string, string> => Object.fromEntries(names.map((name) => [name, verdict]))
+const NAMES = ["chain", "copied", "given", "isNull", "isUndefined", "loose", "orElse", "read", "updated", "variant"]
+
 describe("an optional field that also admits `null` against Node (T-P6-766)", () => {
   it("a missing key, `null` and a value go into the model and come back apart", { timeout: 600000 }, async () => {
-    const dir = fresh()
-    mkdirSync(join(dir, "src"))
-    writeFileSync(join(dir, "src/fields.ts"), SOURCE)
-    const tsconfig = join(dir, "tsconfig.json")
-    writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, exactOptionalPropertyTypes: true, target: "esnext", module: "esnext", moduleResolution: "bundler", noEmit: true, types: [] }, include: ["src"] }))
-    const r = await compareProjectWithNode({
-      tsconfig, repository: REPO, work: fresh(), seed: 0x5eed0766, casesPerFunction: 200, timeoutMs: 8000,
-      buildOracle: async (program, at) => buildProgramOracle(processToolchain(resolveLake()), program, at),
-    })
+    const r = await against(SOURCE, true)
     expect(r.trouble).toEqual([])
-    const names = ["chain", "copied", "given", "isNull", "isUndefined", "loose", "orElse", "read", "updated", "variant"]
-    expect(Object.fromEntries(r.declarations.map((d) => [d.id.replace(/.*#/, ""), d.verdict]))).toEqual(Object.fromEntries(names.map((name) => [name, "equal"])))
+    expect(r.verdicts).toEqual(all(NAMES, "equal"))
     for (const d of r.declarations) expect([d.id, d.returned > 100, (d.answers ?? 0) > 1]).toEqual([d.id, true, true])
+  })
+
+  it("control: the run finds an emission that takes `null` for the missing key, in a test and in a result", { timeout: 600000 }, async () => {
+    // Lean gets the body of the function on the right.
+    const wrong: Readonly<Record<string, string>> = { isNull: "isUndefined", isUndefined: "isNull", loose: "isNull", updated: "copied" }
+    const r = await against(SOURCE, true, (modules) => modules.map((m) => ({
+      ...m, functions: m.functions.map((f) => (wrong[f.name] === undefined ? f : { ...f, body: m.functions.find((g) => g.name === wrong[f.name])!.body })),
+    })))
+    expect(r.verdicts).toEqual({ ...all(NAMES, "equal"), ...all(Object.keys(wrong), "different") })
+  })
+
+  it.each([true, false])("a spread that writes `undefined` leaves no earlier value (exactOptionalPropertyTypes %s)", { timeout: 600000 }, async (exact) => {
+    const r = await against(UNDEFINED, exact)
+    expect(r.trouble).toEqual([])
+    expect(r.verdicts).toEqual(all(["readBack", "reread", "spreadLiteral", "written"], "equal"))
   })
 })

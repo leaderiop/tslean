@@ -26,6 +26,8 @@ export const call = (f: () => number | null | undefined): boolean => f() == null
 export const onceIsEnough = (f: () => number | null): boolean => f() == null
 export const never = (n: number): boolean => n == null
 export const value = (n: number | null, m: number): boolean => n == m
+export const under = (p: P): P => ({ u: 5, ...p })
+export const local2 = (k: boolean): P => { const p: P = k ? { u: undefined } : {}; return { u: 5, ...p } }
 `
 async function extracted(exact: boolean) {
   const dir = mkdtempSync(join(tmpdir(), "optional-null-"))
@@ -85,5 +87,11 @@ describe("an optional field that also admits null, in the TSIR (T-P6-766)", () =
   it("stays refused where the value would be read twice, where its type has no nil, and against a value", async () => {
     const { codes } = await extracted(true)
     for (const name of ["element", "call", "never", "value"]) expect([name, codes(name)]).toEqual([name, ["TSL-E200"]])
+  })
+
+  it.each([true, false])("a spread whose key can hold `undefined` or be missing is refused over an earlier value (exactOptionalPropertyTypes %s)", async (exact) => {
+    const { codes } = await extracted(exact)
+    for (const name of ["under", "local2"]) expect([name, codes(name).length]).toEqual([name, 1])
+    expect(codes("local2")).toEqual(["TSL-E216"])
   })
 })
