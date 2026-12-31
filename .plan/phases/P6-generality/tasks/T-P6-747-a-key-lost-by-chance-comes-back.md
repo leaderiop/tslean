@@ -59,8 +59,8 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 
 ## Acceptance
 - [x] Why the halves are apart, with the commit
-- [ ] The race shown, and its repair
-- [ ] Rows: a green run with a reason of chance runs alone again and leaves a key; a lasting reason does not; a red file does not run again by this rule; the files without a key begin beside the others and stay under the limit of memory; a file red alone still goes to vitest
+- [x] The race shown with a small program; no repair, by the coordinator's decision (first entry of the log)
+- [x] Rows: a green run with a reason of chance runs alone again and leaves a key; a lasting reason does not; a red file does not run again by this rule; the files without a key begin beside the others and stay under the limit of memory; a file red alone still goes to vitest
 - [ ] The clock of the test part of a check of main beside the calculated gain. ~~Less than half of it: it does not land~~ Decided by the coordinator on 2026-12-31: it lands with the small gain of today, and is judged on main by two things: vitest spends 0 s on files known to have no key, and no file has another result
 - [ ] `pnpm check` exits 0
 

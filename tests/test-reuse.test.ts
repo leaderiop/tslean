@@ -361,13 +361,13 @@ export const deep = 7
 })
 it("luck", { retry: 1 }, () => {
   const tries = process.env.TMPDIR + "/tries"
-  appendFileSync(tries, "x")
-  if (execFileSync("git", ["tag"], { encoding: "utf8" }) !== "") expect(readFileSync(tries, "utf8")).toHaveLength(2)`)
+  fs.appendFileSync(tries, "x")
+  if (execFileSync("git", ["tag"], { encoding: "utf8" }) !== "") expect(fs.readFileSync(tries, "utf8")).toHaveLength(2)`)
     await start(only)
     git("tag", "x")
     expect(shape(await start(only)).alone).toEqual([GIT])
-    const lines = out.filter((line) => line.startsWith(" ✓ ")).map((line) => line.replace(/^.*, no key: /, ""))
-    expect(lines).toEqual(["asks git about this repository", "asks git about this repository; a test was green only at a later try"])
+    expect(out).toContainEqual(expect.stringMatching(/ alone, .*no key: asks git about this repository; a test was green only at a later try$/))
+    expect(readRecord(store, GIT)?.none, "without the tracer, so nothing is written").toBe("asks git about this repository")
   })
 
   it("the files without a key run in the same queue as the others: the longest first, and only beside what the memory allows (T-P6-747)", async () => {
