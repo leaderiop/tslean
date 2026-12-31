@@ -118,6 +118,13 @@ console.log(JSON.stringify([verdict, ranAsEs ?? null, mayHaveRunAsEs, blindSpots
     expect(mergeReports([parts[2]!])).not.toHaveProperty("ranAsEs")
     expect(merged).toEqual(await drt(["a.ts", "lone.ts", "typed/t.ts"], all()))
   })
+  it("one shard alone that ran the sources is enough for the report to say why (T-P6-627)", async () => {
+    const [one, two] = [await drt(["a.ts"], all()), await drt(["lone.ts"], all())]
+    const said = (why: string, ...files: string[]) => ({ why, files })
+    expect(mergeReports([one, { ...two, sourcesRan: said("w", "b.ts") }]).sourcesRan).toEqual(said("w", "b.ts"))
+    expect(mergeReports([{ ...one, sourcesRan: said("w", "b.ts") }, { ...two, sourcesRan: said("v", "a.ts", "b.ts") }]).sourcesRan).toEqual(said("v; w", "a.ts", "b.ts"))
+    expect(mergeReports([one, two])).not.toHaveProperty("sourcesRan")
+  })
   it("Node names a file by its real path, whatever path leads to it", async () => {
     symlinkSync(dir, `${dir}-link`)
     const runner = openTsRunner(join(`${dir}-link`, "a.ts"), { timeoutMs: 20_000, isolation: "per-module", watched: [join(dir, "a.ts")] })

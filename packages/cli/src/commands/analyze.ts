@@ -7,7 +7,7 @@ import type { LeanReplay, MadeInput, ReplayFault, ReplayFinding, ReplayTarget } 
 import { ORACLE_START_FAILURE, leftEnded } from "@ts-lean/drt"
 import type { DrtFunction, OracleCommand } from "@ts-lean/drt"
 import { openReplayTarget, type ReplayTargetOptions } from "../replay-target.ts"
-import { emittedForm, type EmittedForm } from "../pipeline/emitted-form.ts"
+import { emittedForm, sourcesRanLine, type EmittedForm } from "../pipeline/emitted-form.ts"
 import { mkdtempSync, realpathSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -1020,8 +1020,10 @@ async function analyzeRun(
   }
   // A project with files that are no ES modules for TypeScript runs from the output of its compiler, made at the first replay (T-P6-627).
   let form: Promise<EmittedForm> | undefined
+  let sourcesRan: EmittedForm["sourcesRan"]
   const formOf = (): Promise<EmittedForm> => (form ??= emittedForm({ tsconfig: resolve(repoRoot, tsconfig), sources: repoRoot, notEs, work: workspace("tslean-form-"), repository, signal: guard.signal }).then((made) => {
-    if (made.unavailable !== undefined) console.error(`analyze: ${made.unavailable}; Node runs its sources as ES modules`)
+    sourcesRan = made.sourcesRan
+    if (sourcesRan !== undefined) console.error(`analyze: ${sourcesRanLine(sourcesRan)}`)
     return made
   }))
   const env: ReplayTargetOptions = {
@@ -1195,6 +1197,8 @@ async function analyzeRun(
     // The analyzed modules and the hash of each one's TSIR (D-08 §7, D-10 §8): evidence names what it is about.
     modules: analyzedModules.map((m) => ({ path: m.path as string, tsirHash: moduleHash(m) })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     summary,
+    // Only where a counterexample was replayed in the sources, although TypeScript writes another module form for `files` (T-P6-627).
+    ...(sourcesRan === undefined ? {} : { sourcesRan }),
     ...(bench === undefined ? {} : { bench }),
     functions: rows.map(rowJson),
     specDiagnostics,

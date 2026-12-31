@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -19,9 +19,9 @@ const folder = (name: string): string => {
   return dir
 }
 type Files = Readonly<Record<string, string>>
-function projectOf(files: Files, options: object = { module: "commonjs", moduleResolution: "bundler" }): string {
+function projectOf(files: Files, options: object = { module: "commonjs", moduleResolution: "bundler" }, more: object = {}): string {
   const dir = folder("tsl-form-")
-  const config = { compilerOptions: { strict: true, noEmit: true, target: "es2024", allowImportingTsExtensions: true, types: [], ...options }, include: ["**/*"] }
+  const config = { compilerOptions: { strict: true, noEmit: true, target: "es2024", allowImportingTsExtensions: true, types: [], ...options }, include: ["**/*"], ...more }
   for (const [name, text] of Object.entries({ "package.json": "{}\n", "tsconfig.json": JSON.stringify(config), ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), text)
@@ -62,7 +62,7 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
   it.each(Object.entries(DIFFERENT))("%s", async (_, [files, es, commonJs]) => {
     const dir = projectOf(files)
     const form = await formOf(dir, Object.keys(files))
-    expect(form.unavailable).toBeUndefined()
+    expect(form.sourcesRan).toBeUndefined()
     expect([await answer(join(dir, "a.ts")), await answer(form.fileOf(join(dir, "a.ts")))]).toEqual([es, commonJs])
   })
 
@@ -109,31 +109,106 @@ describe("the program that the user runs, where TypeScript writes CommonJS for i
     const top = "const top: unknown = this as unknown\nexport const f = (): number => (top === undefined ? 1 : 2)\n"
     const dir = projectOf({ "es/package.json": '{ "type": "module" }', "es/a.ts": top.replace("this as unknown", "(globalThis as { none?: number }).none"), "cjs/package.json": "{}", "cjs/a.ts": top, "m.mts": "export const f = (): number => 3\n" }, { module: "nodenext", moduleResolution: "nodenext" })
     const form = await formOf(dir, ["cjs/a.ts"])
-    expect(form.unavailable).toBeUndefined()
+    expect(form.sourcesRan).toBeUndefined()
     expect([await answer(form.fileOf(join(dir, "es/a.ts"))), await answer(form.fileOf(join(dir, "cjs/a.ts"))), await answer(form.fileOf(join(dir, "m.mts")))]).toEqual([1, 2, 3])
   })
 
   it("a project of ES modules is not compiled", async () => {
     const form = await emittedForm({ tsconfig: "/nowhere/tsconfig.json", sources: "/nowhere", notEs: [], work: "/nowhere/work", repository: "/nowhere" })
-    expect([form.unavailable, form.fileOf("/nowhere/a.ts")]).toEqual([undefined, "/nowhere/a.ts"])
+    expect([form.sourcesRan, form.fileOf("/nowhere/a.ts")]).toEqual([undefined, "/nowhere/a.ts"])
+  })
+
+  it.each([["neither `include` nor `files`", { include: undefined }], ["`${configDir}` in `include`", { include: ["${configDir}/**/*"] }]])("the config has %s", async (_, more) => {
+    const dir = projectOf({ "a.ts": 'import { n } from "./b"\nexport const f = (): number => n\n', "b.ts": "export const n: number = 7\n", "dist/b.js": "", "dist/b.d.ts": "export declare const n: string\n" }, { module: "commonjs", moduleResolution: "bundler", outDir: "dist" }, more)
+    const form = await formOf(dir, ["a.ts", "b.ts"])
+    expect(form.sourcesRan).toBeUndefined()
+    expect(await answer(form.fileOf(join(dir, "a.ts")))).toBe(7)
+  })
+
+  it("a script that has a declaration and is not compiled lies beside the output, and what it loads is of the output", async () => {
+    const dir = projectOf({
+      "b.ts": "export const kept: number[] = []\n", "d.d.ts": "export declare const put: () => void\n", "d.js": 'const b = require("./b"), more = require("./more.json")\nexports.put = () => { b.kept.push(more.n) }\n', "more.json": '{ "n": 4 }\n',
+      "a.ts": 'import { kept } from "./b"\nimport { put } from "./d"\nput()\nexport const f = (): number => kept[0]!\n',
+    })
+    expect(await answer((await formOf(dir, ["a.ts", "b.ts"])).fileOf(join(dir, "a.ts")))).toBe(4)
+  })
+
+  it("a script of a package of `type: module` stays an ES module beside an output that is CommonJS", async () => {
+    const dir = projectOf({ "package.json": '{ "type": "module" }', "d.d.ts": "export declare const n: number\n", "d.js": "export const n = import.meta.url === undefined ? 0 : 5\n", "a.ts": 'import { n } from "./d.js"\nexport const f = (): number => n\n' })
+    expect(await answer((await formOf(dir, ["a.ts"])).fileOf(join(dir, "a.ts")))).toBe(5)
+  })
+
+  it("`imports`, `exports` and `main` of a package that name a source name its output, and a package that is a link into the project is loaded once", async () => {
+    const dir = projectOf({
+      "package.json": '{ "name": "own", "imports": { "#n": "./src/n.ts", "#in/*": { "default": "./src/*.ts" } }, "exports": { "./n": ["./src/n.ts"] } }',
+      "src/n.ts": "export const kept: number[] = []\n", "lib/package.json": '{ "name": "@x/lib", "main": "i.ts" }', "lib/i.ts": 'import { kept } from "../src/n"\nkept.push(1)\nexport const mine: number[] = []\n',
+      "a.ts": 'import { kept } from "#n"\nimport { kept as same } from "#in/n"\nimport { kept as own } from "own/n"\nimport { mine } from "@x/lib"\nimport { mine as near } from "./lib/i"\nkept.push(1)\nsame.push(1)\nown.push(1)\nmine.push(1)\nexport const f = (): string => `${kept.length} ${near.length}`\n',
+    })
+    mkdirSync(join(dir, "node_modules/@x"), { recursive: true })
+    symlinkSync(join(dir, "lib"), join(dir, "node_modules/@x/lib"))
+    const form = await formOf(dir, ["a.ts", "lib/i.ts", "src/n.ts"])
+    expect(form.sourcesRan).toBeUndefined()
+    expect(await answer(form.fileOf(join(dir, "a.ts")))).toBe("4 1")
+  })
+
+  it("a compiler that leaves `.ts` in the imports of its output: the sources run", async () => {
+    const dir = projectOf({ "a.ts": "export const f = (): number => 1\n" })
+    mkdirSync(join(dir, "node_modules/.bin"), { recursive: true })
+    const tsc = join(dir, "node_modules/.bin/tsc")
+    writeFileSync(tsc, `#!/bin/sh\ncase "$*" in --version) echo "Version 5.6.3";; *) exec "${join(REPOSITORY, "node_modules/.bin/tsc")}" "$@";; esac\n`)
+    chmodSync(tsc, 0o755)
+    expect((await formOf(dir, ["a.ts"])).sourcesRan?.why).toContain("TypeScript 5.6 does not rewrite the `.ts` ending of an import")
+  })
+
+  it("a file of the program that TypeScript takes for an ES module and that has no output: all sources run", async () => {
+    const dir = projectOf({ "a.ts": "export const f = (): number => 1\n", "e.mts": "export const e: number = 1\n" }, { module: "nodenext", moduleResolution: "nodenext" })
+    mkdirSync(join(dir, "node_modules/.bin"), { recursive: true })
+    const tsc = join(dir, "node_modules/.bin/tsc")
+    // A compiler that leaves one file out.
+    writeFileSync(tsc, `#!/bin/sh\n"${join(REPOSITORY, "node_modules/.bin/tsc")}" "$@"\ns=$?\nfor a in "$@"; do case "$a" in */tsconfig.json) rm -f "$(dirname "$a")/js/e.mjs";; esac; done\nexit $s\n`)
+    chmodSync(tsc, 0o755)
+    const form = await formOf(dir, ["a.ts"])
+    expect(form.sourcesRan).toEqual({ why: "the project was not compiled to CommonJS: e.mts has no output", files: ["a.ts"] })
+    expect(form.fileOf(join(dir, "a.ts"))).toBe(join(dir, "a.ts"))
+  })
+
+  const WRITES = { module: "commonjs", moduleResolution: "bundler", incremental: true, composite: true, declaration: true, declarationMap: true, sourceMap: true, declarationDir: "types", tsBuildInfoFile: "info/x.tsbuildinfo", generateTrace: "trace", generateCpuProfile: "cpu.cpuprofile", outDir: "dist" }
+  const all = (dir: string): readonly string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => { const path = join(dir, e.name); return e.isDirectory() ? [path, ...all(path)] : [`${path}: ${readFileSync(path, "utf8")}`] }).sort()
+  it.each([["options that write files", WRITES], ["`outFile`", { ...WRITES, outDir: undefined, declarationDir: undefined, outFile: "all.js" }]])("nothing is written into the project: %s", async (_, options) => {
+    const dir = projectOf({ "a.ts": "export const f = (): number => 1\n" }, options)
+    const before = all(dir)
+    const form = await formOf(dir, ["a.ts"])
+    expect(all(dir)).toEqual(before)
+    expect(form.sourcesRan).toBeUndefined()
   })
 
   it("the compiler of the project is asked, and one that writes nothing is said, and the sources run", async () => {
     const dir = projectOf({ "a.ts": "export const f = (): number => 1\n" })
     mkdirSync(join(dir, "node_modules/.bin"), { recursive: true })
     const tsc = join(dir, "node_modules/.bin/tsc")
-    writeFileSync(tsc, '#!/bin/sh\n[ "$1" = --version ] && echo "Version 5.4.2" && exit 0\necho "a.ts(1,1): error TS0: no output"\nexit 2\n')
+    writeFileSync(tsc, '#!/bin/sh\ncase "$*" in --version) echo "Version 5.4.2";; --showConfig*) echo \'{ "files": ["./a.ts"] }\';; *--listFilesOnly) echo "$PWD/a.ts";; *) echo "a.ts(1,1): error TS0: no output"; exit 2;; esac\n')
     chmodSync(tsc, 0o755)
     const form = await formOf(dir, ["a.ts"])
-    expect(form.unavailable).toBe("the project was not compiled to CommonJS: a.ts has no output: a.ts(1,1): error TS0: no output")
+    expect(form.sourcesRan?.why).toBe("the project was not compiled to CommonJS: a.ts has no output: a.ts(1,1): error TS0: no output")
     expect(form.fileOf(join(dir, "a.ts"))).toBe(join(dir, "a.ts"))
   })
 
-  it("a file outside the folder of the sources has no output, which is said", async () => {
-    const dir = projectOf({ "app/a.ts": 'import { n } from "../n.ts"\nexport const f = (): number => n\n', "n.ts": "export const n: number = 1\n" })
+  it.each([
+    ["a source, also one that is no CommonJS module", { "n.mts": "export const n: number = 1\n" }, "../n.mts"],
+    ["a script with a declaration", { "n.d.ts": "export declare const n: number\n", "n.js": "exports.n = 1\n" }, "../n"],
+  ])("a file outside the folder of the sources is said before anything is written: %s", async (_, files, from) => {
+    const dir = projectOf({ "app/a.ts": `import { n } from "${from}"\nexport const f = (): number => n\n`, "n.mjs": "// by hand\n", ...files })
     writeFileSync(join(dir, "app/tsconfig.json"), readFileSync(join(dir, "tsconfig.json"), "utf8"))
-    const form = await formOf(join(dir, "app"), ["../n.ts", "a.ts"])
-    expect(form.unavailable).toMatch(/^the project was not compiled to CommonJS: \.\.\/n\.ts has no output/)
+    const before = all(dir)
+    const form = await formOf(join(dir, "app"), ["a.ts"])
+    expect(form.sourcesRan?.why).toMatch(/^the project was not compiled to CommonJS: .*\/n(?:\.d)?\.m?ts is outside of .*\/app$/)
+    expect(all(dir)).toEqual(before)
+  })
+
+  it("an ES module that hands on the exports of an output is no output itself, and `export =` is its default export", async () => {
+    const dir = projectOf({ "c.cjs": 'Object.defineProperty(exports, "__esModule", { value: true })\nexports.n = 1\nexports.default = undefined\n', "e.mjs": 'export * from "./c.cjs"\nimport c from "./c.cjs"\nexport default c\nexport const f = () => 8\n', "d.mjs": 'import c from "./c.cjs"\nexport default c\nexport const f = () => 9\n', "q.cts": "function g(): number { return 3 }\nexport = g\n" })
+    expect([await answer(join(dir, "e.mjs")), await answer(join(dir, "d.mjs"))]).toEqual([8, 9])
+    expect(await answer((await formOf(dir, ["q.cts"])).fileOf(join(dir, "q.cts")), "default")).toBe(3)
   })
 
   it("a schema that inputs are drawn from is loaded out of the output too", async () => {

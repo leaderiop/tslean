@@ -10,7 +10,7 @@ import type { DrtFunction, DrtOptions, DrtReport, DrtZone, OutsideDrift } from "
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, alteredOracle, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, realFiles, toolchainProblem, withSchemaDomains } from "../pipeline/drt-corpus.ts"
 import { outsideScopeLines } from "../lean-comparison.ts"
-import { emittedForm, SOURCE_FORM, type EmittedForm } from "../pipeline/emitted-form.ts"
+import { emittedForm, SOURCE_FORM, sourcesRanLine, type EmittedForm } from "../pipeline/emitted-form.ts"
 import { DEFECT_EXIT, DEFECT_HELP, defectsMet, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS } from "../pipeline/layout.ts"
 import { defaultRepositoryRoot, installInterruptCleanup, removeTree } from "../pipeline/oracle-build.ts"
@@ -364,7 +364,6 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     temporary.push(work)
     guard.track(work)
     form = await emittedForm({ tsconfig: join(root, CORPUS.tsconfig), sources: join(root, CORPUS.sourceRoot), notEs, work, repository: defaultRepositoryRoot(), signal: guard.signal })
-    if (form.unavailable !== undefined && args.shard === null) console.error(`drt: ${form.unavailable}; Node runs its sources as ES modules`)
   }
   // A parameter declared with an exported Effect schema's decoded type is drawn from the schema (T-P5-12).
   const functions = (await withSchemaDomains(selected, schemaDomains, join(root, CORPUS.sourceRoot), form.fileOf)).map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) }))
@@ -385,6 +384,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     timeoutMs: args.timeoutMs,
     fullLimits: args.fullLimits,
     ...(notEs.length === 0 ? {} : { notEs: realFiles(join(root, CORPUS.sourceRoot), notEs) }),
+    ...(form.sourcesRan === undefined ? {} : { sourcesRan: form.sourcesRan }),
     profile: args.profile,
     ...(args.verbose ? { log: (line: string) => console.error(`drt: ${line}`) } : {}),
   }
@@ -608,6 +608,7 @@ export function pinLines(file: string, drift: OutsideDrift): string[] {
 function printSummary(report: DrtReport, notExtracted: number, floorMet: boolean, pinned: { readonly file: string; readonly drift: OutsideDrift } | null): void {
   console.log(summaryLine(report))
   const t = report.totals
+  if (report.sourcesRan !== undefined) console.log(`drt: ${sourcesRanLine(report.sourcesRan)}`)
   for (const n of report.notRun) console.log(`drt: not run: ${n.key}: ${n.reason}`)
   for (const d of report.inputDomains ?? []) console.log(`drt: input domain ${d.decl} #${d.param}: drawn from ${d.drawn === "schema" ? d.schemaId : `its TSIR type (${d.schemaId} did not load)`}, ${d.cases} argument(s) checked by Schema.is, ${d.outside} outside`)
   for (const w of report.warnings) console.log(`drt: warning: ${w}`)

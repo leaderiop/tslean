@@ -104,7 +104,7 @@ describe("an export of a TypeScript file that built code can write (T-P6-627)", 
       if ("unavailable" in oracle) throw new Error(oracle.unavailable)
       const { functions, codec, literals } = corpusFunctions([...own], root)
       const output = await emittedForm({ tsconfig, sources: root, notEs: ["b.ts", "r.ts"], work, repository: resolve(import.meta.dirname, "../../..") })
-      expect(output.unavailable).toBeUndefined()
+      expect(output.sourcesRan).toBeUndefined()
       const diverging = async (form: typeof SOURCE_FORM): Promise<readonly string[]> => {
         const report = await runDrt({ functions: functions.map((f) => ({ ...f, modulePath: form.fileOf(f.modulePath) })), codec, literals, oracle, modules: own.map((m) => ({ path: m.path, tsirHash: "0".repeat(64) })), seed: 0x627, casesPerFunction: 20, timeoutMs: 8000, profile: "test", maxShrinks: 20 })
         expect(report.verdict).toBe(report.divergences.length === 0 ? "pass" : "fail")

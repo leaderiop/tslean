@@ -228,6 +228,8 @@ export interface DrtOptions {
   /** The files that TypeScript does not take for ES modules, by their real paths, with their names (EL-COMP-005 §2.1, `filesNotEs` of the front end). The
    * report names those that Node ran as ES modules (T-P6-626). Absent: the caller knows of none. */
   readonly notEs?: ReadonlyMap<string, string>
+  /** Why the caller has Node run the sources and not what TypeScript writes for them; the report repeats it. */
+  readonly sourcesRan?: SourcesRan
   /** Progress lines (stderr in the CLI); never part of the report. */
   readonly log?: (line: string) => void
 }
@@ -1253,6 +1255,8 @@ export interface DrtReport {
    * `UTC` for a run that states no zone of a program that reads local time (admitted only in UTC, `zonelessProblem`).
    * Absent: the run stated none and the program reads no local time. */
   readonly zone?: string
+  /** Set where the sources ran although TypeScript writes another module form for some of them (`DrtOptions.sourcesRan`, T-P6-627). */
+  readonly sourcesRan?: SourcesRan
   /** The files of `DrtOptions.notEs` that this run loaded as ES modules, sorted; `blindSpots` says what that hides (T-P6-626). Absent: none. */
   readonly ranAsEs?: readonly string[]
   /** Those of which Node did not say it: it has no hook for that (before 22.15), or could not read the file (T-P6-626). Absent: none. */
@@ -1286,6 +1290,12 @@ export const BLIND_SPOTS: readonly string[] = [
   "a function or a port operation that answers two equal calls differently: no case holds one (a function that is handed in answers by its arguments, a port stub answers one reply), so agreement says nothing of a declaration given a function that reads a clock, randomness or state it keeps; the verify report lists that assumption at each call of a given function (`a:function-input.…`, EL-COMP-013 §3, T-P6-91)",
   "Effect functions run under sampled port stubs, never the module's own Layers; each port operation answers one reply per case, whatever its arguments; the arguments of the model's port calls are checked against Node's, but their order and multiplicity, and a call Node made that the model does not make, are not compared (EL-COMP-009 §7.6 Decisions 1 and 2, T-P5-11)",
 ]
+
+/** The sources ran and not the output of the project's compiler: why, and the files that TypeScript does not take for ES modules (T-P6-627). */
+export interface SourcesRan {
+  readonly why: string
+  readonly files: readonly string[]
+}
 
 /** What a run does not show of files that Node ran as ES modules and TypeScript takes for CommonJS modules, or for either (T-P6-626). `unsure`: Node did not
  * say in which form it ran them. */
@@ -2112,7 +2122,7 @@ export const clockWarning = (key: string, excluded: number, cases: number): stri
 /** The report from its parts: totals, warnings and the verdict are derived,
  * never carried, so a merged report equals the single-process one. */
 function finalizeReport(
-  opts: Pick<DrtOptions, "profile" | "seed" | "casesPerFunction" | "timeoutMs" | "modules">,
+  opts: Pick<DrtOptions, "profile" | "seed" | "casesPerFunction" | "timeoutMs" | "modules" | "sourcesRan">,
   functions: readonly FunctionReport[],
   notRun: readonly NotRun[],
   divergences: readonly DivergenceRecord[],
@@ -2169,6 +2179,7 @@ function finalizeReport(
     functions,
     notRun,
     inputDomains: [...inputDomains].sort((a, b) => (a.decl < b.decl ? -1 : a.decl > b.decl ? 1 : a.param - b.param)),
+    ...(opts.sourcesRan === undefined ? {} : { sourcesRan: opts.sourcesRan }),
     ...(ranAsEs.length === 0 ? {} : { ranAsEs }),
     ...(mayHaveRunAsEs.length === 0 ? {} : { mayHaveRunAsEs }),
     warnings,
@@ -2195,7 +2206,11 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
     .sort(([a, i], [b, j]) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) || i - j).map(([h]) => h)
   // A not-run declaration's discharge is in every shard's report (each lists the whole notRun): one per domain.
   const inputDomains = [...new Map(parts.flatMap((p) => p.inputDomains ?? []).map((d) => [`${d.decl}\u0000${d.param}`, d] as const)).values()]
-  return withZone(finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains, parts.flatMap((p) => p.ranAsEs ?? []), parts.flatMap((p) => p.mayHaveRunAsEs ?? [])), first.zone)
+  // Each shard compiles for itself, so one alone can have run the sources.
+  const why = [...new Set(parts.flatMap((p) => p.sourcesRan?.why ?? []))].sort().join("; ")
+  const files = [...new Set(parts.flatMap((p) => p.sourcesRan?.files ?? []))].sort()
+  const { sourcesRan: _, ...head } = first
+  return withZone(finalizeReport(why === "" ? head : { ...head, sourcesRan: { why, files } }, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)), inputDomains, parts.flatMap((p) => p.ranAsEs ?? []), parts.flatMap((p) => p.mayHaveRunAsEs ?? [])), first.zone)
 }
 
 /* ---------------- the outside pin (T-P4-13) ---------------- */

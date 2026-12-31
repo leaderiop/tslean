@@ -49,7 +49,7 @@ async function rootOf(manifest: string, more: Readonly<Record<string, string>> =
   expect(decodeGoldens({ list: () => Object.keys(files), read: (name) => files[name]! }).manifest.notEs).toEqual(golden.notEs)
   return { root, notEs: golden.notEs }
 }
-async function reportOf(root: string, more: readonly string[]): Promise<{ readonly verdict: string; readonly ranAsEs?: readonly string[]; readonly blindSpots: readonly string[] }> {
+async function reportOf(root: string, more: readonly string[]): Promise<{ readonly verdict: string; readonly ranAsEs?: readonly string[]; readonly sourcesRan?: unknown; readonly blindSpots: readonly string[] }> {
   const said = [vi.spyOn(console, "log").mockImplementation(() => {}), vi.spyOn(console, "error").mockImplementation(() => {})]
   try {
     expect(await runDrtCommand(["--root", root, "--oracle", join(root, "oracle"), "--cases", "2", "--out", "out", ...more]), said.map((spy) => spy.mock.calls.join("\n")).join("\n")).toBe(0)
@@ -65,6 +65,7 @@ describe("ts-lean drt names the files that Node ran in another module form (T-P6
     expect(notEs).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
     const report = await reportOf(root, more)
     expect(report).not.toHaveProperty("ranAsEs")
+    expect(report).not.toHaveProperty("sourcesRan")
     expect(report.blindSpots.join("\n")).not.toContain("the module form")
   })
   it.each([["in one process", []], ["in two processes", ["--jobs", "2"]]])("a CommonJS project without an output, %s", async (_, more) => {
@@ -72,6 +73,7 @@ describe("ts-lean drt names the files that Node ran in another module form (T-P6
     expect(notEs).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
     const report = await reportOf(root, more)
     expect(report.ranAsEs).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
+    expect(report.sourcesRan).toEqual({ why: expect.stringMatching(/^the project was not compiled to CommonJS: .*tsc does not say the files of/), files: ["apps/a.ts", "apps/b.ts", "apps/c.ts"] })
     expect(report.blindSpots.at(-1)).toContain("apps/a.ts, apps/b.ts, apps/c.ts")
     const one = await reportOf(root, [...more, "--only", "v:apps/a.ts#f"])
     expect(one.ranAsEs).toEqual(["apps/a.ts", "apps/b.ts"])
