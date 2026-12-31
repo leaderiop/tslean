@@ -484,3 +484,26 @@ describe("split on a string-literal receiver agrees with Node (real Lean)", () =
     ])
   })
 })
+
+describe("a function that declares fewer parameters than the row passes (T-P6-261)", () => {
+  const NUM: TsirType = { k: "num" }
+  const fn = (count: number): TsirType => ({ k: "fn", params: Array.from({ length: count }, () => NUM), result: NUM, throws: null })
+  const ALIAS = { k: "ref", decl: "t:a.ts#Give" } as TsirType
+  const argsOf = (form: FormId, args: readonly string[], argTypes: readonly TsirType[]): readonly string[] => {
+    const out = FACADE[form].emit({ form, receiver: "xs", args, bareArgs: args, receiverType: { k: "array", elem: NUM, readonly: true }, argTypes, resultType: NUM, types: { resolve: (type) => (type === ALIAS ? fn(0) : type) }, lean: { type: () => "", field: () => "", fresh: (base) => base } })
+    if (!("args" in out)) throw new Error("refused")
+    return out.args
+  }
+
+  it("the arguments past its own are dropped, also where its type is a name", () => {
+    expect(argsOf("Array.map", ["f"], [fn(0)])).toEqual(["(fun _ => f ())", "xs"])
+    expect(argsOf("Array.map", ["f"], [ALIAS])).toEqual(["(fun _ => f ())", "xs"])
+    expect(argsOf("Array.sort:cmp", ["f"], [fn(1)])).toEqual(["(fun p _ => f p)", "xs"])
+  })
+
+  it("one that takes them all is passed as it is, and so is a start that is a function", () => {
+    expect(argsOf("Array.map", ["f"], [fn(1)])).toEqual(["f", "xs"])
+    expect(argsOf("Array.reduce:idx", ["f", "z"], [fn(3), NUM])).toEqual(["f", "z", "xs"])
+    expect(argsOf("Array.reduce", ["f", "g"], [fn(0), fn(0)])).toEqual(["(fun _ _ => f ())", "g", "xs"])
+  })
+})
