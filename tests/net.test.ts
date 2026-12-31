@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { AGAIN_MS, DUE_MS, FULL_MS, isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, neighbours, nextPart, noteCompared, noteWrong, readNet, stateOf, writeNet } from "../scripts/lib/net.mjs"
+import { AGAIN_MS, DUE_MS, FULL_MS, isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, mustRun, neighbours, nextPart, noteCompared, noteFull, noteWrong, readNet, stateOf, writeNet } from "../scripts/lib/net.mjs"
 import { fractions } from "./support/random.ts"
 
 /** T-P6-749: what the net under the records has compared, and what its next part is. The commands: tests/test-reuse-commands.test.ts. */
@@ -72,6 +72,24 @@ it("notes keep what others noted; those that cannot be read are empty, so all is
     writeFileSync(path.join(dir, "net.json"), text)
     expect(readNet(dir), text).toEqual({ files: {} })
   }
+})
+
+it("a file that the net had no record of has to run until a comparison held, and is due at once; a note that cannot be read opens the net (T-P6-791)", () => {
+  writeNet(dir, (net: { files: object }) => {
+    net.files = { a: ago(1), b: ago(1) }
+    noteFull(net, ["b", "c"], NOW)
+  })
+  expect(mustRun(dir)).toEqual(new Set(["b", "c"]))
+  expect(readNet(dir).files, "when it was compared stays").toEqual({ a: ago(1), b: { ...ago(1), runs: NOW }, c: { runs: NOW } })
+  expect(nextPart(readNet(dir), ["a", "b"], { now: NOW, draw: fractions(1), budgetMs: 1000, msOf: () => 1 })).toEqual(["b"])
+  noteWrong(dir, "c", NOW)
+  noteCompared(dir, ["b"], NOW)
+  expect([...mustRun(dir)], "wrong is no comparison that held").toEqual(["c"])
+  noteCompared(dir, ["c"], NOW)
+  expect(mustRun(dir).size).toBe(0)
+  expect(isOverdue(dir, NOW)).toBe(false)
+  writeFileSync(path.join(dir, "net.json"), '{"files":{"c":{"runs":"soon"}}}')
+  expect([mustRun(dir).size, isOverdue(dir, NOW)]).toEqual([0, true])
 })
 
 it("a part takes the files that hold the net open first, the longest wait first, then a draw among those that are due, and no other", () => {

@@ -51,12 +51,14 @@ import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmissi
 import { endWith, outputTaken } from "./lib/end-of-output.mjs"
 import { isGenerator } from "./lib/generators.mjs"
 import { belowGate, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, memoryOfTree, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
+import { mustRun } from "./lib/net.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
 import { begunOf, STOP } from "./lib/run-marks.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
 import { describeRecord, greenCounts, isPackageSuite, markSuite, unmarkSuite, readRecord, recordDirectory, suiteKey, unchangedSince, writeRecord } from "./lib/suite-record.mjs"
+import { recordDirectory as testRecords } from "./lib/test-record.mjs"
 import { NO_ROOM, noRoom } from "./lib/temporary-room.mjs"
 
 const USAGE = "usage: node scripts/heavy.mjs --kind full [--train] -- <command> [args...]\n       node scripts/heavy.mjs --kind suite [--train [--wide]] [--fresh] [--part first|stress] -- <command> [args...]\n       node scripts/heavy.mjs --parts [<base>]\n       node scripts/heavy.mjs --status"
@@ -256,11 +258,17 @@ function commandOfSuite() {
   return records === null || !existsSync(script) || (!everyFile && realpathSync(script) !== realpathSync(own)) ? command : [process.execPath, script, "run", ...(everyFile ? ["--fresh"] : []), ...command.slice(3)]
 }
 
+/** Has this suite a file that every check runs, since the net had no record of it to compare (T-P6-791)? The record of the suite would leave it out, those of the other files do not. */
+const hasToRun = () => {
+  const folders = command.filter((part) => /^(?:packages\/|features)/.test(part)).map((part) => `${part.replace(/\/$/, "")}/`)
+  return [...mustRun(testRecords())].some((file) => folders.some((folder) => file.startsWith(folder)))
+}
+
 /** The key of this suite now. When a green record answers for it, frees `slot` and ends this process: its reader may be late, and holds nobody up. */
 async function lookUp(slot) {
   if (records === null) return null
   const suite = suiteKey(command)
-  const record = everyFile || suite.key === undefined ? null : readRecord(records, suite.key)
+  const record = everyFile || suite.key === undefined || hasToRun() ? null : readRecord(records, suite.key)
   if (record === null) return suite
   slot?.release()
   console.log(`heavy: REUSED ${describeRecord(record)}. Nothing was run; --fresh runs it.`)

@@ -52,7 +52,7 @@ import { harmSince } from "./memory-scope.mjs"
 import { FRONT, nothingKnown } from "./front-doors.mjs"
 import { sha256 } from "./record-key.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
-import { isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, noteCompared, noteWrong, stateOf, writeNet } from "./net.mjs"
+import { isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, mustRun, noteCompared, noteFull, noteWrong, stateOf, writeNet } from "./net.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
@@ -107,11 +107,13 @@ export function findRecord(directory, file, tree, keyOf, now = Date.now()) {
   return found.none !== undefined && found.known.inputs !== keyOf(found.known) ? { known: found.known } : found
 }
 
+/** Why a file runs although it has a record that counts here (`noteFull` of ./net.mjs). */
+export const NOT_COMPARED = "the net had no record of it to compare"
 /** What `whyNoRecord` says of a record whose key was run again without a green end. */
 const NOT_GREEN_AGAIN = "a run that did it again has not ended green"
 /**
  * A file without a usable record of this tree: `why`, and whether it `holds` the net open (./net.mjs). A file that has none because it is new, or because an input changed, runs in every check
- * that reuses, and has nothing that could be wrong. One whose records are all too old, or whose record was run again and did not end green, holds it: there something waits for a comparison.
+ * from then on (`noteFull`), and has nothing that could be wrong. One whose records are all too old, or whose record was run again and did not end green, holds it: there something waits for a comparison.
  */
 export function withoutRecord(directory, file, known, keyOf) {
   if (known === undefined && writtenAt(directory, file) > 0) return { file, why: "its record is too old, or cannot be read", holds: true }
@@ -407,11 +409,23 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       else if (daily) {
         // This check has made all the check-steps again.
         const { isFull, open, without } = stateOf({ ...net, steps: now }, { inUse: known.map(([file]) => file), unknown }, now)
-        writeNet(directory, (next) => Object.assign(next, { steps: now, tried: now }, isFull ? { full: now } : {}))
+        const missing = [...found].filter(([file, { record }]) => record === undefined && !always.has(file)).map(([file]) => file)
+        writeNet(directory, (next) => {
+          Object.assign(next, { steps: now, tried: now })
+          if (isFull) noteFull(next, missing, now)
+        })
         if (!isFull) log(`test-reuse: the net is NOT FULL: ${open.length} files were not compared, or something was wrong with their record; ${without.length} have none of this tree, and ${MAX_WITHOUT_RECORD} may. The next checks of main reuse, and write the records`)
       }
       return []
     }, marks.gaveWay)
+  }
+
+  // The net had no record of these to compare, here or in another worktree.
+  for (const file of mustRun(directory)) {
+    const record = found.get(file)?.record
+    if (record === undefined) continue
+    found.set(file, { known: record })
+    why.set(file, NOT_COMPARED)
   }
 
   const reused = new Map()

@@ -768,7 +768,7 @@ describe.runIf(linux)("a run without reuse", () => {
     expect((await start({ ofMain: true, now: now + AGAIN_MS })).vitest).toBeNull()
   })
 
-  it("a file without a usable record runs in every check that reuses, also in that of main while the net is full (T-P6-791)", async () => {
+  it("a file without a usable record when the net became full runs in every check, also in that of main, until a comparison held (T-P6-791)", async () => {
     await recorded()
     const now = Date.now()
     const change = (text: string) => put("packages/p/src/deep.ts", `export const deep = 7 // ${text}\n`)
@@ -776,13 +776,16 @@ describe.runIf(linux)("a run without reuse", () => {
     const whole = await start({ ofMain: true, now })
     expect(await whole.settle(green())).toEqual([])
     expect(readNet(store)).toMatchObject({ full: now })
-    expect(readNet(store).files).not.toHaveProperty([LEAF])
+    expect(readNet(store).files[LEAF]).toEqual({ runs: now })
+    // The same tree each time: from the second check on it has a record that counts, which nobody has compared.
     for (const ofMain of [true, false, true]) {
-      const next = await start({ ofMain, now })
+      const next = await start({ ofMain })
       expect(names(next.reused)).toEqual(ALL.filter((file) => file !== LEAF && file !== GIT))
       expect(next.alone.has(LEAF)).toBe(true)
-      change(`${readFileSync(path.join(root, "packages/p/src/deep.ts"), "utf8").length}`)
     }
+    const compares = await start({ fresh: "--fresh" })
+    expect(await compares.settle(green())).toEqual([])
+    expect(names((await start({ ofMain: true })).reused)).toEqual(ALL.filter((file) => file !== GIT))
   })
 
   it("a file whose record is too old, or was run again without a green end, holds the net open (T-P6-791)", async () => {

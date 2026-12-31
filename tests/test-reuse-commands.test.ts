@@ -359,27 +359,43 @@ describe.runIf(linux)("the commands", () => {
     expect(net()).toMatchObject({ status: 5 })
   })
 
-  it("a file with an input that is another one each time has no record that counts: the net is full and names it, and it runs in the check of a gate and in that of main (T-P6-791)", () => {
+  it("a file whose record counts in one worktree and not in that of the net runs in every check, that of a gate, of main and of the queue, until a comparison of it held (T-P6-791)", () => {
+    // The queue keeps no record of a suite that leaves what it does not know, as this small Lake does.
+    rmSync(path.join(root, LEAN))
     installNet()
+    // It stays the same in one worktree until the next `pnpm install`, and is another one in each.
     const NOTE = "node_modules/.pnpm-workspace-state-v1.json"
     test(LEAF, `  expect(fs.readFileSync(${JSON.stringify(NOTE)}, "utf8")).not.toBe("")`)
     commit("reads the note")
-    put(NOTE, "1")
+    const ofGate = ["scripts/test-record.mjs", "run", "packages/p/"]
+    const ofMain = ["scripts/run-check.mjs", "--tests-only", LEAF, DATA]
+    const ofQueue = ["scripts/heavy.mjs", "--kind", "suite", "--", "npx", "vitest", "run", "packages/p"]
+    const check = (command: string[]) => {
+      const { status, text } = node(command, shell())
+      // A run of the tests alone ends with 3 when it is green: it is no whole check.
+      expect(status, text).toBe(command === ofMain ? 3 : 0)
+      return text
+    }
+    put(NOTE, "the worktree of the check")
     makeRecords()
-    put(NOTE, "2")
+    check(ofQueue)
+    expect(check(ofQueue)).toContain("heavy: REUSED")
+    // It was compared, and too long ago to count.
+    writeNet(store, (next) => (next.files[LEAF] = { at: Date.now() - 31 * 3_600_000 }))
+    put(NOTE, "the worktree of the net")
     const part = net()
     expect(part, part.text).toMatchObject({ status: 0 })
-    expect(part.text).toContain("net: FULL: 3 of 3 files compared within 30.0 h, 0 open; 1 have no record of this tree and run in every check that reuses, and 46 may; ")
+    expect(part.text).toMatch(/net: FULL: \d of \d files compared within 30\.0 h, 0 open; 1 have no record of this tree and run in every check, and 46 may; /)
     expect(part.text).toContain(`\n  no record: ${LEAF}: ${NOTE} changed\n`)
-    const ofGate = ["scripts/test-record.mjs", "run", "packages/"]
-    const ofMain = ["scripts/run-check.mjs", "--tests-only"]
-    for (const command of [ofGate, ofMain, ofGate]) {
-      const check = node(command, shell())
-      // A run of the tests alone ends with 3 when it is green: it is no whole check.
-      expect(check, check.text).toMatchObject({ status: command === ofMain ? 3 : 0 })
-      expect(check.text, command.join(" ")).toContain("5 test files: 3 reused, 2 ran alone, 0 run in vitest")
-      put(NOTE, `${check.text.length} ${command[0]}`)
+    put(NOTE, "the worktree of the check")
+    for (const command of [ofGate, ofMain, ofQueue, ofGate]) {
+      const text = check(command)
+      expect(text, command.join(" ")).toContain("2 test files: 1 reused, 1 ran alone, 0 run in vitest")
+      expect(text).toContain("no record counts for 1 files: 1 × the net had no record of it to compare")
     }
+    expect(check([...ofGate.slice(0, 2), "--fresh", LEAF])).toContain("test-reuse: 1 files compared with their records")
+    for (const command of [ofGate, ofMain]) expect(check(command), command.join(" ")).toContain("2 test files: 2 reused, 0 ran alone")
+    expect(check(ofQueue)).toContain("heavy: REUSED")
   })
 
   it("the vitest phase for named files: only these, with the records, never as the daily run, and red for a name nobody has", () => {

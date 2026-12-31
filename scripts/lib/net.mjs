@@ -19,7 +19,7 @@ export const LATE_MS = 36 * HOUR
 /** A complete check that found no records to compare leaves the net open. The checks after it reuse for so long, and write the records. */
 export const AGAIN_MS = 6 * HOUR
 /**
- * So many files may have no usable record while the net is full. Such a file runs in every check, so it has nothing to compare; but were there many, the records would save little and nobody
+ * So many files may have no usable record while the net is full. Such a file runs in every check (`noteFull`), so it has nothing to compare; but were there many, the records would save little and nobody
  * would see why. The number is the most that the net counted on 2026-12-31 (T-P6-791): raise it only with the reason that the net gives for each file.
  */
 export const MAX_WITHOUT_RECORD = 46
@@ -28,11 +28,11 @@ const KEPT_MIXES = 100
 const place = (directory) => path.join(directory, "net.json")
 const isTime = (value) => value === undefined || Number.isFinite(value)
 
-/** `{ files: { <file>: { at?, since?, wrong? } }, steps?, full?, tried? }`: `at` is the last comparison, `since` when the file was first missed, `wrong` when its record was wrong, until one of it held. What cannot be read is empty: then it is all compared again. */
+/** `{ files: { <file>: { at?, since?, wrong?, runs? } }, steps?, full?, tried? }`: `at` is the last comparison, `since` when the file was first missed, `wrong` when its record was wrong, until one of it held, and `runs` when the net had none of it (`noteFull`). What cannot be read is empty: then it is all compared again. */
 export function readNet(directory) {
   try {
     const net = JSON.parse(readFileSync(place(directory), "utf8"))
-    const times = [net.steps, net.full, net.tried, ...Object.values(net.files).flatMap(({ at, since, wrong }) => [at, since, wrong])]
+    const times = [net.steps, net.full, net.tried, ...Object.values(net.files).flatMap(({ at, since, wrong, runs }) => [at, since, wrong, runs])]
     if (times.every(isTime)) return net
   } catch {
     // none yet, or damaged
@@ -63,14 +63,27 @@ export const noteCompared = (directory, files, at) =>
 /** The record of `file` was wrong and is gone. Without this note it would only be a file without a record, which holds nothing open. */
 export const noteWrong = (directory, file, now) =>
   writeNet(directory, (net) => {
-    net.files[file] = { since: now, wrong: now }
+    const { runs } = net.files[file] ?? {}
+    net.files[file] = { since: now, wrong: now, ...(runs === undefined ? {} : { runs }) }
   })
+
+/**
+ * Notes in `net` that it is full, and in the same step `without`, the files that it had no usable record of: no check of any worktree reuses a record of such a file (`mustRun`) until a comparison
+ * of one held (`noteCompared`). A record can count in one worktree and not in that of the net: the file that `pnpm install` leaves in node_modules differs between them (T-P6-791). While the net is
+ * not full nothing has to be noted: the complete check comes.
+ */
+export function noteFull(net, without, now) {
+  net.full = now
+  for (const file of without) net.files[file] = { ...net.files[file], runs: now }
+}
+/** The files that every check has to run, whatever is on record. When net.json cannot be read there are none, and the net is open. */
+export const mustRun = (directory) => new Set(Object.entries(readNet(directory).files).filter(([, { runs }]) => runs !== undefined).map(([file]) => file))
 
 const age = (at, now) => (at !== undefined && now >= at ? now - at : Infinity)
 
 /**
  * How the net stands for the files `inUse`, whose records a check would use now. `unknown` are those without a record of this tree that could have one (`withoutRecord` in
- * ./test-reuse.mjs). They run in every check that reuses, so they do not keep the net open (T-P6-791), unless something is wrong with the record that they had: `holds`, or a note of `noteWrong`.
+ * ./test-reuse.mjs). They run in every check, since the note that the net is full names them (`noteFull`), so they do not keep it open (T-P6-791), unless something is wrong with the record that they had: `holds`, or a note of `noteWrong`.
  * More than `MAX_WITHOUT_RECORD` of the others, `without`, keep it open too. `open` has the files and "the check-steps" that nobody compared within `FULL_MS`; `oldest` is the longest wait, of a file that was never compared since it was first missed.
  *
  * @param {any} net @param {{ inUse: string[], unknown?: { file: string, why: string, holds: boolean }[] }} files @param {number} now
@@ -109,7 +122,9 @@ export function nextPart(net, inUse, { now, draw, budgetMs, msOf, atOnce = 0 }) 
   const waits = (file) => Math.min(ageOf(file), age(net.files[file]?.since, now))
   const drawn = new Map([...inUse].sort().map((file) => [file, draw()]))
   const late = inUse.filter((file) => ageOf(file) > FULL_MS).sort((a, b) => waits(b) - waits(a) || drawn.get(a) - drawn.get(b))
-  const due = inUse.filter((file) => ageOf(file) >= DUE_MS && ageOf(file) <= FULL_MS).sort((a, b) => drawn.get(a) - drawn.get(b))
+  // One that every check runs until it is compared costs the most while it waits.
+  const runs = (file) => (net.files[file]?.runs === undefined ? 1 : 0)
+  const due = inUse.filter((file) => (ageOf(file) >= DUE_MS || runs(file) === 0) && ageOf(file) <= FULL_MS).sort((a, b) => runs(a) - runs(b) || drawn.get(a) - drawn.get(b))
   if (atOnce > 0) {
     const isAlone = (file) => file.startsWith("features/")
     const longest = late.filter((file) => waits(file) >= LATE_MS)

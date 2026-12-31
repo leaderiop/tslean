@@ -40,7 +40,7 @@ The net of T-P6-749 can be full, so that main's check reuses the records again; 
 
 The net has never been full. Four test files (`analyze-module-form`, `drt-module-form`, `emitted-form`, `written-export`) read `node_modules/.pnpm-workspace-state-v1.json`, which holds the path of the worktree and a time, so no record of another worktree counts in that of the net. Eight more read `.plan`, which changes with nearly every commit. Such a file kept the net open, and an open net makes every check of main run everything, six hours after the last such check: 34,000 s of processor time instead of about 3,300.
 
-A file without a usable record runs in every check that reuses, so no record of it goes uncompared.
+A file without a usable record in the worktree of the net can have one that counts in another worktree. So the net notes it, and then no check of any worktree reuses a record of it until a comparison held.
 
 ## Plan
 
@@ -52,7 +52,7 @@ Nothing about the reuse changes: `.pnpm-workspace-state-v1.json` stays an input.
 
 ## Acceptance
 
-- [ ] A test shows that a file without a usable record runs in every check that reuses, that of a gate and that of main, while the net is full
+- [ ] A test shows that a file without a usable record in the worktree of the net runs in every check while the net is full, that of a gate, of main and of the queue, also where it has a record that counts, until a comparison held
 - [ ] A test shows that a file whose comparison or record is too old, or whose record was wrong, holds the net open
 - [ ] The net names the files without a record and the reason; one more than the limit holds it open
 - [ ] The description of a scope names the worktree and the command
@@ -88,3 +88,19 @@ Nothing about the reuse changes: `.pnpm-workspace-state-v1.json` stays an input.
   1. A gate that takes the green record of a whole suite (`REUSED`: same tree, packages and shell) runs no file of it, so also none without a record. That was so before. The check of main uses no records of suites.
   2. The limit is close: the net counted 46 at 16:17, and 37 about 20:38. With more than 46 it says OPEN and names them.
 - Next: the text of PROTOCOL §9.2 about this is on main already (52cf0021d).
+
+### 2026-12-31T20:55Z · a091-successor-2 · review → review (change requested by ab8aa09ce4c03d8c2)
+- The fault: whether a file has a usable record was judged in the worktree of the net, and is not true in others. The net said FULL, and another worktree reused a record that nobody had compared.
+- Did:
+  1. `noteFull` in `scripts/lib/net.mjs` writes in one step that the net is full and, as `runs`, which files it had no usable record of. Both places that can say full use it: `scripts/net.mjs` and the complete check of main in `scripts/lib/test-reuse.mjs`.
+  2. `startReuse` takes no record of such a file, in any worktree: the check of main, both gates and `test-record.mjs run` go through it. The reason in the output is "the net had no record of it to compare". A comparison that held clears the note (`noteCompared`); a wrong record does not.
+  3. `scripts/heavy.mjs` takes no record of a whole suite that holds such a file. This closes point 1 under "Open" of the entry before for these files.
+  4. The net compares a noted file as soon as it has a record of it, before those that are only due.
+- While the net is not full nothing is noted, on purpose. An uncompared file then keeps it from becoming full again, and the check of main is the complete one at most 36 hours after the last time. Noting there would, after a change of a part of every key, make every check run all files until the net had compared each.
+- The second way (a file compared more than 30 hours ago, without a record at the commit where the net looks) has the same answer: it is noted when the net becomes full.
+- A `net.json` that cannot be read has no notes and is not full: the next check of main is complete.
+- Rows: `tests/test-reuse-commands.test.ts`, "a file whose record counts in one worktree and not in that of the net …": two fixed values of the file, the last comparison 31 hours old, then the gate's command, the check of main, the queue and the gate again each run it; after `--fresh` they reuse it. It takes the place of my row that changed the input after each check and so hid the fault. `tests/test-reuse.test.ts`, "a file without a usable record when the net became full …"; `tests/net.test.ts`, "a file that the net had no record of has to run …".
+- `.plan/TRACKER.md` is main's version again.
+- Not covered, as before: a gate that goes on in its own worktree keeps the result of a check whose inputs did not change (`tsl-gate`), and runs no file of it.
+- Runs: `tests/net.test.ts`, `tests/test-reuse.test.ts`, `tests/test-reuse-commands.test.ts` and `tests/source-rows-guard.test.ts` in full: 201 passed and 2 red, both in the last file for the old title of my row in `LATER`; after that correction the last file alone is green. Six static steps, with both typechecks: exit 0. `check-gate-readers.mjs --any`: ok, 1283 of 1287. The other test files that name a changed file were not run again; the gate runs them.
+- Next: review; then the sentence of PROTOCOL §9.2 on main.

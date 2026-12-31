@@ -30,7 +30,7 @@ import path from "node:path"
 import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
 import { landingIsHere } from "./lib/check-slots.mjs"
-import { DUE_MS, FULL_MS, LATE_MS, MAX_WITHOUT_RECORD, neighbours, nextPart, readNet, stateOf, writeNet } from "./lib/net.mjs"
+import { DUE_MS, FULL_MS, LATE_MS, MAX_WITHOUT_RECORD, neighbours, nextPart, noteFull, readNet, stateOf, writeNet } from "./lib/net.mjs"
 import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason, withoutRecord } from "./lib/test-reuse.mjs"
 import { isPlanDocument } from "./lib/plan-paths.mjs"
 import { begunOf, doneOf, STOP } from "./lib/run-marks.mjs"
@@ -66,13 +66,13 @@ async function filesNow(directory, now) {
     inUse: found.filter(([, { record }]) => record !== undefined).map(([file]) => file),
     /** The variables of this shell are in every key: with others than those of the check, no record counts. */
     unknown: found.filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known }]) => withoutRecord(directory, file, known, keyOf)),
-    never: found.filter(([, { none }]) => none !== undefined).length,
+    never: found.filter(([, { none }]) => none !== undefined).map(([file]) => file),
   }
 }
 
 const describe = ({ compared, open, without, steps, oldest }, { inUse, never }) =>
-  `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${open.length > 0 ? ` (${first(open)})` : ""}; ${without.length} have no record of this tree and run in every check that reuses, and ${MAX_WITHOUT_RECORD} may; ` +
-  `the longest wait is ${hours(oldest)}; ${never} files can have no key, and run in every check; the check-steps ran ${Number.isFinite(steps) ? `${hours(steps)} ago` : "never"}`
+  `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${open.length > 0 ? ` (${first(open)})` : ""}; ${without.length} have no record of this tree and run in every check, and ${MAX_WITHOUT_RECORD} may; ` +
+  `the longest wait is ${hours(oldest)}; ${never.length} files can have no key, and run in every check; the check-steps ran ${Number.isFinite(steps) ? `${hours(steps)} ago` : "never"}`
 
 const commitOf = (name) => spawnSync("git", ["rev-parse", name], { cwd: ROOT, encoding: "utf8" }).stdout.trim()
 /** What this part is about. Main may have moved on since the watcher looked, so it is not asked of main. */
@@ -143,18 +143,22 @@ if (off !== null) fail(NO_ROOM, `NO RESULT: the reuse is off, and every check ru
 
 const now = Date.now()
 const files = await filesNow(directory, now)
+/** No record of them counts here, so none was compared: every check has to run them. */
+const notHere = [...files.unknown.map(({ file }) => file), ...files.never]
 /** Notes since when a file is missed, and forgets those that are gone. */
 const missed = (net) => {
-  const known = new Set([...files.inUse, ...files.unknown.map(({ file }) => file)])
+  const known = new Set([...files.inUse, ...notHere])
   for (const file of files.inUse) net.files[file] ??= { since: now }
   for (const [file, { at }] of Object.entries(net.files)) if (!known.has(file) && !(now - at <= LATE_MS)) delete net.files[file]
 }
 /** Says how it stands, and notes when it is full. */
 const conclude = () => {
   const at = Date.now()
-  const net = readNet(directory)
-  const state = stateOf(net, files, at)
-  if (state.isFull) writeNet(directory, (next) => Object.assign(next, { full: at }))
+  let state
+  writeNet(directory, (net) => {
+    state = stateOf(net, files, at)
+    if (state.isFull) noteFull(net, notHere, at)
+  })
   say(`${state.isFull ? "FULL" : "OPEN"}: ${describe(state, files)}`)
   // Not for the history of the watcher, which takes the lines that begin with `net:`.
   for (const { file, why, holds } of files.unknown) console.log(`  no record: ${file}: ${why}${holds ? " (holds the net open)" : ""}`)
