@@ -3,7 +3,7 @@ id: T-P6-780
 title: "A reader of a comparison's report does not load the worker that runs programs"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T12:04Z
 size: S
@@ -110,3 +110,11 @@ A test file runs again when a module that it loads has changed. `@ts-lean/drt` h
 - On ae67a78b8: gate parts `static-steps` and `source-readers` green, the new row green. The second was red before, because the new file was not on the list of `vitest.config.ts`.
 - Types of the packages and of the tests, `check-lean-seam`, the three spec checks: green, before the last two commits.
 - Not run: the other files of drt and cli. The gate of the landing has them.
+
+### 2026-12-31T12:32Z · obj-O1-rev-430 · review → done (head 7d602a9d4)
+- **Verdict:** approved, no repair asked.
+- **A pure move, checked in three ways.** Block by block: what differs between the old and the new `packages/drt/src` is imports, five new `export` words, the headings of sections, the second export of `verdictLabel` and the place of two constants. By running both: the 126 exports of the package are all there with the same text of each function and the same data, and the 5 new names are those the author gives. The three recordings with a new name hold the same bytes when unpacked.
+- **No cycle of values:** `report.ts` and `run-zone.ts` take only types from `run.ts`.
+- **Run on this head, one at a time through `low.mjs`, all green:** `import-layers-cli` 5, `run` 53, `module-form` 11, `date-zones` 9, `clock-reads` 8, `stopped-worker` 85, `claims` 200, and `verify`, `drt-nothing-compared`, `drt-zones`, `t-p5-08-adapter-boundary`, `drt-mutation-key`, `drt-ceilings`, `fetch-nightly-report`; the types of the packages and of the tests; the static steps.
+- **The mutant report:** `--check-fresh --scope program` holds. The new files are inputs that all results share, so a report measured before this lands is named as older, and does not fail.
+- **Not run:** `pnpm check` (the sentinel, PROTOCOL §9.2). Whole suites: in the gate.
