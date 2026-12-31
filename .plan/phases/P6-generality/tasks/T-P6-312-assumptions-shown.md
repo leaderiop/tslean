@@ -36,6 +36,8 @@ touches:
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
   - "scripts/lib/census-generality.mjs"
+  - ".reports/tsl/census/generality/census.json"
+  - ".reports/tsl/census/generality/report.md"
   - "tests/census-generality.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/lower-panic-fixtures.test.ts"
