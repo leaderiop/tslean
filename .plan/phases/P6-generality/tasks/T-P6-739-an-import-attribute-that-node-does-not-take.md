@@ -3,7 +3,7 @@ id: T-P6-739
 title: "An import attribute that Node does not take refuses the project"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-30T22:33Z
 size: S
@@ -84,3 +84,11 @@ An `import`, `export … from` or `import()` with an attribute that Node does no
 - **Price:** `compare-outputs` 990c69491 to ea661168d: 0 of 772 programs changed (outcome 0, TSIR 0, Lean 0).
 - **Mutants by hand:** each one of the rule was killed. Of the last seven, on the two repairs after the review, three lived at first (static lost, `require` too, own file too); the rows of ea661168d kill them.
 - Spec: the row of `TSL-E014`, CCR-EL-739. Whole suites: in the gate. Flakes: none.
+
+### 2026-12-31T00:08Z · obj-O1-rev-262 · review → done
+- Reviewed: ea661168d on `tsl/T-P6-739`. **Approved.** No code of mine is on the branch.
+- **Tried in Node 26.13.0 against the extraction,** about 35 forms of an import: each attribute of the table, an attribute given twice, an empty `with {}`, `export … from`, `export *`, `import()`, `require`, an import of a type, the JSON file of a package and the project's own one. The two that the first head accepted without a word are repaired: the attribute given twice is `TSL-E014`, and a package's JSON file that a static import names without the attribute has a line in `a:files.1` that names the file and says that Node itself does not load it.
+- More is refused than must be in the three cases that the handoff names. Each is a refusal and none a wrong statement.
+- **Ran:** `imported-files`, `ended-checker` and `silenced-errors`, 324 of 324 green on e7ed5d1c8. After it only `imported-files.test.ts` changed; that file 114 of 114 on ea661168d. `static-steps`, `guards`, `source-readers` and `source-rows` exit 0 on ea661168d.
+- **Taken from the author, not run by me:** the 581 recordings as they are, the price (0 of 772 programs changed) and the mutants. `lower-panic*`, `deep-types-cost` and `construct-coverage` were green on 30ade9c41; their run on the head had not ended when this was written.
+- Whole suites: in the gate.
