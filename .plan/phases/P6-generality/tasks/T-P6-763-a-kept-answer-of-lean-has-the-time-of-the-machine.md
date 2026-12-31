@@ -55,7 +55,7 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 - [x] A row: an answer with a beginning after now does not count, and the next run writes it anew.
 - [x] A row: when the store is full, files with a last use after now go before all others.
 - [x] A row: a mark ends an answer that was made under the moved date.
-- [ ] Rows: an answer at a limit is not kept, and Lean is asked again; one that the test expects is kept, and answers no test that does not expect it; in a run that uses nothing kept it does not turn the store off.
+- [x] Rows: an answer at a limit is not kept, and Lean is asked again; one that the test expects is kept, and answers no test that does not expect it; in a run that uses nothing kept it does not turn the store off.
 - [ ] After some gates on it: the age of the oldest answer, in the log.
 
 ### 2026-12-31T05:38Z · obj-O7 · claimed → review
@@ -74,3 +74,10 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 
 **Run, green:** on the head of this branch: `lean-probe-cache` 150, alone under the moved clock, `static-steps`, `source-readers`, the types of the packages and of the tests, the readers of the gate. On the first commit, before the two rows were repaired: the whole suite of `packages/translate` (exit 0; `lean-probe-cache` was red alone there and green in vitest). Against the code of main 4 of the 150 rows are red.
 **Not run:** the whole suite again after the repair of the rows and the rebase, `affected`, deliberate mistakes.
+
+### 2026-12-31T07:43Z · obj-O7 · review → review, with scope point 4, on top of T-P6-768
+- **Code** in 5bb0edffe (fcffa83a9 before the rebase), and one comment in 692b4e2eb. An answer in which Lean stops at a limit that it counts serves the run that got it. It is kept only when the question says `limit: true`, and a kept one answers no question without that. In a run that uses nothing kept, two different answers at a limit do not turn the store off.
+- `limit: true` stands at 13 questions in nine test files, those whose row expects the limit.
+- **Why it matters:** of 20,001 kept answers 330 held a limit. In one whole suite of the translator 20 of 910 did, all of them expected but the one of `joinedList`, which T-P6-768 repairs.
+- **Run, green:** the nine files on fcffa83a9, 216 rows. On 692b4e2eb `lean-probe-cache` and `value-printer` together, 185 rows, then `value-printer` again: 2 s in place of asking Lean, so its answer at the limit was kept and used. Types of the packages and of the tests. On the older code exactly the six new rows of `lean-probe-cache` are red.
+- **Not run:** a second round of all nine files (I stopped it to free the machine), whole suites, `affected`, static-steps and source-readers on this head.
