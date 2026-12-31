@@ -100,13 +100,13 @@ export class Proof {
   /** The parts of a type. An `unknown` can be anything, and an `object` a function or an array as well. */
   #partsOf(type: TypeRef): readonly Possible[] {
     return certain(() => this.#adapter.unionParts(type)).flatMap((part): readonly Possible[] => {
-      const facts = this.#adapter.typeFacts(part)
+      const facts = certain(() => this.#adapter.typeFacts(part))
       if (facts.has("unknown") || facts.has("any")) return ["unknown"]
       return this.#isObjectKeyword(part) ? [ARRAY, "object", "function"] : [part]
     })
   }
   #isObjectKeyword(type: TypeRef): boolean {
-    return !this.#adapter.typeFacts(type).has("object") && this.#adapter.typeText(type) === "object"
+    return !certain(() => this.#adapter.typeFacts(type)).has("object") && certain(() => this.#adapter.typeText(type)) === "object"
   }
 
   /** What of `parts` the value can be when the condition gives `answer`. */
@@ -178,7 +178,7 @@ export class Proof {
   #isArray(part: Possible): boolean | undefined {
     if (part instanceof List) return true
     if (!isType(part)) return part === "unknown" ? undefined : false
-    const facts = this.#adapter.typeFacts(part)
+    const facts = certain(() => this.#adapter.typeFacts(part))
     if (facts.has("array") || facts.has("tuple")) return true
     return this.#kindOf(part) === undefined ? undefined : false
   }
@@ -191,7 +191,7 @@ export class Proof {
 
   #listOf(part: Possible): List | undefined {
     if (!isType(part)) return part instanceof List ? part : undefined
-    if (!this.#adapter.typeFacts(part).has("array")) return undefined
+    if (!certain(() => this.#adapter.typeFacts(part)).has("array")) return undefined
     const [element] = certain(() => this.#adapter.typeArguments(part)) ?? []
     return element === undefined ? undefined : new List(this.#partsOf(element), !this.#isWritable(part))
   }
@@ -203,7 +203,7 @@ export class Proof {
       return parts.flatMap((part) => {
         if (!this.#canBe(part, literal, isSame)) return []
         // A whole kind of values becomes this one.
-        return isSame && (typeof part === "string" || (isType(part) && ["string", "number"].some((kind) => this.#adapter.typeFacts(part).has(kind as "string" | "number")))) ? [new Unit(literal)] : [part]
+        return isSame && (typeof part === "string" || (isType(part) && ["string", "number"].some((kind) => certain(() => this.#adapter.typeFacts(part)).has(kind as "string" | "number")))) ? [new Unit(literal)] : [part]
       })
     }
     if (asked.kind === SyntaxKind.TypeOfExpression && this.#isName(expression) && typeof literal === "string") {
@@ -224,7 +224,7 @@ export class Proof {
     if (!this.#isName(expression)) return parts
     return parts.filter((part) => {
       if (!isType(part)) return true
-      const facts = this.#adapter.typeFacts(part)
+      const facts = certain(() => this.#adapter.typeFacts(part))
       if (facts.has("undefined") || facts.has("null")) return fits(false)
       const member = certain(() => this.#adapter.propertyNamed(part, view(name).text))
       const type = member === undefined ? undefined : certain(() => this.#adapter.typeOfSymbol(member))
@@ -277,7 +277,7 @@ export class Proof {
   #unitOf(part: Possible): Unit | undefined {
     if (part instanceof Unit) return part
     if (!isType(part)) return undefined
-    const facts = this.#adapter.typeFacts(part)
+    const facts = certain(() => this.#adapter.typeFacts(part))
     if (facts.has("undefined")) return new Unit(undefined)
     if (facts.has("null")) return new Unit(null)
     const value = certain(() => this.#adapter.literalValue(part))
@@ -289,7 +289,7 @@ export class Proof {
     if (typeof part === "string") return part === "unknown" ? undefined : part
     if (part instanceof List) return "object"
     if (part instanceof Unit) return part.value === null ? "object" : typeof part.value
-    const facts = this.#adapter.typeFacts(part)
+    const facts = certain(() => this.#adapter.typeFacts(part))
     return facts.has("stringLike") ? "string" : facts.has("numberLike") ? "number" : facts.has("booleanLike") ? "boolean" : facts.has("bigintLike") ? "bigint" : facts.has("esSymbolLike") ? "symbol" : facts.has("undefined") ? "undefined" : facts.has("null") || facts.has("array") || facts.has("tuple") ? "object" : undefined
   }
 
@@ -305,7 +305,7 @@ export class Proof {
    * such value has. Whether TypeScript lets a text stand for the type is not asked: it says no for `{ readonly a?: number }`, and lets the same
    * text through as a `{}` (`const e: {} = ""; const w: W = e`). A text is a `{ readonly length: number }` too. */
   #isNoPrimitive(part: Possible): boolean {
-    if (!isType(part) || !this.#adapter.typeFacts(part).has("object")) return false
+    if (!isType(part) || !certain(() => this.#adapter.typeFacts(part)).has("object")) return false
     const needed = certain(() => this.#adapter.properties(part)).filter((member) => !this.#adapter.symbolFacts(member).has("optional")).map((member) => this.#adapter.symbolName(member))
     return PRIMITIVES.every((kind) => {
       const primitive = certain(() => this.#adapter.primitiveType(kind))
@@ -318,7 +318,7 @@ export class Proof {
   #is(part: Possible, claimed: TypeRef): boolean {
     return certain(() => this.#adapter.unionParts(claimed)).some((one) => {
       if (isType(part)) return this.#adapter.typeId(one) === this.#adapter.typeId(part)
-      const facts = this.#adapter.typeFacts(one)
+      const facts = certain(() => this.#adapter.typeFacts(one))
       if (facts.has("unknown") || facts.has("any")) return true
       if (part instanceof Unit) return this.#holds(one, part)
       if (part === "object" || part === "function") return this.#isObjectKeyword(one)
@@ -331,7 +331,7 @@ export class Proof {
 
   /** Whether the type has this value. The value of an `enum` is written with its name: a literal is none. */
   #holds(type: TypeRef, unit: Unit): boolean {
-    const facts = this.#adapter.typeFacts(type)
+    const facts = certain(() => this.#adapter.typeFacts(type))
     if (facts.has("enumLike")) return false
     const own = this.#unitOf(type)
     if (own !== undefined) return own.value === unit.value

@@ -64,6 +64,7 @@
     "packages/front/src/ownership/local.ts",
     "packages/front/src/ownership/params.ts",
     "packages/front/src/ownership/realm.ts",
+    "packages/front/src/predicate-proof.ts",
     "packages/front/src/predicate-uses.ts",
     "packages/front/src/project-references.ts",
     "packages/front/src/prototype-keys.ts",
