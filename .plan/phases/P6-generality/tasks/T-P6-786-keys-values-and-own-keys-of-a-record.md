@@ -3,7 +3,7 @@ id: T-P6-786
 title: "`Object.keys`, `Object.values` and `Object.hasOwn` of a `Record` are refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T17:14Z
 size: M
@@ -129,3 +129,11 @@ Later the same day, allowed by the coordinator:
 - Searched for the three names as an example of something refused: two rows held it, `object-entries-records.test.ts` and `dictionary-prototype.test.ts`; both changed.
 - Deviations: none. The full `pnpm check` is left to the sentinel (PROTOCOL §9.2).
 - Open: an old fault found beside it, a `Record` of only nils that Lean rejects, is T-P6-788.
+
+### 2026-12-31T19:53Z · obj-O7 · review → done (head 95adbb26c)
+- **Verdict:** approved. I read the source, the rows and the text of spec 007.
+- **`ownKeyReads`:** 10 programs of mine: a closure that runs later, a given function between the list and the read, an `await`, a generator, a member called as a method, another dictionary under the same name, a key of the same name in an inner loop, a sort, a `reduce`, a parameter that hides the dictionary. Each is refused, keeps its entry on the prototype, or has `a:unwritten`. A getter that deletes another key is outside the profile (007: no accessors).
+- **`Object.hasOwn`:** 13 programs in functions and 9 with constants: `this` of a member that is called, `__proto__` in four ways, an object given away by refused code, by a class, by a `throw`, by a spread, and a key defined at module level. Each unsafe one is refused.
+- **An exported constant:** the entry `a:unwritten.<constant>.1` covers it, as defining a key is a write. Spec and rows say so since 95adbb26c.
+- **Run by me, exit 0:** `packages/front/test/keys-of-a-record.test.ts` 42 on 95adbb26c; `dictionary-prototype` 88 and `packages/translate/test/keys-of-a-record.test.ts` 7 (real Lean) on 93f974083, while the author's last edits, which touch neither, came into the worktree.
+- **From the author, not run by me:** the 596 recordings, the Lean scenarios, `construct-coverage`, the panic sweep, the 59 test paths and the 22 mutants. I made no mutants. **Run by nobody yet:** the gate (the landing) and `pnpm check` (the sentinel).
