@@ -12,12 +12,10 @@ depends_on: [T-P6-740]
 human_gate: null
 touches:
   - "packages/translate/src/same-calls.ts"
-  - "packages/translate/src/convert.ts"
   - "packages/translate/src/types.ts"
   - "packages/translate/test/silenced-type-errors.test.ts"
+  - "packages/translate/test/lean-types-that-say-less.test.ts"
   - "packages/translate/test/fixtures/silenced-type-errors/**"
-  - "packages/translate/test/convert.test.ts"
-  - "packages/translate/test/mutation-convert.test.ts"
   - "packages/translate/test/recorded/**"
 kpis: [TSL-S1]
 adrs: []
