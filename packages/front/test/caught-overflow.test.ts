@@ -39,7 +39,10 @@ const DEEP = 1e6
 const CAUGHT: Readonly<Record<string, { readonly text: string; readonly node: unknown; readonly ids?: readonly string[]; readonly says?: string }>> = {
   "a catch around a function that calls itself": { text: `${DOWN}export function f(n: number): number { try { return down(n) } catch { return -5 } }`, node: -5, says: "`down` can call itself" },
   "a function that calls itself below its own catch": { text: "export function f(n: number): number { try { return n <= 0 ? 0 : 1 + f(n - 1) } catch { return 0 } }", node: undefined, says: "`f` can call itself" },
-  "over a function between": { text: `${DOWN}const mid = (n: number): number => down(n) + 1\nexport function f(n: number): number { try { return mid(n) } catch { return -5 } }`, node: -5, says: "`mid` can call itself" },
+  "over a function between": { text: `${DOWN}const mid = (n: number): number => down(n) + 1\nexport function f(n: number): number { try { return mid(n) } catch { return -5 } }`, node: -5, says: "`mid` leads to a function that can call itself" },
+  "over a function that only names it": { text: `${DOWN}const all = (n: number): number => [n].map(down).length\nexport function f(n: number): number { try { return all(n) } catch { return -5 } }`, node: -5, says: "`all` leads to" },
+  "over a constant": { text: `${DOWN}const list = [down]\nexport function f(n: number): number { try { return list.map((g) => g(n)).length } catch { return -5 } }`, node: -5, says: "`list` leads to" },
+  "the first of two is named": { text: `${DOWN}const up = (n: number): number => (n <= 0 ? 0 : 1 + up(n - 1))\nexport function f(n: number): number { try { return down(n) + up(n) } catch { return -5 } }`, node: -5, says: "`down` can call itself" },
   "two functions that call each other": {
     text: "const even = (n: number): boolean => (n <= 0 ? true : !odd(n - 1))\nconst odd = (n: number): boolean => (n <= 0 ? false : !even(n - 1))\nexport function f(n: number): number { try { return even(n) ? 1 : 2 } catch { return -5 } }",
     node: -5,

@@ -30,7 +30,7 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
   ])
   const mentions = new Map(decls.map(({ id, walk }): [string, ReadonlySet<string>] => [id, namesOf(walk)]))
   const next = (id: string): ReadonlySet<string> => mentions.get(id) ?? new Set()
-  const recursive = stronglyConnected(mentions.keys(), next).filter((group) => group.length > 1 || next(group[0]!).has(group[0]!)).flat()
+  const recursive = new Set(stronglyConnected(mentions.keys(), next).filter((group) => group.length > 1 || next(group[0]!).has(group[0]!)).flat())
   const leads = addReaching(new Set(recursive), mentions.keys(), next)
   // A set is walked with what is added to it on the way.
   const inside = new Set(recursive)
@@ -50,7 +50,7 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
             const isCall = e.k === "call" || e.k === "libCall" || e.k === "extCall"
             if (!isRecursion && !(isCall && inside.has(id))) return
             if (first !== undefined && first.span.start <= e.span.start) return
-            first = { span: e.span, what: isRecursion ? `\`${idName(name as never)}\` can call itself without a bound that the program shows` : "it runs inside a function that calls itself, so any call can be the one too many" }
+            first = { span: e.span, what: isRecursion ? `\`${idName(name as never)}\` ${recursive.has(name) ? "" : "leads to a function that "}can call itself without a bound that the program shows` : "it runs inside a function that calls itself, so any call can be the one too many" }
           },
         })
         if (first !== undefined) found.push(first)
