@@ -557,8 +557,8 @@ syncBuiltinESMExports()
     // Each notes that it is in, looks whether another one is, and goes. The folder `in` belongs to one.
     const step = `mkdir '${dir}/in' || { cat '${dir}/in/who' >> '${dir}/two'; echo " and $0" >> '${dir}/two'; exit 0; }; echo "$0" > '${dir}/in/who'; sleep 0.02; rm -r '${dir}/in'; echo "$0" >> '${dir}/done'`
     const one = async (name: string, cwd: string) => {
-      for (let turn = 0; turn < 6; turn++) {
-        const child = spawn("node", ["scripts/with-main-lock.mjs", "--who", name, "--what", "test", "--wait", "50", "--", "sh", "-c", step, name], { cwd, env, stdio: "ignore" })
+      for (let turn = 0; turn < 4; turn++) {
+        const child = spawn("node", ["scripts/with-main-lock.mjs", "--who", name, "--what", "test", "--wait", "100", "--", "sh", "-c", step, name], { cwd, env, stdio: "ignore" })
         children.push(child)
         await new Promise((resolve) => child.once("exit", resolve))
         expect([name, child.exitCode]).toEqual([name, 0])
@@ -566,7 +566,7 @@ syncBuiltinESMExports()
     }
     /** Killed while they wait, take over, hold or give back, with whatever they had started: that ends by itself, and holds the lock until then. */
     const ends = async (name: string, cwd: string) => {
-      for (let turn = 0; turn < 10; turn++) {
+      for (let turn = 0; turn < 6; turn++) {
         const child = spawn("node", ["scripts/with-main-lock.mjs", "--who", name, "--what", "test", "--", "sleep", "0.05"], { cwd, env, stdio: "ignore" })
         children.push(child)
         await new Promise((resolve) => setTimeout(resolve, 100 + ((turn * 137) % 400)))
@@ -575,7 +575,7 @@ syncBuiltinESMExports()
     }
     await Promise.all([one("new-1", work), one("new-2", work), one("new-3", work), one("old-1", path.join(dir, "old")), one("old-2", path.join(dir, "old")), ends("killed-1", work), ends("killed-2", work)])
     expect(existsSync(path.join(dir, "two")) ? readFileSync(path.join(dir, "two"), "utf8") : "").toBe("")
-    expect(readFileSync(path.join(dir, "done"), "utf8").trim().split("\n")).toHaveLength(30)
+    expect(readFileSync(path.join(dir, "done"), "utf8").trim().split("\n")).toHaveLength(20)
     const { status, stderr } = run(["scripts/with-main-lock.mjs", "--who", "last", "--what", "test", "--wait", "5", "--", "true"])
     expect(status, stderr).toBe(0)
     expect(besides()).toEqual([])

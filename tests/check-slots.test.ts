@@ -122,31 +122,36 @@ describe("check slots: owner record and release", () => {
     expect(slotNames()).toEqual([])
   }, 20000)
 
-  it("gives its place back in one step: a run that takes the place at that moment does not end the release with an error", async () => {
-    // It moves a folder onto the place as soon as it can, and away again.
-    const eager = `
-      import { mkdirSync, renameSync, writeFileSync } from "node:fs"
+  it("gives its place back in one step: a run that takes the place while the folder is removed keeps it, and the release does not end with an error", async () => {
+    // The removal is done here in the two steps of the real one. Between them the other run moves its folder onto the place, which an empty folder allows.
+    const released = `
+      import fs from "node:fs"
+      import { syncBuiltinESMExports } from "node:module"
+      import { acquireSlot } from ${JSON.stringify(SLOTS_MODULE)}
       const { DIR } = process.env
-      mkdirSync(DIR + "/mine")
-      writeFileSync(DIR + "/mine/owner.json", "{}")
-      writeFileSync(DIR + "/ready", "")
-      for (;;) {
-        try {
-          renameSync(DIR + "/mine", DIR + "/slot-0")
-        } catch {
-          continue
-        }
-        renameSync(DIR + "/slot-0", DIR + "/mine")
+      const slot = await acquireSlot({ dir: DIR, slots: 1 })
+      fs.mkdirSync(DIR + "/other")
+      fs.writeFileSync(DIR + "/other/owner.json", "of the other run")
+      const { rmSync } = fs
+      fs.rmSync = (folder) => {
+        fs.rmSync = rmSync
+        syncBuiltinESMExports()
+        for (const name of fs.readdirSync(folder)) rmSync(folder + "/" + name)
+        fs.renameSync(DIR + "/other", DIR + "/" + slot.name)
+        fs.rmdirSync(folder)
       }
+      syncBuiltinESMExports()
+      slot.release()
     `
-    children.push(spawn(process.execPath, ["--input-type=module", "-e", eager], { env: { ...process.env, DIR: dir }, stdio: "ignore" }))
-    await waitFor(() => existsSync(path.join(dir, "ready")))
-    for (let round = 0; round < 200; round++) {
-      const slot = await acquireSlot({ dir, slots: 1, pollMs: 1 })
-      expect(() => slot.release(), `round ${round}`).not.toThrow()
-    }
+    const child = spawn(process.execPath, ["--input-type=module", "-e", released], { env: { ...process.env, DIR: dir }, stdio: ["ignore", "ignore", "pipe"] })
+    children.push(child)
+    let said = ""
+    child.stderr!.on("data", (chunk) => (said += String(chunk)))
+    await new Promise((resolve) => child.once("close", resolve))
+    expect({ code: child.exitCode, said }).toEqual({ code: 0, said: "" })
+    expect(readFileSync(path.join(dir, "slot-0", "owner.json"), "utf8")).toBe("of the other run")
     expect(readdirSync(dir).filter((name) => name.startsWith(".tmp-"))).toEqual([])
-  }, 60_000)
+  })
 
   it("a run that is killed while it gives its place back leaves no place taken and no waiter, and the next run clears what is left", async () => {
     const killed = `
