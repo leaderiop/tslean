@@ -79,7 +79,7 @@
  */
 import "./lib/handed-over.mjs"
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -92,6 +92,7 @@ import { reportLeanRun } from "./lib/lean-run.mjs"
 import { lineCapper } from "./lib/line-cap.mjs"
 import { endRunning, greenFiles, judgeByTests, runApart, STEP_LANES, tracked } from "./lib/step-lanes.mjs"
 import { takenResults } from "./lib/marks.mjs"
+import { begunOf, doneOf, STOP } from "./lib/run-marks.mjs"
 import { freshReason, openRecord } from "./lib/step-record.mjs"
 import { clearLeft } from "./lib/left-files.mjs"
 import { offer } from "./take-made.mjs"
@@ -638,7 +639,7 @@ function runVitestCaptured(args) {
  * Judge a parsed vitest report plus the vitest exit status, and print the verdict. `sound` is false when vitest itself
  * failed or left no usable record: then `ok` is false whatever the tests did.
  */
-function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = loadKnownFailures(KNOWN_FAILURES_FILE)) {
+function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = loadKnownFailures(KNOWN_FAILURES_FILE), gaveWay = false) {
   let hookErrors = []
   let sound = true
   if (errorsFile === null) {
@@ -666,7 +667,7 @@ function judgeVitest(report, vitestStatus, text = "", errorsFile = null, list = 
   if (vitestStatus !== 0 && left !== undefined) {
     console.error(`ratchet: ${left} at the end of the vitest run: that fails the run even when every test passed`)
     sound = false
-  } else if (vitestStatus !== 0 && failedTests === 0 && verdict.fileFailures.length === 0) {
+  } else if (vitestStatus !== 0 && failedTests === 0 && verdict.fileFailures.length === 0 && !gaveWay) {
     console.error(`ratchet: vitest exited ${vitestStatus} with no failing test in its report (crash, timeout or unhandled error)`)
     sound = false
   }
@@ -726,11 +727,12 @@ async function runTests(runTmp, named = []) {
     // The ratchet has to see that a listed test still fails.
     always: listedFiles(loadKnownFailures(KNOWN_FAILURES_FILE)),
     signal: interrupt.signal,
+    stop: netStop,
   })
   // Also for the second run of a load flake.
   Object.assign(testVariables, reuse.env)
   let last = null
-  const status = reuse.vitest?.length === 0 ? 0 : await runVitest(runTmp, reuse.vitest ?? named, (run) => (last = run))
+  const status = reuse.vitest?.length === 0 ? 0 : await runVitest(runTmp, reuse.vitest ?? named, (run) => (last = run), reuse.gaveWay)
   const report = last?.report ?? null
   const results = report === null ? new Map() : resultsOf(report, ROOT)
   green = greenFiles({ reused: reuse.reused, alone: reuse.alone, results, flakes: loadFlakes > 0 })
@@ -739,7 +741,7 @@ async function runTests(runTmp, named = []) {
   return status !== 0 ? status : problems.length > 0 ? 1 : 0
 }
 
-async function runVitest(runTmp, extraArgs = [], onFirst = () => {}) {
+async function runVitest(runTmp, extraArgs = [], onFirst = () => {}, gaveWay = () => false) {
   // vitest.config.ts applies the exclusion (same environment, same profile); this names each file once.
   for (const file of excludedTests(profile)) {
     console.log(skipLine(file, profile))
@@ -748,7 +750,7 @@ async function runVitest(runTmp, extraArgs = [], onFirst = () => {}) {
   const startedAt = Date.now()
   const load = sampleLoad(LOAD_FOR_TESTS)
   try {
-    const first = await vitestRun(runTmp, extraArgs, loadKnownFailures(KNOWN_FAILURES_FILE))
+    const first = await vitestRun(runTmp, extraArgs, loadKnownFailures(KNOWN_FAILURES_FILE), gaveWay)
     onFirst(first)
     if (first.ok) return 0
     loadFlakes = await rerunLoadFlakes({
@@ -768,8 +770,8 @@ async function runVitest(runTmp, extraArgs = [], onFirst = () => {}) {
 /** The arguments that run `file` alone: the options of the first run (`--name=value`) without its file filters. */
 const aloneArgs = (file, extraArgs) => [...extraArgs.filter((arg) => arg.startsWith("-")), path.resolve(ROOT, file)]
 
-/** One vitest run under the ratchet, judged against `list`. */
-async function vitestRun(runTmp, extraArgs, list) {
+/** One vitest run under the ratchet, judged against `list`. `gaveWay`: did it end early because it was asked to? Its exit code is 1 then, and says nothing (T-P6-749). */
+async function vitestRun(runTmp, extraArgs, list, gaveWay = () => false) {
   const reportPath = path.join(runTmp, "vitest-report.json")
   const errorsPath = path.join(runTmp, "vitest-errors.json")
   const timesPath = path.join(runTmp, "vitest-times.json")
@@ -786,7 +788,7 @@ async function vitestRun(runTmp, extraArgs, list) {
     console.error(`ratchet: no readable vitest JSON report at ${reportPath} (${error instanceof Error ? error.message : String(error)}); vitest exited ${status}`)
     return { root: ROOT, status, ok: false, sound: false, report: null, verdict: null, times: null }
   }
-  return { root: ROOT, status, report, times: readTimes(timesPath), ...judgeVitest(report, status, text, errorsPath, list) }
+  return { root: ROOT, status, report, times: readTimes(timesPath), ...judgeVitest(report, status, text, errorsPath, list, gaveWay()) }
 }
 
 // ---------------------------------------------------------------------------
@@ -870,6 +872,9 @@ console.log(
 if (fresh !== null) console.log(`run-check: every check-step runs, none is reused (${fresh})`)
 
 const originalTmp = os.tmpdir()
+/** A part of the net gives way when this file is there: a new commit of main waits for its check (scripts/net.mjs, T-P6-749). No child sees the variable. */
+const netStop = process.env[STOP] ?? null
+delete process.env[STOP]
 const slotDir = defaultSlotDir()
 const admission = heldAdmission() // the slot heavy.mjs holds for this run, if it started it
 const runTmp = setUpRunTmp()
@@ -901,21 +906,35 @@ if (stepOnly !== -1) {
     finish(2)
   }
   let heavy = false
+  /** What was green is written down for the net; and it ends here when it has to give way. */
+  const ended = (...green) => {
+    if (netStop === null) return
+    appendFileSync(doneOf(netStop), green.map((name) => `${name}\n`).join(""))
+    if (!existsSync(netStop)) return
+    console.log("run-check: GAVE WAY: the other steps did not run")
+    finish(partialCode(0))
+  }
+  if (netStop !== null) writeFileSync(begunOf(netStop), "")
   for (const { name, work } of steps.filter(({ name }) => older.some((given) => meant(given)(name)))) {
     if (!heavy && name.startsWith("lake-build:")) {
       await enterHeavyPhase(runTmp, originalTmp, slotDir)
       heavy = true
     }
     await mustPass(name, work)
+    ended(name)
   }
   const wanted = checks.filter((step) => older.some((given) => meant(given)(checkName(step))))
-  if (wanted.length > 0) await runChecksPooled(wanted)
+  if (wanted.length > 0) {
+    await runChecksPooled(wanted)
+    ended(...wanted.map(checkName))
+  }
   for (const step of named.steps) {
     if (!heavy && (step.number < 10 || step.number > 19)) {
       await enterHeavyPhase(runTmp, originalTmp, slotDir)
       heavy = true
     }
     await runCheckStep(step, { reuse: kept, offers: kept })
+    ended(step.file.replace(/\.mjs$/, ""))
   }
   finish(partialCode(0))
 }

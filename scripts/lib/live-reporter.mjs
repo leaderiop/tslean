@@ -9,9 +9,13 @@ import { markerIn, MARKS, mixOf } from "./run-marks.mjs"
 export default class LiveReporter {
   #notes = new Map()
   #marker = null
+  #vitest = null
+  #running = new Set()
+  #held = []
   #errors = () => []
 
   onInit(vitest) {
+    this.#vitest = vitest
     this.#errors = () => vitest.state.getUnhandledErrors()
     this.#marker = markerIn(process.cwd())
     if (this.#marker !== null) vitest.provide("TSL_MIX", mixOf(process.env[MARKS]))
@@ -21,7 +25,9 @@ export default class LiveReporter {
 
   // Vitest waits for it before it loads the file. When a mark cannot be placed, the file is red.
   onTestModuleQueued(module) {
+    if (this.#marker?.mustStop()) return this.#hold()
     const file = this.#name(module)
+    this.#running.add(module.moduleId)
     this.#marker?.starts(file)
     this.#notes.set(module.moduleId, noteLive(file))
   }
@@ -36,6 +42,22 @@ export default class LiveReporter {
     this.#marker?.ends(this.#name(module), { green: module.state() === "passed", counts })
     this.#notes.get(module.moduleId)?.()
     this.#notes.delete(module.moduleId)
+    if (this.#running.delete(module.moduleId)) this.#giveWay()
+  }
+
+  /** Asked to give way: the file waits until those that run have ended. */
+  #hold() {
+    const held = new Promise((resolve) => this.#held.push(resolve))
+    this.#giveWay()
+    return held
+  }
+
+  /** Vitest drops the files that wait for a process. Of a held one it still loads the module, and skips every test and hook. */
+  #giveWay() {
+    if (this.#running.size > 0 || this.#held.length === 0) return
+    this.#marker.gaveWay()
+    this.#vitest.cancelCurrentRun("keyboard-input")
+    for (const go of this.#held.splice(0)) go()
   }
 
   onTestRunEnd() {

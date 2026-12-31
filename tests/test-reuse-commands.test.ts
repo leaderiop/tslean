@@ -174,14 +174,40 @@ describe.runIf(linux)("the commands", () => {
     expect(check().text).toContain("THE REUSE IS OFF")
   })
 
-  it("the net in parts: a part compares the files that are due and says which shared a process; a wrong record makes it red with both values (T-P6-749)", () => {
+  const net = (...args: string[]) => node(["scripts/net.mjs", ...args], { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_MIN_FREE_GB: "0" })
+  /** The steps of the real repository have nothing to judge here: they were made an hour ago. */
+  const installNet = () => {
     install()
     put("tests/known-failures.json", "[]\n")
+    put("vitest.config.ts", 'export default { test: { isolate: false, pool: "forks", maxWorkers: 1, projects: [{ test: { name: "unit", include: ["packages/*/test/*.test.ts"], exclude: [], setupFiles: ["scripts/lib/leftovers-setup.mjs"], testTimeout: 30000, hookTimeout: 30000 } }] } }\n')
     commit("known")
-    const queue = { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_MIN_FREE_GB: "0" }
-    const net = (...args: string[]) => node(["scripts/net.mjs", ...args], queue)
-    const steps = (hours: number) => writeNet(store, (next) => Object.assign(next, { steps: Date.now() - hours * 3_600_000 }))
-    steps(1) // the steps of the real repository have nothing to judge here
+    writeNet(store, (next) => Object.assign(next, { steps: Date.now() - 3_600_000 }))
+  }
+
+  it("a new commit of main does not wait for a part: the file that runs ends and counts, the next one does not begin (T-P6-749)", () => {
+    for (const file of [GIT, LEAN, PACKAGE]) rmSync(path.join(root, file))
+    installNet()
+    // In a part of the net alone: main gets a commit, and the test goes on for longer than the net needs to see it.
+    const slow = `  if (process.env.TSL_TEST_FRESH) {
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "new"])
+    execFileSync("sleep", ["6"])
+  }`
+    for (const file of [LEAF, DATA]) test(file, slow)
+    commit("two files")
+    expect(run().status).toBe(0)
+    const part = net()
+    expect(part, part.text).toMatchObject({ status: 3 })
+    expect(part.text).toContain("net: main has a new commit: the part ends after what runs now")
+    expect(part.text).toContain("test-reuse: GAVE WAY after 1 of 2 test files: the others did not run")
+    expect(part.text).toContain("net: 1 of the 2 files compared; not compared: ")
+    expect(part.text).not.toMatch(/WRONG|RED/)
+    const rest = net()
+    expect(rest, rest.text).toMatchObject({ status: 0 })
+    expect(rest.text).toContain("net: 1 of the 1 files compared\n")
+  })
+
+  it("the net in parts: a part compares the files that are due and says which shared a process; a wrong record makes it red with both values (T-P6-749)", () => {
+    installNet()
     const none = net()
     expect(none, none.text).toMatchObject({ status: 6 })
     expect(none.text).toContain("have no record of this tree")

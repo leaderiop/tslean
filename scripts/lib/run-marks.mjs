@@ -17,6 +17,15 @@ export const mixOf = (folder) => path.join(folder, "mix.txt")
 
 export const sameCounts = (a, b) => ["passed", "failed", "skipped"].every((state) => (a[state] ?? 0) === (b[state] ?? 0))
 
+/** The file whose presence asks a part of the net to give way (scripts/net.mjs, T-P6-749). `run-check.mjs` alone reads the variable, and no child of it sees it. */
+export const STOP = "TSL_NET_STOP"
+/** Beside it: a test file or a check-step has begun. */
+export const begunOf = (stop) => `${stop}.begun`
+/** The check-steps that were green, a line each. */
+export const doneOf = (stop) => `${stop}.done`
+const GAVE_WAY = "gave-way"
+const FIRST = "first"
+
 /** What both sides do. `suites` are the green records of whole suites with these files: `[{ key, folders, marks }]`. */
 const markerOf = ({ run, marks, files, suites }) => ({
   mark(file, places = files[file] ?? []) {
@@ -27,8 +36,8 @@ const markerOf = ({ run, marks, files, suites }) => ({
 })
 
 /** `places(file)` is what a mark on the file is placed on (`markable` of test-record.mjs), and `marks` where. */
-export function marksFor({ root, files, marks, places, suites }) {
-  const plan = { root, run: newRun(), marks, files: Object.fromEntries(files.map((file) => [file, places(file)])), suites }
+export function marksFor({ root, files, marks, places, suites, stop = null }) {
+  const plan = { stop, root, run: newRun(), marks, files: Object.fromEntries(files.map((file) => [file, places(file)])), suites }
   const folder = mkdtempSync(path.join(os.tmpdir(), "tsl-marks-"))
   writeFileSync(path.join(folder, PLAN), JSON.stringify(plan))
   const marker = markerOf(plan)
@@ -41,6 +50,8 @@ export function marksFor({ root, files, marks, places, suites }) {
     seen: () => files.filter((file) => existsSync(path.join(folder, encodeURIComponent(file)))),
     /** A line `<process> <file>` for each file that ran, in their order. */
     mix: () => (existsSync(mixOf(folder)) ? readFileSync(mixOf(folder), "utf8") : ""),
+    /** Did the run stop before its end because it was asked to? Every file of `seen` has run whole then, and no other. */
+    gaveWay: () => existsSync(path.join(folder, GAVE_WAY)),
     /** Was there an error that belongs to no file? */
     stray: () => existsSync(path.join(folder, STRAY)),
     end({ keepSuites }) {
@@ -61,8 +72,14 @@ export function markerIn(root, env = process.env) {
   if (plan.root !== root) return null
   const marker = markerOf(plan)
   let strays = false
+  // A red file runs again alone with the same variables: that run is never cut short, or nobody would know what the file does.
+  const isFirst = !existsSync(path.join(folder, FIRST))
+  writeFileSync(path.join(folder, FIRST), "")
   return {
+    mustStop: () => isFirst && plan.stop !== null && existsSync(plan.stop),
+    gaveWay: () => writeFileSync(path.join(folder, GAVE_WAY), ""),
     starts(file) {
+      if (plan.stop !== null) writeFileSync(begunOf(plan.stop), "")
       marker.mark(file)
       writeFileSync(path.join(folder, encodeURIComponent(file)), "")
     },

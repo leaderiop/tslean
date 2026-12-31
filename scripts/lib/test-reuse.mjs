@@ -230,12 +230,12 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  *   settle: (results: Map<string, { green: boolean, counts: Counts }> | null, how?: { excused?: boolean, red?: boolean }) => Promise<string[]>,
  * }>}
  */
-export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere() }) {
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere(), stop = null }) {
   const beganAt = Date.now() // before the keys: an edit after them is an edit
   const harm = harmSince(kills)
-  const everything = (reason, more = {}, settle = async () => []) => {
+  const everything = (reason, more = {}, settle = async () => [], gaveWay = () => false) => {
     log(`${NOTHING_REUSED}${reason}`)
-    return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle }
+    return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle, gaveWay }
   }
   if (directory === null) return everything("there are no records on GitHub Actions and under TSL_CHECK_PROFILE=local")
   if (env.TSL_VITEST_SERIAL === "1") return everything("TSL_VITEST_SERIAL=1 asks for their order")
@@ -297,9 +297,16 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       marks: marksOf(directory),
       places: (file) => markable(directory, file, tree, keyOf),
       suites: greenSuites(suites, root).map((suite) => ({ ...suite, marks: marksOfSuites(suites) })),
+      stop,
     })
     return everything(fresh ?? NET_IS_OPEN, { ...FRESH_TESTS, ...fewer([...files.keys()]), [MARKS]: marks.folder }, async (results, { excused = false, red = false } = {}) => {
       load.stop()
+      const gaveWay = marks.gaveWay()
+      const ran = new Set(marks.seen())
+      if (gaveWay) {
+        results = new Map([...(results ?? [])].filter(([file]) => ran.has(file)))
+        log(`test-reuse: GAVE WAY after ${ran.size} of ${files.size} test files: the others did not run`)
+      }
       // An answer of Lean ends the reuse also when the run left no report.
       const answers = wrongAnswers(directory)
       const turnOff = (differences) => writeFileSync(path.join(directory, OFF), JSON.stringify({ at: new Date().toISOString(), commit: commitOf(root), differences }))
@@ -326,6 +333,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         held.push(file)
       }
       for (const [file, { record }] of known) {
+        if (gaveWay && !ran.has(file)) continue
         const result = results.get(file)
         const is = result === undefined ? "did not run" : describe(result.counts)
         if (result?.green === true && sameCounts(result.counts, record.counts)) {
@@ -382,7 +390,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         if (!isFull) log(`test-reuse: the net is NOT FULL: ${open.length} files were not compared, or have no record of this tree. The next checks of main reuse, and write the records`)
       }
       return []
-    })
+    }, marks.gaveWay)
   }
 
   const reused = new Map()

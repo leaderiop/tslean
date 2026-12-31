@@ -171,6 +171,19 @@ describe("run-check.mjs skips the listed steps on CI and while mutation is defer
   }
   const all = ["11-beta", "65-mutation", "68-test-time-budget"]
 
+  it("a part of the net ends after the step that runs when a new commit of main waits, and says which steps were green (T-P6-749)", () => {
+    const stop = path.join(mkdtempSync(path.join(scratch, "stop-")), "stop")
+    const whole = step(["11-beta", "65-mutation"], { TSL_CHECK_PROFILE: "ci", TSL_NET_STOP: stop })
+    expect(whole.ran).toEqual(["RAN 11-beta", "RAN 65-mutation"])
+    expect(readFileSync(`${stop}.done`, "utf8")).toBe("11-beta\n65-mutation\n")
+    writeFileSync(stop, "")
+    const cut = step(["11-beta", "65-mutation"], { TSL_CHECK_PROFILE: "ci", TSL_NET_STOP: stop })
+    expect(cut.status, cut.out).toBe(0)
+    expect(cut.ran).toEqual(["RAN 11-beta"])
+    expect(cut.out).toContain("run-check: GAVE WAY: the other steps did not run")
+    expect(readFileSync(`${stop}.done`, "utf8")).toBe("11-beta\n65-mutation\n11-beta\n")
+  })
+
   it("ci (TSL_CHECK_PROFILE=ci): 68 prints its skip line and does not run; the others run; the summary counts it apart", () => {
     const result = step(all, { TSL_CHECK_PROFILE: "ci" })
     expect(result.status).toBe(0)

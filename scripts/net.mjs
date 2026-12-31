@@ -12,12 +12,14 @@
  * To give way is not to start the next part: while a landing or a full check runs or waits there is none, but when something has waited for `LATE_MS`. Then the part goes into the heavy queue at once, as a run
  * that stands back: at a low weight, and beside the landings after 30 minutes there at the latest.
  *
- * Exit codes: 0 the net is full; 3 it is open, and the part was green; 6 it is open, and no part started; 5 no result: nothing was compared, or the reuse is off; 1 red; 2 usage, or not a commit of main.
+ * A new commit of main does not wait for a part: the test files that run then end, no other begins, and what was compared counts. A part that still waits in the queue ends at once.
+ *
+ * Exit codes: 0 the net is full; 3 it is open, and the part was green, or gave way; 6 it is open, and no part started; 5 no result: nothing was compared, or the reuse is off; 1 red; 2 usage, or not a commit of main.
  * With `--state`: 0 full, 3 open, 4 something waits for `LATE_MS` or longer.
  */
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { randomInt } from "node:crypto"
-import { readFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
@@ -25,11 +27,13 @@ import { keysOf } from "./lib/declared-inputs.mjs"
 import { landingIsHere } from "./lib/check-slots.mjs"
 import { DUE_MS, FULL_MS, LATE_MS, neighbours, nextPart, readNet, stateOf, writeNet } from "./lib/net.mjs"
 import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason } from "./lib/test-reuse.mjs"
+import { begunOf, doneOf, STOP } from "./lib/run-marks.mjs"
 import { NO_ROOM } from "./lib/temporary-room.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 /** Of the time that the files take alone. Four run at once. */
 const BUDGET_MS = 20 * 60_000
+const WATCH_MS = 2_000
 const [FULL, RED, USAGE, OPEN, LATE, NO_PART] = [0, 1, 2, 3, 4, 6]
 /** What `run-check.mjs` leaves out here is no step of the net: vitest and what judges the records after it. */
 const NO_STEP = ["vitest", "gate-readers"]
@@ -59,11 +63,33 @@ const describe = ({ compared, open, steps, oldest }, { inUse, unknown, never }) 
   `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${unknown.length > 0 ? `, of which ${unknown.length} have no record of this tree (${first(unknown)})` : ""}; ` +
   `the longest wait is ${hours(oldest)}; ${never} files can have no key, and run in every check; the check-steps ran ${Number.isFinite(steps) ? `${hours(steps)} ago` : "never"}`
 
-/** Runs `args` of run-check.mjs in the queue, with nothing kept. */
-function check(args) {
+const mainNow = () => spawnSync("git", ["rev-parse", "main"], { cwd: ROOT, encoding: "utf8" }).stdout.trim()
+const MAIN = mainNow()
+const folder = mkdtempSync(path.join(os.tmpdir(), "tsl-net-"))
+process.on("exit", () => rmSync(folder, { recursive: true, force: true }))
+/** This file asks the part to give way. */
+const stop = path.join(folder, "stop")
+
+/** Runs `args` of run-check.mjs in the queue, with nothing kept: its exit code, or null when it was ended before a test or a step began. */
+async function check(args) {
   const command = ["scripts/heavy.mjs", "--kind", "suite", "--", "node", "scripts/run-check.mjs", ...args]
-  const { status, signal, error } = spawnSync(process.execPath, command, { cwd: ROOT, stdio: "inherit", env: { ...process.env, TSL_CHECK_FRESH: "1", TSL_PARTIAL_OK: "1", TSL_CHECK_PROFILE: "ci" } })
-  return error !== undefined ? 127 : (status ?? 128 + os.constants.signals[signal])
+  const child = spawn(process.execPath, command, { cwd: ROOT, stdio: "inherit", env: { ...process.env, TSL_CHECK_FRESH: "1", TSL_PARTIAL_OK: "1", TSL_CHECK_PROFILE: "ci", [STOP]: stop } })
+  let ended = false
+  const watch = setInterval(() => {
+    if (existsSync(stop) || mainNow() === MAIN) return
+    writeFileSync(stop, "")
+    ended = !existsSync(begunOf(stop))
+    say(`main has a new commit: ${ended ? "the part has not begun, and ends" : "the part ends after what runs now"}`)
+    if (ended) child.kill("SIGTERM")
+  }, WATCH_MS)
+  try {
+    return await new Promise((resolve) => {
+      child.on("error", () => resolve(127))
+      child.on("exit", (status, signal) => resolve(ended ? null : (status ?? 128 + os.constants.signals[signal])))
+    })
+  } finally {
+    clearInterval(watch)
+  }
 }
 
 function again([mix, file, ...rest]) {
@@ -121,17 +147,26 @@ if (beside) say(`LATE: something waits for ${hours(LATE_MS)} or longer, so this 
 
 if (!(now - net.steps < DUE_MS)) {
   const { status, stdout } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--list"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, TSL_CHECK_PROFILE: "ci" } })
-  const steps = stdout.split("\n").filter((name) => name !== "" && !NO_STEP.includes(name))
-  if (status !== 0 || steps.length === 0) fail(RED, "run-check.mjs --list names no step")
-  say(`a part: all ${steps.length} check-steps`)
-  let code = check(["--step", ...steps])
-  if (code !== 0 && code !== NO_ROOM) {
+  const all = stdout.split("\n").filter((name) => name !== "" && !NO_STEP.includes(name))
+  // A part that gave way has made some of them.
+  const kept = net.done !== undefined && now - net.done.at < DUE_MS && net.done.at <= now ? net.done : { at: now, names: [] }
+  const left = () => {
+    const done = new Set([...kept.names, ...(existsSync(doneOf(stop)) ? readFileSync(doneOf(stop), "utf8").split("\n") : [])])
+    return all.filter((name) => !done.has(name))
+  }
+  const steps = left()
+  if (status !== 0 || all.length === 0) fail(RED, "run-check.mjs --list names no step")
+  say(`a part: ${steps.length} of ${all.length} check-steps`)
+  let code = steps.length === 0 ? 0 : await check(["--step", ...steps])
+  if (code !== null && code !== 0 && code !== NO_ROOM) {
     say(`the check-steps were red (exit code ${code}); once more`)
-    code = check(["--step", ...steps])
+    code = await check(["--step", ...left()])
   }
   if (code === NO_ROOM) fail(NO_ROOM, "NO RESULT: read above")
-  if (code !== 0) fail(RED, `RED: the check-steps with nothing kept, twice (exit code ${code})`)
-  writeNet(directory, (next) => Object.assign(next, { steps: now }))
+  if (code !== null && code !== 0) fail(RED, `RED: the check-steps with nothing kept, twice (exit code ${code})`)
+  const open = left()
+  writeNet(directory, (next) => (open.length > 0 ? (next.done = { at: kept.at, names: all.filter((name) => !open.includes(name)) }) : (Object.assign(next, { steps: kept.at }), delete next.done)))
+  if (open.length > 0) say(`${all.length - open.length} of the ${all.length} check-steps were green; the next part goes on there`)
 } else {
   const seed = randomInt(2 ** 31)
   const msOf = (file) => Math.max(...readRecords(directory, file).map(({ ms }) => ms ?? 0), 0)
@@ -142,12 +177,12 @@ if (!(now - net.steps < DUE_MS)) {
     process.exit(isFull ? FULL : NO_PART)
   }
   say(`a part: ${part.length} files, drawn with the seed ${seed}: ${part.join(" ")}`)
-  const code = check(["--tests-only", ...part])
+  const code = await check(["--tests-only", ...part])
   const after = readNet(directory)
   const compared = part.filter((file) => after.files[file]?.at >= now)
   const left = part.filter((file) => !compared.includes(file))
   say(`${compared.length} of the ${part.length} files compared${left.length > 0 ? `; not compared: ${first(left, 20)}` : ""}`)
-  if (code !== 0 && code !== NO_ROOM) fail(RED, `RED: a part of the net (exit code ${code}). Read above; --again makes the files that shared a process run together`)
-  if (compared.length === 0) fail(NO_ROOM, "NO RESULT: 0 files were compared, so this part says nothing")
+  if (code !== null && code !== 0 && code !== NO_ROOM) fail(RED, `RED: a part of the net (exit code ${code}). Read above; --again makes the files that shared a process run together`)
+  if (compared.length === 0 && !existsSync(stop)) fail(NO_ROOM, "NO RESULT: 0 files were compared, so this part says nothing")
 }
 process.exit(conclude().isFull ? FULL : OPEN)
