@@ -341,7 +341,7 @@ export function probeKey(request: ProbeRequest, env: Env = process.env, harness:
 }
 
 /** A crash, a failing machine, or a limit of time, stack or memory, which may print this and still exit 0 or 1. Lean's own
- * limits (heartbeats, `maxRecDepth`) are counted, not measured, so what they report is a verdict; but see {@link atLimit}. */
+ * limits (heartbeats, `maxRecDepth`) are counted, not measured, and an answer at one is a verdict of the run that got it; {@link atLimit} says when it is kept. */
 const NOT_A_VERDICT = /PANIC|uncaught exception|stack overflow|out of memory|no space left|cannot allocate|timed out|deep recursion (?:was )?detected|excessive memory consumption/i
 const LEANS_LIMIT = /maximum number of heartbeats|maximum recursion depth/i
 /** Does Lean stop at one of the limits that it counts? The count of one text is not quite the same in two runs: on 2026-12-31 one that takes 192,806 of 200,000
