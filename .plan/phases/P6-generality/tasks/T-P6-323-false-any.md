@@ -3,7 +3,7 @@ id: T-P6-323
 title: "A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T15:59Z
 size: M
@@ -127,3 +127,14 @@ A type is `any` only where the checker says the value really is.
 - **Run on 578d34bb6, T-P6-265 before its landing** (main b87e53c69 differs from it in one line of `spec/CHANGES.md` and the plan, so nothing was run again after the last rebase): types; recordings `--check`; the three censuses `--check`; corpus Lean, goldens, verify, DRT; the static steps, guards, source readers, source rows, test lists and documents; the four panic files with construct coverage (589 tests); lean-scenarios (12 equal). These ran before the change of `name-capture.test.ts`. After it: `name-capture` (33), both `false-any` files and `source-rows-guard` (59), all green.
 - **Run on the old base only** (c5a7ddc82, same package source of this task): the 541 files of the front and of what names these forms, part of them from recorded green runs. One was red, `name-capture`, repaired above. The unsound and the false-theorems suites passed there. `check-gate-readers --any` ran there too.
 - `pnpm check` was not run (PROTOCOL §9.2).
+
+### 2026-12-31T19:22Z · obj-O1 · review → done
+- **Approved:** e19968320. The source of the packages is that of cd0a0b482, which I approved before (empty diff), and the first seven commits are unchanged by the rebase.
+- **By me, on cd0a0b482, Node against the real Lean, up to 40 cases for each function, none different and none cut:**
+  - 77 programs with `let x;`, `new Map()` and bigint literals: 39 functions equal with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` on, 38 with both off. The others are refused, or not run (mostly because a `bigint` goes in or out, which has no encoding).
+  - Bigint literals within a function, with only numbers and texts at its edges: 13 programs equal, 4 refused for arithmetic. `1n | Opts` and its neighbours: 3 equal, 1 without a case that can be compared, 12 refused.
+  - 29 places where `new Map()` can stand, with and without the commit that took the list of names away: the same 15 equal, 2 without a comparable case and 12 refused both times. 5 of the refused have another code.
+- **By reading:** that commit can only turn "no answer" into a refusal, so it accepts nothing new. The row of spec 016 and the handoff agree with what my programs showed.
+- **The commit that I had not seen (`name-capture.test.ts`):** right. A numeral is taken only where a token starts, so `a0xff` stays a name. Without its line two tests are red, the new row among them.
+- **Run on this head:** `name-capture`, both `false-any` files, `primitive-or-record-union`, `adapter-async`: 5 files, 116 tests, green.
+- **Not run by me:** recordings, censuses, corpus Lean, goldens, verify, DRT, the whole suites, and mutants of the source. The entry above says on which base each ran; the unsound and the false-theorems suites and the 541 files ran on the older base only. The gate decides on this one.
