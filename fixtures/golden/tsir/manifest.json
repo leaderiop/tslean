@@ -1710,5 +1710,13 @@
         }
       ]
     }
+  ],
+  "generics": [
+    {
+      "decl": "v:apps/permission-support.ts#permissionKey",
+      "instances": [
+        "v:apps/permission-support.ts#permissionKey__str_str"
+      ]
+    }
   ]
 }

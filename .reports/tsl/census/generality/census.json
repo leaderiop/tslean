@@ -1,5 +1,5 @@
 {
-  "censusVersion": "tsl-census-generality/5",
+  "censusVersion": "tsl-census-generality/6",
   "corpus": "generality",
   "corpusDir": "fixtures/generality",
   "tsconfig": "tsconfig.ts-lean.json",
@@ -19,6 +19,7 @@
   "unlisted": [],
   "missing": [],
   "constructRule": "a construct group is a task candidate when it is not a consequence of another refusal (TSL-E217, TSL-E507, TSL-E244, TSL-E213 on a program name) and its construct key, after placeholdering, names none of the program's own declarations; a key that still names one is that project's idiom (ADR-EL-001: an idiom is a recognizer for one project's names, statement sequence or algorithm; a language construct, checker type shape or built-in is not one, in however many libraries it appears). The library count is reported and breaks ties, never the class",
+  "expectedFailures": {},
   "libraries": [
     {
       "name": "std-semver@f834d02",
@@ -29,6 +30,26 @@
       "typeOnly": 8,
       "reexport": 25,
       "refused": 52,
+      "score": {
+        "validity": {
+          "valid": null,
+          "why": "it is not while a task about a false statement is open, which `node scripts/tsl-census.mjs --corpus generality` says"
+        },
+        "definition": "D-32",
+        "rows": 81,
+        "members": 0,
+        "tested": 24,
+        "rate": 0.2963,
+        "levels": {
+          "L0": 52,
+          "L1": 5,
+          "L2": 0,
+          "L3": 7,
+          "L4": 17,
+          "L5": 0
+        },
+        "comparedWithNode": true
+      },
       "tslC3": {
         "definition": "H-15",
         "declarations": 89,
@@ -524,6 +545,27 @@
       "typeOnly": 24,
       "reexport": 72,
       "refused": 57,
+      "score": {
+        "validity": {
+          "valid": null,
+          "why": "it is not while a task about a false statement is open, which `node scripts/tsl-census.mjs --corpus generality` says"
+        },
+        "definition": "D-32",
+        "rows": 123,
+        "members": 0,
+        "tested": 56,
+        "rate": 0.4553,
+        "levels": {
+          "L0": 56,
+          "L1": 6,
+          "L2": 5,
+          "L3": 48,
+          "L4": 8,
+          "L5": 0
+        },
+        "comparedWithNode": true,
+        "underKeyedReads": 48
+      },
       "tslC3": {
         "definition": "H-15",
         "declarations": 148,
@@ -3213,6 +3255,26 @@
       "typeOnly": 109,
       "reexport": 15,
       "refused": 160,
+      "score": {
+        "validity": {
+          "valid": null,
+          "why": "it is not while a task about a false statement is open, which `node scripts/tsl-census.mjs --corpus generality` says"
+        },
+        "definition": "D-32",
+        "rows": 351,
+        "members": 262,
+        "tested": 5,
+        "rate": 0.0142,
+        "levels": {
+          "L0": 336,
+          "L1": 0,
+          "L2": 10,
+          "L3": 2,
+          "L4": 3,
+          "L5": 0
+        },
+        "comparedWithNode": true
+      },
       "tslC3": {
         "definition": "H-15",
         "declarations": 288,
@@ -3510,6 +3572,27 @@
       "typeOnly": 141,
       "emitted": 27,
       "refused": 0
+    },
+    "score": {
+      "validity": {
+        "valid": null,
+        "why": "it is not while a task about a false statement is open, which `node scripts/tsl-census.mjs --corpus generality` says"
+      },
+      "definition": "D-32",
+      "rows": 555,
+      "members": 262,
+      "tested": 85,
+      "rate": 0.1532,
+      "levels": {
+        "L0": 444,
+        "L1": 11,
+        "L2": 15,
+        "L3": 57,
+        "L4": 28,
+        "L5": 0
+      },
+      "comparedWithNode": true,
+      "underKeyedReads": 48
     },
     "tslC3": {
       "definition": "H-15",
@@ -5673,6 +5756,7 @@
         "typeOnly": 1,
         "reexport": 5,
         "refused": 10,
+        "score": null,
         "tslC3": null,
         "verifyAgrees": null,
         "realmReliance": {
