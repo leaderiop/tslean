@@ -178,3 +178,9 @@ The two forms extract like their accepted twins.
 - **Dropped here, by order of the coordinator:** every run of the handoff's open list that the gate of place 1 makes on the joined head. By its word these are the whole front, translate, cli, drt, tsir and smt suites, documents, guards, source-readers, static-steps, gate-readers and the recordings. The full list on 46c693c6f was stopped for that; only the types and front hygiene had finished, both green.
 - **Run by me on 46c693c6f, because the gate does not surely run them:** `source-rows-guard` 54, `mutation-scope` 4, `unsound-programs-open-tasks` 2, and `check-gate-readers.mjs --any`. All green.
 - **Open for the merge:** the gate on the joined head, and nothing else of mine.
+
+### 2026-12-31T20:36Z · obj-O7-rev-421 · review → done, the repair (head 9f593a333)
+- **Verdict:** still approved. Since my entry for e359f8772 only this log and `packages/front/test/values-of-an-instance.test.ts` changed; no source file.
+- **Read:** the call graphs draw from the shared `below(327)`, so they are other graphs than before; the small programs take the shared `programConfig`, and a `.d.ts` that a row writes is now checked too. What the rows ask is the same.
+- **Run by me on 9f593a333, exit 0, 120 of 120:** `values-of-an-instance` 37, `source-rows-guard` 54, `random-numbers` 29.
+- **Not finished yet:** the gate of the landing.
