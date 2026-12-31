@@ -638,7 +638,7 @@ class Encoder {
 
   run(fn: TsirFunction, specs: EncodeSpecs | undefined, maker?: TsirFunction): EncodeResult {
     const strings = [stringBound(fn, specs, this.depth, this.types, this.declared), ...(maker === undefined ? [] : [stringBound(maker, maker.specs ?? undefined, this.depth, this.types, this.declared)])]
-    this.stringBound = Math.max(...strings.map(({ bound }) => bound))
+    this.stringBound = strings.reduce((most, { bound }) => Math.max(most, bound), 0)
     for (const reason of strings.flatMap(({ reasons }) => reasons)) this.reportUnsupported(reason)
     const env = new Map<string, Val>()
     for (const [i, param] of fn.params.entries()) env.set(param.id, this.declareParam(param.id, param.type, { owner: fn.id, path: [i] }))

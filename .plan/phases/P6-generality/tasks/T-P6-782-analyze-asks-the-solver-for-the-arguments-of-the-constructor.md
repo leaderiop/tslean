@@ -118,3 +118,8 @@ export class Flag {
 - **Base:** main at 3c5ca51ef. The first commit holds the work of the stopped agent as it was left; it has been read whole and has no mutant in it.
 - **Limits:** a constructor with a call, a `try` or a list literal is not asked for, nor is an object in a parameter, inside another object, or one that only a static method makes.
 - **Not run:** whole suites, `pnpm check`. They run at the landing.
+
+### 2026-12-31T22:08Z · obj-O9 · review
+- **The runs that were still open are through.** All exit 0 but one: the gate part `source-readers` was red on `spread-calls.test.ts`, which found `Math.max(...strings)` in `encode.ts`. The list has one or two elements, so no answer was wrong; the call is a `reduce` now. Run again on the new head: type check, the test files of `packages/smt`, `analyze-class-objects`, the gate parts `static-steps` and `source-readers`, `record-tsir --check`. The result follows as a message to the reviewer.
+- `analyze-lean-replay-real` is green with its recordings made again (13 of 13).
+- **One more limit, from the review:** a claim can stay unconfirmed after the three rounds. `this.n = Math.abs(a) + a` with `__result !== 3` is false for `a = 1.5` only, and is not found.
