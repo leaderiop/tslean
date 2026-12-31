@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 180 |
-| `claimed` | 30 |
+| `claimed` | 29 |
 | `in-progress` | 8 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 2 |
-| `done` | 1008 |
+| `done` | 1009 |
 | `dropped` | 36 |
 | **total** | **1280** |
 
@@ -1224,7 +1224,7 @@ Sizes: S = 604, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-751](phases/P6-generality/tasks/T-P6-751-two-types-with-one-lean-type.md) | Two types with one Lean type are asked for what Lean does not say | translate | M |  | T-P6-740 |  | `claimed` | obj-O9 |
 | [T-P6-752](phases/P6-generality/tasks/T-P6-752-the-lock-over-main-appears-with-its-owner.md) | A holder of the lock over main that is killed at any moment leaves a lock that the next one can take over | process | M | ★ | — |  | `claimed` | obj-O7 |
 | [T-P6-753](phases/P6-generality/tasks/T-P6-753-a-red-run-says-at-once-what-is-wrong.md) | A red run says at once what is wrong: a missing report shows how the command ended, and forbidden words in Lean are found before the build | process | M |  | — |  | `claimed` | obj-O7 |
-| [T-P6-754](phases/P6-generality/tasks/T-P6-754-the-gate-runs-the-scenarios.md) | The gate runs the scenarios of features/ when the code under them changes, and no test waits for the build of another check | process | S | ★ | — |  | `claimed` | obj-O3 |
+| [T-P6-754](phases/P6-generality/tasks/T-P6-754-the-gate-runs-the-scenarios.md) | The gate runs the scenarios of features/ when the code under them changes, and no test waits for the build of another check | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-755](phases/P6-generality/tasks/T-P6-755-the-readers-of-all-scripts-are-found-in-one-reading.md) | The tests that name or reach a script are found in one reading of the code, also when somebody asks about every script | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-756](phases/P6-generality/tasks/T-P6-756-a-clearing-that-meets-another-run-goes-on.md) | Clearing what a killed run left ends no run, and takes nothing away that a living one uses | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-757](phases/P6-generality/tasks/T-P6-757-a-build-beside-it-does-not-end-verify-without-a-word.md) | A build beside it does not end verify without a word: a file that goes or changes while it reads the compiled files is said, and no verdict is given from half a folder | process | M |  | — |  | `claimed` | obj-O7 |
