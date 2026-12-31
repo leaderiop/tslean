@@ -26,6 +26,7 @@ touches:
   - "vitest.config.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  - "fixtures/provenance/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
