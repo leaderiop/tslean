@@ -174,11 +174,9 @@ describe("strict equality with a nil constant", () => {
     expect(value(eq(v("s", STR), und, true), { params: { s: STR } })).toBe("true")
   })
 
-  it("does not decide statically a value whose type is not known never-nullish", () => {
+  it("refuses a value whose type is not known never-nullish, and does not decide it statically (Lean has no term for it, T-P6-740)", () => {
     const OPAQUE = { k: "opaque", origin: { k: "lib", name: "Thing" } } as unknown as TsirType
-    const t = value(eq(v("g", OPAQUE), nul), { params: { g: OPAQUE } })
-    expect(t).not.toBe("false")
-    expect(t).toContain("g")
+    for (const nil of [nul, und]) expect(refusal(eq(v("g", OPAQUE), nil), { params: { g: OPAQUE } })).toMatch(/^TSL-E500: `===` \/ `!==` of a /)
   })
 
   // The option is the read's own type (a local declared at its payload), so the declaration's signature, which would
@@ -244,8 +242,15 @@ describe("strict equality on a union of primitive members", () => {
 describe("strict equality on a tuple", () => {
   const DETAIL = "TSL-E500: `===` / `!==` on a tuple compares identity in JavaScript, and a Lean product has none: no emission"
 
-  it("refuses, whichever side the tuple is on", () => {
-    expect(refusal(eq(v("t", TUPLE), v("n", NUM)), { params: { t: TUPLE, n: NUM } })).toBe(DETAIL)
-    expect(refusal(eq(v("n", NUM), v("t", TUPLE)), { params: { t: TUPLE, n: NUM } })).toBe(DETAIL)
+  it("refuses two tuples, also when one may be absent, on either side", () => {
+    const params = { t: TUPLE, o: opt(TUPLE, "undef") }
+    for (const [l, r] of [["t", "t"], ["t", "o"], ["o", "t"]] as const) expect(refusal(eq(v(l, params[l]), v(r, params[r])), { params }), `${l} ${r}`).toBe(DETAIL)
+  })
+
+  it("refuses a tuple against a value of another type for the types (T-P6-740), whichever side the tuple is on", () => {
+    const params = { t: TUPLE, n: NUM }
+    const of = (l: string, r: string) => `TSL-E500: \`===\` / \`!==\` of a \`${l}\` and a \`${r}\` has no emission: no value is of both types`
+    expect(refusal(eq(v("t", TUPLE), v("n", NUM)), { params })).toBe(of("tuple", "num"))
+    expect(refusal(eq(v("n", NUM), v("t", TUPLE)), { params })).toBe(of("num", "tuple"))
   })
 })
