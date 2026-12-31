@@ -55,7 +55,7 @@ An external Lean knows nothing about and a modelled function look the same today
 - [x] the 11 functions of std-semver and tempo that rest on opaque built-ins are not L2
 - [x] `npx vitest run packages/cli/test/declaration-levels.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -107,3 +107,6 @@ An external Lean knows nothing about and a modelled function look the same today
 - **The fault that I found, and its repair:** a function that drops a value stood at L1 because of `TsLean.JsVoid.of`. By me at aca1423a1, with a real `verify` of a project of my own: `drop`, `plain` and `vals` are L2; `dropFixed`, which reaches `JsVoid.of` and `toFixed`, stays at L1, as do three more that reach `toFixed` or `localeCompare`, directly or through another function.
 - **By the name `TsLean.` and not by the module:** it holds. `leanRootProblem` refuses the root `TsLean`, the dot keeps `TsLeanProject` and `TsLeanCorpus` out, and a private name does not begin so and counts for L1, which is the careful side.
 - **By the author, not repeated:** 43 of 43 at 68b995bab, the parts of §7, 23 mutants, the count over the three libraries.
+
+### 2026-12-31, the box of the two suites (landing 1)
+Ticked as the review asked, once they were green in the landing (merged as 2e04a3348): `unsound-programs.test.ts` 26 tests, `false-theorems.test.ts` 11 tests, run at 49444fcfa and reused by file at 1b6d254ec.
