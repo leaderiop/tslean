@@ -1,11 +1,13 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { setTimeout } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { insideSlot, MAKERS } from "../scripts/lib/gate-rules.mjs"
 import { madeAnswers, recorded, runRecorded } from "../scripts/lib/made-record.mjs"
-import { buildTracer, readLog } from "../scripts/lib/test-record.mjs"
+import { buildTracer, dropRecord, lookUp, pruneRecords, readLog, readRecords, writeRecord } from "../scripts/lib/test-record.mjs"
 import { type Branch, branchOf, git, joint, type Joint, put, type World } from "./support/gate-world.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -262,5 +264,106 @@ describe("a layer that somebody has asked about already (T-P6-718)", { timeout: 
     expect(out).toContain("this answer is not kept: files moved")
     expect(status).toBe(0)
     expect(readFileSync(path.join(made.primary, "made/list"), "utf8")).toBe("a 1\nsum 2\n")
+  })
+})
+
+describe("a record that one run writes while another one drops those of the same file", () => {
+  it("ends neither of the two, and is whole or gone, never half", async () => {
+    const store = path.join(cache, "store")
+    mkdirSync(store)
+    const writes = `
+      import { writeRecord } from ${JSON.stringify(pathToFileURL(path.resolve("scripts/lib/test-record.mjs")).href)}
+      const filler = "x".repeat(200_000)
+      for (let run = 1; run <= 300; run++) {
+        const at = Date.now()
+        writeRecord(${JSON.stringify(store)}, { file: "a.test.ts", looks: ["look " + run], lists: [], counts: { passed: run, failed: 0, skipped: 0 }, startedAt: at, endedAt: at, none: null, key: "a".repeat(64), filler })
+      }
+    `
+    const child = spawn(process.execPath, ["--input-type=module", "-e", writes], { stdio: ["ignore", "ignore", "pipe"] })
+    let said = ""
+    child.stderr.on("data", (chunk) => (said += String(chunk)))
+    const ended = new Promise<number | null>((resolve) => child.on("close", resolve))
+    const half: string[] = []
+    let seen = 0
+    while (child.exitCode === null && child.signalCode === null) {
+      const folder = path.join(store, "a.test.ts")
+      for (const name of existsSync(folder) ? readdirSync(folder).filter((each) => /^[0-9a-f]/.test(each)) : []) {
+        let text: string
+        try {
+          text = readFileSync(path.join(folder, name), "utf8")
+        } catch {
+          continue // written again or gone
+        }
+        seen++
+        if (!text.endsWith("}")) half.push(`${name}: ${text.length} characters`)
+      }
+      for (const { looks, counts } of readRecords(store, "a.test.ts")) expect(looks).toEqual([`look ${counts.passed}`])
+      dropRecord(store, "a.test.ts")
+      await setTimeout(2) // without a pause no write would ever have the time to end
+    }
+    expect({ code: await ended, said }).toEqual({ code: 0, said: "" })
+    expect(half).toEqual([])
+    expect(seen).toBeGreaterThan(0)
+    dropRecord(store, "a.test.ts")
+    pruneRecords(store) // a folder that got a file while it was removed may be left
+    expect(readdirSync(store)).toEqual(["marks"])
+  }, 60_000)
+
+  it("what a run that was killed while it dropped them leaves is no record, and is cleared", () => {
+    const store = path.join(cache, "store")
+    const left = path.join(store, "dropped-1-abcdef01")
+    mkdirSync(left, { recursive: true })
+    writeFileSync(path.join(left, "x.json"), "{}")
+    expect(readRecords(store, "dropped-1-abcdef01")).toEqual([])
+    pruneRecords(store)
+    expect(readdirSync(store)).toEqual([])
+  })
+
+  it("one that is written after they were dropped counts only when its run began after that: a red run ends a green one that is still on its way", () => {
+    const store = path.join(cache, "store")
+    const key = "a".repeat(64)
+    const found = () => lookUp(store, "a.test.ts", { state: () => null } as never, () => key).record?.startedAt
+    const write = (startedAt: number) => writeRecord(store, { file: "a.test.ts", looks: ["x"], lists: [], counts: { passed: 1, failed: 0, skipped: 0 }, startedAt, endedAt: Date.now(), none: null, key })
+    const before = Date.now() - 1000
+    write(before)
+    expect(found()).toBe(before)
+    dropRecord(store, "a.test.ts")
+    expect(found()).toBeUndefined()
+    write(before)
+    expect(found()).toBeUndefined()
+    vi.useFakeTimers({ now: Date.now() + 1000 })
+    try {
+      const after = Date.now()
+      write(after)
+      expect(found()).toBe(after)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a record goes also when no mark can be written, and the run says that", () => {
+    const store = path.join(cache, "store")
+    mkdirSync(path.join(store, "a.test.ts"), { recursive: true })
+    writeFileSync(path.join(store, "a.test.ts", "x.json"), "{}")
+    writeFileSync(path.join(store, "marks"), "") // a file where the folder of the marks belongs
+    expect(() => dropRecord(store, "a.test.ts")).toThrow("EEXIST")
+    expect(readdirSync(store)).toEqual(["marks"])
+  })
+
+  it("a dropped folder that cannot be removed ends no run, and stays for the next clearing", () => {
+    const store = path.join(cache, "store")
+    const inside = path.join(store, "a.test.ts", "closed")
+    mkdirSync(inside, { recursive: true })
+    writeFileSync(path.join(inside, "x"), "1")
+    chmodSync(inside, 0o500)
+    const dropped = () => readdirSync(store).filter((name) => name.startsWith("dropped-"))
+    dropRecord(store, "a.test.ts")
+    const [left] = dropped()
+    expect(dropped()).toHaveLength(1)
+    pruneRecords(store)
+    expect(dropped()).toEqual([left])
+    chmodSync(path.join(store, left!, "closed"), 0o700)
+    pruneRecords(store)
+    expect(dropped()).toEqual([])
   })
 })

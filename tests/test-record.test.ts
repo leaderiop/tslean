@@ -1805,7 +1805,7 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
     const store = path.join(dir, "store")
     const record = readRecord(store, "tests/reads.test.ts")!
     const short = { ...record, looks: record.looks.filter((name: string) => name !== "src/b.ts") }
-    dropRecord(store, record.file)
+    rmSync(path.join(store, record.file.replaceAll("/", "__")), { recursive: true }) // not dropRecord: no run that began before that counts again
     writeRecord(store, short)
     expect(cli("prove", "tests/reads.test.ts")).toMatchObject({ status: 1, text: expect.stringContaining("1 records are not of this tree") })
     writeRecord(store, { ...short, key: keyMaker(worktree(root), sharedPart(root, environment()))(short) })
@@ -1825,7 +1825,7 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
     const record = readRecord(store, "tests/names.test.ts")!
     expect(record.lists).toContain("data")
     const short = { ...record, lists: record.lists.filter((name: string) => name !== "data") }
-    dropRecord(store, record.file)
+    rmSync(path.join(store, record.file.replaceAll("/", "__")), { recursive: true }) // not dropRecord: no run that began before that counts again
     writeRecord(store, { ...short, key: keyMaker(worktree(root), sharedPart(root, environment()))(short) })
     expect(cli("prove", "tests/names.test.ts")).toMatchObject({ status: 1, text: expect.stringContaining("MISSED tests/names.test.ts") })
   })

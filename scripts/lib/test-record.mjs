@@ -38,7 +38,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { processToolchain, resolveLake } from "../../packages/cli/src/lean/index.ts"
 import { timeOfFiles } from "./file-time.mjs"
-import { counts as isCurrent } from "./marks.mjs"
+import { counts as isCurrent, mark, newRun } from "./marks.mjs"
 import { describeLeft, endMarked, LEFT_GRACE_MS, MARK as RUN_MARK, newMark, readLeft } from "./leftovers.mjs"
 import { endOf, harmSince, killTree, LIVE_DIR, noteLive, watchTree } from "./memory-scope.mjs"
 import { besidesFront } from "./front-doors.mjs"
@@ -585,7 +585,7 @@ export function whyNoRecord(dir, known, keyOf) {
     ...(marks.settings === now.settings ? [] : ["the settings"]),
     ...[...looks, ...lists.map((name) => `${name}/`)].filter((_, at) => marks.inputs.slice(at * MARK, (at + 1) * MARK) !== now.inputs.slice(at * MARK, (at + 1) * MARK)),
   ]
-  if (changed.length === 0 && !isCurrent(marksOf(dir), nameOf(known.file, known.list, keyOf(known)), known.startedAt)) return "a run that did it again has not ended green"
+  if (changed.length === 0 && !isUnmarked(dir, known.file, known.list, keyOf(known), known.startedAt)) return "a run that did it again has not ended green"
   return changed.length === 0 ? "its record cannot be read, or an input changed that has the same mark" : `${changed[0]} changed${changed.length === 1 ? "" : `, and ${changed.length - 1} more`}`
 }
 
@@ -610,6 +610,10 @@ const folderOf = (dir, file) => path.join(dir, file.replaceAll("/", "__"))
 const NO_KEY = "none"
 /** More lists of one test file than this are not looked at, the newest first. */
 const MAX_LISTS = 12
+/** So often a record is written whose folder another run drops at the same time. */
+const MAX_WRITES = 100
+/** The folder of records that a run is removing. One that was killed leaves it. */
+const DROPPED = "dropped-"
 
 function readWhole(place) {
   try {
@@ -637,12 +641,14 @@ const namesIn = (folder) => {
 /** Where the marks of the records are (`marks.mjs`). */
 export const marksOf = (dir) => path.join(dir, "marks")
 const nameOf = (file, list, key) => `${file}/${list}.${key}`
+/** Does a record of `file` count whose run began at `startedAt`: is there no mark on it, and were the records of the file not dropped since? */
+const isUnmarked = (dir, file, list, key, startedAt) => isCurrent(marksOf(dir), nameOf(file, list, key), startedAt) && isCurrent(marksOf(dir), file, startedAt)
 
 /** The record of `file` under a list and a key, when it is green and counts. */
 function greenRecord(dir, file, list, key, now) {
   const record = readWhole(path.join(folderOf(dir, file), `${list}.${key}.json`))
   // A copy of these tools from before the rule on skipped tests may have written it.
-  return record !== null && record.file === file && record.key === key && record.counts?.skipped === 0 && current(record, now) && isCurrent(marksOf(dir), nameOf(file, list, key), record.startedAt) ? record : null
+  return record !== null && record.file === file && record.key === key && record.counts?.skipped === 0 && current(record, now) && isUnmarked(dir, file, list, key, record.startedAt) ? record : null
 }
 
 /**
@@ -709,15 +715,51 @@ export function lookUp(dir, file, tree, keyOf, now = Date.now()) {
 export function writeRecord(dir, { looks, lists, marks, harmed, ...rest }) {
   if (harmed !== undefined) return
   const folder = folderOf(dir, rest.file)
-  mkdirSync(folder, { recursive: true })
   const list = listHash({ looks, lists })
-  // Written again each time: its age is that of its newest record.
-  writeWhole(path.join(folder, `${list}.json`), { file: rest.file, looks, lists, marks })
-  writeWhole(path.join(folder, `${list}.${rest.key ?? NO_KEY}.json`), { ...rest, list })
+  for (let left = MAX_WRITES; ; left--) {
+    try {
+      mkdirSync(folder, { recursive: true })
+      // Written again each time: its age is that of its newest record.
+      writeWhole(path.join(folder, `${list}.json`), { file: rest.file, looks, lists, marks })
+      writeWhole(path.join(folder, `${list}.${rest.key ?? NO_KEY}.json`), { ...rest, list })
+      return
+    } catch (error) {
+      if (error.code !== "ENOENT" || left === 1) throw error // else another run has dropped the folder meanwhile
+    }
+  }
 }
 
-/** Ends every record of a file: after a red run that may have had the inputs of one of them. */
-export const dropRecord = (dir, file) => rmSync(folderOf(dir, file), { recursive: true, force: true })
+/** Removes a folder that `dropRecord` has moved away. What cannot be removed stays for the next clearing: nothing reads it. */
+function clearDropped(folder) {
+  try {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 3 })
+  } catch {
+    // it stays
+  }
+}
+
+/** Ends every record of a file: after a red run that may have had the inputs of one of them. So does it with one that a run writes later which has begun by now. */
+export function dropRecord(dir, file) {
+  mkdirSync(dir, { recursive: true })
+  try {
+    mark(marksOf(dir), file, newRun())
+  } finally {
+    moveAway(dir, file) // also when no mark can be written, as on a full disk: what is there is wrong
+  }
+}
+
+/** Away in one step: another run may write a record meanwhile, and the removal of a folder that gets a file on the way ends with ENOTEMPTY. */
+function moveAway(dir, file) {
+  const gone = path.join(dir, `${DROPPED}${newRun()}`)
+  try {
+    renameSync(folderOf(dir, file), gone)
+  } catch (error) {
+    if (error.code === "ENOENT") return
+    throw error
+  }
+  // One file can still come: of a run that was about to open it when the folder moved. The removal is tried again at once; what remains then, `pruneRecords` clears.
+  clearDropped(gone)
+}
 
 /** Where the outputs of the red runs alone are, and how many of them are kept, the newest. In bytes: of one output, and of all together. */
 export const redOutputsOf = (dir) => path.join(dir, "red-outputs")
@@ -759,6 +801,7 @@ export function pruneRecords(dir, now = timeOfFiles(dir), bytes = MAX_RED_FOLDER
     const place = path.join(dir, name)
     // One file per test file is how T-P6-374 kept them.
     if (/\.test\.ts\.json$/.test(name) && old(place)) rmSync(place, { force: true })
+    if (name.startsWith(DROPPED)) clearDropped(place)
     if (!/\.test\.ts$/.test(name)) continue
     for (const each of namesIn(place)) if (old(path.join(place, each))) rmSync(path.join(place, each), { force: true })
   }
