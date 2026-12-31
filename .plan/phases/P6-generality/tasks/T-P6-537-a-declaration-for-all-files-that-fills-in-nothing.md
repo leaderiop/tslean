@@ -3,9 +3,9 @@ id: T-P6-537
 title: "A declaration for all files (`declare global`, a `global.d.ts`) costs nothing when it cannot fill in anything of a package"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: "2026-12-31T11:32Z"
 size: S
 priority: normal
 depends_on: [T-P6-498]
