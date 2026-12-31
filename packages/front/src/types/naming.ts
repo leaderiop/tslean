@@ -289,8 +289,8 @@ export function mapPropertyField(
   // union of `M` is in flight (TSL-E118), so `M` is mapped as it stands. When the stripped type has a name of its own (the alias
   // `U` in `Maybe<U>`, or an enum, whose union carries the enum's symbol as its alias), that name is the declaration, and `M`
   // would be a second one. A required field is not stripped, so it never keeps the alias here.
-  // `x?: T | null` (T-P6-766) keeps its `null`, which is no missing key (`o.x === undefined` is false for it): it is not stripped. The checker's type
-  // of the field has the `undefined` of the missing key, so this is the option with both nils, as a required field of `T | null | undefined` (T-P6-56).
+  // `x?: T | null` (T-P6-766) keeps its `null`, which is no missing key (`o.x === undefined` is false for it): it is not stripped, and its option has
+  // both nils, as a required field of `T | null | undefined` (T-P6-56).
   const nullable = optional && certain(() => ctx.adapter.unionParts(propType)).some((part) => ctx.adapter.typeFacts(part).has("null"))
   const stripped = optional && !nullable ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
   const keepsAlias = certain(() => ctx.adapter.aliasSymbol(propType)) !== undefined && certain(() => ctx.adapter.aliasSymbol(stripped)) === undefined
@@ -300,7 +300,8 @@ export function mapPropertyField(
   // A field that holds an `unknown` value further down (a list of it, a record holding it) is a passthrough too (T-P0-46);
   // the uses pass judges the shapes a binding may hold. Not in a generic instance or a class (`unknownField` false).
   if (!unknownField && holdsUnknown(mapped, declarations(ctx))) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type, T-P0-46)`)
-  // The type that the checker makes for `c ? { x: v } : {}` leaves that `undefined` out: a missing key reads as `undefined` all the same.
+  // The checker's type of the field mostly has the `undefined` of the missing key. In `const { v = 5 } = c ? { v: x } : { v: 4 }` it has not: the
+  // checker makes `v` optional for the pattern alone. With `null` as its one nil, the field could not say that the key is missing.
   if (nullable && mapped.k === "option") return { ...mapped, none: "both" }
   // Only a reference keeps the option: any other type has its absence on the field flag, as when it is stripped.
   if (keepsAlias && mapped.k === "option" && mapped.some.k !== "ref") return mapped.some
