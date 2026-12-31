@@ -7,13 +7,6 @@ export function oneBranch(n: number): number {
   return a === null ? 7 : 8
 }
 
-export function silenced(n: number): number {
-  let a: number | null
-  if (n > 0) a = null
-  // @ts-ignore
-  return a === null ? 7 : 8
-}
-
 export function onlyNull(n: number): number {
   let a!: null
   return a === null ? 7 : 8
@@ -109,30 +102,4 @@ export function eachTurn(n: number): number {
     last = a === null ? 7 : 8
   }
   return last
-}
-
-// The other ways to `undefined` where the type has only `null`. TypeScript names each, and a comment silences it.
-
-export function emptyReturn(n: number): number | null {
-  if (n > 0) return 5
-  // @ts-ignore
-  return
-}
-
-export function emptyReturnAtNull(n: number): null {
-  // @ts-ignore
-  return
-}
-
-export function emptyReturnAtNumber(n: number): number {
-  if (n > 0) return 5
-  // @ts-ignore
-  return
-}
-
-const isNull = (a: number | null): number => (a === null ? 7 : 8)
-
-export function leftOut(n: number): number {
-  // @ts-ignore
-  return isNull()
 }

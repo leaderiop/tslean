@@ -16,14 +16,7 @@ import { translateOne } from "./support/translate-one.ts"
 const DIR = "packages/translate/test/fixtures/unassigned-local"
 const RUN = ["branches", "allCases", "earlyBreak", "bothOfTry", "handlerLeaves", "numberInTry", "numberInCases", "onlyNull", "neverRead", "eachTurn", "hasUndefined", "hasBoth", "onlyUndefined", "emptyReturnAtBoth", "emptyReturnAtUndefined", "emptyReturnAtUnknown", "endAtBoth", "endOfEmptyBody", "emptyReturnAtVoid", "unknownLocal", "endOfEmptyBodies", "voidLeftOut", "voidLocal"]
 const HELPERS = ["code", "nothingAtBoth", "nothingAtUndefined", "nothingAtUnknown", "endOfBoth", "emptyBody", "nothingIn", "emptyVoid", "emptyUndefined", "takesVoid"]
-const REFUSED = ["oneBranch", "silenced", "onlyNull", "typeOf", "returned", "noDefault", "breakBeforeWrite", "scrutinee", "handlerForgets", "handlerReads", "finallyReads", "inLoop", "eachTurn"]
-/** The other ways to `undefined`, with the code and the reason. */
-const NO_UNDEFINED: Readonly<Record<string, RegExp>> = {
-  emptyReturn: /"code":"TSL-E512".*a `return` without a value gives `undefined`, and the result type has no `undefined`/,
-  emptyReturnAtNull: /"code":"TSL-E512".*a `return` without a value/,
-  emptyReturnAtNumber: /"code":"TSL-E512".*a `return` without a value/,
-  leftOut: /"code":"TSL-E500".*omits its parameter 1 of 1, which is not optional/,
-}
+const REFUSED = ["oneBranch", "onlyNull", "typeOf", "returned", "noDefault", "breakBeforeWrite", "scrutinee", "handlerForgets", "handlerReads", "finallyReads", "inLoop", "eachTurn"]
 
 const recorded = recordings(import.meta.url)
 const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules
@@ -32,21 +25,20 @@ const named = (all: readonly TsirModule[], name: string): TsirModule => all.find
 describe("a variable that has no value yet (T-P6-732)", () => {
   it("every read that may come first is refused, with the reason", async () => {
     const module = named(await modules(), "refused")
-    expect(new Set(module.functions.map((f) => f.name))).toEqual(new Set([...REFUSED, ...Object.keys(NO_UNDEFINED), "isNull"]))
+    expect(new Set(module.functions.map((f) => f.name))).toEqual(new Set(REFUSED))
     const { declarations } = translate([module])
     for (const name of REFUSED) expect(JSON.stringify(declarations.get(`v:${DIR}/refused.ts#${name}`)), name).toMatch(/"code":"TSL-E508".*`let a` has no initialiser and its type has no `undefined` to start from \(a read is not proven to follow a write on every path\)/)
-    for (const [name, reason] of Object.entries(NO_UNDEFINED)) expect(JSON.stringify(declarations.get(`v:${DIR}/refused.ts#${name}`)), name).toMatch(reason)
   })
 
   it("the programs differ from `null` in Node", async () => {
     const node = (await import(pathToFileURL(join(REPO, `${DIR}/refused.ts`)).href)) as Record<string, (n: number) => unknown>
-    expect(["oneBranch", "silenced", "onlyNull", "typeOf", "returned", "inLoop", "emptyReturn", "emptyReturnAtNull", "leftOut"].map((name) => node[name]!(0))).toEqual([8, 8, 8, 7, undefined, 8, undefined, undefined, 8])
+    expect(["oneBranch", "onlyNull", "typeOf", "returned", "inLoop"].map((name) => node[name]!(0))).toEqual([8, 8, 7, undefined, 8])
   })
 
-  it("the end of a body at the type `null` is a failure of the model, never `null`", { timeout: 900000 }, async () => {
-    const run = await runsAsNode([named(await modules(), "ends")], DIR, ["ends"], { ends: ["atEmptyBody", "atOnePath"] }, undefined, { "ends.atEmptyBody": [0, 1, 2, 30], "ends.atOnePath": [0] })
-    expect(run.agrees.output).not.toContain("error")
-    expect(run.agrees.status).toBe(0)
+  it("a `return` without a value, where the type has no `undefined`, is refused", () => {
+    // TypeScript names each, and under a comment the front end refuses it (T-P6-762), so the TSIR is built by hand.
+    for (const type of [{ k: "option", some: NUM, none: "null" }, { k: "null" }, NUM] as const)
+      expect(JSON.stringify(translateOne({ fn: fn("empty", [["n", NUM]], type as TsirType, [ret(null)]) }).outcome)).toMatch(/"code":"TSL-E512".*a `return` without a value gives `undefined`, and the result type has no `undefined`/)
   })
 
   it("a function that writes to a parameter gives `undefined` with the state, or the model fails", () => {

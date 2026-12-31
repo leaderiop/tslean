@@ -25,7 +25,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `lower/expr/own-parameters.ts` (T-P6-303, new code), `adapters/node-resolve.ts` (T-P6-467, new code), `compiler-options.ts`
  * (T-P6-542, new code), `lower/node-exports.ts` and `lower/node-modules.ts` (T-P6-522, new code),
  * `project-references.ts` (T-P6-545, new code), `node-file.ts` and `imported-files.ts` (T-P6-546, new code),
- * `script-files.ts` (T-P6-563, new code), `declared-twice.ts` (T-P6-679, new code), `lower/written-names.ts` (T-P6-682, new code), `types/member-order.ts` (T-P6-504, new code), `lower/function-through-a-key.ts` (T-P6-461, new code),
+ * `script-files.ts` (T-P6-563, new code), `declared-twice.ts` (T-P6-679, new code), `silenced-errors.ts` (T-P6-762, new code), `lower/written-names.ts` (T-P6-682, new code), `types/member-order.ts` (T-P6-504, new code), `lower/function-through-a-key.ts` (T-P6-461, new code),
  * `lower/load-order.ts` (T-P6-543, new code), `keyed-reads.ts`, `lower/project-code.ts` and `lower/visible-calls.ts` (T-P6-498, new code),
  * `lower/built-in-source.ts`, `lower/built-in-unshown.ts`, `lower/built-in-writes.ts` and `lower/changed-built-in.ts` (T-P6-490, new code),
  * `lower/text-makers.ts` and `lower/text-harmless.ts` (T-P6-585, new code), `lower/node-globals.ts` (T-P6-533, new code),
@@ -100,6 +100,7 @@ const FRONT_CORE = front([
   "registry/effect.ts",
   "registry/index.ts",
   "script-files.ts",
+  "silenced-errors.ts",
   "specs.ts",
   "throws.ts",
   "trust.ts",

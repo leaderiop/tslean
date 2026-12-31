@@ -20,6 +20,7 @@ import type { Writes } from "./lower/built-in-writes.ts"
 import type { HandOffReliance } from "./ownership/external.ts"
 import { filesAssumption } from "./imported-files.ts"
 import { scriptFilesAssumption } from "./script-files.ts"
+import { silencedErrorRefusals } from "./silenced-errors.ts"
 import { declaredTypesAssumption, declaredTypesOf, type DeclaredTypes } from "./declared-types.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, classesInSource, reachedInSource } from "./ownership/callers.ts"
@@ -189,6 +190,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const builtIns = builtInWrites(inputs)
       const placesOf = ({ changes, receiving: at, loading }: Pick<Writes, "changes" | "receiving" | "loading">): StatePlaces => ({ foreign: at.length === 0 ? undefined : { at, isRunBy: runsOneOf(inputs, changes) }, loading })
       refuseAfterLowering(program, outcomes, usersOf(program, inputs, builtIns.changes).map((use) => ({ ...use, code: "TSL-E244" as const })))
+      // Before any pass that believes the types: what is said of a call, and of a function that is handed on, rests on them (T-P6-762).
+      refuseAfterLowering(program, outcomes, silencedErrorRefusals(project, program, outcomes, options.repoRoot))
       refineThrowEffects(program)
       // Parameter mutation through callees (T-P0-40): one program-wide fixpoint.
       refineMutationEffects(program)

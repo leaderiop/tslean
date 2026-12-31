@@ -5,3 +5,9 @@ export function e253(): number {
   n = 2
   return n
 }
+
+// code: refused TSL-E254
+export function e254(width: bigint): string {
+  // @ts-ignore TypeScript reports the argument. JavaScript throws here when it runs.
+  return "ab".padEnd(width)
+}

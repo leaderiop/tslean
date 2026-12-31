@@ -60,7 +60,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "predicate", kinds: ["cast"], id: /^a:predicate\.\d+$/ },
   { name: "in a specification", kinds: ["cast", "nonNull"], id: /^a:spec\..+\.(?:requires|ensures)\d+\.(?:cast|nonNull)\.\d+$/ },
   { name: "any", kinds: ["any"], id: /^a:trust-\d+$/, noProgram: "the type is taken as `unknown`, and what would need more of it is refused" },
-  { name: "@ts-ignore", kinds: ["tsIgnore"], id: /^a:trust-\d+$/ },
+  { name: "@ts-ignore", kinds: ["tsIgnore"], id: /^a:trust-\d+$/, noProgram: "an error after which a value may have another type refuses what rests on it, and the others change no value" },
   { name: "numbers", kinds: ["numberInput"], id: /^a:trust-\d+$/, noProgram: "the model has a value of its own for each number that a caller can give" },
   { name: "exact", kinds: ["exact-boundary"], id: /^a:exact\.(?<decl>[^.]+)\..+$/ },
   { name: "callers", kinds: ["caller-input"], id: /^c:callers$/ },

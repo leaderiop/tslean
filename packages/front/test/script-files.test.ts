@@ -321,7 +321,7 @@ describe("a file without import and export is taken as a module of its own", () 
     ["a function", "function put(this: any): void { if (this) this.g = () => 2 }\n// @ts-ignore\nput()\n"],
     ["a function in a constant", 'const put = function (this: any): void { if (this) this["g"] = () => 2 }\n// @ts-ignore\nput()\n'],
     ["a function that takes a timer from it", 'function put(this: any): void { if (this) this.setTimeout("g = () => 2") }\n// @ts-ignore\nput()\n'],
-    ["a function that says a type of its own for it", 'interface Own { setTimeout(text: string): void }\nfunction put(this: Own | undefined): void { if (this) this.setTimeout("g = () => 2") }\n// @ts-ignore\nput()\n'],
+    ["a function that says a type of its own for it", 'interface Own { setTimeout(text: string): void }\nfunction put(this: Own | void): void { if (this) this.setTimeout("g = () => 2") }\nput()\n'],
     ["a method that is taken out of its object", "const o = { put(this: any): void { if (this) this.g = () => 2 } }\nconst { put } = o\n// @ts-ignore\nput()\n"],
   ])("is said for one such file with a `this` in %s of its own", async (_name, text) => {
     const files = { "a.ts": `${SCRIPT}${text}` }

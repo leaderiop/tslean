@@ -285,7 +285,6 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     ["a function beside an exported type", `export type Q = number;\n;[1].forEach(function (this: unknown) { (this as ${HAS_EXT}).ext?.run() })`, byThis("s.cts:3:41")],
     ["a function beside an exported interface", `export interface Q { a: number }\n;[1].forEach(function (this: unknown) { (this as ${HAS_EXT}).ext?.run() })`, byThis("s.cts:3:41")],
     ["a function beside an import of a type", `import type { inc } from "./i.ts";\n;[1].forEach(function (this: unknown) { (this as ${HAS_EXT}).ext?.run() })`, byThis("s.cts:3:41")],
-    ["the function around a class, in a key", `let s: ${HAS_EXT} = {}\n;[1].forEach(function (this: unknown) { class A {\n// @ts-ignore\n[((): string => { s = this as ${HAS_EXT}; return "x" })()](): void {} }; void A })\ns.ext?.run()`, handedOn("s.cts:5:23")],
     ["the function around a class, in what the class extends", `let s: ${HAS_EXT} = {}\nclass B { n = 1 }\n;[1].forEach(function (this: unknown) { class A extends (s = this as ${HAS_EXT}, B) { m = 1 }; void A })\ns.ext?.run()`, handedOn("s.cts:4:62")],
     ["a method that is taken off its object", `const o = { m(this: unknown): unknown { return (this as ${HAS_EXT}).ext?.run() } }\nconst { m } = o\nm()`, byThis("s.cts:2:48")],
   ])("`this` of %s in a file that is not strict: Node reads 2 and then 3, and the state is refused or has its entry", async (_, s, names) => {
@@ -295,6 +294,14 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     expect(of["read"] === "TSL-E217" || (under.includes("read") && found === names)).toBe(true)
     expect(of["add"]).toBe("extracted")
     expect(byModule).toContain(`a.ts: ${names}`)
+  })
+  // TypeScript says no to `this` in a key, and a comment silences it: what is in the file, and what loads it, is refused before the state is asked for.
+  it("`this` of the function around a class, in a key in a file that is not strict: Node reads 2 and then 3, and nothing of the two files is accepted", async () => {
+    const s = `let s: ${HAS_EXT} = {}\n;[1].forEach(function (this: unknown) { class A {\n// @ts-ignore\n[((): string => { s = this as ${HAS_EXT}; return "x" })()](): void {} }; void A })\ns.ext?.run()`
+    const dir = reached(`import "./s.cts"`, { "s.cts": `void 0\n${s}\n` })
+    expect(listInNode(dir)).toBe("2 3")
+    const { of } = await answer(dir)
+    expect([of["read"], of["add"]]).toEqual(["TSL-E254", "TSL-E254"])
   })
   it.each([
     ["a member of the language", "export const f = (x: number): number => globalThis.Math.max(x, 1)", {}],

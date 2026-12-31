@@ -234,10 +234,6 @@ export const evil = (at: string, k: string): void => { const code = "imp" + "ort
     files: one("//@ requires xs[0]! > 0\nexport function f(xs: readonly number[]): number { return xs.length }"), holds: "const xs = [1]; return typeof xs[0] === \"number\" && M.f(xs) === 1",
     breaks: 'const xs = []; return typeof xs[0] === "number"', words: "assumed to be neither `null` nor `undefined`", why: "the list that the condition speaks of is empty",
   },
-  "@ts-ignore": {
-    files: one('// @ts-ignore\nimport { gone } from "./b.ts"\nexport const f = (n: number): number => n + 1'), holdsWith: { "b.ts": "export const gone = 1\n" },
-    holds: "return M.f(1) === 2", breaks: "return M.f(1) === 2", words: "is assumed not to stop the program", why: "Node loads nothing of a file that imports another which is not there",
-  },
   exact: {
     files: one("//@ exact o\nexport function f(o: { readonly v: number }): number { return Object.keys(o).length }"), holds: "return M.f({ v: 1 }) === 1", breaks: "return M.f({ v: 1, w: 2 }) === 1",
     words: "own-key set is ASSUMED to be exactly its declared type's", why: "the argument has the key `w` too",
@@ -325,9 +321,9 @@ describe("what each assumption says is false of a program that breaks the claim"
   })
 
   it("an entry that no program makes false says that it is no assumption", async () => {
-    const { report } = await reported(write({ files: one('export const f = (s: string): boolean => JSON.parse(s) === null\nexport const g = ["a"] as const\nexport const h = (v: unknown): unknown => (Array.isArray(v) ? v[0] : 1)\nexport const k = (n: number): number => n') }))
+    const { report } = await reported(write({ files: one('export const f = (s: string): boolean => JSON.parse(s) === null\nexport const g = ["a"] as const\nexport const h = (v: unknown): unknown => (Array.isArray(v) ? v[0] : 1)\nexport const k = (n: number): number => n\n// @ts-ignore\nexport const l = (n: 1): boolean => n === 2') }))
     const of = (kind: string): readonly string[] => report.assumptions.filter((a) => a.kind === kind).map(({ statement }) => statement)
-    for (const kind of ["any", "cast", "numberInput"]) {
+    for (const kind of ["any", "cast", "numberInput", "tsIgnore"]) {
       expect(of(kind).length, kind).toBeGreaterThan(0)
       for (const statement of of(kind)) expect(statement).toMatch(/^no assumption, a note: /)
     }

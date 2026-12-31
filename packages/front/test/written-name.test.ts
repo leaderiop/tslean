@@ -182,7 +182,7 @@ describe("a class of Effect whose name the program writes", () => {
   const DECLARED = 'import { Context, Data, Effect } from "effect"\nexport class A extends Data.TaggedError("A")<{ readonly n: number }> {}\nexport class S extends Context.Service<S, { readonly get: Effect.Effect<number> }>()("S") {}\n'
   const READ = "export const f = Effect.gen(function* () { const s = yield* S\nreturn yield* s.get })\n"
   it.each([
-    ["is refused with its readers", "// @ts-ignore\nA = 1\n// @ts-ignore\nS = 1\n", ["t:a.ts#A TSL-E253", "t:a.ts#S TSL-E253", "v:a.ts#f TSL-E217"]],
+    ["is refused with its readers", "// @ts-ignore\nA = 1\n// @ts-ignore\nS = 1\n", ["t:a.ts#A TSL-E253", "t:a.ts#S TSL-E253", "v:a.ts#f TSL-E254"]],
     ["is not refused without a write", "", ["t:a.ts#A ", "t:a.ts#S ", "v:a.ts#f "]],
   ] as const)("%s", async (_name, writes, expected) => {
     const root = mkdtempSync(join(tmpdir(), "tsl-written-"))

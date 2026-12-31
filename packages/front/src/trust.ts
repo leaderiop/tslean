@@ -50,7 +50,7 @@ export function scanTsIgnoreComments(sourceFile: SourceFile, adapter: CheckerAda
       id: nextAssumptionId(),
       k: "tsIgnore",
       span: { file, start: offset, end: offset + line.length, line: index + 1, column: 1 },
-      note: "an error of TypeScript that the `@ts-ignore` or `@ts-expect-error` here silences is assumed not to stop the program: for some, such as an import from a file that is not there, Node loads nothing of the file. What the types say there is not assumed, the tool judges them itself",
+      note: "no assumption, a note: the `@ts-ignore` or `@ts-expect-error` here silences an error of TypeScript, and what an error of the types touches is refused (TSL-E254)",
     })
     offset += line.length + 1
   }

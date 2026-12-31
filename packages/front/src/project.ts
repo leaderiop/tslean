@@ -28,6 +28,7 @@ import {
   getLeadingCommentRanges,
   withApi,
   type CheckerAdapter,
+  type ImportTarget,
   type CompilerOptions,
   type Node,
   type ParsedConfig,
@@ -88,8 +89,21 @@ export interface LoadedProject {
   readonly filesNote: string | undefined
   /** The files without import and export of which it matters that each is a module of its own (`script-files.ts`). */
   readonly scripts: ScriptFiles
+  /** What TypeScript reports where a comment silences it. Empty where something is reported in spite of the comments: that refuses the project. */
+  readonly silenced: ReadonlyArray<SilencedError>
+  /** The imports of a file of the project, with the files that the checker found. */
+  readonly importsOf: (fileName: string) => ReadonlyArray<ImportTarget>
   readonly options: CompilerOptions
   readonly timings: ProjectTimings
+}
+
+/** An error of TypeScript that `@ts-ignore` or `@ts-expect-error` silences, at its place in the file. */
+export interface SilencedError {
+  readonly file: SourceFile
+  readonly code: number
+  readonly pos: number
+  readonly end: number
+  readonly message: string
 }
 
 export interface PartitionedDiagnostics {
@@ -472,7 +486,7 @@ function isErased(node: Node): boolean {
 }
 
 /** What a program runs into where a comment silences this error, if it is one that ends the program or takes a value away. */
-function runsInto({ code, pos }: TypeScriptDiagnostic, file: SourceFile): string | undefined {
+function runsInto({ code, pos }: SilencedError, file: SourceFile): string | undefined {
   const around: Node[] = []
   for (let at: Node | undefined = file; at !== undefined; at = at.forEachChild((child) => (child.pos <= pos && pos < child.end ? child : undefined))) around.push(at)
   if (around.some(isErased)) return undefined
@@ -486,11 +500,12 @@ function runsInto({ code, pos }: TypeScriptDiagnostic, file: SourceFile): string
   return names ? "The name is not there when the program runs: Node does not load the file, or reads undefined in CommonJS." : undefined
 }
 
-/** TSL-E013 at each error that a comment silences and the program runs into (T-P6-685).
+/** Every error that a comment silences. A comment has no part in the types, and without its `@` it is as long as before, so each error has the
+ * place that it has in the program.
  *
  * What an error says without the comment is known only to a checker that does not see the comment. That is a second run, for the projects that
  * have one. */
-function silencedErrors(program: Program, sourceFiles: ReadonlyArray<SourceFile>, inMemory: readonly [path: string, text: string] | undefined, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+function silencedErrors(sourceFiles: ReadonlyArray<SourceFile>, inMemory: readonly [path: string, text: string] | undefined, tsconfig: string, repoRoot: string): ReadonlyArray<SilencedError> {
   const silencing = sourceFiles.flatMap((file) => {
     const text = withoutSuppressions(file)
     return text === undefined ? [] : [{ file, text }]
@@ -499,18 +514,24 @@ function silencedErrors(program: Program, sourceFiles: ReadonlyArray<SourceFile>
   const files = new Map([...silencing.map(({ file, text }) => [file.fileName, text] as const), ...(inMemory === undefined ? [] : [inMemory])])
   return withApi(repoRoot, (session) => {
     const open = session.openProject(inMemory === undefined ? tsconfig : inMemory[0])!.program
-    return silencing.flatMap(({ file }) => open.getSemanticDiagnostics(file.fileName).flatMap((diagnostic): ProjectError[] => {
-      const why = runsInto(diagnostic, file)
-      return why === undefined ? [] : [{
-        code: "TSL-E013",
-        category: "error",
-        message: `Silenced error that the program runs into: TS${diagnostic.code}: ${messageText(diagnostic)} ${why}`,
-        span: positionSpan(diagnostic, program, repoRoot, tsconfig),
-        hint: "Repair what TypeScript reports without the comment.",
-        typescriptCode: diagnostic.code,
-      }]
-    }))
+    return silencing.flatMap(({ file }) =>
+      partitionDiagnostics(open.getSemanticDiagnostics(file.fileName)).errors.map((diagnostic): SilencedError => ({ file, code: diagnostic.code, pos: diagnostic.pos, end: diagnostic.end, message: messageText(diagnostic) })))
   }, files)
+}
+
+/** TSL-E013 at each error that a comment silences and the program runs into (T-P6-685). */
+function ranIntoErrors(silenced: ReadonlyArray<SilencedError>, program: Program, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  return silenced.flatMap((error): ProjectError[] => {
+    const why = runsInto(error, error.file)
+    return why === undefined ? [] : [{
+      code: "TSL-E013",
+      category: "error",
+      message: `Silenced error that the program runs into: TS${error.code}: ${error.message} ${why}`,
+      span: positionSpan({ fileName: error.file.fileName, pos: error.pos, end: error.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
+      hint: "Repair what TypeScript reports without the comment.",
+      typescriptCode: error.code,
+    }]
+  })
 }
 
 interface OutsideFile {
@@ -711,9 +732,10 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const uncheckedSources = noCheckErrors(sourceFiles, repoRoot)
     const shown = (path: string): string => relativeToRoot(slash(path), slash(repoRoot)) ?? fromRootParent(path, repoRoot)
     const fetched = new Map(sourceFiles.map((file) => [file.fileName, file]))
+    const importsOf = (file: string): ReadonlyArray<ImportTarget> => opened.importTargets(file, fetched.get(file)) ?? []
     const findings = importFindings(
       {
-        importsOf: (file) => opened.importTargets(file, fetched.get(file)) ?? [],
+        importsOf,
         own: sourceFiles.filter((file) => !file.isDeclarationFile).map((file) => file.fileName),
         running: program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)),
         isScript: (file) => (fetched.get(file) ?? program.getSourceFile(file))?.externalModuleIndicator === undefined,
@@ -726,6 +748,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       (file) => program.getSourceFileMetadata(file)?.packageJsonType,
     )
     const running = program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)).flatMap((name) => fetched.get(name) ?? program.getSourceFile(name) ?? [])
+    const silenced = partitioned.errors.length > 0 ? [] : silencedErrors(sourceFiles, inMemory, tsconfig, repoRoot)
     const loaded: LoadedProject = {
       program,
       adapter,
@@ -742,7 +765,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),
         // What TypeScript reports is refused with its own words.
         ...(partitioned.errors.length > 0 ? [] : declaredTwice(sourceFiles.filter((file) => !file.isDeclarationFile), adapter).map((name) => declaredTwiceError(name, program, tsconfig, repoRoot))),
-        ...(partitioned.errors.length > 0 ? [] : silencedErrors(program, sourceFiles, inMemory, tsconfig, repoRoot)),
+        ...ranIntoErrors(silenced, program, tsconfig, repoRoot),
         ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>
@@ -750,6 +773,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       ),
       filesNote: filesNote(findings, shown),
       scripts: scriptFiles(running, adapter, shown),
+      silenced,
+      importsOf,
       options,
       timings: { programOpenMs, diagnosticsMs },
     }

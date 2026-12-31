@@ -72,9 +72,9 @@ describe("the front end writes `hoisted` for a function declaration, and only fo
     const ok = await extracted("ok")
     expect(ok.functions.map((f) => [f.name, f.hoisted])).toEqual(ok.functions.map((f) => [f.name, true]))
     expect(ok.functions.length).toBe(11)
-    for (const dir of ["arrow-below", "expression-below", "value-arrow-below"]) {
+    for (const dir of ["reaches-arrow", "expression-below", "value-arrow-below"]) {
       const mod = await extracted(dir)
-      expect(mod.functions.map((f) => [f.name, "hoisted" in f]), dir).toEqual([["later", false]])
+      expect(mod.functions.map((f) => ["hoisted" in f, f.name === "later"]).sort(), dir).toEqual([[false, true], [true, false]])
     }
     const before = await extracted("arrow-before")
     expect(before.functions.map((f) => [f.name, f.hoisted]).sort()).toEqual([["later", true], ["step", undefined]])
@@ -191,12 +191,11 @@ describe("a constant that calls a hoisted function declared below it is a value 
 
 describe("what stays refused: each is a ReferenceError (or a failed load) in a fresh Node (T-OUT-16)", () => {
   const deadZone = /reaches `(\w+)`, declared after it in the module \(JavaScript evaluates the initialiser at its place in the load, when `\1` is not yet initialised: a ReferenceError/
+  // A direct read of what is declared below is an error of TypeScript, and is refused by the front end where a comment silences it (T-P6-762).
   const rows: ReadonlyArray<readonly [dir: string, constant: string, reached: string, node: RegExp]> = [
-    // an arrow const below, called
-    ["arrow-below", "C", "later", /ReferenceError.*'later'/],
     // a function EXPRESSION bound to a const below
     ["expression-below", "C", "later", /ReferenceError.*'later'/],
-    // the same, only READ as a value (nothing calls it): the pure-term path
+    // an arrow, only READ as a value (nothing calls it)
     ["value-arrow-below", "R", "later", /ReferenceError.*'later'/],
     // a constant below, reached through a hoisted function
     ["constant-below", "C", "LATER", /ReferenceError.*'LATER'/],
@@ -235,7 +234,7 @@ describe("what stays refused: each is a ReferenceError (or a failed load) in a f
   })
 
   it("a reader of a refused constant is TSL-E507 (the refusal is the constant's, located)", async () => {
-    const dir = "arrow-below"
+    const dir = "reaches-arrow"
     const mod = await extracted(dir)
     const read = { ...mod, constants: [...mod.constants] }
     // the reader is an ordinary function that names C

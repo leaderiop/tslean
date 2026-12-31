@@ -24,7 +24,7 @@ export const ASSUMPTION_WORDS: Readonly<Record<AssumptionKind, string>> = {
   cast: "an `as` tells the truth about its value",
   nonNull: "a value with `!` is neither null nor undefined",
   any: "no assumption: a value of type `any` is taken as `unknown`",
-  tsIgnore: "an error of TypeScript that the source silences does not stop the program",
+  tsIgnore: "no assumption: a comment silences an error of TypeScript, and what an error of the types touches is refused",
   external: "code outside the program behaves as described",
   numberInput: "no assumption: a caller may give any number, and the model has a value for each",
   compilerOption: "a compiler option is set as described",

@@ -301,6 +301,11 @@ export const CODES = {
     title: "The program writes the name of a function, a class or a constant",
     hint: "Declare a `let` for what changes. A comment that silences the error of TypeScript does not stop the write.",
   },
+  "TSL-E254": {
+    block: "stmt",
+    title: "A comment silences an error of TypeScript that says the types are wrong",
+    hint: "Repair what TypeScript reports without the comment. What is said of the program rests on its types.",
+  },
   // The one ownership-block code the lowering itself produces (T-P0-30,
   // R-Capture): the rest of the block is produced by the ownership analyses,
   // which build their diagnostics from spec 008 directly (T-P3-08 wires them).

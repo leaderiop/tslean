@@ -58,7 +58,7 @@ describe("only the documented tags are read as a specification", () => {
 
   it("the program has no diagnostic of a specification, keeps its one specification, and still records every use of @ts-ignore", async () => {
     const { program } = await extracted()
-    expect(await outcomesOf("comments.ts")).toEqual({ ignored: "extracted", above: "extracted", between: "extracted", tagged: "extracted" })
+    expect(await outcomesOf("comments.ts")).toEqual({ ignored: "refused TSL-E254", above: "extracted", between: "extracted", tagged: "extracted" })
     const mod = program.modules.find((m) => m.path === `${DIR}/comments.ts`)!
     expect(program.diagnostics.filter((d) => /^TSL-E26/.test(d.code))).toEqual([])
     expect(mod.functions.filter((f) => f.specs !== null).map((f) => [f.name, f.specs?.requires.length, f.specs?.ensures.length])).toEqual([["between", 1, 1]])

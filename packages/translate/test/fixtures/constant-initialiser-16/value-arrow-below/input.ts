@@ -1,3 +1,6 @@
-// @ts-ignore TS2448: the read of a block-scoped binding before its declaration is the subject (a ReferenceError at load)
-export const R: (n: number) => number = later
+// The arrow is only read as a value, by a hoisted function: nothing calls it, and it is not initialised when `R` is.
+export const R: (n: number) => number = pick()
+export function pick(): (n: number) => number {
+  return later
+}
 export const later = (n: number): number => n + 1
