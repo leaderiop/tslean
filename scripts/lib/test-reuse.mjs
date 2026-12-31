@@ -369,13 +369,13 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         dropRecord(directory, file)
       }
       log(`test-reuse: ${known.length} records would have been used, ${differences.length} of them wrong`)
-      sayWhy()
       const mix = keepMix(directory, marks.mix(), now)
       if (mix !== null) log(`test-reuse: which files shared a process is in ${mix}`)
       const harmed = harm()
       // What a process that was ended for its memory did not see is not compared.
       const net = noteCompared(directory, harmed === null ? held : [], now)
       log(`test-reuse: ${harmed === null ? held.length : 0} files compared with their records`)
+      sayWhy()
       marks.end({ keepSuites: red || unexplained || differences.length + sharing.length > 0 })
       if (differences.length > 0) {
         turnOff(differences)

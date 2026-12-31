@@ -707,13 +707,17 @@ describe.runIf(linux)("a run without reuse", () => {
     expect((await start({ ofMain: true, now: now + AGAIN_MS })).vitest).toBeNull()
   })
 
-  it("only a file that held is noted as compared, also beside one whose record was wrong; none of a run that is red for no file's sake (T-P6-749)", async () => {
+  it("no file of a run that is red for no file's sake is noted as compared (T-P6-749)", async () => {
+    await recorded()
+    const run = await start({ fresh: "--fresh" })
+    await run.settle(green(), { red: true })
+    expect(out).toContain("test-reuse: 0 files compared with their records")
+    expect(readNet(store).files).toEqual({})
+  })
+
+  it("only a file that held is noted as compared, also beside one whose record was wrong (T-P6-749)", async () => {
     await recorded()
     const now = Date.now()
-    const stray = await start({ fresh: "--fresh", now })
-    await stray.settle(green(), { red: true })
-    expect(readNet(store).files).toEqual({})
-    await recorded()
     const run = await start({ fresh: "--fresh", now })
     expect(await run.settle(green({ [LEAF]: { green: false, counts: { passed: 0, failed: 1, skipped: 0 } } }), { red: true })).toHaveLength(1)
     const { files } = readNet(store)

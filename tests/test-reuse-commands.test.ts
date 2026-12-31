@@ -194,7 +194,7 @@ describe.runIf(linux)("the commands", () => {
   }`
     for (const file of [LEAF, DATA]) test(file, slow)
     commit("two files")
-    expect(run().status).toBe(0)
+    expect(run("packages/")).toMatchObject({ status: 0 })
     const part = net()
     expect(part, part.text).toMatchObject({ status: 3 })
     expect(part.text).toContain("net: main has a new commit: the part ends after what runs now")
@@ -225,7 +225,7 @@ describe.runIf(linux)("the commands", () => {
   }`
     for (const file of [LEAF, DATA, PACKAGE]) test(file, body)
     commit("three files")
-    expect(run().status).toBe(0)
+    expect(run("packages/")).toMatchObject({ status: 0 })
     const part = net()
     expect(part, part.text).toMatchObject({ status: 3 })
     expect(part.text).toContain("test-reuse: GAVE WAY after 2 of 3 test files: the others did not run")
@@ -244,7 +244,7 @@ describe.runIf(linux)("the commands", () => {
     const none = net()
     expect(none, none.text).toMatchObject({ status: 6 })
     expect(none.text).toContain("have no record of this tree")
-    expect(run().status).toBe(0)
+    expect(run("packages/")).toMatchObject({ status: 0 })
     // A landing waits: no part, until something waits for 36 hours.
     const ticket = path.join(dir, "slots", "wait-a")
     put(path.relative(root, ticket), JSON.stringify({ kind: "suite", train: true, token: "a", pid: process.pid, startedAt: Date.now() }))
