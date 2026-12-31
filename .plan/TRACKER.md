@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 181 |
-| `claimed` | 28 |
+| `todo` | 180 |
+| `claimed` | 29 |
 | `in-progress` | 8 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1211,7 +1211,7 @@ Sizes: S = 603, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-738](phases/P6-generality/tasks/T-P6-738-a-branch-that-changes-the-packages-in-a-shared-gate.md) | A branch that changes the packages may stand in a shared gate, which installs them itself | process | S | ★ | T-P6-729 |  | `done` | obj-O3 |
 | [T-P6-739](phases/P6-generality/tasks/T-P6-739-an-import-attribute-that-node-does-not-take.md) | An import attribute that Node does not take refuses the project | front | S |  | T-P6-685 |  | `review` | obj-O9 |
 | [T-P6-740](phases/P6-generality/tasks/T-P6-740-a-silenced-type-error-stops-the-build.md) | One silenced type error stops the Lean build of the whole project | translate | M |  | T-P6-732, T-P6-739 |  | `review` | obj-O9 |
-| [T-P6-741](phases/P6-generality/tasks/T-P6-741-a-large-literal-does-not-stop-leans-code-generator.md) | A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth | translate | M | ★ | T-P6-722 |  | `todo` | obj-O6 |
+| [T-P6-741](phases/P6-generality/tasks/T-P6-741-a-large-literal-does-not-stop-leans-code-generator.md) | A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth | translate | M | ★ | T-P6-722 |  | `claimed` | obj-O6 |
 | [T-P6-742](phases/P6-generality/tasks/T-P6-742-a-generator-sees-its-locals-as-javascript-does.md) | A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302 | front | M | ★ | — |  | `done` | obj-O6 |
 | [T-P6-743](phases/P6-generality/tasks/T-P6-743-a-round-makes-its-generated-files-once.md) | A round makes its generated files once, on the joined tree | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |
 | [T-P6-744](phases/P6-generality/tasks/T-P6-744-the-verify-report-of-the-corpus-has-a-key.md) | The verify report of the corpus has a key, so that an unchanged input is not judged again | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |

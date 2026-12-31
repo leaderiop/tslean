@@ -3,17 +3,27 @@ id: T-P6-741
 title: "A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth"
 phase: P6
 lane: translate
-status: todo
+status: claimed
 owner: obj-O6
-claimed_at: null
+claimed_at: "2026-12-31T02:16Z"
 size: M
 priority: critical-path
 depends_on: [T-P6-722]
 human_gate: null
 touches:
-  - "packages/translate/src/**"
+  - "packages/translate/src/literal-size.ts"
+  - "packages/translate/src/scope.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/expr/array.ts"
+  - "packages/translate/src/expr/object.ts"
+  - "packages/translate/src/expr/tuple.ts"
+  - "packages/translate/src/model-run/questions.ts"
   - "packages/translate/test/**"
+  - "lean/TsLean/List.lean"
   - "lean/TsLeanCorpus/**"
+  - "tests/**"
+  - "vitest.config.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
 kpis: [TSL-C3]
