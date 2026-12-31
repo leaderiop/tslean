@@ -62,3 +62,7 @@ function gen<T>(t: T, k: number): JM { return { j: "j", ...(t && { m: k }) } }
 export const genRecord = (k: number): number => gen<S>({ s: "x" }, k).m ?? -1
 export const genList = (k: number): number => gen<readonly number[]>([], k).m ?? -1
 export const genWritten = (k: number): number => gen<"a" | "b">(k > 1 ? "a" : "b", k).m ?? -1
+// The way out where `t` can be falsy: the literal leaves the key out by its type.
+function wayOut<T>(t: T, k: number): JM { return { j: "j", ...(t ? { m: k } : {}) } }
+export const wayOutBoolean = (k: number): number => wayOut<boolean>(k > 1, k).m ?? -1
+export const wayOutText = (k: number): number => wayOut<false | string>(k > 2 ? "t" : k > 1 ? "" : false, k).m ?? -1

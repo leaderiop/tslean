@@ -46,7 +46,7 @@ describe("the spread of `a && b` in an object literal (T-P6-790)", () => {
     const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${FILE}#`) && o.status !== "extracted")).toEqual([])
     const answers = await inNode()
-    expect(answers).toHaveLength(46 * CASES.length)
+    expect(answers).toHaveLength(48 * CASES.length)
     // Each function tells two of the cases apart.
     expect([...new Set(answers.map((a) => a.fn))].filter((fn) => new Set(answers.filter((a) => a.fn === fn).map((a) => a.text)).size === 1)).toEqual([])
     expect([...new Set(answers.filter((a) => a.threw).map((a) => `${a.fn} ${a.text}`))]).toEqual(["testThrows first", "order test", "order side", "orderLate test"])
