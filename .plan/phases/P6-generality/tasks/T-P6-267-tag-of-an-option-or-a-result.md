@@ -20,6 +20,7 @@ touches:
   - "spec/components/011-effect-adapter.md"
   - "spec/changes/CCR-EL-765.md"
   - "packages/translate/test/tag-of-an-option-or-a-result.test.ts"
+  - "vitest.config.ts"
   - "packages/translate/test/fixtures/tag-of-an-option-or-a-result/**"
   - "fixtures/provenance/packages_translate_test_fixtures_tag-of-an-option-or-a-result_tsconfig.json_input.ts_refused.ts.md"
 kpis: [TSL-C3]

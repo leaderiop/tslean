@@ -21,6 +21,7 @@ touches:
   - "tests/gate-stages.test.ts"
   - "tests/heavy-guards.test.ts"
   - "tests/test-reuse-commands.test.ts"
+  - "tests/test-reuse-during.test.ts"
   - "packages/cli/test/walled-build.test.ts"
   - "packages/drt/test/stopped-worker.test.ts"
 kpis: []
