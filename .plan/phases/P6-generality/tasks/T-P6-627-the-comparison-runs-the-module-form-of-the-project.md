@@ -3,7 +3,7 @@ id: T-P6-627
 title: "The comparison runs a file in the module form that the project states"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-30T22:57Z
 size: M
@@ -104,3 +104,18 @@ Programs of a bundler.
 - **Run on 27d80822c:** `tsc` exit 0; `emitted-form.test.ts` and `packages/drt/test/module-form.test.ts`, 39 passed. On the commits before the last two rebases: eight test files, 334 passed; `drt --profile pr` exit 0; `check-test-types`; the gate parts static-steps, test-lists, source-readers and source-rows green.
 - **Reviewer's:** the sample of DRT mutants on this head is his and stands in his entry.
 - **Not run:** `pnpm check`, Stryker, all DRT mutants.
+
+### 2026-12-31T04:52Z · obj-O1-rev-430 · review → done (head 6bd420194)
+**Did.** Read the whole change, and each repair of it. Approved. After 27d80822c only this file changes.
+**Acceptance.** The three rows are met. The wide run is the hold of the landing, by the coordinator's order: log `hold-052141.log` in `tsl-landing-2/.tmp`, "gate: GREEN: 23 checks on tree 7b1a22d2f", no red. The gate was started detached, so that line stands for its exit code. cli: 109 files, 2858 tests passed; drt: 51 files, 1098 passed, 1 skipped; features: 15 files, 231 passed; each of the three suites ended with exit 0. I read these in the logs. 29 of the 175 files reused a kept result; the others ran, nearly all for the changed code. `pnpm check` is not claimed.
+**Tree.** 6bd420194 on main d2bcfe469. In the hold (1241d0e6b, with T-P6-759, 707 and 727) all eleven commits are "=", and `packages/cli/src/pipeline` and `packages/drt/src` are the same; the twelfth, the touches, is on main already.
+**Probes.**
+- *DRT mutants,* on 27d80822c: 95 chosen because their verdict hangs on how the program is run (thrown values, tagged objects, the state after a call): 93 killed, 1 survived and in the register, 1 outside only. Each status is the one of the committed report.
+- *What an older compiler leaves out:* TypeScript 5.9.3 and 6.0.3 on seven configs (`outDir` and `declarationDir` in the config, inherited, with `${configDir}`; with and without `include`; an own `exclude`; an empty one). Both always name `exclude`, and it agrees with the files of the program.
+- *Trials with hand-written projects* on d3fbb3484 with TypeScript 7.0.2: all right.
+**Commands.** On 27d80822c: the static steps, passed.
+**By the author, not repeated by me.** The 18 mistakes made by hand; `emitted-form` with older compilers; the table of the differences; the time on the corpus.
+**Not run by me.** All DRT mutants. This change alters the key of each, so the committed report is old until one whole run after the landing has made it again.
+**Limits.** The gate runs TypeScript 7.0.2 only: `outFile` and `exclude` are held by rows that fail only with 6.0.3. With TypeScript below 5.7 and `allowImportingTsExtensions` the sources run, and the report says so.
+**Recordings, regenerated artifacts, flakes, baseline-only.** One new recording, `written-export`. No flake seen.
+**Valid for.** This head, and a rebase whose range-diff shows only "=".
