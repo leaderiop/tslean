@@ -15,6 +15,8 @@ touches:
   - "packages/cli/src/assumption-families.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/lean/judge-built.ts"
+  - "lean/TsLeanJudge.lean"
   - "packages/cli/test/merged-values.test.ts"
   - "packages/cli/test/verify.test.ts"
   - "packages/cli/test/support/forging-library.ts"
