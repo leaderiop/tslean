@@ -440,6 +440,7 @@ Cases:
 - T-P6-473 — A name or a text in a printed statement that looks like another one shows which characters it has: `Νat` with a Greek capital Nu is printed like `Nat`
 - T-P6-252 — A refusal names a local by the id its emission uses (`some#0`, `x#2`), which the source does not contain
 - T-P6-312 — The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws
+- T-P6-793 — The report does not say that the keys of a `Record` from an assumed function must be in the order of JavaScript (after T-P6-312)
 - T-P6-317 — One module that Lean rejects sets its whole library to 0 in the score and fails `verify`
 - T-P6-318 — The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on
 - T-P6-320 — TSL-C3 counts the code that runs, at level L3, and is not valid while a false statement is open (D-32)
