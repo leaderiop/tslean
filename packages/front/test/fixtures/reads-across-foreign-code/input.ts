@@ -150,7 +150,7 @@ const byFunction: C = { v: 0 }
 const answersIts = (): C => byFunction
 export function givesFunction(): () => C { return answersIts }
 export function ownKept(): { readonly c: C; readonly get: () => number } { const c: C = { v: 1 }; return { c, get: () => c.v } }
-export function recursive(n: number, o: C, f: () => void): number { let go = (k: number): number => k; go = (k: number): number => { const v = o.v; if (k > 0) { f(); return go(k - 1) } return v }; return go(n) }
+export function recursive(n: number, o: C, f: () => void): number { const v = o.v; if (n > 0) { f(); return recursive(n - 1, o, f) } return v }
 const byLiteral: C = { v: 0 }
 export function givesLiteral(): () => C { return () => byLiteral }
 const quiet: C = { v: 0 }

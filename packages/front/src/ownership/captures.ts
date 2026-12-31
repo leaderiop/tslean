@@ -118,10 +118,14 @@ export function captureRefusal(name: string): string {
 //                and the local is declared OUTSIDE that loop (a closure of an
 //                earlier iteration can observe the assignment of a later one).
 //                A local declared inside the loop, or in a `for (let …)` head,
-//                is a fresh binding per iteration and is not carried over.
+//                is a fresh binding per iteration and is not carried over. One order is not seen here: in
+//                `for (let i = 0; i++ < 3; fs.push(() => i))` the condition stands before the incrementor
+//                and writes the same copy after it. An assignment in a condition is refused (TSL-E215).
+//   4. around  — the closure stands in the value that is assigned (`go = (m) => go(m - 1)`), however
+//                deep: the local gets its new value after the closure is made (T-P6-778).
 // An assignment textually BEFORE the closure, outside any such loop, is fine:
 // the model captures exactly the value JS will read. A closure consumed in place
-// (an argument of a synchronous array method, or invoked at once) has finished
+// (handed to a built-in that only calls it, or invoked at once) has finished
 // running before any later statement, so only case 1 applies to it (`inPlace`).
 
 /** What the checker knows about an identifier: the symbol id and the node of
@@ -134,7 +138,7 @@ export interface BindingRef {
 export interface LateCapture {
   readonly name: string
   readonly write: Node
-  readonly reason: "inside" | "after" | "loop"
+  readonly reason: "inside" | "after" | "loop" | "around"
 }
 
 const FUNCTION_LIKE = new Set<number>([
@@ -251,6 +255,16 @@ export function writesByName(owner: Node): ReadonlyMap<string, readonly Node[]> 
   return writes
 }
 
+/** Whether `part` stands in the value that an assignment gives to `target`. */
+function isAssignedWith(target: Node, part: Node): boolean {
+  for (let up = target.parent; up !== undefined && !FUNCTION_LIKE.has(up.kind); up = up.parent) {
+    if (up.kind !== SyntaxKind.BinaryExpression) continue
+    const { operatorToken, left, right } = up as unknown as { readonly operatorToken: { readonly kind: number }; readonly left: Node; readonly right: Node }
+    if (operatorToken.kind >= SyntaxKind.FirstAssignment && operatorToken.kind <= SyntaxKind.LastAssignment && within(target, left) && within(part, right)) return true
+  }
+  return false
+}
+
 /** The first assignment that a closure over `lambda` would observe differently
  * from the model, or `undefined`. `symbolOf` resolves an identifier to its
  * binding (a shorthand property value included); `inPlace` says the closure is
@@ -300,6 +314,7 @@ export function lateCapturedWrite(
     for (const target of writesByName(inPlace ? lambda : owner).get(name) ?? []) {
       if (symbolOf(target)?.id !== id) continue
       if (within(target, lambda)) return { name, write: target, reason: "inside" }
+      if (isAssignedWith(target, lambda)) return { name, write: target, reason: "around" }
       if (target.pos >= lambda.end) return { name, write: target, reason: "after" }
       for (const loop of loopsAround) {
         if (within(declaration, loop)) continue

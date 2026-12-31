@@ -1,6 +1,6 @@
 import { forEachNode, isUnknownType } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { builtinRefOfOrigin } from "@ts-lean/tsir/builtins"
+import { builtinRefOfOrigin, builtinRow } from "@ts-lean/tsir/builtins"
 import { resolveOrigin } from "../../origin.ts"
 import { assignedIdentifiers } from "../../ownership/captures.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
@@ -179,10 +179,9 @@ function unknownLambdaType(ctx: LowerContext, node: Node, params: readonly { rea
   return { k: "fn", params: params.map((p) => p.type), result, throws: null }
 }
 
-/** A closure that has finished running before the next statement starts: an
- * argument of a call of a JavaScript array method (every callback-taking one is
- * synchronous and does not retain it), or the callee of an immediate call. A
- * closure handed to any other function may be kept and called later. */
+/** A closure that has finished running before the next statement starts: the callee of an immediate call, or what a built-in is handed that
+ * only calls it (`onlyCalls` of the catalogue: `xs.map(f)`, and not `xs.push(f)`, which keeps it; T-P6-778). Any other function may keep it and call
+ * it later. An `async` one goes on after its call, and behind a spread nobody knows which argument it is: both are refused elsewhere. */
 function consumedInPlace(ctx: LowerContext, node: Node): boolean {
   let child: Node = node
   let parent = node.parent
@@ -193,11 +192,11 @@ function consumedInPlace(ctx: LowerContext, node: Node): boolean {
   if (parent === undefined || parent.kind !== SyntaxKind.CallExpression) return false
   const call = parent as unknown as { expression: Node; arguments: readonly Node[] }
   if (call.expression === child) return true
-  if (!call.arguments.includes(child)) return false
+  const place = call.arguments.indexOf(child)
+  if (place < 0) return false
   const origin = resolveOrigin(ctx.adapter, ctx.program, call.expression)
   const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
-  // Array and typed-array members: every callback-taking one runs its callback synchronously (as the old substring test on the origin name did).
-  return ref !== undefined && ref.placement === "instance" && (ref.owner === "Array" || ref.family === "TypedArray")
+  return ref !== undefined && builtinRow(ref).facts.onlyCalls.includes(place)
 }
 
 /** The first `assign` statement under `body` (nested lambdas included) whose

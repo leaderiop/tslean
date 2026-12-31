@@ -584,7 +584,7 @@ export function throwerCall(v: number): number {
 
 export function throwsDirect(h: Unary, v: number): number {
   let r = 0
-  try { r = 1; r = apply((n) => { r; if (n < 2) throw n; return h(n) }, v) } catch { return r }
+  try { r = 1; const now = r; r = apply((n) => { now; if (n < 2) throw n; return h(n) }, v) } catch { return r }
   return r
 }
 

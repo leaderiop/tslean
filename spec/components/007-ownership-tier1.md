@@ -992,12 +992,19 @@ decision is syntactic and conservative, over the function that declares the loca
   is declared outside that loop (a closure of an earlier iteration observes the
   assignment of a later one); a local declared in the loop body, or in a `for (let …)`
   head, is a fresh binding per iteration and is not carried over;
+- an assignment **whose value holds the closure**, however deep, is refused: the local gets
+  that value after the closure is made, and the closure reads it (`go = (m) => go(m - 1)`,
+  `a = b = () => a()`, `g = wrap(() => g())`; T-P6-778);
 - an assignment **before** the closure is created, outside such a loop, is accepted: the
   model captures the value JavaScript will read;
-- a callback **consumed in place** (an argument of an `Array`/`ReadonlyArray` method, or
-  an immediately invoked lambda) has finished before the next statement, so only an
-  assignment inside the closure itself is refused. A closure handed to any other function
-  may be kept by it and is not in place;
+- a callback **consumed in place** (an argument that a built-in only calls, `onlyCalls` of
+  the catalogue, or an immediately invoked lambda) has finished before the next statement,
+  so only an assignment inside the closure itself is refused. A closure handed to anything
+  else may be kept and is not in place: to a function of the program, to `push`, `unshift`,
+  `fill`, `concat` or `with`, to a lazy method of an iterator, or as the seed of a fold.
+  Neither is a closure that is made inside a callback, which can get out of it (T-P6-778).
+  An `async` closure goes on after its call, and a spread argument hides which place a
+  closure has; both are refused before this check (`TSL-E406`, `TSL-E214`);
 - the **generator** of an `Effect.gen(…)` that is itself the operand of a `yield*` is
   consumed in place too: the effect has run to its end before the next statement. An
   effect that has a name, or that is handed to a function (`Effect.map(Effect.gen(…), f)`),
@@ -1005,6 +1012,11 @@ decision is syntactic and conservative, over the function that declares the loca
 
 Module-level `let` and function declarations inside a body are refused earlier
 (`TSL-E231`, `TSL-E232`) and never reach this check.
+
+> Counterexample (the closure stands in the assignment): after `let go = (m: number): number => 100`
+> and `go = (m) => (m <= 0 ? 0 : 1 + go(m - 1))`, JS gives `3` for `go(3)`; the model called the
+> old `go` and gave `101`. With one `let x` outside a loop that runs `x = i; fs.push(() => x)`
+> twice, both functions give `1` in JS, and gave `0` and `1` in the model (T-P6-778).
 
 > Counterexample (callback mutates the capture): JS prints `3`; a model that passed a
 > snapshot of the counter prints `0`.

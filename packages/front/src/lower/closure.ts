@@ -16,6 +16,13 @@ export interface ClosureForm {
   readonly inPlace: boolean
 }
 
+/** When the assignment runs that a closure would see and the model would not. */
+const LATER = {
+  after: (what) => ` after the ${what} is created`,
+  loop: (what) => ` in a loop that also creates the ${what}`,
+  around: (what) => `, with a value that holds the ${what}`,
+} as const satisfies Readonly<Record<string, (what: string) => string>>
+
 /** The `lambda` of a function that is a value: the one place where the front end makes a closure (`tests/import-layers.test.ts` holds that).
  *
  * A closure reads a local around it when it runs, and the emitted `fun` holds the value of when it was made. So one that would see
@@ -38,7 +45,7 @@ export function closure(ctx: LowerContext, node: Node, { what, inPlace }: Closur
       node,
       late.reason === "inside"
         ? `the ${what} assigns the captured local "${late.name}" (line ${line}): JS mutates the shared binding, the model would mutate a copy inside the callback`
-        : `the ${what} reads the captured local "${late.name}", which the enclosing function assigns again at line ${line}${late.reason === "loop" ? ` in a loop that also creates the ${what}` : ` after the ${what} is created`}: JS reads the binding when the ${what} runs, the model reads the value it had when the ${what} was created. Bind the value to a new const before creating the ${what}, or pass it as an argument`,
+        : `the ${what} reads the captured local "${late.name}", which the enclosing function assigns again at line ${line}${LATER[late.reason](what)}: JS reads the binding when the ${what} runs, the model reads the value it had when the ${what} was created. Bind the value to a new const before creating the ${what}, or pass it as an argument`,
     )
   }
   const parts = rest()
