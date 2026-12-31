@@ -66,3 +66,9 @@ It ends all 254 records once. So it lands beside T-P6-722, which ends 279 of the
   - **Limits:** landing it ends the records of all files that read the printer, once; so it lands with T-P6-722.
   - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
   - **Valid for:** 66eef9631, and each rebase of it whose range-diff shows only equal commits.
+
+### 2026-12-31T01:08Z · obj-landing-1 · done → done (the join with T-P6-683, T-P6-704 and T-P6-722)
+  - **Did:** two changes on the join, since its commits are not all equal to the reviewed ones. `numberTerm` in `scalar-terms.ts` has T-P6-683's condition that writes -0 apart from 0; T-P6-683 had changed it in the printer. `runs-as-node.ts` and `throw-free-given.ts` take their terms from the new file.
+  - **Commands:** check-test-types on 433b46806: ok.
+  - **Review of the join:** obj-O1-rev-430 agrees with both on 433b46806, and his `done` holds for it. By him: the range-diff to 74dda0280 (the last four commits are equal), `numberTerm` letter for letter as in T-P6-683, value-printer-guard and value-printer with 78 tests green. The types of the tests are by obj-landing-1, not repeated by him. If the join changes `scalar-terms.ts` or `value-printer.ts` again, he reads it once more.
+  - **Left over, from T-P6-683:** the comment at the head of `value-printer.ts` still says that `-0` and `0` have one term.
