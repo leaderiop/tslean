@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 158 |
-| `claimed` | 18 |
+| `todo` | 157 |
+| `claimed` | 19 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -734,7 +734,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-258](phases/P6-generality/tasks/T-P6-258-parameter-of-an-effect-callback.md) | The callback of an Effect row that declares another parameter type than it is given emits Lean that does not elaborate | translate | S |  | T-P6-225 |  | `done` | wf190-impl-T-P6-258 |
 | [T-P6-259](phases/P6-generality/tasks/T-P6-259-call-of-a-function-a-constant-holds.md) | A call with no argument of a function a module constant holds (`const held: () => number = five`) is emitted without `()`, and Lean rejects the module | translate | S |  | T-P6-232 |  | `done` | wf190-impl-T-P6-259 |
 | [T-P6-260](phases/P6-generality/tasks/T-P6-260-inferred-type-across-declarations.md) | A function with no result annotation that returns a tested `unknown` value, and a generic function called with one, are refused | front | M |  | T-P6-221, T-P13-03, T-P6-361 |  | `todo` | — |
-| [T-P6-261](phases/P6-generality/tasks/T-P6-261-callback-without-parameters.md) | A callback that declares no parameter (`ns.map(() => 1)`) makes the call an opaque external | front | M |  | T-P6-361 |  | `todo` | — |
+| [T-P6-261](phases/P6-generality/tasks/T-P6-261-callback-without-parameters.md) | A callback that declares no parameter (`ns.map(() => 1)`) makes the call an opaque external | front | M |  | T-P6-361 |  | `claimed` | obj-O1 |
 | [T-P6-262](phases/P6-generality/tasks/T-P6-262-claimed-result-of-a-module-function.md) | A module function that a type predicate claims gives another result is called with its result unchecked, and Lean rejects the module | translate | S |  | T-P6-232, T-P6-259, T-P6-360, T-P6-372, T-P6-388 |  | `done` | obj-O1 |
 | [T-P6-263](phases/P6-generality/tasks/T-P6-263-spread-with-an-empty-array.md) | A record literal with a spread and an empty array (`{ ...r, kids: [] }`) is refused TSL-E116 | front | S |  | T-P6-253 |  | `done` | wf198-impl-T-P6-263 |
 | [T-P6-264](phases/P6-generality/tasks/T-P6-264-value-of-a-shapeless-claim.md) | A value made of a place whose claimed type has no shape (`const c = e` after `x is string & { … }`, `e ?? d`, `{ ...o, f: o.f }`, `xs.filter(q)`) is refused TSL-E108 | front | S |  | T-P6-253, T-P6-221, T-P13-03, T-P6-361 |  | `todo` | — |
