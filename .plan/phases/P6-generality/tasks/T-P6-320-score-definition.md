@@ -12,11 +12,27 @@ depends_on: [T-P6-318, T-P6-317, T-P6-309, T-P6-310]
 human_gate: null
 touches:
   - "packages/cli/src/tsl-c3.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/front/src/class-members.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/tsir/src/goldens.ts"
   - "scripts/tsl-census-generality.mjs"
   - "scripts/lib/census-generality.mjs"
+  - "scripts/lib/census-score.mjs"
+  - "scripts/lib/open-false-statements.mjs"
+  - "scripts/check-steps/88-census-generality-fresh.mjs"
   - "packages/cli/test/score-definition.test.ts"
+  - "packages/cli/test/verify-project.test.ts"
+  - "tests/census-generality.test.ts"
+  - "tests/open-false-statements.test.ts"
   - ".plan/KPI-GATES.md"
+  - "docs/cli.md"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-784.md"
   - ".reports/tsl/census/generality/**"
+  - "fixtures/golden/tsir/manifest.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -43,6 +59,11 @@ The present number can rise with no better verification and falls when classes s
 2. A row counts at L3. L1, L2, L4, L5 and the H-15 score are printed beside it.
 3. Print the rate per library, and the floors of D-32.
 4. Regenerate the census and move the definition text of KPI-GATES to the new one in the same commit.
+
+## Amendment, 2026-12-31T12:32Z (obj-O7-rev-421)
+- The members of a refused class are in no file that `verify` or the census reads, so nobody could count 558 rows. The front end lists them (`class-members.ts`), and the manifest carries them (`classMembers`, CCR-EL-784).
+- What the plan says is not in the committed census: a task filed on main would make the file stale. The command prints it, and the committed report never says "valid".
+- `ts-lean verify` reads the list of the two suites and not the plan: every commit of the plan would make each kept answer of its tests worthless.
 
 ## Acceptance criteria
 - [ ] on the tree of 71744b2c2 the denominator is 558 and the accepted-only numerator is 97, or the difference is explained row by row
