@@ -737,8 +737,8 @@ function handOn(places: readonly Place[]): void {
 
 const SPECIFIERS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportSpecifier, SyntaxKind.ExportSpecifier, SyntaxKind.ImportClause, SyntaxKind.NamespaceImport, SyntaxKind.NamespaceExport, SyntaxKind.ImportEqualsDeclaration])
 
-/** Names that every file has for an object with the exports of a file, or with the functions of a script. */
-const MODULE_OBJECTS = ["module", "exports", "globalThis"]
+/** Names that every file can have for an object with its exports. */
+const MODULE_OBJECTS = ["module", "exports"]
 /** What gives such an object for the name of a file. */
 const LOADERS: ReadonlySet<string> = new Set(["require", "createRequire"])
 
@@ -807,7 +807,8 @@ class Mentions {
         return () => false
       }
     }
-    return (generic) => !open.has(generic)
+    // Each function of a script is a member of the global object, which has many names and can go anywhere.
+    return (generic) => !open.has(generic) && (generic.node.getSourceFile() as SourceFile).externalModuleIndicator !== undefined
   }
 
   #namedBy(node: Node, parent: Node): CollectedGeneric | "unknown" | undefined {

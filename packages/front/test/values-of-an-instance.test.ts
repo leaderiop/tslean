@@ -36,12 +36,12 @@ async function lowered(tsconfig: string): Promise<Extracted> {
 }
 
 /** The program of some files, by their names. */
-async function programOf(files: Readonly<Record<string, string>>): Promise<Extracted> {
+async function programOf(files: Readonly<Record<string, string>>, options: object = {}): Promise<Extracted> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-values-"))
   try {
     mkdirSync(dir, { recursive: true })
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
-    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: OPTIONS, files: Object.keys(files) }))
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...OPTIONS, ...options }, files: Object.keys(files) }))
     return await extracted(join(dir, "tsconfig.json"), dir)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -126,12 +126,19 @@ describe("nothing is said when the generic is named anywhere but in a call that 
     ["the object of the module, by the default export", { "g.ts": G, "b.ts": 'import other from "./c.ts"\nconst use = (m: { readonly f: (x: number) => number }, x: number): number => m.f(x)\nexport const too = (x: number): number => use(other, x)\n', "c.ts": 'import * as g from "./g.ts"\nexport { g as default }\n' }, false],
     ["the object of the module, by `require`", { "g.ts": G, "b.ts": 'declare const require: (name: string) => { readonly f: (x: number) => number }\nexport const too = (x: number): number => require("./g.ts").f(x)\n' }, false],
     ["a call through an object of the module that another module exports", { "g.ts": G, "b.ts": 'import { g } from "./c.ts"\nexport const too = (x: 1 | 2): number => g.f(x)\n', "c.ts": 'export * as g from "./g.ts"\n' }, true],
-    ["an object of exports that is only read", { "g.ts": G, "b.ts": 'export const nan = (): number => globalThis.Number.NaN\n' }, true],
+    ["an object of exports that only gives a member", { "g.ts": G, "b.ts": 'declare const module: { readonly id: number }\nexport const id = (): number => module.id\n' }, true],
+    ["the object of the module, by its own name for it", { "g.ts": `${G}declare const module: { readonly exports: { readonly f: (x: number) => number } }\nexport const own = (x: number): number => [module.exports].map((m) => m.f(x))[0] ?? 0\n` }, false],
     ["a key of the object of the module", { "g.ts": G, "b.ts": 'import * as g from "./g.ts"\nexport const too = (x: number): number => g["f"](x)\n' }, false],
     ["a call in another generic", { "g.ts": `${G}export function h<U>(x: U): U { return f(x) }\nexport const via = (x: number): number => h(x)\n` }, false],
     ["the default export of the module", { "g.ts": `${G}export default f\n`, "b.ts": 'import other from "./g.ts"\nexport const too = (x: number): number => [x].map(other)[0] ?? 0\n' }, false],
   ])("%s", async (_, files, whole) => {
     expect(saidOf(await programOf(files))).toEqual(whole ? [said] : [])
+  }, 60_000)
+  it("a function of a script, which is a member of the global object under each name of that", async () => {
+    const use = "const use = (m: { readonly f: (x: number) => number }, x: number): number => m.f(x)\nconst too = (x: number): number => use(global, x)\n"
+    const made = await programOf({ "g.ts": G.replaceAll("export ", ""), "a.ts": use, "global.d.ts": "declare const global: typeof globalThis\n" }, { module: "esnext", moduleResolution: "bundler" })
+    expect(made.program.modules.flatMap((module) => module.functions).map(({ name }) => name)).toContain("f__num")
+    expect(saidOf(made)).toEqual([])
   }, 60_000)
 })
 
