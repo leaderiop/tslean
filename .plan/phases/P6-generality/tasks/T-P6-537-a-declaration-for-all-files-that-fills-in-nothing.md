@@ -8,10 +8,19 @@ owner: obj-O6
 claimed_at: "2026-12-31T11:32Z"
 size: S
 priority: normal
-depends_on: [T-P6-498]
+depends_on: [T-P6-498, T-P6-779]
 human_gate: null
 touches:
   - "packages/front/src/lower/package-types.ts"
+  - "packages/front/src/lower/packages-alone.ts"
+  - "packages/front/src/lower/visible-calls.ts"
+  - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/global-declarations.test.ts"
+  - "packages/front/test/declared-for-all-files.test.ts"
+  - "packages/front/test/missing-answers.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-visible-calls/**"
   - "packages/front/test/values-of-a-package.test.ts"
   - "spec/components/005-tsir-v0.md"
 kpis: [TSL-S2]
@@ -49,6 +58,9 @@ Known about it already:
 - `declare module "x"` has two names, that of the module and those inside; a package that imports `"x"` counts for each.
 - The names a package asks of `typeof globalThis` stand inside a type literal, in an index or in a key (`(typeof globalThis)["X"]`), and an alias can stand between.
 - Where the program cannot tell, the declaration counts, as today.
+
+## Way taken (obj-O6, 2026-12-31, after T-P6-779)
+T-P6-779 opens the packages a second time without the project. So nothing has to be told of what a package can mean: the types of what a package gives are read in that second program, where the project declares nothing. What it would fill in is not there, and what it does not fill in costs nothing. No list of names of the global object, and no reading of what a declaration says. The two other questions of T-P6-779 stay: each import leads to the same files in both programs, and no declaration file of the project stands on the way to the package.
 
 ## Instructions
 1. Red first: the rows for what must be free.
