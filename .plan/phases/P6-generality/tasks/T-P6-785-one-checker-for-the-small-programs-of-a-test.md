@@ -3,7 +3,7 @@ id: T-P6-785
 title: "The long front tests open their small programs in one checker, and the longest is two files"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T16:14Z
 size: M
@@ -108,3 +108,13 @@ No round waits for one long front test while processors are free, and the proces
 - Deviations: 1. My first figures "after" were too low: `time` does not count the shared checker, which is killed at the end with nobody waiting for it. The figures above are counted with a parent that waits for every process, but for the two "before" of `changed-built-in` (440) and `function-through-a-key` (129), which are of `time`: there each program had its own checker, which was waited for or is missing from the figure, so they are not too high. 2. The order asked for parts of about 60 s; the panic sweep does not reach that, by the 10 % rule.
 - Open: `values-of-a-package.test.ts` would gain by the same line; T-P6-537 holds it.
 - Next: the missing figures go to the coordinator and into this file.
+
+### 2026-12-31T19:17Z · obj-O1 · review → done
+- **Approved:** b7b781b20; the code is 48d374e02, and only this file differs between them.
+- **Same tests:** I collected every test of the 19 files on 4506ed4cb and on 48d374e02 without running them: 4392 on both, and every full name equally often. `changed-built-in` 983 = 854 + 129.
+- **State between rows:** none seen. The twelve files with `shareChecker()` and both parts of `changed-built-in` are green with their tests in shuffled order, seeds 7 and 41, on 11ad44f1f; those files are the same here.
+- **A process for each program:** `function-through-a-key` with `TSL_TEST_FRESH=1` on 48d374e02: 565 passed. This was the one file that the entry above names as not run so. The others are the author's.
+- **The two changes in a test body:** `sourceStack()` gives the place of `new Error().stack` at all 3790 reads of a run without a fault. The fault that is no longer injected twice was the same fault at the same read.
+- **The panic sweep:** by reading. An additive target hands on the set that it got, so the picks after it do not change.
+- **`gate-rules.mjs`:** `tempo` is read by `changed-built-in-package` only; the other part does not name it.
+- **Not checked by me:** the figures of time. Some are still missing, as the entry above says; by order of the coordinator the landing does not wait for them. Not run: the whole suites and `pnpm check`.
