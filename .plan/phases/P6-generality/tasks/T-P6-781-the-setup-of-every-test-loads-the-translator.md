@@ -133,3 +133,6 @@ From the newest record of each of 1,271 test files (30,831 s of running time tog
 - **With T-P6-630:** a trial join has no conflict and no type error.
 - **May follow:** T-P6-630 gives `staticImports` its types. Then `opened as null` in `tests-of-packages.test.ts` and the comment above it ("The script has no types") are needless. Without the cast the types are green too (tried on the join).
 - **Not run:** `pnpm check` (the sentinel, PROTOCOL §9.2). Whole suites: in the gate. The gain is calculated and not measured, as the author says.
+
+### 2026-12-31T20:06Z · a091-successor-2 · note: the effect in the first landing of the translator
+- The gate of T-P6-766: 105 test files did not have to run. Their records add up to 529 s. The front end was changed too, so most of the front tests ran.

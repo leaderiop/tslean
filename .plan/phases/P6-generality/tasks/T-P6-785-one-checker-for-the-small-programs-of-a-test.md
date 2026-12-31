@@ -118,3 +118,26 @@ No round waits for one long front test while processors are free, and the proces
 - **The panic sweep:** by reading. An additive target hands on the set that it got, so the picks after it do not change.
 - **`gate-rules.mjs`:** `tempo` is read by `changed-built-in-package` only; the other part does not name it.
 - **Not checked by me:** the figures of time. Some are still missing, as the entry above says; by order of the coordinator the landing does not wait for them. Not run: the whole suites and `pnpm check`.
+
+### 2026-12-31T20:06Z · a091-successor-2 · note: the figures that were missing
+Processor seconds, main and then the branch directly after each other, one file at a time, every test passed. One run per side; processor time varies by about 20 % with the load.
+
+| file | before | after |
+|---|---|---|
+| changed-built-in (now two files) | 360.7 | 64.3 + 76.4 |
+| changed-node-globals | 150.0 | 41.7 |
+| function-through-a-key | 103.2 | 52.3 |
+| changed-built-in-table | 95.2 | 42.1 |
+| node-modules-that-run-code | 85.0 | 42.7 |
+| held-early | 84.9 | 70.4 |
+| types-that-lie | 52.7 | 42.3 |
+| shown-target | 48.6 | 36.8 |
+| script-files | 45.5 | 21.6 |
+| members-handed-on | 30.0 | 15.5 |
+| code-out-of-a-package | 27.8 | 19.1 |
+| module-state-package | 27.2 | 16.0 |
+| imported-files | 26.5 | 11.4 |
+| sum | 1137.3 | 552.6 |
+
+- No file is dearer, so none is taken back.
+- The longest part of changed-built-in took 78 s by the clock at load 41; the whole file took 308 s at load 38.

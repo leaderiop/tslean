@@ -88,3 +88,14 @@ Already compiled: `axiom-audit`, `verify-matcher-deps`, `check-lean-axioms.mjs`,
 - **Shown red, what the author had not shown:** without the repository in its helper, a row of `library-takes-no-part` is red ("expected 'text' to be 'compiled'").
 - **Run by me, each file alone through `low.mjs`, all green.** On 172bef423: `step-record` 150, `check-steps-empty` 11, step 81 (12 scenarios equal), the gate parts `guards`, `static-steps` and `source-readers`. On 942e33651, which has the same code but for step 81 and the table of `step-record`: `lean-judge-build` 17, `library-takes-no-part` 19, `lean-compiled-refused` 10, `lean-compiled-files` 4, `every-name-has-an-owner` 3, `axiom-audit` 29, `lean-audit` 59, `verdict` 75.
 - **Not run:** `pnpm check` (the sentinel, PROTOCOL §9.2). Whole suites, `cli` and `script-tests`: in the gate.
+
+### 2026-12-31T20:06Z · a091-successor-2 · note: the seconds before and after, out of the records
+| what | before | after |
+|---|---|---|
+| check step 81 | 91 to 227 s (ten runs) | 103 and 77 s |
+| lean-compiled-files | 328 to 589 s | 239 and 165 s |
+| lean-compiled-refused | 86 to 195 s | 92 s |
+| every-name-has-an-owner | 174 to 209 s | 160 and 279 s |
+| library-takes-no-part | about 400 s | about 400 s |
+
+- Only `lean-compiled-files` is clearly shorter. The other runs lie within what the load of the machine does, or do not change.
