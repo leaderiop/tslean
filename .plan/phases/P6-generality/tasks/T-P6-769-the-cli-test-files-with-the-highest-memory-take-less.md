@@ -51,8 +51,8 @@ More files of the cli suite fit beside one another, with the same rows.
 ## Acceptance criteria
 - [x] A table: file, processor seconds and peak, before and after, measured in the same way; none of the six over 3.5 GiB.
 - [x] Every row that was there is there and green.
-- [ ] The table of memory by which the suite places its files has the new peaks.
-- [ ] After landing: the first gate that runs the suite, its elapsed time and the memory counted, beside the last one before.
+- [x] The table of memory by which the suite places its files has the new peaks.
+- [x] After landing: the first gate that runs the suite, its elapsed time and the memory counted, beside the last one before.
 
 ### 2026-12-31T07:29Z · obj-O7 · claimed → review
 Each file alone, processor seconds and peak of the whole process tree, sampled every half second:
@@ -81,3 +81,16 @@ Each file alone, processor seconds and peak of the whole process tree, sampled e
 - **Limits:** the author shows no gain in seconds; the gain is the peak of memory.
 - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
 - **Valid for:** a move where range-diff shows only "=".
+
+### 2026-12-31T09:26Z · obj-O7 · the first gate, and the table of memory
+The cli suite, as landing place 2 reported it; memory is the most that was counted, of a limit of 16 GiB:
+
+| run | elapsed | processor time | memory |
+|---|---|---|---|
+| with this task, first run (main bea27bd81) | 1,725 s | 7,824 s | 13.0 GiB |
+| with this task, second run (main efa33bc68) | 2,138 s | 8,174 s | 10.3 GiB |
+| without it, place 2 (3003b966b, one row red) | 2,216 s | 8,575 s | 11.1 GiB |
+| without it, place 1 (red) | 2,194 s | 8,516 s | 11.9 GiB |
+
+- **No gain of the whole suite is shown.** The two runs with this task differ by more than either differs from those without it, the machine was loaded, and the number of reused files was not the same. What is shown is the peak of each file alone.
+- **The table of memory** has the new peaks: verdict 2,713 MiB, kept-library 2,911, lean-wall-reach 2,831, library-takes-no-part-cli 2,677, lean-wall 2,706, walled-build 2,726. It takes the newest record of a file from any worktree, so a branch that does not have this task yet writes the old peak again: at 10:26 the newest record of five of the six was such a one. This ends when the open branches are on this main.
