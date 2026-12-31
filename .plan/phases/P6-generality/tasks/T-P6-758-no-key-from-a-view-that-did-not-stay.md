@@ -19,6 +19,7 @@ touches:
   - "spec/scripts/extraction-dashboard.ts"
   - "scripts/lib/gate-rules.mjs"
   - "tests/pipe-11-lean-run.test.ts"
+  - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
 evidence: []
@@ -41,6 +42,7 @@ The row of `tests/gate-together-made.test.ts` "nothing moves: it ran once, in th
 2. The row says who started the check, not when.
 3. No check of the gate writes a tracked file while suites run beside it. On 2026-12-31 at 03:28:26 `script-steps-lean` wrote `.reports/data/extraction-dashboard.json` again with the same bytes, and
    the record of a `cli-suite` of 1,760 s was not kept ("the worktree changed during the run"). The step compares and is red when the file is old; it writes with `--write` only. The rule in `scripts/heavy.mjs` stays.
+   The sentence of the protocol that names this file as one that `pnpm check` writes gets a true reason.
 
 ## Acceptance criteria
 - [ ] Rows for a view that goes in the first run, for one that loses files in the second, and for one that is exchanged; each has a key on the code before.
