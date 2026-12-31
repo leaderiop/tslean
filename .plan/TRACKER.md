@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 176 |
-| `claimed` | 19 |
+| `todo` | 175 |
+| `claimed` | 20 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1102,7 +1102,7 @@ Sizes: S = 616, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-628](phases/P6-generality/tasks/T-P6-628-a-counterexample-of-a-method-is-no-fault-of-ts-lean.md) | `ts-lean analyze` calls a counterexample of a method a fault of ts-lean | drt | S |  | T-P6-610 |  | `done` | obj-O6 |
 | [T-P6-629](phases/P6-generality/tasks/T-P6-629-the-list-of-open-test-files-is-empty.md) | 49 of the 61 test files with type errors have none, and the three known failures are gone | process | M |  | T-P6-606 |  | `done` | obj-O7-rev-421 |
 | [T-P6-630](phases/P6-generality/tasks/T-P6-630-the-last-twelve-test-files-with-type-errors.md) | The last eight test files have no type error, and the list is empty | process | M |  | T-P6-629, T-P6-447, T-P6-452, T-P6-456, T-P6-512, T-P6-520, T-P6-573, T-P6-584, T-P6-587, T-P6-595, T-P6-599, T-P6-603, T-P6-613, T-P6-614, T-P6-622, T-P6-624, T-P6-329, T-P6-638, T-P6-645, T-P6-651 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-631](phases/P6-generality/tasks/T-P6-631-a-proxy-beside-a-class.md) | A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them | front | M |  | T-P6-329 |  | `todo` | — |
+| [T-P6-631](phases/P6-generality/tasks/T-P6-631-a-proxy-beside-a-class.md) | A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them | front | M |  | T-P6-329 |  | `claimed` | obj-O9 |
 | [T-P6-632](phases/P6-generality/tasks/T-P6-632-date-and-null-in-the-exchange-format.md) | The exchange format between Node and Lean has `Date` and `null`, so the date functions of a library are compared | drt | L | ★ | T-P6-314, T-P6-610 |  | `done` | obj-O7-rev-421 |
 | [T-P6-633](phases/P6-generality/tasks/T-P6-633-the-joint-gate-looks-for-lake-first.md) | the gate for several branches says that lake or z3 is missing before it stacks them | process | S |  | — |  | `done` | landing-2 |
 | [T-P6-634](phases/P6-generality/tasks/T-P6-634-each-check-writes-what-its-files-took.md) | Each check writes down what its test files took, so the shadow mode can say whether skipping would pay | process | S |  | T-P6-520 |  | `done` | obj-O2 |

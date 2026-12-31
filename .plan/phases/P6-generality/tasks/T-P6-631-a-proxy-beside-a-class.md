@@ -3,9 +3,9 @@ id: T-P6-631
 title: "A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-31T08:57Z
 size: M
 priority: normal
 depends_on: [T-P6-329]
@@ -50,3 +50,6 @@ A class is an object that others can write (`Fields.prototype.doubled = …`), a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T08:57Z · obj-O9 · claimed
+- Branch `tsl/T-P6-631`, on main, on the coordinator's order. Nothing of it was on main or on a branch. Counted first: no file of the scored libraries has `Proxy`, `WeakRef` or `eval`, and the 2 `TSL-E244` there have other causes, so it brings 0 declarations of them. First slice: `new Proxy` with a handler that is written in place.
