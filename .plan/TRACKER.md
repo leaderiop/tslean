@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 171 |
-| `claimed` | 15 |
-| `in-progress` | 2 |
+| `claimed` | 13 |
+| `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1063 |
+| `done` | 1066 |
 | `dropped` | 37 |
 | **total** | **1304** |
 
@@ -1101,14 +1101,14 @@ Sizes: S = 622, M = 520, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-627](phases/P6-generality/tasks/T-P6-627-the-comparison-runs-the-module-form-of-the-project.md) | The comparison runs a file in the module form that the project states | drt | M |  | T-P6-626 |  | `done` | obj-O1 |
 | [T-P6-628](phases/P6-generality/tasks/T-P6-628-a-counterexample-of-a-method-is-no-fault-of-ts-lean.md) | `ts-lean analyze` calls a counterexample of a method a fault of ts-lean | drt | S |  | T-P6-610 |  | `done` | obj-O6 |
 | [T-P6-629](phases/P6-generality/tasks/T-P6-629-the-list-of-open-test-files-is-empty.md) | 49 of the 61 test files with type errors have none, and the three known failures are gone | process | M |  | T-P6-606 |  | `done` | obj-O7-rev-421 |
-| [T-P6-630](phases/P6-generality/tasks/T-P6-630-the-last-twelve-test-files-with-type-errors.md) | The last eight test files have no type error, and the list is empty | process | M |  | T-P6-629, T-P6-447, T-P6-452, T-P6-456, T-P6-512, T-P6-520, T-P6-573, T-P6-584, T-P6-587, T-P6-595, T-P6-599, T-P6-603, T-P6-613, T-P6-614, T-P6-622, T-P6-624, T-P6-329, T-P6-638, T-P6-645, T-P6-651 |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-630](phases/P6-generality/tasks/T-P6-630-the-last-twelve-test-files-with-type-errors.md) | The last eight test files have no type error, and the list is empty | process | M |  | T-P6-629, T-P6-447, T-P6-452, T-P6-456, T-P6-512, T-P6-520, T-P6-573, T-P6-584, T-P6-587, T-P6-595, T-P6-599, T-P6-603, T-P6-613, T-P6-614, T-P6-622, T-P6-624, T-P6-329, T-P6-638, T-P6-645, T-P6-651 |  | `done` | obj-O7-rev-421 |
 | [T-P6-631](phases/P6-generality/tasks/T-P6-631-a-proxy-beside-a-class.md) | A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them | front | M |  | T-P6-329 |  | `done` | obj-O9 |
 | [T-P6-632](phases/P6-generality/tasks/T-P6-632-date-and-null-in-the-exchange-format.md) | The exchange format between Node and Lean has `Date` and `null`, so the date functions of a library are compared | drt | L | ★ | T-P6-314, T-P6-610 |  | `done` | obj-O7-rev-421 |
 | [T-P6-633](phases/P6-generality/tasks/T-P6-633-the-joint-gate-looks-for-lake-first.md) | the gate for several branches says that lake or z3 is missing before it stacks them | process | S |  | — |  | `done` | landing-2 |
 | [T-P6-634](phases/P6-generality/tasks/T-P6-634-each-check-writes-what-its-files-took.md) | Each check writes down what its test files took, so the shadow mode can say whether skipping would pay | process | S |  | T-P6-520 |  | `done` | obj-O2 |
 | [T-P6-635](phases/P6-generality/tasks/T-P6-635-proven-only-where-every-step-passed.md) | A theorem is PROVEN only when no step that failed or did not run says anything about it; else the report says that nothing is established, and why | evidence | M | ★ | T-P6-615 |  | `done` | obj-O7 |
 | [T-P6-636](phases/P6-generality/tasks/T-P6-636-the-oracle-is-what-its-build-made.md) | `drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make | evidence | S | ★ | T-P6-615, T-P6-635 |  | `done` | obj-O7 |
-| [T-P6-637](phases/P6-generality/tasks/T-P6-637-a-method-is-replayed-on-an-object-that-its-constructor-makes.md) | `ts-lean analyze` replays a method on an object that a call of its class makes | drt | M |  | T-P6-628 |  | `claimed` | obj-O9 |
+| [T-P6-637](phases/P6-generality/tasks/T-P6-637-a-method-is-replayed-on-an-object-that-its-constructor-makes.md) | `ts-lean analyze` replays a method on an object that a call of its class makes | drt | M |  | T-P6-628 |  | `done` | obj-O9 |
 | [T-P6-638](phases/P6-generality/tasks/T-P6-638-a-remembered-red-alone-ends-with-its-inputs.md) | A remembered "red alone" ends when a file that the red run read has changed | process | S |  | T-P6-622 |  | `done` | obj-O3 |
 | [T-P6-639](phases/P6-generality/tasks/T-P6-639-an-input-that-the-query-does-not-read-is-no-encoder-bug.md) | `ts-lean analyze` says "encoder bug" of an optional parameter or a tuple that the function does not read | drt | S |  | T-P6-628, T-P6-643 |  | `done` | obj-O6 |
 | [T-P6-640](phases/P6-generality/tasks/T-P6-640-a-module-whose-loading-throws-or-has-not-ended.md) | A module whose loading throws or has not ended: its functions are proved as if every constant had its value, and no entry says so | front | M | ★ | — |  | `done` | obj-O9 |
@@ -1250,7 +1250,7 @@ Sizes: S = 622, M = 520, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-777](phases/P6-generality/tasks/T-P6-777-a-late-fault-is-never-lost-without-a-word.md) | a late fault is not lost without a word when a DRT worker is stopped | drt | S | ★ | T-P6-616 |  | `done` | obj-O1-rev-430 |
 | [T-P6-778](phases/P6-generality/tasks/T-P6-778-a-function-in-the-assignment-of-its-own-local.md) | A function that is made inside the assignment of a local it reads sees the new value: refused, not answered with the old one | front | S | ★ | — |  | `done` | obj-O9 |
 | [T-P6-779](phases/P6-generality/tasks/T-P6-779-every-declaration-for-all-files-is-counted.md) | Every way in which a project declares a name for all files is counted, so a package's type that comes from there is not taken for the package's word | front | S | ★ | — |  | `claimed` | obj-O6 |
-| [T-P6-780](phases/P6-generality/tasks/T-P6-780-a-reader-of-a-report-does-not-load-the-runner.md) | A reader of a comparison's report does not load the worker that runs programs | process | S |  | — |  | `claimed` | obj-O7 |
+| [T-P6-780](phases/P6-generality/tasks/T-P6-780-a-reader-of-a-report-does-not-load-the-runner.md) | A reader of a comparison's report does not load the worker that runs programs | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-781](phases/P6-generality/tasks/T-P6-781-the-setup-of-every-test-loads-the-translator.md) | The setup of every test file loads the whole translator, and a recorded door at translate does not pay | process | S |  | — |  | `claimed` | obj-O3 |
 | [T-P6-782](phases/P6-generality/tasks/T-P6-782-analyze-asks-the-solver-for-the-arguments-of-the-constructor.md) | `ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields | drt | M |  | T-P6-637 |  | `todo` | — |
 | [T-P6-783](phases/P6-generality/tasks/T-P6-783-our-lean-program-is-loaded-compiled-in-the-tests.md) | Tests and the check of the recorded scenarios read our Lean program as text where the compiled one is there | process | S |  | — |  | `claimed` | obj-O7 |

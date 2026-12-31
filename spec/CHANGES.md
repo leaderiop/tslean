@@ -9,6 +9,9 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.614 | 2026-12-31 | [CCR-EL-783](changes/CCR-EL-783.md) | T-P6-780 | behaviors/006-p4-drt, components/009-drt-encoding | |
+| 1.613 | 2026-12-31 | [CCR-EL-782](changes/CCR-EL-782.md) | T-P6-630 | process/definitions-of-done | |
+| 1.612 | 2026-12-31 | [CCR-EL-778](changes/CCR-EL-778.md) | T-P6-637 | components/010-smt-analyzer | |
 | 1.611 | 2026-12-31 | [CCR-EL-781](changes/CCR-EL-781.md) | T-P6-778 | components/007-ownership-tier1 | |
 | 1.610 | 2026-12-31 | [CCR-EL-776](changes/CCR-EL-776.md) | T-P6-631 | components/016-construct-coverage | |
 | 1.609 | 2026-12-31 | [CCR-EL-716](changes/CCR-EL-716.md) | T-P6-716 | components/013-tsl-report | |
