@@ -79,6 +79,27 @@ describe("a constant that holds a function which throws a declared type (T-P6-35
     await probe(modules, guards, "ConstantUntypedThrower")
   })
 
+  it("has the error type of a field that it puts one into, and so has the function itself (T-P6-722)", { timeout: 900000 }, async () => {
+    const modules = await extracted("fields.ts")
+    const { declarations } = translate(modules)
+    for (const [id, d] of declarations) expect(d, id).toMatchObject({ status: "emitted" })
+    expect(declarations.get(`v:${DIR}/elsewhere.ts#strict`)).toMatchObject({ errorType: "opaque" })
+    const node = await exportsOf("fields.ts")
+    expect(Object.keys(node)).toHaveLength(5)
+    const thrownBy = (name: string): unknown => {
+      try {
+        return `${name} gave ${node[name]!(-3 as never)}`
+      } catch (error) {
+        return error
+      }
+    }
+    const guards = Object.keys(node).flatMap((name) => [
+      valueGuard(`${name} ${numberTerm(2)}`, numberTerm(node[name]!(2 as never))),
+      throwGuard(`${name} ${numberTerm(-3)}`, thrownBy(name), null, modules.at(-1)!),
+    ])
+    await probe(modules, guards, "ConstantDeclaredThrowerInAField")
+  })
+
   it("is refused where it stands when its functions throw at two types, a record field being one", { timeout: 900000 }, async () => {
     const modules = await extracted("refused.ts")
     const { declarations } = translate(modules)
@@ -92,7 +113,7 @@ describe("a constant that holds a function which throws a declared type (T-P6-35
     expect(refusal("twoTypes")).toBe(at(strict, `\`other\` at \`${space("refused.ts")}.Record_Worse\``))
     expect(refusal("typedAndNot")).toBe(at("`untyped` at `TsLean.TslValue`", strict))
     expect(refusal("writtenAndNot")).toBe(at("a function in its place at `TsLean.TslValue`", strict))
-    for (const name of ["inField", "inFieldOfList", "lambdaInField", "fieldAndThrower"]) expect(refusal(name), name).toBe(at("a record field at `TsLean.TslValue`", strict))
+    expect(refusal("besideAField")).toBe(at("a record field at `TsLean.TslValue`", strict))
     // A value holds no function: refused for the throw at load, not for two types.
     const fallible = "TSL-E502: has a fallible initialiser (not a pure term): it"
     expect(refusal("value")).toBe(`${fallible} uses a function that may throw (JavaScript fails to load the module when an initialiser throws)`)

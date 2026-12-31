@@ -45,7 +45,7 @@ async function fixture() {
 describe("a closure has the type its place wants (T-P6-722)", () => {
   it("Lean compiles every function of the fixture, and what they give is what Node gives", { timeout: 900000 }, async () => {
     const { mod, translation, run, guards, probe } = await fixture()
-    expect(mod.constants.map((c) => [c.name, translation.declarations.get(c.id)?.status])).toEqual(["emptyConstant", "mappedConstant", "checkedConstant"].map((name) => [name, "emitted"]))
+    expect(mod.constants.map((c) => [c.name, translation.declarations.get(c.id)?.status])).toEqual(["emptyConstant", "mappedConstant", "checkedConstant", "holdsIt"].map((name) => [name, "emitted"]))
     expect(mod.functions.filter((f) => translation.declarations.get(f.id)?.status !== "emitted").map((f) => f.name)).toEqual([])
     expect(run.length).toBeGreaterThan(20)
     // Both ends occur, so neither kind of guard is idle.
@@ -78,7 +78,7 @@ describe("a closure has the type its place wants (T-P6-722)", () => {
     expect(errorType("refusing")).toBe("opaque")
     for (const name of ["refusingNumber", "refusingAlone", "takesClosure", "alone"]) expect({ name, errorType: errorType(name) }).toMatchObject({ name, errorType: { declared: { k: "ref" } } })
     // Lean converts no error at a call: what such a declaration calls has its error type, and what calls that, and what this one calls.
-    for (const name of ["checked", "checkedMaker", "checkedOne", "checkedCall", "besideACall", "inAnArgument", "afterACall", "checkedNine", "bothChecks", "second", "secondAlone"]) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "opaque" })
+    for (const name of ["checked", "checkedMaker", "checkedOne", "checkedCall", "besideACall", "inAnArgument", "afterACall", "checkedNine", "bothChecks", "second", "secondAlone", "inLambda", "byName", "byConstant", "aloneInLambda", "aloneByName", "aloneCaught", "aloneByConstant"]) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "opaque" })
     // The name of a module function takes the field's error type where it stands, so these stay generic.
     for (const name of ["later", "deep", "many", "maybe", "sum", "makeResult", "makeMakerOfModule", "plainCall", "plainMap", "plainList", "eitherMaker", "makerOfMakers", "listOfMakers", "next"]) expect({ name, errorType: errorType(name) }).toEqual({ name, errorType: "generic" })
   })

@@ -24,17 +24,15 @@ export const writtenAndNot: readonly Step[] = [(n) => {
   if (n < 0) throw "s"
   return n
 }, strict]
-export const inField: Box = { step: strict }
-export const inFieldOfList: readonly Box[] = [{ step: plain }, { step: held }]
-export const lambdaInField: Box = { step: (n) => held(n) + 1 }
 export const value: number = held(3) + 1
 export const valueOfTwo: number = held(3) + other(2)
 export const inEffect = (n: number): Effect.Effect<number> => Effect.gen(function* () { return held(n) })
+// The field has `TslValue`, and the thrower stands beside it, not in it.
+export const besideAField: readonly [Box, Step] = [{ step: plain }, strict]
 // No declared thrower in a field: a value, as before.
 export const plainField: Box = { step: plain }
 export const untypedField: Box = { step: untyped }
 export const readsField = (n: number): number => { const g = untypedField.step; return g(n) }
 export const stepOfField: Step = plainField.step
-export const fieldAndThrower: readonly Step[] = [plainField.step, held]
 // The field is the other constant's: this one holds one declared thrower.
 export const boxAndThrower: readonly [Box, Step] = [plainField, held]

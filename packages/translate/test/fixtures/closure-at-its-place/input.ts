@@ -327,6 +327,33 @@ export const makeCheckedCaught = (n: number): One => ({
 export const checkedInField = (n: number): number => read(makeCheckedLambda(n)) + readStep(makeCheckedName(), n) + read(makeCheckedCaught(n))
 export const checkedConstant: One = { get: checkedNine }
 export const checkedConstantRead = (n: number): number => (n > 1 ? read(checkedConstant) : n)
+// Each of these throwers is met at one place alone, which nothing reads: a lambda, a name, a `throw`, a constant.
+const inLambda = (n: number): number => {
+  if (n > 3) throw refusal(n)
+  return n
+}
+const byName = (n: number): number => {
+  if (n > 3) throw refusal(n)
+  return n
+}
+const byConstant = (n: number): number => {
+  if (n > 3) throw refusal(n)
+  return n
+}
+const holdsIt: (n: number) => number = byConstant
+export const aloneInLambda = (n: number): One => ({ get: () => inLambda(n) })
+export const aloneByName = (): Step => ({ at: byName })
+export const aloneCaught = (n: number): One => ({
+  get: () => {
+    try {
+      if (n > 1) throw refusal(n)
+      return n
+    } catch {
+      return -1
+    }
+  },
+})
+export const aloneByConstant = (n: number): One => ({ get: later(holdsIt(n)) })
 // ---- and so has what calls it, and what that calls
 const second = (n: number): number => {
   if (n > 4) throw refusal(n)

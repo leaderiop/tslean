@@ -99,7 +99,8 @@ export interface ProgramIndex {
    * or it reads a function value out of a record field, or writes one typed under its own `ε` into it (a plain
    * `structure` cannot be generic in `ε`, so the field is `_ → JsResult TslValue _`), closed over call and value edges across modules (T-OUT-11). A superset of `throws`. */
   fixedError(fn: string): boolean
-  /** The declaration meets a function-typed record field itself or through a callee that does (the part of `fixedError` that
+  /** The declaration meets a function-typed record field itself or through a callee that does, or it throws a declared type and is called or
+   * named by one that does (T-P6-722) (the part of `fixedError` that
    * overrides a DECLARED thrown type too: a record shape's field is `_ → JsResult TslValue _`, whatever the function throws). */
   meetsFunctionField(fn: string): boolean
   /** An `extCall` reachable over call and value edges, across modules. */
