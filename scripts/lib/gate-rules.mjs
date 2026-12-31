@@ -94,7 +94,7 @@ export const DOCUMENT_READERS = [
   [".github/", named("tests", "ci-scope nightly-workflow")],
   [".reports/tsl/census/generality/", named("tests", "census-against-node census-generality")],
   [".reports/tsl/mutation-cost/", named("tests", "test-time-budget")],
-  ["spec/README.md", named("tests", "check-step-10-adapter check-step-10-plan-lint")],
+  ["spec/README.md", named("tests", "check-step-10-plan-lint")],
   ["spec/process/", named("tests", "check-dod-table")],
   ["spec/subset/", named("tests", "run-check-known-failures")],
   ["docs/unsupported-features.md", named("packages/front/test", "construct-coverage")],
@@ -103,7 +103,7 @@ export const DOCUMENT_READERS = [
  * The tests that read the files of `PLAN_PATHS` in this repository as they are (T-P6-601), so a change of a task or of the protocol alone can make them red: `scripts/plan-checks.mjs` runs
  * them. `scripts/check-gate-readers.mjs` is red when the record of another test says that it read one.
  */
-export const PLAN_READERS = named("tests", "check-plan check-step-10-adapter check-step-10-plan-lint lean-canary qadi-figure-guard unsound-programs-open-tasks")
+export const PLAN_READERS = named("tests", "check-plan check-step-10-plan-lint lean-canary qadi-figure-guard unsound-programs-open-tasks")
 
 /**
  * The `script:` steps of the full check: their command, whether it starts Lean, and what they read. No record says what a script reads, so
@@ -251,7 +251,7 @@ const HANDED_OVER = "scripts/lib/handed-over.mjs"
 const PIPELINE = [FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/"]
 
 /** The tests that read what is in scripts/ or how vitest is set up, by name. Every other one names its script. */
-export const READ_THE_FOLDER = ["check-dod-table", "check-step-10-adapter", "longest-first-order", "pipe-11-lean-run"].map((name) => `tests/${name}.test.ts`)
+export const READ_THE_FOLDER = ["check-dod-table", "longest-first-order", "pipe-11-lean-run"].map((name) => `tests/${name}.test.ts`)
 
 /**
  * The code of the scripts, the helpers and the tests, as `testsThatName` looks at it. Who asks about many files makes it once and hands it to each question (T-P6-755): to read

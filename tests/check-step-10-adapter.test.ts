@@ -1,9 +1,8 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
-import { present } from "./support/present.ts"
 import { loadPlan, main as checkPlanMain, STATUS_ORDER, validatePlan } from "../scripts/check-plan.mjs"
 import { run } from "../scripts/check-steps/10-plan-lint.mjs"
 import { defaultGit, defaultRunNode } from "../scripts/lib/plan-lint-spawn.mjs"
@@ -14,6 +13,8 @@ import { runCommand } from "./support/run-command.mjs"
  * (scripts/check-steps/10-plan-lint.mjs), driven against three scratch repositories under os.tmpdir(): `good`, where
  * `node scripts/check-plan.mjs` passes, `broken`, a copy that differs by one task whose status the loader rejects, and
  * `stale`, a copy whose plan is valid but whose .tasks/TRACKER.md is stale, so only the tracker flag decides the outcome.
+ * Their plan has two tasks and is written here (T-P6-784): no row asks about the plan of this repository, and three copies of it took longer than the limit
+ * on a loaded machine. The check-plan.mjs that reads it is the real one.
  * Nothing is written inside the repository tree. tests/check-step-10-plan-lint.test.ts covers the process-free logic.
  */
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -41,32 +42,54 @@ function silently<T>(fn: () => T): T {
   }
 }
 
-/** A scratch repo: what scripts/check-plan.mjs loads, node_modules linked (js-yaml), one empty commit on `main`. */
-function scratchRepo(name: string, from?: string): string {
-  const root = path.join(parent, name)
-  if (from === undefined) {
-    mkdirSync(path.join(root, "spec"), { recursive: true })
-    for (const entry of [".plan", ".tasks", "scripts"]) cpSync(path.join(repoRoot, entry), path.join(root, entry), { recursive: true })
-    cpSync(path.join(repoRoot, "spec", "README.md"), path.join(root, "spec", "README.md"))
-    symlinkSync(path.join(repoRoot, "node_modules"), path.join(root, "node_modules"))
-  } else {
-    cpSync(from, root, { recursive: true, verbatimSymlinks: true, filter: (src) => path.basename(src) !== ".git" })
+const OWN_TASK = ".tasks/epics/TRK/tasks/T-TRK-01-scratch.md"
+
+/** A task file as check-plan.mjs wants it. */
+function task(id: string, phase: string, more: Record<string, unknown> = {}): string {
+  const front = { id, title: `Task ${id}`, phase, lane: "process", status: "todo", owner: null, claimed_at: null, size: "S", priority: "normal", depends_on: [], human_gate: null, touches: [`files/${id}.txt`], kpis: [], adrs: [], evidence: [], ...more }
+  return `---\n${Object.entries(front).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\n---\n\n# ${id}\n`
+}
+
+/** The smallest plan with a task under each of the two roots, so both trackers are made. */
+const PLAN: Record<string, string> = {
+  ".plan/phases/M0-scratch/README.md": "# M0 — Scratch phase\n",
+  ".plan/phases/M0-scratch/tasks/T-M0-01-scratch.md": task("T-M0-01", "M0"),
+  ".tasks/epics/TRK/README.md": "# TRK — Scratch epic\n",
+  [OWN_TASK]: task("T-TRK-01", "TRK", { decision: ["D-01"], findings: ["T1"], fulfils: [], relates: [] }),
+  ".tasks/epics/TRK/tasks/T-TRK-EXIT-scratch.md": task("T-TRK-EXIT", "TRK", { depends_on: ["T-TRK-01"], decision: ["D-01"], findings: [], fulfils: [], relates: [] }),
+  ".tasks/decisions/D-01-scratch.md": "---\nid: D-01\ntitle: \"Scratch decision\"\nstatus: decided\n---\n",
+  ".tasks/FINDINGS.md": "| Finding | Summary |\n|---|---|\n| T1 | Summary of T1 |\n",
+}
+
+/** The first scratch repo: the plan above, a copy of the real check-plan.mjs (a link would not run as the main script), its modules and node_modules linked, one empty commit on `main`. */
+function scratchRepo(root: string): void {
+  for (const [file, text] of Object.entries(PLAN)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+    writeFileSync(path.join(root, file), text)
   }
-  const git = (args: string[]) => runCommand("git", args, { cwd: root, env: childEnv() })
+  mkdirSync(path.join(root, "scripts"))
+  cpSync(path.join(repoRoot, "scripts", "check-plan.mjs"), path.join(root, "scripts", "check-plan.mjs"))
+  symlinkSync(path.join(repoRoot, "scripts", "lib"), path.join(root, "scripts", "lib"))
+  symlinkSync(path.join(repoRoot, "node_modules"), path.join(root, "node_modules"))
   for (const args of [
     ["init", "--quiet", "--initial-branch=main"],
     ["-c", "user.name=t-trk-14", "-c", "user.email=t-trk-14@invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "--allow-empty", "-m", "scratch"],
   ]) {
-    const result = git(args)
+    const result = runCommand("git", args, { cwd: root, env: childEnv() })
     if (result.code !== 0) throw new Error(`git ${args.join(" ")} failed in ${root}: ${result.stderr}`)
   }
+}
+
+/** A copy of `good` with its history, under another name. */
+function copyOfGood(name: string): string {
+  const root = path.join(parent, name)
+  cpSync(good, root, { recursive: true, verbatimSymlinks: true })
   return root
 }
 
 /** Break one task with a status the loader's own STATUS_ORDER does not contain, and confirm the loader rejects it. */
 function breakOneTask(root: string): void {
-  const dir = path.join(root, ".tasks", "epics", "TRK", "tasks")
-  const file = path.join(dir, present(readdirSync(dir).filter((name) => name.endsWith(".md")).sort()[0]))
+  const file = path.join(root, OWN_TASK)
   const invalid = `${STATUS_ORDER.join("-")}-not-a-status`
   const text = readFileSync(file, "utf8")
   const next = text.replace(/^status: .*$/m, `status: ${invalid}`)
@@ -78,12 +101,13 @@ function breakOneTask(root: string): void {
 
 beforeAll(() => {
   parent = realpathSync(mkdtempSync(path.join(tmpdir(), "tsl-step10-spawn-")))
-  good = scratchRepo("good")
-  // Fresh trackers in the good copy, so it passes even the strict form, whatever state the checked-out tree is in.
+  good = path.join(parent, "good")
+  scratchRepo(good)
+  // Fresh trackers in the good copy, so it passes even the strict form.
   expect(silently(() => checkPlanMain(["--write"], good))).toBe(0)
-  broken = scratchRepo("broken", good)
+  broken = copyOfGood("broken")
   breakOneTask(broken)
-  stale = scratchRepo("stale", good)
+  stale = copyOfGood("stale")
   const tracker = path.join(stale, ".tasks", "TRACKER.md")
   writeFileSync(tracker, `${readFileSync(tracker, "utf8")}\nt-trk-14: a line the generator does not write\n`)
 })
