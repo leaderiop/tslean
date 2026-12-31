@@ -22,7 +22,7 @@
  * depend on the date since.
  *
  * NOTHING IS REUSED on GitHub Actions, under `TSL_CHECK_PROFILE=local`, with `TSL_CHECK_FRESH=1` or `--fresh`, and in the first full
- * check of a commit of main after `DAILY_MS`. Then `FRESH_TESTS` is set too, so that no test takes an answer that was made before. That run is the test of the reuse itself: it finds what no list holds, as what one test
+ * check of a commit of main after the daily net has not been full for `LATE_MS` (./net.mjs, T-P6-749). `scripts/net.mjs` runs that net in parts. Then `FRESH_TESTS` is set too, so that no test takes an answer that was made before. That run is the test of the reuse itself: it finds what no list holds, as what one test
  * file leaves for another in the memory of a shared worker (`isolate: false`; T-P6-379 removed the cases that were known). Every
  * file whose record would have been used must be green with the same number of tests. When one is not, the reuse is
  * turned off for the machine (`<records>/OFF`) and the check is red, until somebody has looked. Each file is judged by itself (T-P6-524): one that
@@ -52,6 +52,7 @@ import { harmSince } from "./memory-scope.mjs"
 import { FRONT, nothingKnown } from "./front-doors.mjs"
 import { sha256 } from "./record-key.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
+import { isOverdue, keepMix, LATE_MS, noteCompared, stateOf, writeNet } from "./net.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
@@ -68,7 +69,6 @@ const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason
 const NOTHING_REUSED = "test-reuse: every test file runs in vitest: "
 
 /** A little less than a day, so that a check at the same hour is not a minute too early. */
-export const DAILY_MS = 23 * 3_600_000
 
 const KEEP_MS = 60_000
 
@@ -79,7 +79,6 @@ export const MIN_FOR_MODULES = 8
 const RED_ALONE = "red alone"
 
 const OFF = "OFF"
-const DAILY = "daily.json"
 /**
  * The variables that tell the tests to take no answer that was made before: the shared extractions and the checkers that stay open
  * (`packages/front/test/support/reuse.ts`, T-P6-393), and the kept answers of Lean (`packages/translate/test/support/lean-probe-cache.ts`,
@@ -135,11 +134,6 @@ export function turnOn(directory) {
   rmSync(path.join(directory, OFF), { force: true })
 }
 
-const isDue = (directory, now) => {
-  const last = readJson(path.join(directory, DAILY))
-  return !(Number.isFinite(last?.at) && now - last.at >= 0 && now - last.at < DAILY_MS)
-}
-
 /** The test files that a list of known failures names: vitest runs them always, so that the list is judged. */
 export const listedFiles = (list) => new Set(list.map(({ id }) => id.split(" > ")[0]))
 
@@ -150,11 +144,11 @@ export const isOfMain = (root) => {
 }
 
 const MOST_REASONS = 5
-const ONCE_A_DAY = "once a day the check of main reuses nothing"
+const NET_IS_OPEN = `the daily net has not been full for ${LATE_MS / 3_600_000} hours, so this check of main reuses nothing`
 
-/** Why the full check that starts now reuses nothing at all, neither test files nor check-steps, or null: it is the first one of a commit of main in a day. */
+/** Why the full check that starts now reuses nothing at all, neither test files nor check-steps, or null: it is one of a commit of main, and the net (./net.mjs) is overdue. */
 export function dailyReason({ root, directory, now = Date.now() }) {
-  return directory !== null && offReason(directory) === null && isDue(directory, now) && isOfMain(root) ? ONCE_A_DAY : null
+  return directory !== null && offReason(directory) === null && isOverdue(directory, now) && isOfMain(root) ? NET_IS_OPEN : null
 }
 
 /**
@@ -293,7 +287,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     log(`test-reuse: no record counts for ${why.size} files: ${reasons.slice(0, MOST_REASONS).join("; ")}${reasons.length > MOST_REASONS ? `; and ${reasons.length - MOST_REASONS} other reasons` : ""}`)
   }
 
-  const daily = ofMain && isDue(directory, now)
+  const daily = ofMain && isOverdue(directory, now)
   if (fresh !== null || daily) {
     const load = sampleLoad(loadNow)
     const suites = suiteDirectory(env)
@@ -304,7 +298,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       places: (file) => markable(directory, file, tree, keyOf),
       suites: greenSuites(suites, root).map((suite) => ({ ...suite, marks: marksOfSuites(suites) })),
     })
-    return everything(fresh ?? ONCE_A_DAY, { ...FRESH_TESTS, ...fewer([...files.keys()]), [MARKS]: marks.folder }, async (results, { excused = false, red = false } = {}) => {
+    return everything(fresh ?? NET_IS_OPEN, { ...FRESH_TESTS, ...fewer([...files.keys()]), [MARKS]: marks.folder }, async (results, { excused = false, red = false } = {}) => {
       load.stop()
       // An answer of Lean ends the reuse also when the run left no report.
       const answers = wrongAnswers(directory)
@@ -325,8 +319,11 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       }
       const differences = answers === null ? [] : [answers]
       const sharing = []
+      const held = []
       const isRight = (file) => {
-        if (!unexplained) marks.clear(file)
+        if (unexplained) return
+        marks.clear(file)
+        held.push(file)
       }
       for (const [file, { record }] of known) {
         const result = results.get(file)
@@ -365,15 +362,25 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       }
       log(`test-reuse: ${known.length} records would have been used, ${differences.length} of them wrong`)
       sayWhy()
+      const mix = keepMix(directory, marks.mix(), now)
+      if (mix !== null) log(`test-reuse: which files shared a process is in ${mix}`)
+      const harmed = harm()
+      // What a process that was ended for its memory did not see is not compared.
+      const net = noteCompared(directory, harmed === null ? held : [], now)
+      log(`test-reuse: ${harmed === null ? held.length : 0} files compared with their records`)
       marks.end({ keepSuites: red || unexplained || differences.length + sharing.length > 0 })
       if (differences.length > 0) {
         turnOff(differences)
         return [...differences.map(isWrong), ...sharing]
       }
       if (sharing.length > 0) return sharing
-      const harmed = harm()
       if (daily && harmed !== null) log(`test-reuse: ${harmed}: the next check of main compares again`)
-      else if (daily) writeFileSync(path.join(directory, DAILY), JSON.stringify({ at: now, commit: commitOf(root) }))
+      else if (daily) {
+        // This check has made all the check-steps again.
+        const { isFull, open } = stateOf({ ...net, steps: now }, { inUse: known.map(([file]) => file), unknown: [...why.keys()] }, now)
+        writeNet(directory, (next) => Object.assign(next, { steps: now, tried: now }, isFull ? { full: now } : {}))
+        if (!isFull) log(`test-reuse: the net is NOT FULL: ${open.length} files were not compared, or have no record of this tree. The next checks of main reuse, and write the records`)
+      }
       return []
     })
   }

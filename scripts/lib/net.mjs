@@ -1,0 +1,128 @@
+/**
+ * What the net under the records has compared, and when (T-P6-749). The net is: every test file whose record is in use runs once in `FULL_MS` with nothing kept
+ * and no shared work (`FRESH_TESTS` of test-reuse.mjs), and gives what its record says. A file counts from the run that compared it. A new record alone does not
+ * count: the run that made it may have used what was kept.
+ *
+ * `scripts/net.mjs` runs the net in parts. When it has not been full for `LATE_MS`, the next check of a commit of main is the complete one.
+ */
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import path from "node:path"
+
+const HOUR = 3_600_000
+/** A file that was compared so long ago is in the next parts. */
+export const DUE_MS = 23 * HOUR
+/** The net is full when no comparison is older. */
+export const FULL_MS = 30 * HOUR
+/** So long after the net was full, the check of main compares everything; and a file that waits so long goes before that check. */
+export const LATE_MS = 36 * HOUR
+/** A complete check that found no records to compare leaves the net open. The checks after it reuse for so long, and write the records. */
+export const AGAIN_MS = 6 * HOUR
+const KEPT_MIXES = 100
+
+const place = (directory) => path.join(directory, "net.json")
+const isTime = (value) => value === undefined || Number.isFinite(value)
+
+/** `{ files: { <file>: { at?, since? } }, steps?, full?, tried? }`: `at` is the last comparison, `since` when the file was first missed. What cannot be read is empty: then it is all compared again. */
+export function readNet(directory) {
+  try {
+    const net = JSON.parse(readFileSync(place(directory), "utf8"))
+    const times = [net.steps, net.full, net.tried, ...Object.values(net.files).flatMap(({ at, since }) => [at, since])]
+    if (times.every(isTime)) return net
+  } catch {
+    // none yet, or damaged
+  }
+  return { files: {} }
+}
+
+/** Two at once can lose the notes of one of them: these files are compared once more. */
+export function writeNet(directory, change) {
+  const net = readNet(directory)
+  change(net)
+  mkdirSync(directory, { recursive: true })
+  const next = `${place(directory)}.${process.pid}`
+  writeFileSync(next, JSON.stringify(net))
+  renameSync(next, place(directory))
+  return net
+}
+
+export const noteCompared = (directory, files, at) =>
+  writeNet(directory, (net) => {
+    for (const file of files) net.files[file] = { at }
+  })
+
+const age = (at, now) => (at !== undefined && now >= at ? now - at : Infinity)
+
+/**
+ * How the net stands for the files `inUse`, whose records a check would use now. `unknown` are those without a record of this tree that could have one: they keep it
+ * open too. `open` has the files and "the check-steps" that nobody compared within `FULL_MS`; `oldest` is the longest wait, of a file that was never compared since it was first missed.
+ */
+export function stateOf(net, { inUse, unknown = [] }, now) {
+  const ageOf = (file) => age(net.files[file]?.at, now)
+  const waits = (file) => Math.min(ageOf(file), age(net.files[file]?.since, now))
+  const steps = age(net.steps, now)
+  const open = [...inUse, ...unknown].filter((file) => ageOf(file) > FULL_MS)
+  const waiting = inUse.map(waits).filter(Number.isFinite)
+  return {
+    compared: inUse.filter((file) => ageOf(file) <= FULL_MS).length,
+    open,
+    steps,
+    oldest: Math.max(0, ...waiting),
+    isFull: inUse.length > 0 && open.length === 0 && steps <= FULL_MS,
+    isLate: waiting.some((ms) => ms >= LATE_MS) || (Number.isFinite(steps) && steps >= LATE_MS),
+  }
+}
+
+/** Must the next check of main compare everything? */
+export function isOverdue(directory, now) {
+  const { full, tried } = readNet(directory)
+  return age(full, now) >= LATE_MS && age(tried, now) >= AGAIN_MS
+}
+
+/** A generator of numbers from 0 to 1 that gives the same ones for the same seed (mulberry32). */
+function numbers(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32
+  }
+}
+
+/** The files of the next part, about `budgetMs` of test time and at least one: first those that hold the net open, the longest wait first, then a draw by `seed` among those that are due, so that others meet each day. */
+export function nextPart(net, inUse, { now, seed, budgetMs, msOf }) {
+  const draw = numbers(seed)
+  const ageOf = (file) => age(net.files[file]?.at, now)
+  const waits = (file) => Math.min(ageOf(file), age(net.files[file]?.since, now))
+  const drawn = new Map([...inUse].sort().map((file) => [file, draw()]))
+  const late = inUse.filter((file) => ageOf(file) > FULL_MS).sort((a, b) => waits(b) - waits(a) || drawn.get(a) - drawn.get(b))
+  const due = inUse.filter((file) => ageOf(file) >= DUE_MS && ageOf(file) <= FULL_MS).sort((a, b) => drawn.get(a) - drawn.get(b))
+  const part = []
+  let ms = 0
+  for (const file of [...late, ...due]) {
+    if (part.length > 0 && ms + msOf(file) > budgetMs) continue
+    part.push(file)
+    ms += msOf(file)
+  }
+  return part
+}
+
+// Which files shared a process, in the order in which they ran there: a red that comes from such a neighbour can be made again.
+
+/** Keeps `text`, a line `<process> <file>` for each file, and returns where; null for nothing. */
+export function keepMix(directory, text, at) {
+  if (text === "") return null
+  const folder = path.join(directory, "mixes")
+  mkdirSync(folder, { recursive: true })
+  const kept = path.join(folder, `${new Date(at).toISOString().replaceAll(":", "-")}.${process.pid}.txt`)
+  writeFileSync(kept, text)
+  for (const old of readdirSync(folder).sort().slice(0, -KEPT_MIXES)) rmSync(path.join(folder, old), { force: true })
+  return kept
+}
+
+/** The files that ran in the process of `file` up to it, in their order. */
+export function neighbours(text, file) {
+  const lines = text.split("\n").filter((line) => line !== "").map((line) => [line.slice(0, line.indexOf(" ")), line.slice(line.indexOf(" ") + 1)])
+  const at = lines.findLastIndex(([, name]) => name === file)
+  return at === -1 ? [] : lines.slice(0, at + 1).filter(([pid]) => pid === lines[at][0]).map(([, name]) => name)
+}

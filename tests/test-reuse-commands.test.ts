@@ -4,6 +4,7 @@ import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { testFilesAtATime } from "../scripts/lib/check-slots.mjs"
 import { greenCounts } from "../scripts/lib/suite-record.mjs"
+import { readNet, writeNet } from "../scripts/lib/net.mjs"
 import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
 import { turnOn } from "../scripts/lib/test-reuse.mjs"
 import { commit, DATA, dir, environment, GIT, git, install, LEAF, LEAN, linux, node, PACKAGE, put, root, store, test, useRepository } from "./support/reuse-repository.ts"
@@ -137,7 +138,7 @@ describe.runIf(linux)("the commands", () => {
     expect(last.text).toContain("heavy: RECORDED")
   })
 
-  it("the vitest phase of the full check: once a day everything, then the records, and a wrong record makes it red", () => {
+  it("the vitest phase of the full check: everything when the net is overdue, then the records, and a wrong record makes it red", () => {
     install()
     put("tests/known-failures.json", "[]\n")
     // As TypeScript does, it asks in every folder above; a check has another temporary folder each time.
@@ -147,8 +148,8 @@ describe.runIf(linux)("the commands", () => {
     const check = (extra: Record<string, string> = {}) => node(["scripts/run-check.mjs", "--tests-only"], { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_MIN_FREE_GB: "0", TSL_PARTIAL_OK: "1", ...extra })
     const daily = check()
     expect(daily, daily.text).toMatchObject({ status: 0 })
-    expect(daily.text).toContain("test-reuse: every test file runs in vitest: once a day the check of main reuses nothing")
-    expect(daily.text).toContain("run-check: every check-step runs, none is reused (once a day the check of main reuses nothing)")
+    expect(daily.text).toContain("test-reuse: every test file runs in vitest: the daily net has not been full for 36 hours, so this check of main reuses nothing")
+    expect(daily.text).toContain("run-check: every check-step runs, none is reused (the daily net has not been full for 36 hours, so this check of main reuses nothing)")
     expect(daily.text).toContain("0 records would have been used, 0 of them wrong")
     const next = check()
     expect(next, next.text).toMatchObject({ status: 0 })
@@ -173,6 +174,40 @@ describe.runIf(linux)("the commands", () => {
     expect(check().text).toContain("THE REUSE IS OFF")
   })
 
+  it("the net in parts: a part compares the files that are due and says which shared a process; a wrong record makes it red with both values (T-P6-749)", () => {
+    install()
+    put("tests/known-failures.json", "[]\n")
+    commit("known")
+    const queue = { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_MIN_FREE_GB: "0" }
+    const net = (...args: string[]) => node(["scripts/net.mjs", ...args], queue)
+    const steps = (hours: number) => writeNet(store, (next) => Object.assign(next, { steps: Date.now() - hours * 3_600_000 }))
+    steps(1) // the steps of the real repository have nothing to judge here
+    const none = net()
+    expect(none, none.text).toMatchObject({ status: 3 })
+    expect(none.text).toContain("have no record of this tree")
+    expect(run().status).toBe(0)
+    const part = net()
+    expect(part, part.text).toMatchObject({ status: 0 })
+    expect(part.text).toMatch(/net: a part: 4 files, drawn with the seed \d+: /)
+    expect(part.text).toContain("net: 4 of the 4 files compared\n")
+    expect(part.text).toContain("net: FULL: 4 of 4 files compared within 30.0 h, 0 open; ")
+    expect(readNet(store).full).toBeGreaterThan(0)
+    const mix = /which files shared a process is in (\S+)/.exec(part.text)![1]!
+    expect(readFileSync(mix, "utf8").trim().split("\n").map((line) => line.replace(/^\d+ /, "")).sort()).toEqual([DATA, LEAF, LEAN, PACKAGE].sort())
+    expect(net().text).toContain("net: nothing is due")
+    const again = net("--again", mix, LEAF)
+    expect(again, again.text).toMatchObject({ status: 0 })
+    // What waits too long is said before the next check of main.
+    writeNet(store, (next) => (next.files[LEAF] = { at: Date.now() - 37 * 3_600_000 }))
+    expect(net("--state").status).toBe(4)
+    writeRecord(store, { ...readRecord(store, LEAF)!, counts: { passed: 2, failed: 0, skipped: 0 } })
+    const wrong = net()
+    expect(wrong, wrong.text).toMatchObject({ status: 1 })
+    expect(wrong.text).toContain(`A RECORD WAS WRONG, the reuse is now OFF on this machine, tell the owner: ${LEAF}: recorded 2 passed`)
+    expect(wrong.text).toContain("net: 0 of the 1 files compared; not compared: ")
+    expect(net()).toMatchObject({ status: 5 })
+  })
+
   it("the vitest phase for named files: only these, with the records, never as the daily run, and red for a name nobody has", () => {
     install()
     put("tests/known-failures.json", "[]\n")
@@ -182,7 +217,7 @@ describe.runIf(linux)("the commands", () => {
     const first = check([LEAF])
     expect(first, first.text).toMatchObject({ status: 0 })
     expect(first.text).toContain("1 test files: 0 reused, 1 ran alone, 0 run in vitest")
-    expect(first.text).not.toContain("once a day")
+    expect(first.text).not.toContain("the daily net")
     expect(node(["scripts/test-record.mjs", "run", LEAF], settings).text, "the record is that of any other check").toContain("1 reused, 0 ran alone")
     put("packages/p/test/fixtures/in.json", "8\n")
     const second = check([LEAF, "packages/p/test/d"])
@@ -201,7 +236,7 @@ describe.runIf(linux)("the commands", () => {
     const all = check([LEAF], { TSL_CHECK_FRESH: "1" })
     expect(all, all.text).toMatchObject({ status: 0 })
     expect(all.text).toMatch(/ Test Files {2}1 passed \(1\)/)
-    expect(existsSync(path.join(store, "daily.json")), "main is still due").toBe(false)
+    expect(readNet(store), "main is still due").toEqual({ files: { [LEAF]: { at: expect.any(Number) } } })
   })
 
   it("a file that is red alone and does not run again makes each command red, with no file left for vitest", () => {

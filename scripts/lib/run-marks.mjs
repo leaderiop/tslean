@@ -12,6 +12,8 @@ import { mark, newRun, unmark } from "./marks.mjs"
 export const MARKS = "TSL_TEST_MARKS"
 const PLAN = "plan.json"
 const STRAY = "stray"
+/** Where the workers of the run in `folder` write which files share a process. No test file has this name. */
+export const mixOf = (folder) => path.join(folder, "mix.txt")
 
 export const sameCounts = (a, b) => ["passed", "failed", "skipped"].every((state) => (a[state] ?? 0) === (b[state] ?? 0))
 
@@ -37,6 +39,8 @@ export function marksFor({ root, files, marks, places, suites }) {
     markAgain: (again) => again.forEach((file) => marker.mark(file, places(file))),
     /** The files that vitest has started. */
     seen: () => files.filter((file) => existsSync(path.join(folder, encodeURIComponent(file)))),
+    /** A line `<process> <file>` for each file that ran, in their order. */
+    mix: () => (existsSync(mixOf(folder)) ? readFileSync(mixOf(folder), "utf8") : ""),
     /** Was there an error that belongs to no file? */
     stray: () => existsSync(path.join(folder, STRAY)),
     end({ keepSuites }) {

@@ -4,7 +4,7 @@
  */
 import path from "node:path"
 import { noteLive } from "./memory-scope.mjs"
-import { markerIn, MARKS } from "./run-marks.mjs"
+import { markerIn, MARKS, mixOf } from "./run-marks.mjs"
 
 export default class LiveReporter {
   #notes = new Map()
@@ -14,6 +14,7 @@ export default class LiveReporter {
   onInit(vitest) {
     this.#errors = () => vitest.state.getUnhandledErrors()
     this.#marker = markerIn(process.cwd())
+    if (this.#marker !== null) vitest.provide("TSL_MIX", mixOf(process.env[MARKS]))
     // The workers start later: a test that runs vitest itself has nothing to do with these records.
     delete process.env[MARKS]
   }

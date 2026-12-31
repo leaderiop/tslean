@@ -7,7 +7,8 @@ import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
 import { fitsBeside, LEAST_WORKERS, limitHere, MOST_PASSED, roomOf, sizes, workersFor } from "../scripts/lib/file-memory.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
-import { DAILY_MS, dailyReason, eachOf, isOfMain, FRESH_TESTS, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
+import { dailyReason, eachOf, isOfMain, FRESH_TESTS, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
+import { AGAIN_MS, LATE_MS, readNet } from "../scripts/lib/net.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 import { useUserSystemd } from "./support/user-systemd.ts"
 
@@ -673,10 +674,10 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(await run.settle(green())).toEqual([])
   })
 
-  it("the check of main runs everything once a day; a check of another commit, one that left no report, and one that failed to compare do not count", async () => {
+  it("the check of main runs everything when the net is overdue; a check of another commit, one that left no report, and one that failed to compare do not count", async () => {
     await recorded()
     const now = Date.now()
-    const daily = "test-reuse: every test file runs in vitest: once a day the check of main reuses nothing"
+    const daily = "test-reuse: every test file runs in vitest: the daily net has not been full for 36 hours, so this check of main reuses nothing"
     expect(await start({ now })).toMatchObject({ vitest: [], env: {} })
     const crashed = await start({ ofMain: true, now })
     expect([crashed.vitest, out]).toEqual([null, [daily]])
@@ -688,10 +689,36 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(whole.env, "the tests share no work").toEqual({ TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "again", TSL_TEST_MARKS: expect.any(String) })
     expect(await whole.settle(green())).toEqual([])
     expect(out).toContain("test-reuse: 4 records would have been used, 0 of them wrong")
-    expect((await start({ ofMain: true, now: now + DAILY_MS - 1 })).vitest).toEqual([])
-    expect((await start({ ofMain: true, now: now + DAILY_MS })).vitest).toBeNull()
-    writeFileSync(path.join(store, "daily.json"), "damaged")
+    expect((await start({ ofMain: true, now: now + LATE_MS - 1 })).vitest).toEqual([])
+    expect((await start({ ofMain: true, now: now + LATE_MS })).vitest).toBeNull()
+    writeFileSync(path.join(store, "net.json"), "damaged")
     expect((await start({ ofMain: true, now })).vitest).toBeNull()
+  })
+
+  it("a complete check without records to compare fills no net: the checks after it reuse, and write them (T-P6-749)", async () => {
+    const now = Date.now()
+    const empty = await start({ ofMain: true, now })
+    expect(empty.vitest).toBeNull()
+    expect(await empty.settle(green())).toEqual([])
+    expect(out).toContain("test-reuse: 0 files compared with their records")
+    expect(out.at(-1)).toContain("the net is NOT FULL: ")
+    expect(readNet(store).full).toBeUndefined()
+    expect((await start({ ofMain: true, now: now + AGAIN_MS - 1 })).vitest).not.toBeNull()
+    expect((await start({ ofMain: true, now: now + AGAIN_MS })).vitest).toBeNull()
+  })
+
+  it("only a file that held is noted as compared, also beside one whose record was wrong; none of a run that is red for no file's sake (T-P6-749)", async () => {
+    await recorded()
+    const now = Date.now()
+    const stray = await start({ fresh: "--fresh", now })
+    await stray.settle(green(), { red: true })
+    expect(readNet(store).files).toEqual({})
+    await recorded()
+    const run = await start({ fresh: "--fresh", now })
+    expect(await run.settle(green({ [LEAF]: { green: false, counts: { passed: 0, failed: 1, skipped: 0 } } }), { red: true })).toHaveLength(1)
+    const { files } = readNet(store)
+    expect(Object.keys(files).sort()).toEqual(ALL.filter((file) => file !== LEAF && file !== GIT).sort())
+    expect(files[DATA]).toEqual({ at: now })
   })
 
   it.each<readonly [string, Parameters<typeof green>[0], string]>([
@@ -920,11 +947,11 @@ describe.runIf(linux)("a test file that was live when the kernel ended a process
     const run = await start({ ofMain: true, kills })
     died = true
     expect(await run.settle(green())).toEqual([])
-    expect(existsSync(path.join(store, "daily.json"))).toBe(false)
+    expect(readNet(store)).toEqual({ files: {} })
     const next = await start({ ofMain: true, kills })
     expect(next.vitest).toBeNull()
     await next.settle(green())
-    expect(existsSync(path.join(store, "daily.json"))).toBe(true)
+    expect(readNet(store).full).toBeGreaterThan(0)
   })
 })
 
@@ -932,11 +959,11 @@ it("the daily run is for a commit of main, on a machine with records whose reuse
   mkdirSync(store, { recursive: true })
   const now = Date.now()
   const reason = (directory: string | null = store) => dailyReason({ root, directory, now })
-  expect(reason()).toBe("once a day the check of main reuses nothing")
+  expect(reason()).toBe("the daily net has not been full for 36 hours, so this check of main reuses nothing")
   expect(reason(null)).toBeNull()
-  writeFileSync(path.join(store, "daily.json"), JSON.stringify({ at: now - DAILY_MS + 1 }))
+  writeFileSync(path.join(store, "net.json"), JSON.stringify({ files: {}, full: now - LATE_MS + 1 }))
   expect(reason()).toBeNull()
-  writeFileSync(path.join(store, "daily.json"), JSON.stringify({ at: now - DAILY_MS }))
+  writeFileSync(path.join(store, "net.json"), JSON.stringify({ files: {}, full: now - LATE_MS }))
   expect(reason()).not.toBeNull()
   writeFileSync(path.join(store, "OFF"), "")
   expect(reason()).toBeNull()

@@ -1,0 +1,138 @@
+/**
+ * The net under the records, in parts (T-P6-749, PROTOCOL §9.2, scripts/lib/net.mjs). For the watcher of main, on a commit of main whose check was green: that check
+ * has just written the records that are compared here.
+ *
+ *   node scripts/net.mjs                         runs the next part, about `BUDGET_MS` of test time, or all check-steps
+ *   node scripts/net.mjs --state                 says how the net stands, and runs nothing
+ *   node scripts/net.mjs --again <mix> <file>    runs the files that shared a process with <file> up to it, in one process, as in the part that wrote <mix>
+ *
+ * A part is `run-check.mjs --tests-only` with nothing kept and no shared work. A file that differs from its record runs once more alone in the same way; a record that is
+ * wrong is reported with both values and dropped, and the reuse is off. A test that ran out of time under load and is green alone is no difference (scripts/lib/load-flakes.mjs).
+ *
+ * To give way is not to start the next part. A part waits in the heavy queue as a run that stands back: at a low weight, behind every landing, and beside them after 30 minutes.
+ *
+ * Exit codes: 0 the net is full, or nothing is due; 3 it is open, and the part, if one ran, was green; 4 a file or the check-steps wait for longer than `LATE_MS` (`--state` only): a part goes before the
+ * next check of main; 5 no result: nothing was compared; 1 red; 2 usage, or not a commit of main.
+ */
+import { spawnSync } from "node:child_process"
+import { randomInt } from "node:crypto"
+import { readFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
+import { keysOf } from "./lib/declared-inputs.mjs"
+import { DUE_MS, FULL_MS, LATE_MS, neighbours, nextPart, readNet, stateOf, writeNet } from "./lib/net.mjs"
+import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason } from "./lib/test-reuse.mjs"
+import { NO_ROOM } from "./lib/temporary-room.mjs"
+
+const ROOT = path.resolve(import.meta.dirname, "..")
+/** Of the time that the files take alone. Four run at once. */
+const BUDGET_MS = 20 * 60_000
+const [FULL, RED, USAGE, OPEN, LATE] = [0, 1, 2, 3, 4]
+/** What `run-check.mjs` leaves out here is no step of the net: vitest and what judges the records after it. */
+const NO_STEP = ["vitest", "gate-readers"]
+
+const say = (line) => console.log(`net: ${line}`)
+const fail = (code, line) => {
+  console.error(`net: ${line}`)
+  process.exit(code)
+}
+const hours = (ms) => (Number.isFinite(ms) ? `${(ms / 3_600_000).toFixed(1)} h` : "never")
+const first = (files, most = 5) => `${files.slice(0, most).join(", ")}${files.length > most ? ` and ${files.length - most} more` : ""}`
+
+/** The files whose record a check would use now, and those without one that could have one. */
+async function filesNow(directory, now) {
+  const tree = worktree(ROOT)
+  const keyOf = keysOf(tree, sharedPart(ROOT), settingsOf(tree))
+  const always = listedFiles(JSON.parse(readFileSync(path.join(ROOT, "tests/known-failures.json"), "utf8")))
+  const found = [...(await testFiles(ROOT)).keys()].filter((file) => !always.has(file)).map((file) => [file, findRecord(directory, file, tree, keyOf, now)])
+  return {
+    inUse: found.filter(([, { record }]) => record !== undefined).map(([file]) => file),
+    unknown: found.filter(([, { record, none }]) => record === undefined && none === undefined).map(([file]) => file),
+    never: found.filter(([, { none }]) => none !== undefined).length,
+  }
+}
+
+const describe = ({ compared, open, steps, oldest }, { inUse, unknown, never }) =>
+  `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${unknown.length > 0 ? `, of which ${unknown.length} have no record of this tree (${first(unknown)})` : ""}; ` +
+  `the longest wait is ${hours(oldest)}; ${never} files can have no key, and run in every check; the check-steps ran ${Number.isFinite(steps) ? `${hours(steps)} ago` : "never"}`
+
+/** Runs `args` of run-check.mjs in the queue, with nothing kept. */
+function check(args) {
+  const command = ["scripts/heavy.mjs", "--kind", "suite", "--", "node", "scripts/run-check.mjs", ...args]
+  const { status, signal, error } = spawnSync(process.execPath, command, { cwd: ROOT, stdio: "inherit", env: { ...process.env, TSL_CHECK_FRESH: "1", TSL_PARTIAL_OK: "1", TSL_CHECK_PROFILE: "ci" } })
+  return error !== undefined ? 127 : (status ?? 128 + os.constants.signals[signal])
+}
+
+function again([mix, file, ...rest]) {
+  if (file === undefined || rest.length > 0) fail(USAGE, "--again takes the file of a mix, and a test file in it")
+  const files = neighbours(readFileSync(mix, "utf8"), file)
+  if (files.length === 0) fail(USAGE, `${file} is not in ${mix}`)
+  say(`${files.length} files in one process: ${files.join(" ")}`)
+  const command = ["scripts/heavy.mjs", "--kind", "suite", "--", "npx", "vitest", "run", "--maxWorkers=1", ...files]
+  process.exit(spawnSync(process.execPath, command, { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...FRESH_TESTS, TSL_VITEST_WORKERS: "1", TSL_VITEST_SPAWN_WORKERS: "1" } }).status ?? RED)
+}
+
+const [mode, ...rest] = process.argv.slice(2)
+if (mode === "--again") again(rest)
+if ((mode !== undefined && mode !== "--state") || rest.length > 0) fail(USAGE, "usage: node scripts/net.mjs [--state | --again <mix> <file>]")
+
+const directory = recordDirectory()
+if (directory === null) fail(USAGE, "there are no records here")
+if (!isOfMain(ROOT)) fail(USAGE, "this is no commit of main, and the net is for its records")
+const off = offReason(directory)
+if (off !== null) fail(NO_ROOM, `NO RESULT: the reuse is off, and every check runs everything. It was ${off}`)
+
+const now = Date.now()
+const files = await filesNow(directory, now)
+/** Notes since when a file is missed, and forgets those that are gone. */
+const missed = (net) => {
+  const known = new Set([...files.inUse, ...files.unknown])
+  for (const file of files.inUse) net.files[file] ??= { since: now }
+  for (const [file, { at }] of Object.entries(net.files)) if (!known.has(file) && !(now - at <= LATE_MS)) delete net.files[file]
+}
+/** Says how it stands, and notes when it is full. */
+const conclude = () => {
+  const at = Date.now()
+  const net = readNet(directory)
+  const state = stateOf(net, files, at)
+  if (state.isFull) writeNet(directory, (next) => Object.assign(next, { full: at }))
+  say(`${state.isFull ? "FULL" : "OPEN"}: ${describe(state, files)}`)
+  return state
+}
+
+const net = writeNet(directory, missed)
+if (mode === "--state") {
+  const { isFull, isLate } = conclude()
+  if (isLate) say(`LATE: something waits for ${hours(LATE_MS)} or longer. The next part goes before the check of main`)
+  process.exit(isLate ? LATE : isFull ? FULL : OPEN)
+}
+
+if (!(now - net.steps < DUE_MS)) {
+  const { status, stdout } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--list"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, TSL_CHECK_PROFILE: "ci" } })
+  const steps = stdout.split("\n").filter((name) => name !== "" && !NO_STEP.includes(name))
+  if (status !== 0 || steps.length === 0) fail(RED, "run-check.mjs --list names no step")
+  say(`a part: all ${steps.length} check-steps`)
+  const code = check(["--step", ...steps])
+  if (code === NO_ROOM) fail(NO_ROOM, "NO RESULT: read above")
+  if (code !== 0) fail(RED, `RED: the check-steps with nothing kept (exit code ${code})`)
+  writeNet(directory, (next) => Object.assign(next, { steps: now }))
+} else {
+  const seed = randomInt(2 ** 31)
+  const msOf = (file) => Math.max(...readRecords(directory, file).map(({ ms }) => ms ?? 0), 0)
+  const part = nextPart(net, files.inUse, { now, seed, budgetMs: BUDGET_MS, msOf })
+  if (part.length === 0) {
+    const { isFull } = conclude()
+    say("nothing is due")
+    process.exit(isFull ? FULL : OPEN)
+  }
+  say(`a part: ${part.length} files, drawn with the seed ${seed}: ${part.join(" ")}`)
+  const code = check(["--tests-only", ...part])
+  const after = readNet(directory)
+  const compared = part.filter((file) => after.files[file]?.at >= now)
+  const left = part.filter((file) => !compared.includes(file))
+  say(`${compared.length} of the ${part.length} files compared${left.length > 0 ? `; not compared: ${first(left, 20)}` : ""}`)
+  if (code !== 0 && code !== NO_ROOM) fail(RED, `RED: a part of the net (exit code ${code}). Read above; --again makes the files that shared a process run together`)
+  if (compared.length === 0) fail(NO_ROOM, "NO RESULT: 0 files were compared, so this part says nothing")
+}
+process.exit(conclude().isFull ? FULL : OPEN)
