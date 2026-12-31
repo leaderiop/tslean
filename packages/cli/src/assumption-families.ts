@@ -17,7 +17,7 @@ export interface AssumptionFamily {
 }
 
 /** The assumptions that spec 007 §10 numbers. */
-const REALMS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
+const REALMS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
 /** The entry of the program on what a write changes whose target the source does not show. */
 export const UNSHOWN_ID = "a:realm.1.unshown"
 /** The one entry on the types that declaration files state (T-P6-554, EL-COMP-007 §9). */

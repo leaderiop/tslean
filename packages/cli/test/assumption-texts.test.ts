@@ -115,6 +115,11 @@ const ROWS: Readonly<Record<string, Row>> = {
     files: one("export const f = (d: Date): number => d.getTime()"), holds: 'return typeof M.f(new Date(0)) === "number"',
     breaks: 'return typeof M.f(Object.create(Date.prototype)) === "number"', words: "is an object with a [[DateValue]] internal slot", why: "the object has the prototype alone",
   },
+  "realm.10": {
+    files: one("declare const top: { readonly Math: { abs: (n: number) => number } }\nexport const f = (n: number): number => Math.abs(n)\nexport function other(): void { top.Math.abs = () => 7 }"),
+    holds: "try { M.other() } catch {} return M.f(-1) === 1", breaks: "globalThis.top = globalThis; try { M.other() } catch {} return M.f(-1) === 1",
+    words: "none that only a browser has (e.g. `top`", why: "`top` is the global object there, so the write changes `Math.abs`; Node has no `top`, and the write throws",
+  },
   "realm.8, located": {
     files: one("export const f = (d: Date, g: () => void): boolean => { const a = d.getHours(); g(); return d.getHours() === a }"), holds: "return M.f(new Date(0), () => {})",
     breaks: 'process.env.TZ = "UTC"; return M.f(new Date(0), () => { process.env.TZ = "Asia/Tokyo" })', words: "does not change during the run", why: "the time zone is set between the two reads",
