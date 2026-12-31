@@ -7,6 +7,7 @@ import { argsFromJson, classify, compareValues, generateCases, makeCase, mergeRe
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
 import { idModule, moduleHash, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
+import { jsonFrom } from "../../../tests/support/command-file.ts"
 import { claimInvariants, judgeFidelity, readDrt } from "../src/claims.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
@@ -95,7 +96,6 @@ child.on("close", (code) => process.exit(code ?? 1))
 /** A module whose worker exits while the runner's final settle of it runs: the settle request itself arms the exit. See the F9 rows. */
 const EXIT_IN_SETTLE = `
 import { parentPort } from "node:worker_threads"
-import { jsonFrom } from "../../../tests/support/command-file.ts"
 parentPort.on("message", (call) => { if (call.kind === "settle") setTimeout(() => process.exit(3), 10) })
 export const leakyExit = () => 9
 `
