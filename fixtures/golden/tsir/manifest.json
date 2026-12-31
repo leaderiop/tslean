@@ -1692,5 +1692,23 @@
         "dist/Schema.d.ts"
       ]
     }
+  ],
+  "classMembers": [
+    {
+      "decl": "t:apps/class-service-port.ts#Directory",
+      "members": [
+        {
+          "id": "v:apps/class-service-port.ts#Directory.findUser"
+        }
+      ]
+    },
+    {
+      "decl": "t:apps/signature-history.ts#SignatureHistory",
+      "members": [
+        {
+          "id": "v:apps/signature-history.ts#SignatureHistory.signaturesFor"
+        }
+      ]
+    }
   ]
 }
