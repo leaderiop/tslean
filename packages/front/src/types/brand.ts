@@ -49,6 +49,9 @@ function plainProperties(ctx: TypeMapContext, member: CheckerType): readonly Sym
   return certain(() => ctx.adapter.properties(member))
 }
 
+/** `{}`: every value but `null` and `undefined` is one. */
+export const isEmptyObject = (ctx: TypeMapContext, type: CheckerType): boolean => plainProperties(ctx, type)?.length === 0
+
 /** An object member that says nothing of a string's value: Effect's `Brand`, or a plain object type whose every property is
  * keyed by a unique symbol (a brand), or that has none (`{}`). */
 function isBrandMember(ctx: TypeMapContext, member: CheckerType): boolean {
@@ -60,7 +63,7 @@ function isBrandMember(ctx: TypeMapContext, member: CheckerType): boolean {
 export function isOpenString(ctx: TypeMapContext, type: CheckerType): boolean {
   if (!ctx.adapter.typeFacts(type).has("intersection")) return false
   const members = certain(() => ctx.adapter.intersectionParts(type))
-  return brandedStringBase(ctx, members) !== undefined && members.every((m) => ctx.adapter.typeFacts(m).has("string") || plainProperties(ctx, m)?.length === 0)
+  return brandedStringBase(ctx, members) !== undefined && members.every((m) => ctx.adapter.typeFacts(m).has("string") || isEmptyObject(ctx, m))
 }
 
 /** `{k:"str"}` when the intersection is exactly one primitive `string` member and one or more brand (or `{}`) members; `undefined`

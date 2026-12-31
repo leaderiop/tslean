@@ -20,7 +20,7 @@ import { orderedProperties } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, constantFields, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { fieldSignature } from "./record-shape.ts"
 import { importedClassType, isOwnTopLevel, ownNestedClassType, ownsNameKey, refusedEnumUse } from "./classes.ts"
-import { brandedStringBase, isOpenString } from "./brand.ts"
+import { brandedStringBase, isEmptyObject, isOpenString } from "./brand.ts"
 import { noteMapped } from "./plain-types.ts"
 import { noteRecord, noteTypes, wider, withMembers } from "./declared-values.ts"
 import { flatMembers } from "./substitution.ts"
@@ -532,6 +532,8 @@ export function mapUnion(
         `${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")}: \`${ctx.adapter.typeText(rest[0]!)}\` itself admits ${[...inside].map((k) => (k === "undef" ? "undefined" : "null")).join(" and ")} beneath the \`${none === "undef" ? "undefined" : none === "null" ? "null" : "null | undefined"}\` absent value (an instantiated type parameter or \`void\`)`,
       )
     }
+    // The one nil that `some` has is the nil beside it (`T | undefined` with `T = string | undefined`): it is one value, not two (T-P6-265).
+    if (inside.size > 0) return some
     return { k: "option", some, none }
   }
   if (none !== undefined) {
@@ -1220,7 +1222,7 @@ interface MergedField {
 /** Whether the field may be there and hold `undefined`. (Not asked of the argument of a type parameter: no type but its own is within it, and the
  * field of the parameter then holds as it is.) */
 const holdsUndefined = ({ field, type }: MergedField, adapter: CheckerAdapter): boolean =>
-  isUnknownType(field.type) || field.type.k === "void" || certain(() => adapter.admitsUndefined(type))
+  isUnknownType(field.type) || field.type.k === "void" || field.admitsUndefined === true || certain(() => adapter.admitsUndefined(type))
 
 /** The type of a field without its `undefined`, which `T | undefined` names twice where the argument of `T` does. An optional field has it on its
  * flags, except around a reference (`mapPropertyField`). */
@@ -1269,6 +1271,15 @@ function fieldOfAll(adapter: CheckerAdapter, all: readonly MergedField[], read: 
   return { name: field.name, type: isUndefinedToo ? withUndefined(type) : type, optional }
 }
 
+/** The type of the values of `mapped` that are no nil: what an intersection with `{}` holds. A type with no other value, and one that does not say
+ * which values it has, is refused. */
+function withoutNils(ctx: TypeMapContext, mapped: TsirType | Diagnostic, at: Node): TsirType | Diagnostic {
+  if (isDiagnostic(mapped)) return mapped
+  const present = mapped.k === "option" ? mapped.some : mapped
+  if (absentKinds(present).size === 0 && !isUnknownType(present)) return present
+  return typeDiagnostic(ctx, "TSL-E108", at, "intersection of `{}` with a type that has no value but a nil, or does not say which it has")
+}
+
 export function mapIntersection(
   ctx: TypeMapContext,
   members: readonly CheckerType[],
@@ -1280,6 +1291,9 @@ export function mapIntersection(
     // A nominal brand on a string is its base string (T-P6-71, `./brand.ts`); every other non-object member refuses.
     const branded = brandedStringBase(ctx, members)
     if (branded !== undefined) return wider(branded, members)
+    // `T & {}`, which the checker also gives for `NonNullable<T>` and for the value of `f?: T` (T-P6-265).
+    const others = members.filter((member) => !isEmptyObject(ctx, member))
+    if (others.length === 1 && members.length > 1) return withoutNils(ctx, mapType(ctx, others[0]!, at, depth + 1), at)
     return typeDiagnostic(ctx, "TSL-E108", at, "intersection with a non-object member")
   }
   // A member that carries a call or construct signature would be merged by its properties alone, the signature dropped (T-CHK-29).

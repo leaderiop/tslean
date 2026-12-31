@@ -35,6 +35,23 @@ export function absentKinds(type: TsirType): ReadonlySet<"undef" | "null"> {
   }
 }
 
+/** What the type parameter `type` is bound to in the instance being lowered; `undefined` of any other type. */
+export function boundType(ctx: TypeMapContext, type: CheckerType): TsirType | undefined {
+  if (ctx.typeBindings === undefined || !ctx.adapter.typeFacts(type).has("typeParameter")) return undefined
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  return symbol === undefined ? undefined : ctx.typeBindings.get(ctx.adapter.symbolId(symbol))
+}
+
+/** The nils that the arguments of the type parameters among the members of `type` have (T-P6-265). The checker's type of `f?: T` is
+ * `T | undefined`, which says nothing of them. */
+function boundNils(ctx: TypeMapContext, type: CheckerType): ReadonlySet<"undef" | "null"> {
+  if (ctx.typeBindings === undefined) return new Set()
+  return new Set(certain(() => ctx.adapter.unionParts(type)).flatMap((part) => {
+    const bound = boundType(ctx, part)
+    return bound === undefined ? [] : [...absentKinds(bound)]
+  }))
+}
+
 export const capitalize = (s: string): string => (s === "" ? s : s.charAt(0).toUpperCase() + s.slice(1))
 
 /** How many characters of its parts a synthesized name spells at most. */
@@ -252,7 +269,7 @@ export const propertyShape = (adapter: CheckerAdapter, prop: SymbolRef): { reado
  * hold `undefined` (T-P6-277). A field typed `unknown` says so by its type and carries none. */
 export function recordField(ctx: TypeMapContext, name: string, type: TsirType, prop: SymbolRef, propType: CheckerType): TsirField {
   const { optional } = propertyShape(ctx.adapter, prop)
-  const admits = optional && certain(() => ctx.adapter.admitsUndefined(propType))
+  const admits = optional && (certain(() => ctx.adapter.admitsUndefined(propType)) || boundNils(ctx, propType).has("undef"))
   return admits ? { name, type, optional, admitsUndefined: true } : { name, type, optional }
 }
 
@@ -291,11 +308,16 @@ export function mapPropertyField(
   // would be a second one. A required field is not stripped, so it never keeps the alias here.
   // `x?: T | null` (T-P6-766) keeps its `null`, which is no missing key (`o.x === undefined` is false for it): it is not stripped, and its option has
   // both nils, as a required field of `T | null | undefined` (T-P6-56).
-  const nullable = optional && certain(() => ctx.adapter.unionParts(propType)).some((part) => ctx.adapter.typeFacts(part).has("null"))
+  // So does `x?: T` with `T` bound to a type with `null` (T-P6-265).
+  const parts = optional ? certain(() => ctx.adapter.unionParts(propType)) : []
+  const nullable = parts.some((part) => ctx.adapter.typeFacts(part).has("null")) || (optional && boundNils(ctx, propType).has("null"))
   const stripped = optional && !nullable ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
   const keepsAlias = certain(() => ctx.adapter.aliasSymbol(propType)) !== undefined && certain(() => ctx.adapter.aliasSymbol(stripped)) === undefined
   const declared = keepsAlias ? propType : stripped
-  const mapped = mapType(ctx, declared, at, depth)
+  // `T | undefined` would be an option of the option `T` is bound to: the field has the option of `T`, with both nils below.
+  const present = parts.filter((part) => !ctx.adapter.typeFacts(part).has("undefined"))
+  const bound = nullable && present.length === 1 ? boundType(ctx, present[0]!) : undefined
+  const mapped = bound?.k === "option" ? bound : mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
   // A field that holds an `unknown` value further down (a list of it, a record holding it) is a passthrough too (T-P0-46);
   // the uses pass judges the shapes a binding may hold. Not in a generic instance or a class (`unknownField` false).

@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest"
+import type { TsirType } from "@ts-lean/tsir"
+import { extractProgram } from "../src/extract.ts"
+
+/** T-P6-265: `f?: T` and `NonNullable<T>` in an instance of a generic function. The values are compared with Node in
+ * `packages/translate/test/nonnull-type-parameter.test.ts`. */
+
+const REPO = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+const REFUSED = "packages/front/test/fixtures/nonnull-type-parameter"
+const ACCEPTED = "packages/translate/test/fixtures/nonnull-type-parameter"
+const str: TsirType = { k: "str" }
+
+describe("a type parameter without its nils (T-P6-265)", () => {
+  it("the record of an instance is that of the same type at concrete arguments", async () => {
+    const { program, outcomes } = await extractProgram(`${ACCEPTED}/tsconfig.json`, { repoRoot: REPO })
+    expect(outcomes.filter((o) => o.status === "refused").map((o) => o.decl)).toEqual([])
+    const [module] = program.modules
+    const f = (args: string): unknown => module!.types.flatMap((d) => (d.id.endsWith(`#Box__${args}`) && d.k === "record" ? d.fields : []))
+    expect(f("str")).toEqual([{ name: "f", type: str, optional: true }])
+    expect(f("opt(str,undef)")).toEqual([{ name: "f", type: str, optional: true, admitsUndefined: true }])
+    // A `null` is a value of the field, and no missing key.
+    expect(f("opt(str,null)")).toEqual([{ name: "f", type: { k: "option", some: str, none: "both" }, optional: true }])
+    expect(f("opt(str,both)")).toEqual([{ name: "f", type: { k: "option", some: str, none: "both" }, optional: true, admitsUndefined: true }])
+    const same = module!.functions.filter((fn) => fn.name.startsWith("same__opt(str,"))
+    expect(same.map((fn) => fn.params[0]!.type)).toEqual([str, str, str])
+    // `T | undefined` with `T = string | undefined` has one `undefined`.
+    expect(JSON.stringify(module)).not.toContain('"some":{"k":"option"')
+  })
+
+  it("an instance that is made before any concrete use has the same record", async () => {
+    const { program } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
+    const fields = (args: string): unknown => program.modules[0]!.types.flatMap((d) => (d.id.endsWith(`#Own__${args}`) && d.k === "record" ? d.fields : []))
+    expect(fields("opt(str,undef)")).toEqual([{ name: "g", type: str, optional: true, admitsUndefined: true }])
+    expect(fields("opt(str,null)")).toEqual([{ name: "g", type: { k: "option", some: str, none: "both" }, optional: true }])
+  })
+
+  it("a member of an intersection that forbids the `undefined` of the argument forbids it in the record", async () => {
+    const { program } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
+    const [module] = program.modules
+    const type = module!.functions.find((fn) => fn.name.startsWith("narrow__"))?.params[0]?.type
+    const record = module!.types.find((d) => type?.k === "ref" && d.id === type.decl)
+    expect(record?.k === "record" ? record.fields : type).toEqual([{ name: "g", type: str, optional: true }])
+  })
+
+  it("more than `{}` beside the parameter, and an argument with no value but a nil, stay refused", async () => {
+    const { outcomes } = await extractProgram(`${REFUSED}/tsconfig.json`, { repoRoot: REPO })
+    const codes = Object.fromEntries(outcomes.flatMap((o) => (o.status === "refused" ? [[o.decl.slice(o.decl.indexOf("#") + 1).split("__")[0]!, o.codes] as const] : [])).filter(([name]) => !name.startsWith("only")))
+    expect(codes).toEqual({ putNull: ["TSL-E123"], putUndefined: ["TSL-E108"], beside: ["TSL-E103"], either: ["TSL-E103"], taken: ["TSL-E103"], something: ["TSL-E108"], more: ["TSL-E108"], anyObject: ["TSL-E108"], never: ["TSL-E108"] })
+  })
+})
