@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs"
 import path from "node:path"
 import { expect, it, vi } from "vitest"
 import { lean } from "../packages/translate/test/support/lean-probe.ts"
-import { record } from "../packages/translate/test/support/lean-probe-cache.ts"
+import { record, timeNow } from "../packages/translate/test/support/lean-probe-cache.ts"
 import { FRESH_TESTS, offReason } from "../scripts/lib/test-reuse.mjs"
 import { dir, environment, root, store, test, useRepository } from "./support/reuse-repository.ts"
 
@@ -20,7 +20,8 @@ it("a wrong answer of Lean that was kept is used by a test, and a run without re
     const ask = () => lean("import Seven\nexample : seven = 7 := rfl\n", { workspace: root, buildTargets: ["Seven"] })
     expect(await ask()).toEqual({ status: 0, output: "" })
     const [entry] = readdirSync(answers)
-    record(answers, path.basename(entry!, ".json"), { status: 1, output: "planted" }, Date.now())
+    // The time of the files: `Date` is moved where this file runs alone, and also else it can be ahead of them. Such an answer does not count (T-P6-763).
+    record(answers, path.basename(entry!, ".json"), { status: 1, output: "planted" }, timeNow())
     expect(await ask(), "the plant works").toEqual({ status: 1, output: "planted" })
     for (const [name, value] of Object.entries(FRESH_TESTS)) vi.stubEnv(name, value)
     await expect(ask()).rejects.toThrow('was exit 1, "planted", now it is exit 0, ""')

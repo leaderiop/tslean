@@ -38,7 +38,8 @@ export const put = (file: string, text: string) => {
   writeFileSync(path.join(root, file), text)
 }
 export const git = (...args: string[]): string => {
-  return outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root }).trim()
+  // Else each commit leaves a process behind that puts a lock into `.git/objects` for a moment, and a copy made then fails.
+  return outputOf("git", ["-c", "maintenance.auto=false", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root }).trim()
 }
 export const commit = (message: string) => {
   git("add", "-A")
