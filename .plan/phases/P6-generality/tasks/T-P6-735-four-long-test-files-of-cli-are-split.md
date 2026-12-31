@@ -11,7 +11,7 @@ priority: critical-path
 depends_on: [T-P6-720]
 human_gate: null
 touches:
-  - "packages/cli/test/"
+  - "packages/cli/test/**"
   - "packages/translate/test/recorded/requests/cli/analyze-lean-replay-real.json"
   - "vitest.config.ts"
   - "scripts/lib/gate-rules.mjs"
