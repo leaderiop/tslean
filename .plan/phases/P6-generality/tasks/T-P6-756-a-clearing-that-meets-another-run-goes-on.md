@@ -3,7 +3,7 @@ id: T-P6-756
 title: "Clearing what a killed run left ends no run, and takes nothing away that a living one uses"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T01:47Z
 size: S
@@ -53,3 +53,15 @@ Can a run that loses its view leave a record that counts? Only when the maker of
 - **Checks:** tests/declared-inputs.test.ts (32) and tests/test-reuse.test.ts (108) green in both views, types, static-steps and source-readers, all on f22709f19; the head after it differs only by the review of T-P6-755 in its task file.
 - tests/shadow-extractions, tests-of-packages and vitest-projects, which name the script too, are green on the rebased head bf7120f2f.
 - **Follows in a task of its own, by order of the coordinator:** no key when a view is gone or was exchanged at the end of a run.
+
+### 2026-12-31T02:22Z · obj-O1-rev-430 · review → done (head c5298673d)
+- **Did:** read the whole change and tried views of killed makers with a program of my own. Approved.
+- **Acceptance:** all three criteria hold. Whole suites: in the gate.
+- **Tree:** c5298673d on 323177ae3, detached in a worktree of mine; the code is that of bf7120f2f.
+- **Probes:** in a folder of my own, never in the shared one. The maker of a view was killed and its run lived on: as a plain program, with a cleaned environment and another working folder, in a box with processes of its own inside the view, and with the folder of records given by a link. Each time the view stayed while the run lived, and the next clearing took it when the run had ended. By reading: the command of `bwrap` is looked at before the mounts, so a program that changes from the one to the other in between is seen by its mounts.
+- **Commands:** `tests/declared-inputs.test.ts`: 32 of 32. `static-steps`: passed. `check-gate-readers --any --since 0`: ok.
+- **By the author, not repeated by me:** `tests/test-reuse.test.ts` and the three other files that name the script; that both rows are red on the old code; the trial about records without their view.
+- **Not run by me:** the whole suites.
+- **Limits:** those of the author, and two small ones. A run that gets the very number of a dead one whose folder could not be removed ends at `mkdirSync(place)`; main has that too, and it belongs in the task that follows. A clearing that itself runs inside a view does not see that this view is in use; no test clears the shared folder from inside one, by reading.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none. The keys of the declared test files change, as this script is a part of them.
+- **Valid for:** bf7120f2f and each rebase whose range-diff shows only "=".
