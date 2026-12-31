@@ -32,6 +32,10 @@ touches:
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-780.md"
   - "scripts/lib/gate-rules.mjs"
+  - "scripts/lib/census-generality.mjs"
+  - "tests/census-generality.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
   - "vitest.config.ts"
 kpis: []
 adrs: []
@@ -80,3 +84,7 @@ The summary of a function names the assumption its result depends on, where the 
 ### 2026-12-31T11:29Z · obj-O9 · claimed
 - Branch `tsl/T-P6-312`, on main with T-P6-716, on the coordinator's order. What is done already: T-P6-640 decided instruction 3 (a module whose loading always throws is refused, and one that merely can throw needs no entry, because nobody gets its functions then), and T-P6-716 names a function that is given in the row of a theorem.
 - Left: the row of a function says it too, and a `catch` that can catch a stack overflow has an entry of its own.
+
+### 2026-12-31T12:36Z · obj-O9 · files added
+- The census prints the count of the new entry, so its script and test change (T-P6-320 has both files too: one line of text and one key).
+- Taken along on the coordinator's order, a commit of its own: `lower-panic-fixtures` was red with TMPDIR under `/tmp`. The project that it copies there had no package.json, so the nearest one above decided whether its file is an ES module, as in Node; a CommonJS file is asked more. The copy has its own now, and a row reads it below a parent of each kind. The front end answers right in both cases.
