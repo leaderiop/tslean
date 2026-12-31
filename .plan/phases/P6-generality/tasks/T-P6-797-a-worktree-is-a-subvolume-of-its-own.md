@@ -19,6 +19,7 @@ touches:
   - "scripts/hand-mutants.mjs"
   - "tests/same-installation.test.ts"
   - "tests/script-limits.test.ts"
+  - "tests/support/gate-world.ts"
   - "scripts/lib/gate-rules.mjs"
   - "tests/hand-mutants-file.test.ts"
 kpis: []
