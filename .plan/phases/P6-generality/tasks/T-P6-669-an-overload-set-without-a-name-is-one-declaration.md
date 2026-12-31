@@ -3,7 +3,7 @@ id: T-P6-669
 title: "Signatures of a default function without a name and an implementation with one are one overload set, with one outcome"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-31T11:42Z
 size: S
@@ -85,3 +85,13 @@ TypeScript takes this without an error. `overloadRun` (`lower/module.ts`) puts t
 - **`id-grammar-guard`:** `rowOfGeneric` cut an id by hand. It reads the module and the name with `idModule` and `idName` now.
 - **`value-printer-guard`:** the test of `overload-without-a-name` wrote its Lean values itself. It uses `support/value-printer.ts` now.
 - **Ran:** `tsc`, `check-test-types`, both files `overload-implementations` and all 24 files `*guard*` of `tests` and `packages`: 26 files, 579 passed.
+
+### 2026-12-31T13:14Z · obj-O1-rev-430 · review → done (head 5300a9726)
+- **Verdict:** approved after three repairs. This takes the place of my first `done` (4fdf43f85), which was red at the landing.
+- **First repair, a declaration that vanished:** under `// @ts-ignore` a signature without a name took the name of any function after it, so it had no outcome where main refuses it (TSL-E230). The next function must be a default export now, with rows for it.
+- **Second repair, a red test:** `lower-panic-fixtures` had no fixture that reaches the new question in `moduleDeclId`. `panic-nameless-signature` does.
+- **Third repair, two red guards:** `rowOfGeneric` cut an id by hand, and a test wrote Lean values itself. Both use the common functions now. The search begins at the same place and finds the same rows. I had not run the guards before my first `done`.
+- **Compared:** 29 shapes of a default overload set, each written with the name and with blanks of the same length, alone and with a second file that imports it (58 comparisons, on this head). Outcomes, diagnostics and program are the same in 53. Two of the other five are the `@ts-ignore` program above, which is refused under another name. Three differ only in a text: `typeof` of the default import names the function by the text of its signature, or as "interface default". Not wrong, not repaired here.
+- **Hand mistakes:** the author's 8 ran before the rebase; the patch-id is the same before and after it. He ran 3 more on the lines of the first repair, 3 killed.
+- **Run by me on this head:** `lower-panic-fixtures`, both `overload-implementations`, `refusal-closure` and `refused-type-takes-its-users`, 345 passed; the gate parts `guards`, `static-steps` and `source-readers`, green.
+- **Not run:** `pnpm check` (the sentinel, PROTOCOL §9.2). Whole suites: in the gate.
