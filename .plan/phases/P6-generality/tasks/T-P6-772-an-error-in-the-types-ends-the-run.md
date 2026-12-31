@@ -3,7 +3,7 @@ id: T-P6-772
 title: "An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T07:43Z
 size: M
@@ -61,10 +61,10 @@ An error in the body of a function or a constant (T-P6-464) or in its entry of t
 4. Conditions of the coordinator (2026-12-31): the error refuses everything that depends on the item, never less. Where the dependents are not exactly known, the run ends as today, with a text that names the declaration or the file. The refused names are counted. A seam that throws at each of the six stages tests it. A stage that would need a large change stays loud, with the reason written down.
 
 ## Acceptance criteria
-- [ ] A row for a planted error in a type and in a codec: that type and its users are refused, another declaration is emitted, the defect is listed
-- [ ] A row for a shape that two types share
-- [ ] The Lean files of these programs are accepted by the real Lean compiler
-- [ ] No recorded program changes (`compare-outputs`)
+- [x] A row for a planted error in a type and in a codec: that type and its users are refused, another declaration is emitted, the defect is listed
+- [x] A row for a shape that two types share
+- [x] The Lean files of these programs are accepted by the real Lean compiler
+- [x] No recorded program changes (`compare-outputs`)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -72,3 +72,22 @@ An error in the body of a function or a constant (T-P6-464) or in its entry of t
 
 ### 2026-12-31T07:43Z · obj-O9 · claimed
 - Branch `tsl/T-P6-772`, on ca631ba12 (T-P6-770, in review), on the coordinator's order.
+
+### 2026-12-31T08:10Z · obj-O9 · in-progress → review
+- Did: an error of ts-lean in one type (its size, its structure), in its codec, in its shape, in the signature of an external call or in the recursive functions refuses that declaration `TSL-E599` and all that depends on it `TSL-E507`; the rest is translated. On a type depends each type that holds it, and each function and constant whose TSIR references mention one of these (`usesLostType`). `defects.ts` has the three wrappers: `blamed` (the innermost declaration gets the defect), `blamedOnce` (work done for a refused declaration too), `endingAt` (a loud end with a place). `defects.ts` is in the layer `text` now, since types and codecs use it.
+- What stays loud, and why: the layout, the link, what a whole file is made of (`External.lean`, `Shapes.lean`, a module file), the oracle outside of its entries, and a type whose parts cannot be read, so that nobody knows what holds it. There the text that is missing belongs to a whole module or program, so no smaller set of dependents is known. The run ends with 4 and `ts-lean internal error: <place>: <error>`, where the place is the declaration, the module or the file, or `the … of the program` where no declaration was at hand. The passes before the emission (held types, void values, the index) end the run as before, without a place: a name for each would need a large change for a case nobody has seen.
+- What a reader sees: `verify` fails its translation step, exits 4, lists the defect, and counts the refused type and its users under `translationRefused` (a row in `a-defect-is-loud`).
+- Acceptance, at 24745024a:
+  - 27 test files alone, among them the new one, `mutation-emit-*`, `oracle*`, `a-defect-is-loud` and the two layer tests: exit 0, 733 of 733
+  - PROTOCOL §7: `gate.mjs --only static-steps`, `source-readers` (`--front first`), `source-rows`, `guards` (`--front whole`): green; `check-gate-readers.mjs --any --since 0`: exit 0; `record-tsir.mjs --check`: exit 0, 585 recordings. No front change, so its three files were not run
+  - `compare-outputs.mjs --base 6bee19ac4 --package translate`: 0 of 783 programs changed
+  - the program that is left, after a planted error in the size, the structure, the codec and the shape of a type, is accepted by the real Lean
+- Tree: c21d3a3fe; on 6bee19ac4 (T-P6-770, on main since)
+- Baseline-only: no; `pnpm check` is the sentinel's
+- Probes: 20 mutants by hand against the new test file, all killed: 16 at once, 4 after three more rows. They ran before the rebase and before two repairs (the layer of `defects.ts`; an id without a module in `blamedCodec`), not again after them
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: `packages/translate/test/an-error-in-each-stage.test.ts`, `packages/cli/test/a-defect-is-loud.test.ts`
+- Deviations: 1. The errors are planted, by a seam that throws at each stage: no real program is known to meet one. 2. `leanStringLiteral` on names in `codec.ts` is guarded by `leanLit` before, and `adapters/json.ts` runs inside the emission of a function, so neither needed a change
+- Open: none
+- Next: T-P6-766 meets this task in `codec.ts` and `oracle.ts`; its only conflict in the source is the one with T-P6-770
