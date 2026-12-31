@@ -105,6 +105,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/lean-compiled-refused.test.ts",
   "packages/cli/test/oracle-is-what-its-build-made.test.ts",
   "packages/cli/test/proven-needs-every-step.test.ts",
+  "packages/cli/test/proven-needs-extraction.test.ts",
   "packages/cli/test/every-name-has-an-owner.test.ts",
   "packages/cli/test/lean-judge-build.test.ts",
   "packages/cli/test/lean-scenarios.test.ts",
