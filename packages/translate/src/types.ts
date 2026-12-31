@@ -140,6 +140,8 @@ export const EFFECT_MODEL = "pkg:effect/Effect#Effect"
 /** The argument of a library's type that says which services a value of it waits for, for a type that has one. Whoever runs the value
  * supplies them. */
 export const servicesOf = (type: Extract<TsirType, { readonly k: "lib" }>): TsirType | undefined => (type.model === EFFECT_MODEL ? type.args[2] : undefined)
+/** The library model of an `Option` of Effect: an object in JavaScript, and Lean's `Option` (EL-COMP-011 §10). */
+export const OPTION_MODEL = "pkg:effect/Option#Option"
 /** The library model of a `never` channel (EL-COMP-011 §10). */
 export const NEVER_MODEL = "lib:ts/never#type"
 
@@ -162,7 +164,7 @@ function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: Typ
     const [a, e] = type.args as readonly [TsirType, TsirType]
     return `(${global("TsLean.Lib.Effect.Either")} ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
   }
-  if (type.model === "pkg:effect/Option#Option" && type.args.length === 1) return `(${global("Option")} ${channel(type.args[0]!, EMPTY_TYPE)})`
+  if (type.model === OPTION_MODEL && type.args.length === 1) return `(${global("Option")} ${channel(type.args[0]!, EMPTY_TYPE)})`
   return undefined
 }
 
@@ -179,7 +181,7 @@ export function taggedConstructors(type: TsirType): ReadonlyArray<readonly [patt
 export const isWrittenWithParts = (type: TsirType): boolean => canDouble(type) && (type.k !== "lib" || EFFECT_ADAPTER_MODELS.has(type.model))
 
 /** The library models whose Lean type is the adapter's own (`effectLeanType`), not the `TsLean.TslValue` of a library value. */
-const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_MODEL, "pkg:effect/Result#Result", "pkg:effect/Option#Option"])
+const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_MODEL, "pkg:effect/Result#Result", OPTION_MODEL])
 
 /** Does `type` mention an Effect adapter type anywhere in it (an element, a component, a map's key or value, a library
  * type argument, a function's parameter, result or thrown type)? The positions are those of `someType`, and

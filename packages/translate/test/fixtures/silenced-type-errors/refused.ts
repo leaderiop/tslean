@@ -152,3 +152,10 @@ export function numberKeysAsTexts(n: number): number {
   for (const entry of x) if (entry[0] !== "") c++
   return c
 }
+/** Lean has one type for a function of no parameter and one whose parameter is a nil. */
+const asksForNull = (n: number): ((x: null) => number) => (x) => (x === null ? n : 7)
+export function calledWithNothing(n: number): number {
+  // @ts-ignore
+  const f: () => number = asksForNull(n)
+  return f()
+}

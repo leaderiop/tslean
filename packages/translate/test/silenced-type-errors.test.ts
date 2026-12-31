@@ -48,10 +48,11 @@ const IN_FRONT: Readonly<Record<string, readonly unknown[]>> = {
   numbersAsTexts: ["0", "2"],
   numberKeysAsTexts: [1, 1],
   loopOverDictionary: ["TypeError", "TypeError"],
+  calledWithNothing: [7, 7],
 }
 /** Of these, what a pass refuses that runs before it. */
 const OLDER: Readonly<Record<string, string>> = { sortInPlaceByTruth: "TSL-E313", spreadOfDictionary: "TSL-E100" }
-const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel", "sortedByOrder", "namedKeys", "boxes", "zeroLabel", "zeroTag", "zeroTagLabel"]
+const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel", "sortedByOrder", "namedKeys", "boxes", "zeroLabel", "zeroTag", "zeroTagLabel", "readsNothing", "idKeys"]
 
 const recorded = recordings(import.meta.url)
 const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules

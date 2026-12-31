@@ -116,3 +116,16 @@ export function zeroTagLabel(n: number): number {
   const e: { readonly tag: 0 | 1 } = { tag: n > 1 ? 1 : n > 0 ? 0 : -0 }
   switch (e.tag) { case 0: return 1; case 1: return 2 }
 }
+export function readsNothing(n: number): number {
+  const e = (): number => n
+  const f: (x: undefined) => number = e
+  return f(undefined)
+}
+type Id = number
+export function idKeys(n: number): number {
+  const e: ReadonlySet<Id> = new Set([n, 2])
+  const x: ReadonlySet<number> = e
+  let c = 0
+  for (const k of x) c += k
+  return c
+}

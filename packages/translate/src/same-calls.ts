@@ -3,6 +3,7 @@ import type { TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
 import { setKey } from "./facade.ts"
 import { resolveTraced } from "./lean-key.ts"
 import type { DeclarationScope } from "./scope.ts"
+import { OPTION_MODEL } from "./types.ts"
 
 /* Whether the functions inside two types of one Lean type are called in the same way (T-P6-255).
  *
@@ -10,7 +11,8 @@ import type { DeclarationScope } from "./scope.ts"
  * arguments one by one, those of the other in one list. So two types of one Lean type are one value only when each function of the one
  * is called as the function at the same place of the other. A `Map` and a dictionary (`Record<string, V>`) have one Lean type too, and
  * JavaScript reads nothing of the one as it reads the other; and the Lean type of a map or a set does not say the kind of its keys. They
- * are told apart in the same way (T-P6-740).
+ * are told apart in the same way (T-P6-740). A function of no parameter has the Lean type of one whose only parameter is a nil: its caller
+ * hands it nothing, which the other reads as `undefined` (T-P6-751). `packages/translate/test/lean-types-that-say-less.test.ts` lists what is left with one Lean type.
  *
  * The two types are read side by side (T-P6-458). A pair of places that is met again below itself is taken to agree: if the two
  * differ anywhere, the reading finds the place on another path. So a recursive type agrees with the same type written out once more, and
@@ -85,7 +87,7 @@ class Places {
   *#placeOf(type: TsirType, within: Reading): Walk<Place | undefined> {
     switch (type.k) {
       case "fn":
-        return { k: "call", id: this.#next(), as: type.rest === true ? "rest" : "plain", inner: yield* this.#row([...type.params, type.result], within) }
+        return { k: "call", id: this.#next(), as: type.rest === true ? "rest" : type.params.length === 0 ? "nothing" : "plain", inner: yield* this.#row([...type.params, type.result], within) }
       case "set":
         return { k: "call", id: this.#next(), as: `set of ${this.#keyOf(type.elem)}`, inner: yield* this.#read(type.elem, within) }
       case "array":
@@ -98,6 +100,7 @@ class Places {
         return yield* this.#row(type.elems, within)
       // What a library value holds (`Effect<(...xs: number[]) => void>`, T-P6-255).
       case "lib":
+        if (type.model === OPTION_MODEL) return { k: "call", id: this.#next(), as: "an Option", inner: yield* this.#row(type.args, within) }
         return yield* this.#row(type.args, within)
       case "ref": {
         const { resolved, chain } = resolveTraced(this.#decls, type.decl)
