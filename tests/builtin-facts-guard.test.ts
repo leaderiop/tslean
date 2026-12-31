@@ -57,6 +57,7 @@ const EXEMPT: readonly { readonly file: string; readonly text: string; readonly 
   { file: "packages/front/src/lower/visible-calls.ts", text: "const RUNS_ITS_FIRST: ", reason: "as RUNS_ITS_RECEIVER, of `Reflect`" },
   { file: "packages/front/src/lower/visible-calls.ts", text: "const DEFINES: ", reason: "calls that give an object a member by a text, for the same filter" },
   { file: "packages/front/src/lower/visible-calls.ts", text: "const PLAIN_LIBRARY: ", reason: "library objects that are no function, so none of their members leads to Function: a fact of the object, and no row is of one" },
+  { file: "packages/front/src/lower/module-init.ts", text: "const PLAIN_TRAPS: ", reason: "the names of functions that the program writes in the handler of a `Proxy` (EL-COMP-016): no member of a built-in, and a name too few refuses" },
   { file: "packages/front/src/lower/text-makers.ts", text: "const PURE_METHODS: ", reason: "methods that the search for a text runs itself on literals of the source: no fact about a member, and a name too few leaves a place open" },
   { file: "packages/front/src/lower/text-makers.ts", text: "const PUTS_TOGETHER: ", reason: "which calls put texts together (EL-COMP-005 §2.1): it only turns an open place into a refusal" },
   { file: "packages/translate/src/facade.ts", text: "const DATE_GETTERS: ", reason: "Lean terms: each member is a function `TsLean.JsDate.<member>`, which stays in the translator (D-03)" },
