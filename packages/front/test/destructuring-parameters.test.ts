@@ -40,6 +40,7 @@ export function generic<T>([a, b]: readonly [T, number]): number { return b + (a
 export function useGeneric(n: number): number { return generic(["s", n]) }
 export class C { readonly k: number; constructor(k: number) { this.k = k } m([a, b]: readonly [number, number]): number { return a + b + this.k } }
 export class PatCtor { readonly s: number; constructor([a, b]: readonly [number, number]) { this.s = a + b } }
+export class PatCtorH { readonly s: number; constructor(pat: readonly [number, number]) { const a = pat[0]; const b = pat[1]; this.s = a + b } }
 export function restParam(...[a, b]: [number, number]): number { return a + b }
 export function lamRestParam(n: number): number { const f = (...[a]: [number]) => a; return f(n) }
 export function restElem([a, ...r]: number[]): number { return (a ?? 0) + r.length }
@@ -213,18 +214,17 @@ describe("destructuring parameters (T-P6-45)", () => {
     }
   })
 
-  it("a constructor's pattern parameter stays refused TSL-E230 at the pattern: a constructor has no call signature to read its type from", () => {
-    const line = SOURCE.split("\n").findIndex((l) => l.includes("class PatCtor ")) + 1
-    const column = SOURCE.split("\n")[line - 1]!.indexOf("[a, b]") + 1
+  it("a constructor's pattern parameter has the type of its declaration, and the head of the body reads it as the hand-written one does (T-P6-325)", () => {
     for (const result of [on, off]) {
-      expect(outcome(result, "PatCtor.constructor")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
-      const diagnostic = diagnosticsAt(result, line).find((d) => d.code === "TSL-E230")
-      expect(diagnostic).toMatchObject({ code: "TSL-E230", span: { line, column } })
-      expect(diagnostic?.message).toContain("the destructuring parameter `[a, b]` belongs to a function with no single signature")
+      expect(outcome(result, "PatCtor.constructor")).toMatchObject({ status: "extracted", codes: [] })
+      const made = fn(result, "PatCtor.constructor")
+      const byHand = fn(result, "PatCtorH.constructor")
+      expect(made.params).toEqual([{ id: "l:pat'", name: "pat'", type: byHand.params[0]!.type }])
+      expect(stripSpans(made.body).replaceAll("pat'", "pat").replaceAll("PatCtor", "PatCtorH")).toBe(stripSpans(byHand.body))
     }
   })
 
-it("a parameter type the mapper refuses is refused with the mapper's refusal; a default with the default's own refusal", () => {
+  it("a parameter type the mapper refuses is refused with the mapper's refusal; a default with the default's own refusal", () => {
     expect(outcome(on, "symbolPat")).toMatchObject({ status: "refused", codes: ["TSL-E102"] })
     // Reported once, at the parameter's type.
     expect(diagnosticsAt(on, lineOf("symbolPat")).map((d) => d.code)).toEqual(["TSL-E102"])

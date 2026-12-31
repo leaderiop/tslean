@@ -705,7 +705,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType", "symbolAt", "typeOfSymbol", "literalValue", "isAssignable", "primitiveType", "typeText", "properties", "propertyNamed", "parentSymbol", "resolveAll", "sourceFileOf", "indexInfos", "typeSymbol"],
   "unknown-holder-panic": ["typeAt", "resolvedSignature", "declaredSignature", "parameterType", "nonNullable", "callSignatures", "get returnType [as returnType]", "get typeParameters [as typeParameters]", "typeOfSymbol", "tupleElements"],
   "adapter-json": ["parentOf", "typeAt"],
-  "default-parameter-values": ["parameterType", "typeAt", "propertyNamed"],
+  "default-parameter-values": ["parameterType", "typeAt", "propertyNamed", "signatureOfDeclaration"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],
   "class-heritage": ["canonicalSymbol", "symbolsAt", "shorthandValueSymbol"],
   "class-member-kinds": ["typesAt", "parentOf", "symbolAt", "typeAt", "nonNullable", "unionParts", "baseConstraint", "typeSymbol", "properties", "memberDeclarations", "baseTypes", "primaryDeclaration", "sourceFileOf"],

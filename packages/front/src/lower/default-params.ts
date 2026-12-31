@@ -1,7 +1,7 @@
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { walkStmts } from "@ts-lean/tsir"
-import { certain } from "../tsapi.ts"
-import type { Node } from "../tsapi.ts"
+import { certain, SyntaxKind } from "../tsapi.ts"
+import type { Node, SignatureRef } from "../tsapi.ts"
 import { mapType } from "../types/context.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, freshSynthesizedLocal, lowerExpr, ownSignature, refuseExpr, type LowerContext } from "./context.ts"
@@ -39,6 +39,11 @@ export interface LoweredDefaultParameter {
   readonly binding: Extract<TsirStmt, { k: "let" }>
 }
 
+/** The signature that the parameter types of `fn` are read from. A constructor has no call signature, and its own is the only one that builds an
+ * instance: a class with overloads of it has no record (`class-shape.ts`), so its constructor is never lowered (T-P6-325). */
+const parameterSignature = (ctx: LowerContext, fn: Node): SignatureRef | undefined =>
+  fn.kind === SyntaxKind.Constructor ? certain(() => ctx.adapter.signatureOfDeclaration(fn)) : ownSignature(ctx, fn)
+
 export function lowerDefaultParameter(
   ctx: LowerContext,
   fn: Node,
@@ -49,7 +54,7 @@ export function lowerDefaultParameter(
   // The type at the call boundary is the signature's parameter type (`getTypeOfParameter`: the declared type plus
   // `undefined` for a parameter with an initializer), the type the function's own `fn` type maps (`types.ts`
   // `mapSignature`), so the definition and every reference to it as a value agree.
-  const own = ownSignature(ctx, fn)
+  const own = parameterSignature(ctx, fn)
   const declared = own === undefined ? undefined : certain(() => ctx.adapter.parameterType(own, position))
   if (declared === undefined) return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter \`${name}\` has a default value, but its function has no single signature to read its type from`)
   const boundary = mapType(ctx.types, declared, parameter.name, 0)
@@ -134,7 +139,7 @@ export function lowerPatternParameter(
     if ("code" in names) return names
     return { param: defaulted.param, head: [defaulted.binding, ...(names as readonly Extract<TsirStmt, { k: "let" }>[])] }
   }
-  const own = ownSignature(ctx, fn)
+  const own = parameterSignature(ctx, fn)
   const declared = own === undefined ? undefined : certain(() => ctx.adapter.parameterType(own, position))
   if (declared === undefined) return refuseExpr(ctx, "TSL-E230", pattern, `the destructuring parameter \`${text}\` belongs to a function with no single signature to read its type from`)
   const type = mapType(ctx.types, declared, pattern, 0)
