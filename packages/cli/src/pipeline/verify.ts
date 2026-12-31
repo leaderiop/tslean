@@ -416,8 +416,9 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const merged = (all: readonly FileMarks[]): FileMarks => new Map(all.flatMap((each) => [...each]))
       const { files: changed, unmarked } = marks.size === 0 ? { files: [], unmarked: [] } : changedFiles(merged([...marks.values()]), merged([...marks.keys()].map(workspaceMarks)), { modules: generated, proofs: target.proofs })
       for (const name of unmarked) failures.push({ message: `the compiled file of the module ${name} was not found in the build folder of its package (a folder there that is a link is not entered), so nobody can say whether it changed while the proof library was built`, lean: null, theorem: null, ts: [] })
-      // Behind its wall the code of the proofs could not do this, so another build did (T-P6-757). Without one it can have, with a trace that fits as well.
-      const replaced = wall === null ? undefined : changed.find((path) => COMPILED_FILE.test(path))
+      // Behind its wall the code of the proofs can put a file only into its own package, and that is a finding: a new start finds it again. Any other
+      // was put by another build (T-P6-757). Without a wall the code can have put each, with a trace that fits as well.
+      const replaced = wall === null ? undefined : changed.find((path) => COMPILED_FILE.test(path) && builds?.leftSo(path) !== true)
       if (replaced !== undefined) throw new FolderChanges(replaced.replace(/(\/\.lake\/build)\/.*$/, "$1"), replaced)
       for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated`, lean: null, theorem: null, ts: [] })
       return { ...step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures), ...onlyOf("proofs", failures.map((f) => (owners.has(f) ? [owners.get(f)!] : null))) }

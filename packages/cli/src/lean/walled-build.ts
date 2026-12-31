@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from "node:path"
 import type { LeanRun } from "./adapter.ts"
 import { buildKey, copyListed, digest, listOf, ownFile, writeListed } from "./build-store.ts"
 import type { BuildStore, Listed } from "./build-store.ts"
-import { BUILT, alteredIn } from "./built.ts"
+import { BUILT, alteredIn, markIn } from "./built.ts"
 import { exists, readLakefile, relativePath } from "./lakefile.ts"
 import type { Lakefile } from "./lakefile.ts"
 import type { PackageBuild } from "./proof-build.ts"
@@ -49,6 +49,8 @@ export interface WalledBuilds {
   readonly unkept: ReadonlyMap<string, string>
   /** Throws {@link FolderChanges} when a compiled file of the repository, or of a package that was built outside, is no longer the one that the builds saw. */
   unmoved(): void
+  /** Whether `path`, in the build folder of a package, is as a build of this run left it: the file that was put there, or none where none was put. */
+  leftSo(path: string): boolean
   close(): void
 }
 
@@ -85,6 +87,8 @@ export function walledBuilds({ wall, repository, store, release, run }: {
   const ours = new Map<string, { readonly at: string; readonly files: readonly Listed[] }>()
   /** What was copied of each package that was built outside, such as the generated library. */
   const outside = new Map<string, readonly Listed[]>()
+  /** The files that builds of this run put into the build folder of each package, each with its mark. */
+  const left = new Map<string, ReadonlyMap<string, string>>()
 
   /** The modules of the repository with their compiled files, and nothing else of it. */
   const oursWith = (modules: readonly string[]): { readonly at: string; readonly files: readonly Listed[] } => {
@@ -219,7 +223,9 @@ export function walledBuilds({ wall, repository, store, release, run }: {
         if (files.length > 0) {
           outside.delete(plan.dir)
           rmSync(join(plan.dir, BUILD), { recursive: true, force: true })
-          copyListed(build, join(plan.dir, BUILD), files)
+          const put = copyListed(build, join(plan.dir, BUILD), files)
+          const to = realpathSync(join(plan.dir, BUILD))
+          left.set(to, new Map(put.map(({ path, sha256 }) => [path, `${sha256} ${markIn(join(to, path))}`])))
         }
         return result
       }
@@ -265,6 +271,14 @@ export function walledBuilds({ wall, repository, store, release, run }: {
         const late = regularFiles(build).find((path) => !path.endsWith(".nobuild") && !copied.has(path))
         if (late !== undefined) throw new FolderChanges(build, join(build, late))
       }
+    },
+    leftSo: (path) => {
+      const end = path.indexOf(`/${BUILD}/`) + BUILD.length + 1
+      const folder = path.slice(0, end)
+      const files = exists(folder) ? left.get(realpathSync(folder)) : undefined
+      if (files === undefined) return false
+      const put = files.get(path.slice(end + 1))
+      return exists(path) ? put === `${digest(readFileSync(path))} ${markIn(path)}` : put === undefined
     },
     // A Lake that was just killed can still let go of files there.
     close: () => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),

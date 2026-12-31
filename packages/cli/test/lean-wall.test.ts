@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs"
+import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -310,17 +310,34 @@ describe("a real verify", { timeout: 900_000 }, () => {
 
   it("a compiled file of a generated module that a library puts beside its own gives no claim", async () => {
     const built = ".lake/build/lib/lean"
-    /** A run whose library does `script` in its own build folder; the workspace is at `at`. */
-    const after = async (script: string): Promise<{ readonly code: number; readonly stdout: string; readonly made: string }> => {
+    /** A run whose library does `script` in its own build folder `made`. `meanwhile` happens there once all is built and Lean has read it. */
+    const after = async (script: string, meanwhile: (made: string) => void = () => {}): Promise<{ readonly code: number; readonly stdout: string; readonly made: string }> => {
       const { args, dir } = project("")
       const at = join(realpathSync(dir), "out/workspace")
       put(dir, { "P.lean": readFileSync(join(dir, "P.lean"), "utf8") + shell(`mkdir -p '${built}' && ${script}`) })
-      return { ...await verifyInProcess(args, processToolchain(resolveLake())), made: join(at, "tsl-proofs", built) }
+      const lean = processToolchain(resolveLake())
+      const made = join(at, "tsl-proofs", built)
+      const inspect: typeof lean.inspect = (...asked) => {
+        const answer = lean.inspect(...asked)
+        meanwhile(made)
+        return answer
+      }
+      return { ...await verifyInProcess(args, { ...lean, inspect }), made }
     }
-    const twice = await after(`cp -r "$(dirname /w/*/${built}/TsLeanProject.olean)/." '${built}'`)
+    const beside = `cp -r "$(dirname /w/*/${built}/TsLeanProject.olean)/." '${built}'`
+    const twice = await after(beside)
     expect(readdirSync(twice.made)).toContain("TsLeanProject.olean")
     expect(twice.code, twice.stdout).toBe(1)
     expect(twice.stdout).toContain("the compiled file of the module TsLeanProject.Index is in ")
+    // The same file, written once more after the build that put it there: that was another build, and no finding (T-P6-757).
+    const again = await after(beside, (made) => {
+      const file = join(made, "TsLeanProject.olean")
+      const bytes = readFileSync(file)
+      rmSync(file)
+      writeFileSync(file, bytes)
+    })
+    expect(again.code, again.stdout).toBe(5)
+    expect(again.stdout).toMatch(/^error: no result: \S+\/tsl-proofs\/\.lake\/build changes while it is read \(\S+\/TsLeanProject\.olean\), /m)
   })
 
   it("a pipe in a build folder is not read, wherever it came from", () => {
