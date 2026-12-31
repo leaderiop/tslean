@@ -137,7 +137,7 @@ Every shell snippet in this protocol and in `.tasks/README.md` is run as a scrip
    ~/.elan/bin/lake build
    ```
 
-   **Never run `pnpm check` in the primary checkout.** It rewrites tracked files (e.g. `.reports/data/extraction-dashboard.json`), which dirties `main` and blocks claims. Run it in your worktree.
+   **Never run `pnpm check` in the primary checkout.** Others commit to `main` while it runs, so it would judge no single commit, and a generator that it asks for would write there, which dirties `main` and blocks claims. Run it in your worktree.
 
 2. Set `status: in-progress` in the task file on your branch. It's merged later.
 3. Follow the task's **Instructions**. Stay inside `touches` as they are **on `main`**. **Before the first edit** of a path P that is not in them, work from the primary checkout:
