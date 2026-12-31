@@ -31,6 +31,7 @@ touches:
   - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
   - "packages/translate/test/opaque-entries.test.ts"
   - "packages/translate/test/support/opaque-entry-rows.ts"
+  - "packages/translate/test/support/hidden-arguments.ts"
   - "packages/translate/test/mutation-model-run-library.test.ts"
   - "packages/translate/test/constant-kernel-budget.test.ts"
   - "packages/front/test/object-entries-records.test.ts"

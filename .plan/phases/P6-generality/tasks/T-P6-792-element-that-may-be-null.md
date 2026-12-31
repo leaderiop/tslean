@@ -8,7 +8,7 @@ owner: obj-O7-rev-421
 claimed_at: 2026-12-31T20:27Z
 size: M
 priority: normal
-depends_on: [T-P6-786, T-P6-788]
+depends_on: [T-P6-786, T-P6-788, T-P6-312]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/forms.ts"
@@ -19,6 +19,9 @@ touches:
   - "packages/translate/src/expr/lib-call.ts"
   - "packages/translate/src/expr/rebinding.ts"
   - "packages/translate/src/expr/element-narrowing.ts"
+  - "packages/translate/src/expr/absentable.ts"
+  - "packages/translate/src/expr/tuple.ts"
+  - "packages/translate/src/expr/claims.ts"
   - "packages/translate/src/model-run/library/arrays.ts"
   - "packages/translate/src/model-run/library/keyed.ts"
   - "packages/tsir/test/map-get-form.test.ts"
