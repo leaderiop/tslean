@@ -334,6 +334,15 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
       return { fn: key === JS_KEY_NUM ? "TsLean.JsSet.hasM" : "TsLean.JsSet.has", monadic: key === JS_KEY_NUM, args: [...recv(call), ...call.args.map((a) => `(${key} ${a})`)] }
     },
   },
+  // `m.has(k)` (ECMA-262 §24.1.3.7, T-P6-328): the key wrapped as for `m.get(k)`, over numbers the fallible `hasM`.
+  "Map.has": {
+    names: ["TsLean.JsMap.has", "TsLean.JsMap.hasM", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
+    emit: (call) => {
+      const key = call.receiverType === null ? JS_KEY_STR : mapKey(call.receiverType)
+      const numeric = key === JS_KEY_NUM
+      return { fn: numeric ? "TsLean.JsMap.hasM" : "TsLean.JsMap.has", monadic: numeric, args: [...recv(call), ...call.args.map((a) => `(${key} ${a})`)] }
+    },
+  },
   // `m.get(k)` (ECMA-262 §24.1.3.6, T-P2-138): the value at the first entry whose key is SameValueZero to `k`, `none`
   // (`undefined`) when there is none. The argument is wrapped in the key the map's key type names; a map keyed by numbers
   // uses the fallible `getM` (the model does not compare two `frac` keys, T-P1-21). The option is the map's VALUE or
@@ -558,6 +567,7 @@ export const RESULT_FOLLOWS: { readonly [F in FormId]: ResultFollows } = {
   "Number.isFinite": "call",
   "Number.isNaN": "call",
   "Set.has": "call",
+  "Map.has": "call",
   "Map.get": "one",
   "Map.new": "call",
   "Map.new:copy": "call",

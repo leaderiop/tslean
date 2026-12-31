@@ -69,6 +69,15 @@ export function setCopyRow(call: ReferenceCall): Value {
   return src
 }
 
+export function mapHasRow(call: ReferenceCall): Value {
+  const map = call.receiver
+  if (!isMap(map)) throw new Undecided("`has` on a value that is not a map")
+  const key = call.args[0]
+  call.run.keyed(map, key)
+  call.run.defer(isNum(key) ? SETTLED : keyDepth(key))
+  return map.e.some(([held]) => keyEq(held, key))
+}
+
 export function mapGetRow(call: ReferenceCall): Value {
   const map = call.receiver
   if (!isMap(map)) throw new Undecided("`get` on a value that is not a map")

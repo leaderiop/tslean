@@ -5,7 +5,8 @@ import { classified, VALUE_OF_OPERAND } from "./members.ts"
 // `Number`, `BigInt`, `Boolean`. The three `Number` predicates `isInteger`, `isFinite`, `isNaN` have forms (T-P2-26):
 // the translator emits the total `TsLean.JsNum` predicates of `lean/TsLean/Num.lean` (ECMA-262 §21.1.2.10/.2/.4) for a
 // plain number argument (the resolved origin `es/NumberConstructor#isInteger` canonicalizes to the `Number#isInteger`
-// static row). `isSafeInteger` has none yet (no corpus site). Every other lib member is still listed (D-03 §3: "each
+// static row). `parseInt` and `parseFloat` are the global functions themselves (§21.1.2.13/.12), so they take the forms of
+// `globals.ts` (T-P6-328). `isSafeInteger` has none yet (no corpus site). Every other lib member is still listed (D-03 §3: "each
 // owner lists its lib members exhaustively"); the facts of a listed member come from the cross-cutting tables of
 // `catalogue.ts` (`THROWS`, `NON_RETAINING_OWNERS`, …). The numeric constants (`Number.NaN`,
 // `Number.EPSILON`, …) are rows of `constants.ts`.
@@ -15,6 +16,8 @@ const rows: RowSeed[] = [
   predicate("isInteger", "ECMA-262 §21.1.2.10 Number.isInteger"),
   predicate("isFinite", "ECMA-262 §21.1.2.2 Number.isFinite"),
   predicate("isNaN", "ECMA-262 §21.1.2.4 Number.isNaN"),
+  { owner: "Number", member: "parseInt", placement: "static", facts: {}, forms: ["globalThis.parseInt"], spec: "ECMA-262 §21.1.2.13 Number.parseInt" },
+  { owner: "Number", member: "parseFloat", placement: "static", facts: {}, forms: ["globalThis.parseFloat"], spec: "ECMA-262 §21.1.2.12 Number.parseFloat" },
 ]
 
 registerArea(

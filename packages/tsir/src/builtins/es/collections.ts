@@ -17,7 +17,8 @@ const GET_OR_INSERT_COMPUTED = {
 const rows: RowSeed[] = [
   { owner: "Set", member: "has", placement: "instance", facts: {}, forms: ["Set.has"], spec: "ECMA-262 §24.2.3.7" },
   { owner: "ReadonlySet", member: "has", placement: "instance", facts: {}, forms: ["Set.has"], spec: "ECMA-262 §24.2.3.7" },
-  // `ReadonlyMap#get` is this row too (`builtinRef` reads the read-only view as its owner).
+  // `ReadonlyMap#has` and `ReadonlyMap#get` are these rows too (`builtinRef` reads the read-only view as its owner).
+  { owner: "Map", member: "has", placement: "instance", facts: {}, forms: ["Map.has"], spec: "ECMA-262 §24.1.3.7" },
   { owner: "Map", member: "get", placement: "instance", facts: {}, forms: ["Map.get"], spec: "ECMA-262 §24.1.3.6" },
   // The constructors have no entry in the throw table (a non-iterable argument is a TypeError, an iterable one runs its
   // iterator). A `libCall` is judged by its selected FORM (`libCallThrows`),

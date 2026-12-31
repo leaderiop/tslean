@@ -4,7 +4,7 @@ import { arrayAtRow, everyRow, filterRow, findRow, mapRow, reduceRow, searchNumb
 import { callingRow, noReference, row } from "./call.ts"
 import type { ReferenceRow, Undecidable } from "./call.ts"
 import { extremumRow, isFiniteRow, isNaNRow, parseFloatRow, parseIntRow, powRow, toBooleanRow, toNumberRow, toStringRow } from "./globals.ts"
-import { fromEntriesRow, mapCopyRow, mapGetRow, mapOfEntriesRow, ownEntriesRow, setCopyRow, setHasRow, setOfArrayRow } from "./keyed.ts"
+import { fromEntriesRow, mapCopyRow, mapGetRow, mapHasRow, mapOfEntriesRow, ownEntriesRow, setCopyRow, setHasRow, setOfArrayRow } from "./keyed.ts"
 import { splitRow, stringAtRow, stringifyRow, trimRow } from "./texts.ts"
 import { abs, int, rounding, sameValueZero, sign, strictEq } from "../numbers.ts"
 import { Undecided } from "../stops.ts"
@@ -71,6 +71,7 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } =
   "Number.isFinite": row(isFiniteRow, KIND_DEPTH),
   "Number.isNaN": row(isNaNRow, KIND_DEPTH),
   "Set.has": row(setHasRow, 0),
+  "Map.has": row(mapHasRow, 0),
   "Map.get": row(mapGetRow, DEFER_DEPTH),
   "Map.new": row(() => ({ k: "map", e: [] }), 0),
   "Map.new:copy": row(mapCopyRow, KEEP_DEPTH),

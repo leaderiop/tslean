@@ -216,6 +216,7 @@ const ROUNDING: { readonly [F in FormId]: RoundKind | null } = {
   "Number.isFinite": null,
   "Number.isNaN": null,
   "Set.has": null,
+  "Map.has": null,
   "Map.get": null,
   "Map.new": null,
   "Map.new:copy": null,

@@ -68,6 +68,7 @@ export const FORM_IDS = [
   "Number.isFinite",
   "Number.isNaN",
   "Set.has",
+  "Map.has",
   "Map.get",
   "Map.new",
   "Map.new:copy",
@@ -1268,6 +1269,19 @@ const FORMS: Record<FormId, CallForm> = {
       const kind = conversionKind(call.receiver.elem, types)
       if (kind === undefined) return "a `Set.prototype.has` over an element type that is not string, number or boolean"
       return call.args[0] !== undefined && conversionKind(call.args[0], types) === kind ? undefined : "a `Set.prototype.has` argument of another kind than the element type"
+    },
+  },
+  // `m.has(k)` (ECMA-262 §24.1.3.7; T-P6-328): the key as for `m.get(k)`. The values do not count: a stored `undefined` or
+  // `null` is an entry.
+  "Map.has": {
+    id: "Map.has",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      const map = call.receiver === null ? undefined : types.resolve(call.receiver)
+      if (map === undefined || map.k !== "map") return "the receiver is not a map value"
+      const kind = conversionKind(map.key, types)
+      if (kind === undefined) return "a `Map.prototype.has` over a key type that is not string, number or boolean"
+      return call.args[0] !== undefined && conversionKind(call.args[0], types) === kind ? undefined : "a `Map.prototype.has` argument of another kind than the key type"
     },
   },
   // `m.get(k)` (ECMA-262 §24.1.3.6; T-P2-138): the value stored at the entry with key `k` (SameValueZero), or `undefined`.
