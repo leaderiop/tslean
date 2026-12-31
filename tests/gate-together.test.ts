@@ -372,7 +372,8 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(await ended).toBe(0)
     expect(git(made.joint, "merge-base", "HEAD", theirs)).toBe(theirs)
     expect(out).toMatch(new RegExp(`LANDED[^]*${A}  main had some[^]*${B}  main had some`))
-    expect(out).not.toContain("git revert")
+    // The one range is of the whole merge, and begins above what main had by then.
+    expect([...out.matchAll(/git revert --no-edit (\S+)/g)].map(([, range]) => range)).toEqual([expect.stringMatching(new RegExp(`^${theirs.slice(0, 12)}\\.\\.[0-9a-f]{12}$`))])
   })
 
   it("the stress part of the front suite: red before the landing it takes its branch out, red after it main is red", () => {

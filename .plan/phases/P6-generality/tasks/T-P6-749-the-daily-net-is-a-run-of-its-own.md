@@ -33,6 +33,7 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "scripts/gate.mjs"
   - "tests/gate-main-moved.test.ts"
+  - "tests/gate-together.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
@@ -163,7 +164,8 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
   - `gate-together.mjs` ended inside the merge (5 trials): the merge is finished whole and the log says MERGED, though the caller sees 143. Every check was green.
 - **2. A fault in `scripts/gate.mjs`:** when main has gained code, a second gate merges, and a signal went to the whole process group of that one, the git command of the merge included. Main had moved, the log said `REFUSED: git merge --ff-only ... failed`, or the same of the commit of the trackers, which then stayed changed in the primary checkout. Now:
   - the first gate signals the second one alone, which ends its own checks and finishes a merge that it has begun;
-  - MERGED is said as soon as main has moved, before the trackers, with the command that takes all of it back;
+  - MERGED is said as soon as main has moved, before the trackers, with the command that takes back what this merge added, from main as it was just before;
   - what fails after that says `<task> IS MERGED, but ...` and never REFUSED, with exit code 3 as before.
 - Four rows, in throwaway repositories: ended just after git has moved main and before the commit of the trackers, each with the first gate signalled and with the whole group of the second one, as the end of a scope does it. All four are red with `scripts/gate.mjs` of 50065582e: the log says REFUSED.
-- Not covered: SIGKILL of git itself in the middle of the merge.
+- `tests/gate-together.test.ts`, "main gains a commit of a branch while the merge waits for its lock", asked that no revert command is printed at all, and was red for the new one. It now asks for exactly that one command, whose range begins at the commit that main had by then: nothing of somebody else is in it.
+- Not covered: SIGKILL of git itself in the middle of the merge. And a limit that was there before: when git is ended after it has written files and before it has moved main, main stays, the log rightly says REFUSED, and the primary checkout can be left with changed files.

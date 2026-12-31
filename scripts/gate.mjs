@@ -691,7 +691,7 @@ async function merge(values) {
         if (git(root, "rev-parse", "main") !== head) throw error // else git was ended after it had moved main
       }
       // At once: whatever ends this gate or fails below, it is on main.
-      say(`MERGED ${task} as ${head.slice(0, 9)}. All of it is taken back with: git revert --no-edit ${main.slice(0, 12)}..${head.slice(0, 12)}`)
+      say(`MERGED ${task} as ${head.slice(0, 9)}. What this merge added is taken back with: git revert --no-edit ${main.slice(0, 12)}..${head.slice(0, 12)}`)
       try {
         finish(primary, task, head)
       } catch (error) {

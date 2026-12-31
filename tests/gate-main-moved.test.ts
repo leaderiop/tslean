@@ -303,7 +303,7 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     await ended // 0 when the second gate had finished all of it before it saw the signal
     const said = readFileSync(path.join(dir, "said.txt"), "utf8")
     expect(said).not.toContain("REFUSED")
-    const range = /MERGED T-P0-01 as [0-9a-f]+\. All of it is taken back with: git revert --no-edit ([0-9a-f]+)\.\.([0-9a-f]+)\n/.exec(said)!
+    const range = /MERGED T-P0-01 as [0-9a-f]+\. What this merge added is taken back with: git revert --no-edit ([0-9a-f]+)\.\.([0-9a-f]+)\n/.exec(said)!
     expect([git(primary, "rev-parse", range[1]!), git(primary, "merge-base", "main", range[2]!)]).toEqual([theirs, git(primary, "rev-parse", range[2]!)])
     if (group && hook === "pre-commit") return expect(said).toMatch(/T-P0-01 IS MERGED, but git commit [^]*failed[^]*Repair the trackers/)
     expect(git(primary, "log", "-1", "--format=%s")).toBe("T-P0-01: regenerate both trackers (done)")
