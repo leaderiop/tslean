@@ -3,7 +3,7 @@ id: T-P6-265
 title: "An optional field typed by a type parameter (`interface Box<T> { readonly f?: T }`) and `NonNullable<T>` refuse the generic function that uses them (TSL-E108)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T15:50Z
 size: S
@@ -109,3 +109,12 @@ Both instances are refused TSL-E108 ("intersection with a non-object member"). `
 - Deviations: none
 - Open: `T | undefined` with `T = string | null | undefined` stays TSL-E123, though it is `T` as well. The result of `lower-panic-fixtures` depends on TMPDIR: in /tmp four pairs of `panic-packages/rest` are red, on any task.
 - Next: the row for `again<B | undefined, string>` and `chain<T | undefined>` (51f528803) needs the self-calls of T-P6-327 and lands with it.
+
+### 2026-12-31T18:35Z · landing-2 · review → done (head d8a1e70bf)
+- **Verdict:** approved. I read all source and rows at 0228d51df. After it come one recording, the lists of the panic sweep and this file; no source file differs. The recording `f12ab02a` gains five `instanceOf` and nothing else.
+- **Found in the review and repaired:** a mapped type beside `T` passed as `{}` and lost fields; `f?: NoInfer<T | null>` lost its `null`; `{ f: d, ...b }` with `b: Box<T>` gave another value than Node. None was on main.
+- **Compared with Node by programs of mine:** 245 of 245 agree (on 51f528803, which has T-P6-327 too), and 140 of 140 for the forms with `T | undefined` (on 0228d51df). The mapped forms are all TSL-E108.
+- **Mutants of mine, on d8a1e70bf:** 10, all killed: each of the four uses of `hiddenNils` and `admitsUndefined`, the `undefined` within `NoInfer`, the test for a mapped type, the nil named twice, and the three conditions of `withoutNils`.
+- **Run by me on d8a1e70bf, exit 0:** both `nonnull-type-parameter` files, `substitution-base`, `spread-merge`, `literal-or-record-union` (53 tests); `record-tsir --check` (592, the whole check that the handoff names as not repeated); `gen-tsir-goldens --check` (54); `gen-corpus-lean --check` (161). `check-plan --touches-diff` names no file of this task; those it names are of T-P6-495 and T-P6-787, in the base.
+- **From the author, not run by me:** the four `lower-panic` files (575), the 74 related test files (3957 tests), `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`, `documents`, the censuses, `verify` and `drt`. The run of the 74 files began on 0228d51df. **Run by nobody yet:** the gate and the whole suites (the landing) and `pnpm check` (the sentinel, PROTOCOL §9.2).
+- **Open:** as in the handoff. The rows of 51f528803 land with T-P6-327.
