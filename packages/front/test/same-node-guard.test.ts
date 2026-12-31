@@ -35,6 +35,8 @@ const LISTED: readonly { readonly file: string; readonly text: string; readonly 
   { file: "ownership/captures.ts", text: "target.pos >= lambda.end", why: "a write and a closure in one function" },
   { file: "ownership/exact.ts", text: "f.value.span.start >= expr.base.span.end", why: "the parts of one expression" },
   { file: "project.ts", text: "file === diagnostic.fileName", why: "the file is compared too" },
+  { file: "silenced-errors.ts", text: "span.start <= error.pos", why: "the file is compared before" },
+  { file: "silenced-errors.ts", text: "node.getStart(error.file) === error.pos", why: "the nodes around the error, taken from its file" },
   { file: "specs.ts", text: "each.getStart(sf) === w.start", why: "the statements of the one file that is made here" },
   { file: "specs.ts", text: "statement.end === w.end - 1", why: "the statements of the one file that is made here" },
   { file: "specs.ts", text: "error.span.file === synthetic", why: "the file is compared before" },
