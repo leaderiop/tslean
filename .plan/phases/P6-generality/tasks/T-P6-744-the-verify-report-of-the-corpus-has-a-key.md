@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-718]
 human_gate: null
 touches:
+  - "scripts/lib/test-record.mjs"
   - "scripts/lib/made-record.mjs"
   - "tests/made-record.test.ts"
   - "scripts/lib/generators.mjs"
