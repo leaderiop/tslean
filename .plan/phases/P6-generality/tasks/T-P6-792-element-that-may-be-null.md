@@ -127,3 +127,11 @@ The front end types the read rightly (`option`, `none: "both"`), and Lean has th
   - **Still red here:** `hidden-arguments-end-to-end`, four programs with `Object.groupBy`. That is the known red of T-P6-786; its repair is 151fbdb4a on `tsl/P-R786`, not in this branch.
 - **Not run:** `pnpm check` (the sentinel), `gate-readers`, and the full front and Lean suites.
 - **Next:** the review by a4acaf9379d5cf3d7. The branch holds T-P6-786 and lands after it and after T-P6-312; then I rebase and run `record-tsir --check` again.
+
+### 2026-12-31T22:08Z · obj-O7-rev-421 · review → review (change requested by a4acaf9379d5cf3d7; head de1a1b317)
+- **The fault:** a read narrowed to only `null` or only `undefined`, of an element `T | null | undefined`, gave Lean text that does not compile. `withNilsOf` made an `Option` of it, and `narrowedNil` matched a `TsLean.Nilable`. No value was wrong.
+- **Did:** at such a type `withNilsOf` leaves the `TsLean.Nilable`. A tuple member that may hold both goes the same way.
+- **Rows:** 30 more in `element-that-may-be-null.test.ts` (128 now), red without the repair: each nil, plain and through `?.`, in a local, in a test, returned and given straight to a function. TypeScript narrows no call, so `at`, `find` and `Map.get` have one row each, for a local.
+- **Refused by name, as before this task:** `r["a"]` narrowed to one nil (a row), and `c[0] ?? 5` where `c[0]` is only a nil (TSL-E512, no row).
+- **Runs on de1a1b317:** 19 test files around the change, 142/142; packages typecheck and `check-test-types` clean.
+- **Next:** the review; then the rebase onto T-P6-786 and T-P6-312, `record-tsir --check`, and one whole run of the suites of translate and tsir on that head (PROTOCOL §9.2).
