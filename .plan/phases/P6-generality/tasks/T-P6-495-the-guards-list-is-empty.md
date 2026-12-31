@@ -77,3 +77,9 @@ A fourth slice is a task of its own, T-P6-776: 21 calls in 7 files. This task ke
 - Deviations: 1. `heavy()` in `tests/heavy-queue.test.ts` keeps `spawnSync`, with a limit, `SIGKILL` and a throw of `result.error`: heavy.mjs ends by the signal of its command, which some rows ask for and for which `runCommand` would throw. 2. `pnpm check` is deferred to the sentinel (PROTOCOL §9.2).
 - Open: none
 - Next: three calls in the four files are direct ones with a limit and `SIGKILL`, and not `runCommand`: `heavy()` in `heavy-queue`, changed here, and two from before, `check` in `test-reuse` (120 s; an empty output is red) and the build of `L` in `lean-toolchain` (60 s; `execFileSync` throws). The review looks at `heavy()` first.
+
+### 2026-12-31T17:17Z · obj-O7-rev-421 · review → review (change asked by the review)
+- Did: with `LEFT` gone, a scan of the guard that finds nothing passed. `files` and `found` take a root, and one new row runs them on a temporary folder: the file and line of each bare call, and none for a call with a limit, a file under `src` or the helper itself.
+- Acceptance: on 7bcd3b789, `npx vitest run tests/blocking-calls-guard.test.ts` exit 0, 38 passed; `node scripts/check-test-types.mjs` exit 0. The gates of the entry above were not run again: one test file changed.
+- Probes: 4 hand mutants, 4 killed by the new row: the two of the review (the test for a name turned round; the lines thrown away), the root not used for reading, no files of packages.
+- Next: the reviewer's `done`.
