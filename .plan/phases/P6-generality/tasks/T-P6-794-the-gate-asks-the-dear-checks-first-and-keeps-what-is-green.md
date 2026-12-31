@@ -3,7 +3,7 @@ id: T-P6-794
 title: "The gate takes throw-free and the long generators from the preparation, and an early red of the readers ends nothing"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2026-12-31T20:39Z
 size: M
@@ -62,12 +62,34 @@ A place ends a round by hand once it knows that the repair touches a source of a
 
 ## Acceptance
 
-- [ ] A test shows that the gate takes the prepared result of `throw-free` for the same tree, and not for one in which something that the check reads is different
-- [ ] A test shows that without such a result `throw-free` starts first and the other long checks wait for it
-- [ ] A test shows that after an early red of `gate-readers` the other checks run to their end, that the gate is red, and that the next one runs only what reads the table
-- [ ] A test shows that `gate-together.mjs` refuses without the result of a long generator that the paths ask for, and names the command
-- [ ] A test shows the order of the queue: a landing, the preparation of a round, the run of an author
+- [x] A test shows that the gate takes the prepared result of `throw-free` for the same tree, and not for one in which something that the check reads is different
+- [x] A test shows that without such a result `throw-free` starts first and the other long checks wait for it
+- [x] A test shows that after an early red of `gate-readers` the other checks run to their end, that the gate is red, and that the next one runs only what reads the table
+- [x] A test shows that `gate-together.mjs` refuses without the result of a long generator that the paths ask for, and names the command
+- [x] A test shows the order of the queue: a landing, the preparation of a round, the run of an author
 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T23:16Z · a091-successor-2 · claimed → review
+- Did:
+  1. `scripts/gate.mjs --prepare` runs the checks marked `leads` in `scripts/lib/gate-rules.mjs` (now only `throw-free`) and keeps a green result under `.git/tsl-gate-prepared/`. `run-generators.mjs --long` starts it when nothing is left to commit. The gate takes the result when the commands and the installed packages are the same and nothing that the check reads changed.
+  2. Without a result the gate starts the `leads` check first. Checks of 100 s or more wait for it, short ones run beside it, and those that wait do not begin when it is red.
+  3. An early red of `gate-readers` ends no other check. They run to their end and keep their results, and the gate and its record stay red.
+  4. `gate-together.mjs` asks `run-generators.mjs --long --known` before the first gate of a command. When a long generator that the paths ask for has no result, it stops and names the command.
+  5. In the queue the preparation of a round goes before the runs of authors and after a landing that could start now, and it ends no run. This is for a tree whose changed tasks are all `done` (`scripts/lib/reviewed-tree.mjs`).
+  6. (after the reading of ab8aa09ce4c03d8c2) Short and long suites stand in one set of queues. Before, a long one that was let go could start beside a short one that builds with Lake too.
+  7. A gate that is ended goes only when its checks have ended, and so does the joint gate over it. Before, both left at once while checks still read the worktree, and a second gate could begin there. `tests/gate-together.test.ts` was red once in a gate for this reason.
+  8. `tests/made-record.test.ts`: its small repository has the module that `run-generators.mjs` asks now.
+- For the reviewer:
+  1. A prepared result counts when nothing that the check reads changed, not only for the identical tree. A commit of the plan therefore does not lose it.
+  2. A change of `gate-rules.mjs` makes every check that reads the code of the gate start again. After a missing row is added that is cheap through the records of each file, except for `throw-free`.
+  3. When the preparation moves generated files in another worktree, the joint worktree does not take them. It takes only what it moved itself.
+  4. When main moved, or a branch went out of the round, the same command does not ask for the preparation again.
+  5. The queue rule is about order only. A generator of an author that is running already is waited for, because one generator runs at a time.
+- Once, at the landing: `scripts/lib/step-record.mjs` changed, and its text is in the key of every check-step. All of these records are lost once, about 1,700 s for the four long steps.
+- Rows: `tests/gate-stages.test.ts`, `tests/gate-together-made.test.ts`, `tests/run-generators.test.ts`, `tests/gate-table.test.ts`, `tests/memory-scope.test.ts`, `tests/heavy-guards.test.ts`, `tests/heavy-queue.test.ts`; find them with `-t T-P6-794`.
+- Base: main with T-P6-791.
+- Runs: on 7f98a642b, in a worktree that is a subvolume (T-P6-797): all quick checks exit 0; the 41 test files that name a changed file 2,230 passed; `check-gate-readers.mjs --any` exit 0; the row for an ended gate 6 times green alone. Two rows were red before that and are repaired: `tests/handed-over.test.ts` (the third `process.exit` of gate-together.mjs, which belongs to a signal, is on its list) and `tests/gate.test.ts` (an ended gate waited for the stress part that it had let go, and Node left with 13).
+- Next: review. PROTOCOL §9.2 describes this on main already (f754ed6cb).
