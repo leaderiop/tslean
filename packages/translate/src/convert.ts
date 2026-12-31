@@ -3,7 +3,8 @@ import { effectConversion } from "./effect-types.ts"
 import { declarationGroups, deeper, fieldValueType, restSplit, sharedTypeName, typeKey, unaliased, walked } from "@ts-lean/tsir"
 import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl, MemberKind, Walk } from "@ts-lean/tsir"
 import { leanKey, resolveTraced } from "./lean-key.ts"
-import { ident, paren, raw } from "./leandoc.ts"
+import { decided, ident, leanIf, paren, raw } from "./leandoc.ts"
+import type { LeanDoc } from "./leandoc.ts"
 import { holdsFunction } from "./open-functions.ts"
 import { projName } from "./names.ts"
 import { typeText } from "./shapes.ts"
@@ -336,7 +337,7 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
       // A record of ANOTHER declaration: the variant its discriminant names, rebuilt into the variant's record.
       const tag = tagOfRecord(source, target.tagField, decls)
       const chosen = tag === undefined ? variantsByTag(source, target, scope, depth, calling) : undefined
-      if (chosen?.of === "bool") return { apply: (term) => `(let x := ${term}; if x.${projName(target.tagField)} then ${chosen.made(true)} else ${chosen.made(false)})`, absent: [] }
+      if (chosen?.of === "bool") return { apply: (term) => `(let x := ${term}; ${print(leanIf(decided(raw(`x.${projName(target.tagField)}`)), raw(chosen.made(true)), raw(chosen.made(false))))})`, absent: [] }
       const variant = tag === undefined ? undefined : target.variants.find((v) => v.tag === tag)
       const into = variant === undefined ? undefined : decls.get(variant.record)
       if (variant === undefined || into === undefined || into.k !== "record") return undefined
@@ -511,8 +512,8 @@ function chosenVariant(from: TsirType, to: TsirType, scope: DeclarationScope, ca
   const chosen = variantsByTag(source, target, scope, 0, calling)
   const lands = plan(union, to, scope, 0, calling)
   if (chosen === undefined || lands === undefined) return undefined
-  const tests = chosen.tags.map((tag) => `if x.${projName(target.tagField)} == ${tagTerm(tag)} then some ${chosen.made(tag)} else `).join("")
-  return { k: "project", asFn: `(fun (x : ${tyOf(from, scope)}) => ${tests}none)`, then: lands === "identity" ? { k: "identity" } : { k: "term", ...lands }, absent: [] }
+  const found = chosen.tags.reduceRight<LeanDoc>((others, tag) => leanIf(decided(raw(`x.${projName(target.tagField)} == ${tagTerm(tag)}`)), raw(`some ${chosen.made(tag)}`), others), raw("none"))
+  return { k: "project", asFn: `(fun (x : ${tyOf(from, scope)}) => ${print(found)})`, then: lands === "identity" ? { k: "identity" } : { k: "term", ...lands }, absent: [] }
 }
 
 /** The success value of an `Effect.gen` block whose returns TypeScript inferred as a union of object literals

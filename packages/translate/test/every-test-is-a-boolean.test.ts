@@ -97,10 +97,11 @@ describe("every test of the language is a boolean in Lean (T-P6-399)", () => {
     // The same in any other form of text: `if (${…})`, `"if " + …`.
     expect(having(/\bif [^`\n]*\$\{|\bif ["'`] *\+/)).toEqual(["emission.ts", "expr/element-narrowing.ts", "print.ts"])
     // Each of these has the truth of a value in hand, a comparison, or a boolean. Not a new one without its reason.
-    expect(having(/\bdecided\(/)).toEqual(["emission.ts", "expr/conditions.ts", "expr/logic.ts", "expr/str-concat.ts", "expr/truthiness.ts", "stmt.ts"])
+    // `convert.ts`: the tag of a record that is a `bool` in Lean, and the comparison of one that is a text (T-P6-338).
+    expect(having(/\bdecided\(/)).toEqual(["convert.ts", "emission.ts", "expr/conditions.ts", "expr/logic.ts", "expr/str-concat.ts", "expr/truthiness.ts", "stmt.ts"])
     // Nor under another name, nor by a cast.
     expect(having(/\bdecided as\b|^import \* as \w+ from ".*leandoc\.ts"/m)).toEqual([])
-    expect(having(/^import \{[^}]*\bdecided\b[^}]*\} from/m)).toEqual(["emission.ts", "expr/conditions.ts", "expr/logic.ts", "expr/str-concat.ts", "expr/truthiness.ts", "stmt.ts"])
+    expect(having(/^import \{[^}]*\bdecided\b[^}]*\} from/m)).toEqual(["convert.ts", "emission.ts", "expr/conditions.ts", "expr/logic.ts", "expr/str-concat.ts", "expr/truthiness.ts", "stmt.ts"])
     expect(having(/\bas (?:LeanTest|TestEmission)\b/)).toEqual(["leandoc.ts"])
     expect(having(/\bas (?:any|never)\b/)).toEqual([])
   })

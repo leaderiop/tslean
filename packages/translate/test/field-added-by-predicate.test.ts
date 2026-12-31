@@ -142,7 +142,8 @@ const CASES = new Map<string, readonly Args[]>([
 ])
 
 /** The rows where the claim is false of a value that is rebuilt: a model failure, by what the claim says of the arguments. Every
- * other row is Node's value. */
+ * other row is Node's value, `booleanTag` too: the record it passes has a boolean for its tag, whose value says which variant it is, whatever
+ * the claim says (T-P6-338). */
 type Fields = { readonly _tag?: unknown; readonly ok?: unknown; readonly v?: unknown }
 const claimed = (x: unknown): boolean => typeof x === "object" && x !== null && (x as Fields).v !== 5
 const wrongTag = (x: unknown): boolean => claimed(x) && (x as Fields)._tag !== "A"
@@ -174,7 +175,6 @@ const FAILS = new Map<string, (args: Args) => boolean>([
   ["castMaybe", ([s]) => s !== undefined && (s as Fields)._tag !== "A"],
   ["castPresent", ([s]) => (s as Fields | undefined)?._tag !== "A"],
   ["deepTag", ([m]) => (m as { readonly h: { readonly list: readonly Fields[] } }).h.list.some((x) => x._tag !== "A")],
-  ["booleanTag", ([s]) => claimed(s) && (s as Fields).ok !== true],
   ["kindNumber", ([x]) => noNumber(x)],
   ["kindSame", ([x]) => x === true],
   ["kindOption", ([x]) => x === true],
