@@ -3,7 +3,7 @@ id: T-P6-356
 title: "The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`)"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T20:28Z
 size: S
@@ -69,9 +69,9 @@ export function k3(s: string): readonly number[] { const m = s.match(/a/g); retu
 3. The rows of `refused.ts` of T-P6-326 follow.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/match-array-as-strings.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/match-array-as-strings.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -80,3 +80,21 @@ export function k3(s: string): readonly number[] { const m = s.match(/a/g); retu
 ### 2026-12-31T20:28Z · obj-O7 · claimed
 - **What the real programs need, read in `.plan/reports/P6-open-task-uses/`.** Of the 15 calls of `match`, none is refused only for the reason of this task. `validateAndParse` of compare-versions stops at `match.shift()` on its own match array (TSL-E313): that comes into this slice. The functions of std-semver read `.groups`, but their expressions are `new RegExp` of a computed text (T-P11-13), so `.groups` would free none of them. Those of tempo stop at other causes.
 - `touches` += `receiver-mutation.ts` for the `shift`, and a front test.
+
+### 2026-12-31T22:47Z · obj-O7 · in-progress → review
+- **What it does.** A match array is accepted where strings are expected: a result, a declared local, an argument, a spread, and inside a record, a tuple, a list, a dictionary or a `ReadonlyMap`. Each element is checked where it lands; a capture that took no part is a model failure there, never a string. Until then the elements keep their real type `string | undefined`, whatever the library says: `m.slice(1)` and the other members that give the elements, `Array.from(m)`, a local that holds such a list, a callback's parameter, the name in `for…of`. So `x ?? "-"`, `x === undefined` and `rest.length` have Node's value.
+- **The program may write its own match array** (`m.shift()`): `match` and `exec` with a regular expression make a new array, and `if (m)`, `!m`, `m === null` give it no second name.
+- **Where the facts are.** The catalogue: which members give the elements (`facts.elements`, `facts.result`), which callback parameters are elements (`facts.callbacks`), and one new fact of a form, `makesResult`. One conversion point stays: `landing.ts` names the check and the type after it, `emit.ts` converts.
+- **A list that the program itself declares `(string | undefined)[]`** keeps its own rules. My first version reached it too; the recordings showed it (`t427.ts`), and it has rows now.
+- **Real programs, all refusals before and after.** One gain, nothing lost: `validateAndParse` of compare-versions. The other 14 uses of the report stand in functions that are accepted already or refused for other reasons.
+- **Acceptance.**
+  - `match-array-as-strings.test.ts` (translate): 66 functions on 7 texts, each in Node and in the Lean compiler. Nine functions are model failures on the two texts with an absent capture, as stated in the test. Three shapes stay refused (TSL-E512): a union with a text, an optional field, a recursive record. On main the functions of `Why` are refused, so it is red there.
+  - `match-array-as-strings.test.ts` (front): 22.
+  - The five rows of T-P6-326 moved from refused to accepted.
+  - `gen-corpus-lean --check`: 161 files byte-identical. `gen-tsir-goldens --check`: 54. `record-tsir --check`: 599.
+- **Recordings that changed: 4, and one made new.** In three only `ownedLocals` and the content hash; in compare-versions the accepted function too. Compared by a script.
+- **Whole suites, once, on 994386a0d** (the same source as here): tsir 2704 passed; translate 5808 passed; front 22,568 passed and 1 failed, `record-field-accounting`, a 30 s time limit at a load of about 100. Alone it passes, 7 of 7.
+- **Mutants by hand.** 32: 29 killed, six of these only after I added rows. One stood in a branch that did nothing, which I removed. Two survive: `none === "undef"` in `maybeText`, and "another part differs" in `lacksOnlyTexts`. I found no program without a cast that reaches them, and did not prove that none does.
+- **Limits.** `if (m && c)` before a write stays refused, by R-Escape (TSL-E313/E300). `x || "-"` and `x?.length` on an element ask for a string, so an absent capture is a model failure and not Node's value. `join` has no model in Lean and stays an external function, which is given the real elements.
+- **Not run.** `pnpm check` (the gate), the comparison with Node of the DRT, the verify report.
+- **Next.** Reviewer a7fb9eca0ca867727. The risky place is `keptTextsType` / `yieldsTexts` in `unknown-elements.ts`: a list that is typed as strings and is not.
