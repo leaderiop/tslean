@@ -277,6 +277,18 @@ describe("node scripts/gate.mjs --merge after an earlier landing of the task (T-
     const { gate, landing } = landedBefore("T-P0-01: the repair", two)
     expect(gate("--merge", "--without", value(landing))).toEqual({ status: 2, out: expect.stringMatching(/<landing>:<sum>[^]*LANDED-BEFORE/) })
   })
+  it("a loss in a file whose name is a pattern of git is asked about, though all lines of the file that it matches are there", () => {
+    const made = landedBefore("T-P0-01: the repair", (made) => {
+      named(made, "T-P0-01: more", { "b/[y]": "\0\n", "b/y": "1\n" })
+      named(made, "T-P0-01: regenerate both trackers (done)", { ".plan/TRACKER.md": "newer" })
+      // No line of it can be shown: git calls it binary, and the end of a line does not count.
+      named(made, "T-P0-02: two", { "b/[y]": "\0 \n" })
+    })
+    const { status, out } = made.gate("--merge")
+    expect(out).toMatch(/b\/\[y\]: this list cannot name what differs [^\n]*T-P0-02: two/)
+    expect(status).toBe(3)
+  })
+
   it("a conflict beside the lines of the landing is no question: all of them are there", () => {
     const made = landedBefore("T-P0-01: the repair", (made) => named(made, "T-P0-02: beside", { "a/list": "uno\nmine\ndos\n3\n4\n5\n6\n" }))
     expect(made.gate("--merge").out).toContain("MERGED")

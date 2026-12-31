@@ -126,7 +126,7 @@ const SHOWN_CHARACTERS = 140
 /** The numbers of the lines that `git diff` of two trees or commits takes out of `file`, those of its version in `from`. */
 function takenOut(root, file, from, to) {
   const lines = new Set()
-  for (const [, at, count = "1"] of git(root, "diff", ...DIFF, from, to, "--", file).matchAll(/^@@ -(\d+)(?:,(\d+))? /gm)) {
+  for (const [, at, count = "1"] of git(root, "diff", ...DIFF, from, to, "--", `:(literal)${file}`).matchAll(/^@@ -(\d+)(?:,(\d+))? /gm)) {
     for (let line = Number(at); line < Number(at) + Number(count); line++) lines.add(line)
   }
   return lines
