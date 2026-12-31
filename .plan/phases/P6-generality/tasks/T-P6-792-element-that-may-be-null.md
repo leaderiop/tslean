@@ -3,9 +3,9 @@ id: T-P6-792
 title: "A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-31T20:27Z
 size: M
 priority: normal
 depends_on: [T-P6-786, T-P6-788]
