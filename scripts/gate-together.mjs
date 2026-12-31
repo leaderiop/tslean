@@ -47,6 +47,7 @@ import { landingQuestion, notAnAnswer, notReady, onMain, rebaseOnto } from "./li
 import { madeAnswers, recorded } from "./lib/made-record.mjs"
 import { affecting, asksFor, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, notASuite, pick, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
+import { storeOptions } from "./lib/package-store.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { touchesDiff } from "./check-plan.mjs"
 
@@ -203,7 +204,7 @@ async function requirePackages() {
   writeFileSync(INSTALLED, JSON.stringify({ packages: null }))
   const inPackages = path.join(root, "packages")
   for (const place of [root, ...(existsSync(inPackages) ? readdirSync(inPackages).map((name) => path.join(inPackages, name)) : [])]) rmSync(path.join(place, "node_modules"), { recursive: true, force: true })
-  if ((await run(["pnpm", "install", "--offline", "--frozen-lockfile", "--ignore-scripts"])) !== 0) refuse("the packages of this tree cannot be installed offline: read above. With `pnpm fetch` on that tree they are in the store")
+  if ((await run(["pnpm", "install", "--offline", "--frozen-lockfile", "--ignore-scripts", ...storeOptions(root)])) !== 0) refuse("the packages of this tree cannot be installed offline: read above. With `pnpm fetch` on that tree they are in the store")
   if ((await run([process.execPath, "scripts/same-installation.mjs", "--just-installed"])) !== 0) refuse("what was installed is not what the lock file of this tree asks for: read above")
   installed = packages
   writeFileSync(INSTALLED, JSON.stringify({ packages }))

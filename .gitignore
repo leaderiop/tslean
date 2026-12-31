@@ -1,6 +1,4 @@
 node_modules/
-# A link to the common store of pnpm, in a worktree that is a subvolume of its own (scripts/new-worktree.mjs)
-.pnpm-store
 .reports/bdd/out/
 .reports/bdd/gen/
 .reports/tmp/

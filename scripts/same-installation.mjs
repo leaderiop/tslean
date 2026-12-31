@@ -56,7 +56,7 @@ export function compare(own, others) {
   const old = !own.fresh && fresh.length > 0
   const names = `${measure[0].root}${measure.length > 1 ? ` and ${measure.length - 1} more` : ""}`
   const why = old
-    ? `the installed packages of ${own.root} are not those of a fresh installation (${names}), so no record of another worktree counts here and none of these counts there. Remove node_modules and packages/*/node_modules, then run pnpm install --frozen-lockfile: over an old installation it repairs nothing`
+    ? `the installed packages of ${own.root} are not those of a fresh installation (${names}), so no record of another worktree counts here and none of these counts there. Install them from nothing: node scripts/new-worktree.mjs --packages: over an old installation it repairs nothing`
     : `the installed packages of ${own.root} are not those of ${names} with the same lock file${own.fresh && fresh.length > 0 ? ", and both were installed from nothing: tell the owner" : ", and which of them are right is not known"}. The records of the two do not count for each other`
   return { old, why }
 }

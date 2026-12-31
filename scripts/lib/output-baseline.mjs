@@ -32,6 +32,7 @@ import { acquireSlot } from "./check-slots.mjs"
 import { whenRead } from "./last-words.mjs"
 import { marksScript, newRun } from "./marks.mjs"
 import { markResult, prune, readBlob, readResult, sha256, storeDirectory, unmarkResult, writeBlob, writeResult } from "./output-store.mjs"
+import { storeOptions } from "./package-store.mjs"
 import { installedPackages } from "./record-key.mjs"
 
 const WORKER = path.join(import.meta.dirname, "output-worker.mjs")
@@ -173,7 +174,7 @@ function commitSide(commit, here, root, scratch) {
       const modules = ["node_modules", ...readdirSync(path.join(dir, "packages")).map((name) => `packages/${name}/node_modules`)]
       for (const name of modules) if (existsSync(path.join(root, name))) run("cp", ["-a", "--reflink=auto", path.join(root, name), path.join(dir, name)])
       if (installedPackages(root) !== here.installed()) throw new CannotCompare("the installed packages changed during the run: start it again")
-    } else run("pnpm", ["install", "--offline", "--frozen-lockfile", "--ignore-scripts"])
+    } else run("pnpm", ["install", "--offline", "--frozen-lockfile", "--ignore-scripts", ...storeOptions(dir, root)])
     return dir
   })
   side.installed = once(() => (sameInstallation() ? here.installed() : installedPackages(side.checkout())))
