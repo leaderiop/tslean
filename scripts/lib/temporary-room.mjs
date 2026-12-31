@@ -75,7 +75,11 @@ function holders(folder, options, unit) {
   return most.length === 0 ? "who holds them could not be read" : `the most: ${most.map(([kind, { held, count, name }]) => `${count > 1 ? `${kind}* (${count})` : name} ${unit(held)}`).join(", ")}`
 }
 
-/** One line when less than 15 % of the entries or of the space (or 15 GiB) is free, or null. It stops nothing; what cannot be told is left to `noRoom`. */
+/**
+ * One line when less than 15 % of the entries or of the space (or 15 GiB) is free, or null. It stops nothing; what cannot be told is left to `noRoom`.
+ * @param {{ folders?: readonly string[], statfs?: (folder: string) => { bsize: number, blocks: number, bavail: number, files: number, ffree: number }, held?: (folder: string, options: string[], unit: (size: number) => string) => string }} [options]
+ * @returns {string | null}
+ */
 export function littleRoom({ folders = [os.tmpdir(), "/tmp"], statfs = statfsSync, held = holders } = {}) {
   for (const folder of new Set(folders)) {
     let stats
@@ -105,39 +109,62 @@ const [FILES, LIST] = ["t", "beside"]
 /** The name of a folder that vitest makes for itself. */
 const OF_VITEST = /^[\w-]{21}$/
 
-/** The numbers of the processes are those of the machine. In a container a live process of another one looks gone. */
-function seesAll() {
+/** The folders where runs of others lie: /tmp, and that of this tree. Only the start of a real run clears there, no test and nothing that a test starts. */
+const REAL = ["/tmp", path.resolve(import.meta.dirname, "../../.tmp")]
+const real = (folder) => (existsSync(folder) ? realpathSync(folder) : path.resolve(folder))
+const mayClear = (folder) => process.env.VITEST_WORKER_ID === undefined || !REAL.some((one) => real(one) === real(folder))
+
+/**
+ * The processes of the machine: the numbers that live, each also with those that it has in a container, and for those of this user what tells where they work.
+ * Null where not all can be seen, as in a container.
+ */
+function living() {
+  const numbers = new Set()
+  const mine = []
+  const user = process.getuid()
+  // Seconds since 1970, by the clock that gives a new file its time. Not `Date`: a measurement of test-record.mjs moves that by 1000 days, in the programs that a
+  // test starts too, and then the folder of every live run looked old.
+  const booted = Number(/^btime (\d+)$/m.exec(readFileSync("/proc/stat", "utf8"))?.[1])
   try {
-    return readlinkSync("/proc/self/ns/pid") === "pid:[4026531836]"
+    if (readlinkSync("/proc/self/ns/pid") !== "pid:[4026531836]") return null
+    readFileSync("/proc/1/status") // a system can hide the processes of others
   } catch {
-    return false
+    return null
   }
+  for (const name of readdirSync("/proc")) {
+    if (!/^\d+$/.test(name)) continue
+    const of = (file) => readFileSync(`/proc/${name}/${file}`, "latin1")
+    numbers.add(Number(name))
+    try {
+      const status = of("status")
+      for (const number of /^NSpid:(.*)$/m.exec(status)[1].trim().split(/\s+/)) numbers.add(Number(number))
+      if (Number(/^Uid:\s+(\d+)/m.exec(status)[1]) !== user) continue
+      const stat = of("stat")
+      const began = booted + Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]) / 100
+      let works = null
+      try {
+        works = `${of("environ")}\0${of("cmdline")}\0${readlinkSync(`/proc/${name}/cwd`)}`
+      } catch (error) {
+        if (error.code !== "EACCES" && error.code !== "EPERM") throw error
+      }
+      mine.push({ began, works })
+    } catch (error) {
+      if (error.code !== "ENOENT" && error.code !== "ESRCH") throw error // it has ended
+    }
+  }
+  return { numbers, mine, booted, now: booted + Number(readFileSync("/proc/uptime", "utf8").split(" ")[0]) }
 }
 
-/** When a process began, in ms by the clock of the files, null when it is gone. Without `Date`: a measurement of test-record.mjs moves that by 1000 days, in the
- * programs that a test starts too, and then the folder of every live run looked old. */
-function beganAt(pid) {
-  let stat
-  try {
-    stat = readFileSync(`/proc/${pid}/stat`, "utf8")
-  } catch (error) {
-    if (error.code === "ENOENT" || error.code === "ESRCH") return null
-    throw error
-  }
-  // The name of the program can hold spaces and brackets. Linux counts these ticks as 100 in a second on every machine.
-  const [state, ...rest] = stat.slice(stat.lastIndexOf(")") + 2).split(" ")
-  const started = Number(/^btime (\d+)$/m.exec(readFileSync("/proc/stat", "utf8"))?.[1]) * 1000 // when the machine did
-  return state === "Z" ? null : started + Number(rest[18]) * 10
-}
-
-/** A folder that is so much older than the process of its number is of an earlier process: numbers are given again. The clock can be set meanwhile, so it is not little. */
-const OLDER_MS = 600_000
-
-function isLeft(place, pid, older) {
-  const began = beganAt(pid)
-  if (began === null) return true
-  const { birthtimeMs } = lstatSync(place)
-  return birthtimeMs > 0 && began - birthtimeMs > older
+/**
+ * Is it certain that nobody uses this folder? In any doubt it is not: a folder that stays costs little, one of a live run costs that run. Made since the machine
+ * started, by its own time; and no process of this user names it or works in it, nor one that cannot be asked and began after it.
+ */
+function isLeft(place, { mine, booted, now }) {
+  const born = lstatSync(place).birthtimeMs / 1000
+  // `booted` is a whole second, so the two can be one apart.
+  if (!(born > booted + 1 && born < now + 2)) return false
+  const name = path.basename(place)
+  return mine.every(({ began, works }) => (works === null ? began < born - 1 : !works.includes(name)))
 }
 
 /** Opens `folder` and every folder in it that is of this user; a link is not followed. A test can leave one that is read-only, an overlay one that nobody may read
@@ -164,26 +191,30 @@ const isOurs = (place) => {
 }
 
 /** Removes the folder of a run, and first what its list names: when this one is killed, the list is still there. */
-function removeRun(folder) {
+function removeRun(folder, sure = () => true) {
   const list = path.join(folder, LIST)
   for (const name of existsSync(list) ? readFileSync(list, "utf8").split("\n") : []) {
     const place = path.join(path.dirname(folder), name)
-    if (OF_VITEST.test(name) && isOurs(place)) remove(place)
+    if (OF_VITEST.test(name) && isOurs(place) && sure(place)) remove(place)
   }
   remove(folder)
 }
 
 /**
- * Removes what killed runs of this user left in `folder`: only what has the name of a run. What cannot be removed is named and stays: clearing up is never a reason
- * to run without keys. On 2026-12-30 one such folder made every suite of a landing run whole, without a record (T-P6-709).
+ * Removes what killed runs of this user left in `folder`: only what has the name of a run whose number lives nowhere, and only what is certain (`isLeft`). What
+ * cannot be removed is named and stays: clearing up is never a reason to run without keys. On 2026-12-30 one such folder made every suite of a landing run whole,
+ * without a record (T-P6-709).
  */
-export function clearRuns(folder, log, older = OLDER_MS) {
-  if (!seesAll()) return
-  for (const name of existsSync(folder) ? readdirSync(folder) : []) {
-    const pid = Number(OF_A_RUN.exec(name)?.[1])
-    const left = path.join(folder, name)
+export function clearRuns(folder, log) {
+  if (!mayClear(folder)) throw new Error(`a test does not clear ${folder}: live runs of others are there`)
+  const places = (existsSync(folder) ? readdirSync(folder) : []).filter((name) => OF_A_RUN.test(name)).map((name) => path.join(folder, name))
+  if (places.length === 0) return
+  const processes = living()
+  if (processes === null) return
+  for (const left of places) {
+    const pid = Number(OF_A_RUN.exec(path.basename(left))[1])
     try {
-      if (pid > 0 && isOurs(left) && isLeft(left, pid, older)) removeRun(left)
+      if (pid > 0 && !processes.numbers.has(pid) && isOurs(left) && isLeft(left, processes)) removeRun(left, (place) => isLeft(place, processes))
     } catch (error) {
       if (error.code !== "ENOENT") log(`what a killed run left cannot be removed and stays: ${left}: ${error.message}`)
     }
@@ -191,13 +222,13 @@ export function clearRuns(folder, log, older = OLDER_MS) {
 }
 
 /**
- * Gives this process a temporary folder of its own (`TMPDIR`), and removes what killed runs left beside it and in /tmp. Returns what removes it, or undefined when
- * the process is in the folder of a run already, which goes with that one.
+ * Gives this process a temporary folder of its own (`TMPDIR`), and removes what killed runs left beside it and, at the start of a real run, in /tmp. Returns what
+ * removes it, or undefined when the process is in the folder of a run already, which goes with that one.
  */
 export function ownFolder(log = (line) => console.error(`temporary files: ${line}`)) {
   const base = os.tmpdir()
-  if (!seesAll() || path.resolve(base).split(path.sep).some((part) => OF_A_RUN.test(part) || OF_A_CHECK.test(part))) return undefined
-  for (const folder of new Set([base, "/tmp"])) clearRuns(folder, log)
+  if (path.resolve(base).split(path.sep).some((part) => OF_A_RUN.test(part) || OF_A_CHECK.test(part)) || living() === null) return undefined
+  for (const folder of new Set([base, "/tmp"])) if (mayClear(folder)) clearRuns(folder, log)
   const before = process.env.TMPDIR
   const own = realpathSync(mkdtempSync(path.join(base, `${RUN}${process.pid}-`)))
   process.env.TMPDIR = path.join(own, FILES)

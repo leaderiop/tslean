@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -124,24 +124,88 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     expect(names()).toEqual([...others, `tr${pid}-file`, `tr${pid}-link`].sort())
   })
 
-  it("the folder of a live process stays, under any date; one whose number now belongs to a later process goes", async () => {
-    // The number is known after the folder is made, so it gets its name later.
-    mkdirSync(path.join(base, "early"))
-    await new Promise((resolve) => setTimeout(resolve, 3_000))
-    const child = spawn("sleep", ["600"], { stdio: "ignore" })
+  it("in any doubt it stays: a number that lives, in a container too; a process that names it or works in it; an odd time of birth", async () => {
+    const left = (name = `tr${gone()}-a`) => (mkdirSync(path.join(base, name)), name)
+    const stays = (name: string, why: string) => {
+      clearRuns(base, none)
+      expect(names(), why).toEqual([name])
+      rmSync(path.join(base, name), { recursive: true })
+    }
+    const during = async (command: string, args: string[], options: object, look: (pid: number) => void) => {
+      const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"], ...options })
+      try {
+        await new Promise((resolve) => child.stdout!.once("data", resolve))
+        look(child.pid!)
+      } finally {
+        child.kill("SIGKILL")
+      }
+    }
+    const says = ["-c", "echo up; exec sleep 600"]
+    stays(left(`tr${process.pid}-a`), "this process")
+    stays(left("tr1-a"), "a process of another user")
+    // The highest number of a container that has started a few hundred: here it is of nobody.
+    const inside = `for i in $(seq 1 700); do (:) & done; wait; sh -c 'echo $$; exec sleep 600'`
+    let number = 0
+    const box = spawn("bwrap", ["--dev-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "--die-with-parent", "sh", "-c", inside], { stdio: ["ignore", "pipe", "ignore"] })
     try {
-      const [early, own] = [`tr${child.pid}-early`, `tr${child.pid}-own`]
-      renameSync(path.join(base, "early"), path.join(base, early))
-      mkdirSync(path.join(base, own))
-      clearRuns(base, none)
-      expect(names(), "three seconds can come from a clock that was set").toEqual([early, own])
-      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 * 86_400_000 })
-      clearRuns(base, none)
-      expect(names(), "a date that a test has moved").toEqual([early, own])
-      clearRuns(base, none, 1_500)
-      expect(names()).toEqual([own])
+      number = await new Promise<number>((resolve) => box.stdout.once("data", (text) => resolve(Number(text))))
+      stays(left(`tm${number}-a`), "a process of a container")
     } finally {
-      child.kill("SIGKILL")
+      box.kill("SIGKILL")
+    }
+    const name = left()
+    await during("sh", says, { env: { PATH: process.env.PATH, TMPDIR: path.join(base, name, "t") } }, () => clearRuns(base, none))
+    expect(names(), "a child that outlived its run has it as TMPDIR").toEqual([name])
+    await during("sh", says, { cwd: path.join(base, name) }, () => clearRuns(base, none))
+    expect(names(), "a child works in it").toEqual([name])
+
+    // The births are those of the files; the machine's times are read, so here they are moved instead.
+    const stat = (seconds: number) => readFileSync("/proc/stat", "utf8").replace(/^btime (\d+)$/m, (_, began) => `btime ${Number(began) + seconds}`)
+    const program = `
+      import fs from "node:fs"
+      import { syncBuiltinESMExports } from "node:module"
+      const [, base, stat, birth, closed] = process.argv
+      const { readFileSync, lstatSync } = fs
+      fs.readFileSync = (file, ...rest) => {
+        if (file === "/proc/" + closed + "/environ") throw Object.assign(new Error("closed"), { code: "EACCES" })
+        return file === "/proc/stat" && stat !== "" ? stat : readFileSync(file, ...rest)
+      }
+      if (birth !== "") fs.lstatSync = (...args) => Object.assign(lstatSync(...args), { birthtimeMs: Number(birth) })
+      syncBuiltinESMExports()
+      const { clearRuns } = await import(${JSON.stringify(path.resolve("scripts/lib/temporary-room.mjs"))})
+      clearRuns(base, console.log)`
+    const under = (moved: string, birth = "", closed = 0) => expect(runCommand(process.execPath, ["--input-type=module", "-e", program, base, moved, birth, String(closed)], {})).toEqual({ code: 0, stdout: "", stderr: "" })
+    const days = 1000 * 86_400
+    for (const [why, moved, birth] of [["born before the machine started", stat(days), ""], ["born in the future", stat(-days), ""], ["no time of birth", "", "0"], ["a time that is no number", "", "NaN"], ["no start of the machine", "cpu 1\n", ""]] as const) {
+      under(moved, birth)
+      expect(names(), why).toEqual([name])
+    }
+    await during("sh", says, {}, (pid) => under("", "", pid))
+    expect(names(), "a process that cannot be asked began after it").toEqual([name])
+    // Under the date of a measurement nothing is different (test-record-clock.mjs).
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 * days })
+    const live = left(`tr${process.pid}-b`)
+    clearRuns(base, none)
+    expect(names(), "and without a doubt it goes").toEqual([live])
+  })
+
+  it("no test clears the real folders, nor does what it starts", () => {
+    const tree = path.resolve(".tmp")
+    for (const folder of ["/tmp", "/tmp/", tree]) expect(() => clearRuns(folder, none)).toThrow(`a test does not clear ${folder}`)
+    symlinkSync("/tmp", path.join(base, "link"))
+    expect(() => clearRuns(path.join(base, "link"), none)).toThrow("a test does not clear")
+    const left = mkdtempSync(`/tmp/tr${gone()}-`)
+    try {
+      for (const folder of [base, "/tmp"]) {
+        vi.stubEnv("TMPDIR", folder)
+        ownFolder(none)!()
+        expect(existsSync(left)).toBe(true)
+      }
+      const program = `import { ownFolder } from ${JSON.stringify(path.resolve("scripts/lib/temporary-room.mjs"))}; ownFolder(console.log)()`
+      expect(runCommand(process.execPath, ["--input-type=module", "-e", program], { env: { ...process.env, TMPDIR: base } })).toEqual({ code: 0, stdout: "", stderr: "" })
+      expect(existsSync(left)).toBe(true)
+    } finally {
+      rmSync(left, { recursive: true })
     }
   })
 
@@ -156,12 +220,12 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     clearRuns(base, none)
     expect(names()).toEqual([])
     close()
-    // The folder of the run and what is above the closed one are of this user, the closed one is not.
+    // Of this user are the processes, the folder of the run and what is above the closed one; the closed one is not.
     const mine = process.getuid!()
     const asked = vi.spyOn(process, "getuid").mockReturnValue(mine + 1)
-    for (let above = 0; above < 4; above++) asked.mockReturnValueOnce(mine)
+    for (let above = 0; above < 5; above++) asked.mockReturnValueOnce(mine)
     const said: string[] = []
-    clearRuns(base, (line) => said.push(line))
+    clearRuns(base, (line: string) => said.push(line))
     vi.restoreAllMocks()
     expect(said).toEqual([expect.stringMatching(new RegExp(`^what a killed run left cannot be removed and stays: ${place}: EACCES`))])
     expect(existsSync(closed)).toBe(true)
@@ -193,13 +257,6 @@ describe.runIf(process.platform === "linux")("the folder of a run (T-P6-707)", (
     chmodSync(path.join(own, "closed"), 0o500)
     remove()
     expect({ names: names(), tmp: os.tmpdir() }).toEqual({ names: [], tmp: base })
-  })
-
-  it("the next run clears /tmp too, wherever its own TMPDIR is", () => {
-    const left = mkdtempSync(`/tmp/tr${gone()}-`)
-    vi.stubEnv("TMPDIR", base)
-    ownFolder(none)!()
-    expect(existsSync(left)).toBe(false)
   })
 
   it("only folders that vitest names, beside that of the run, go with it", () => {
