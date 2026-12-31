@@ -12,11 +12,13 @@ depends_on: [T-P6-637]
 human_gate: null
 touches:
   - "packages/smt/src/encode.ts"
-  - "packages/smt/src/check.ts"
-  - "packages/smt/src/inputs.ts"
+  - "packages/smt/src/plan.ts"
+  - "packages/smt/src/solve.ts"
   - "packages/smt/src/reify.ts"
   - "packages/smt/src/replay-target.ts"
+  - "packages/smt/test/made-object.test.ts"
   - "packages/cli/src/class-objects.ts"
+  - "packages/cli/src/commands/analyze.ts"
   - "packages/cli/src/replay-target.ts"
   - "packages/cli/test/analyze-lean-replay-real.test.ts"
   - "packages/cli/test/fixtures/analyze-members/**"
