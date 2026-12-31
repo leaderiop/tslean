@@ -155,3 +155,8 @@ The row was not joined to the model, so nothing can be proved about a program th
 - **From the handoff, not run by me:** the 19 mutants, `unsound-programs`, `false-theorems`, the other test files, the generators and the census. **Run by nobody yet:** the gates and the whole suites (the landing) and `pnpm check` (the sentinel, PROTOCOL §9.2).
 - **Correction to the handoff:** T-P6-327 brings no form. The next forms for a `Record` come with T-P6-786, which depends on this task.
 - **Open:** `Number.parseInt(s, undefined)`, as the handoff says.
+
+### 2026-12-31T17:23Z · obj-O7 · the `done` holds for 757767f73
+- The gate found three reds in the files of the tests: values printed by the test itself, a missing entry in `SPAWNING_TESTS`, and the name of the provenance file. 757767f73 changes these three and no source, program or recording.
+- **The test compares the same values.** I took the text that it sends to Lean on 25ce63926 and on 757767f73: 542 guards each, 485 of them identical. The other 57 differ only in how a map and a record are written.
+- Run by me on 757767f73: `rows-with-an-unused-model` 12 of 12, `tests/vitest-projects.test.ts` 13 of 13. `value-printer-guard` and `spec-changes --check` were run by the author.
