@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 179 |
-| `claimed` | 29 |
-| `in-progress` | 8 |
+| `claimed` | 26 |
+| `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 1 |
-| `done` | 1013 |
+| `done` | 1021 |
 | `dropped` | 36 |
 | **total** | **1282** |
 
@@ -1188,13 +1188,13 @@ Sizes: S = 606, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-714](phases/P6-generality/tasks/T-P6-714-a-run-alone-hands-over-all-its-output.md) | A test file that runs alone ends only when its output has been handed over: a green run was red because its totals were lost | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-715](phases/P6-generality/tasks/T-P6-715-a-red-plan-does-not-stay-on-main.md) | Commits made under the lock that make the plan red do not stay on main | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-716](phases/P6-generality/tasks/T-P6-716-the-report-says-which-values-a-claim-holds-equal.md) | The report and the docs say which values a claim holds equal, and what a function handed in must not do | evidence | S |  | T-P6-680, T-P6-694 |  | `claimed` | obj-O1 |
-| [T-P6-717](phases/P6-generality/tasks/T-P6-717-the-notice-on-minimatch-is-closed.md) | The security notice on minimatch below Stryker is closed | process | S |  | — |  | `in-progress` | obj-O7-rev-421 |
-| [T-P6-718](phases/P6-generality/tasks/T-P6-718-the-answer-of-a-generator-is-kept-by-what-it-reads.md) | The gate keeps the answer of a generator by the content of what it reads | process | S |  | T-P6-738 |  | `claimed` | obj-O7 |
+| [T-P6-717](phases/P6-generality/tasks/T-P6-717-the-notice-on-minimatch-is-closed.md) | The security notice on minimatch below Stryker is closed | process | S |  | — |  | `done` | obj-O7-rev-421 |
+| [T-P6-718](phases/P6-generality/tasks/T-P6-718-the-answer-of-a-generator-is-kept-by-what-it-reads.md) | The gate keeps the answer of a generator by the content of what it reads | process | S |  | T-P6-738 |  | `done` | obj-O7 |
 | [T-P6-719](phases/P6-generality/tasks/T-P6-719-the-script-tests-of-a-landing-have-eight-places.md) | The script tests of a landing run eight at a time | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
-| [T-P6-720](phases/P6-generality/tasks/T-P6-720-the-proof-of-a-list-does-not-hold-up-a-landing.md) | The lists of declared inputs hold no front end and no tsir, so a change there does not run the tests of our tools twice | process | S |  | — |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-720](phases/P6-generality/tasks/T-P6-720-the-proof-of-a-list-does-not-hold-up-a-landing.md) | The lists of declared inputs hold no front end and no tsir, so a change there does not run the tests of our tools twice | process | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-721](phases/P6-generality/tasks/T-P6-721-an-eval-that-only-reads.md) | An eval whose text only reads a name does not refuse the functions of its file | front | S |  | T-P6-682, T-P6-687 |  | `done` | obj-O9 |
 | [T-P6-722](phases/P6-generality/tasks/T-P6-722-a-closure-is-written-with-the-type-its-place-wants.md) | A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated | translate | M | ★ | T-P6-354 |  | `done` | obj-O6 |
-| [T-P6-723](phases/P6-generality/tasks/T-P6-723-a-killed-run-holds-no-slot.md) | A run of the queue that was killed outright holds no slot, and no script loses the end of its output | process | M |  | — |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-723](phases/P6-generality/tasks/T-P6-723-a-killed-run-holds-no-slot.md) | A run of the queue that was killed outright holds no slot, and no script loses the end of its output | process | M |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-724](phases/P6-generality/tasks/T-P6-724-a-change-of-the-protocol-alone-needs-no-full-check.md) | A change of PROTOCOL.md alone runs the checks of the plan, not the full check | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-725](phases/P6-generality/tasks/T-P6-725-a-record-holds-the-answer-of-git.md) | Ten test files leave no record only because they ask git about this repository: a record can hold the question and its answer | process | M |  | — |  | `dropped` | — |
 | [T-P6-726](phases/P6-generality/tasks/T-P6-726-a-stale-list-of-the-program-index-is-seen.md) | A kept list of the program index is compared with a fresh one | translate | S |  | T-P6-711 |  | `done` | obj-O7 |
@@ -1207,7 +1207,7 @@ Sizes: S = 606, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-733](phases/P6-generality/tasks/T-P6-733-the-suites-begin-beside-the-quick-checks.md) | The suites of a gate begin beside its quick checks, and a red quick check ends them | process | S | ★ | T-P6-730 |  | `done` | obj-O3 |
 | [T-P6-735](phases/P6-generality/tasks/T-P6-735-four-long-test-files-of-cli-are-split.md) | Four long test files of cli become about thirteen, with the same rows | process | M | ★ | T-P6-720 |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-736](phases/P6-generality/tasks/T-P6-736-shapes-of-one-body-that-take-the-square.md) | Three shapes of one body no longer take the square of its length, or more | front | S |  | — |  | `done` | obj-O7 |
-| [T-P6-737](phases/P6-generality/tasks/T-P6-737-a-test-gets-a-fixed-list-of-variables.md) | A test gets a fixed list of variables, so a stray one neither reaches it nor ends its records | process | M | ★ | T-P6-723 |  | `claimed` | obj-O3 |
+| [T-P6-737](phases/P6-generality/tasks/T-P6-737-a-test-gets-a-fixed-list-of-variables.md) | A test gets a fixed list of variables, so a stray one neither reaches it nor ends its records | process | M | ★ | T-P6-723 |  | `done` | obj-O3 |
 | [T-P6-738](phases/P6-generality/tasks/T-P6-738-a-branch-that-changes-the-packages-in-a-shared-gate.md) | A branch that changes the packages may stand in a shared gate, which installs them itself | process | S | ★ | T-P6-729 |  | `done` | obj-O3 |
 | [T-P6-739](phases/P6-generality/tasks/T-P6-739-an-import-attribute-that-node-does-not-take.md) | An import attribute that Node does not take refuses the project | front | S |  | T-P6-685 |  | `done` | obj-O9 |
 | [T-P6-740](phases/P6-generality/tasks/T-P6-740-a-silenced-type-error-stops-the-build.md) | One silenced type error stops the Lean build of the whole project | translate | M |  | T-P6-732, T-P6-739 |  | `review` | obj-O9 |
@@ -1222,11 +1222,11 @@ Sizes: S = 606, M = 514, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-749](phases/P6-generality/tasks/T-P6-749-the-daily-net-is-a-run-of-its-own.md) | The daily run without reuse is a run of its own, goes on where it was ended, and counts only what it compared | process | M | ★ | T-P6-747 |  | `claimed` | obj-O3 |
 | [T-P6-750](phases/P6-generality/tasks/T-P6-750-a-place-is-given-back-in-one-step.md) | A run of the queue does not die when another one takes a place at the moment it is given back | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-751](phases/P6-generality/tasks/T-P6-751-two-types-with-one-lean-type.md) | Two types with one Lean type are asked for what Lean does not say | translate | M |  | T-P6-740 |  | `claimed` | obj-O9 |
-| [T-P6-752](phases/P6-generality/tasks/T-P6-752-the-lock-over-main-appears-with-its-owner.md) | A holder of the lock over main that is killed at any moment leaves a lock that the next one can take over | process | M | ★ | — |  | `claimed` | obj-O7 |
+| [T-P6-752](phases/P6-generality/tasks/T-P6-752-the-lock-over-main-appears-with-its-owner.md) | A holder of the lock over main that is killed at any moment leaves a lock that the next one can take over | process | M | ★ | — |  | `done` | obj-O7 |
 | [T-P6-753](phases/P6-generality/tasks/T-P6-753-a-red-run-says-at-once-what-is-wrong.md) | A red run says at once what is wrong: a missing report shows how the command ended, and forbidden words in Lean are found before the build | process | M |  | — |  | `claimed` | obj-O7 |
 | [T-P6-754](phases/P6-generality/tasks/T-P6-754-the-gate-runs-the-scenarios.md) | The gate runs the scenarios of features/ when the code under them changes, and no test waits for the build of another check | process | S | ★ | — |  | `done` | obj-O3 |
-| [T-P6-755](phases/P6-generality/tasks/T-P6-755-the-readers-of-all-scripts-are-found-in-one-reading.md) | The tests that name or reach a script are found in one reading of the code, also when somebody asks about every script | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
-| [T-P6-756](phases/P6-generality/tasks/T-P6-756-a-clearing-that-meets-another-run-goes-on.md) | Clearing what a killed run left ends no run, and takes nothing away that a living one uses | process | S | ★ | — |  | `in-progress` | obj-O7-rev-421 |
+| [T-P6-755](phases/P6-generality/tasks/T-P6-755-the-readers-of-all-scripts-are-found-in-one-reading.md) | The tests that name or reach a script are found in one reading of the code, also when somebody asks about every script | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
+| [T-P6-756](phases/P6-generality/tasks/T-P6-756-a-clearing-that-meets-another-run-goes-on.md) | Clearing what a killed run left ends no run, and takes nothing away that a living one uses | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-757](phases/P6-generality/tasks/T-P6-757-a-build-beside-it-does-not-end-verify-without-a-word.md) | A build beside it does not end verify without a word: a file that goes or changes while it reads the compiled files is said, and no verdict is given from half a folder | process | M |  | — |  | `claimed` | obj-O7 |
 | [T-P6-758](phases/P6-generality/tasks/T-P6-758-no-key-from-a-view-that-did-not-stay.md) | A test file whose view did not stay as it was made gets no key, and a row of the gate rests on no order | process | S |  | T-P6-756 |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-759](phases/P6-generality/tasks/T-P6-759-the-list-of-lost-lines-reads-each-content-once.md) | The list of the lost lines reads each content once and in parts, so that a branch that was often laid anew is judged | process | S |  | — |  | `claimed` | obj-O5 |
