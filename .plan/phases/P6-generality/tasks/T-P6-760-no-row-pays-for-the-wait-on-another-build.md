@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-754]
 human_gate: null
 touches:
+  - "tests/stryker-lean-skip.test.ts"
   - "packages/cli/test/build-beside.test.ts"
   - "packages/cli/test/drt-filled-objects.test.ts"
   - "packages/cli/test/list-with-a-hole.test.ts"
