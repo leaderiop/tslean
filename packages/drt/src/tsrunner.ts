@@ -270,8 +270,9 @@ const MAX_FAULT_LOG = 1000
 const RECHECK_MS = 10
 /** The ledger the worker shares with the runner: what it was given in the running phase, which phase that is, how many timers and requests
  * the module held when the last call ended (`left`) and when the running async call began (`before`), since which call it has held something
- * (`since`), and, once a call is over, one more than the time (microseconds) it was given in all (`total`; 0: it runs). */
-const LEDGER = { offset: 0, phase: 1, left: 2, before: 3, total: 4, thread: 5, since: 6, length: 7 } as const
+ * (`since`), how many faults it has sent (`faults`), and, once a call is over, one more than the time (microseconds) it was given in all
+ * (`total`; 0: it runs). */
+const LEDGER = { offset: 0, phase: 1, left: 2, before: 3, total: 4, thread: 5, since: 6, faults: 7, length: 8 } as const
 /** No phase has started on this worker. */
 const NO_PHASE = -1
 /** The two phases of a call: its run, and the settle a per-call worker adds after it. A `settle()` request (id < 0) has only the first. */
@@ -473,6 +474,7 @@ function errorInfo(e) {
 const MAX_FAULTS = 64
 // No Map: the module can change its methods, and a fault would be gone without a word.
 const faultsSent = { __proto__: null }
+let allSent = 0
 function reportFault(failure) {
   let call
   try { call = originOf() } catch {}
@@ -481,6 +483,8 @@ function reportFault(failure) {
   faultsSent[call] = sent
   let fault = "a fault that cannot be described"
   try { fault = describe(failure).slice(0, 500) } catch {}
+  // Before it is sent: a fault that is on its way when the runner stops this worker is one that nobody reads (T-P6-777).
+  store(workerData.ledger, ${LEDGER.faults}, toBig(++allSent))
   try { post({ fault, call }) } catch {}
 }
 // A Node 22 without its start-up snapshot (Fedora builds it so; \`--no-node-snapshot\`) reports every uncaught throw of a worker twice, one report directly after the
@@ -581,13 +585,15 @@ process.emit = function emit(...args) {
   const say = word
   word = null
   holdPort()
-  // Not from here: a second question in this very moment would end the worker.
-  defer(say, true)
+  // Counted here and not a turn later (T-P6-777): the loop is empty now, so when no loose timer is left either, no code of the module can run any more. A
+  // callback that ran while the loop was asked may have left one, and that one may start something new before the answer arrives.
+  // The answer is not given from here: a second question in this very moment would end the worker.
+  defer(say, pending())
   return true
 }
 const idle = () => new NativePromise((resolve) => {
   let wake
-  word = (quiet) => { calm(wake); resolve(quiet) }
+  word = (left) => { calm(wake); resolve(left) }
   const round = (more) => callOf(letImmediateGo, defer(() => {
     if (word === null) return
     wake ??= callOf(letTimerGo, beatEvery(() => {}, 1), [])
@@ -595,16 +601,18 @@ const idle = () => new NativePromise((resolve) => {
     const say = word
     word = null
     holdPort()
-    say(false)
+    say(1)
   }), [])
   round(2)
   leavePort()
 })
+// How much is open: 0 only when nothing is.
+const openNow = async () => pending() || await idle()
 async function settle(ms) {
   for (;;) {
     ensureHandlers() // user timers may remove them (process.removeAllListeners) while the worker settles
     await new NativePromise((resolve) => defer(resolve))
-    const held = pending() || (await idle() ? 0 : 1)
+    const held = await openNow()
     if (held === 0) return 0
     if (given >= ms * 1000) return held
     await new NativePromise((resolve) => pause(resolve, 1))
@@ -778,9 +786,9 @@ const noteHeld = (since, count) => {
 }
 /** After the reply to \`call\` is made: what is open then is of this call or of an earlier one, until nothing is. */
 async function look(call) {
-  const count = pending()
-  if (count === 0 && await idle()) noteHeld(null, 0)
-  else noteHeld(heldSince ?? call.id, max(count, 1))
+  const count = await openNow()
+  if (count === 0) noteHeld(null, 0)
+  else noteHeld(heldSince ?? call.id, count)
 }
 const queue = []
 let busy = false
@@ -1009,6 +1017,8 @@ class Runner implements TsRunner {
   private ready = false
   /** Whether this worker has answered a call. */
   private served = false
+  /** How many faults of the running worker were read. */
+  private faultsRead = 0
   private generation = 0
   private nextId = 0
   private closed = false
@@ -1094,6 +1104,7 @@ class Runner implements TsRunner {
 
   private begin(gen: number): void {
     this.served = false
+    this.faultsRead = 0
     this.ledger = new BigInt64Array(new SharedArrayBuffer(LEDGER.length * BigInt64Array.BYTES_PER_ELEMENT))
     this.ledger[LEDGER.phase] = BigInt(NO_PHASE)
     let worker: Worker
@@ -1140,6 +1151,7 @@ class Runner implements TsRunner {
         }
         if (reply.fault !== undefined) {
           // In band, so ordered with the replies: it belongs to no call and settles none.
+          this.faultsRead += 1
           this.logFault({ message: reply.fault, afterCall: this.lastReplied, call: reply.call ?? null })
           return
         }
@@ -1389,8 +1401,9 @@ class Runner implements TsRunner {
   private stillOpen(): TsFault | null {
     // A per-call worker is waited for before its answer is given.
     if (this.worker === null || this.perCall || !this.served || this.waited || this.told) return null
-    // What ended since the last answer counts as open too: whether its fault was read before the worker went is not known.
-    if (Atomics.load(this.ledger, LEDGER.left) === 0n) return null
+    // What ended since the last answer counts as open too: whether its fault was read before the worker went is not known. The worker may also have found
+    // nothing open after it sent a fault that is still on its way: `since` is then of the hold that ended with it.
+    if (Atomics.load(this.ledger, LEDGER.left) === 0n && Number(Atomics.load(this.ledger, LEDGER.faults)) === this.faultsRead) return null
     const since = Number(Atomics.load(this.ledger, LEDGER.since))
     // The call that has no answer left it: that call agrees with nothing, and no other one ran in this worker since.
     if (since > this.lastReplied) return null

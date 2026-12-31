@@ -913,8 +913,8 @@ A shared worker that is stopped, for whatever reason, while it still holds a tim
 answered takes with it a fault that this would have raised. The worker knows since which call it has held
 something without a break, and what it holds is of that call or of a later one. So each function called from there on up to
 the last answer, and without a fault of its own, is *not judged*, with this as the reason. A timer
-that ended after the last answer counts as held too.
-What Node does not list is not seen, here as in a settle (§8.5): a fault that comes of it later can be lost without a word.
+that ended after the last answer counts as held too, and so does a fault that the worker sent and the runner had not read when it stopped it (T-P6-777).
+What §8.5 names as not observable is not seen here either: a fault that comes of it later can be lost without a word.
 
 The worker sends at most 64 faults of one call, and at most 64 of no call; past 1,000 of one module, the runner
 keeps only the first of each call and of no call. So a limit never hides that a function has a fault.
@@ -958,7 +958,8 @@ run, a fresh worker per call, a timeout) leaves no fault. The settle waits for w
 `MessageChannel`, among others. So where they name nothing, the worker lets go of its own port for a moment: Node says `beforeExit` exactly when
 nothing else holds the event loop. Some things throw late and do not hold it, and these are counted where the module starts them: a timer or an
 immediate that it `unref()`s, also when `refresh()` starts the timer again, `AbortSignal.timeout`, and `Atomics.waitAsync`. A timer of
-`node:timers/promises` with `ref: false` is made with `ref: true`, so Node lists it. The same question is asked after each call of a shared worker, so that what a
+`node:timers/promises` with `ref: false` is made with `ref: true`, so Node lists it. They are counted at the moment of `beforeExit`: when none is left then, no code of
+the module runs any more, except by what is not observable (below) (T-P6-777). The same question is asked after each call of a shared worker, so that what a
 stopped worker held is known (T-P6-616). The module's own listeners for `beforeExit` do not run for it. The settle does not
 depend on scheduling unless a timer's delay is within a few milliseconds of the
 bound. What is **not** observable, and therefore not a failure of the gate: a

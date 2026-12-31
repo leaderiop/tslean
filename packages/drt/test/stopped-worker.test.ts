@@ -25,6 +25,8 @@ export function clean(): number { return 7 }
 export const able = clean
 export const arms = late
 export const quiet = clean
+const sends = (then: () => void) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); then() }; port2.postMessage(1) }
+export function carries(): number { sends(() => { setTimeout(() => { throw new Error("late") }, 50).unref() }); return 7 }
 export function patches(): number {
   const { get } = Map.prototype
   Map.prototype.get = () => { throw new Error("no") }
@@ -156,6 +158,14 @@ export const waitsAsync = () => { Atomics.waitAsync(new Int32Array(new SharedArr
 export const compiles = () => { void WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(boom("compiles")); return 7 }
 export const imports = () => { void import("node:os").then(boom("imports")); return 7 }
 // None of these has anything to throw later.
+// Its message starts a timer that holds nothing (T-P6-777); "once" more, and that timer is due at once and starts a request that Node does not list.
+const sends = (then) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); then() }; port2.postMessage(1) }
+export const passesOn = () => { sends(() => { setTimeout(boom("passesOn"), 50).unref() }); return 7 }
+export const passesOnTwice = () => { sends(() => { setTimeout(() => crypto.pbkdf2("a", "b", 200000, 32, "sha512", boom("passesOnTwice")), 1).unref(); const from = performance.now(); while (performance.now() < from + 3); }); return 7 }
+// These are open for good: no clock and no other thread ends them.
+export const keepsTimer = () => { setTimeout(boom("keepsTimer"), 2 ** 30).unref(); return 7 }
+export const keepsSignal = () => { AbortSignal.timeout(2 ** 30).onabort = boom("keepsSignal"); return 7 }
+export const keepsWait = () => { Atomics.waitAsync(new Int32Array(new SharedArrayBuffer(4)), 0, 0).value.then(boom("keepsWait")); return 7 }
 export const clears = () => { clearTimeout(setTimeout(boom("clears"), 5).unref()); return 7 }
 export const equal = () => { Atomics.waitAsync(new Int32Array(new SharedArrayBuffer(4)), 0, 1, 20); return 7 }
 export const listens = () => { process.on("beforeExit", boom("listens")); return 7 }
@@ -170,7 +180,18 @@ export const pokes = async () => { kept?.postMessage(1); await new Promise((reso
 export const leavesByMessage = () => { const c = new MessageChannel(); c.port1.onmessage = () => process.exit(4); c.port2.postMessage(1); return 7 }
 export const holdsOpen = () => { new MessageChannel().port1.onmessage = () => {}; return 7 }
 `
-const LATE = ["immediate", "interval", "channel", "channelLate", "broadcast", "derives", "subtle", "zips", "reads", "readsAsPromise", "lookup", "sleeps", "aborts", "letGo", "letGoTwice", "sleepsLoose", "restsLoose", "everyLoose", "schedules", "again", "waitsAsync", "compiles", "imports"]
+/** "arms" throws two messages after "burns" has sent the first, and "burns" uses more processor time than its budget. */
+const UNREAD = `
+import { AsyncResource } from "node:async_hooks"
+let port
+const hop = (n) => { const c = new MessageChannel(); c.port1.onmessage = AsyncResource.bind(() => { c.port1.unref(); if (n === 1) throw new Error("arms"); hop(n - 1).postMessage(1) }); return c.port2 }
+const used = () => { const { user, system } = process.threadCpuUsage(); return user + system }
+export const clean = () => 7
+export const arms = () => { port = hop(2); return 7 }
+export const armsMore = () => { port = hop(3); return 7 }
+export const burns = () => { port.postMessage(1); const from = used(); while (used() - from < 900_000); return 7 }
+`
+const LATE = ["immediate", "interval", "channel", "channelLate", "broadcast", "derives", "subtle", "zips", "reads", "readsAsPromise", "lookup", "sleeps", "aborts", "letGo", "letGoTwice", "sleepsLoose", "restsLoose", "everyLoose", "schedules", "again", "waitsAsync", "compiles", "imports", "passesOn", "passesOnTwice"]
 
 describe("what a call leaves behind and Node does not list", () => {
   beforeAll(() => writeFileSync(join(dir, "forms.mjs"), FORMS))
@@ -196,8 +217,28 @@ describe("what a call leaves behind and Node does not list", () => {
     expect([[`${name} of 1`], ["lost since 1"], [`${name} of 1`, "lost since 1"]]).toContainEqual(faults)
   })
 
-  it.each(["derives", "letGo", "aborts", "waitsAsync"])("%s stays open for the calls after it", { timeout: 60_000 }, async (name) => {
+  it.each(["holdsOpen", "keepsTimer", "keepsSignal", "keepsWait"])("%s stays open for the calls after it", { timeout: 60_000 }, async (name) => {
     expect((await played(["clean", name, "clean", "clean", "endless"], false)).faults).toEqual(["lost since 1"])
+  })
+
+  // The order is made certain (T-P6-777): the throw comes while the worker asks what is open after "burns", and this thread reads nothing before the worker has
+  // found nothing open. The answer of "burns" is over its budget, so the worker is stopped at it, and the fault behind it is never read.
+  it.each(["arms", "armsMore"])("%s: a fault that was sent and not read when the worker is stopped is not lost without a word", { timeout: 60_000 }, async (name) => {
+    writeFileSync(join(dir, "unread.mjs"), UNREAD)
+    const runner = openTsRunner(join(dir, "unread.mjs"), { timeoutMs: 700, settleMs: 200, isolation: "per-module" })
+    try {
+      await runner.run(["clean", name].map(call))
+      const burnt = runner.run([call("burns")])
+      const { ledger } = runner as unknown as { readonly ledger: BigInt64Array }
+      const [phase, left, settleOfBurns] = [1, 2, 5n]
+      const nap = new Int32Array(new SharedArrayBuffer(4))
+      for (let naps = 0; naps < 4000 && !(ledger[phase] === settleOfBurns && ledger[left] === 0n); naps++) Atomics.wait(nap, 0, 0, 5)
+      expect([ledger[phase], ledger[left]]).toEqual([settleOfBurns, 0n])
+      expect((await burnt).map((o) => o.k)).toEqual(["timeout"])
+      expect(runner.faults().map(({ since, afterCall }) => ({ since, afterCall }))).toEqual([{ since: 1, afterCall: 1 }])
+    } finally {
+      runner.close()
+    }
   })
 
   it.each(["clean", "clears", "equal", "listens", "forgets"])("%s leaves nothing: no fault, and the functions are judged", { timeout: 60_000 }, async (name) => {
@@ -234,11 +275,11 @@ describe("what a call leaves behind and Node does not list", () => {
 })
 
 describe("the report of a run in which a worker was stopped", () => {
-  const run = (names: readonly string[]): Promise<DrtReport> =>
+  const run = (names: readonly string[], file = "m.ts"): Promise<DrtReport> =>
     runDrt({
       functions: names.map((name): DrtFunction => ({
         key: `v:m.ts#${name}`, module: "m.ts", name, kind: "function", exported: true, params: [], result: { k: "num" }, throws: null, refused: null,
-        modulePath: join(dir, "m.ts"), mutatesParams: [], mutatesCaptures: false, async: false,
+        modulePath: join(dir, file), mutatesParams: [], mutatesCaptures: false, async: false,
       })),
       codec: valueCodec(typeTable([])), oracle: { command: execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, modules: [], seed: 1, casesPerFunction: 1, timeoutMs: 700, profile: "test",
     })
@@ -250,6 +291,18 @@ describe("the report of a run in which a worker was stopped", () => {
     const why = "not judged: the worker was stopped while it held a timer or request of an earlier call, and a fault of that would not have been seen, and it may be this function's"
     expect(said(report)).toEqual([`v:m.ts#arms: ${why}`, `v:m.ts#clean: ${why}`])
     expect(report.functions.map(({ key, ok, harness }) => [key, ok, harness])).toEqual([["v:m.ts#able", 1, 0], ["v:m.ts#arms", 0, 1], ["v:m.ts#clean", 0, 1], ["v:m.ts#endless", 0, 0], ["v:m.ts#quiet", 1, 0]])
+  })
+
+  it("a late fault behind a message and a timer that holds nothing does not pass (T-P6-777)", { timeout: 60_000 }, async () => {
+    const report = await run(["able", "carries", "endless", "quiet"])
+    expect(report.verdict).toBe("fail")
+    expect(said(report)).toEqual([expect.stringMatching(/^v:m\.ts#carries: not judged/)])
+  })
+
+  it("nor does one that the module started while it was loaded (T-P6-777)", { timeout: 60_000 }, async () => {
+    writeFileSync(join(dir, "loads.ts"), `${MODULE}carries()\n`)
+    const report = await run(["able", "endless", "quiet"], "loads.ts")
+    expect(report.verdict).toBe("fail")
   })
 
   it("a run in which nothing was held says nothing of it", { timeout: 60_000 }, async () => {
