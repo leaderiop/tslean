@@ -55,41 +55,49 @@ function first<T>(asks: readonly (() => T | undefined)[]): T | undefined {
 
 /** Why the instance `fn` has no emission: a read of its body whose place holds only a nil, or has lost one of the two nils, while the type of the
  * read has other values, or that nil. `undefined` for a function that is no instance, and where no read is one. The answer comes from the
- * types alone, whatever the form of the read is. */
-export function lostNil(fn: TsirFunction, resultOf: (id: string) => TsirType | undefined, decls: DeclTable): string | undefined {
+ * types alone. It asks for the reads that nothing converts from the type of their place: the others (a local, a field, a member of a tuple, a
+ * call, an element that is not only a nil) say every nil (`expr/claims.ts#widening`, T-P6-767). */
+export function lostNil(fn: TsirFunction, decls: DeclTable): string | undefined {
   if (fn.instanceOf === undefined) return undefined
   const locals = new Map<string, TsirType>(fn.params.map((p) => [String(p.id), p.type]))
+  /** The variables of the loops and the lambdas. */
+  const bound = new Map<string, TsirType>()
   walkStmts(fn.body, {
     stmt: (s) => {
       if (s.k === "let") locals.set(String(s.id), s.type)
       const element = s.k === "forOf" ? iteratedElementOf(s.iterable.type, decls) : undefined
-      if (s.k === "forOf" && element !== undefined) locals.set(String(s.binding), element)
+      if (s.k === "forOf" && element !== undefined) bound.set(String(s.binding), element)
     },
     expr: (e) => {
-      if (e.k === "lambda") for (const p of e.params) locals.set(String(p.id), p.type)
+      if (e.k === "lambda") for (const p of e.params) bound.set(String(p.id), p.type)
     },
   })
-  const present = (type: TsirType): TsirType => {
-    const at = unaliased(type, decls)
-    return at.k === "option" ? unaliased(at.some, decls) : at
+  /** The value of a receiver behind `?.`: `undefined` for one that cannot be absent. */
+  const behindChain = (type: TsirType | undefined): TsirType | undefined => {
+    const at = type === undefined ? undefined : unaliased(type, decls)
+    return at?.k === "option" ? unaliased(at.some, decls) : undefined
   }
-  /** The type of the place that `e` reads, its name, and whether the read can also find nothing there. */
+  /** The type of the place that `e` reads, its name, and whether the read can also find nothing there. `undefined` for a read that is converted. */
   const placeOf = (e: TsirExpr): { readonly type: TsirType | undefined; readonly name: string; readonly absent: boolean } | undefined => {
-    if (e.k === "var") return { type: locals.get(String(e.ref)), name: idName(String(e.ref)), absent: false }
+    if (e.k === "var") return { type: bound.get(String(e.ref)), name: idName(String(e.ref)), absent: false }
     if (e.k === "field") {
-      const field = recordOf(present(e.obj.type), decls)?.fields.find((f) => f.name === e.name)
-      return { type: field === undefined ? undefined : fieldValueType(field), name: `.${e.name}`, absent: unaliased(e.obj.type, decls).k === "option" }
+      const receiver = behindChain(e.obj.type)
+      const field = receiver === undefined ? undefined : recordOf(receiver, decls)?.fields.find((f) => f.name === e.name)
+      return { type: field === undefined ? undefined : fieldValueType(field), name: `.${e.name}`, absent: true }
     }
     if (e.k === "index") {
-      const tuple = present(e.arr.type)
-      if (tuple.k !== "tuple") return { type: indexedElementOf(e.arr.type, decls), name: "[…]", absent: true }
-      return { type: e.index.k === "lit" && typeof e.index.value === "number" ? tuple.elems[e.index.value] : undefined, name: "[…]", absent: unaliased(e.arr.type, decls).k === "option" }
+      const receiver = behindChain(e.arr.type)
+      if ((receiver ?? unaliased(e.arr.type, decls)).k !== "tuple") {
+        const element = indexedElementOf(e.arr.type, decls)
+        // The list does not tell an element that is only a nil from one that is out of range.
+        return { type: receiver === undefined && element !== undefined && !nilsOf(element, decls).only ? undefined : element, name: "[…]", absent: true }
+      }
+      return { type: receiver?.k === "tuple" && e.index.k === "lit" && typeof e.index.value === "number" ? receiver.elems[e.index.value] : undefined, name: "[…]", absent: true }
     }
-    if (e.k !== "call") return undefined
-    const callee = String(e.callee)
-    const local = locals.get(callee)
-    const type = local === undefined ? undefined : present(local)
-    return { type: type?.k === "fn" ? type.result : resultOf(callee), name: `${idName(callee)}()`, absent: local !== undefined && unaliased(local, decls).k === "option" }
+    // What the author claims of a value that is a nil is no loss; of what a list or a record holds, it is.
+    if (e.k === "assumeCast") return { type: nilsOf(e.arg.type, decls).only ? undefined : e.arg.type, name: "as", absent: false }
+    const callee = e.k === "call" ? behindChain(locals.get(String(e.callee))) : undefined
+    return callee?.k === "fn" && e.k === "call" ? { type: callee.result, name: `${idName(String(e.callee))}()`, absent: true } : undefined
   }
   let why: string | undefined
   walkStmts(fn.body, {

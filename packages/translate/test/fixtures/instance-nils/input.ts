@@ -1,4 +1,4 @@
-/** T-P6-774: the neighbours of the functions in `refused.ts`, which keep Node's value. */
+/** T-P6-774: the neighbours of the functions in `refused.ts`, and the instances that T-P6-767 converts. They keep Node's value. */
 
 type Items = readonly (number | undefined)[]
 const nones = (n: number): readonly undefined[] => (n > 1 ? [undefined, undefined] : [undefined])
@@ -39,6 +39,45 @@ const p0 = (n: number): P0 => ({ a: n > 1 ? n : undefined })
 const p1 = (n: number): P1 => [p0(n), p0(n)]
 const p2 = (n: number): P2 => [p1(n), p1(n)]
 export const sharedParts = (n: number): number => partOf([p2(n), p2(n)])
+
+/** Instances that leave only a nil, or one of two, where the read is converted from the type of its place (T-P6-767). */
+type OrNull = readonly (number | null)[]
+type Both = readonly (number | null | undefined)[]
+const deep = <T extends { readonly xs: Items }>(t: T): number => { const r = t.xs; return r[0] === undefined ? 0 : 5 }
+const nilList = (n: number): { readonly xs: readonly undefined[] } => ({ xs: nones(n) })
+export const deeperDown = (n: number): number => deep(nilList(n))
+const plainNil = <T extends { readonly a: number | undefined }>(t: T): number => (t.a === undefined ? 0 : 5)
+export const field = (n: number): number => plainNil({ a: undefined }) + n
+const member = <T extends readonly [number | undefined, number]>(t: T): number => (t[0] === undefined ? 0 : 5) + t[1]
+export const tupleMember = (n: number): number => member([undefined, n])
+const nullOr = <T extends OrNull>(t: T): number => (t[0] === null ? 1 : t[0] === undefined ? 2 : 3)
+export const nullLost = (n: number): number => nullOr(numbers(n))
+const both = <T extends Both>(t: T): number => (t[0] === null ? 1 : t[0] === undefined ? 2 : 3)
+export const nilLost = (n: number): number => both([n > 1 ? n : undefined])
+const called = <T extends (n: number) => number | undefined>(t: T): number => (t(1) === undefined ? 0 : 5)
+const nil = (n: number): undefined => undefined
+export const resultOfACall = (n: number): number => called(nil) + n
+const method = <T extends { readonly f: (n: number) => number | undefined }>(t: T): number => { const g = t.f; return g(1) === undefined ? 0 : 5 }
+const holder = (n: number): { readonly f: (n: number) => undefined } => ({ f: (x) => undefined })
+export const functionNamed = (n: number): number => method(holder(n))
+const dictionary = <T extends { readonly m: ReadonlyMap<string, number | undefined> }>(t: T): number => { const r = t.m; return r.size }
+export const valuesOfAMap = (n: number): number => dictionary({ m: new Map<string, undefined>([["a", undefined]]) }) + n
+const pair = <T extends { readonly p: readonly [number, number | undefined] }>(t: T): number => { const r = t.p; return r[1] === undefined ? 0 : 5 }
+const nilPair = (n: number): { readonly p: readonly [number, undefined] } => ({ p: [n, undefined] })
+export const tupleDeeper = (n: number): number => pair(nilPair(n))
+const nested = <T extends { readonly o: { readonly a: number | undefined } }>(t: T): number => { const r = t.o; return r.a === undefined ? 0 : 5 }
+const nilNested = (n: number): { readonly o: { readonly a: undefined } } => ({ o: { a: undefined } })
+export const recordDeeper = (n: number): number => nested(nilNested(n))
+const sliced = <T extends Items>(t: T): number => (t.slice(0)[0] === undefined ? 0 : 5)
+export const elementOfASlice = (n: number): number => sliced(nones(n)) + sliced(holes(n)) + sliced(numbers(n))
+const slicedAndTaken = <T extends Items>(t: T): number => { const [a] = t.slice(0); return a === undefined ? 0 : 5 }
+export const takenFromASlice = (n: number): number => slicedAndTaken(nones(n)) + slicedAndTaken(holes(n)) + slicedAndTaken(numbers(n))
+const slicedOr = <T extends Items>(t: T): number => t.slice(0)[0] ?? 40
+export const sliceOrDefault = (n: number): number => slicedOr(nones(n)) + slicedOr(holes(n)) + slicedOr(numbers(n))
+const asserted = <T extends Items>(t: T): number => ((t as Items)[0] === undefined ? 0 : 5)
+export const typeAssertion = (n: number): number => asserted(holes(n)) + asserted(numbers(n))
+const claimed = <T extends Items>(t: T): number => { const u = undefined as number | undefined; return u === undefined ? t.length : 5 }
+export const assertionOfANil = (n: number): number => claimed(nones(n))
 
 /** Without a type parameter. */
 export const plainElement = (n: number): number => (nones(n)[0] === undefined ? 0 : 5)

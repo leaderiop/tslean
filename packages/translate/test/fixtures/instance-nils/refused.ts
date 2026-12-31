@@ -6,7 +6,6 @@ type OrNull = readonly (number | null)[]
 type Both = readonly (number | null | undefined)[]
 const nones = (n: number): readonly undefined[] => (n > 1 ? [undefined, undefined] : [undefined])
 const nulls = (n: number): readonly null[] => (n > 1 ? [null, null] : [null])
-const numbers = (n: number): readonly number[] => (n > 1 ? [n] : [])
 
 const tested = <T extends Items>(t: T): number => (t[0] === undefined ? 0 : 5)
 export const elementTested = (n: number): number => tested(nones(n))
@@ -31,38 +30,23 @@ export const recordOrNot = (n: number): number => record(nones(n))
 const chained = <T extends { readonly a: number | undefined }>(t: T | undefined): number => (t?.a === undefined ? 0 : 5)
 const nilField = (n: number): { readonly a: undefined } | undefined => (n > 1 ? { a: undefined } : undefined)
 export const fieldOfAChain = (n: number): number => chained(nilField(n))
-const deep = <T extends { readonly xs: Items }>(t: T): number => { const r = t.xs; return r[0] === undefined ? 0 : 5 }
-const nilList = (n: number): { readonly xs: readonly undefined[] } => ({ xs: nones(n) })
-export const deeperDown = (n: number): number => deep(nilList(n))
-const plainNil = <T extends { readonly a: number | undefined }>(t: T): number => (t.a === undefined ? 0 : 5)
-export const field = (n: number): number => plainNil({ a: undefined }) + n
-const member = <T extends readonly [number | undefined, number]>(t: T): number => (t[0] === undefined ? 0 : 5) + t[1]
-export const tupleMember = (n: number): number => member([undefined, n])
 const orNull = <T extends OrNull>(t: T): number => (t[0] === null ? 1 : t[0] === undefined ? 2 : 3)
 export const onlyNull = (n: number): number => orNull(nulls(n))
-export const nullLost = (n: number): number => orNull(numbers(n))
 const both = <T extends Both>(t: T): number => (t[0] === null ? 1 : t[0] === undefined ? 2 : 3)
-export const nilLost = (n: number): number => both([n > 1 ? n : undefined])
 export const onlyOneNil = (n: number): number => both(nones(n))
 
 const local = <T extends Items>(t: T): number => { const u = t; return u[0] === undefined ? 0 : 5 }
 export const listNamed = (n: number): number => local(nones(n))
 const inside = <T extends Items>(t: T, n: number): number => [n].map((k) => (t[0] === undefined ? k : 5))[0] ?? 9
 export const insideACallback = (n: number): number => inside(nones(n), n)
-const called = <T extends (n: number) => number | undefined>(t: T): number => (t(1) === undefined ? 0 : 5)
-const nil = (n: number): undefined => undefined
-export const resultOfACall = (n: number): number => called(nil) + n
-const method = <T extends { readonly f: (n: number) => number | undefined }>(t: T): number => { const g = t.f; return g(1) === undefined ? 0 : 5 }
-const holder = (n: number): { readonly f: (n: number) => undefined } => ({ f: (x) => undefined })
-export const functionNamed = (n: number): number => method(holder(n))
-const dictionary = <T extends { readonly m: ReadonlyMap<string, number | undefined> }>(t: T): number => { const r = t.m; return r.size }
-export const valuesOfAMap = (n: number): number => dictionary({ m: new Map<string, undefined>([["a", undefined]]) }) + n
-const pair = <T extends { readonly p: readonly [number, number | undefined] }>(t: T): number => { const r = t.p; return r[1] === undefined ? 0 : 5 }
-const nilPair = (n: number): { readonly p: readonly [number, undefined] } => ({ p: [n, undefined] })
-export const tupleDeeper = (n: number): number => pair(nilPair(n))
-const nested = <T extends { readonly o: { readonly a: number | undefined } }>(t: T): number => { const r = t.o; return r.a === undefined ? 0 : 5 }
-const nilNested = (n: number): { readonly o: { readonly a: undefined } } => ({ o: { a: undefined } })
-export const recordDeeper = (n: number): number => nested(nilNested(n))
+const asserted = <T extends Items>(t: T): number => ((t as Items)[0] === undefined ? 0 : 5)
+export const typeAssertion = (n: number): number => asserted(nones(n))
+const nullInALoop = <T extends Both>(t: T): number => { let c = 0; for (const u of t) c += u === null ? 1 : u === undefined ? 10 : 100; return c }
+const holes = (n: number): Items => [n > 1 ? n : undefined]
+export const nilLostInALoop = (n: number): number => nullInALoop(holes(n))
+const chainedNull = <T extends { readonly a: number | null | undefined }>(t: T | undefined): number => (t?.a === null ? 0 : 5)
+const numberField = (n: number): { readonly a: number } | undefined => (n > 1 ? { a: n } : undefined)
+export const nilLostInAChain = (n: number): number => chainedNull(numberField(n))
 
 /** Without a type parameter: `null | undefined`, where the value that is there is `null`. */
 export const plainNull = (n: number): number => (nulls(n)[0] === null ? 0 : 5)
