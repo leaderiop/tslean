@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 158 |
-| `claimed` | 21 |
+| `claimed` | 19 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1084 |
+| `done` | 1086 |
 | `dropped` | 37 |
 | **total** | **1318** |
 
@@ -800,7 +800,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-324](phases/P6-generality/tasks/T-P6-324-last-switch-clause.md) | The last clause of a `switch` with no `break`, and `case 2: default:`, are refused as fall-through (TSL-E235) | front | S |  | — |  | `done` | wf196-impl-T-P6-324 |
 | [T-P6-325](phases/P6-generality/tasks/T-P6-325-small-declarations.md) | Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name | front | M |  | — |  | `claimed` | obj-O1-rev-430 |
 | [T-P6-326](phases/P6-generality/tasks/T-P6-326-comments-and-checker-panic.md) | `// @ts-ignore` is read as a specification comment, and `(s.match(/a/g) ?? []).length` stops at a panic of the checker | front | S |  | — |  | `done` | wf196-impl-T-P6-326 |
-| [T-P6-327](phases/P6-generality/tasks/T-P6-327-record-keys-and-index-signatures.md) | An interface with a string index signature, and a generic function that calls itself are refused | front | M |  | T-P6-361 |  | `claimed` | obj-O7 |
+| [T-P6-327](phases/P6-generality/tasks/T-P6-327-record-keys-and-index-signatures.md) | An interface with a string index signature, and a generic function that calls itself are refused | front | M |  | T-P6-361 |  | `done` | obj-O7 |
 | [T-P6-328](phases/P6-generality/tasks/T-P6-328-rows-with-an-unused-model.md) | `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model | translate | S |  | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-329](phases/P6-generality/tasks/T-P6-329-coverage-table-checked.md) | The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test | evidence | M |  | T-P6-296 |  | `done` | obj-O7-rev-421 |
 | [T-P6-330](phases/P6-generality/tasks/T-P6-330-messages-name-the-cause.md) | Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …) | front | M |  | T-P6-321, T-P6-322, T-P6-323, T-P6-252 |  | `claimed` | obj-O1-rev-430 |
@@ -1256,7 +1256,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-783](phases/P6-generality/tasks/T-P6-783-our-lean-program-is-loaded-compiled-in-the-tests.md) | Tests and the check of the recorded scenarios read our Lean program as text where the compiled one is there | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-784](phases/P6-generality/tasks/T-P6-784-the-test-of-the-plan-step-makes-a-small-plan.md) | The test of the plan step makes a small plan instead of three copies of the real one | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-785](phases/P6-generality/tasks/T-P6-785-one-checker-for-the-small-programs-of-a-test.md) | The long front tests open their small programs in one checker, and the longest is two files | process | M | ★ | — |  | `done` | obj-O3 |
-| [T-P6-786](phases/P6-generality/tasks/T-P6-786-keys-values-and-own-keys-of-a-record.md) | `Object.keys`, `Object.values` and `Object.hasOwn` of a `Record` are refused | front | M |  | T-P6-328 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-786](phases/P6-generality/tasks/T-P6-786-keys-values-and-own-keys-of-a-record.md) | `Object.keys`, `Object.values` and `Object.hasOwn` of a `Record` are refused | front | M |  | T-P6-328 |  | `done` | obj-O7-rev-421 |
 | [T-P6-787](phases/P6-generality/tasks/T-P6-787-spread-of-a-key-that-a-type-argument-makes-undefined.md) | A spread of `Box<string \| undefined>` loses the `undefined`: the model keeps the value before it | front | S | ★ | — |  | `done` | obj-O5 |
 | [T-P6-788](phases/P6-generality/tasks/T-P6-788-record-literal-of-only-nils.md) | A local that holds a `Record` literal of only `undefined` or `null` is emitted as Lean that does not build | translate | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-789](phases/P6-generality/tasks/T-P6-789-a-gate-takes-whole-suites.md) | A gate can be told to take whole suites: the cli and drt suites of a wide task no longer wait behind the gate | process | S | ★ | — |  | `done` | obj-landing-1 |
