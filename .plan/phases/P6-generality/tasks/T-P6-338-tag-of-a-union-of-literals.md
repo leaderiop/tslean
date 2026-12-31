@@ -3,7 +3,7 @@ id: T-P6-338
 title: "A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: \"A\" | \"B\"`) is refused TSL-E512 at the union it is a value of"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T20:27Z
 size: M
@@ -87,3 +87,10 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 - **Checks on 9b3a9b0d9 (tests and provenance only after 8e7015c53).** Guards and both tag tests 552 of 552, test types, and the recordings: 597 are what the front end gives.
 - **After 9b3a9b0d9.** One file but this one: 2f85bb235 renames the provenance file of `text-cast-to-a-tag` to the name its row has now, for which `spec-changes` was red. It is green since.
 - **Not run.** `pnpm check`.
+
+### 2026-12-31T21:12Z · obj-O6 · review → done (head 8251a10f5)
+- **Verdict:** approved. I read the source, the spec, the rows and this log. No source line changed for the review.
+- **A probe of my own**, about 110 small functions; those that are emitted ran in Node and in real Lean with the texts "A", "B" and "Q" and a boolean. No wrong value. A false tag by a cast, a lying predicate, a list or an optional field read with `!`, in a parameter, a `push`, a `Map`, a `try` or a spread is a model failure, and TSL-E502 in a module constant, also nested and in a list. Fields of one variant alone, optional and nested ones, `-0` and `NaN` in a field, and a spread after the tag have Node's value. Numeric tags and unions with two tag fields are refused by the front end.
+- **Found:** two mutants that the author had called without effect. With `.some(() => false)` in `claimsRecordTag` a false cast to one variant gives a wrong value; with `some` in place of `every` in `tagsOfRecord` a claimed variant of three tags is refused. Both have a row now (9b3a9b0d9).
+- **Run by me, exit 0:** both tag tests, `tag-of-a-claimed-variant` and `import-layers-translate`, 32 of 32, on 8e7015c53; both tag tests, 14 of 14, on 9b3a9b0d9.
+- **From the author, not run by me:** the 13 mutants on the last rows, the censuses, the corpus, the Lean scenarios, the panic files, the recordings and the guards. **Run by nobody yet:** the gate (the landing) and `pnpm check` (the sentinel).
