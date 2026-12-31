@@ -12,6 +12,7 @@ depends_on: [T-P6-666]
 human_gate: null
 touches:
   - "packages/cli/test/pipeline.test.ts"
+  - "scripts/gate-together.mjs"
   - "tests/blocking-calls-guard.test.ts"
   - "tests/gate.test.ts"
   - "tests/mutation-scope.test.ts"
