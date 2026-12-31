@@ -144,12 +144,11 @@ export async function emittedForm({ tsconfig, sources: root, notEs, work, reposi
     writeFileSync(own, JSON.stringify({
       extends: config,
       ...inputs,
-      references: [],
       compilerOptions: {
         noEmit: false, emitDeclarationOnly: false, declaration: false, declarationMap: false, composite: false, incremental: false, noEmitOnError: false,
         sourceMap: false, inlineSourceMap: false, inlineSources: false, outDir: out, rootDir: sources,
-        // Each would write beside the output, into the project.
-        outFile: null, declarationDir: null, tsBuildInfoFile: null, generateTrace: null, generateCpuProfile: null,
+        // The two would write into the project. With the first three the compiler says an error about the options above, and before TypeScript 7 `outFile` leaves no output.
+        generateTrace: null, generateCpuProfile: null, outFile: null, declarationDir: null, tsBuildInfoFile: null,
         // The program is type-valid: it was extracted.
         ...(atLeast(5, 6) ? { noCheck: true } : {}),
         ...(atLeast(5, 7) ? { rewriteRelativeImportExtensions: true } : {}),
