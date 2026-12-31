@@ -69,7 +69,7 @@ export const DATA_READERS = [
     ...named("packages/drt/test", "arbitrary related-values"),
     ...named("packages/front/test", "effect-adapter-golden externals-from-lowered-calls externals-params externals-register port-operation-contract type-order"),
     ...named("packages/smt/test", "names"),
-    ...named("packages/translate/test", "a-defect-refuses-one-declaration effect-data-channel effect-oracle eq-audit lean-names name-capture one-lean-type operations oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks unknown-questions"),
+    ...named("packages/translate/test", "a-defect-refuses-one-declaration an-error-in-each-stage effect-data-channel effect-oracle eq-audit lean-names name-capture one-lean-type operations oracle oracle-parity-end-to-end program recursive sourcemap translation typed-walks unknown-questions"),
     ...named("packages/tsir/test", "builtins-ref flows form-migration rest-migration version"),
     ...named("tests", "drt-mutation-fresh drt-mutation-key drt-mutation-survivors id-grammar-callers pipe-12-lean-scripts"),
   ]],
