@@ -3,7 +3,7 @@ id: T-P6-752
 title: "A holder of the lock over main that is killed at any moment leaves a lock that the next one can take over"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T00:25Z
 size: M
@@ -39,9 +39,36 @@ Whenever a process that has the lock over `main` or is taking it over is killed,
 4. The sentinel asks `[ -d .git/tsl-main.lock ]`, and that keeps telling the truth.
 
 ## Acceptance criteria
-- [ ] Rows with many processes at once: never two holders, also when some are killed, and when old and new code compete.
-- [ ] A row for a kill between taking and naming the owner, one for a kill in the release, one for a kill in a takeover. The next one gets the lock in each; red before the change.
-- [ ] A lock without an owner that this code did not leave is still never taken over.
-- [ ] What killed processes leave beside the lock is cleared.
+- [x] Rows with many processes at once: never two holders, also when some are killed, and when old and new code compete.
+- [x] A row for a kill between taking and naming the owner, one for a kill in the release, one for a kill in a takeover. The next one gets the lock in each; red before the change.
+- [x] A lock without an owner that this code did not leave is still never taken over.
+- [x] What killed processes leave beside the lock is cleared.
 
 ## Log
+
+### 2026-12-31T01:11Z · obj-O7 · claimed → review
+**How it works now** (`scripts/lib/main-lock.mjs`)
+- *Taken:* a folder beside the lock gets the file `owner`. Then the lock appears as a link to it. To make a link fails when anything has the name. A rename of the folder would succeed onto an empty folder, which is what an older copy has for a moment before it writes its owner: two holders.
+- *Given back:* the link gets another name, and then link and folder are removed.
+- *Taken over:* one process at a time, by a `flock` on `.git/tsl-main.lock.turn`, which the kernel ends with the process. The old owner is moved to `moved`, compared with what was judged dead, and then the new one is put in place. A lock without `owner` that has `moved` was left half way, and the next one goes on: a dead owner in it is taken over, one who lives is put back.
+- *Cleared:* each holder removes the folders beside the lock whose process is gone, but not the one in use.
+
+**Why never two holders**
+- Between processes of this copy: only one link can be made, and only one process at a time changes the owner of a lock that is there.
+- With an older copy that takes the lock: `mkdir` fails on the link, and the link fails on its folder, also when that is empty.
+- With an older copy that takes over: both move the file `owner`, which one of them gets. When it has moved the owner, this copy sees `dead-<pid>-…` and waits as long as that process lives. When this copy has moved the owner, the older one sees none and waits.
+- An older copy that gives back removes `owner` first. This copy does not take a lock without an owner unless a `moved` or `dead-…` is in it. An older holder that has one of those took over itself, so its own `dead-<pid>` is in there, and it lives.
+
+**What stays:** an older copy that is killed between `mkdir` and its owner, or while it removes, still leaves a lock that nobody can judge. That ends when the worktrees stand on this. The rule is unchanged that such a lock is never taken over.
+
+**The sentinel** asks `[ -d .git/tsl-main.lock ]`, which follows the link. A row holds it. I read its script and changed nothing in it.
+
+**Rows:** a kill at each of six moments while the lock is taken or given back, at three in a takeover, and with the file of a living owner in hand; the turn held by another process; the folder of an older copy that appears at the last moment. And a run of five that take the lock four times each, two of them older copies, next to two that are killed six times each. The older copy is a fixture, `tests/fixtures/main-lock-before-752.mjs`: it can go when no worktree has it any more.
+
+**The row of T-P6-750** ("gives its place back in one step") passed its limit of 60 s once at a load of 100. It tried 200 times to meet the moment by chance. Now the release is stopped between its two steps, the other run takes the place, and the release goes on: once, in well under a second. With the old release it ends with the same ENOTEMPTY.
+
+**Mistakes made on purpose**
+Each red: the older copy in its place (six rows); taken by the rename of a folder; no turn; the moved owner not compared; one who lives not put back; an older takeover at work not waited for; the folder in use cleared; folders of living processes cleared; nothing cleared; given back in place; a begun takeover not seen; a lock without a name taken. Three of them were green at first (no turn, folders of living processes, given back in place) and have rows since.
+
+**Run, green:** on 8ce25ea20: static-steps and source-readers; types of the tests; `check-slots`, `with-main-lock`, `gate-merge`, `gate-main-moved` and `fetch-nightly-report` with their records (182 rows); the row of `gate-together` on the lock; `check-gate-readers` (1,234 of 1,234).
+**Not run:** `affected-tests.mjs --run`, the full check, and the lock with the real sentinel beside it.
