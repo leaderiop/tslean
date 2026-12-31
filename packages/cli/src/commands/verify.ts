@@ -65,7 +65,7 @@ import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
  * codes: 0 pass; 1 a step failed or was skipped; 2 usage error, or the
  * project was refused before anything could be checked; 4 and 5 no verdict
  * (`defects.ts`). An error that nobody expected is one of those two, never 1,
- * and once the run has begun no report of an earlier one is left.
+ * and no report of an earlier run is left, except by a usage error.
  *
  * Every `lake` call is bounded (T-RUN-13: `--lake-timeout`, else
  * `TSL_LAKE_TIMEOUT`, else {@link LAKE_TIMEOUT_SECONDS}): a build that
@@ -225,6 +225,8 @@ Exit codes:
   2  usage error, or the project was refused before anything was checked
      (e.g. ill-typed: TSL-E001 at its TypeScript location), or the Lean
      toolchain is missing, the wrong version or did not answer in time
+     (no report is written; one of an earlier run at the path is removed,
+     except by a usage error)
 ${DEFECT_HELP}
 ${NO_RESULT_HELP}
 
@@ -1346,10 +1348,18 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
     if (args.lakeRoot !== undefined) return usage("--lake-root applies to the corpus only (a project's workspace is generated: give its proof library with --proofs and --proof-dir)")
     if (args.proofsGiven !== (args.proofDir !== undefined)) return usage("a project's proof library needs both --proofs <LeanLib> and --proof-dir <dir>")
   }
+  /** Once a check was asked for, there is no other report at these paths than that of this run. A usage error asks for none. */
+  const removeEarlier = (): void => {
+    for (const path of [args.report, args.digest]) if (path !== undefined) removeOld(resolve(path))
+  }
   const tc = await toolchain(root, deps, timeoutSeconds, guard.signal)
-  if (typeof tc === "number") return tc
+  if (typeof tc === "number") {
+    removeEarlier()
+    return tc
+  }
   const kept = settleKeptLibrary(root)
   if ("problem" in kept) {
+    removeEarlier()
     console.error(`verify: ${kept.problem}`)
     return 2
   }
@@ -1385,8 +1395,7 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
   } else if (deps.store === undefined && deps.toolchain === undefined && usedStore(() => "") !== null) {
     console.error("verify: nothing is kept for the next run: ~/.cache/ts-lean/builds cannot be made, or it or a folder on the way to it is a link or can be written by others")
   }
-  // From here on there is no other report at these paths than that of this run.
-  for (const path of [args.report, args.digest]) if (path !== undefined) removeOld(resolve(path))
+  removeEarlier()
   try {
     const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal, trustProofBuild: args.trustProofBuild, disturbed: kept.disturbed, store, userStore, onInterrupt: guard.onInterrupt })
     if (evidence.unkept !== null && !said) console.error(`verify: ${evidence.unkept}`)

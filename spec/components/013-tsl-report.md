@@ -710,6 +710,16 @@ makes the same comparison. `drt` and `analyze` make it for the program `tsl-orac
 these and the compiled files of their modules, before they ask it, also with `--no-build` (T-P6-636): with a difference `drt` ends with 2, and `analyze`
 has no result (exit 5). It takes about one second of processor time for the corpus, and half a second for a project.
 
+Another build can write in these folders while `verify` reads them (T-P6-757). A file that is gone when it is read, or that is not yet the one of
+its trace, makes `verify` look at the whole folder again, for 3 seconds. When the folder does not come to rest,
+`verify` has no result: it names the folder and a file, and exits 5 without a report. The compiled modules of the repository that a build behind the wall saw
+are compared once more at the end; when one is another file by then, there is no result either, whatever the steps found.
+
+Exit 1 of `verify` always comes with a report: the verdict is `fail`, or `--gate` refuses a claim that Node refutes. An error that nobody expected is never
+exit 1. One of the system (a file that cannot be read, a full disk) is no result, exit 5; any other is an error of `ts-lean`, exit 4, and so
+is a report that contradicts itself, which is not written. A run that was asked for a check and gives no verdict leaves no report and no digest of an earlier run at the
+paths it was given, also when Lean is missing (exit 2). Only a usage error leaves them.
+
 Building a library runs its code. The wall of §1.2 keeps that code from everything
 else that `verify` reads and writes, and says what stays open. The audit also looks
 for the usual ways to run code (`#eval`, `run_cmd`, `elab`, `initialize`, a

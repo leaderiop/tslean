@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { runCommand } from "../../../tests/support/run-command.mjs"
-import { ENV, REPO, removeScratch, tempDir, testStore, tsProject } from "./support/verify-run.ts"
+import { CLI, ENV, REPO, removeScratch, tempDir, testStore, tsProject } from "./support/verify-run.ts"
 
 /** T-P6-757: another build writes in `.lake/build` while `verify` reads it. A build of our own would do that to every test beside this one, so the
  * reads of `verify` answer as they would then, by a file that Node loads first; no compiled file is touched. */
@@ -89,6 +89,20 @@ describe("a build beside verify (T-P6-757)", { timeout: 900_000 }, () => {
     const always = verify({ file, how: "ENOENT", to: 1e9 })
     expect({ code: always.code, report: always.report }).toEqual({ code: 5, report: null })
     expect(always.stderr).toMatch(/^error: no result: \S+ changes while it is read \(\S+Shapes\.olean\), .*\n$/)
+  })
+
+  it("a missing Lean removes the report of an earlier run, a usage error does not", () => {
+    const out = tempDir("tsl-beside-out-")
+    const [report, digest] = [join(out, "r.json"), join(out, "d.json")]
+    const said = (more: readonly string[], env: Record<string, string>) => {
+      for (const path of [report, digest]) writeFileSync(path, "of an earlier run")
+      const { code } = runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", CLI, "verify", "--project", join(project, "tsconfig.json"), "--report", report, "--digest", digest, ...more], { cwd: REPO, env: { ...ENV, ...env } })
+      return { code, left: [report, digest].map((path) => existsSync(path)) }
+    }
+    expect(said([], { TSL_LAKE: join(out, "no-lake") })).toEqual({ code: 2, left: [false, false] })
+    expect(said(["--no-such-flag"], {})).toEqual({ code: 2, left: [true, true] })
+    // Found out after Lean was asked.
+    expect(said(["--namespace", "not a name"], {})).toEqual({ code: 2, left: [true, true] })
   })
 
   it("another error of the system is no result, and one of ts-lean is called that: never the exit code of a verdict", () => {

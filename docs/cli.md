@@ -192,8 +192,9 @@ names the folder to remove.
 for 3 seconds, then names the folder and a file and exits **5**. Start it again when that build has
 ended. The same holds for any other error of the system, such as a full disk. An error in `ts-lean` itself
 that nobody expected exits **4**, with the stack on standard error. So exit **1** of `verify` always comes with a
-report whose verdict is `fail`, or with a refuted claim under `--gate`. Once `verify` has begun
-to check, a report or digest of an earlier run at the paths you gave is removed: when there is one at the end, it is of this run.
+report whose verdict is `fail`, or with a refuted claim under `--gate`. A report
+or digest of an earlier run at the paths you gave is removed, also when Lean is missing: when there is one at the end, it is
+of this run. Only a usage error (exit **2**, such as an unknown flag) removes nothing.
 
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 
