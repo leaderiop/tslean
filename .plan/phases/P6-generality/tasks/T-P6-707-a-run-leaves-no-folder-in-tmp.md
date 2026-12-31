@@ -22,6 +22,7 @@ touches:
   - "tests/memory-scope.test.ts"
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-during.test.ts"
+  - "tests/support/askable.mjs"
 kpis: []
 adrs: []
 evidence: []
