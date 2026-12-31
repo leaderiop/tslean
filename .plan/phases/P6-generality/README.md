@@ -102,3 +102,4 @@ P5 exit (or at least T-P5-05/06 for async and JSON). H-4 resolved.
 | [T-P6-392](tasks/T-P6-392-hand-mutant-runner.md) | One shared runner for hand-made mutants that keeps the test process warm | process | M | critical-path | — |
 | [T-P6-393](tasks/T-P6-393-checker-stays-open.md) | Tests that open the same program many times keep one checker open | front | L | critical-path | T-P6-389, T-P6-361 |
 | [T-P6-397](tasks/T-P6-397-recorded-tsir-last-batch.md) | Move translator tests onto recorded TSIR, the files other tasks held | translate | M | critical-path | T-P6-293, T-P6-368, T-P6-390 |
+| [T-P6-789](tasks/T-P6-789-a-gate-takes-whole-suites.md) | A gate can be told to take whole suites: the cli and drt suites of a wide task no longer wait behind the gate | process | S | critical-path | — |

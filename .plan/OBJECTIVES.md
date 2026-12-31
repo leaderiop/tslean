@@ -203,6 +203,7 @@ Cases:
 - T-P6-453 — independent changes of `spec/` and new fixtures do not conflict
 - T-P6-460 — a refusal of the landing says why: the lock of a killed owner, and the lines of an earlier landing
 - T-P6-645 — A test that only reads source or test files runs at the start of the gate, and a guard keeps the list whole (critical path)
+- T-P6-789 — A gate can be told to take whole suites: the cli and drt suites of a wide task no longer wait behind the gate
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `node scripts/record-tsir.mjs <test file>` left a recording at the old TSIR version in place (`record-narrowing-once`, tsir/0.18 after the rebase over tsir/0.19); only `--check` reported it, and it was made again after the file had been deleted by hand. It should record again what `--check` calls stale.
