@@ -3,28 +3,34 @@ id: T-P6-637
 title: "`ts-lean analyze` asks the solver for the arguments of the constructor, so that a method is replayed"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-31T09:35Z
 size: M
 priority: normal
 depends_on: [T-P6-628]
 human_gate: null
 touches:
-  - "packages/smt/src/encode.ts"
-  - "packages/smt/src/inputs.ts"
-  - "packages/smt/src/plan.ts"
-  - "packages/smt/src/reify.ts"
-  - "packages/smt/src/replay-target.ts"
-  - "packages/smt/test/constructed-inputs.test.ts"
+  - "packages/front/src/export-names.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/test/export-names.test.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/src/probe.ts"
+  - "packages/cli/src/class-objects.ts"
   - "packages/cli/src/replay-target.ts"
+  - "packages/cli/src/commands/analyze.ts"
+  - "packages/cli/src/pipeline/extract.ts"
   - "packages/cli/test/analyze-lean-replay.test.ts"
+  - "packages/cli/test/analyze-class-objects.test.ts"
+  - "packages/cli/test/a-method-is-replayed.test.ts"
   - "packages/cli/test/fixtures/analyze-members/**"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/changes/CCR-EL-778.md"
+  - "vitest.config.ts"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-778                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-637 — A method is replayed on an object that its constructor makes
@@ -70,3 +76,7 @@ export class Low {
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T09:35Z · obj-O9 · claimed
+- Branch `tsl/T-P6-637`, on main, on the coordinator's order. Nothing of it was on main or on a branch. Since it was filed, T-P6-648 finds the call that makes an object of a class where it is a parameter. First slice: the same search for the object that a method or a get accessor is called on, and Node calls the member on what that call makes; the solver is asked as before.
+- Counted first: the scored parts of std-semver, tempo and zod have no method that is built (one constructor in zod), so it brings no verdict there.

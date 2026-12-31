@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 175 |
-| `claimed` | 18 |
+| `todo` | 174 |
+| `claimed` | 19 |
 | `in-progress` | 4 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1108,7 +1108,7 @@ Sizes: S = 617, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-634](phases/P6-generality/tasks/T-P6-634-each-check-writes-what-its-files-took.md) | Each check writes down what its test files took, so the shadow mode can say whether skipping would pay | process | S |  | T-P6-520 |  | `done` | obj-O2 |
 | [T-P6-635](phases/P6-generality/tasks/T-P6-635-proven-only-where-every-step-passed.md) | A theorem is PROVEN only when no step that failed or did not run says anything about it; else the report says that nothing is established, and why | evidence | M | ★ | T-P6-615 |  | `done` | obj-O7 |
 | [T-P6-636](phases/P6-generality/tasks/T-P6-636-the-oracle-is-what-its-build-made.md) | `drt`, `analyze` and `check-lean-axioms` believe no compiled file that its build did not make | evidence | S | ★ | T-P6-615, T-P6-635 |  | `done` | obj-O7 |
-| [T-P6-637](phases/P6-generality/tasks/T-P6-637-a-method-is-replayed-on-an-object-that-its-constructor-makes.md) | `ts-lean analyze` asks the solver for the arguments of the constructor, so that a method is replayed | drt | M |  | T-P6-628 |  | `todo` | — |
+| [T-P6-637](phases/P6-generality/tasks/T-P6-637-a-method-is-replayed-on-an-object-that-its-constructor-makes.md) | `ts-lean analyze` asks the solver for the arguments of the constructor, so that a method is replayed | drt | M |  | T-P6-628 |  | `claimed` | obj-O9 |
 | [T-P6-638](phases/P6-generality/tasks/T-P6-638-a-remembered-red-alone-ends-with-its-inputs.md) | A remembered "red alone" ends when a file that the red run read has changed | process | S |  | T-P6-622 |  | `done` | obj-O3 |
 | [T-P6-639](phases/P6-generality/tasks/T-P6-639-an-input-that-the-query-does-not-read-is-no-encoder-bug.md) | `ts-lean analyze` says "encoder bug" of an optional parameter or a tuple that the function does not read | drt | S |  | T-P6-628, T-P6-643 |  | `done` | obj-O6 |
 | [T-P6-640](phases/P6-generality/tasks/T-P6-640-a-module-whose-loading-throws-or-has-not-ended.md) | A module whose loading throws or has not ended: its functions are proved as if every constant had its value, and no entry says so | front | M | ★ | — |  | `done` | obj-O9 |
