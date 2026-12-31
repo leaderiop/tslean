@@ -211,8 +211,8 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
       const sorted = (text: string): string[] => text.split(" · ").flatMap((part, i) => (i === 0 ? part.split(" ").sort() : [part]))
       const own = (theorem.assumptions.length === 0 ? "no assumption" : theorem.assumptions.join(" ")) + (callers + reads).replaceAll(", ", " ")
       // What a function that it is given must not do, where it rests on one (T-P6-716).
-      const given = / · `[^·]*? must answer equal calls equally and tell apart nothing that the model holds as one/
-      expect(rows.map((row) => given.test(row)), theorem.name).toEqual(rows.map(() => theorem.assumptions.some((a) => a.startsWith("a:function-input."))))
+      const given = / · (?:`|a function of )[^·]*? must (?:answer equal calls|write nothing|read no argument)[^·]*?(?= · |$)/g
+      expect(rows.map((row) => row.search(given) >= 0), theorem.name).toEqual(rows.map(() => theorem.assumptions.some((a) => a.startsWith("a:function-input."))))
       for (const row of rows.map((text) => text.replace(given, ""))) expect(sorted(plain(row.split(" · rests on ")[1]!).split(" · the model may stop")[0]!.split(" · about a function never")[0]!)).toEqual(sorted(own))
     }
     expect(report.theorems.filter((t) => t.reads.length > 0).map((t) => t.name.split(".").at(-1))).toEqual(["readCfg", "readBox", "both"])
