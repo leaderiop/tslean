@@ -65,7 +65,7 @@ const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${fold
 export const DATA_READERS = [
   [GOLDENS, [
     "features/ts_lean_drt.steps.test.ts",
-    ...named("packages/cli/test", "a-defect-is-loud analyze-lean-replay declared-types-report drt drt-gate drt-nothing-compared effect-gate-corpus effect-oracle-drt golden-reader helper-ends lean-toolchain lean-wall lean-wall-reach module-isolation oracle-build oracle-is-what-its-build-made pipeline report-size schema-domain-report verify verify-shipped-build"),
+    ...named("packages/cli/test", "a-defect-is-loud analyze-lean-replay declared-types-report drt drt-gate drt-nothing-compared effect-gate-corpus effect-oracle-drt golden-reader helper-ends lean-toolchain lean-wall lean-wall-reach module-isolation oracle-build oracle-is-what-its-build-made pipeline report-size schema-domain-report verify verify-shipped-again verify-shipped-build"),
     ...named("packages/drt/test", "arbitrary related-values"),
     ...named("packages/front/test", "effect-adapter-golden externals-from-lowered-calls externals-params externals-register port-operation-contract type-order"),
     ...named("packages/smt/test", "names"),
@@ -73,7 +73,7 @@ export const DATA_READERS = [
     ...named("packages/tsir/test", "builtins-ref flows form-migration rest-migration version"),
     ...named("tests", "drt-mutation-fresh drt-mutation-key drt-mutation-survivors id-grammar-callers pipe-12-lean-scripts"),
   ]],
-  ["fixtures/DEVIATIONS.md", [...named("packages/cli/test", "declared-types-report lean-wall lean-wall-reach model-stops module-isolation oracle-build schema-domain-report string-or-date-union verify-shipped-build"), ...named("tests", "id-grammar-callers")]],
+  ["fixtures/DEVIATIONS.md", [...named("packages/cli/test", "declared-types-report lean-wall lean-wall-reach model-stops module-isolation oracle-build schema-domain-report string-or-date-union verify-shipped-again verify-shipped-build"), ...named("tests", "id-grammar-callers")]],
   ...FIRST_GOLDENS.map((pattern) => [pattern, named("features", "authorization.steps idempotent_payment.steps transfer_invariants.steps")]),
   ["fixtures/corpus/", named("tests", "pipe-11-lean-run")],
   ["fixtures/ownership/", named("packages/front/test", "lib-anonymous-param ownership-corpus")],
@@ -82,7 +82,7 @@ export const DATA_READERS = [
   ["fixtures/generality/tempo*/", [...named("packages/front/test", "changed-built-in keyed-reads-of-the-project overloaded-functions"), ...named("packages/translate/test", "one-lean-type")]],
   ["fixtures/generality/std-semver*/", [...named("packages/cli/test", "libraries-against-node"), ...named("packages/translate/test", "one-lean-type"), ...named("tests", "generality-proofs-step")]],
   [".reports/tsl/drt/*.json", [...named("tests", "drt-ceilings drt-mutation-fresh drt-mutation-survivors"), ...named("packages/tsir/test", "value")]],
-  ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared lean-wall lean-wall-reach model-stops module-isolation oracle-build schema-domain-report verify verify-shipped-build")]),
+  ...["pr", "ceilings"].map((name) => [`.reports/tsl/drt/${name}.json`, named("packages/cli/test", "drt-gate drt-nothing-compared lean-wall lean-wall-reach model-stops module-isolation oracle-build schema-domain-report verify verify-shipped-again verify-shipped-build")]),
   [".reports/tsl/verify/", named("packages/cli/test", "model-stops theorem-notes-on-screen")],
   ["spec/scripts/", named("tests", "check-dod-table handed-over pipe-11-lean-run random-numbers")],
   ["scripts/", named("tests", "random-numbers")],
