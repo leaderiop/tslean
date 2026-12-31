@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 174 |
-| `claimed` | 14 |
+| `todo` | 173 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -785,7 +785,7 @@ Sizes: S = 617, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-309](phases/P6-generality/tasks/T-P6-309-unsound-suite.md) | The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test | evidence | L | ★ | — |  | `done` | wf194-impl-T-P6-309 |
 | [T-P6-310](phases/P6-generality/tasks/T-P6-310-false-theorems.md) | The false theorems of the study must fail to be proved, on every commit | lean | M | ★ | T-P6-309 |  | `done` | wf196-impl-T-P6-310 |
 | [T-P6-311](phases/P6-generality/tasks/T-P6-311-assumption-texts.md) | Each assumption text has a counterexample test: the text must be false of the program that breaks the claim | evidence | M | ★ | T-P6-302, T-P6-303, T-P6-640 |  | `done` | obj-O9 |
-| [T-P6-312](phases/P6-generality/tasks/T-P6-312-assumptions-shown.md) | The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws | evidence | M |  | T-P6-311 |  | `todo` | — |
+| [T-P6-312](phases/P6-generality/tasks/T-P6-312-assumptions-shown.md) | The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws | evidence | M |  | T-P6-311 |  | `claimed` | obj-O9 |
 | [T-P6-313](phases/P6-generality/tasks/T-P6-313-drt-blind-spots.md) | The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write | drt | L | ★ | T-P6-277 |  | `done` | obj-O6 |
 | [T-P6-314](phases/P6-generality/tasks/T-P6-314-libraries-against-node.md) | The three scored libraries are compared with Node, and the report says how many declarations were | drt | L | ★ | T-P6-313, T-P6-315 |  | `done` | obj-O7-rev-421 |
 | [T-P6-315](phases/P6-generality/tasks/T-P6-315-lean-fixpoint-issue.md) | Lean issue 16887 (compiled `partial_fixpoint` code returns a value where the function never ends) is tested on our version, and `native_decide` is refused | lean | S |  | — |  | `done` | wf194-impl-T-P6-315 |

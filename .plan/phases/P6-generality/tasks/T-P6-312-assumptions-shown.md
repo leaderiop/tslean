@@ -3,23 +3,40 @@ id: T-P6-312
 title: "The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-31T11:29Z
 size: M
 priority: normal
 depends_on: [T-P6-311]
 human_gate: null
 touches:
-  - "packages/cli/src/claims.ts"
-  - "packages/cli/src/commands/report.ts"
+  - "packages/front/src/caught-overflow.ts"
+  - "packages/front/src/ownership/realm.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/test/caught-overflow.test.ts"
+  - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/src/tsl-c3.ts"
+  - "packages/cli/src/theorem-words.ts"
+  - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/assumptions-shown.test.ts"
+  - "packages/cli/test/assumption-texts.test.ts"
+  - "packages/cli/test/verify-project.test.ts"
+  - "packages/cli/test/theorem-notes-on-screen.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/golden/tsir/**"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/components/013-tsl-report.md"
-  - "spec/README.md"
+  - "spec/changes/CCR-EL-780.md"
+  - "scripts/lib/gate-rules.mjs"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-780
 ---
 
 # T-P6-312 — The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws
@@ -59,3 +76,7 @@ The summary of a function names the assumption its result depends on, where the 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T11:29Z · obj-O9 · claimed
+- Branch `tsl/T-P6-312`, on main with T-P6-716, on the coordinator's order. What is done already: T-P6-640 decided instruction 3 (a module whose loading always throws is refused, and one that merely can throw needs no entry, because nobody gets its functions then), and T-P6-716 names a function that is given in the row of a theorem.
+- Left: the row of a function says it too, and a `catch` that can catch a stack overflow has an entry of its own.
