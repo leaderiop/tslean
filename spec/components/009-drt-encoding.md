@@ -636,10 +636,14 @@ an accessor have a second oracle entry, under the key `<declaration id> on a new
 object`, which runs the constructor and then the member; what stops the constructor
 is the outcome of the call. A class that writes no constructor and extends one of the program takes the arguments of
 its base's: `Class.constructor` calls that one and then runs the initialisers of the class in order (T-P6-657). The first entry, over a given `self`, stays for `analyze`,
-whose counterexample is a record. The second entry is refused, and the member is listed
-as not run with the reason, where the model has no constructor (a class of which no code
-gives a field its value, `readonly x!: number`, T-P6-659, or whose constructor or
-initialiser is refused), where the constructor or the member writes an object that it is given, where the member gives an Effect, and where the two throw
+whose counterexample is a record. Where `new` gives the fields no value (`readonly x!: number`; the TSIR says it with
+`noConstruction`, EL-COMP-005 §3, T-P6-659), the second entry takes a record of the class in place of the arguments of a
+constructor. In Node the object has the prototype of the class and the fields of the record as own properties, each defined and not assigned, in the order of
+their declaration; no code of the class makes it. The report counts such a case under the situation `fields-filled`, never under
+`class-member`, and says it beside each divergence. The model claims the member for every record of the type, so a divergence on one is a
+divergence of the member, also where the program makes no such object. The second entry is refused, and the member is listed
+as not run with the reason, where the model has no constructor and the TSIR does not say that `new` gives the fields no value (code that gives
+them one is refused, or it is not known), where the constructor or the member writes an object that it is given, where the member gives an Effect, and where the two throw
 values of two types.
 Node compares what the object holds before and after the member, to its end: the own keys and their values, and the
 entries of the maps and sets. A change is a `shape` divergence, since the model has no such write. A private

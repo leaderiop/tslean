@@ -154,6 +154,26 @@ describe("key order: every second record of a case has its keys the other way ro
     expect(seen.every(({ args }) => JSON.stringify(args.map((x) => (x as { a: number }).a)) === "[1,3]")).toBe(true)
   })
 
+  it("the object that a member is called on is made anew, so only its parts are turned and shared (T-P6-659)", () => {
+    const outer: TsirType = { k: "ref", decl: outerId } as TsirType
+    const member = (raw: readonly unknown[], index: number, params: readonly TsirType[], filled: readonly string[]) => {
+      const fn = { ...fnOf(params), name: "C.m", made: { args: 1, filled } } as unknown as DrtFunction
+      const { args, situations } = calledWith(fn, makeCase(fn, raw, index, pairs), pairs)
+      return { args, situations, text: JSON.stringify(args[0]) }
+    }
+    const same = { a: 1, b: 2 }
+    // Every case of a turn: neither the object itself is turned, nor is it one with the equal argument beside it.
+    for (let index = 0; index < 8; index++) {
+      const { args, situations, text } = member([same, same], index, [pair, pair], ["a", "b"])
+      expect([text, args[0] === args[1], situations.includes("aliases")], String(index)).toEqual(['{"a":1,"b":2}', false, false])
+      expect(situations[0], String(index)).toBe("fields-filled")
+    }
+    const { args, situations } = member([{ p: same, m: {} }, same], 1, [outer, pair], ["p", "m"])
+    expect((args[0] as { readonly p: object }).p).toBe(args[1])
+    expect(situations).toEqual(["aliases", "fields-filled"])
+    expect(Array.from({ length: 8 }, (_, i) => member([{ p: same, m: {} }], i, [outer], ["p", "m"])).some(({ text, situations: seen }) => text === '{"p":{"b":2,"a":1},"m":{}}' && seen.includes("key-order"))).toBe(true)
+  })
+
   it("does not call two equal records of another order one object, and shares the others", () => {
     const { args, situations } = keys([pair, pair], [{ a: 1, b: 2 }, { a: 1, b: 2 }], 3)
     expect(args[0]).not.toBe(args[1])

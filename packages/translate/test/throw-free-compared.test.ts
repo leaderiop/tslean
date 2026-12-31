@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
-import { type Compared, LIST_LIMIT, REFUSED_MAKER, TEXT_LIMIT, UNASKED, UNREAD_CLASS, compareThrowFree, dependsOnTheLoad, groupOf, judge, twoAnswers } from "./support/throw-free.ts"
+import { type Compared, LIST_LIMIT, NO_OBJECT, TEXT_LIMIT, UNASKED, compareThrowFree, dependsOnTheLoad, groupOf, judge, twoAnswers } from "./support/throw-free.ts"
 import { MOST, givenOf } from "./support/throw-free-given.ts"
 import { NO_VALUE, resultsOf } from "./support/throw-free-results.ts"
 import { moduleOf } from "./support/translate-one.ts"
@@ -70,7 +70,7 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       "Stamped.constructor": "throw alone: it reads the clock",
       "Stamped.isFinite": "throw alone: it reads the clock",
       "Coded.next": "value",
-      "Tupled.hasIt": `not compared: ${REFUSED_MAKER}`,
+      "Tupled.hasIt": `not compared: ${NO_OBJECT}`,
       "Named.constructor": "value",
       "Named.next": "value",
       "Wider.constructor": "value",
@@ -81,8 +81,8 @@ describe("T-P6-573: a function that says it throws nothing", { timeout: 180000 }
       "Bare.gap": "value",
       "BareToo.gap": "value",
       "BareToo.size": "value",
-      "Merged.next": `not compared: ${UNREAD_CLASS}`,
-      "Called.kind": `not compared: ${REFUSED_MAKER}`,
+      "Merged.next": `not compared: ${NO_OBJECT}`,
+      "Called.kind": `not compared: ${NO_OBJECT}`,
       applied: "value",
     })
     expect([...rows.values()].flatMap((row) => [...row.faults, ...row.unasked])).toEqual([])

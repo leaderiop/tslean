@@ -9,7 +9,6 @@ import type { TsirFunction, TsirModule, TsirType } from "@ts-lean/tsir"
 import { arbitraryFor } from "../../../drt/src/arbitrary.ts"
 import { openTsRunner, type TsCall, type TsOutcome } from "../../../drt/src/tsrunner.ts"
 import { type Translation, translate } from "../../src/translation.ts"
-import { type ClassFields, classReader } from "./throw-free-classes.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
 import { type Given, type Recorded, type Rows, askedOf, callerOf, givenOf, outcomeOf, threwTest } from "./throw-free-given.ts"
@@ -256,31 +255,22 @@ type MadeBy =
   | { readonly maker: TsirFunction; readonly args: number; readonly rest?: true; readonly filled?: undefined }
   | { readonly maker?: undefined; readonly args: 1; readonly filled: readonly string[] }
 
-/** No call is made. Code of the class or of its bases gives its fields a value, and the front end or the translator refused it. */
-export const REFUSED_MAKER = "no object: the constructor of its class, or an initialiser, is refused"
-/** No call is made. The source does not show whether such code is there. */
-export const UNREAD_CLASS = "no object: its class is not read from the source"
+/** No call is made. The model has no constructor of the class: code of the class or of a base gives its fields a value and was refused, or the TSIR
+ * does not say that there is no such code (`noConstruction`, T-P6-659). */
+export const NO_OBJECT = "no object: the model has no constructor of its class, and the TSIR does not say that `new` gives its fields no value"
 
 /** Node takes an object of the class for such a member and no record of its fields, so the constructor makes one on both sides, as in `drt`
- * (T-P6-610). Where no code gives the fields a value, every object of the type is as good as another, so the object is its fields filled with
- * drawn values (T-P6-657). A string: why there is no object. `undefined`: `fn` is no such member. */
-function makers(modules: readonly TsirModule[], translation: Translation, fieldsOf: (path: string, name: string) => ClassFields): (fn: TsirFunction) => MadeBy | string | undefined {
-  const table = programTypeTable(modules)
+ * (T-P6-610). Where `new` gives the fields no value, the object is its fields filled with drawn values (T-P6-657), as the oracle says.
+ * A string: why there is no object. `undefined`: `fn` is no such member. */
+function makers(modules: readonly TsirModule[], translation: Translation): (fn: TsirFunction) => MadeBy | string | undefined {
   const functions = new Map(modules.flatMap((m) => m.functions).map((fn) => [String(fn.id), fn] as const))
   const made = new Map(translation.oracle.flatMap((entry) => (entry.made === undefined ? [] : [[entry.made.member, entry.made] as const])))
   return (fn) => {
     const by = made.get(fn.id)
     if (by === undefined) return undefined
+    if (by.filled !== undefined) return { args: 1, filled: by.filled }
     const maker = functions.get(fn.id.replace(/[^.]*$/, "constructor"))
-    if (maker === undefined) {
-      const [path, member] = fn.id.slice("v:".length).split("#") as [string, string]
-      const read = fieldsOf(path, member.slice(0, member.lastIndexOf(".")))
-      if (read.k === "code") return REFUSED_MAKER
-      const held = table.resolve(fn.params[0]!.type)
-      const same = read.k === "bare" && held.k === "decl" && held.decl.k === "record" && held.decl.fields.length === read.fields.length && held.decl.fields.every((field, i) => field.name === read.fields[i])
-      return same ? { args: 1, filled: read.fields } : UNREAD_CLASS
-    }
-    if (translation.declarations.get(maker.id)?.status !== "emitted") return REFUSED_MAKER
+    if (maker === undefined || translation.declarations.get(maker.id)?.status !== "emitted") return NO_OBJECT
     return { maker, args: by.args, ...(by.rest === true ? { rest: true } : {}) }
   }
 }
@@ -449,7 +439,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   }
   /** What each library call gave, by what it got: in the model it is one function. */
   const answered = new Map<string, string>()
-  const madeBy = makers(modules, translation, await classReader())
+  const madeBy = makers(modules, translation)
   const rows = new Map<string, Row>()
   const before = new Set(done)
   await round(options, (fn) => !before.has(fn.id))

@@ -86,13 +86,25 @@ describe("oracle entries of class members (T-P6-49)", () => {
       fn("Rect.of", true, [selfOf("Bare")]),
     ])], { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.made !== undefined)
     expect(table.map((e) => [e.name, e.exported, e.refused, e.throws])).toEqual([
-      ["Bare.area", true, "the model has no constructor of Bare (no code gives a field its value, or that code is refused; T-P6-659), so no object to call the member on", null],
+      ["Bare.area", true, "the model has no constructor of Bare, and the TSIR does not say that `new` gives its fields no value, so no object to call the member on", null],
       ["Fail.area", true, "the constructor and the member throw values of two types, and an answer has one", selfOf("Low").type],
       ["Fail.low", true, null, selfOf("Low").type],
       ["Low.area", true, "the constructor or the member writes an object that it is given, and the answer has no post-state for that", null],
       ["Rect.run", true, "the member gives an Effect, whose run is asked for a module function only", null],
       ["Rect.set", true, "the constructor or the member writes an object that it is given, and the answer has no post-state for that", null],
     ])
+  })
+
+  it("where `new` gives the fields no value, the entry takes a record of the class, with its keys in their order (T-P6-659)", () => {
+    const held = module([fn("Many.area", true, [selfOf("Many"), X], { throws: selfOf("Low").type }), fn("Bare.area", true, [selfOf("Bare")])])
+    const marked = { ...held, types: held.types.map((decl) => (decl.name === "Many" ? { ...decl, noConstruction: true } : decl)) } as unknown as TsirModule
+    const { oracle, files } = translate([marked], { root: DEFAULT_LEAN_ROOT })
+    const [bare, many] = oracle.filter((e) => e.made !== undefined)
+    expect(many).toMatchObject({ made: { member: `v:${path}#Many.area`, args: 1, filled: ["n", "s", "b", "in"] }, exportName: "Many.area", exported: true, params: [selfOf("Many").type, NUM], throws: selfOf("Low").type, refused: null })
+    expect([bare!.made!.filled, bare!.refused]).toEqual([undefined, expect.stringContaining("the TSIR does not say that `new` gives its fields no value")])
+    const text = Object.entries(files).find(([name]) => name.endsWith("Shapes/Oracle.lean"))![1]
+    expect(text).toMatch(/on an object whose fields are filled \(T-P6-659\)\. -\/\ndef \S+ : \S+\n  \| \[a0, a1\] => .*\n(?: +let .*\n){2} +pure \(TsLean\.Oracle\.observe \S+ (?!TsLean\.Oracle\.encEmpty)\S+ false \(\S+ x0 x1\)\)/)
+    expect(text).not.toContain("onMade")
   })
 
   it("what the translator refuses, in the constructor or in the member, refuses the entry", () => {

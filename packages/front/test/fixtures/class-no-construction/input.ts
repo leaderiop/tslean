@@ -10,6 +10,8 @@ export class Point {
 export class Named extends Entity {
   readonly name!: string
   text(): string { return this.id + this.name }
+  written(): string { return JSON.stringify(this) }
+  isLike(other: Named): boolean { return this.id === other.id && this.name === other.name }
 }
 /** Marked: it has no field of its own. */
 export class Again extends Named {}
@@ -18,6 +20,11 @@ export class OfEmpty extends Empty { readonly x!: number }
 export class Optional {
   readonly a?: number
   readonly b?: string
+  isOpen(): boolean { return this.a === undefined }
+}
+export class Tag {
+  readonly n!: number
+  m(k: number): number { return this.n * k }
 }
 /** Marked: a static method and a method are not run by `new`. */
 export class Made {
@@ -56,6 +63,7 @@ export class OfNumbered extends Numbered { readonly o!: number }
 export class Declared {
   readonly a!: number
   declare readonly b: number
+  sum(): number { return this.a + this.b }
 }
 export class Together { readonly t!: number }
 export interface Together { readonly t: number }
