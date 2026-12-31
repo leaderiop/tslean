@@ -85,3 +85,12 @@ Script: `/tmp/claude-1002/s/246516205687/scratchpad/definition-size/largest-list
 - **Instruction 5:** the comment of `value-printer.ts` is right again. After it only the gate groups ran again.
 - **Not run:** `pnpm check` (the sentinel), the suites of `front`, `cli` and `drt`, the long generators.
 - **Next:** the rebase, when T-P6-751 has its new head.
+
+### 2026-12-31T06:25Z · obj-O6 · review → review
+- **Head:** the code is a0bc1ba64, on 89a16b717 (T-P6-740, T-P6-751 and T-P6-761 on main 45b3246a9). It no longer stands on T-P6-731.
+- **The rebase:** one conflict, the rows of `fixtures/README.md`. They are files under `fixtures/provenance/` now. The code is the same.
+- **New since 7517d45f5:** a row, no code. `undefined-as-an-argument.test.ts` runs `split` with a limit that is `undefined` in words, that may be `undefined`, and that is a number, in Lean against Node. Without the limit check of T-P6-740 Lean rejects the first two.
+- **Ran on a0bc1ba64:** `literal-in-pieces`, `literal-of-many-elements`, `constant-kernel-budget`, `undefined-as-an-argument`, `mutation-expr-s02` and `mutation-expr-s08`: 6 files, 267 tests, green, with the three rows that were red before T-P6-740. tsc ok. The gate groups `static-steps`, `source-readers`, `guards`, `source-rows`: 0.
+- **Impact:** against 89a16b717 the text of 5 modules changes in 563 programs, all fixtures, the same count as before.
+- **Not run on this head:** whole suites, `record-tsir --check`, `lean-of-recordings`, `pnpm check`.
+- **Next:** T-P6-659 and T-P6-514 raise the TSIR to `tsir/0.21`. If they land first, the two recordings are made again.
