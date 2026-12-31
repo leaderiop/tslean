@@ -17,6 +17,7 @@ touches:
   - "packages/translate/src/expr/narrowing.ts"
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/facade.ts"
   - "packages/translate/test/**"
   - "fixtures/provenance/**"
   - "vitest.config.ts"
