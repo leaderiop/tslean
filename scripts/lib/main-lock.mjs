@@ -173,6 +173,23 @@ function writeOwner(lock, owner) {
   renameSync(path.join(lock, "next"), path.join(lock, "owner"))
 }
 
+/** Puts the first owner into a lock that has none. False when there is one by now: an older copy that was at it may have written its own, and started its command. */
+function nameOwner(lock, owner) {
+  // No process but the one with the turn writes this file. A killed one can have left it as another name of the owner's, so it is not written over.
+  const claim = path.join(lock, "claim")
+  rmSync(claim, { force: true })
+  writeFileSync(claim, `${JSON.stringify(owner)}\n`)
+  try {
+    linkSync(claim, path.join(lock, "owner"))
+    return true
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error
+    return false
+  } finally {
+    rmSync(claim, { force: true })
+  }
+}
+
 /** The files that a takeover moved an owner to. A name of the older copies says which process moved it. */
 const movedIn = (lock) =>
   namesIn(lock).flatMap((name) => {
@@ -209,10 +226,10 @@ function takeOver(primary, lock, own, say) {
 
 function takeOverInTurn(primary, lock, own, say) {
   const text = textOf(path.join(lock, "owner"))
-  if (!isLeft(lock, text)) return false
   let dead = text
   if (text === null) {
     const left = movedIn(lock)
+    if (left.length === 0) return false // Put back meanwhile.
     if (left.some(({ by }) => by !== null && isThere(by))) return false // It goes on with it, or puts the owner back.
     const live = left.find(({ file }) => !isDead(textOf(file)))
     if (live !== undefined) {
@@ -221,6 +238,7 @@ function takeOverInTurn(primary, lock, own, say) {
     }
     dead = textOf(left[0].file)
   }
+  if (!isDead(dead)) return false
   const { who, what, pid } = ownerOf(dead)
   // Without `--no-optional-locks` the status takes `index.lock` for a moment, and another waiter would see an unfinished command in it (T-P6-460).
   const unclean = [...(existsSync(path.join(primary, ".git", "index.lock")) ? [".git/index.lock"] : []), ...git(primary, "--no-optional-locks", "status", "--porcelain", "--untracked-files=no").split("\n").filter((line) => line !== "")]
@@ -238,7 +256,7 @@ function takeOverInTurn(primary, lock, own, say) {
       return false
     }
   }
-  writeOwner(lock, own)
+  if (!nameOwner(lock, own)) return false
   for (const { file } of movedIn(lock)) rmSync(file, { force: true })
   say(`took over the lock of ${who} (${what}): its process ${pid} is gone, and the primary checkout is clean`)
   return true

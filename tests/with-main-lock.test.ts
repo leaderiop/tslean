@@ -423,7 +423,7 @@ syncBuiltinESMExports()
     const hook = path.join(dir, "kill.mjs")
     writeFileSync(hook, `import fs from "node:fs"
 import { syncBuiltinESMExports } from "node:module"
-for (const call of ["mkdirSync", "symlinkSync", "writeFileSync", "renameSync", "rmSync"]) {
+for (const call of ["mkdirSync", "symlinkSync", "writeFileSync", "renameSync", "linkSync", "rmSync"]) {
   const real = fs[call]
   fs[call] = (from, to, ...more) => {
     const now = ${when}
@@ -464,8 +464,8 @@ syncBuiltinESMExports()
 
   it.each([
     ["when it has moved the dead owner away", 'call === "renameSync" && String(from).endsWith("/owner")', true],
-    ["when it has written its own beside it", 'call === "writeFileSync" && String(from).endsWith("/next")', true],
-    ["when it has its own in place", 'call === "renameSync" && String(to).endsWith("/owner")', true],
+    ["when it has written its own beside it", 'call === "writeFileSync" && String(from).endsWith("/claim")', true],
+    ["when it has its own in place", 'call === "linkSync" && String(to).endsWith("/owner")', true],
   ])("kill -9 of one that takes over, %s: the next one takes over, and nothing stays", async (_when, when, after) => {
     const { end } = await killed()
     end()
@@ -490,6 +490,48 @@ syncBuiltinESMExports()
     expect(existsSync(path.join(dir, "ran"))).toBe(false)
     expect(readdirSync(lock)).toEqual(["owner"])
     expect(readFileSync(path.join(lock, "owner"), "utf8")).toBe(text)
+  })
+
+  /** `what` runs when the lock is listed for the nth time, before or after that. The first list is made before the turn is asked for, the second in it. */
+  const atList = (nth: number, before: boolean, what: string) => {
+    const hook = path.join(dir, "hook.mjs")
+    writeFileSync(hook, `import fs from "node:fs"
+import { syncBuiltinESMExports } from "node:module"
+const { readdirSync } = fs
+let lists = 0
+fs.readdirSync = (folder, ...more) => {
+  const now = String(folder).endsWith("tsl-main.lock") && ++lists === ${nth}
+  const act = () => { ${what} }
+  if (now && ${before}) act()
+  const names = readdirSync(folder, ...more)
+  if (now && ${!before}) act()
+  return names
+}
+syncBuiltinESMExports()
+`)
+    const { code, stderr } = runCommand("node", ["--import", hook, "scripts/with-main-lock.mjs", "--who", "next", "--what", "test", "--wait", "2", "--", "touch", path.join(dir, "ran")], { cwd: work, env })
+    return { code, stderr, ran: existsSync(path.join(dir, "ran")) }
+  }
+
+  it("an older takeover that writes its owner, starts its command and is killed after this copy saw no owner keeps the lock for its command", async () => {
+    await killed() // Its command lives.
+    const text = readFileSync(path.join(lock, "owner"), "utf8")
+    rmSync(path.join(lock, "owner"))
+    writeFileSync(path.join(lock, "dead-999999999-00c0ffee"), JSON.stringify({ who: "before", what: "test", pid: 999_999_999, procStart: "x", host: os.hostname() }))
+    const { code, stderr, ran } = atList(2, true, `fs.writeFileSync(${JSON.stringify(path.join(lock, "owner"))}, ${JSON.stringify(text)})`)
+    expect({ code, ran }, stderr).toEqual({ code: 3, ran: false })
+    expect(stderr).toContain("is still held by first")
+    expect(readFileSync(path.join(lock, "owner"), "utf8")).toBe(text)
+  })
+
+  it.each([1, 2])("an older takeover puts a living owner back just after this copy has listed the lock, time %i: it waits", (nth) => {
+    mkdirSync(lock)
+    const moved = path.join(lock, "dead-999999999-00c0ffee")
+    writeFileSync(moved, JSON.stringify({ who: "alive", what: "test", pid: process.pid, host: os.hostname() }))
+    const { code, stderr, ran } = atList(nth, false, `fs.renameSync(${JSON.stringify(moved)}, ${JSON.stringify(path.join(lock, "owner"))})`)
+    expect({ code, ran }, stderr).toEqual({ code: 3, ran: false })
+    expect(stderr).toContain("is still held by alive")
+    expect(readdirSync(lock)).toEqual(["owner"])
   })
 
   it("a takeover of an older copy that is still at it is not disturbed", async () => {
