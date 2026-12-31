@@ -3,7 +3,7 @@ id: T-P6-318
 title: "The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T08:12Z
 size: M
@@ -51,10 +51,10 @@ An external Lean knows nothing about and a modelled function look the same today
 3. A level is never read as a higher one: partial results are never in the score (decision D6).
 
 ## Acceptance criteria
-- [ ] each level has a fixture, and one where the next level fails
-- [ ] the 11 functions of std-semver and tempo that rest on opaque built-ins are not L2
-- [ ] `npx vitest run packages/cli/test/declaration-levels.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] each level has a fixture, and one where the next level fails
+- [x] the 11 functions of std-semver and tempo that rest on opaque built-ins are not L2
+- [x] `npx vitest run packages/cli/test/declaration-levels.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -70,3 +70,24 @@ An external Lean knows nothing about and a modelled function look the same today
 
 ### 2026-12-31T08:12Z · obj-O9 · claimed
 - Branch `tsl/T-P6-318`, on main, on the coordinator's order. Nothing of it was on main or on a branch. First a count of the levels over the scored libraries, then `touches`.
+
+### 2026-12-31T08:56Z · obj-O9 · claimed → review
+- Did: `packages/cli/src/levels.ts`, one pure rule over the rows of a report. `verify` writes `level` (`reached`, `next`, `opaque`) in each row and `L0` to `L5` in the summary, prints both, and the validator judges each level again. EL-COMP-013 §2.4, `docs/cli.md`.
+- Count first, over the three scored libraries (112 built functions and constants): 11 reach a built-in without a model (5 of std-semver, 6 of tempo), and each returns what depends on it. So the use of one is what counts (first slice), and following the flow of an answer would bring 0 declarations. With the census's comparison with Node, 86 would be at L3 or above and 30 of these at L4.
+- Left out, and said in the spec: 1. A function that throws the answer of such a built-in away stays at L1. 2. A theorem that excludes the stops does not give L4. 3. A project has no comparison with Node in `verify`, so its highest level there is L2; `levelsOf` takes rows with another comparison, which T-P6-320 needs.
+- One reading of the task to check: "no hole" (L2) means a built-in without a model. A place where the model stops on an input (`stops`) blocks L4 only, since the task counts inputs outside the model at L3. Read the other way, 54 values that agree with Node would fall to L1.
+- The corpus: L0 7, L1 0, L2 28, L3 134, L4 37, L5 58, of 264 functions and constants. L1 has its fixture in the project of the test, the others in the corpus.
+- Acceptance:
+  - at 431562690: 10 test files that read a report, 902 of 902; PROTOCOL §7: `static-steps`, `source-readers`, `source-rows`, `guards`, `check-gate-readers --any --since 0`, `record-tsir --check` exit 0. No front change, so its three files were not run
+  - at 89d7661a2, which adds the row of the test in `gate-rules.mjs`: `declaration-levels` (30) and `gate-table`, 88 of 88; `check-gate-readers` with a fresh record and `static-steps` exit 0
+  - before the order of two printed lines was changed: `model-stops`, `module-isolation` and 9 more files that read a report, green
+  - not run: the unsound suite and the false-theorems suite (their box is open). Nothing in the front end, the translator or a claim level changed
+- Tree: 197d978db; on 8e4a807dd
+- Baseline-only: no; `pnpm check` is the sentinel's
+- Probes: 19 mutants by hand against `declaration-levels`, all killed: 18 at once, 1 after one more row
+- Regenerated artifacts: `.reports/tsl/verify/report.json` and `corpus.report.digest.json`: the level of each row and the six counts, no claim changed. T-P6-716 and T-P6-766 write them too, so they are made again when the second of them lands
+- Flakes: none
+- Evidence: `packages/cli/test/declaration-levels.test.ts`
+- Deviations: 1. The rule is a file of its own, `claims.ts`, `tsl-c3.ts` and the catalogue did not change. 2. CCR-EL-775: 318 is taken by T-P6-50
+- Open: none
+- Next: T-P6-320 counts at L3 with `levelsOf`
