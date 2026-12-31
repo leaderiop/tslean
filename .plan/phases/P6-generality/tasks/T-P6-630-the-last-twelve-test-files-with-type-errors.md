@@ -3,7 +3,7 @@ id: T-P6-630
 title: "The last eight test files have no type error, and the list is empty"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-29T18:56Z
 size: M
@@ -73,3 +73,12 @@ The other seven files were cleared on main by the tasks that changed them; `test
 - Deviations: 1. The list is taken away and does not stay empty.
 - Open: 423 type errors are in files that this check does not judge, as before (`packages/` has step 60; `../qadi`, `src/`).
 - Next: T-P6-495 has 17 calls in 4 files left, and no half sentence any more.
+
+### 2026-12-31T12:26Z · obj-O1-rev-430 · review → done (head d967c9194)
+- **Verdict:** approved, no repair asked.
+- **Read:** the whole change. `judge` keeps `answerOf` as it was, so an answer that is none (options, a file that cannot be parsed, an end by a signal) stays red. In `test-record.mjs` only comments changed. In `test-record.test.ts` no row went and none expects less: `green` and `present` end a row earlier and say why.
+- **Tried:** one planted type error in a new file of `tests/` and one of `features/`: red, exit 1, with file and line. The same behind `@ts-expect-error`: red ("hides errors from the compiler").
+- **Without the list, nothing would show a test file that the compiler does not read.** So I compared what `tsc --listFilesOnly` reads with git: only the 10 files under `tests/fixtures/` are left out, as `tsconfig.tests.json` says.
+- **Run on this head, one at a time through `low.mjs`, all green:** `check-test-types.mjs` (0 errors in the tests, 423 elsewhere), `test-record` 262, `check-test-types` 21, `gates-on-the-repository` 8, `check-dod-table` 8, `spec-changes` 60, `run-command` 20, `check-steps-fail` 32, and the static steps.
+- **Landing:** in a hold that runs everything anyway, because the text of `test-record.mjs` is in the key of every record. After it a branch that brings a type error in a test is red, and one that still lowers `tests/type-errors-open.json` meets a conflict: take the file away.
+- **Not run:** `pnpm check` (the sentinel, PROTOCOL §9.2). Whole suites: in the gate.
