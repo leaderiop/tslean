@@ -13,6 +13,7 @@
  * that stands back: at a low weight, and beside the landings after 30 minutes there at the latest.
  *
  * A new commit of main does not wait for a part: the test files that run then end, no other begins, and what was compared counts. A part that still waits in the queue ends at once.
+ * When the check-steps were red and main then gets a commit, the second try can end before the red step runs again: the part ends with 3, the step stays open, and the next part reports it.
  *
  * Exit codes: 0 the net is full; 3 it is open, and the part was green, or gave way; 6 it is open, and no part started; 5 no result: nothing was compared, or the reuse is off; 1 red; 2 usage, or not a commit of main.
  * With `--state`: 0 full, 3 open, 4 something waits for `LATE_MS` or longer.
@@ -63,8 +64,9 @@ const describe = ({ compared, open, steps, oldest }, { inUse, unknown, never }) 
   `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${unknown.length > 0 ? `, of which ${unknown.length} have no record of this tree (${first(unknown)})` : ""}; ` +
   `the longest wait is ${hours(oldest)}; ${never} files can have no key, and run in every check; the check-steps ran ${Number.isFinite(steps) ? `${hours(steps)} ago` : "never"}`
 
-const mainNow = () => spawnSync("git", ["rev-parse", "main"], { cwd: ROOT, encoding: "utf8" }).stdout.trim()
-const MAIN = mainNow()
+const commitOf = (name) => spawnSync("git", ["rev-parse", name], { cwd: ROOT, encoding: "utf8" }).stdout.trim()
+/** What this part is about. Main may have moved on since the watcher looked, so it is not asked of main. */
+const HEAD = commitOf("HEAD")
 const folder = mkdtempSync(path.join(os.tmpdir(), "tsl-net-"))
 process.on("exit", () => rmSync(folder, { recursive: true, force: true }))
 /** This file asks the part to give way. */
@@ -76,7 +78,7 @@ async function check(args) {
   const child = spawn(process.execPath, command, { cwd: ROOT, stdio: "inherit", env: { ...process.env, TSL_CHECK_FRESH: "1", TSL_PARTIAL_OK: "1", TSL_CHECK_PROFILE: "ci", [STOP]: stop } })
   let ended = false
   const watch = setInterval(() => {
-    if (existsSync(stop) || mainNow() === MAIN) return
+    if (existsSync(stop) || commitOf("main") === HEAD) return
     writeFileSync(stop, "")
     ended = !existsSync(begunOf(stop))
     say(`main has a new commit: ${ended ? "the part has not begun, and ends" : "the part ends after what runs now"}`)
@@ -136,6 +138,11 @@ if (mode === "--state") {
   process.exit(isLate ? LATE : isFull ? FULL : OPEN)
 }
 
+if (commitOf("main") !== HEAD) {
+  conclude()
+  say("no part: main has a newer commit")
+  process.exit(NO_PART)
+}
 const late = stateOf(net, files, now).isLate
 const beside = landingIsHere()
 if (beside && !late) {
