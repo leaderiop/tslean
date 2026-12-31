@@ -25,6 +25,7 @@ touches:
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/drt/pr.json"
+  - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
