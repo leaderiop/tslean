@@ -5,6 +5,9 @@ import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { LEVELS, levelCounts, levelLines, levelsOf, type DeclarationLevel, type LevelRow } from "../src/levels.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-318 (EL-COMP-013 §2.4): a level says no more than what is below it holds, and each row says what stops the next one. */
 
