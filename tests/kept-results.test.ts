@@ -1,13 +1,14 @@
 import { spawn } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { counts, mark, unmark } from "../scripts/lib/marks.mjs"
 import { markerIn } from "../scripts/lib/run-marks.mjs"
 import { greenSuites } from "../scripts/lib/suite-record.mjs"
-import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
+import { keyMaker, markable, readRecord, sharedPart, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { offReason, turnOn } from "../scripts/lib/test-reuse.mjs"
-import { commit, DATA, dir, environment, green, install, LEAF, LEAN, linux, names, node, out, put, recorded, REPO, root, start, store, useRepository } from "./support/reuse-repository.ts"
+import { ALL, commit, DATA, dir, environment, green, install, LEAF, LEAN, linux, names, node, out, put, recorded, REPO, root, start, store, useRepository } from "./support/reuse-repository.ts"
 
 /**
  * What is kept after a run that reuses nothing and does not end green (T-P6-589): each command, with each way to end. The rows of the steps, of
@@ -63,7 +64,17 @@ const prepare = (how = "") => {
 }
 const count = (folder: string) => (existsSync(folder) ? readdirSync(folder).length : 0)
 const marks = () => count(path.join(store, "marks"))
-const marked = () => new Set(readdirSync(path.join(store, "marks")).map((name) => name.split(".")[0])).size
+/** What the marks are on, by the hash that their names begin with: the record of a file, or all that were made of it up to then (`dropRecord`). */
+const nameable = new Map<string, string>()
+const noteNames = () => {
+  const note = (name: string, said: string) => nameable.set(createHash("sha256").update(name).digest("hex"), said)
+  const tree = worktree(root)
+  for (const file of ALL) {
+    note(file, `all of ${file}`)
+    for (const { name } of markable(store, file, tree, keyMaker(tree, sharedPart(root, environment())))) note(name, `the record of ${file}`)
+  }
+}
+const marked = () => [...new Set(readdirSync(path.join(store, "marks")).map((name) => nameable.get(name.split(".")[0]!) ?? name))].sort()
 /** Starts it, waits until LEAF runs and is the only file that does, and ends it through its own handle. */
 const endInTheMiddle = async ([args, extra]: readonly [readonly string[], Record<string, string>], signal: NodeJS.Signals) => {
   const child = spawn(process.execPath, args, { cwd: root, stdio: "ignore", env: environment({ PATH: `${path.join(dir, "bin")}:${environment().PATH}`, ...QUEUE(), ...extra }) })
@@ -208,10 +219,16 @@ describe.runIf(linux)("the marks of a run", () => {
   /** A forced run that has begun, and its reporter. */
   const forced = async () => {
     await recorded()
+    noteNames()
     const run = await start({ fresh: "--fresh" })
     return { ...run, reporter: markerIn(root, run.env)! }
   }
   const reusedNow = async () => names((await start()).reused)!
+  /** The same after a red file whose record says green, which also turns the reuse off. */
+  const reusedWhenOn = () => {
+    rmSync(path.join(store, "OFF"), { force: true })
+    return reusedNow()
+  }
 
   it("a file that the run did not reach keeps its record", async () => {
     const { reporter } = await forced()
@@ -247,7 +264,12 @@ describe.runIf(linux)("the marks of a run", () => {
     reporter.stray()
     const all = results()
     await settle(all, { red: true })
-    expect(marked(), "each file that the run has seen").toBe(all?.size ?? 1)
+    // Each file that the run has seen. A red one is not what its record says, so what other runs have of it by now goes too.
+    const red = [...(all ?? [])].filter(([, result]) => !result.green).map(([file]) => `all of ${file}`)
+    expect(marked()).toEqual([...red, ...[...(all?.keys() ?? [LEAF])].map((file) => `the record of ${file}`)].sort())
+    const reused = await reusedWhenOn()
+    if (all === null) expect(reused).not.toContain(LEAF)
+    else expect(reused).toEqual([])
   })
 
   it("so does a red run without a red file", async () => {
@@ -265,7 +287,10 @@ describe.runIf(linux)("the marks of a run", () => {
     expect(await reusedNow()).toEqual(expect.arrayContaining([LEAF, DATA]))
     expect(marks()).toBe(0)
     await (await forced()).settle(green({ [DATA]: RED }), { red: true })
-    expect(marked(), "the red file").toBe(1)
+    expect(marked(), "nothing of another file").toEqual([`all of ${DATA}`, `the record of ${DATA}`])
+    const reused = await reusedWhenOn()
+    expect(reused).toContain(LEAF)
+    expect(reused).not.toContain(DATA)
   })
 
   it("a run that began before the mark leaves a record that does not count, one that began later leaves one that does", async () => {

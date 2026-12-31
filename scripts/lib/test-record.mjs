@@ -738,7 +738,10 @@ function clearDropped(folder) {
   }
 }
 
-/** Ends every record of a file: after a red run that may have had the inputs of one of them. So does it with one that a run writes later which has begun by now. */
+/**
+ * Ends every record of a file: after a red run that may have had the inputs of one of them. So does it with one that a run writes later which has begun by now, also
+ * in another worktree with other inputs: that costs a run, where one that came back could be the one just refuted. No record of another file is ended.
+ */
 export function dropRecord(dir, file) {
   mkdirSync(dir, { recursive: true })
   try {
