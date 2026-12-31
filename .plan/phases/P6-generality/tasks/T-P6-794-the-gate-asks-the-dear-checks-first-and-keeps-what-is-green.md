@@ -25,6 +25,11 @@ touches:
   - "scripts/lib/memory-scope.mjs"
   - "tests/memory-scope.test.ts"
   - "tests/gate.test.ts"
+  - "scripts/heavy.mjs"
+  - "scripts/lib/check-slots.mjs"
+  - "scripts/lib/reviewed-tree.mjs"
+  - "tests/heavy-guards.test.ts"
+  - "tests/heavy-queue.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -48,6 +53,7 @@ Counted for 2026-12-31, 00:00 to 20:30: 28 of 106 rounds were red and cost 273,0
 1. Who prepares a round runs `throw-free` on the joined tree with the long generators. The gate takes that green result when nothing that the check reads changed since. Without one it starts `throw-free` first, and the other long checks wait for it.
 2. An early red of `gate-readers` stays red to the end, but the other checks go on and keep their results. After the row is added the script chooses what reads the table and runs that again.
 3. `gate-together.mjs` refuses to start when the changed paths ask for a long generator and there is no result for this joined tree. The message names the command, and there is no switch to go round it.
+4. In the queue the preparation of a round goes before the runs of authors, after what a running gate waits for, and ends no run that has started (order of the coordinator, the same evening).
 
 A place ends a round by hand once it knows that the repair touches a source of a package: PROTOCOL §9.2 says so, by a commit on main.
 
@@ -57,6 +63,7 @@ A place ends a round by hand once it knows that the repair touches a source of a
 - [ ] A test shows that without such a result `throw-free` starts first and the other long checks wait for it
 - [ ] A test shows that after an early red of `gate-readers` the other checks run to their end, that the gate is red, and that the next one runs only what reads the table
 - [ ] A test shows that `gate-together.mjs` refuses without the result of a long generator that the paths ask for, and names the command
+- [ ] A test shows the order of the queue: a landing, the preparation of a round, the run of an author
 
 ## Handoff log
 
