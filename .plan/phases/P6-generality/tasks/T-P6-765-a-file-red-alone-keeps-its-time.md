@@ -11,7 +11,9 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/test-reuse.mjs"
+  - "tests/gate-table.test.ts"
   - "tests/gates-on-the-repository.test.ts"
   - "tests/test-reuse.test.ts"
 kpis: []
@@ -51,6 +53,22 @@ The peaks hold no page cache: `memoryOfTree` adds `RssAnon`, `RssShmem` and `VmS
 ## A command that was cut off
 In a gate of 2026-12-31 a row of `tests/gates-on-the-repository.test.ts` failed with a JSON error: a command was ended at its limit of 60 s and its half output was read as an answer. The same command takes 2 to 4 s at load 94; what it waited for at load 99 to 135 is not known. The rows of this file now wait up to 100 s for a command, and one that is ended says so.
 
+## The suites that a gate leaves out (coordinator, 2026-12-31; found by obj-O1-rev-262)
+`smt-suite` did not run for a change of `packages/tsir`, on which `packages/smt` is built. Compared: the packages that each `package.json` names, and the `when` of each suite. The price is a replay of the 282 landings of the last seven days: the test files whose record read a changed source, with the median of their times.
+
+| suite | built on | known to `when` | landings that change it and do not ask for the suite | test time that would run, median |
+|---|---|---|---|---|
+| front, translate | tsir | yes | | |
+| smt | tsir | no, now yes | 31 of 40 | 81 s in 20 files |
+| drt | tsir | no | 17 of 40 | 1,245 s in 51 files, all of the measured ones |
+| cli | tsir | no | 16 of 40 | 8,797 s in 103 files |
+| cli | drt | no | 4 of 32 | 8,655 s in 94 files |
+| cli | smt | no | 3 of 13 | 1,559 s in 20 files |
+| cli | front | no | 75 of 115 | 6,275 s in 51 files |
+| cli | translate | no | 89 of 121 | 8,758 s in 99 files |
+
+These gaps of `drt` and `cli` are no news to the gate: `USED_BY` in `scripts/lib/gate-rules.mjs` holds them, and each gate names them. The sentinel runs all these test files after the landing. Whether one is closed is the coordinator's decision.
+
 ## Plan
 1. The record gets the time that the run alone took.
 2. A file has changed when its text is not that of its newest record, or its list in `packages/translate/test/recorded/requests` is not. In a check of a commit of main nothing counts as changed.
@@ -61,6 +79,7 @@ In a gate of 2026-12-31 a row of `tests/gates-on-the-repository.test.ts` failed 
 - [ ] A row: of more changed files than places only so many go first, the longest of them, and the rest follow by length
 - [ ] A row: in a check of a commit of main the order is the longest first
 - [ ] The first five gates, by obj-O3: the seconds from the start of the suite until the last changed file of the front has its result
+- [ ] A row: a package whose `package.json` names another one has its suite asked for by a change of that one, or the gate names the gap; red for a new dependency
 - [ ] `pnpm check` exits 0
 
 ## Handoff log
