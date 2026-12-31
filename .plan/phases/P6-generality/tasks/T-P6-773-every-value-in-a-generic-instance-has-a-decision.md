@@ -13,6 +13,12 @@ human_gate: null
 touches:
   - "packages/translate/src/expr/claims.ts"
   - "packages/translate/src/facade.ts"
+  - "packages/translate/src/expr/emit.ts"
+  - "packages/translate/src/expr/eq.ts"
+  - "packages/translate/src/expr/logic.ts"
+  - "packages/translate/src/convert.ts"
+  - "tests/import-layers-translate.test.ts"
+  - "tests/translate-emit-callers-guard.test.ts"
   - "packages/translate/src/instance-nils.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/**"
