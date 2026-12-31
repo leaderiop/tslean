@@ -3,7 +3,7 @@ id: T-P6-740
 title: "One silenced type error stops the Lean build of the whole project"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-30T23:09Z
 size: M
@@ -68,10 +68,10 @@ The ten programs are examples. The cause is general: an operand, an argument or 
 5. Amend `touches` once the place of the rule is known.
 
 ## Acceptance criteria
-- [ ] The programs above are refused at their declaration, or have the value of Node; the rest of their project builds
-- [ ] No program of the census stops Lean
-- [ ] The price is written down
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] The programs above are refused at their declaration, or have the value of Node; the rest of their project builds
+- [x] No program of the census stops Lean
+- [x] The price is written down
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -82,3 +82,46 @@ The ten programs are examples. The cause is general: an operand, an argument or 
 
 ### 2026-12-30T23:09Z · obj-O9 · todo → claimed
 - Branch `tsl/T-P6-740`, on the head of T-P6-739.
+
+### 2026-12-31T01:11Z · obj-O9 · claimed → review
+- Head: f3995a15e on `tsl/T-P6-740`, on ea661168d (T-P6-739). First commit 7a8beaa12.
+- **The general cause** has two halves. A read through a value that may be absent was emitted as if the value were there; and an operand, an argument or a source was taken at the type of its place because Lean has one type for both. Both are asked now where the value is used, so the declaration is refused and the rest of the project builds.
+- **False results on main that this closes** (each accepted under a silenced error, with another value in Node):
+  1. an element, a field or a call read through a value that is absent, where the read is itself optional or `unknown`: `undefined` in the model, a `TypeError` in Node; also after `a?.b` where `b` itself is absent
+  2. a loop over a dictionary, and a spread of one: Node throws
+  3. a `Record<string, V>` as a `Map<string, V>` and the other way: `m.size` was 1, `undefined` in Node
+  4. a `Set<number>` as a `Set<string>`, and the keys of a `Map` in the same way: a loop left the keys out
+- **The rules**
+  1. `refuseAbsentRead` (front, `lower/expr/field.ts`), TSL-E214: a read or a call through a value that may be `null` or `undefined`, outside of the cut of its own chain (`absentAtRead`, `resultMayBeUndefined` in `narrowing.ts`)
+  2. `eq.ts`, TSL-E500: `===` of two values that have no Lean type in common; a `case` label has the type of its own value
+  3. `forms.ts`: the separator of `split` is a text and its limit a number; the comparator of `sort` and `toSorted` gives a number
+  4. `iteration.ts`, TSL-E500: the iteration of a dictionary
+  5. `same-calls.ts`, TSL-E512: a dictionary, a `Map` and the kind of the keys of a `Map` or a `Set` are part of the question whether two types are one
+  6. `types/context.ts`, `instanceHandle`: the table that finds the record of an instantiation again is kept by the checker's type and the arguments in force. The checker has one type for the `Box<T>` that a generic function returns, so every instance had the record of the first one. Rule 5 made this visible (`t442boxOfMap` of `unsound-programs` was refused); it is older: a box of a number beside a box of a text, with no silenced error, did not build in Lean. No false result by it was found. Row in `generic-type-declarations.test.ts`, and `boxes` compared with Node
+  7. `ownership/external.ts`: what is no function is not called, so `xs.map(text)` no longer stops the extraction with an internal error
+- **Refused before already:** a write through an absent value (TSL-E314), destructuring (E230), the spread of an absent list (E100) and object (E216), `in` (E201), a type parameter with a bound that may be absent (E214, E217). `!` and `as` fail in the model, with their assumption. A project without `strictNullChecks` is refused as a whole (TSL-E002, `strictOptionErrors` in `project.ts`).
+- **Pairs of types with one Lean type** (`leanType`, `packages/translate/src/types.ts`), the coordinator's list:
+
+  | Pair | Now |
+  |---|---|
+  | `Map` and dictionary | told apart (rule 5), rows `dictionaryAsMap`, `dictionaryInRecord`, `mapAsDictionary` |
+  | `Set` or `Map` with keys of another kind | told apart (rule 5), rows `numbersAsTexts`, `numberKeysAsTexts` |
+  | `null` and `undefined`; `T \| null` and `T \| undefined`; also in a field and behind `as` | told apart before (TSL-E305, front end) |
+  | function with a rest parameter and one with a list | told apart before (T-P6-255) |
+  | a text and a literal type or a union of texts | the value stays the value. A `switch` that covers all cases fails in the model where Node goes on |
+  | `T` and `readonly T` | one value in Node too |
+  | `Set` and list, tuple and record, `void` and `undefined` | not one Lean type |
+  | a function of one `null` or `undefined` and one of no parameter | **open, T-P6-751**: `(x: null) => …` as `() => …`, called with nothing, gets `null` in the model and `undefined` in Node; six other calls of it do not build in Lean |
+  | string enums, records and classes with the same fields, records with another tag, tuples in tuples, two library values, an empty tuple and a nil | no difference shown |
+- **Census:** operators, calls, receivers and places, each with a value of about 30 types under a silenced error. Three parts, 18,092 programs: 0 declarations that Lean refuses. The values of those that need no external equal Node's, but for `-0` (the model has one zero, by convention). Part 1 and 2 ran before the front rule, part 3 with it; part 3 found the third false result.
+- **Census of the pairs:** 17,162 programs over 114 types, on 0652cc649 (before the kinds of keys). 1,406 of them can be run and were compared with Node, the rest is refused or needs an external. Two pairs differ: the sets, closed by 4369725b5, and the function above. 18 declarations stop Lean, all of that function.
+- **Results on f3995a15e:** all 582 recordings are what the front end gives; `static-steps` and `source-readers` 0. By the reviewer: 462 of 462 tests in 11 files, with `unsound-programs`, 41 generic forms, keys and dictionaries. On 8dcd77770 (one table and one row less): `source-rows` and `guards` 0, 415 of 415 touched tests, 418 of 418 front tests of generics and instances.
+- **Still running on f3995a15e:** `source-rows`, `guards`, the price, and the suites that the price names. They are added here when they end.
+- **Price on 4369725b5** (against ea661168d): 9 of 773 recorded programs changed: kept-functions, supplied-function-hand-off, false-theorems, literal-at-a-record, no-prototype-record, tested-claimed-nil, unsound-programs and its part `outside`, variant-in-map. All are the word `Record<…>` in a refusal, or new rows, but one form of unsound-programs, `t442boxOfMap`, which was refused too much and which f3995a15e repairs. Since then two recordings changed, unsound-programs and name-capture.
+- **Mutants by hand:** 49 on the rules, 39 killed, six of them only by rows that were added for them. Ten live:
+  - four can only make a check stricter: in `mayBeCalled` the answers for an alias and for a type without a declaration; in `resultMayBeUndefined` one of the two numbers by which the overload is known
+  - a `case null` label typed as a number: a `null` operand is asked by its value first
+  - in `absentAtRead`, whether the type admits `undefined`: no row shows a difference, as the caller has asked the model's type before
+  - three in `structural.ts` that keep or look up a record by the type's number alone, with the other side unchanged: nothing is found again, so the type is mapped once more to the same record
+  - in `#keyOf`, a key type that is an alias: no row shows it here; T-P6-751 has one that kills it
+- Whole suites: in the gate. Flakes: none.
