@@ -44,7 +44,7 @@ const run = (name: string, args: readonly (string | boolean)[]): string => `(${n
 describe("a tag that is typed as several literals (T-P6-338)", () => {
   it("gives the variant that Node's value names, in the real Lean compiler", { timeout: 900000 }, async () => {
     const all = await cases()
-    expect(new Set(all.map((c) => c.name)).size).toBe(16)
+    expect(new Set(all.map((c) => c.name)).size).toBe(17)
     // Each function tells its two tags apart.
     for (const name of new Set(all.map((c) => c.name))) expect(new Set(all.filter((c) => c.name === name).map((c) => c.value)).size, name).toBeGreaterThan(1)
     const guards = all.map((c) => `#guard (match ${run(c.name, c.args)} with | some (.ok v) => v == ${scalarTerm(c.value)} | _ => false) -- ${c.name}`)
@@ -75,11 +75,14 @@ describe("a tag that is typed as several literals (T-P6-338)", () => {
     }
   })
 
-  it("is refused where a field would be filled with `none`, and where a text's failure has no place", () => {
+  it("is refused where a field would be filled with `none`, where a text's failure has no place, and where only a cast claims the tag or another constant", () => {
     expect(refusals(moduleAt(`${DIR}/refused.ts`))).toEqual({
       gains: expect.stringMatching(/^TSL-E512: declared at body\[0\]\.init: RecordOkV-\S+ → R has no conversion$/),
       listed: expect.stringMatching(/^TSL-E512: declared at body\[0\]\.init: Record_tagV-\S+\[\] → U\[\] has no conversion$/),
       inside: expect.stringMatching(/^TSL-E512: declared at body\[0\]\.init: RecordU-\S+ → RecordU-\S+ has no conversion$/),
+      absent: expect.stringMatching(/^TSL-E512: self at body\[0\]\.init\.arg: RecordOkV-\S+ → OK has no conversion$/),
+      second: expect.stringMatching(/^TSL-E512: self at body\[0\]\.init\.arg: Record_tagM\S*-\S+ → M has no conversion$/),
+      another: expect.stringMatching(/^TSL-E512: self at body\[0\]\.init\.arg: Record_tagV-\S+ → U has no conversion$/),
     })
   })
 })

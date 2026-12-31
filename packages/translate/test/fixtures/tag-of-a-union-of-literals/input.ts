@@ -19,6 +19,7 @@ export function assigned(k: AB): string { let u: U = { _tag: "A", v: 0 }; if (k 
 export function fromVariable(k: AB): string { const r = { _tag: k, v: 8, extra: 5 }; const u: U = r; return show(u) }
 export function conditional(k: AB): string { const u: U = k === "A" ? { _tag: k, v: 9 } : { _tag: k, v: 10 }; return show(u) }
 export function conditionalMixed(k: AB, c: boolean): string { const u: U = c ? { _tag: k, v: 11 } : { _tag: "A", v: 12 }; return show(u) }
+export function narrowed(k: AB, q: boolean): string { const t: AB | "Q" = q ? "Q" : k; if (t === "Q") return k; const u: U = { _tag: t, v: 13 }; return show(u) }
 
 // What the variants have.
 export function wider(k: AB): string { const u: W = { _tag: k, v: 1 }; return u._tag === "B" ? (typeof u.v === "number" ? `b${u.v}` : u.v) : u._tag === "A" ? `a${u.v ?? 0}` : "c" }
