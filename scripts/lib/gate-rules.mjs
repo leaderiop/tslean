@@ -564,8 +564,16 @@ export const CHECKS = [
   },
 ]
 
-/** Whose tests use the source of a package, beside its own: from the records of what each test file reads (T-P6-375). */
-const USED_BY = { cli: [], drt: ["cli"], front: ["cli"], smt: ["cli"], translate: ["cli", "drt"], tsir: ["cli", "drt"] }
+/**
+ * Whose tests use the source of a package, beside its own: from the records of what each test file reads (T-P6-375).
+ *
+ * THE RULE (the coordinator, 2026-12-31, T-P6-765): a suite of about a minute or less runs in the gate for each package that its own is built on, by its `when`. The suites of
+ * drt and cli are left to the sentinel and named here: a change of tsir makes all of drt run again, 1,245 s of test time, and most changes of another package thousands of seconds of
+ * cli, since the records reuse little of either. The sentinel runs these files soon after the landing and never pushes a red main; a task that is wide by its nature runs them before it lands.
+ * What would change this: one red drt or cli on main that such a change caused. The history of the sentinel shows it.
+ * `tests/gate-table.test.ts` is red for a package.json that names a package which neither a `when` nor this list knows. That tests of front load the translator is in no package.json.
+ */
+const USED_BY = { cli: [], drt: ["cli"], front: ["cli"], smt: ["cli"], translate: ["cli", "drt", "front"], tsir: ["cli", "drt"] }
 
 /**
  * THE KNOWN GAP, for whoever uses the command: `[]`, or one sentence that names the tests that use what the change edits and that the

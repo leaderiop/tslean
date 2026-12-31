@@ -496,7 +496,7 @@ describe("the table (T-P6-385)", () => {
 
   it("says which tests of other packages it leaves to the sentinel, and only when it leaves some", () => {
     const left = (...paths: string[]): string[] => leftToTheSentinel(paths, pick(paths).map(({ check }) => check))
-    expect(left("packages/translate/src/a.ts")).toEqual([expect.stringMatching(/the tests of packages\/cli, packages\/drt that use packages\/translate\/src,[^]*sentinel/)])
+    expect(left("packages/translate/src/a.ts")).toEqual([expect.stringMatching(/the tests of packages\/cli, packages\/drt, packages\/front that use packages\/translate\/src,[^]*sentinel/)])
     expect(left("packages/front/src/a.ts", "packages/cli/src/a.ts")).toEqual([])
     expect(left("packages/front/test/a.test.ts", "scripts/gate.mjs", "lean/TsLean/Num.lean")).toEqual([])
     expect(left("packages/translate/src/a.ts", "pnpm-lock.yaml")).toEqual([])
