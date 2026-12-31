@@ -3,7 +3,7 @@ id: T-P6-514
 title: "the report says that the program is taken to run in Node"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-30
 size: S
@@ -57,8 +57,8 @@ T-P6-490 finds the writes to built-in objects that the source shows, the global 
 3. **The change (coordinator, 2026-12-30):** it lands with T-P6-659, in the round of the next schema version: with T-P6-680 A or 683 B, if one of them brings it, otherwise behind T-P6-456 as the last change of the recordings. The recordings are made once for all of them. The code is prepared before, without the recordings.
 
 ## Acceptance criteria
-- [ ] A test holds that the assumptions of a program and the report name Node
-- [ ] The handoff names the change whose regeneration it shares
+- [x] A test holds that the assumptions of a program and the report name Node
+- [x] The handoff names the change whose regeneration it shares
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -87,3 +87,11 @@ T-P6-490 finds the writes to built-in objects that the source shows, the global 
 - Made again there: all recordings (three that main had gained in between moved: the version and `a:realm.10`, no other change), the digest (`a:realm.10`, the size and the hash of the report), `qadi-e2e.json` (the version in one text). The goldens, the corpus Lean, the DRT pin and the verify report came out as they were.
 - `drt --profile pr` passes (229 functions, 44407 cases) and `verify --gate` has the verdict pass.
 - Open: the static parts on this head, and the wide run, which is the landing gate of this task and T-P6-659 together.
+
+### 2026-12-31T06:47Z · obj-O1-rev-262 · review → done
+- **Approved:** 04d6f1629, on top of T-P6-659 (b42fd02a6), whose regeneration it shares.
+- **Kind of change:** wide (PROTOCOL §9.2): every module gets a tenth assumption, `a:realm.10`. The wide run is one hold for T-P6-659 and T-P6-514 together: green, 29 checks, no red, on 7f540d438, which is this branch on main 45b3246a9 (all 21 commits equal in the range-diff). Whole suites there, files run / reused: front 366 / 5, tsir 41 / 21, drt 51 / 0, translate 427 / 3, cli 104 / 7, script-tests 63 / 0, features 15 / 0. Also `drt-pr`, `qadi-e2e`, the six shares of throw-free and `record-tsir --check` (580 recordings). `lean-build` is kept from before. The gate does not ask for `smt` when `packages/tsir` changes, so I ran it on 7f540d438: 23 files, 427 tests, green.
+- **Read:** the assumption, its line in the table of the report, and the row with a program for which it is false.
+- **Generated files, by me:** each of the 53 golden modules has the same twelve new lines, and the manifest has `tsir/0.21`. In the recordings no version but `tsir/0.21` is left. The digest and the census changed only in what the assumption and the version bring.
+- **By the author:** `record-tsir --check` green for 580 recordings on 94babb1b2, which differs from the head outside .plan only in spec/CHANGES.md. DRT pin and verify report came out the same; `drt --profile pr` 229 functions, 44,407 cases, no divergence; `verify --gate` passes. The six static parts are green on the head.
+- **A second reader:** a868d9042a7000864 approved the code of 4e5c4264a (as 50c3c0ec2) and 50f9969db. That reader did not look at the generated files and ran no test on this head.
