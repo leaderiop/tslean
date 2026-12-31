@@ -95,3 +95,8 @@ Main's check of ed19a8663 (2026-12-30, 23:36) had a test part of 565 s: 245 s fo
 - Deviations: none
 - Open: 1. The clock of the test part of a check of main, 565 s before, calculated 375 to 400 s, with the number of keys lost before and after. It waits for the coordinator's word. Less than half of the gain does not land. 2. `static-steps` on the round.
 - Next: `done` waits for these two.
+
+### 2026-12-31T04:02Z · a091-successor-2 · review: on the main that holds T-P6-723 and T-P6-737
+- Base d2bcfe469. T-P6-719 had changed two of the same places in `scripts/lib/test-reuse.mjs` (the time of a second run of a declared file, and the line of a file). Both changes are kept; the other commits moved without a conflict.
+- On d1c00a5ee: `static-steps` and `source-readers` green; 713 tests green in eleven files (test-reuse 111, test-reuse-changes 21, test-reuse-commands 12, test-reuse-during 19, declared-inputs 32, heavy-guards 91, gate-stages 6, kept-results 43, made-record 32, check-plan 270, stopped-worker 76). `stopped-worker` has a key now.
+- So open point 2 is closed. The clock of point 1 is what is left.
