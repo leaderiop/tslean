@@ -39,7 +39,9 @@ import { fractions } from "../tests/support/random.ts"
 import "./lib/handed-over.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
-/** Of the time that the files take alone. Four run at once. */
+/** So many test files run at once in a part. */
+const AT_ONCE = 4
+/** Of the time that the files take alone. */
 const BUDGET_MS = 20 * 60_000
 const WATCH_MS = 2_000
 const [FULL, RED, USAGE, OPEN, LATE, NO_PART] = [0, 1, 2, 3, 4, 6]
@@ -208,7 +210,7 @@ if (!(now - net.steps < DUE_MS)) {
 } else {
   const seed = randomInt(2 ** 31)
   const msOf = (file) => Math.max(...readRecords(directory, file).map(({ ms }) => ms ?? 0), 0)
-  const part = nextPart(net, files.inUse, { now, draw: fractions(seed), budgetMs: BUDGET_MS, msOf })
+  const part = nextPart(net, files.inUse, { now, draw: fractions(seed), budgetMs: BUDGET_MS, msOf, atOnce: beside ? AT_ONCE : null })
   if (part.length === 0) {
     const { isFull } = conclude()
     say("nothing is due")
