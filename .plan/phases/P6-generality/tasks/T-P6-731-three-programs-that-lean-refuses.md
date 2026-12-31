@@ -3,7 +3,7 @@ id: T-P6-731
 title: "A module that Lean refuses for its name (nul.ts) gets another one, and the nightly Lean run names such modules"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: "2026-12-30T23:22Z"
 size: M
@@ -46,7 +46,7 @@ The module is called translated and is not. Nothing false is claimed of it: the 
 ## Acceptance criteria
 - [x] A module of such a name gets one that Lean accepts, or is refused by name, with a row that was red before
 - [x] The rows of the tag that T-P6-267 does not have stand in its test
-- [ ] `REFUSED` names only the types that are too large, and the script is green
+- [x] `REFUSED` names only the types that are too large, and the script is green
 - [x] Hand-applied mutants of the changed rules are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -69,3 +69,11 @@ The module is called translated and is not. Nothing false is claimed of it: the 
 - **Head:** the last code commit is f69dbfc15, on 16f1e4004 (T-P6-740, T-P6-751 and T-P6-761 on T-P6-659 and T-P6-514). `git range-diff fd4cf4ead..efbcbb0e1 16f1e4004..816c93005`: both commits are equal, apart from the recording, which is made again on `tsir/0.21`.
 - **Ran on 5dd16134f,** which has T-P6-741 on top: the three changed test files, green; tsc and `check-test-types` ok; `static-steps` 0; `record-tsir --check` green, 584 recordings.
 - **Open:** the whole `lean-of-recordings` has not run on this content. Its box is open again until the hold has run it.
+
+### 2026-12-31T07:53Z · obj-O1-rev-262 · review → done
+- **Approved:** f69dbfc15, which is e55723898 of the handoff on the new base. It takes the place of the version approved at 2441b5269: T-P6-267 had landed the same tag reads, which I had not seen when I approved both.
+- **Kind of change:** local: a module name changes only when a part of it is one that Lean refuses. It went through the wide hold of T-P6-740, 751, 761, 731 and 741 all the same: two holds of landing place 1, on code that differs in three files of T-P6-757 in `packages/cli` only. Head 3abd5d903 on main fd022f430, files run / reused, all green: front 367 / 5, translate 431 / 4, drt 51 / 0, tsir 41 / 21, smt 20 / 3, script-tests 118 / 66, features 12 / 3; among them `lower-panic*`, `deep-types-cost`, `construct-coverage` and `lean-of-recordings.test.ts`. Head ba79ebde0 on main fa4ace8a7: cli 52 / 60 and the other suites green, five of the six throw-free shares green. The sixth was red in `literal-of-many-elements/refused.ts#joinedList` alone, a row of T-P6-256 at Lean's limit of heartbeats, which T-P6-768 repairs. The entry stands on b6c66097f, which has these commits unchanged. **Open when I write this:** throw-free whole together with T-P6-768, and the gate readers. The landing merges only when both are green.
+- **Read:** `lean-names.ts` and `lean-of-recordings.mjs` are byte for byte those of the first approval; the two new rows of `tag-of-an-option-or-a-result` have the right terms for both nils.
+- **"The script is green":** the whole `lean-of-recordings` ran once on the join b7a9ff484: exit 0, 834 programs, 43,814 emitted declarations, Lean accepts 824. The 10 others are the types that are too large, which `REFUSED` names.
+- **By me on efbcbb0e1:** the three changed test files, 33 tests, green.
+- **By the author:** the 5 mutants of the module names on e55723898, each killed.
