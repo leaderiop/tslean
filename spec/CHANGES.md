@@ -9,6 +9,7 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.610 | 2026-12-31 | [CCR-EL-776](changes/CCR-EL-776.md) | T-P6-631 | components/016-construct-coverage | |
 | 1.609 | 2026-12-31 | [CCR-EL-716](changes/CCR-EL-716.md) | T-P6-716 | components/013-tsl-report | |
 | 1.608 | 2026-12-31 | [CCR-EL-775](changes/CCR-EL-775.md) | T-P6-318 | components/013-tsl-report | |
 | 1.607 | 2026-12-31 | [CCR-EL-772](changes/CCR-EL-772.md) | T-P6-772 | components/008-tsl-diagnostics | |

@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 171 |
-| `claimed` | 19 |
+| `claimed` | 14 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1057 |
+| `done` | 1062 |
 | `dropped` | 37 |
 | **total** | **1300** |
 
@@ -1102,7 +1102,7 @@ Sizes: S = 619, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-628](phases/P6-generality/tasks/T-P6-628-a-counterexample-of-a-method-is-no-fault-of-ts-lean.md) | `ts-lean analyze` calls a counterexample of a method a fault of ts-lean | drt | S |  | T-P6-610 |  | `done` | obj-O6 |
 | [T-P6-629](phases/P6-generality/tasks/T-P6-629-the-list-of-open-test-files-is-empty.md) | 49 of the 61 test files with type errors have none, and the three known failures are gone | process | M |  | T-P6-606 |  | `done` | obj-O7-rev-421 |
 | [T-P6-630](phases/P6-generality/tasks/T-P6-630-the-last-twelve-test-files-with-type-errors.md) | The last eight test files have no type error, and the list is empty | process | M |  | T-P6-629, T-P6-447, T-P6-452, T-P6-456, T-P6-512, T-P6-520, T-P6-573, T-P6-584, T-P6-587, T-P6-595, T-P6-599, T-P6-603, T-P6-613, T-P6-614, T-P6-622, T-P6-624, T-P6-329, T-P6-638, T-P6-645, T-P6-651 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-631](phases/P6-generality/tasks/T-P6-631-a-proxy-beside-a-class.md) | A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them | front | M |  | T-P6-329 |  | `claimed` | obj-O9 |
+| [T-P6-631](phases/P6-generality/tasks/T-P6-631-a-proxy-beside-a-class.md) | A Proxy in one function leaves the classes of the program alone where the source shows that it cannot reach them | front | M |  | T-P6-329 |  | `done` | obj-O9 |
 | [T-P6-632](phases/P6-generality/tasks/T-P6-632-date-and-null-in-the-exchange-format.md) | The exchange format between Node and Lean has `Date` and `null`, so the date functions of a library are compared | drt | L | ★ | T-P6-314, T-P6-610 |  | `done` | obj-O7-rev-421 |
 | [T-P6-633](phases/P6-generality/tasks/T-P6-633-the-joint-gate-looks-for-lake-first.md) | the gate for several branches says that lake or z3 is missing before it stacks them | process | S |  | — |  | `done` | landing-2 |
 | [T-P6-634](phases/P6-generality/tasks/T-P6-634-each-check-writes-what-its-files-took.md) | Each check writes down what its test files took, so the shadow mode can say whether skipping would pay | process | S |  | T-P6-520 |  | `done` | obj-O2 |
@@ -1214,12 +1214,12 @@ Sizes: S = 619, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-741](phases/P6-generality/tasks/T-P6-741-a-large-literal-does-not-stop-leans-code-generator.md) | A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth | translate | M | ★ | T-P6-722 |  | `done` | obj-O6 |
 | [T-P6-742](phases/P6-generality/tasks/T-P6-742-a-generator-sees-its-locals-as-javascript-does.md) | A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302 | front | M | ★ | — |  | `done` | obj-O6 |
 | [T-P6-743](phases/P6-generality/tasks/T-P6-743-a-round-makes-its-generated-files-once.md) | A round makes its generated files once, on the joined tree | process | S |  | T-P6-718 |  | `dropped` | obj-O3 |
-| [T-P6-744](phases/P6-generality/tasks/T-P6-744-the-verify-report-of-the-corpus-has-a-key.md) | The verify report of the corpus has a key, so that an unchanged input is not judged again | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |
+| [T-P6-744](phases/P6-generality/tasks/T-P6-744-the-verify-report-of-the-corpus-has-a-key.md) | The verify report of the corpus has a key, so that an unchanged input is not judged again | process | S |  | T-P6-718 |  | `done` | obj-O3 |
 | [T-P6-745](phases/P6-generality/tasks/T-P6-745-the-small-lean-terms-have-a-file-of-their-own.md) | The small Lean terms of the tests have a file of their own, so a change of the value printer ends 104 records less | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-746](phases/P6-generality/tasks/T-P6-746-the-readers-of-a-data-file-take-kept-results.md) | The checks for the readers of a data file take kept results, and leave out what a suite of the same gate runs | process | S | ★ | T-P6-733 |  | `done` | obj-O3 |
 | [T-P6-747](phases/P6-generality/tasks/T-P6-747-a-key-lost-by-chance-comes-back.md) | A test file that lost its key by chance gets one again, and the files without a key begin beside the others | process | M | ★ | T-P6-737, T-P6-750 |  | `done` | obj-O3 |
 | [T-P6-748](phases/P6-generality/tasks/T-P6-748-the-arguments-of-nested-types-once.md) | The arguments of nested generic types are listed once, not once for each type around them | front | S |  | — |  | `done` | obj-O7 |
-| [T-P6-749](phases/P6-generality/tasks/T-P6-749-the-daily-net-is-a-run-of-its-own.md) | The daily run without reuse is a run of its own, goes on where it was ended, and counts only what it compared | process | M | ★ | T-P6-747 |  | `claimed` | obj-O3 |
+| [T-P6-749](phases/P6-generality/tasks/T-P6-749-the-daily-net-is-a-run-of-its-own.md) | The daily run without reuse is a run of its own, goes on where it was ended, and counts only what it compared | process | M | ★ | T-P6-747 |  | `done` | obj-O3 |
 | [T-P6-750](phases/P6-generality/tasks/T-P6-750-a-place-is-given-back-in-one-step.md) | A run of the queue does not die when another one takes a place at the moment it is given back | process | S | ★ | — |  | `done` | obj-O7 |
 | [T-P6-751](phases/P6-generality/tasks/T-P6-751-two-types-with-one-lean-type.md) | Two types with one Lean type are asked for what Lean does not say | translate | M |  | T-P6-740 |  | `done` | obj-O9 |
 | [T-P6-752](phases/P6-generality/tasks/T-P6-752-the-lock-over-main-appears-with-its-owner.md) | A holder of the lock over main that is killed at any moment leaves a lock that the next one can take over | process | M | ★ | — |  | `done` | obj-O7 |
@@ -1235,13 +1235,13 @@ Sizes: S = 619, M = 519, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-762](phases/P6-generality/tasks/T-P6-762-a-silenced-error-refuses-its-declaration.md) | A declaration with an error of TypeScript that a comment silences is refused | front | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-763](phases/P6-generality/tasks/T-P6-763-a-kept-answer-of-lean-has-the-time-of-the-machine.md) | A kept answer of Lean has the time of the machine: a record run dates it 1000 days ahead, so it is never dropped and no mark ends it, and the others are gone within hours | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-764](phases/P6-generality/tasks/T-P6-764-a-list-with-an-empty-place.md) | The report says that no caller hands in a list with an empty place | evidence | S | ★ | — |  | `done` | obj-O1 |
-| [T-P6-765](phases/P6-generality/tasks/T-P6-765-a-file-red-alone-keeps-its-time.md) | In a suite the changed test files go first, then the longest, also one that was red alone | process | S | ★ | — |  | `claimed` | obj-O3 |
+| [T-P6-765](phases/P6-generality/tasks/T-P6-765-a-file-red-alone-keeps-its-time.md) | In a suite the changed test files go first, then the longest, also one that was red alone | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-766](phases/P6-generality/tasks/T-P6-766-optional-field-that-admits-null.md) | An optional field that also admits null (`precision?: number \| null`) is refused TSL-E123, and with it each function that takes the record | front | M |  | — |  | `claimed` | obj-O5 |
 | [T-P6-767](phases/P6-generality/tasks/T-P6-767-the-body-of-a-generic-instance-has-the-types-of-the-instance.md) | The body of an instance of a generic function reads its values at the types of the instance: Lean accepts the text | translate | M |  | T-P6-741 |  | `done` | obj-O6 |
 | [T-P6-768](phases/P6-generality/tasks/T-P6-768-a-long-list-in-the-comparison-stands-at-leans-limit.md) | A long list in the comparison with Node stands at Lean's limit: the same text was green once and red once | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-769](phases/P6-generality/tasks/T-P6-769-the-cli-test-files-with-the-highest-memory-take-less.md) | The six cli test files with the highest memory take 5 to 7 GiB, because a small Lean program in them loads all of Lean, or asks eleven questions in one process | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-770](phases/P6-generality/tasks/T-P6-770-a-field-name-with-a-lone-surrogate-ends-the-run.md) | A field name with a lone surrogate ends the translation of the whole project | translate | S |  | — |  | `done` | obj-O9 |
-| [T-P6-771](phases/P6-generality/tasks/T-P6-771-the-compiled-fixpoint-waits-out-recursions.md) | The test of the compiled fixpoint waits out 250 processor seconds of recursions that never end | process | S |  | — |  | `claimed` | obj-O7 |
+| [T-P6-771](phases/P6-generality/tasks/T-P6-771-the-compiled-fixpoint-waits-out-recursions.md) | The test of the compiled fixpoint waits out 250 processor seconds of recursions that never end | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-772](phases/P6-generality/tasks/T-P6-772-an-error-in-the-types-ends-the-run.md) | An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project | translate | M |  | T-P6-770 |  | `done` | obj-O9 |
 | [T-P6-773](phases/P6-generality/tasks/T-P6-773-every-value-in-a-generic-instance-has-a-decision.md) | Every value that a generic instance uses has a decision in the code: a new kind of node or library form without one does not compile | translate | M |  | T-P6-767 |  | `done` | obj-O6 |
 | [T-P6-774](phases/P6-generality/tasks/T-P6-774-an-instance-with-only-undefined-gives-a-wrong-value.md) | A generic instance whose type argument leaves only undefined, or loses one of two nils, gives a wrong value: refuse it by name | translate | S | ★ | — |  | `done` | obj-O6 |
