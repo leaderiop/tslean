@@ -10,33 +10,55 @@ import { functionOf, moduleOf } from "./support/translate-one.ts"
 /** T-P6-751: a value is taken as a value of another type when both have one Lean type, and a comment can silence the error that TypeScript
  * reports there. So whatever the Lean type leaves out has to be asked (`same-calls.ts`), or Node must see no difference. This test takes
  * a sample of every kind of type, and compares each pair that has one Lean type with the list of those that may pass for one another. A
- * new kind of type does not compile here until it has a sample, and a new pair is red until it is told apart or explained. */
+ * new kind of type or of declaration does not compile here until it has a sample, and a new pair is red until it is told apart or explained. */
 
 const STR: TsirType = { k: "str" }
 const NUM: TsirType = { k: "num" }
 const NIL: TsirType = { k: "null" }
 const UNDEF: TsirType = { k: "undef" }
 const ref = (name: string): TsirType => ({ k: "ref", decl: `t:input.ts#${name}` }) as TsirType
-const fn = (params: readonly TsirType[], rest?: true): TsirType => ({ k: "fn", params, result: NUM, throws: null, ...(rest === true ? { rest } : {}) }) as TsirType
+const fn = (params: readonly TsirType[], says: { readonly rest?: true; readonly throws?: TsirType } = {}): TsirType => ({ k: "fn", params, result: NUM, throws: says.throws ?? null, ...(says.rest === true ? { rest: true } : {}) }) as TsirType
 const list = (elem: TsirType, readonly = false): TsirType => ({ k: "array", elem, readonly })
 const tuple = (...elems: readonly TsirType[]): TsirType => ({ k: "tuple", elems, readonly: false })
 const lib = (model: string, ...args: readonly TsirType[]): TsirType => ({ k: "lib", model, args }) as TsirType
-const record = (name: string, ...fields: readonly (readonly [string, TsirType, boolean?])[]): TsirTypeDecl =>
-  ({ k: "record", id: `t:input.ts#${name}`, name, fields: fields.map(([field, type, optional]) => ({ name: field, type, optional: optional === true })), exact: false }) as unknown as TsirTypeDecl
+const id = (name: string): TsirTypeDecl["id"] => `t:input.ts#${name}` as TsirTypeDecl["id"]
+type Declared<K extends TsirTypeDecl["k"]> = Extract<TsirTypeDecl, { readonly k: K }>
+const record = (name: string, fields: readonly (readonly [string, TsirType, boolean?])[], constants?: Declared<"record">["constants"]): Declared<"record"> =>
+  ({ k: "record", id: id(name), name, fields: fields.map(([field, type, optional]) => ({ name: field, type, optional: optional === true })), exact: false, ...(constants === undefined ? {} : { constants }) })
+const union = (name: string, tagField: string, ...variants: readonly (readonly [string | boolean, string])[]): Declared<"union"> =>
+  ({ k: "union", id: id(name), name, tagField, variants: variants.map(([tag, of]) => ({ tag, record: id(of) })) })
 
-const DECLS: readonly TsirTypeDecl[] = [
-  { k: "enum", id: "t:input.ts#Color", name: "Color", members: ["red"] } as unknown as TsirTypeDecl,
-  { k: "enum", id: "t:input.ts#Size", name: "Size", members: ["s"] } as unknown as TsirTypeDecl,
-  { k: "alias", id: "t:input.ts#Name", name: "Name", target: STR } as unknown as TsirTypeDecl,
-  { k: "alias", id: "t:input.ts#Id", name: "Id", target: NUM } as unknown as TsirTypeDecl,
-  record("Has", ["v", NUM]),
-  record("AlsoHas", ["v", NUM]),
-  record("MayHave", ["v", NUM, true]),
-  record("OrUndefined", ["v", { k: "option", some: NUM, none: "undef" }]),
-  record("OrNull", ["v", { k: "option", some: NUM, none: "null" }]),
-  record("Red", ["k", { k: "lit", value: "red" }]),
-  record("Blue", ["k", { k: "lit", value: "blue" }]),
-]
+const DECLARED: { readonly [K in TsirTypeDecl["k"]]: readonly Declared<K>[] } = {
+  enum: [{ k: "enum", id: id("Color"), name: "Color", members: ["red"] }, { k: "enum", id: id("Size"), name: "Size", members: ["s"] }],
+  alias: [{ k: "alias", id: id("Name"), name: "Name", target: STR }, { k: "alias", id: id("Id"), name: "Id", target: NUM }],
+  record: [
+    record("Has", [["v", NUM]]),
+    record("AlsoHas", [["v", NUM]]),
+    record("MayHave", [["v", NUM, true]]),
+    { ...record("OrPresent", []), fields: [{ name: "v", type: NUM, optional: true, admitsUndefined: true }] },
+    record("OrUndefined", [["v", { k: "option", some: NUM, none: "undef" }]]),
+    record("OrNull", [["v", { k: "option", some: NUM, none: "null" }]]),
+    record("Red", [["k", { k: "lit", value: "red" }]]),
+    record("Blue", [["k", { k: "lit", value: "blue" }]]),
+    // The Lean type of a record leaves its constants out.
+    record("NoKind", [["w", NUM]]),
+    record("KindA", [["w", NUM]], [{ name: "kind", value: "a" }]),
+    record("KindB", [["w", NUM]], [{ name: "kind", value: "b" }]),
+    record("IsOk", [["w", NUM]], [{ name: "ok", value: true }]),
+  ],
+  union: [
+    union("AorB", "kind", ["a", "KindA"], ["b", "KindB"]),
+    union("AlsoAorB", "kind", ["a", "KindA"], ["b", "KindB"]),
+    union("CorD", "kind", ["c", "KindA"], ["d", "KindB"]),
+    union("OtherTag", "tag", ["a", "KindA"], ["b", "KindB"]),
+  ],
+  typeofUnion: [
+    { k: "typeofUnion", id: id("TextOrNumber"), name: "TextOrNumber", members: [STR, NUM] },
+    { k: "typeofUnion", id: id("AlsoTextOrNumber"), name: "AlsoTextOrNumber", members: [STR, NUM] },
+    { k: "typeofUnion", id: id("TextOrTruth"), name: "TextOrTruth", members: [STR, { k: "bool" }] },
+  ],
+}
+const DECLS: readonly TsirTypeDecl[] = Object.values(DECLARED).flat()
 
 const SAMPLES: { readonly [K in TsirType["k"]]: Readonly<Record<string, TsirType>> } = {
   num: { number: NUM },
@@ -60,7 +82,7 @@ const SAMPLES: { readonly [K in TsirType["k"]]: Readonly<Record<string, TsirType
     "Record<string, number>": { k: "map", key: STR, value: NUM, plain: true },
   },
   set: { "Set<string>": { k: "set", elem: STR }, "Set<number>": { k: "set", elem: NUM }, "Set<Id>": { k: "set", elem: ref("Id") }, "Set<boolean>": { k: "set", elem: { k: "bool" } } },
-  fn: { "() => number": fn([]), "(x: null) => number": fn([NIL]), "(x: undefined) => number": fn([UNDEF]), "(xs: number[]) => number": fn([list(NUM)]), "(...xs: number[]) => number": fn([list(NUM)], true) },
+  fn: { "() => number": fn([]), "(x: null) => number": fn([NIL]), "(x: undefined) => number": fn([UNDEF]), "(xs: number[]) => number": fn([list(NUM)]), "(...xs: number[]) => number": fn([list(NUM)], { rest: true }), "() => number, and it throws a text": fn([], { throws: STR }) },
   lib: { "a library's A": lib("pkg:p/a#A"), "a library's B": lib("pkg:p/a#B"), "Option<number>": lib("pkg:effect/Option#Option", NUM) },
   opaque: { "an opaque type": { k: "opaque", origin: { path: "p" } } as unknown as TsirType },
 }
@@ -76,27 +98,34 @@ const ALIKE: readonly (readonly [why: string, ...names: readonly string[]])[] = 
   ["one kind of key", "Map<number, number>", "Map<Id, number>"],
   ["one kind of key", "Set<number>", "Set<Id>"],
   ["the same fields, and `instanceof` is refused (TSL-E213)", "Has", "AlsoHas"],
-  ["`in` and the keys tell a field that is left out from one that is `undefined`, and both are refused (TSL-E201, TSL-E305); `null` for `undefined` in a field is refused (TSL-E305)", "MayHave", "OrUndefined", "OrNull"],
+  ["`in` and the keys tell a field that is left out from one that is `undefined`, and both are refused (TSL-E201, TSL-E305); `null` for `undefined` in a field is refused (TSL-E305)", "MayHave", "OrPresent", "OrUndefined", "OrNull"],
   ["`null` for `undefined` is refused (TSL-E305)", "number | undefined", "number | null"],
   ["`null` for `undefined` is refused (TSL-E305), and so is an empty tuple (TSL-E115)", "null", "undefined", "[]"],
   ["`null` for `undefined` in a parameter is refused (TSL-E305)", "(x: null) => number", "(x: undefined) => number"],
   ["the translator refuses a tag for another where the value lands (TSL-E500, `claimsTag`)", "Red", "Blue"],
+  ["so it does for a constant that the Lean type leaves out, and for one that the value has not; the rows are `tagAsOtherTag` and `noTagAsTag` of `silenced-type-errors.test.ts`", "NoKind", "KindA", "KindB", "IsOk"],
+  ["the same tags and the same records", "AorB", "AlsoAorB"],
+  ["the same members", "TextOrNumber", "AlsoTextOrNumber"],
+  ["no annotation says what a function throws, and whether it throws is asked where the function is named, not of its type (`refineThrowEffects`)", "() => number", "() => number, and it throws a text"],
   ["the model reads nothing of such a value: each use of it is an external", "a library's A", "a library's B", "an opaque type"],
 ]
 /** What may pass for another, but not the other way. */
 const ONE_WAY: readonly (readonly [why: string, from: string, to: string])[] = [
   ["it reads nothing of the nil that its caller hands it", "() => number", "(x: null) => number"],
   ["it reads nothing of the nil that its caller hands it", "() => number", "(x: undefined) => number"],
+  ["it reads nothing of the nil that its caller hands it", "() => number, and it throws a text", "(x: null) => number"],
+  ["it reads nothing of the nil that its caller hands it", "() => number, and it throws a text", "(x: undefined) => number"],
 ]
 
 describe("two types with one Lean type (T-P6-751)", () => {
   const all = Object.values(SAMPLES).flatMap((kind) => Object.entries(kind))
   const PROGRAM = indexProgram([moduleOf("input.ts", { types: DECLS, functions: [functionOf("input.ts", "probe", { result: NUM, body: [] })] })])
   const scope = probeScope(PROGRAM, leanNames(PROGRAM, DEFAULT_LEAN_ROOT), "v:input.ts#probe")
-  const passes = (from: TsirType, to: TsirType): boolean => {
+  const how = (from: TsirType, to: TsirType): string => {
     const step = conversion(from, to, { rule: "declared", path: "body[0].init" }, scope)
-    return !(step instanceof TranslatorRefusal) && step.k === "identity"
+    return step instanceof TranslatorRefusal ? "refused" : step.k
   }
+  const passes = (from: TsirType, to: TsirType): boolean => how(from, to) === "identity"
 
   it("each pair that passes for one another is on the list", () => {
     const pairs = all.flatMap(([a, x]) => all.filter(([b, y]) => a !== b && leanKey(x, scope) === leanKey(y, scope) && passes(x, y)).map(([b]) => `${a} as ${b}`))
@@ -106,12 +135,16 @@ describe("two types with one Lean type (T-P6-751)", () => {
 
   it("what they are told apart by holds inside a container too", () => {
     const inside: readonly ((type: TsirType) => TsirType)[] = [(type) => list(type), (type) => tuple(STR, type), (type) => ({ k: "option", some: type, none: "undef" }), (type) => fn([type]), (type) => ({ k: "map", key: STR, value: type })]
-    const apart = [["Map<string, number>", "Record<string, number>"], ["Set<string>", "Set<number>"], ["Map<number, number>", "Map<boolean, number>"], ["Option<number>", "number | undefined"], ["(x: undefined) => number", "() => number"]] as const
+    const IN_A_PARAMETER = 3
+    const either = [["Map<string, number>", "Record<string, number>"], ["Set<string>", "Set<number>"], ["Map<number, number>", "Map<boolean, number>"], ["Option<number>", "number | undefined"]] as const
     const named = new Map(all)
-    for (const [a, b] of apart) for (const within of inside) {
+    const asked = (a: string, b: string, within: (type: TsirType) => TsirType): readonly [string, string] => {
       const [x, y] = [within(named.get(a)!), within(named.get(b)!)]
       expect(leanKey(x, scope), `${a}, ${b}`).toBe(leanKey(y, scope))
-      expect(passes(x, y) && passes(y, x), `${a}, ${b}`).toBe(false)
+      return [how(x, y), how(y, x)]
     }
+    for (const [a, b] of either) for (const [k, within] of inside.entries()) expect(asked(a, b, within), `${a}, ${b}, in ${k}`).toEqual(["refused", "refused"])
+    // What reads nothing may be handed a nil, and what reads it may not be handed nothing. In a parameter it is the other way round.
+    for (const [k, within] of inside.entries()) expect(asked("(x: undefined) => number", "() => number", within), `in ${k}`).toEqual(k === IN_A_PARAMETER ? ["term", "refused"] : ["refused", "identity"])
   })
 })

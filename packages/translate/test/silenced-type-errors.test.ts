@@ -48,6 +48,9 @@ const IN_FRONT: Readonly<Record<string, readonly unknown[]>> = {
   numbersAsTexts: ["0", "2"],
   numberKeysAsTexts: [1, 1],
   loopOverDictionary: ["TypeError", "TypeError"],
+  tagAsOtherTag: ["a", "a"],
+  noTagAsTag: ["undefined", "undefined"],
+  tagsInAList: ["a", "a"],
   calledWithNothing: [7, 7],
 }
 /** Of these, what a pass refuses that runs before it. */

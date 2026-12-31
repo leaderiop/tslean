@@ -159,3 +159,25 @@ export function calledWithNothing(n: number): number {
   const f: () => number = asksForNull(n)
   return f()
 }
+type KindA = { readonly kind: "a"; readonly n: number }
+type KindB = { readonly kind: "b"; readonly n: number }
+export function tagAsOtherTag(n: number): string {
+  const e: KindA = { kind: "a", n }
+  // @ts-ignore
+  const x: KindB = e
+  return x.kind
+}
+export function noTagAsTag(n: number): string {
+  const e: { readonly n: number } = { n }
+  // @ts-ignore
+  const x: KindB = e
+  return String(x.kind)
+}
+export function tagsInAList(n: number): string {
+  const e: readonly KindA[] = [{ kind: "a", n }]
+  // @ts-ignore
+  const x: readonly KindB[] = e
+  let c = ""
+  for (const y of x) c += y.kind
+  return c
+}
