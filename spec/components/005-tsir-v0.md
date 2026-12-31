@@ -401,10 +401,10 @@ a `const` without regard to its type. The project has no say, by a cast, a type 
 A package can write its results by what the project declares for all files (`typeof globalThis extends { conf: infer C } ? C : Tool`). So the
 question is asked twice (T-P6-779, T-P6-537): in the program, and in a second one, which opens the packages with nothing of the project but its
 imports of packages, how modules are read (`module`, `allowJs`) and the names in `types`. No setting is named, and no name that a package asks for. A member is
-known only where both programs find it at the same declarations and with the same type; else a `declare global`, a `declare module "…"`, an
+known only where both programs find it at the same declarations, and a method only where it has the same type in both; else a `declare global`, a `declare module "…"`, an
 `export as namespace` or a file that is no module filled something in. One that fills in nothing costs nothing. A type is the same where its
 parts are, down to declarations: type arguments, each overload with its `this`, its parameters, its result and what it says of an argument, and what a type
-parameter extends. A name alone is never enough. A form that waits for a type parameter (a conditional or a mapped type, `keyof T`, `T["k"]`) is not compared, and the member is
+parameter extends. A name alone is never enough. A form that waits for a type parameter (a conditional type, `keyof T`, `T["k"]`) is not compared, nor is any mapped type, and the method is
 not known. Where both programs agree, the entry below carries the member, also where the project decides which type of the package stands
 there: the package declares the method itself. No member is known at all where the two programs do not have the same packages. Each file of a package must be in both,
 and each import must lead to the same files, all of them of packages. A declaration file that is in no installed package

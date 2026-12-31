@@ -23,7 +23,7 @@ const known = <A>(values: readonly (A | undefined)[] | undefined): readonly A[] 
 /** What the declarations of installed packages say of a value that starts at an import, T-P6-498. A type that the project says is never read: no cast, no
  * type of a variable, and no instance of a generic signature, which carries both. So `pkg.identity(x).m` has no member that is known, and `pkg.make().m` has.
  * What the project declares for all files says nothing either: a member counts where the packages without the project (`packages-alone.ts`) have the same
- * one there, by its declaration and by its type. So `typeof globalThis extends { conf: infer C } ? C : Tool` is no `Tool` with a project that declares `conf`, and one that declares another
+ * one there, by its declaration and, if it is a method, by its type. So `typeof globalThis extends { conf: infer C } ? C : Tool` is no `Tool` with a project that declares `conf`, and one that declares another
  * name costs nothing (T-P6-537). */
 export class PackageTypes {
   private readonly adapter: CheckerAdapter
@@ -32,7 +32,7 @@ export class PackageTypes {
   private readonly program: Program
   private readonly repoRoot: string
   /** The packages without the project, while {@link asking} runs. */
-  private alone: PackagesAlone | "other" | undefined
+  private alone: readonly [there: TypesOfPackages, here: TypesOfPackages] | "other" | undefined
   private isAsked = false
   private readonly answers: Map<Node, Map<string, Member | undefined>>
   /** The value that the project imports from a package, if `name` is one. */
@@ -53,7 +53,7 @@ export class PackageTypes {
     const found = look()
     if (!this.isAsked) return found
     return withPackagesAlone(this.opened, this.program, this.adapter, this.repoRoot, (alone) => {
-      this.alone = alone ?? "other"
+      this.alone = alone === undefined ? "other" : this.typesOfBoth(alone)
       try {
         return look()
       } finally {
@@ -77,17 +77,28 @@ export class PackageTypes {
     return answers.get(name)
   }
 
-  private inBoth(owner: Node, name: string, { adapter, symbolOf }: PackagesAlone): Member | undefined {
-    const alone = new TypesOfPackages(adapter, this.adapter, (at) => {
+  private typesOfBoth({ adapter, symbolOf }: PackagesAlone): readonly [TypesOfPackages, TypesOfPackages] {
+    const there = new TypesOfPackages(adapter, this.adapter, (at) => {
       const imported = this.imported(at)
       return imported === undefined ? undefined : symbolOf(imported) ?? "unknown"
     })
-    const own = inWords(new TypesOfPackages(this.adapter, this.adapter, this.imported), owner, name)
-    if (own === undefined || own !== inWords(alone, owner, name)) return undefined
-    return alone.members(owner, name)!.every((member) => {
-      const facts = adapter.symbolFacts(member)
+    return [there, new TypesOfPackages(this.adapter, this.adapter, this.imported)]
+  }
+
+  private inBoth(owner: Node, name: string, both: readonly [TypesOfPackages, TypesOfPackages]): Member | undefined {
+    const members = both.map((types) => types.members(owner, name))
+    const isSame = (textIn: (types: TypesOfPackages, member: SymbolRef) => string | undefined): boolean => {
+      const [there, here] = both.map((types, index) => known(members[index]?.map((member) => textIn(types, member)))?.toSorted().join("\n"))
+      return there !== undefined && there === here
+    }
+    if (!isSame(({ adapter }, member) => [...adapter.declarationPlaces(member)].sort().join(","))) return undefined
+    const isMethod = members[0]!.every((member) => {
+      const facts = both[0].adapter.symbolFacts(member)
       return facts.has("method") && !facts.has("optional")
-    }) ? "method" : "other"
+    })
+    // Whose code another member is, its declaration says.
+    if (!isMethod) return "other"
+    return isSame((types, member) => types.inWords(member)) ? "method" : undefined
   }
 
   /** Whether the value is an import of a package, a member of one, what a call of it gives, or a `const` of one of these. */
@@ -102,10 +113,6 @@ export class PackageTypes {
   }
 }
 
-/** The members `name` that `owner` can have, each with its declarations and its type; `undefined`, where one is not known. */
-const inWords = (types: TypesOfPackages, owner: Node, name: string): string | undefined =>
-  known(types.members(owner, name)?.map((member) => typeInWords(types.adapter, member)))?.toSorted().join("\n")
-
 /** What the packages of one program write for the values of the project. */
 class TypesOfPackages {
   readonly adapter: CheckerAdapter
@@ -118,6 +125,15 @@ class TypesOfPackages {
     this.adapter = adapter
     this.project = project
     this.imported = imported
+  }
+
+  private readonly read = new Map<Node, readonly TypeRef[] | undefined>()
+  private readonly words = new Map<number, string | undefined>()
+  /** {@link typeInWords}, asked once: the types of a package share their methods. */
+  inWords(member: SymbolRef): string | undefined {
+    const id = this.adapter.symbolId(member)
+    if (!this.words.has(id)) this.words.set(id, typeInWords(this.adapter, member))
+    return this.words.get(id)
   }
 
   /** The member `name` of each type that `owner` can have, where a package declares each. */
@@ -145,6 +161,11 @@ class TypesOfPackages {
   /** The types that the packages write for the value, one for each signature that can take the arguments; `undefined`: the project has a say. */
   private typesOf(value: Node): readonly TypeRef[] | undefined {
     const at = strip(value)
+    if (!this.read.has(at)) this.read.set(at, this.readTypesOf(at))
+    return this.read.get(at)
+  }
+
+  private readTypesOf(at: Node): readonly TypeRef[] | undefined {
     const { expression, name, arguments: args } = at as unknown as Parts
     switch (at.kind) {
       case SyntaxKind.Identifier: {
