@@ -29,3 +29,8 @@ export const deletedKey = (d: Record<string, number>): number => { let n = 0; fo
 export const deletedByAlias = (d: Record<string, number>): number => { const same = d; let n = 0; for (const k of Object.keys(d)) { delete same[k]; n += d[k] ?? 0 } return n }
 const drop = (d: Record<string, number>, k: string): void => { delete d[k] }
 export const deletedByCall = (d: Record<string, number>): number => { let n = 0; for (const k of Object.keys(d)) { drop(d, k); n += d[k] ?? 0 } return n }
+
+/* A constant that is another name of one, which is only read under this name. */
+const NAMED: Readonly<Record<string, number>> = { a: 1 }
+const RENAMED: Readonly<Record<string, number>> = NAMED
+export const ofConstantAlias = (key: string): boolean => Object.hasOwn(RENAMED, key)

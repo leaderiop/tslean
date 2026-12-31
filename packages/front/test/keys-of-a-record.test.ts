@@ -77,7 +77,7 @@ describe("`Object.hasOwn` of a string-keyed plain object (T-P6-786)", () => {
     expect(x.forms(name)).toContain("Object.hasOwn:record")
   })
 
-  it.each(["ofParameter", "ofField", "ofElement", "ofReturned", "ofAlias", "ofPassed", "ofKept", "ofReassigned", "ofGivenConstant", "ofResult"])("%s is refused, and the message says why", { timeout: 120000 }, async (name) => {
+  it.each(["ofParameter", "ofField", "ofElement", "ofReturned", "ofAlias", "ofPassed", "ofKept", "ofReassigned", "ofGivenConstant", "ofConstantAlias", "ofResult"])("%s is refused, and the message says why", { timeout: 120000 }, async (name) => {
     const x = await extracted()
     expect(x.outcome("refused.ts", name)).toBe("refused TSL-E305")
     expect(x.messages(name)).toEqual([expect.stringMatching(HIDDEN)])
