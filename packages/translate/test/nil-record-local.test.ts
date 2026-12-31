@@ -10,12 +10,14 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/nil-record-local"
 const OPEN = ["undefinedValue", "nullValue", "bothNils", "twoKeys", "cast", "readAbsent", "readHeld", "writtenAgain", "conditional", "optional", "nested", "inArray", "inMap", "listed", "readInPlace", "keyInPlace", "iterated", "entriesOfOne", "entriesOfTwo", "takenFromMap"]
+/** The type is named already, and is written again: the text is longer than it must be, the value is the same. */
+const TWICE = ["givesNil"]
 const KNOWN = ["known", "knownRecord", "knownPairs", "emptyMap"]
 
 it("they give Node's value in the real Lean compiler", { timeout: 900000 }, async () => {
   const { program } = await recorded(`${DIR}/tsconfig.json`)
-  const { ran, agrees, wrong } = await runsAsNode(program.modules, DIR, ["input"], { input: [...OPEN, ...KNOWN] })
-  expect(ran).toHaveLength(OPEN.length + KNOWN.length)
+  const { ran, agrees, wrong } = await runsAsNode(program.modules, DIR, ["input"], { input: [...OPEN, ...TWICE, ...KNOWN] })
+  expect(ran).toHaveLength(OPEN.length + TWICE.length + KNOWN.length)
   expect(agrees.output).not.toContain("error")
   expect(agrees.status).toBe(0)
   expectRejected(wrong, FALSE_GUARD)
@@ -32,7 +34,7 @@ describe("the call that makes the object", () => {
     return text.slice(from, end < 0 ? undefined : end)
   }
   const TYPED = /\) : \(TsLean\.JsMap /
-  it.each(OPEN)("%s: carries its type", async (name) => {
+  it.each([...OPEN, ...TWICE])("%s: carries its type", async (name) => {
     expect(await bodyOf(name)).toMatch(TYPED)
   })
   it.each(KNOWN)("%s: a value of a known type names it, and nothing is written", async (name) => {

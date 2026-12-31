@@ -3,7 +3,7 @@ id: T-P6-788
 title: "A local that holds a `Record` literal of only `undefined` or `null` is emitted as Lean that does not build"
 phase: P6
 lane: translate
-status: done
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T18:31Z
 size: S
@@ -98,3 +98,8 @@ A third probe (21 functions) found the same fault with no local: `Object.entries
 - **Mutants**, in a worktree of its own: `every` in place of `some`, no rule, the rule for every call: 3 of 3 killed by the expected value.
 - **Run by me, exit 0, on 6a4696a60:** `nil-record-local` and `nil-container-local`, 29 of 29. It joins 5da9b7504 (place 1) without a conflict.
 - **From the author, not run by me:** the 4,400 unchanged files and the other test files. **Run by nobody yet:** the gate (the landing) and `pnpm check` (the sentinel).
+
+### 2026-12-31T20:27Z · obj-O7-rev-421 · done → review (one row more, by order of the coordinator)
+- **Correction of my first entry.** "The Lean text of every program that builds today is the same" is wrong. It holds for the 4,400 recorded files, which is all that was compared. A program that builds today and gets another text: `const held: Record<string, () => number | undefined> = { a: () => undefined }`. A function that gives a nil counts as holding only nils, so the call carries its type, and the `let` has the same type already. The type then stands there twice. Lean accepts it and the value is the same. The coordinator decided to leave the rule as it is.
+- **New row** `givesNil` with this program: it runs in Node, is `#guard`ed in real Lean, and the test states that the type is written. No source file changes.
+- **Run on this content before its commit:** `nil-record-local` and `source-rows-guard`, 80 of 80. The recording of the fixture is made again.

@@ -34,3 +34,6 @@ export const known = (n: number): number => { const held: Maybe = { a: undefined
 export const knownRecord = (n: number): number => { const held: Record<string, number> = { a: n }; return Object.entries(held).length + n }
 export const knownPairs = (n: number): number => { const held: Record<string, number> = Object.fromEntries([["a", n]]); return size(held) + n }
 export const emptyMap = (n: number): number => { const held = new Map<string, number>(); return held.size + n }
+
+/* A function that gives a nil holds nothing but the nil, and its text already names the type: the type is written a second time, which Lean accepts. */
+export const givesNil = (n: number): number => { const held: Record<string, () => number | undefined> = { a: () => undefined }; return Object.entries(held).length + n }
