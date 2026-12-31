@@ -9,6 +9,7 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.617 | 2026-12-31 | [CCR-EL-787](changes/CCR-EL-787.md) | T-P6-328 | components/006-jsnum-semantics, components/015-jscollections-semantics, components/013-tsl-report | |
 | 1.616 | 2026-12-31 | [CCR-EL-784](changes/CCR-EL-784.md) | T-P6-320 | components/013-tsl-report, components/005-tsir-v0 | |
 | 1.615 | 2026-12-31 | [CCR-EL-766](changes/CCR-EL-766.md) | T-P6-766 | components/005-tsir-v0, components/008-tsl-diagnostics, components/009-discriminated-unions, components/016-construct-coverage | |
 | 1.614 | 2026-12-31 | [CCR-EL-783](changes/CCR-EL-783.md) | T-P6-780 | behaviors/006-p4-drt, components/009-drt-encoding | |
