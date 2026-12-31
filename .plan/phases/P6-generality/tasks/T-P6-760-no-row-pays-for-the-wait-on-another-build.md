@@ -3,7 +3,7 @@ id: T-P6-760
 title: "No test row pays from its own time limit for the wait on another build of the shared Lean folder"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T02:41Z
 size: S
@@ -214,3 +214,12 @@ What stays open:
 - Not run: `pnpm check`, no gate of the merged tree.
 - Tree: ec74da992 before this entry; base c641c0b5f
 - Evidence: ec74da992
+
+### 2026-12-31T14:27Z · obj-O1-rev-262 · review → done
+- **Approved:** 7c95a3f0b; the code is ec74da992, only this file differs.
+- **Kind of change:** wide (PROTOCOL §9.2): the start of 93 test files, `lean-probe.ts` and a new red in `scripts/lib/test-reuse.mjs`. **Open when I write this:** on the joined head the whole suites of cli, drt, front and translate, the script tests, the features and the four gate parts. The landing merges only when they are green.
+- **Read:** the helper, its rows and the check at cf6aa077b, and now the difference to it. The commits that I had read are the same on the new base; the two new ones add the same three lines to eight test files, with targets that fit the libraries their rows build.
+- **By me on main ef96e3325 with this branch joined:** no conflict. Of the test files that changed or came on main after the base of this branch, none builds in the shared folder without the helper.
+- **By the author, counted by me in the output files:** 98 files with 2,034 tests on ec74da992, all green, each run alone and none reused. All 96 test files that the branch changes are among them. `static-steps`, `source-readers`, `guards` and `source-rows` green on the same head.
+- **What the check does not see:** a file without a record (65 of 1,338), and one that has the helper from `lean-probe.ts` and builds another target than `TsLean`; none does today.
+- **T-P6-766:** whichever of the two lands second brings `await sharedLean("TsLean")` for `packages/cli/test/optional-null-against-node.test.ts`; without it the check names that file red. The same holds for `packages/cli/test/assumptions-shown.test.ts` of T-P6-312.
