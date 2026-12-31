@@ -227,12 +227,15 @@ future refinement of that constructor.
 | `Number.isNaN(a)` | true exactly for `nan`. |
 | `typeof a` | always the string `"number"`. |
 
-The call forms `Number.isInteger`, `Number.isFinite` and `Number.isNaN` are
+The call forms `Number.isInteger`, `Number.isSafeInteger`, `Number.isFinite` and `Number.isNaN` are
 `FormId`s of the built-in catalogue (CCR-EL-265): applied to one plain
 `number` argument, the translator interprets each onto the `JsNum` predicate
 of its row above. These predicates do not coerce (`Number.isFinite("5")` is
-false), so an argument of any other type stays an opaque external. The
-safe-integer predicate has no call form yet and stays an opaque external.
+false), so an argument of any other type stays an opaque external.
+
+The members `parseInt` and `parseFloat` of `Number` are the global functions
+themselves (ECMA-262 §21.1.2.13, §21.1.2.12), so their calls take the call forms
+`globalThis.parseInt` and `globalThis.parseFloat` of the §5 conversion rows.
 
 The global functions `isNaN(a)` and `isFinite(a)` (ECMA-262 §19.2.3, §19.2.2)
 run ToNumber first, which is the identity on the `number` argument the lib

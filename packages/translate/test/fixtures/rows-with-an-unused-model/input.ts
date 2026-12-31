@@ -8,6 +8,8 @@ export const inRadix = (s: string, radix: number): number => Number.parseInt(s, 
 export const floating = (s: string): number => Number.parseFloat(s)
 export const hexadecimal = (s: string): number => Number.parseInt(s, 16)
 
+export const safe = (x: number): boolean => Number.isSafeInteger(x)
+
 export const hasStr = (m: ReadonlyMap<string, number>, k: string): boolean => m.has(k)
 export const hasNum = (m: Map<number, string>, k: number): boolean => m.has(k)
 export const hasBool = (m: ReadonlyMap<boolean, number>, k: boolean): boolean => m.has(k)

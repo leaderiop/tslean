@@ -6,7 +6,7 @@ import type { ReferenceRow, Undecidable } from "./call.ts"
 import { extremumRow, isFiniteRow, isNaNRow, parseFloatRow, parseIntRow, powRow, toBooleanRow, toNumberRow, toStringRow } from "./globals.ts"
 import { fromEntriesRow, mapCopyRow, mapGetRow, mapHasRow, mapOfEntriesRow, ownEntriesRow, setCopyRow, setHasRow, setOfArrayRow } from "./keyed.ts"
 import { splitRow, stringAtRow, stringifyRow, trimRow } from "./texts.ts"
-import { abs, int, rounding, sameValueZero, sign, strictEq } from "../numbers.ts"
+import { MAX_SAFE, abs, int, rounding, sameValueZero, sign, strictEq } from "../numbers.ts"
 import { Undecided } from "../stops.ts"
 
 /** The library calls: one row per call form. */
@@ -66,8 +66,12 @@ export const REFERENCE: { readonly [F in FormId]: ReferenceRow | Undecidable } =
   "Math.abs": row((call) => abs(call.num1()), KIND_DEPTH, "arguments"),
   "Math.sign": row((call) => sign(call.num1()), KIND_DEPTH, "arguments"),
   "Math.pow": row(powRow, SETTLED),
-  // `Number.isInteger` / `isFinite` / `isNaN` (T-P2-26): the total `JsNum` predicates of `Num.lean`.
+  // `Number.isInteger` / `isSafeInteger` / `isFinite` / `isNaN` (T-P2-26, T-P6-328): the total `JsNum` predicates of `Num.lean`.
   "Number.isInteger": row((call) => call.num1().k === "int", KIND_DEPTH),
+  "Number.isSafeInteger": row((call) => {
+    const a = call.num1()
+    return a.k === "int" && a.v >= -MAX_SAFE && a.v <= MAX_SAFE
+  }, KIND_DEPTH),
   "Number.isFinite": row(isFiniteRow, KIND_DEPTH),
   "Number.isNaN": row(isNaNRow, KIND_DEPTH),
   "Set.has": row(setHasRow, 0),

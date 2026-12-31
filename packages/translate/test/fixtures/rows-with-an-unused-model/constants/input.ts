@@ -1,0 +1,25 @@
+/** T-P6-328: module constants. Each is Node's value in Lean, or refused because its run leaves the model. */
+const words: ReadonlyMap<string, number> = new Map([["a", 1], ["b", 2]])
+const numbers: ReadonlyMap<number, string> = new Map([[0, "zero"], [NaN, "nan"]])
+const flags: ReadonlyMap<boolean, number> = new Map([[true, 1]])
+const halves: ReadonlyMap<number, string> = new Map([[0.5, "half"]])
+
+export const lastWord: boolean = words.has("b")
+export const noWord: boolean = words.has("ab")
+export const notANumber: boolean = numbers.has(NaN)
+export const minusZero: boolean = numbers.has(-0)
+export const noNumber: boolean = numbers.has(7)
+export const flagSet: boolean = flags.has(true)
+export const flagUnset: boolean = flags.has(false)
+export const wholeAmongHalves: boolean = halves.has(1)
+export const halfAmongHalves: boolean = halves.has(0.5)
+
+export const greatestSafe: boolean = Number.isSafeInteger(9007199254740991)
+export const halfSafe: boolean = Number.isSafeInteger(0.5)
+export const minusZeroSafe: boolean = Number.isSafeInteger(-0)
+export const nanSafe: boolean = Number.isSafeInteger(NaN)
+
+export const hexadecimal: number = Number.parseInt("0x1f")
+export const binary: number = Number.parseInt("11", 2)
+export const floating: number = Number.parseFloat("1e3")
+export const unsafe: number = Number.parseInt("9007199254740993")

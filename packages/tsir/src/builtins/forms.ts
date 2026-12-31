@@ -65,6 +65,7 @@ export const FORM_IDS = [
   "Math.sign",
   "Math.pow",
   "Number.isInteger",
+  "Number.isSafeInteger",
   "Number.isFinite",
   "Number.isNaN",
   "Set.has",
@@ -1239,6 +1240,7 @@ const FORMS: Record<FormId, CallForm> = {
   // The parameter is `unknown` and the predicate does not coerce (`Number.isFinite("5")` is `false`): any other argument
   // type stays opaque.
   "Number.isInteger": { id: "Number.isInteger", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isInteger` argument that is not a plain number") },
+  "Number.isSafeInteger": { id: "Number.isSafeInteger", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isSafeInteger` argument that is not a plain number") },
   "Number.isFinite": { id: "Number.isFinite", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isFinite` argument that is not a plain number") },
   "Number.isNaN": { id: "Number.isNaN", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isNaN` argument that is not a plain number") },
   // The ES global functions (ECMA-262 §19.2.5 `parseInt`, §19.2.4 `parseFloat`, §19.2.3 `isNaN`, §19.2.2 `isFinite`) and the

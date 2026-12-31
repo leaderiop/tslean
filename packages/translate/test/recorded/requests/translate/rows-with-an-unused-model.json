@@ -1,4 +1,5 @@
 [
+  {"tsconfig":"packages/translate/test/fixtures/rows-with-an-unused-model/constants/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/rows-with-an-unused-model/kept/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/rows-with-an-unused-model/tsconfig.json"}
 ]

@@ -322,6 +322,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // `Number.isInteger` / `isFinite` / `isNaN` over a number (ECMA-262 §21.1.2.10/.2/.4, T-P2-26): the total, pure
   // `JsNum` predicates (`lean/TsLean/Num.lean`); no fault, no bind.
   "Number.isInteger": pureFirst("TsLean.JsNum.isInteger"),
+  "Number.isSafeInteger": pureFirst("TsLean.JsNum.isSafeInteger"),
   "Number.isFinite": pureFirst("TsLean.JsNum.isFinite"),
   "Number.isNaN": pureFirst("TsLean.JsNum.isNaN"),
   // `s.has(v)`: the set holds `JsKey`s, so the argument is wrapped in the key the element type names. A set of
@@ -564,6 +565,7 @@ export const RESULT_FOLLOWS: { readonly [F in FormId]: ResultFollows } = {
   "Math.sign": "call",
   "Math.pow": "call",
   "Number.isInteger": "call",
+  "Number.isSafeInteger": "call",
   "Number.isFinite": "call",
   "Number.isNaN": "call",
   "Set.has": "call",

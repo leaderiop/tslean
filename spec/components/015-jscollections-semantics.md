@@ -60,6 +60,7 @@ the `Map` rows:
 
 | Form | Source | Emission |
 | --- | --- | --- |
+| `Map.has` | `m.has(k)`, `m` a `Map`/`ReadonlyMap` whose key type has a kind, `k` of the key's kind, the values of any type | `JsMap.has m (JsKey.<kind> k)`; `JsMap.hasM` when the key is a number (§1) |
 | `Map.get` | `m.get(k)`, `m` a `Map`/`ReadonlyMap` whose key type has a kind (string, number or boolean, below) and whose values are never `null`, `k` of the key's kind | `JsMap.get m (JsKey.<kind> k)`; `JsMap.getM` when the key is a number (§1); joined (`Option.join`) when the value type is `V \| undefined` |
 | `Map.new` | `new Map()` | `JsMap.empty` |
 | `Map.new:copy` | `new Map(m)`, `m` a `Map`/`ReadonlyMap` whose keys are of the constructed map's key type, or of its kind | `JsMap.copy m` |
@@ -70,6 +71,9 @@ string literals and a string enum are strings, a number literal is a number, a b
 is a boolean, and aliases are followed (T-P6-181). An option, a union of several kinds, a
 record or a `bigint` has none. A key type that has a kind keys a `Map` type
 (T-P6-186); any other is refused where the map is mapped (TSL-E113).
+
+`m.has(k)` (ECMA-262 §24.1.3.7) tells an entry from an absent key: a stored `undefined` or `null` is an
+entry, which `m.get(k)` cannot tell for `undefined` (T-P6-328).
 
 `m.get(k)` (ECMA-262 §24.1.3.6) answers the value stored at the key, or `undefined`. JavaScript
 has one `undefined`, so a stored `undefined` and an absent key are the same result. A value

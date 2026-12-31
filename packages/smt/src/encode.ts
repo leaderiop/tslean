@@ -213,6 +213,7 @@ const ROUNDING: { readonly [F in FormId]: RoundKind | null } = {
   "Math.sign": null,
   "Math.pow": null,
   "Number.isInteger": null,
+  "Number.isSafeInteger": null,
   "Number.isFinite": null,
   "Number.isNaN": null,
   "Set.has": null,
