@@ -3,7 +3,7 @@ id: T-P6-356
 title: "The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`)"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T20:28Z
 size: S
@@ -105,3 +105,12 @@ export function k3(s: string): readonly number[] { const m = s.match(/a/g); retu
 - **Swept for the same kind of fault:** 88 forms of the members of an array, each on `m`, `m.slice(1)` and a match with `g`, on four texts, with the externals declared in Lean. No form that is emitted is rejected by Lean, and none that Lean can run has another value than Node's. A form that ends in an external without a model is only type checked there. The sweep is not committed.
 - **Spec 012 §6.1:** two sentences, for this refusal and for the list that a callback takes as its last parameter.
 - **Whole suites on 87f528948:** front 22,569 passed, translate 5,808 passed, no failure. tsir has no change since its run on 994386a0d. `record-tsir --check`: 599. The comparison of the real programs was not run again.
+
+### 2026-12-31T23:47Z · obj-O6 · review → done (head 40279eccd)
+- **Verdict:** approved. I read the source, the spec, the fixtures and both tests, at bacfc99a5 and then what changed since.
+- **A probe of my own:** about 125 functions on "", "a", "ab" and "ba", in Node and in real Lean: members that give elements, callbacks, second names before a write, casts, named lists, nested callbacks, folds. No wrong value on either head; what differs from Node is a model failure or an external without a model.
+- **Found and repaired:** a fold without an initial value was emitted as Lean that does not compile, where main refuses it. On the new source it is refused in each of the 11 shapes that I tried, and folds of a list of strings, or with an initial value, are emitted and accepted by Lean.
+- **Run by me on 40279eccd:** both new tests and `comments-and-checker-panic`, 25 of 25.
+- **Open, no reason to wait:** the two mutants that survive in `maybeText` and `lacksOnlyTexts`. I found no program that reaches them either.
+- **From the author, not run by me:** the whole suites of `front` and `translate` on the last source, the mutants, the sweep of 88 forms, `record-tsir --check`. **Not repeated on the last source:** the comparison of the real programs. **Run by nobody yet:** the gate, the DRT, the verify report and `pnpm check`.
+- **For the landing:** the recording 32a5cfbf… conflicts with main and has to be made again. T-P6-537 changes it too.
