@@ -9,6 +9,7 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.602 | 2026-12-31 | [CCR-EL-762](changes/CCR-EL-762.md) | T-P6-762 | components/008-tsl-diagnostics | |
 | 1.601 | 2026-12-31 | [CCR-EL-765](changes/CCR-EL-765.md) | T-P6-267 | components/011-effect-adapter | |
 | 1.600 | 2026-12-31 | [CCR-EL-764](changes/CCR-EL-764.md) | T-P6-764 | components/013-tsl-report, components/014-jsarray-semantics | |
 | 1.599 | 2026-12-31 | [CCR-EL-627](changes/CCR-EL-627.md) | T-P6-627 | components/009-drt-encoding | |

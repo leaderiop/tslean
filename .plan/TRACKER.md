@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 177 |
-| `claimed` | 22 |
+| `claimed` | 21 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 1 |
-| `done` | 1033 |
+| `done` | 1034 |
 | `dropped` | 37 |
 | **total** | **1288** |
 
@@ -1232,7 +1232,7 @@ Sizes: S = 609, M = 517, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-759](phases/P6-generality/tasks/T-P6-759-the-list-of-lost-lines-reads-each-content-once.md) | The list of the lost lines reads each content once and in parts, so that a branch that was often laid anew is judged | process | S |  | — |  | `done` | obj-O5 |
 | [T-P6-760](phases/P6-generality/tasks/T-P6-760-no-row-pays-for-the-wait-on-another-build.md) | No test row pays from its own time limit for the wait on another build of the shared Lean folder | process | S | ★ | T-P6-754 |  | `claimed` | obj-O3 |
 | [T-P6-761](phases/P6-generality/tasks/T-P6-761-a-true-reason-for-a-refused-comparison.md) | The reason of a refused comparison is true for every program | translate | S |  | T-P6-740, T-P6-751 |  | `claimed` | obj-O9 |
-| [T-P6-762](phases/P6-generality/tasks/T-P6-762-a-silenced-error-refuses-its-declaration.md) | A declaration with an error of TypeScript that a comment silences is refused | front | M | ★ | — |  | `claimed` | obj-O9 |
+| [T-P6-762](phases/P6-generality/tasks/T-P6-762-a-silenced-error-refuses-its-declaration.md) | A declaration with an error of TypeScript that a comment silences is refused | front | M | ★ | — |  | `done` | obj-O9 |
 | [T-P6-763](phases/P6-generality/tasks/T-P6-763-a-kept-answer-of-lean-has-the-time-of-the-machine.md) | A kept answer of Lean has the time of the machine: a record run dates it 1000 days ahead, so it is never dropped and no mark ends it, and the others are gone within hours | process | S |  | — |  | `claimed` | obj-O7 |
 | [T-P6-764](phases/P6-generality/tasks/T-P6-764-a-list-with-an-empty-place.md) | The report says that no caller hands in a list with an empty place | evidence | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-765](phases/P6-generality/tasks/T-P6-765-a-file-red-alone-keeps-its-time.md) | In a suite the changed test files go first, then the longest, also one that was red alone | process | S | ★ | — |  | `claimed` | obj-O3 |
