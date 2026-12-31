@@ -10,6 +10,7 @@ import { mayBeAList } from "../flat-elements.ts"
 import { app, ident, raw } from "../leandoc.ts"
 import { listItem, listTerm } from "../literal-size.ts"
 import { projName } from "../names.ts"
+import { holdsOnlyNils } from "../only-nils.ts"
 import { opensErrorType } from "../open-functions.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
@@ -111,7 +112,12 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
   const typed = written.length > 2 && opensErrorType(expr.receiver!, ctx)
   const applied = receiver === null ? written.join("") : written.join(arg((typed ? ascribed(receiver, expr.receiver!.type, ctx) : receiver).doc))
   const allBindings = [...(receiver?.bindings ?? []), ...bindings]
-  if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? applied : `(${applied})`), elementOption) }
+  if (!monadic) {
+    const made: Emission = { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? applied : `(${applied})`), elementOption) }
+    // `{ a: undefined }`, a call that makes a string-keyed plain object, and a `Map` of only nils: nothing in the text names the type of the
+    // values, and a place that only reads the object (`Object.entries(o).length`) does not either (T-P6-788).
+    return expr.args.some((a) => holdsOnlyNils(a, a.type, ctx)) ? ascribed(made, expr.type, ctx) : made
+  }
   const bound = bindMonadic(fn.split(".").pop() ?? "lib", run(applied), ctx)
   const value = flattenOption(ident(bound.name), elementOption)
   const narrowing = predicateNarrowing(form, receiverType, resultType, elementOption, ctx)
