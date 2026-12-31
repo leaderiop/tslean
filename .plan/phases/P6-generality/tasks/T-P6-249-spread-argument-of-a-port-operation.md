@@ -28,6 +28,11 @@ touches:
   - "spec/changes/CCR-EL-803.md"
   - "packages/translate/test/recorded/**"
   - "fixtures/provenance/**"
+  - "packages/front/src/lower/expr/call.ts"
+  - "packages/translate/src/expr/arguments.ts"
+  - "packages/translate/test/support/port-run.ts"
+  - "packages/translate/test/port-operation-argument.test.ts"
+  - "packages/translate/test/value-printer-guard.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
