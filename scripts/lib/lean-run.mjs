@@ -8,8 +8,8 @@
  */
 
 /** One diagnostic spelled the way `lake build` prints it: `<severity>: <file>:<line>:<column>: <message>` (a
- * multi-line message kept whole). */
-export const formatLeanDiagnostic = (d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`
+ * multi-line message kept whole), and the name that `lean` itself gives an error behind the severity. */
+export const formatLeanDiagnostic = (d) => `${d.severity}${d.name === undefined ? "" : `(${d.name})`}: ${d.file}:${d.line}:${d.column}: ${d.message}`
 
 /** The text of a run: every diagnostic, in output order, then every other line, in order; `\n`-joined. */
 export const leanRunText = (run) => [...run.diagnostics.map(formatLeanDiagnostic), ...run.lines].join("\n")

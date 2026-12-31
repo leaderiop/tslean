@@ -45,6 +45,16 @@ describe("the run", { timeout: 600_000 }, () => {
     expect(results[1]?.errors[0]).toMatch(/^Type mismatch/)
   })
 
+  it("a named error beside an allowed one is an error of its own, and the program is refused", async () => {
+    const slow = "set_option maxHeartbeats 1 in\ntheorem slow : (List.range 500).length = 500 := by decide"
+    const program = (text: string) => ({ name: "large", askers: ["t"], text: `import TsLean\n${text}\n` })
+    const refused = [{ of: "t", programs: 1, error: /^\(deterministic\) timeout at /, why: "too large" }]
+    const [allowed, both] = await compiled([program(slow), program(`${slow}\ndef a (x : Nat) : Nat := x.foo`)], 2)
+    expect(verdict([allowed], refused)).toEqual([])
+    expect(both.errors).toHaveLength(2)
+    expect(verdict([both], refused)).toEqual([expect.stringMatching(/^Lean refuses large: .*Invalid field `foo`/), expect.stringContaining("refuses 0 programs of t")])
+  })
+
   it("names the module names that Lean does not take, whatever part it is", async () => {
     expect(await refusedNames(["P.A", "P.Nul_", "P.Console"])).toEqual([])
     const refused = await refusedNames(["P.A", "P.Nul", "P.com1.B"])

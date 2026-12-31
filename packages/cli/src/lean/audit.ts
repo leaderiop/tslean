@@ -83,7 +83,7 @@ export function formatAuditFinding(finding: LeanAuditFinding): string {
   }
 }
 
-const renderDiagnostic = (d: LeanDiagnostic): string => `${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`
+const renderDiagnostic = (d: LeanDiagnostic): string => `${d.file}:${d.line}:${d.column}: ${d.severity}${d.name === undefined ? "" : `(${d.name})`}: ${d.message}`
 
 /** The last ten lines of a run's output, for an audit that did not complete. */
 const outputTail = (run: LeanRun): string => [...run.diagnostics.map(renderDiagnostic), ...run.lines].join("\n").trim().split("\n").slice(-10).join("\n")

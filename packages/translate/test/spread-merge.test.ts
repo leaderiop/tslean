@@ -132,6 +132,7 @@ describe("renderRun: the text of a Lean run, in the shape raw lake output had", 
   it("renders each diagnostic as file:line:column: severity: message, then the plain lines", () => {
     const out = renderRun(run([{ file: "<Probe>/Probe.lean", line: 3, column: 8, severity: "error", message: "Type mismatch" }], ["KEYCASE 0 ok"]))
     expect(out).toBe("<Probe>/Probe.lean:3:8: error: Type mismatch\nKEYCASE 0 ok\n")
+    expect(renderRun(run([{ file: "A.lean", line: 1, column: 1, severity: "error", name: "lean.invalidField", message: "Invalid field" }], []))).toBe("A.lean:1:1: error(lean.invalidField): Invalid field\n")
   })
   it("keeps warnings distinguishable from errors, and an empty run empty", () => {
     expect(renderRun(run([{ file: "A.lean", line: 1, column: 1, severity: "warning", message: "unused" }], []))).not.toContain("error")

@@ -151,8 +151,7 @@ if (!isMainThread && workerData?.leanOfRecordings === true) {
   const lean = boundedToolchain(resolveLake(), { timeoutMs: TIMEOUT_MS })
   parentPort.on("message", (text) => {
     const run = lean.elaborate(REPO, { name: "Program", file: "Program.lean", text })
-    // An error that Lean gives a name of its own, `error(lean.invalidField): …`, is no diagnostic of the port: it is one of the other lines.
-    const errors = [...run.diagnostics.filter(({ severity }) => severity === "error").map(({ message }) => message), ...run.lines.filter((line) => /: error\([\w.]+\): /.test(line)).map((line) => line.replace(/^.*?: error/, "error"))]
+    const errors = run.diagnostics.filter(({ severity }) => severity === "error").map(({ message }) => message)
     parentPort.postMessage(run.exit === 0 || errors.length > 0 ? errors : [`Lean ends with ${run.exit}: ${run.lines.slice(-3).join(" | ")}`])
   })
 }

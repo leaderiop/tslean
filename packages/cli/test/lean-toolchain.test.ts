@@ -153,6 +153,49 @@ const LEAN_RUN = [
   "  Nat",
 ].join("\n")
 
+/** `lake env lean P.lean` of the pinned toolchain (T-P6-775), whole. Its text: `sorry`, `x.foo`, a String as a Nat, `x.bar`, `#check c`,
+ * `logNamedWarning lean.invalidField`, `logError "first\nerror: second"`, and two `IO.println` of a text that looks like a header. */
+const LEAN_NAMED = [
+  "P.lean:2:8: warning: declaration uses `sorry`",
+  "P.lean:3:27: error(lean.invalidField): Invalid field `foo`: The environment does not contain `Nat.foo`, so it is not possible to project the field `foo` from an expression",
+  "  x",
+  "of type `Nat`",
+  "P.lean:4:15: error: Type mismatch",
+  "  \"x\"",
+  "has type",
+  "  String",
+  "but is expected to have type",
+  "  Nat",
+  "P.lean:5:27: error(lean.invalidField): Invalid field `bar`: The environment does not contain `Nat.bar`, so it is not possible to project the field `bar` from an expression",
+  "  x",
+  "of type `Nat`",
+  "c (x : Nat) : Nat",
+  "P.lean:8:0: warning(lean.invalidField): named warning",
+  "P.lean:10:0: error: first",
+  "error: second",
+  "A.lean:1:1: error: made up",
+  "error: from a program",
+]
+
+/** From `lake build` of the same file. */
+const LAKE_NAMED = [
+  "✖ [2/3] Building P (1.1s)",
+  "warning: P.lean:2:8: declaration uses `sorry`",
+  "error: P.lean:3:27: Invalid field `foo`: The environment does not contain `Nat.foo`, so it is not possible to project the field `foo` from an expression",
+  "  x",
+  "of type `Nat`",
+  "info: P.lean:6:0: c (x : Nat) : Nat",
+  "warning: P.lean:8:0: named warning",
+  "error: P.lean:10:0: first",
+  "error: second",
+  "info: P.lean:11:0: A.lean:1:1: error: made up",
+  "Some required targets logged failures:",
+  "- P",
+  "error: build failed",
+]
+
+const INVALID = (field: string): string => `Invalid field \`${field}\`: The environment does not contain \`Nat.${field}\`, so it is not possible to project the field \`${field}\` from an expression\n  x\nof type \`Nat\``
+
 describe("parseLeanDiagnostics", () => {
   it("lake build output: warning, multi-line error, progress and trailer lines", () => {
     const { diagnostics, lines } = parseLeanDiagnostics(LAKE_BUILD_FAILURE, "/ws")
@@ -185,6 +228,46 @@ describe("parseLeanDiagnostics", () => {
   })
   it("a located info header is an info diagnostic", () => {
     expect(parseLeanDiagnostics("info: A.lean:1:2: note", "/ws").diagnostics).toEqual([{ file: "A.lean", line: 1, column: 2, severity: "info", message: "note" }])
+  })
+  it("an error or a warning that Lean names is one diagnostic with its own place, whatever stands before it", () => {
+    const { diagnostics, lines } = parseLeanDiagnostics(LEAN_NAMED.join("\n"), "/ws")
+    expect(diagnostics).toEqual([
+      { file: "P.lean", line: 2, column: 8, severity: "warning", message: "declaration uses `sorry`" },
+      { file: "P.lean", line: 3, column: 27, severity: "error", name: "lean.invalidField", message: INVALID("foo") },
+      { file: "P.lean", line: 4, column: 15, severity: "error", message: 'Type mismatch\n  "x"\nhas type\n  String\nbut is expected to have type\n  Nat' },
+      // An info of `lean` has no header, so it joins what stands before it.
+      { file: "P.lean", line: 5, column: 27, severity: "error", name: "lean.invalidField", message: `${INVALID("bar")}\nc (x : Nat) : Nat` },
+      { file: "P.lean", line: 8, column: 0, severity: "warning", name: "lean.invalidField", message: "named warning" },
+      { file: "P.lean", line: 10, column: 0, severity: "error", message: "first" },
+      // A line that the program printed: the text cannot tell it from an error (the note in diagnostics.ts).
+      { file: "A.lean", line: 1, column: 1, severity: "error", message: "made up" },
+    ])
+    expect(lines).toEqual(["error: second", "error: from a program"])
+    const alone = parseLeanDiagnostics(LEAN_NAMED.slice(1, 4).join("\n"), "/ws")
+    expect(alone).toEqual({ diagnostics: [diagnostics[1]], lines: [] })
+  })
+  it("lake says the same of that file without the names", () => {
+    const { diagnostics, lines } = parseLeanDiagnostics(LAKE_NAMED.join("\n"), "/ws")
+    expect(diagnostics).toEqual([
+      { file: "P.lean", line: 2, column: 8, severity: "warning", message: "declaration uses `sorry`" },
+      { file: "P.lean", line: 3, column: 27, severity: "error", message: INVALID("foo") },
+      { file: "P.lean", line: 6, column: 0, severity: "info", message: "c (x : Nat) : Nat" },
+      { file: "P.lean", line: 8, column: 0, severity: "warning", message: "named warning" },
+      { file: "P.lean", line: 10, column: 0, severity: "error", message: "first" },
+      { file: "P.lean", line: 11, column: 0, severity: "info", message: "A.lean:1:1: error: made up" },
+    ])
+    expect(lines).toEqual(["✖ [2/3] Building P (1.1s)", "error: second", "Some required targets logged failures:", "- P", "error: build failed"])
+  })
+  it("the end of a place, which Lean prints when it is asked for, is no part of the message", () => {
+    // From Lean's source (`mkErrorStringWithPos`), not from a run.
+    expect(parseLeanDiagnostics("P.lean:3:27-3:32: error(lean.invalidField): Invalid field", "/ws").diagnostics).toEqual([{ file: "P.lean", line: 3, column: 27, severity: "error", name: "lean.invalidField", message: "Invalid field" }])
+  })
+  it("a missing import is an error at its place, and a missing file is plain lines", () => {
+    expect(parseLeanDiagnostics("Missing.lean:1:0: error: unknown module prefix 'Nope'\n\nNo directory 'Nope' or file 'Nope.olean' in the search path entries:\n/ws/lib", "/ws")).toEqual({
+      diagnostics: [{ file: "Missing.lean", line: 1, column: 0, severity: "error", message: "unknown module prefix 'Nope'\n\nNo directory 'Nope' or file 'Nope.olean' in the search path entries:\n/ws/lib" }],
+      lines: [],
+    })
+    expect(parseLeanDiagnostics("no such file or directory (error code: 2)\n  file: C.lean\n", "/ws")).toEqual({ diagnostics: [], lines: ["no such file or directory (error code: 2)", "  file: C.lean"] })
   })
   it("a clean build has no diagnostics", () => {
     expect(parseLeanDiagnostics("Build completed successfully (2 jobs).\n", "/ws")).toEqual({ diagnostics: [], lines: ["Build completed successfully (2 jobs)."] })

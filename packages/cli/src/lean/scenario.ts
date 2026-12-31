@@ -87,10 +87,11 @@ const strings = (v: unknown, where: string): string[] => {
 }
 
 function decodeDiagnostic(v: unknown, where: string): LeanDiagnostic {
-  const o = exact(v, ["file", "line", "column", "severity", "message"], where)
+  const named = isRecord(v) && "name" in v
+  const o = exact(v, ["file", "line", "column", "severity", ...(named ? ["name"] : []), "message"], where)
   const severity = str(o.severity, `${where}.severity`)
   if (severity !== "error" && severity !== "warning" && severity !== "info") throw new Error(`${where}.severity: expected error | warning | info`)
-  return { file: str(o.file, `${where}.file`), line: int(o.line, `${where}.line`), column: int(o.column, `${where}.column`), severity, message: str(o.message, `${where}.message`) }
+  return { file: str(o.file, `${where}.file`), line: int(o.line, `${where}.line`), column: int(o.column, `${where}.column`), severity, ...(named ? { name: str(o.name, `${where}.name`) } : {}), message: str(o.message, `${where}.message`) }
 }
 
 function decodeInspection(v: unknown, where: string): LeanInspection {
@@ -177,7 +178,7 @@ export function decodeScenario(json: string): LeanScenario {
 export function encodeScenario(s: LeanScenario): string {
   const run = (r: LeanRun): unknown => ({
     exit: r.exit,
-    diagnostics: r.diagnostics.map((d) => ({ file: d.file, line: d.line, column: d.column, severity: d.severity, message: d.message })),
+    diagnostics: r.diagnostics.map((d) => ({ file: d.file, line: d.line, column: d.column, severity: d.severity, ...(d.name === undefined ? {} : { name: d.name }), message: d.message })),
     lines: [...r.lines],
   })
   const call = (c: RecordedCall): unknown => {

@@ -293,6 +293,13 @@ describe("recordingToolchain and checkingToolchain", () => {
     expect(rec.calls.map((c) => (c.op === "version" ? [] : c.result.diagnostics.map((d) => d.file)))).toEqual([["A.lean", "B.lean"], ["B.lean", "A.lean"]])
   })
 
+  it("a scenario keeps the name that Lean gives an error, and refuses one that is no text (T-P6-775)", () => {
+    const named = { ...diag("A.lean", 1, "Invalid field `foo`"), name: "lean.invalidField" }
+    const text = encodeScenario(synthetic([{ op: "build", workspace: ".", targets: [], result: run({ exit: 1, diagnostics: [named] }) }]))
+    expect((decodeScenario(text).calls[0] as Extract<RecordedCall, { op: "build" }>).result.diagnostics).toEqual([named])
+    expect(() => decodeScenario(text.replace('"lean.invalidField"', "1"))).toThrow(/name: expected a string/)
+  })
+
   it("what is recorded replays, and checks equal", () => {
     const inner = stub({ build: ANSWER, elaborate: run({ lines: ["hello"] }) })
     const rec = recordingToolchain(inner, dir, { repo })

@@ -218,7 +218,7 @@ describe("auditLibrary with a stub toolchain", () => {
     const dir = workspace({ "lakefile.toml": LIB, "L.lean": "run_cmd pure ()\n" })
     const tc = stub({
       exit: 1,
-      diagnostics: [diagnostic("<audit>/KernelAudit.lean", 4, "error", "unknown module")],
+      diagnostics: [diagnostic("<audit>/KernelAudit.lean", 4, "error", "unknown module"), { ...diagnostic("<audit>/KernelAudit.lean", 5, "error", "Invalid field"), name: "lean.invalidField" }],
       lines: ["error: could not load"],
     })
     const audit = auditLibrary(tc, dir, "L")
@@ -226,7 +226,7 @@ describe("auditLibrary with a stub toolchain", () => {
     expect(audit.summary).toBeNull()
     expect(audit.findings.map((f) => f.kind)).toEqual(["source-token", "incomplete"])
     expect(formatAuditFinding(audit.findings[1]!)).toBe(
-      "the kernel audit of L did not complete (exit 1):\n<audit>/KernelAudit.lean:4:1: error: unknown module\nerror: could not load",
+      "the kernel audit of L did not complete (exit 1):\n<audit>/KernelAudit.lean:4:1: error: unknown module\n<audit>/KernelAudit.lean:5:1: error(lean.invalidField): Invalid field\nerror: could not load",
     )
   })
 

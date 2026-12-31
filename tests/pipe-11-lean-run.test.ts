@@ -27,6 +27,9 @@ describe("scripts/lib/lean-run.mjs", () => {
   it("spells a diagnostic as lake prints it, the multi-line message whole", () => {
     expect(formatLeanDiagnostic(run(1).diagnostics[0])).toBe("error: lean/TsLean/A.lean:4:15: Type mismatch\n  x\nhas type Nat")
   })
+  it("spells the name that Lean gives an error behind the severity", () => {
+    expect(formatLeanDiagnostic({ ...run(1).diagnostics[1]!, severity: "error", name: "lean.invalidField" })).toBe("error(lean.invalidField): lean/TsLean/B.lean:1:0: unused variable")
+  })
   it("the run's text is every diagnostic, then every other line", () => {
     expect(leanRunText(run(1))).toBe(
       ["error: lean/TsLean/A.lean:4:15: Type mismatch\n  x\nhas type Nat", "warning: lean/TsLean/B.lean:1:0: unused variable", "✖ [3/7] Building TsLean.A", "error: build failed"].join("\n"),

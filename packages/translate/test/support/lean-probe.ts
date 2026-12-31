@@ -17,10 +17,10 @@ export interface LeanOutcome {
   readonly output: string
 }
 
-/** The text of a run, in the shape the raw `lake` output had: `file:line:column: severity: message` per
+/** The text of a run, in the shape the raw `lake` output had: `file:line:column: severity: message` (`severity(name)` when Lean names it) per
  * diagnostic, then the other lines. Callers match on content (`not.toContain("error")`, `KEYCASE n verdict`). */
 export const renderRun = (run: LeanRun): string => {
-  const rows = [...run.diagnostics.map((d) => `${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`), ...run.lines]
+  const rows = [...run.diagnostics.map((d) => `${d.file}:${d.line}:${d.column}: ${d.severity}${d.name === undefined ? "" : `(${d.name})`}: ${d.message}`), ...run.lines]
   return rows.length === 0 ? "" : `${rows.join("\n")}\n`
 }
 

@@ -39,6 +39,8 @@ export interface LeanDiagnostic {
   readonly line: number
   readonly column: number
   readonly severity: "error" | "warning" | "info"
+  /** The name that Lean gives some errors and warnings (`lean.invalidField`). Only a run of `lean` itself says it: Lake leaves it out. */
+  readonly name?: string
   /** A multi-line message kept whole (`\n`-joined). */
   readonly message: string
 }
