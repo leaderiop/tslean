@@ -465,7 +465,8 @@ Cases:
 - T-P6-593 — The screen of `verify` leaves out that the model may have stopped where Node goes on (critical path)
 - T-P6-635 — `verify` prints `PROVEN` beside a failed audit: a theorem is PROVEN only when no step that failed or did not run says anything about it (critical path; after T-P6-615)
 - T-P6-628 — `ts-lean analyze` calls a counterexample of a method a fault of ts-lean, where Node only has no object to call it on (after T-P6-610)
-- T-P6-637 — `ts-lean analyze` asks the solver for the arguments of the constructor, so that a counterexample of a method is replayed (after T-P6-628)
+- T-P6-637 — `ts-lean analyze` replays a counterexample of a method on an object that a call of its class makes, where the constructor stores its arguments (after T-P6-628)
+- T-P6-782 — `ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields: today a false claim about such a field stays `unconfirmed` (after T-P6-637)
 - T-P6-639 — `ts-lean analyze` says "encoder bug" of an optional parameter or a tuple that the function does not read, and loses the counterexample (after T-P6-628)
 - T-P6-770 — A field name with a lone surrogate ends the translation of the whole project, where one declaration should have been refused or left without an oracle
 - T-P6-772 — An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project (after T-P6-770; no program is known that shows it)

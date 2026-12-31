@@ -1,6 +1,6 @@
 ---
 id: T-P6-637
-title: "`ts-lean analyze` asks the solver for the arguments of the constructor, so that a method is replayed"
+title: "`ts-lean analyze` replays a method on an object that a call of its class makes"
 phase: P6
 lane: drt
 status: claimed
@@ -32,9 +32,13 @@ ccr: CCR-EL-778                     # reserve CCR-EL-NNN in the claim commit if 
 # T-P6-637 — A method is replayed on an object that its constructor makes
 
 > **Filed 2026-12-29 under PROTOCOL §16** (O6) by obj-O6 on the coordinator's order, from the handoff of T-P6-628.
+>
+> **Narrowed 2026-12-31** by obj-O9 on the coordinator's order. This task covers a constructor that stores its arguments: `analyze` looks for the call that
+> makes the object, and does not ask the solver for the arguments. A counterexample of a method on a field that the constructor computes
+> (`this.n = Math.abs(n)`, `this.ok = n > 0`) still answers `unconfirmed`. T-P6-782 takes that, with instruction 2 below.
 
 ## Goal
-A counterexample of a method or a get accessor is replayed in Node and in Lean, and is REFUTED when Node confirms it.
+A counterexample of a method or a get accessor is replayed in Node and in Lean, and is REFUTED when Node confirms it, for a class whose constructor stores its arguments.
 
 ## Why
 The solver gives the object of the call as a record of its fields. Only the constructor makes an object of the class, so since T-P6-628 `analyze` says `not replayed: the input is an object of the class …`, and every counterexample of a method stays unconfirmed. In principle the solver can be asked for the arguments of the constructor instead: the object that the constructor returns for them is the input, and one that no caller can have is never asked about.
@@ -54,13 +58,13 @@ export class Low {
 
 ## Instructions
 1. Red first: the program above with a method and a get accessor; a constructor that refuses some arguments with a `throw`; one that changes what it is given (`this.n = Math.abs(n)`); a class whose constructor the encoder cannot read.
-2. The input of the query is the arguments of the constructor. The object is what the encoding of the constructor returns, and a model for which it throws is no input.
+2. (T-P6-782) The input of the query is the arguments of the constructor. The object is what the encoding of the constructor returns, and a model for which it throws is no input.
 3. The replay hands those arguments to the entry with `made`, on both sides. Never a record of fields.
 4. Where the encoder cannot read the constructor, or the class has none that can be called, the answer stays `not replayed`.
 5. BOUNDED must not become narrower without a word: an object that a method has changed after it was made is a value of the class too, and the constructor alone does not give it. Say in the spec and in the row what the answer covers, and decide whether BOUNDED still asks about every record.
 
 ## Acceptance criteria
-- [ ] The programs of instruction 1: a counterexample is REFUTED with the arguments of the constructor in the row, and Lean agrees; red before the change
+- [ ] A constructor that stores its arguments (`Low` above, a method and a get accessor; one that refuses some arguments with a `throw`): a counterexample is REFUTED with the arguments of the constructor in the row, and Lean agrees; red before the change. A constructor that computes a field: T-P6-782
 - [ ] No REFUTED for an object that the constructor cannot make
 - [ ] No answer says more than it covers (instruction 5), with a row for a method that writes a field
 - [ ] Hand-applied mutants of the changed lines are killed
@@ -76,3 +80,6 @@ export class Low {
 ### 2026-12-31T09:35Z · obj-O9 · claimed
 - Branch `tsl/T-P6-637`, on main, on the coordinator's order. Nothing of it was on main or on a branch. Since it was filed, T-P6-648 finds the call that makes an object of a class where it is a parameter. First slice: the same search for the object that a method or a get accessor is called on, and Node calls the member on what that call makes; the solver is asked as before.
 - Counted first: the scored parts of std-semver, tempo and zod have no method that is built (one constructor in zod), so it brings no verdict there.
+
+### 2026-12-31T12:34Z · obj-O9 · narrowed (coordinator's order)
+- The first criterion covers constructors that store their arguments. Computed fields, and the solver asked for the arguments, are T-P6-782.
