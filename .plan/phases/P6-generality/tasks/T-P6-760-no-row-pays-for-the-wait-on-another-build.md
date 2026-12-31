@@ -141,14 +141,39 @@ T-P6-754 had the same cause in `tests/stryker-lean-skip.test.ts`, but its repair
 2. One way for all of them. To be tried first: the shared targets are built before the rows, in one place that waits for the lock without a limit and gives the build its own. The rows then find them built.
 3. `build-lock.ts` and the limits of the product stay as they are.
 
+## The list, and how it was found
+From the records, which hold every file that a measured test file looked at. A file that takes the lock of a build (`flock`) and looks into `.lake/build/` of the worktree builds there. On 2026-12-31 these were 80 files. A file that runs only in vitest has no such record, so the list does not see it.
+
+`await sharedLean(...)` stands at the top of 72 test files, with the targets that their rows build. The files that import `lean-probe.ts` get it from there, only when somebody builds in the folder at that moment (`sharedLeanIfBusy`).
+
+| targets | files | which |
+|---|---|---|
+| `TsLean` | 36 | analyze-type-valid, clock-reads, date-zones, dates-against-node, derived-class-constructor, drt-blind-spots, drt-class-heritage, drt-class-member-kinds, drt-class-type-positions, drt-closure-at-its-place, drt-derived-field-names, drt-dropped-void, drt-exact-optional-field, drt-generic-type-declarations, drt-literal-tag-unions, drt-post-state, drt-primitive-unions, drt-record-member-union, drt-record-wider-value-plain, drt-tag-of-an-encoded-variant, drt-thrown-constants, drt-thrown-dictionary, drt-types-of-a-module-cycle, drt-uncaught-syntax-error, drt-variant-shape-collision, drt-zones, effect-data-channel, effect-oracle, effect-oracle-port-data, lean-of-recordings, libraries-against-node, oracle-native, oracle-post-state, written-export, zone-window, zones-against-node |
+| `TsLean`, `TsLeanJudge` | 22 | analyze-class-objects, axiom-audit, compiled-fixpoint, cross-module-ref, gave-up, generality-proofs-step, lean-wall, lean-wall-reach, library-takes-no-part-cli, merged-values, model-stops, module-isolation, oracle-build, overloaded-declaration, proven-limits, proven-needs-every-step, statement-assumptions, theorem-notes-on-screen, tsl-census-e2e, two-numbers, verify-interrupt, walled-build |
+| `tsl-oracle` | 5 | analyze, analyze-lean-replay, drt-gate, effect-gate-corpus, oracle |
+| `TsLean`, `TsLeanCorpus`, `TsLeanProofs`, `TsLeanJudge` | 2 | verify, verify-shipped-build |
+| `TsLean`, `TsLeanCorpus` | 2 | check-steps-empty, lean-reserved-names |
+| `TsLean`, `TsLeanCorpus`, `TsLeanJudge` | 1 | every-name-has-an-owner |
+| `tsl-oracle`, `TsLeanJudge` | 1 | report |
+| `tsl-oracle`, `TsLeanProofs`, `TsLeanJudge` | 1 | verify-project |
+| `TsLeanCorpus.Apps.TaggedDataUnion` | 1 | adapter-effect |
+| `TsLean`, `TsLean.Tests.MinusZero` | 1 | minus-zero-census |
+
+## The way
+`tests/support/shared-lean.mjs` runs while the file is loaded, before a row has begun. It asks Lake whether the targets are built (`--no-build`); then it waits for nobody. Else it waits for its turn and for the lock of the folder without a limit, says every 10 s what it waits for, and builds with a limit of its own, 900 s, the one that `ts-lean drt` gives the oracle. A target that is missing or broken fails with the output of Lake.
+
+What stays open:
+- `sharedLeanIfBusy` looks once. A build that begins after that look and before the first row can still cost a row its time.
+- `verify` reads the times of all compiled files of the folder. In a new worktree `verify-shipped-build` was red alone once, because `verify.test.ts` was building `TsLeanProofs` there for the first time and a file was gone between the listing and the look (`ENOENT … TsLeanProofs/VisibleFields.olean`, `packages/cli/src/lean/compiled.ts:42`). That file and `verify-project` now have `TsLeanProofs` built before their rows. The product is as it was, so `verify` can meet this wherever somebody else builds in the same folder.
+
 ## Acceptance
-- [ ] The list is in this task, with the way in which it was found
-- [ ] A row holds the lock on purpose for longer than the limit of the row that needs the build, and that row is green; before the change it is red
-- [ ] A build that itself takes too long is still red, and says so
-- [ ] A run of the one file by hand, without the gate, works in the same way
-- [ ] A target that is missing or cannot be built still fails with its own message, never with a silent wait without end
-- [ ] No limit was made longer to get there
-- [ ] A new test that builds in the shared folder without this way is named by a check, or the task says why that cannot be
+- [x] The list is in this task, with the way in which it was found
+- [x] A row holds the lock on purpose for longer than the limit of the row that needs the build, and that row is green; before the change it is red
+- [x] A build that itself takes too long is still red, and says so
+- [x] A run of the one file by hand, without the gate, works in the same way
+- [x] A target that is missing or cannot be built still fails with its own message, never with a silent wait without end
+- [x] No limit was made longer to get there
+- [x] A new test that builds in the shared folder without this way is named by a check, or the task says why that cannot be
 - [ ] `pnpm check` exits 0
 
 ## Handoff log
