@@ -43,6 +43,7 @@ Script: `/tmp/claude-1002/s/246516205687/scratchpad/definition-size/largest-list
 2. Say how near the recorded programs and the fixture projects are to it (`scripts/lean-of-recordings.mjs` of T-P6-722 compiles them all).
 3. The clean form: the emitted text does not reach the limit. Either the constants of a large literal stand in small definitions of their own, or the literal is written in parts. The theorems still hold by `rfl` or `simp`, as now. Not a refusal by size, and not a raised limit.
 4. Small literals keep their text.
+5. Take along (left by T-P6-683, found by its reviewer): the comment at the head of `packages/translate/test/support/value-printer.ts` says that `-0` and `0` have one term. Since T-P6-683 they have two; a missing key and one that holds `undefined` still have one.
 
 ## Acceptance criteria
 - [ ] The table of instruction 1, before and after
