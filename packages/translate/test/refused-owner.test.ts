@@ -90,7 +90,7 @@ describe("emissions that did not elaborate are emitted or refused, located (T-P2
     expect(text).toContain("-- TSL-E507: function Named.m: uses the type Named")
   })
 
-  it("refuses, located at the declaration, a union's common field read without narrowing and a literal tagged by a union value", async () => {
+  it("refuses, located at the declaration, a union's common field read without narrowing; a literal tagged by a union value is emitted (T-P6-338)", async () => {
     const { moduleOf, status } = await fixture()
     for (const fn of ["common", "commonElem", "build"]) expect(status.get(`plain.ts#${fn}`), fn).toEqual({ status: "extracted", codes: [] })
     const translation = translate([moduleOf(PLAIN)])
@@ -100,11 +100,11 @@ describe("emissions that did not elaborate are emitted or refused, located (T-P2
     }
     expect(outcome("common")).toEqual({ code: "TSL-E500", line: 5, column: 23 })
     expect(outcome("commonElem")).toEqual({ code: "TSL-E500", line: 6, column: 27 })
-    expect(outcome("build")).toEqual({ code: "TSL-E512", line: 8, column: 22 })
+    expect(outcome("build")).toBe("emitted")
     const text = moduleText(moduleOf(PLAIN)).join("\n")
-    expect(text).not.toMatch(/^def (common|commonElem|build) /m)
+    expect(text).not.toMatch(/^def (common|commonElem) /m)
     expect(text).toContain("-- TSL-E500: function common:")
-    expect(text).toContain("-- TSL-E512: function build:")
+    expect(text).toMatch(/^def build /m)
   })
 
   it("reads a tag-narrowed data-class value through its variant: every row agrees with Node in the real Lean compiler", { timeout: 600000 }, async () => {
