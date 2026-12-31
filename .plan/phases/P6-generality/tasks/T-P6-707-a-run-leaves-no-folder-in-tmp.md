@@ -21,6 +21,7 @@ touches:
   - "packages/cli/test/lean-wall.test.ts"
   - "tests/memory-scope.test.ts"
   - "tests/test-reuse.test.ts"
+  - "tests/test-reuse-during.test.ts"
 kpis: []
 adrs: []
 evidence: []
