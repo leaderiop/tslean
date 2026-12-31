@@ -3,7 +3,7 @@ id: T-P6-795
 title: "The recorder of the TSIR keeps one TypeScript process for many programs"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T21:17Z
 size: S
@@ -76,3 +76,9 @@ ccr: null
 ### 2026-12-31T22:14Z · a091-successor-2 · review → review (one row asked for by ab8aa09ce4c03d8c2)
 - Did: a row at the end of `tests/record-tsir.test.ts`, "records what the files hold now, also when they changed since the kept process read them". It fails without `invalidateAll` in `scripts/lib/kept-typescript.mjs`. `recordKept` takes the root as `record` does, so that the row needs no folder in the repository.
 - Runs: that row with the line and without it; both typechecks.
+
+### 2026-12-31T22:17Z · obj-O7-rev-421 · review → done (head bb57c7407)
+- Read: the whole change over 914a0d031. The key holds the root and every compiler option as TypeScript reads it; each program gets a new checker; the shares of the full check keep no process, so main compares the two ways.
+- Run on bb57c7407: `tests/record-tsir.test.ts` 22/22. Run on 1d62a0d22, from which this head differs by one row and the `home` of `recordKept`: `record-tsir.mjs --check` with the kept process, 598 recordings as they should be, and no TypeScript process left behind.
+- Hand mutants: 9. Eight were killed at once; without `invalidateAll` a file that changes during a run gave an old text without a word. It has a row now, and is killed.
+- From the author, not run by me: the reversed order, the costs and the memory, the 15 test files and the quick checks.
