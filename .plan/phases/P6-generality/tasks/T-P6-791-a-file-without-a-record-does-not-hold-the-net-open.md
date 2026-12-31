@@ -21,6 +21,7 @@ touches:
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "tests/memory-scope.test.ts"
+  - "tests/source-rows-guard.test.ts"
 kpis: []
 adrs: []
 evidence: []
