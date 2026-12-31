@@ -371,3 +371,6 @@ Arithmetic on fractions (T-P11-02 to T-P11-05).
 - **`check-gate-readers.mjs --any` on 7a69be675:** exit 0, run by me and by the author after his entry was written; 1,224 of 1,235 test files had a record that counts at that moment, while the gate still ran.
 - **Mistakes by hand:** three by the author, each killed. None by me.
 - **After the landing:** the mutants of T-P6-717 that the change of the library calls for run on `main` within 24 h, by a868d9042a7000864 (§9).
+
+### 2026-12-31T03:24Z · obj-O1-rev-262 · correction of my last entry
+- "The mutants of T-P6-717" is wrong there: 717 is the number of the DRT mutants, and T-P6-717 is another task. All 717 run on `main` once, by a868d9042a7000864, when T-P6-627 is on `main` too, or from 15:57 on 2026-12-31 without it.
