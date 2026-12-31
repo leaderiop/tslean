@@ -3,7 +3,7 @@ id: T-P6-792
 title: "A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused"
 phase: P6
 lane: translate
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T20:27Z
 size: M
@@ -97,12 +97,33 @@ The front end types the read rightly (`option`, `none: "both"`), and Lean has th
 5. The Lean text of every program that builds today stays the same.
 
 ## Acceptance criteria
-- [ ] a row for each read and each element type of the table, equal to Node, red before: a stored `null`, a stored `undefined`, a value, a missing key or index
-- [ ] rows for what is done with the result: `=== null`, `=== undefined`, `== null`, `??`, `typeof`, narrowed and returned, and `find` with a type predicate
-- [ ] rows for nested containers (`Map` of lists, list of records with such a field) and for a module constant
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] a row for each read and each element type of the table, equal to Node, red before: a stored `null`, a stored `undefined`, a value, a missing key or index
+- [x] rows for what is done with the result: `=== null`, `=== undefined`, `== null`, `??`, `typeof`, narrowed and returned, and `find` with a type predicate
+- [x] rows for nested containers (`Map` of lists, list of records with such a field) and for a module constant
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] the random programs of the reviewer give no other value than Node
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - `findLast`, and `pop` and `shift` in the forms that have no model today: they have none for a list of `number` either.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T21:45Z · obj-O7-rev-421 · in-progress → review (head c5a9d0db6)
+- **Did:** `xs[i]`, `xs.at(i)`, `xs.find(f)`, `m.get(k)` and `r[k]` over elements `T | null` or `T | null | undefined` have Node's value, plain and through `?.`; so has `t?.[0]` of a member that may be `null`. The read is a `TsLean.Nilable`: a stored `null` stays `null`, and what is not there is `undefined`. One function joins, `flattenOption` in `optional-chain.ts`; `pop` and `shift` use it too. `withNilsOf` in `absentable.ts` takes a read to the nils that the checker left; a nil that the type leaves out is a model failure.
+- **Look here first:** `elementRead` in `claims.ts` (its own commit). An instance of a generic function at `T = number | null` was read with `undefined` only, and ended in a model failure on a stored `null`.
+- **Rows:** `element-that-may-be-null.test.ts`: 98 functions, each at 4 arguments, equal to Node in real Lean, with no external left; the refused forms are listed by name beside them. The refused reads in five older tests are now rows with values: `reads-of-an-absent-tuple`, `optional-element-both-nils`, `present-by-claimed-intersection`, `record-plain-map-reads`, `nested-option`.
+- **Lean text that changes** (4,415 files of all recorded programs, before and after, with the numbers of the temporaries left out). Each definition reads from a list, a map, an object or a tuple that may hold `null`; no other definition changes:
+  - Refused before: `nullFind` (`unsound-programs/src/t427.ts`; it now stops in the model, because its claim is false); `nilMember`, `nullMember`, `nullNarrowed` (`reads-of-an-absent-tuple`); `chainedNull` (`present-by-claimed-intersection`); `nilElements`, `nullElements`, `nullValues` (`optional-element-both-nils`).
+  - An external without a model before: `atBoth`, `isNull`, `isUndefined`, `mget`, `narrowed`, `orDefault`, `plainAt`, `plainGet`, `point` (`nilable-externals`); `bangAt`, `bangGet`, `castAt`, `castGet` (`nilable-assertions`); `idxNull`, `mapGetNull` (`null-undef`). Their 9 declarations of `at` and `Map.get` are gone from `External.lean`.
+  - Not in that comparison: the fixtures that this branch edits after it, and what the merge of main brought.
+- **Hand mutants:** 10, all killed. One survived at first (a kept name whose type has no nil took a stored `null` for an absent element); its row is `nullElementHeld` in `present-by-claimed-intersection`.
+- **Still refused, by name:** of a value that may be `null` or `undefined`, `typeof x === "number"`, `x === value` and `o?.f` of a field that may be `null`; `t?.[k]` of a member that is only `null`. In a generic function at such a `T` the front end refuses most reads where `undefined` stands beside `T` (TSL-E123, TSL-E246). None is a first or only cause in the five real programs that are judged: `.plan/reports/P6-open-task-uses/README.md`.
+- **Runs on c5a9d0db6** (main 4ef5eafc1 merged): packages typecheck clean; `record-tsir --check` 601 recordings; the new test and seven others that this touches, 61/61; `guards`, `static-steps`, `test-lists` green.
+- **Runs before that merge:** the light suites of translate and tsir 5999; 19 test files that name a nil, 242; 18 Lean tests, 161 of 163; `source-rows` 86; `source-readers` 375 of 376. The reds:
+  - `nested-option` held the old refusal; corrected, green.
+  - `gates-on-the-repository` ended at its limit of 100 s under load; alone 8/8.
+  - **Still red here:** `hidden-arguments-end-to-end`, four programs with `Object.groupBy`. That is the known red of T-P6-786; its repair is 151fbdb4a on `tsl/P-R786`, not in this branch.
+- **Not run:** `pnpm check` (the sentinel), `gate-readers`, and the full front and Lean suites.
+- **Next:** the review by a4acaf9379d5cf3d7. The branch holds T-P6-786 and lands after it and after T-P6-312; then I rebase and run `record-tsir --check` again.
