@@ -34,6 +34,10 @@ describe("one rule for the levels", () => {
     ["an opaque built-in", { modelFault: "possible", stops: [TO_FIXED], opaques: ["X.External.toFixed"] }, "L1", "reaches Number.toFixed (a.ts:6), of which Lean knows nothing"],
     ["an opaque constant without a place", { opaques: ["X.External.toFixed"] }, "L1", "reaches X.External.toFixed (f), of which Lean knows nothing"],
     ["an opaque constant, and nothing judged", { modelFault: "not-determined", stops: null, opaques: ["X.External.toFixed"] }, "L1", "reaches X.External.toFixed (f), of which Lean knows nothing"],
+    ["an opaque constant of our own library", { opaques: ["TsLean.JsVoid.of"] }, "L5", null],
+    ["the same, and nothing judged", { modelFault: "not-determined", stops: null, opaques: ["TsLean.JsVoid.of"] }, "L3", "where the model may stop was not judged"],
+    ["a library whose name begins as ours does", { opaques: ["TsLeanCorpus.External.toFixed"] }, "L1", "reaches TsLeanCorpus.External.toFixed (f), of which Lean knows nothing"],
+    ["one of ours that can hide a stop", { modelFault: "possible", stops: [TO_FIXED], opaques: ["TsLean.hides"] }, "L1", "reaches Number.toFixed (a.ts:6), of which Lean knows nothing"],
     ["Lean rejects its module", { build: "not-built" }, "L0", "Lean rejects its module, or one that the module imports"],
     ["built without it", { build: "missing" }, "L0", "its module was built without it"],
     ["no build", { build: "not-determined" }, "L0", "whether Lean accepts it is not known"],
@@ -95,6 +99,10 @@ describe("a project", () => {
         "export const ignores = (n: number): number => { const s = n.toFixed(2); return s === \"\" ? 1 : 1 }",
         "export const half = (n: number): number => n / 2",
         "export const greeting = (s: string): string => \"hello \" + s",
+        "export const each = (f: (n: number) => void, n: number): number => { f(n); return 1 }",
+        "export const drop = (n: number): number => each((x) => x, n)",
+        "export const plain = (n: number): void => { each((x) => { }, n) }",
+        "export const vals = (n: number): (() => void) => () => n",
         "",
       ].join("\n"),
     })
@@ -116,6 +124,11 @@ describe("a project", () => {
   it("a function that throws the answer of an opaque built-in away is not L2 either: how an answer flows is not followed", () => {
     expect(level("v:m.ts#ignores").reached).toBe("L1")
   })
+  it("a value that is dropped is no built-in without a model", () => {
+    const rows = ["drop", "plain", "vals"].map((name) => report.declarations.find((d) => d.id === `v:m.ts#${name}`)!)
+    expect(rows.map((d) => d.opaques)).toEqual(rows.map(() => ["TsLean.JsVoid.of"]))
+    expect(rows.map((d) => [d.level.reached, d.level.opaque])).toEqual(rows.map(() => ["L2", []]))
+  })
   it("with a comparison that agreed, only the function that cannot stop is safe", () => {
     const compared = levelsOf(report.declarations.map((d) => (d.node === null ? d : { ...d, node: { compared: "itself", by: null, reason: null } })))
     expect(level("v:m.ts#half", compared)).toMatchObject({ reached: "L3", next: "the model may stop in 1 place, the first / (line 6): nonIntegral, unsafeNumber" })
@@ -123,8 +136,8 @@ describe("a project", () => {
     expect(level("v:m.ts#digits", compared).reached).toBe("L1")
   })
   it("the summary counts them, and the text has the level of each row", () => {
-    expect(report.summary).toMatchObject({ L0: 1, L1: 3, L2: 2, L3: 0, L4: 0, L5: 0 })
-    expect(printed).toContain("verify: levels of the 6 functions and constants, each with all below it: L0 seen 1, L1 partial 3, L2 modelled 2,")
+    expect(report.summary).toMatchObject({ L0: 1, L1: 3, L2: 6, L3: 0, L4: 0, L5: 0 })
+    expect(printed).toContain("verify: levels of the 10 functions and constants, each with all below it: L0 seen 1, L1 partial 3, L2 modelled 6,")
     expect(printed).toContain("verify: no model of Number.toFixed (m.ts:3): 2 functions or constants at L1 for it: digits, price")
     expect(printed).toContain("  v:m.ts#digits: L1 · extracted")
   })
@@ -134,7 +147,7 @@ describe("a project", () => {
     const said = [expect.stringMatching(/^report\.declarations\[\d+\]\.level: the row gives L1, with what stops the next level$/)]
     expect(edited({ next: "nothing" })).toEqual(said)
     expect(edited({ opaque: [] })).toEqual(said)
-    expect(edited({ reached: "L2" })).toEqual([...said, "report.summary.L1: the rows give 2", "report.summary.L2: the rows give 3"])
+    expect(edited({ reached: "L2" })).toEqual([...said, "report.summary.L1: the rows give 2", "report.summary.L2: the rows give 7"])
     expect(validateReport({ ...report, summary: { ...report.summary, L5: 1 } })).toEqual(["report.summary.L5: the rows give 0"])
   })
 })

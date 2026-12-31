@@ -55,15 +55,19 @@ const NOT_BUILT: Readonly<Record<string, string>> = {
 
 const place = (use: OpaqueUse): string => `${use.operation} (${use.line === null ? idName(use.decl) : `${idModule(use.decl)}:${use.line}`})`
 
-/** The uses of `row`, its own first. A constant for which no place was found is named itself: nothing that is reached goes without a word. */
+/** The opaque constants that stand for something of the program. Ours are none: `TsLean.JsVoid.of` hides a value that nobody may read. The names decide, for no
+ * generated library may have the root `TsLean` (`RESERVED_LEAN_ROOTS`). One of ours that can hide a stop has its place in `stops`. */
+const unmodelled = (row: LevelRow): readonly string[] => row.opaques.filter((name) => !name.startsWith("TsLean."))
+
+/** The uses of `row`, its own first. One that reaches such a constant has at least one: the constants are named themselves where no use has a place. */
 function opaqueUses(row: LevelRow, rowOf: ReadonlyMap<string, LevelRow>): readonly OpaqueUse[] {
   const uses = [row.id, ...row.deps].flatMap((id): OpaqueUse[] => {
     const at = rowOf.get(id)
     if (at === undefined) return []
-    if (at.stops === null) return at.opaques.map((operation) => ({ operation, decl: id, line: null }))
+    if (at.stops === null) return unmodelled(at).map((operation) => ({ operation, decl: id, line: null }))
     return at.stops.filter((s) => s.through === null && s.reasons.includes("outside")).map((s) => ({ operation: s.operation, decl: id, line: s.line }))
   })
-  return uses.length > 0 ? uses : row.opaques.map((operation) => ({ operation, decl: row.id, line: null }))
+  return uses.length > 0 ? uses : unmodelled(row).map((operation) => ({ operation, decl: row.id, line: null }))
 }
 
 /** The level of each of `rows`, which are all the declarations of a report. */

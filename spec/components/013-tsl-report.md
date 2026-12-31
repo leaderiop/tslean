@@ -631,15 +631,19 @@ about a function that Node never ran does not lift it: the row shows the theorem
 
 `next` says in words what stops the next level, and is `null` at `L5`. `opaque` lists each use of a built-in without a
 model that the declaration reaches: `operation` (as TypeScript has it), `decl` (the declaration that uses it) and `line`. Where
-no place was found, `operation` is the Lean constant and `line` is `null`; a use is never left out.
+no place was found, `operation` is the Lean constant and `line` is `null`. A declaration that reaches such a built-in has at least
+one entry; one without a place can be missing beside one that has a place.
 
 - **The flow of an answer is not followed.** A function that calls such a built-in and throws the answer away stays at `L1`
   too. It is no lower than it should be anywhere in the generality libraries: each of their 11 functions that reach one returns
   what depends on it.
 - **`L2` is not "answers everywhere".** A place where the model stops on an input (`stops`: a fraction, a case that the model
   does not cover) takes nothing from `L2` and `L3`: an input outside the model is counted in the comparison with Node. It stops `L4`.
+- **What `TsLean` declares itself is no built-in without a model.** `TsLean.JsVoid.of` is opaque on purpose: it hides the value of a call
+  that is dropped, which nobody can read by its type. It is in `opaques` and takes nothing from the level.
 - **`L4` is no theorem.** It is the judgement of §2.2, read from the definitions after the build. A theorem that excludes the
-  stops for some inputs does not give `L4`. It speaks of the model's own stops, and not of an error that the program throws.
+  stops for some inputs does not give `L4`. It speaks of the model's own stops. It does not say that the
+  function ends, nor that the program throws no error.
 - **A type** is at `L0` or `L2`: it is never run. One that reaches an opaque constant is at `L1`.
 - A project has no DRT report (§2.3), so `verify` gives no level above `L2` there.
 
