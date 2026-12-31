@@ -18,6 +18,7 @@ beforeEach(() => {
   vi.stubEnv("PATH", pathWithFixedStartTimes(dir))
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllEnvs()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -635,14 +636,19 @@ describe("the memory guard (T-P6-157)", () => {
   })
   it("a run reads the memory while others are ahead of it: a low reading counts for a whole window", async () => {
     const first = await acquireSlot({ dir: slots, kind: "full" })
-    const memory = { free: 1 }
-    const waiting = guarded(0.9, memory, { kind: "full", idleWindowMs: 600 })
-    await pause(800)
-    memory.free = 50
-    first.release()
-    const released = Date.now()
-    const second = await waiting
-    expect(Date.now() - released).toBeGreaterThanOrEqual(500)
+    const began = performance.now()
+    let lastLow: number | null = null
+    // The way is free at the moment of a low reading, and every later one is high. The window counts from that reading, on the clock of the queue: a busy machine makes the wait longer, never shorter (T-P6-747).
+    const readMemory = () => {
+      if (lastLow !== null) return 50
+      if (performance.now() - began >= 800) {
+        lastLow = performance.now()
+        first.release()
+      }
+      return 1
+    }
+    const second = await guarded(0.9, { free: null }, { kind: "full", idleWindowMs: 600, readMemory })
+    expect(performance.now() - lastLow!).toBeGreaterThan(600)
     second.release()
   })
   it("memory that never comes back: the run starts after the longest wait, and its readings say so", async () => {
@@ -879,19 +885,22 @@ describe("the memory pressure (T-P6-282)", () => {
     slot.release()
   })
   it("little memory and pressure share one longest wait, and the reason names what is lacking now", async () => {
+    // The clock on which the queue adds up the wait goes on by nine minutes at once. Two such jumps end one wait of ten minutes, and no wait of a reason by itself (T-P6-747).
+    const clock = performance.now.bind(performance)
+    let ahead = 0
+    vi.spyOn(performance, "now").mockImplementation(() => clock() + ahead)
     const state = { pressure: 0.4, free: 2 }
-    const waiting = guarded(state, { minMemory: 10, readMemory: () => state.free, memoryWaitMs: 2000 })
+    const waiting = guarded(state, { minMemory: 10, readMemory: () => state.free, memoryWaitMs: 600_000, timeoutMs: 20_000 })
     await until(() => expect(reason()).toMatch(/^2\.0 GiB of memory available, below 10\.0 GiB and 40\.0 % of the last minute lost to waits for memory, above 10\.0 % \(it waits/))
-    const seen = Date.now()
     state.pressure = 0
     await until(() => expect(reason()).toMatch(/^2\.0 GiB of memory available, below 10\.0 GiB \(it waits/))
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    Object.assign(state, { pressure: 0.4, free: 30 })
-    const changed = Date.now()
+    ahead += 540_000
+    state.pressure = 0.4
+    await until(() => expect(reason()).toMatch(/ and 40\.0 % of the last minute lost/))
+    state.free = 30
+    await until(() => expect(reason(), "nine minutes are no ten").toMatch(/^40\.0 % of the last minute lost to waits for memory, above 10\.0 % \(it waits/))
+    ahead += 540_000
     const slot = await waiting
-    // A wait of its own for the pressure would begin here and take 2 s.
-    expect(Date.now() - changed).toBeLessThan(1000 + 900)
-    expect(Date.now() - seen).toBeGreaterThanOrEqual(1000)
     expect(slot.measure).toMatch(/, 40\.0 % of the last minute lost to waits for memory, above 10\.0 % after a wait of/)
     slot.release()
   }, 30_000)

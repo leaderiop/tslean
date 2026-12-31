@@ -22,7 +22,16 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
     const { dir, start } = world({ "a/x": "1" })
     writeFileSync(path.join(dir, "hold-slow-quick"), "")
     writeFileSync(path.join(dir, "hold-a"), "")
-    const notes = (): { mayTake: number; groups: number[]; pid: number }[] => (existsSync(path.join(dir, "slots")) ? readdirSync(path.join(dir, "slots")) : []).filter((name) => name.startsWith("beside-")).map((name) => JSON.parse(readFileSync(path.join(dir, "slots", name, "owner.json"), "utf8")))
+    // A note goes away with its folder in two steps: one that has lost its file already is none, as for the queue.
+    const read = (name: string): { mayTake: number; groups: number[]; pid: number }[] => {
+      try {
+        return [JSON.parse(readFileSync(path.join(dir, "slots", name, "owner.json"), "utf8"))]
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
+        throw error
+      }
+    }
+    const notes = () => (existsSync(path.join(dir, "slots")) ? readdirSync(path.join(dir, "slots")) : []).filter((name) => name.startsWith("beside-")).flatMap(read)
     const child = start()
     const ended = new Promise((resolve) => child.on("exit", resolve))
     await until(() => notes()[0]?.groups.length === 1)
