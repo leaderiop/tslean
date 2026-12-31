@@ -219,22 +219,19 @@ describe("reservedLayer and reservingFresh", () => {
 describe("layoutProblems (TSL-E510)", () => {
   const problems = (paths: readonly string[], root = R) => leanNames(indexProgram(paths.map((p) => mod(p))), root).layoutProblems()
   const message = (path: string, suffix: string, why: string) => ({ code: "TSL-E510", module: path, message: `module ${path} maps to the Lean module <Root>.${suffix}, ${why}` })
-  const notComponent = (bad: string) => `and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file`
-  const LAYOUT = "which the generated layout reserves (<Root>.External, <Root>.Shapes, <Root>.Oracle, <Root>.<M>.Oracle): rename the file"
+  const notComponent = (bad: string) => `and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits): rename the file`
 
   it("an ordinary layout has none", () => {
     expect(problems(["apps/a.ts", "lib/b-c.ts", "x/external.ts", "shapes/x.ts", "a/oracles.ts", "z9/y.ts"])).toEqual([])
   })
 
-  it("a component that is not a letter then letters and digits, or is a keyword", () => {
+  it("a component that is not a letter then letters and digits; a keyword gets a `_` (T-P6-325)", () => {
     expect(problems(["1a.ts"])).toEqual([message("1a.ts", "1a", notComponent("1a"))])
     expect(problems(["a$.ts"])).toEqual([message("a$.ts", "A$", notComponent("A$"))])
     expect(problems(["ok/b$c/d.ts"])).toEqual([message("ok/b$c/d.ts", "Ok.B$c.D", notComponent("B$c"))])
     expect(problems(["a/b$.ts"])).toEqual([message("a/b$.ts", "A.B$", notComponent("B$"))])
-    expect(problems(["type.ts"])).toEqual([message("type.ts", "Type", notComponent("Type"))])
-    expect(problems(["a/prop.ts"])).toEqual([message("a/prop.ts", "A.Prop", notComponent("Prop"))])
-    expect(problems(["sort/a.ts"])).toEqual([message("sort/a.ts", "Sort.A", notComponent("Sort"))])
-    expect(problems(["types.ts", "a9.ts", "a/b1c.ts"])).toEqual([])
+    expect(problems(["type.ts", "a/prop.ts", "sort/a.ts", "types.ts", "a9.ts", "a/b1c.ts"])).toEqual([])
+    expect(["type.ts", "a/prop.ts", "sort/a.ts", "types.ts"].map(moduleNamespace)).toEqual(["Type_", "A.Prop_", "Sort_.A", "Types"])
   })
 
   it("a component spelled like the root or TsLean", () => {
@@ -246,12 +243,9 @@ describe("layoutProblems (TSL-E510)", () => {
     expect(problems(["ts-lean-corpus.ts"], "MyProj")).toEqual([])
   })
 
-  it("the reserved layout modules: External and Shapes alone, Oracle first or last, without case", () => {
-    expect(problems(["external.ts"])).toEqual([message("external.ts", "External", LAYOUT)])
-    expect(problems(["Shapes.ts"])).toEqual([message("Shapes.ts", "Shapes", LAYOUT)])
-    expect(problems(["oracle/a.ts"])).toEqual([message("oracle/a.ts", "Oracle.A", LAYOUT)])
-    expect(problems(["a/oracle.ts"])).toEqual([message("a/oracle.ts", "A.Oracle", LAYOUT)])
-    expect(problems(["ORACLE.ts"])).toEqual([message("ORACLE.ts", "ORACLE", LAYOUT)])
+  it("the modules that the layout has for itself get a `_`: External and Shapes alone, Oracle first or last, without case (T-P6-325)", () => {
+    const given = { "external.ts": "External_", "Shapes.ts": "Shapes_", "oracle/a.ts": "Oracle_.A", "a/oracle.ts": "A.Oracle_", "ORACLE.ts": "ORACLE_" }
+    for (const [path, name] of Object.entries(given)) expect([path, moduleNamespace(path), problems([path])]).toEqual([path, name, []])
     expect(problems(["a/oracle/b.ts", "a/external.ts", "external/a.ts", "a/shapes.ts"])).toEqual([])
   })
 
@@ -264,11 +258,11 @@ describe("layoutProblems (TSL-E510)", () => {
   })
 
   it("one problem per module, the first rule that applies; sorted by path", () => {
-    expect(problems(["z/type.ts", "a/oracle.ts", "m/1oracle.ts"]).map((p) => p.module)).toEqual(["a/oracle.ts", "m/1oracle.ts", "z/type.ts"])
-    // A bad component that is also reserved, and a refused module that would otherwise own a key: neither owns it.
-    expect(problems(["type/oracle.ts"])).toEqual([message("type/oracle.ts", "Type.Oracle", notComponent("Type"))])
-    expect(problems(["a/oracle.ts", "a/Oracle.ts"]).map((p) => p.module)).toEqual(["a/Oracle.ts", "a/oracle.ts"])
-    expect(problems(["a/oracle.ts", "a/Oracle.ts"]).every((p) => p.message.endsWith(LAYOUT))).toBe(true)
+    expect(problems(["z/9type.ts", "a/ts-lean.ts", "m/1oracle.ts"]).map((p) => p.module)).toEqual(["a/ts-lean.ts", "m/1oracle.ts", "z/9type.ts"])
+    // Two components are wrong: the first rule speaks. Two refused modules of one name: neither owns it.
+    expect(problems(["ts-lean/1a.ts"])).toEqual([message("ts-lean/1a.ts", "TsLean.1a", notComponent("1a"))])
+    expect(problems(["a/1b.ts", "a/1B.ts"]).map((p) => p.message.endsWith("rename the file"))).toEqual([true, true])
+    expect(problems(["a/oracle.ts", "a/Oracle.ts"]).map((p) => p.module)).toEqual(["a/oracle.ts"])
   })
 })
 

@@ -309,7 +309,7 @@ describe("ts-lean translate beyond the corpus (T-P2-43)", () => {
     expect(r.code, `${r.stdout}${r.stderr}`).toBe(2)
     expect(r.stdout).toMatch(/^2fa\.ts:1:1: TSL-E510 module 2fa\.ts maps to the Lean module <Root>\.2fa, and "2fa" is not a Lean module name component/m)
     expect(r.stdout).toMatch(/^aB\.ts:1:1: TSL-E510 module aB\.ts maps to the Lean module <Root>\.AB, as does module a-b\.ts/m)
-    expect(r.stdout).toMatch(/^oracle\.ts:1:1: TSL-E510 module oracle\.ts maps to the Lean module <Root>\.Oracle, which the generated layout reserves/m)
+    expect(r.stdout).not.toContain("oracle.ts") // its name gets a `_` (T-P6-325)
     expect(exists(join(out, "P.lean"))).toBe(false)
   }, 300000)
 })

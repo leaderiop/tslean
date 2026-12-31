@@ -92,6 +92,14 @@ export function leanRootProblem(root: string): string | null {
  * `checkComponentPortability` of Lean 4.34). Its other names end in a superscript digit, which no part of ours has. */
 const RESERVED_FILE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
+/** The keywords of Lean that a capitalised part can spell. */
+const LEAN_KEYWORD = /^(?:Type|Prop|Sort)$/
+
+/** Whether the generated layout has a module of its own at this part of a name: `<Root>.External`, `<Root>.Shapes`, the folder `<Root>.Oracle`, and
+ * `<Root>.<M>.Oracle`. Without regard to case, as files are compared. */
+const isOfTheLayout = (part: string, at: number, parts: number): boolean =>
+  (/^oracle$/i.test(part) && (at === 0 || at === parts - 1)) || (/^(?:external|shapes)$/i.test(part) && parts === 1)
+
 function pascalCase(s: string): string {
   return s
     .split(/[-_.]/)
@@ -100,14 +108,15 @@ function pascalCase(s: string): string {
 }
 
 /** A module's repository-relative path as its PascalCase Lean module suffix.
- * `apps/ledger-service.ts` → `Apps.LedgerService`. A part that Lean does not take as a file name gets a `_`, which no other part has:
- * `apps/nul.ts` → `Apps.Nul_` (T-P6-731). */
+ * `apps/ledger-service.ts` → `Apps.LedgerService`. A part that Lean does not take as a file name, a keyword of Lean and a part that
+ * the generated layout has for itself get a `_`, which no other part has: `apps/nul.ts` → `Apps.Nul_` (T-P6-731), `shapes.ts` → `Shapes_` (T-P6-325).
+ * Two files that come to one name are refused (`layoutProblems`). */
 export function moduleNamespace(modulePath: string): string {
   return modulePath
     .replace(/\.ts$/, "")
     .split("/")
     .map((seg) => pascalCase(seg))
-    .map((seg) => (RESERVED_FILE_NAME.test(seg) ? `${seg}_` : seg))
+    .map((seg, at, all) => (RESERVED_FILE_NAME.test(seg) || LEAN_KEYWORD.test(seg) || isOfTheLayout(seg, at, all.length) ? `${seg}_` : seg))
     .join(".")
 }
 
@@ -445,9 +454,9 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
       const refuse = (why: string): void => {
         problems.push({ code: "TSL-E510", module: path, message: `module ${path} maps to the Lean module <Root>.${suffix}, ${why}` })
       }
-      const bad = segments.find((seg) => !/^[A-Za-z][A-Za-z0-9]*_?$/.test(seg) || seg === "Type" || seg === "Prop" || seg === "Sort")
+      const bad = segments.find((seg) => !/^[A-Za-z][A-Za-z0-9]*_?$/.test(seg))
       if (bad !== undefined) {
-        refuse(`and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file`)
+        refuse(`and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits): rename the file`)
         return
       }
       const heading = segments.find((seg) => seg === root || seg === "TsLean")
@@ -456,10 +465,6 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
         return
       }
       const lower = segments.map((seg) => seg.toLowerCase())
-      if ((lower.length === 1 && (lower[0] === "external" || lower[0] === "shapes")) || lower[0] === "oracle" || lower[lower.length - 1] === "oracle") {
-        refuse("which the generated layout reserves (<Root>.External, <Root>.Shapes, <Root>.Oracle, <Root>.<M>.Oracle): rename the file")
-        return
-      }
       const key = lower.join(".")
       const owner = owners.get(key)
       if (owner !== undefined) {

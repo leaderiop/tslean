@@ -211,12 +211,12 @@ describe("buildProgramOracle through the recorded toolchain (no Lean)", () => {
   })
 
   it("a program the translator refuses is `unavailable` with its reason, and nothing is written or built", () => {
-    // A module the generated layout reserves (`<Root>.Oracle`) is a layout refusal (TSL-E510).
-    const clash = [{ ...modules[0]!, path: "src/oracle.ts" }] as unknown as readonly TsirModule[]
+    // A path that gives no name of a Lean module is a layout refusal (TSL-E510).
+    const clash = [{ ...modules[0]!, path: "src/2fa.ts" }] as unknown as readonly TsirModule[]
     const dir = temp()
     const { tc, asked } = recorded(dir, [])
     const built = buildProgramOracle(tc, { modules: clash, repository: fakeRepository() }, dir)
-    expect(built).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: the program does not translate: TSL-E510 module src\/oracle\.ts maps to the Lean module/) })
+    expect(built).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: the program does not translate: TSL-E510 module src\/2fa\.ts maps to the Lean module/) })
     expect(asked).toEqual([])
     expect(existsSync(join(dir, "lakefile.toml"))).toBe(false)
   })

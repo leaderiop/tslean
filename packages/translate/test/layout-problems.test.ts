@@ -22,17 +22,31 @@ describe("TSL-E510 through translate()", () => {
 
   it("refuses a module-name component that is not a Lean identifier", () => {
     expect(refusals(["apps/2fa.ts", "../x.ts", "a+b.ts"])).toEqual([
-      '../x.ts: TSL-E510: module ../x.ts maps to the Lean module <Root>..X, and "" is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file',
-      'a+b.ts: TSL-E510: module a+b.ts maps to the Lean module <Root>.A+b, and "A+b" is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file',
-      'apps/2fa.ts: TSL-E510: module apps/2fa.ts maps to the Lean module <Root>.Apps.2fa, and "2fa" is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file',
+      '../x.ts: TSL-E510: module ../x.ts maps to the Lean module <Root>..X, and "" is not a Lean module name component (a letter, then letters and digits): rename the file',
+      'a+b.ts: TSL-E510: module a+b.ts maps to the Lean module <Root>.A+b, and "A+b" is not a Lean module name component (a letter, then letters and digits): rename the file',
+      'apps/2fa.ts: TSL-E510: module apps/2fa.ts maps to the Lean module <Root>.Apps.2fa, and "2fa" is not a Lean module name component (a letter, then letters and digits): rename the file',
     ])
   })
 
-  it("refuses a component that is a Lean keyword", () => {
-    expect(refusals(["lib/type.ts", "prop.ts"])).toEqual([
-      'lib/type.ts: TSL-E510: module lib/type.ts maps to the Lean module <Root>.Lib.Type, and "Type" is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file',
-      'prop.ts: TSL-E510: module prop.ts maps to the Lean module <Root>.Prop, and "Prop" is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file',
-    ])
+  it("gives a keyword of Lean, and a part that the layout has for itself, a `_` (T-P6-325)", () => {
+    const lean = (path: string): string => {
+      const translation = translate([mod(path)])
+      expect(translation.projectRefusals).toEqual([])
+      return translation.modules.get(path)!.lean.slice(DEFAULT_LEAN_ROOT.length + 1)
+    }
+    expect(["lib/type.ts", "prop.ts", "sort/a.ts"].map(lean)).toEqual(["Lib.Type_", "Prop_", "Sort_.A"])
+    expect(["external.ts", "shapes.ts", "oracle.ts", "lib/oracle.ts", "oracle/x.ts", "ORACLE.ts", "lib/ORACLE.ts", "SHAPES.ts"].map(lean)).toEqual(
+      ["External_", "Shapes_", "Oracle_", "Lib.Oracle_", "Oracle_.X", "ORACLE_", "Lib.ORACLE_", "SHAPES_"])
+    // Where the layout has nothing of that name the part stays as it is.
+    expect(["lib/shapes.ts", "shapes/a.ts", "external/a.ts", "lib/oracle/x.ts", "types.ts", "shape.ts", "myOracle.ts", "TYPE.ts"].map(lean)).toEqual(
+      ["Lib.Shapes", "Shapes.A", "External.A", "Lib.Oracle.X", "Types", "Shape", "MyOracle", "TYPE"])
+  })
+
+  it("two files that come to one name are refused, with the `_` too (T-P6-325)", () => {
+    // A `_` of the source is left out, so `shapes_.ts` asks for the same name.
+    expect(refusals(["shapes.ts", "shapes_.ts"])).toEqual([expect.stringContaining("maps to the Lean module <Root>.Shapes_, as does module shapes.ts")])
+    expect(refusals(["shapes.ts", "Shapes.ts"])).toEqual([expect.stringContaining("maps to the Lean module <Root>.Shapes_, as does module Shapes.ts")])
+    expect(refusals(["oracle/a.ts", "ORACLE/a.ts"])).toEqual([expect.stringContaining("as does module ORACLE/a.ts")])
   })
 
   it("gives a part that Lean refuses as a file name a `_`, a folder too, and nothing else (T-P6-731)", () => {
@@ -52,16 +66,6 @@ describe("TSL-E510 through translate()", () => {
     // `nul_.ts` has the same name as `nul.ts`: a `_` of the source is left out.
     expect(refusals(["nul.ts", "nul_.ts"])).toEqual([expect.stringContaining("maps to the Lean module <Root>.Nul_, as does module nul.ts")])
     expect(() => translate([mod("a.ts")], { root: "Nul" })).toThrow("the root namespace Nul is a reserved file name")
-  })
-
-  it("refuses the modules the layout reserves: External, Shapes, the Oracle root and <M>.Oracle", () => {
-    const reserved = "which the generated layout reserves (<Root>.External, <Root>.Shapes, <Root>.Oracle, <Root>.<M>.Oracle): rename the file"
-    expect(refusals(["external.ts", "shapes.ts", "oracle.ts", "lib/oracle.ts", "oracle/x.ts"])).toEqual(
-      ["external.ts:External", "lib/oracle.ts:Lib.Oracle", "oracle.ts:Oracle", "oracle/x.ts:Oracle.X", "shapes.ts:Shapes"].map((s) => {
-        const [path, lean] = s.split(":")
-        return `${path}: TSL-E510: module ${path} maps to the Lean module <Root>.${lean}, ${reserved}`
-      }),
-    )
   })
 
   it("refuses two modules that map to one Lean module, compared without case", () => {

@@ -2,6 +2,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
+import { translate } from "../src/translation.ts"
 import { REPO } from "./support/lean-probe.ts"
 import { answers } from "./support/union-answers.ts"
 
@@ -13,6 +14,7 @@ const ROOT = join(REPO, "packages/translate/test/fixtures/small-declarations")
 /** Of a module that another imports the text comes first. */
 const FILES = [
   "constructors.ts", "anonymous.ts", "lib/anonymous.ts", "anonymous-beside.ts", "anonymous-overloads.ts", "calls-anonymous.ts", "local-types.ts", "lets.ts", "reads-lets.ts",
+  "shapes.ts", "oracle.ts", "external.ts", "lib/oracle.ts", "type.ts", "reads-files.ts",
 ]
 /** Not extracted, and nothing of the fixture reads it. */
 const REFUSED = ["v:lets.ts#later"]
@@ -29,5 +31,16 @@ describe("five harmless declarations (T-P6-325)", () => {
     const found = await answers(modules, names, ROOT, "SmallDeclarations")
     expect([...found].filter(([, answer]) => answer !== "=")).toEqual([])
     expect(found.size).toBe([...names.values()].flat().length)
+  })
+
+  it("no file has the name of another, nor of one that the translator makes", async () => {
+    const { program } = await extractTypeValid(join(ROOT, "tsconfig.json"), { repoRoot: ROOT })
+    const { files, modules, projectRefusals, root } = translate(program.modules)
+    expect(projectRefusals).toEqual([])
+    const lean = (path: string): string => modules.get(path)!.lean.slice(root.length + 1)
+    expect(["shapes.ts", "oracle.ts", "external.ts", "lib/oracle.ts", "type.ts"].map(lean)).toEqual(["Shapes_", "Oracle_", "External_", "Lib.Oracle_", "Type_"])
+    const names = Object.keys(files).map((file) => file.toLowerCase())
+    expect(new Set(names).size).toBe(names.length)
+    for (const made of ["Shapes", "External", "Oracle", "Shapes_", "Shapes_/Oracle", "Oracle_/Oracle"]) expect(Object.keys(files)).toContain(`${root}/${made}.lean`)
   })
 })
