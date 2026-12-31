@@ -3,7 +3,7 @@ id: T-P6-683
 title: "-0 is a value of its own in the model, so that 0 and -0 are never provably equal"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-30T19:10Z
 size: L
@@ -329,3 +329,14 @@ Arithmetic on fractions (T-P11-02 to T-P11-05).
 - **Still old:** the other 715 results of `mutation.json` were measured before this task; `--check-fresh` says so, and the next complete run repeats them. `nightly.json` as in the entry before.
 - **Not run:** whole suites, `pnpm check`, Stryker.
 - **Baseline-only:** no. **Flakes:** none seen.
+
+### 2026-12-31T00:55Z · obj-O1-rev-262 · review → done
+- Reviewed: 09f863f65 on `tsl/T-P6-683`, after the two repairs. My entry of 2026-12-30T23:09Z holds for the model, the translator and the solver, which have not changed since. This one is about what came after it. **Approved.** No code of mine is on the branch.
+- **Why the task came back:** the register `EQUIVALENT` said of two mutants in `apps/label-lattice.ts` (`joinLabel` and `meetLabel`, `>=` to `>`) that nothing tells them apart. With -0 as a value of its own that is false, and I had missed it in the first review. Both claims are gone, and I went through the reasons of the others and ran the eleven that speak of numbers, on the PR and the nightly profile.
+- **The cases:** a zero that is copied to another place is mostly the other zero now. By `pr.json` before and after: 229 functions, 44,407 cases, the same numbers of agreeing, throwing and outside cases and the same number of each other kind, but for `aliases` (2,910 to 2,908). Cases with a -0: 606 to 790. The 798 of the author's entry is the number of the commit before (cecdbcdac).
+- **The addition to `scripts/drt-mutation.mjs`** (248c617bc): a kept survivor whose claim came into the register or left it is repeated. It can hide no survivor: it only moves a result from kept to repeated, and a repeated survivor without a claim fails the run; a row holds that with a gate that sees nothing. `mutation.json` differs from the one before in these two mutants only, both `killed` now (case 30 and case 14); 715 results are listed as older.
+- **drt-mutation: reviewer sampled 88 ids, 90 mutants (policy 2026-12-01), killed 76,** survived 7, outside only 5, unreachable 2, errors 0. Each survivor is in the register and survived before too; no mutant that was killed before survives. My choice, made on e0cca1bc5 before the results but for four ids that I named because I had seen them; run by obj-O1-rev-430 on 825b9a3d4, and on 09f863f65 all 90 results still have current keys. I compared the report file with the committed one.
+- **The full run follows the landing.** A task that only takes claims OUT of the register may land with the sample, because that can only make the check stricter; a task that adds or widens a claim may not (coordinator, 2026-12-31, PROTOCOL §9). Not run: the other 627 mutants. obj-O1-rev-430 runs all 717 on `main` within 24 hours after the landing, after T-P6-737 too, and commits `.reports/tsl/drt/mutation.json`.
+- **Ran by me on 09f863f65:** `lake build TsLean TsLeanCorpus tsl-oracle` and `TsLean.Tests.MinusZero`; 39 touched test files, 1,992 of 1,992 green; `static-steps` with step 86, `guards` and `source-readers` exit 0. `source-rows`: 79 of 80, one row of `tests/affected-tests.test.ts` passed its 120 s on a full machine; alone it is green.
+- **By the author, not repeated:** `drt --profile pr`, steps 80, 82 and 90, the generators' `--check`, all of `packages/drt/test`, the proofs, the 4 hand-applied mistakes. `nightly.json` is still made with the old cases.
+- Whole suites: in the gate.
