@@ -464,6 +464,7 @@ Cases:
 - T-P6-637 — `ts-lean analyze` asks the solver for the arguments of the constructor, so that a counterexample of a method is replayed (after T-P6-628)
 - T-P6-639 — `ts-lean analyze` says "encoder bug" of an optional parameter or a tuple that the function does not read, and loses the counterexample (after T-P6-628)
 - T-P6-770 — A field name with a lone surrogate ends the translation of the whole project, where one declaration should have been refused or left without an oracle
+- T-P6-772 — An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project (after T-P6-770; no program is known that shows it)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - `tests/qadi-snapshot.test.ts` (b, c, e, h) failed once in two runs with ENOENT for `.git/objects/maintenance.lock`: it lists every file of its stand-in repository while the maintenance that git starts by itself after a commit still runs there. The stand-in should have `maintenance.auto false` and `gc.auto 0`, as should any other test that makes a repository and lists its `.git` (T-P6-512).
