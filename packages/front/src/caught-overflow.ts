@@ -3,6 +3,7 @@ import type { SourceSpan, TsirExpr, TsirProgram, TsirStmt, TsirType, TsirVisitor
 import { REALM_ASSUMPTIONS } from "./ownership/realm.ts"
 import type { DateReliance } from "./ownership/realm.ts"
 import { completesNormally } from "./tsir-completion.ts"
+import { writeCallOf } from "./value-sources.ts"
 
 /* The fifth realm assumption (EL-COMP-007 §10) where breaking it gives an answer and no error (T-P6-312): Node throws a `RangeError` when the
  * stack is full, the model has no stack, and a `catch` makes a result of the error. */
@@ -23,17 +24,18 @@ const swallows = (s: Extract<TsirStmt, { readonly k: "try" }>): boolean => s.han
 /** Whether a value of the type can hold a function: a read of a number that a recursion gave does not run it again. */
 function holdsFunction(type: TsirType, types: TypeTable, met: Set<string> = new Set()): boolean {
   const part = (of: TsirType): boolean => holdsFunction(of, types, met)
-  if (type.k === "fn") return true
-  if (type.k !== "ref") return partsOfType(type).some(part)
-  if (met.has(type.decl)) return false
-  met.add(type.decl)
-  const decl = types.decl(type.decl)
-  switch (decl?.k) {
-    case "alias": return part(decl.target)
+  const of = types.resolve(type)
+  if (of.k === "type") return of.ty.k === "fn" || partsOfType(of.ty).some(part)
+  // A type that nobody knows can hold anything.
+  if (of.k === "unresolved") return true
+  const { decl } = of
+  if (met.has(decl.id)) return false
+  met.add(decl.id)
+  switch (decl.k) {
     case "record": return decl.fields.some((field) => part(field.type))
     case "union": return decl.variants.some((variant) => part({ k: "ref", decl: variant.record }))
     case "typeofUnion": return decl.members.some(part)
-    default: return false
+    case "enum": return false
   }
 }
 
@@ -47,7 +49,7 @@ interface Holder {
 /** Every `try` that can answer for a full stack, by declaration in source order. The stack can be full in its body where the body names something that
  * leads to a function that calls itself, or where its code runs inside such a function, at any depth: then any call can be the one too many, and
  * `for...of` over a list calls its iterator. A function that is only named counts as called. A local that can hold a function leads to what each value
- * that it is given names, so closures that a loop puts into each other are a recursion too. Two locals of one name count as one. */
+ * that it is given names, also by a call that writes it (`push`, `set`), so closures that a loop puts into each other are a recursion too. Two locals of one name count as one. */
 export function caughtOverflows(program: TsirProgram): DateReliance[] {
   const types = programTypeTable(program.modules)
   const holders = new Map<string, Holder>()
@@ -70,6 +72,13 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
         if (s.k === "let" && s.init !== null && holdsFunction(s.type, types)) add(keyIn(id, s.id), id, inValue(s.init))
         else if (s.k === "assign" && s.target.k === "local" && holdsFunction(s.value.type, types)) add(keyIn(id, s.target.local), id, inValue(s.value))
         else if (s.k === "forOf" && holdsFunction(s.iterable.type, types)) add(keyIn(id, s.binding), id, inValue(s.iterable))
+      },
+      expr: (e) => {
+        if (e.k !== "extCall" && e.k !== "libCall") return
+        const written = writeCallOf(e)?.operand
+        if (written === undefined || written === null) return
+        const locals = [...namesOf(inValue(written))].filter((name) => name.startsWith("l:"))
+        for (const arg of e.args) if (holdsFunction(arg.type, types)) for (const local of locals) add(keyIn(id, local), id, inValue(arg))
       },
     })
   }

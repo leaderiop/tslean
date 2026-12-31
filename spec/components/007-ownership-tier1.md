@@ -1712,10 +1712,12 @@ a `catch`, or with a `finally` that always leaves, and
   list with `for...of`, which calls the iterator of the list.
 
 A local that can hold a function leads to what each value that it is given names: `const g = down`,
-`const g = (k) => down(k)`, a list of functions. So closures that a loop puts into each other
-(`const h = g; g = (k) => h(k) + 1`) are a recursion too. A number that a recursion gave leads nowhere.
+`const g = (k) => down(k)`, a list of functions. So it does to what a call puts into it: `l.push(down)`, also
+`unshift` and `splice`, and `m.set("a", down)`. So closures that a loop puts into each other
+(`const h = g; g = (k) => h(k) + 1`), or one after the other into a list, are a recursion too. A number that a recursion gave leads nowhere.
 
-This can name a `try` too many: a recursion that always ends early has an entry too. No entry of its own have
+This can name a `try` too many: a recursion that always ends early has an entry too, and so has a local
+that is given a function made with it and never calls itself (`l = [...l, h]`). No entry of its own have
 a recursion through a function that is given, to a function or to a callback in it, a deep value that a
 built-in walks (`JSON.stringify`), an error that an Effect catches, and a list pattern (`const [a, b] = xs`)
 in a function that a recursion calls: Node calls the iterator there, and the TSIR has reads of the places. The module-wide entry covers them.

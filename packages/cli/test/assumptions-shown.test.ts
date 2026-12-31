@@ -3,7 +3,10 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
+
+await sharedLean("TsLean")
 
 /** T-P6-312, EL-COMP-013 §4: three programs of the coverage study whose answer in Node differs under an assumption that only the full list
  * showed. The row of the function says it now, and the report file has the entry. */

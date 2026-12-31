@@ -61,6 +61,19 @@ const CAUGHT: Readonly<Record<string, { readonly text: string; readonly node: un
   "a function of a list that is walked": { text: `${DOWN}export function f(n: number): number { for (const g of [down]) { try { return g(n) } catch { return -5 } } return 0 }`, node: -5, says: "`g` leads to" },
   "a try in a local function": { text: `${DOWN}export function f(n: number): number { const h = (k: number): number => down(k); const g = (k: number): number => { try { return h(k) } catch { return -5 } }; return g(n) }`, node: -5, says: "`h` leads to" },
   "closures that a loop puts into each other": { text: `${DOWN}export function f(n: number): number { let g = (k: number): number => k; for (let i = 0; i < n; i++) { const h = g; g = (k) => h(k) + 1 } try { return g(0) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a function that is pushed": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const l: F[] = []; l.push(down); const g = l[0]!; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "the second of two that are pushed": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const l: F[] = []; l.push((k) => k, down); const g = l[1]!; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a function put at the front of a list": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const l: F[] = []; l.unshift(down); const g = l[0]!; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a function that takes the place of another": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const l: F[] = [(k) => k]; l.splice(0, 1, down); const g = l[0]!; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a pushed record that holds one": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const l: { readonly run: F }[] = []; l.push({ run: down }); const g = l[0]!.run; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a function that a Map is given": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const m = new Map<string, F>(); m.set("a", down); const g = m.get("a")!; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a Map given a list of functions": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const m = new Map<string, readonly F[]>(); m.set("a", [down]); const g = m.get("a")![0]!; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a list that is walked after the push": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const l: F[] = []; l.push(down); for (const g of l) { try { return g(n) } catch { return -5 } } return 0 }`, node: -5, says: "`g` leads to" },
+  "closures that a loop pushes, each calling the one before": { text: `type F = (k: number) => number\nexport function f(n: number): number { const l: F[] = [(k) => k]; for (let i = 0; i < n; i++) { const h = l[i]!; l.push((k) => h(k) + 1) } const g = l[l.length - 1]!; try { return g(0) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "closures that a loop puts into a Map": { text: `type F = (k: number) => number\nexport function f(n: number): number { const m = new Map<number, F>(); m.set(0, (k) => k); for (let i = 0; i < n; i++) { const h = m.get(i)!; m.set(i + 1, (k) => h(k) + 1) } const g = m.get(n)!; try { return g(0) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a function in a class object": { text: `${DOWN}class C { readonly run: (k: number) => number; constructor(run: (k: number) => number) { this.run = run } }\nexport function f(n: number): number { const c = new C(down); const g = c.run; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a function in a variant of a union": { text: `${DOWN}type U = { readonly t: "a"; readonly run: (k: number) => number } | { readonly t: "b"; readonly n: number }\nconst mk = (n: number): U => (n > 0 ? { t: "a", run: down } : { t: "b", n })\nexport function f(n: number): number { const u = mk(n); const g = u.t === "a" ? u.run : (k: number): number => k; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
+  "a function in one kind of a value": { text: `${DOWN}interface R { readonly run: (k: number) => number }\nconst mk = (n: number): string | R => (n > 0 ? { run: down } : "a")\nexport function f(n: number): number { const u = mk(n); let g = (k: number): number => k; if (typeof u !== "string") g = u.run; try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
   "a function that another one made": { text: `${DOWN}const mk = (): ((k: number) => number) => (k) => down(k)\nexport function f(n: number): number { const g = mk(); try { return g(n) } catch { return -5 } }`, node: -5, says: "`g` leads to" },
   "for...of over a list in a function that a recursion calls": {
     text: "const part = (n: number): number => { let r = 0; try { for (const x of [n]) r += x } catch { return -5 } return r }\nexport const f = (n: number): number => (n <= 0 ? part(1) : f(n - 1))",
@@ -90,6 +103,11 @@ const NONE: Readonly<Record<string, string>> = {
   "a number that counts on itself": "export function f(n: number): number { let r = 0; for (let i = 0; i < n; i++) r = r + 1; try { r = Math.abs(r) } catch { r = 1 } return r }",
   "a constant that a recursion gave": `${DOWN}const K = down(3)\nexport function f(n: number): number { try { return Math.abs(n) + K } catch { return -5 } }`,
   "for...of over a list where nothing calls itself": "export function f(n: number): number { let r = 0; try { for (const x of [n]) r += x } catch { return -5 } return r }",
+  "a list of numbers that a recursion gave": `${DOWN}export function f(n: number): number { const l: number[] = []; l.push(down(n)); try { return Math.abs(l[0]!) } catch { return -5 } }`,
+  "a Map of numbers that a recursion gave": `${DOWN}export function f(n: number): number { const m = new Map<string, number>(); m.set("a", down(n)); try { return Math.abs(m.get("a")!) } catch { return -5 } }`,
+  "a pushed function that calls nothing": `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const l: F[] = []; l.push((k) => k); const g = l[0]!; try { return g(n) } catch { return down(1) } }`,
+  "a list of functions that is only read with a callback": `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const l: F[] = [(k) => k]; const r = l.map((h) => down(h(n))); try { return l.length + Math.abs(n) } catch { return r.length } }`,
+  "a local of another function that has the same name": `${DOWN}export const other = (n: number): number => { const g = down; return g(n) }\nexport function f(n: number): number { const g = (k: number): number => k; try { return g(n) } catch { return -5 } }`,
   "nothing in the try calls": "export function f(n: number): number { let r = 0; try { r = n + 1 } catch { r = 1 } return n <= 0 ? r : f(n - 1) }",
 }
 
@@ -122,6 +140,23 @@ describe("a caught stack overflow has an entry of its own (T-P6-312)", () => {
     "const o = { go: (m: number): number => (m <= 0 ? 0 : 1 + o.go(m - 1)) }; const go = o.go",
   ])("refused: a function of a body that calls itself, `%s`", async (go) => {
     const { refused } = await judged(`export function f(n: number): number { ${go}; try { return go(n) } catch { return -5 } }`)
+    expect(refused).toEqual(["v:a.ts#f"])
+  })
+
+  // The other ways to put a function into a local list, `Map`, `Set` or object. Where one is accepted some day, a row above has to show its entry.
+  it.each([
+    "const l: F[] = [(k) => k]; l[0] = down; const g = l[0]!",
+    "const l: F[] = [(k) => k]; l.fill(down); const g = l[0]!",
+    "const l: F[] = []; l.push(...[down]); const g = l[0]!",
+    "const o = { l: [] as F[] }; o.l.push(down); const g = o.l[0]!",
+    "const o: { g: F } = { g: (k) => k }; o.g = down; const g = o.g",
+    "const o: Record<string, F> = {}; o.a = down; const g = o.a!",
+    "const m = new Map<string, F>(); const p = m; p.set('a', down); const g = m.get('a')!",
+    "const m = new Map<string, F>(); m.set('a', (k) => k).set('b', down); const g = m.get('b')!",
+    "const m = new Map<string, F>(); [down].forEach((h) => { m.set('a', h) }); const g = m.get('a')!",
+    "const s = new Set<F>(); s.add(down); const g = [...s][0]!",
+  ])("refused: `%s`", async (put) => {
+    const { refused } = await judged(`${DOWN}type F = (k: number) => number\nexport function f(n: number): number { ${put}; try { return g(n) } catch { return -5 } }`)
     expect(refused).toEqual(["v:a.ts#f"])
   })
 })
