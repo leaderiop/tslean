@@ -24,6 +24,8 @@ touches:
   - "packages/translate/test/literal-of-many-elements.test.ts"
   - "packages/translate/test/long-function-body.test.ts"
   - "packages/translate/test/value-printer.test.ts"
+  - "tests/test-reuse-answers.test.ts"
+  - "tests/support/reuse-repository.ts"
 kpis: []
 adrs: []
 evidence: []
