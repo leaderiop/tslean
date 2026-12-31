@@ -3,27 +3,32 @@ id: T-P6-338
 title: "A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: \"A\" | \"B\"`) is refused TSL-E512 at the union it is a value of"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2026-12-31T20:27Z
 size: M
 priority: normal
 depends_on: [T-P6-243, T-P6-360]
 human_gate: null
 touches:
   - "packages/translate/src/convert.ts"
-  - "packages/translate/src/expr/tags.ts"
+  - "packages/translate/src/unions.ts"
   - "packages/translate/src/expr/type-relations.ts"
-  - "packages/translate/src/expr/object.ts"
+  - "packages/translate/src/expr/landing.ts"
   - "packages/translate/test/tag-of-a-union-of-literals.test.ts"
   - "packages/translate/test/fixtures/tag-of-a-union-of-literals/**"
   - "packages/translate/test/text-cast-to-a-tag.test.ts"
   - "packages/translate/test/fixtures/text-cast-to-a-tag/refused.ts"
-  - "fixtures/README.md"
+  - "packages/translate/test/fixtures/text-cast-to-a-tag/tsconfig.json"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-796.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-796                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
 ---
 
 # T-P6-338 — a tag that is one of several literals
@@ -66,3 +71,7 @@ Refused on `main`: `TSL-E512`, "`Record_tagV-…` → `U` has no conversion".
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/tags.ts`, `expr/type-relations.ts`, `expr/object.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-31T20:27Z · obj-O5 · claimed
+- The conversion is in `convert.ts`; `expr/tags.ts` and `expr/object.ts` need no change. `expr/landing.ts` tells the reference run, and `expr/type-relations.ts` that such a tag is no claim.
+- A text may be neither tag, so it is bound as a value that can fail. That has a place where the value lands itself or in an option, and none inside a list or a record: there a text stays refused, and a boolean tag is converted.
