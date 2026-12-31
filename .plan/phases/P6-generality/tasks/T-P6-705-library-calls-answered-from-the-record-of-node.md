@@ -3,7 +3,7 @@ id: T-P6-705
 title: "A library call without a body in Lean answers from the record of Node, so that the rest of the function is compared"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-30
 size: L
@@ -90,3 +90,14 @@ On main 04e5b693d, 391 of 9,172 functions are compared only by whether they thro
 - Deviations: none
 - Open: none
 - Next: T-P6-683 lands first. If it lands with other content below `packages/`, the recording is made again.
+
+### 2026-12-31T02:57Z · obj-O1-rev-262 · review → done
+- **Approved:** a7f929035 with the entry of eea2a140e. This branch is the same two commits on 3e1dce1c6, the main with T-P6-683; its `packages/` and `lean/` are those of 7a69be675, on which the runs stand.
+- **Kind of change:** local. Only the comparison of the tests changes; the product does not, so there is no wide run.
+- **My finding, repaired:** a library call that Node makes at a place that the Lean definition does not reach was dropped in silence. It is a fault now that names the call, and the row with `via` and `silent` is red without it.
+- **The join with T-P6-683, read against 460e50319:** `signOfZero` left the list of stops, `scalarTerm` comes from its new file, and the rows `ofZero` and `ofMinusZero` tell -0 from 0 in what the library gets and gives. The rest is the same line for line.
+- **What the comparison cannot see** stands in the two handoffs. The most important: a call that the front end leaves out of the TSIR has no place, so only the value is compared there.
+- **Runs, by the author on a7f929035, green:** `throw-free-compared` 31 of 31; the six shares with `TSL_TEST_FRESH=1`; `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists`; `check-gate-readers --any` with 1,234 of 1,235. By me: `static-steps` on this head.
+- **Not run again on the join:** the count of all programs (9,446 without a fault, on 460e50319) and the 15 mistakes by hand. The six shares compare the same programs on the join.
+- **For the landing:** T-P6-683 lands first. If another task changes what the front end gives for these programs, the recording of `throw-free-compared` is checked on the join.
+- Whole suites: in the gate.
