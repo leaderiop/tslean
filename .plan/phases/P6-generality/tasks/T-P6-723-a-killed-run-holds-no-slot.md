@@ -57,6 +57,7 @@ touches:
   - "tests/lean-canary.test.ts"
   - "tests/ts-canary.test.ts"
   - "tests/worker-result.test.ts"
+  - "tests/made-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
