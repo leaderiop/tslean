@@ -3,7 +3,7 @@ id: T-P6-328
 title: "`Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O1-rev-430
 claimed_at: 2026-12-31T15:54Z
 size: S
@@ -115,3 +115,33 @@ The row was not joined to the model, so nothing can be proved about a program th
 ### 2026-12-31T17:40Z · obj-O1-rev-430 · touches + the other places that used `Number.isSafeInteger` as the example of an external
 - Two recorded scenarios of Lean, the oracle fixture, and the tests that name them (one was red in the gate at landing place 2, one was found by a search).
 - `spec/components/013-tsl-report.md`: one sentence gave `Number.isSafeInteger` as an external, which this task makes false. T-P6-312 holds the file; the coordinator allowed the change, and T-P6-312 rebases over it.
+### 2026-12-31T17:03Z · obj-O1-rev-430 · claimed → review
+- Did: `Map.has`, `Number.isSafeInteger`, `Number.parseInt` and `Number.parseFloat` use the Lean model that was there; they were opaque externals. Two new forms (`Map.has`, `Number.isSafeInteger`) in `forms.ts`; the two parse rows take the forms of the global functions. The emitter (`facade.ts`), the reference run (`model-run/library/keyed.ts`, `table.ts`), and one `null` line for each new form in `packages/smt/src/encode.ts`. Spec 006 and 015, CCR-EL-787.
+- What gets the model: a map whose key type is of one kind, with an argument of that kind; one plain number for `isSafeInteger`. An object as a key, a `string | number` key, and an `unknown`, text or `number | undefined` argument of `isSafeInteger` get no model, as before.
+- Compared with Node, all equal: `parseInt` (28 texts, each with no radix, 13 radixes and 16), `parseFloat`, `Map.has` (NaN, 0 and -0, Infinity, texts, booleans, a stored `undefined` and `null`), `isSafeInteger` (2^53-1, 2^53, their negatives, -0, NaN, the infinities, 1.5). The model stops, and gives no answer, for a whole number beyond 2^53, a radix with a fraction, and two number keys that both have a fraction; a module constant with such a run is refused, TSL-E502.
+- Instruction 2: 940 rows, 123 have a form now (119 before). A row without one whose member name is also a definition in `lean/TsLean`:
+  - Joined here, beyond the three of the title: `Number.isSafeInteger`.
+  - T-P11-09 (`String`): `charAt`, `charCodeAt`, `codePointAt`, `endsWith`, `indexOf`, `lastIndexOf`, `padEnd`, `padStart`, `slice`, `startsWith`, `substring`, `toLowerCase`, `toUpperCase`, `concat`, `toString`.
+  - T-P11-10 (`Array`): `findIndex`, `findLast`, `findLastIndex`, `flatMap`, `join`, `lastIndexOf`, `splice`, `keys`, `values`, `entries`, `toString`; its instruction 5 has the iterators of a map and a set (`keys`, `values`, `entries`; refused today, TSL-E102).
+  - T-P11-06: `Number#toString`.
+  - T-P12-03 (objects as keys): `delete`, `get`, `has`, `set` of `WeakMap` and `add`, `delete`, `has` of `WeakSet`.
+  - A model by another way, so no form is missing: `length` of a text and a list and `size` of a map and a set are property reads; `Map#set`, `Map#delete`, `Set#add` and `Set#delete` are modelled where the collection is built in the function.
+  - The name only, no definition of that member: the typed arrays, `ArrayBuffer`, `SharedArrayBuffer`, `Atomics`, `Reflect`, `Function`, `Error#name`, `String#sub`, and `toString` of `BigInt`, `Object` and `Date`.
+  - Nothing new to file.
+- Acceptance, on 9e8fd1662:
+  - a theorem about `m.has(k)` after `m.set(k, v)`: `has_set`, `set_then_has` and `copied_then_has` are proved in the test
+  - `npx vitest run packages/translate/test/rows-with-an-unused-model.test.ts` → exit 0, 12 of 12; before the change 4 of its then 5 tests were red
+  - `npx vitest run packages/translate/test/unsound-programs.test.ts` → exit 0, 26 of 26; `false-theorems.test.ts` → exit 0, 11 of 11
+  - `pnpm run typecheck:packages` → exit 0
+  - `constant-kernel-budget` 202, `mutation-model-run-library` 265, `statement-assumptions` 76, `model-stops` 48, `check-builtin-ids` 36, `mutation-catalogue` 13 → exit 0 each
+  - front: `external-lossy-arguments` 96, `externals-from-lowered-calls` 9, `externals-params` 14, `externals-register` 2, `lower-expr` 80, `origin` 9; translate: `external-lossy-arguments` 10, `number-predicates-interpreted` 4 → exit 0 each
+  - the gate and the whole suites were not run by me: they belong to the landing
+- Tree: 983a738bc3408b3c19be4c6fb9b9827a12aceed2 (9e8fd1662), on main 5d6147004; this entry changes only the task file
+- Baseline-only: no
+- Probes: 19 mutants by hand (`scripts/hand-mutants.mjs`), 19 killed, 0 survived, repeated on 9e8fd1662
+- Regenerated artifacts: recordings of the affected fixtures and the golden of the mutation catalogue (four rows: forms and clause; the order in two member lists). Unchanged, each made or checked anew on 9e8fd1662: 594 recordings match, 54 goldens, 161 corpus files, the verify report and its digest, the generality census. Of the 791 programs of the earlier comparison against 1189f198a, 11 changed; each holds one of the four calls
+- Flakes: none
+- Evidence: this branch; the results above are from runs in the worktree, no report file is committed
+- Deviations: (1) `Number.isSafeInteger` beyond the title, by instruction 2, kept by the coordinator. (2) 12 existing tests changed, allowed by the coordinator: nine used `isSafeInteger` as their example of an opaque call. Those that need just some opaque call take `toLocaleString` from `tests/support/opaque-call.ts`; those about a built-in by name use `number | undefined`. In the translate test `external-lossy-arguments`, `m.has(0.25)` is Node's `false` now, where it expected the model to stop.
+- Open: `Number.parseInt(s, undefined)` stays an opaque external, though it equals `parseInt(s)`; the global form does the same (found by the reviewer). `s.length.toLocaleString()` is refused (TSL-E214), while `n.toLocaleString()` is an opaque external: loud, and so before this task.
+- Next: T-P6-782 changes the same table in `packages/smt/src/encode.ts` and lands later; it keeps the two `null` lines. T-P6-327 brings a third form.
