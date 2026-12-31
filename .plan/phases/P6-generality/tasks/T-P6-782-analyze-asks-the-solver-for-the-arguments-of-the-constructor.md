@@ -3,9 +3,9 @@ id: T-P6-782
 title: "`ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields"
 phase: P6
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-31T14:14Z
 size: M
 priority: normal
 depends_on: [T-P6-637]
@@ -22,10 +22,11 @@ touches:
   - "packages/cli/test/fixtures/analyze-members/**"
   - "packages/translate/test/recorded/**"
   - "spec/components/010-smt-analyzer.md"
+  - "spec/changes/CCR-EL-785.md"
 kpis: [TSL-S8]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit (PROTOCOL §8)
+ccr: CCR-EL-785
 ---
 
 # T-P6-782 — `ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields
@@ -79,3 +80,7 @@ export class Flag {
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T14:14Z · obj-O9 · claimed
+- Branch `tsl/T-P6-782`, on main with T-P6-637, on the coordinator's order. No task in work names a file of `packages/smt/src`, and no branch has this number.
+- Taken along, from the review of T-P6-637: the reason in the row when Node cannot load the module, and what `calledAs` says when only the number of arguments differs.
