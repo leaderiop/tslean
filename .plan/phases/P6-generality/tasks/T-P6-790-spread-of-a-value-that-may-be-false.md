@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr/object.ts"
   - "packages/translate/src/expr/spread-update.ts"
+  - "packages/translate/src/expr/spread-merge.ts"
   - "packages/translate/test/spread-behind-a-test.test.ts"
   - "packages/translate/test/fixtures/spread-behind-a-test/**"
   - "packages/translate/test/fixtures/conditional-spread-of-literals/refused.ts"
@@ -67,3 +68,4 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 - By word of the coordinator the form is modelled. The rule is in the front end, which has the source of a conditional already.
 - `packages/front/src/lower/expr/object.ts` is shared with T-P6-330, which changes one import and one message in `collectSources`; this task changes `spreadSources`. a868d9042a7000864 knows it; the second one to land rebases.
 - `conditional-spread-of-literals` keeps the form as refused (`andThen`); the row moves. Reviewer: a4acaf9379d5cf3d7.
+- `spread-merge.ts`: the review found that the checker takes `t && b` for a `b` where `t` is of a type parameter. A key that the literal must have and that a falsy `t` leaves out is refused there; it was an internal error.
