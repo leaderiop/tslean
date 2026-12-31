@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
+import { settled } from "../src/lean/settled.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { CLI, ENV, REPO, removeScratch, tempDir, testStore, tsProject } from "./support/verify-run.ts"
 
@@ -107,6 +108,13 @@ describe("a build beside verify (T-P6-757)", { timeout: 900_000 }, () => {
     expect(said(["--namespace", "not a name"], {})).toEqual({ code: 2, left: [true, true] })
   })
 
+  it("a compiled file of the generated library that is another one after the proofs were built: only the marks see it, and there is no verdict", () => {
+    const file = join(dir, "ws/.lake/build/lib/lean/TsLeanProject/Shapes.olean")
+    const { code, stderr, report, digest } = verify({ file, how: "other", from: 2, to: 1e9 })
+    expect({ code, report, digest }).toEqual({ code: 5, ...none })
+    expect(stderr).toMatch(/^error: no result: \S+ changes while it is read \(\S+Shapes\.olean\), .*\n$/)
+  })
+
   it("another error of the system is no result, and one of ts-lean is called that: never the exit code of a verdict", () => {
     const system = verify({ file: OLEAN, how: "EACCES" })
     expect(system).toMatchObject({ code: 5, stderr: `error: no result: EACCES: no reading of '${OLEAN}'\n`, ...none })
@@ -115,3 +123,11 @@ describe("a build beside verify (T-P6-757)", { timeout: 900_000 }, () => {
     expect(bug.stderr).toMatch(/^TypeError: nothing expects this\n {4}at [^]*\nts-lean internal error: TypeError: nothing expects this\n$/)
   })
 })
+
+it("a look that never fits: the same misfit twice is damage and is handed on, another one each time is a folder that changes", () => {
+  let looks = 0
+  const of = (mark: () => string) => settled("folder", () => ++looks, () => [{ file: "a.olean", mark: mark() }])
+  expect(of(() => "the same")).toBe(6)
+  expect(() => of(() => String(looks))).toThrow("folder changes while it is read (a.olean)")
+  expect(looks).toBe(12)
+}, 60_000)
