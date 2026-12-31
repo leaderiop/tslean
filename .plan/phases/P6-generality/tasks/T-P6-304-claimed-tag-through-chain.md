@@ -11,7 +11,6 @@ priority: normal
 depends_on: [T-P6-360]
 human_gate: null
 touches:
-  - "packages/translate/src/expr/field.ts"
   - "packages/translate/test/recorded/**"
   - "packages/translate/src/expr/held.ts"
   - "packages/translate/test/claimed-tag-through-chain.test.ts"

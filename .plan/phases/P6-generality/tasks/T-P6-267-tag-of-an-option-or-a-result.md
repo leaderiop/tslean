@@ -11,17 +11,20 @@ priority: normal
 depends_on: [T-P6-237, T-P6-360]
 human_gate: null
 touches:
-  - "packages/translate/src/expr/eq.ts"
   - "packages/translate/src/expr/field.ts"
   - "packages/translate/test/recorded/**"
-  - "packages/translate/src/expr/declared-types.ts"
+  - "packages/translate/src/expr/held.ts"
+  - "packages/translate/src/expr/tag-reads.ts"
+  - "packages/translate/src/expr/type-test.ts"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/changes/CCR-EL-765.md"
   - "packages/translate/test/tag-of-an-option-or-a-result.test.ts"
   - "packages/translate/test/fixtures/tag-of-an-option-or-a-result/**"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-765
 ---
 
 # T-P6-267 — tag of an Option or a Result
