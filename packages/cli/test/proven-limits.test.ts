@@ -536,6 +536,20 @@ describe("what whoever has a value supplies later (T-P6-469)", () => {
     expect(takes({ k: "tuple", elems: [nested((t) => ({ k: "tuple", elems: [t, t], readonly: true })), fn(num)], readonly: true })).toEqual([LATER])
   })
 
+  it("an `unknown` is named beside a number, and in a constant; no change comes through it alone (T-P6-764)", () => {
+    const both: TsirType = { k: "fn", params: [unknown, num], result: num, throws: null }
+    expect(takes(both)).toEqual([LATER, `${LATER} (${LISTS_ONLY})`])
+    const K = "v:a.ts#K"
+    const program = (result: TsirType, given: TsirType) =>
+      callerInputs([{ path: "a.ts", types, functions: [{ id: "v:a.ts#f", name: "f", params: [{ name: "x", type: unknown }], result }], constants: [{ id: K, type: given, exported: false }], externals: [], assumptions: [] } as unknown as TsirModule], new Set(), () => [], [])
+    // `f` gives back a function of a number: a wrong one can come in by it.
+    expect(program(fn(num), ref("Loop")).state.through).toEqual(["v:a.ts#f"])
+    expect(program(num, ref("Call")).state.through).toEqual([K])
+    const lists = program(num, fn(unknown))
+    expect(lists.inputs).toContainEqual({ decl: K, takes: [`${LATER} (${LISTS_ONLY})`] })
+    expect(lists.state.through).toEqual([])
+  })
+
   it("a change can come through a function that takes a number and gives back a function (T-P6-560)", () => {
     const program = (result: TsirType) => ({ path: "a.ts", types, functions: [{ id: "v:a.ts#f", name: "f", params: [{ name: "x", type: num }], result }], constants: [{ id: "v:a.ts#K", type: ref("Loop") }], externals: [], assumptions: [] }) as unknown as TsirModule
     const through = (result: TsirType) => callerInputs([program(result)], new Set(), () => [], []).state.through
