@@ -7,6 +7,9 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { compareProjectWithNode } from "../src/pipeline/against-node.ts"
 import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean")
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const dirs: string[] = []
