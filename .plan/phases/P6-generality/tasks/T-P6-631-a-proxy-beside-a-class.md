@@ -19,6 +19,9 @@ touches:
   - "docs/unsupported-features.md"
   - "vitest.config.ts"
   - "tests/builtin-facts-guard.test.ts"
+  - "packages/front/test/fixtures/module-statements-proxy/proxy.ts"
+  - "packages/translate/test/module-statements.test.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C4]
 adrs: []
 evidence: []
