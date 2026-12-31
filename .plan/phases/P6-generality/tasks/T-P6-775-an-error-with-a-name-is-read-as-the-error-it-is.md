@@ -3,9 +3,9 @@ id: T-P6-775
 title: "An error of Lean that has a name keeps its place and its severity when Lean's output is read"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O7-rev-421
+claimed_at: 2026-12-31T08:17Z
 size: S
 priority: normal
 depends_on: []
