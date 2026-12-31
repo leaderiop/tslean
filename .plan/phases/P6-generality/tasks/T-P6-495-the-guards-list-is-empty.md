@@ -47,6 +47,9 @@ T-P6-483 brought the helper `runCommand` (`tests/support/run-command.mjs`) and t
 ## Amendment, 2026-12-29T22:51Z (obj-O7-rev-421)
 A third slice is a task of its own, T-P6-666: 23 calls in the 16 files that no open task holds, and `ps` in `helper-ends.test.ts`. This task keeps the 38 calls in the 11 files that others hold: `lean-toolchain`, `pipeline`, `gate`, `gate-table`, `heavy-queue`, `mutation-scope`, `step-record`, `suite-record`, `gate-world`, `test-record`, `test-reuse`. The half sentence in `scripts/lib/test-record.mjs` lands together with another change of that file: its text is in the key of every test record, so a change of it alone would make every test run again.
 
+## Amendment, 2026-12-31T08:37Z (obj-O7-rev-421)
+A fourth slice is a task of its own, T-P6-776: 21 calls in 7 files. This task keeps 17 calls in 4 files (`lean-toolchain`, `gate-table`, `heavy-queue`, `test-reuse`) until T-P6-749, 760, 765 and 775 are on main, and the half sentence in `scripts/lib/test-record.mjs`, which lands with T-P6-630.
+
 ## Acceptance criteria
 - [ ] `LEFT` is empty, and is gone from the guard
 - [ ] A `ps` that is killed at its limit does not count as "not running" in `packages/cli/test/helper-ends.test.ts`
