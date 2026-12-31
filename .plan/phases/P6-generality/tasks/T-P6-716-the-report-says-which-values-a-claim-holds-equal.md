@@ -55,20 +55,20 @@ A user who reads a proved `f x = g x` learns, on the screen and in the docs, whi
 
 | The two values | Told apart inside an accepted program? | By a function that the caller hands in |
 | --- | --- | --- |
-| 0 and -0 | no: the boundary `zeros` names the claim (T-P6-680), T-P6-683 makes them two values | yes |
+| 0 and -0 | no: the boundary `zeros` names the claim (T-P6-680), and since T-P6-683 they are two values, no longer in the list | yes |
 | two orders of the same keys, also in a thrown object | no: `Object.keys`, `JSON.stringify`, of a spread or a list too: TSL-E305; `Object.entries`: E230; `${o}`: E219; a caught or `unknown` one: E101 | yes |
 | an own key that holds `undefined`, and a missing one | no: `in`: E201; `in` on `unknown` is accepted and each call with one of the two is refused, E512; `Object.keys`, `entries`, `hasOwn`: E246; `JSON.stringify`: E305; spread over a default: E216. A default in a destructuring and `=== undefined` are accepted, and Node gives one answer for both | yes |
 | two arrays or two records of one content | no: `===`, `!==`, `findIndex`, `some`: E303; `includes`, `indexOf`, `Set`: E304; `Map` key: E205; `Object.is`: E207; `==`: E200; `switch`: E235; a write that another name reads: E313. `[x].includes(y)` on `unknown` lists is accepted, and the model stops there | yes |
 | two functions of one body: identity, text, `name`, `length` | no: the same codes as for two arrays; `name`, `length`: E214 | yes |
-| an argument that is `undefined`, and a missing one | not asked with the full list of ways above | yes |
-| a hole in a list, and an `undefined` | not asked with the full list of ways above | yes |
-| two values at the type `unknown` of one kind that the model does not look into, as two bigints | not asked with the full list of ways above | yes |
-| how often a function that is handed over calls another one; how often and in which order it reads what it is given | not asked with the full list of ways above | yes |
-| a key that the type does not name; how a key is defined; the class that made an object; a frozen object | not asked with the full list of ways above | yes |
+| an argument that is `undefined`, and a missing one | no: 116 ways of a call with and without the argument, and 0 wrong. An accepted one gives Node's answer, or the model stops; the others: E116, E213, E214, E313. `"a,b".split(",", undefined)` is accepted and Lean refuses its text (reported to O6) | yes |
+| a hole in a list, and an `undefined` | no way to make one was found: 73 forms (T-P6-764); `[1, , 2]`, `delete`: E214, `new Array(n)`: E205, `Array(n)`: E213, a write to an index or to `length`: E314. One from a caller is told apart by `every`, `some`, `filter`, `map` and `reduce`: `c:callers` assumes that none comes (T-P6-764) | yes |
+| two values at the type `unknown` of one kind that the model does not look into, as two bigints | no: 38 ways for bigints, symbols, functions and objects each; what tells them apart is refused: E101, E200, E205, E207, E303, for a bigint E212 to E214 too. `[y].includes(x)` on `unknown` is accepted, and the model stops there | yes |
+| how often a function that is handed over calls another one; how often and in which order it reads what it is given | no: how often, 10 ways: E214, E219, E302, E313; in which order, 4 ways: E214, E230 | yes |
+| a key that the type does not name; how a key is defined; the class that made an object; a frozen object | no, 33 ways each. A further key: E201, E230, E233, E246, E305, and `"z" in u` after a conversion to `unknown`: E512. Frozen: E214. The class: E100, E213. A getter, or a key that is not enumerable: the same codes and E100, E213; a spread is accepted and tells it apart, and `a:realm.3` and `a:realm.6` say that no caller hands one in | yes |
 
 The last column is `f(one) === f(two)` with `f` a parameter: accepted, `false` in Node, and never `false` in Lean. The claim rests on `a:function-input.<name>.<n>`, which names each entry of the list since T-P6-694: 16 entries, 17 since T-P6-680, which took one out (the fractions) and added two (how often a function calls another one; how often and in which order it reads what it is given). `packages/cli/test/merged-values.test.ts` runs each one on both sides.
 
-How the middle column was asked: 279 declarations through the front end, the Lean oracle and Node on 4f1b507cd (T-P6-521). Every value that the model gave equals the one of Node. It is a search over the ways named here and no proof that there is no other. A call of a package function is refused for every operand, so it answers nothing here.
+How the middle column was asked: 279 declarations through the front end, the Lean oracle and Node on 4f1b507cd (T-P6-521); the last five rows on d2bcfe469 (2026-12-31), in the same way, with the odd value as a parameter where a program cannot make it. Every value that the model gave equals the one of Node. It is a search over the ways named here and no proof that there is no other. A call of a package function is refused for every operand, so it answers nothing here.
 
 What stays: the screen says of the assumption only "code outside the program behaves as described"; and that `ab () = ba ()` holds although `JSON.stringify` tells the two results apart is written for the operands of an external (EL-COMP-013 §3, T-P6-293) and nowhere for a claim.
 

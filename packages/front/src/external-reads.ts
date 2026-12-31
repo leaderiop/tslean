@@ -11,7 +11,7 @@
  * It must be a function of its ENCODED operands too (T-P6-293): `JSON.stringify(p) === JSON.stringify(q)` had a proof for two
  * records that differ in the order of their keys, which no Lean record has. `externalOperands` (the built-in catalogue) judges
  * each operand; one that lost a detail the member reads, which the program does not fix and a run does not see, is refused
- * here. A fraction, or a zero whose sign counts, stops the run instead: the translator emits that check.
+ * here. A fraction stops the run instead: the translator emits that check. -0 has a term of its own and is handed on as it is.
  *
  * A function the program is GIVEN is no external (T-P6-91): it is an input of the theorem, a Lean function, so
  * `f() - f()` is 0 or NaN for every `f`, and `viaFn(Math.random)` is not. One call of it is modelled well, so it is not
