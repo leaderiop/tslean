@@ -1,12 +1,13 @@
 import type { SourceOperation } from "./operations.ts"
 import { clockConstantProblem, clockUseProblem, clockUses, exprParts, idName, joinedOver, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
 import { FORM_IDS } from "@ts-lean/tsir/builtins"
-import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
+import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { emitStmts } from "./stmt.ts"
 import { emitExpr } from "./expr.ts"
 import { paren } from "./leandoc.ts"
 import { print } from "./print.ts"
 import { largeTypeIn } from "./large-types.ts"
+import { lostNil } from "./instance-nils.ts"
 import { mangleIdent } from "./names.ts"
 import type { DeclRefusal, ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -84,6 +85,12 @@ export interface ConstantEmission {
 
 const NONE: ReadonlySet<TsirExpr> = new Set()
 
+/** The type that the function `id` of the program declares for its result. */
+function functionResult(id: string, program: ProgramIndex): TsirType | undefined {
+  const declared = program.declaration(id)
+  return declared?.kind === "function" ? declared.node.result : undefined
+}
+
 /** Emit one function. Recursive functions (self or mutual) carry the
  * `partial_fixpoint` clause after the body and no termination evidence, and start with `TsLean.mayNotEnd`. */
 export function emitFunction(source: TsirFunction, recursive: boolean, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): FunctionEmission {
@@ -92,6 +99,8 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const large = largeTypeIn(own.source as TsirFunction, program.facts.types)
   if (large !== undefined) refuse("TSL-E500", large)
   refuseOverweight("TSL-E500", "list literals", listsWeight(source.body), LITERAL_WEIGHT)
+  const nil = lostNil(source, (id) => functionResult(id, program), program.facts.types)
+  if (nil !== undefined) refuse("TSL-E500", nil)
   const used = withoutDeadFunctions(own.source as TsirFunction, program)
   // A local that is only asked for what its type decides (`typeof g === "function"`) is not in the text of the test, which a first
   // emission shows; its names are thrown away.

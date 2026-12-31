@@ -9,6 +9,7 @@ import { TranslatorRefusal, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofUnionOf } from "../typeof-unions.ts"
 import { comparedType, isNumberPayload, leanIsOption, localType, neverNullish, presentType, receiverTuple, typeName } from "./declared-types.ts"
+import { isNilType } from "../types.ts"
 import type { NilKind } from "./declared-types.ts"
 import { testedCarrier } from "./fallible.ts"
 import { optionRef } from "./narrowing.ts"
@@ -60,6 +61,8 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
     }
     const none = optionNone(otherExpr, ctx)
     if (none !== undefined) {
+      // `null | undefined`: the value that is there is the other nil (T-P6-774).
+      if (none !== nil && isNilType(presentType(otherExpr.type, ctx))) return refuse("TSL-E500", `a comparison with \`${nil === "null" ? "null" : "undefined"}\` of a value that is \`null | undefined\` and nothing else has no emission`)
       if (none !== nil) return truth(false)
       const test = `(${arg(other.doc)}).isNone`
       return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }

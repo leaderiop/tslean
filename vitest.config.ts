@@ -464,6 +464,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/value-of-narrowed-unions.test.ts",
   "packages/translate/test/value-printer.test.ts",
   "packages/translate/test/present-index-narrowing.test.ts",
+  "packages/translate/test/instance-nils.test.ts",
   "packages/translate/test/index-variant-narrowing.test.ts",
   "packages/translate/test/tag-of-a-claimed-variant.test.ts",
   "packages/translate/test/claimed-tags-once.test.ts",
