@@ -11,6 +11,15 @@ priority: critical-path
 depends_on: [T-P6-754]
 human_gate: null
 touches:
+  - "packages/cli/test/optional-null-against-node.test.ts"
+  - "packages/cli/test/declaration-levels.test.ts"
+  - "packages/cli/test/walled-build-without.test.ts"
+  - "packages/cli/test/walled-build-twice.test.ts"
+  - "packages/cli/test/verify-shipped-project.test.ts"
+  - "packages/cli/test/verify-shipped-again.test.ts"
+  - "packages/cli/test/proven-needs-extraction.test.ts"
+  - "packages/cli/test/analyze-lean-replay-real.test.ts"
+  - "packages/cli/test/analyze-lean-replay-build.test.ts"
   - "tests/stryker-lean-skip.test.ts"
   - "packages/cli/test/build-beside.test.ts"
   - "packages/cli/test/drt-filled-objects.test.ts"
