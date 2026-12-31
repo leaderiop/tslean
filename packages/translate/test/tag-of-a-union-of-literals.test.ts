@@ -16,6 +16,12 @@ import { ENDS, endGuard } from "./support/value-printer.ts"
 const DIR = "packages/translate/test/fixtures/tag-of-a-union-of-literals"
 const REL = `${DIR}/input.ts`
 const FALSE = ["falseTag", "falseUnion", "falseCast", "falseOptional"]
+/** The arguments at which what the program claims of the record is true; a claim that is false ends in a model failure. */
+const TRUE_OF: Readonly<Record<string, (tag: unknown, x: unknown) => boolean>> = {
+  castVariant: (tag) => tag === "A",
+  claimedOfThree: (tag) => tag === "A",
+  claimedWithConstant: (tag, x) => tag === "A" && x === true,
+}
 const recorded = recordings(import.meta.url)
 
 let modules: readonly TsirModule[]
@@ -45,10 +51,12 @@ const run = (name: string, args: readonly (string | boolean)[]): string => `(${n
 describe("a tag that is typed as several literals (T-P6-338)", () => {
   it("gives the variant that Node's value names, in the real Lean compiler", { timeout: 900000 }, async () => {
     const all = await cases()
-    expect(new Set(all.map((c) => c.name)).size).toBe(17)
+    expect(new Set(all.map((c) => c.name)).size).toBe(20)
     // Each function tells its two tags apart.
     for (const name of new Set(all.map((c) => c.name))) expect(new Set(all.filter((c) => c.name === name).map((c) => c.value)).size, name).toBeGreaterThan(1)
-    const guards = all.map((c) => `#guard (match ${run(c.name, c.args)} with | some (.ok v) => v == ${scalarTerm(c.value)} | _ => false) -- ${c.name}`)
+    const guards = all.map((c) => (TRUE_OF[c.name]?.(c.args[0], c.args[1]) === false
+      ? endGuard(`(${c.name} (ε := Empty) ${c.args.map(scalarTerm).join(" ")})`, ENDS.modelFails("unsupported"))
+      : `#guard (match ${run(c.name, c.args)} with | some (.ok v) => v == ${scalarTerm(c.value)} | _ => false) -- ${c.name}`))
     // A claimed text that is neither tag: a failure of the model.
     guards.push(endGuard(`(castUnion (ε := Empty) ${scalarTerm("Q")})`, ENDS.modelFails("unsupported")))
     guards.push(`#guard constantB == ${scalarTerm("b1")}`, "#guard (match trueUnion with | .B _ => true | _ => false)")

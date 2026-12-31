@@ -37,3 +37,11 @@ export const falseUnion: U = { _tag: "Q" as string as AB, v: 1 }
 export const trueUnion: U = { _tag: "B" as string as AB, v: 1 }
 export const falseCast: U = { _tag: "Q" as string as AB, v: 1 } as U
 export const falseOptional: U | undefined = { _tag: "Q" as string as AB, v: 1 }
+
+// A cast or a type predicate claims one variant of such a record: true of "A" alone, and a model failure for any other.
+const isAQ = (r: { readonly _tag: AB | "Q"; readonly v: number }): r is { readonly _tag: "A"; readonly v: number } => r.v > 0
+const isAM = (r: { readonly _tag: AB; readonly m: string; readonly v: number }): r is { readonly _tag: "A"; readonly m: "x"; readonly v: number } => r.v > 0
+const showM = (m: M): string => (m._tag === "A" ? `a${m.m}` : `b${m.m}`)
+export function castVariant(k: AB): string { const r: { readonly _tag: AB; readonly v: number } = { _tag: k, v: 1 }; return show(r as { readonly _tag: "A"; readonly v: number }) }
+export function claimedOfThree(k: AB): string { const r: { readonly _tag: AB | "Q"; readonly v: number } = { _tag: k, v: 1 }; return isAQ(r) ? show(r) : "-" }
+export function claimedWithConstant(k: AB, x: boolean): string { const r = { _tag: k, m: x ? "x" : "y", v: 1 }; return isAM(r) ? showM(r) : "-" }
