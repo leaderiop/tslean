@@ -23,6 +23,11 @@ touches:
   - "vitest.config.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/CCR-EL-793.md"
+  - "spec/components/016-construct-coverage.md"
+  - "docs/unsupported-features.md"
+  - "packages/front/test/fixtures/construct-coverage/rows/expressions.ts"
+  - "packages/front/test/fixtures/construct-coverage/codes/translator.ts"
+  - "packages/front/test/support/unsupported-page.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -69,3 +74,7 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 - `packages/front/src/lower/expr/object.ts` is shared with T-P6-330, which changes one import and one message in `collectSources`; this task changes `spreadSources`. a868d9042a7000864 knows it; the second one to land rebases.
 - `conditional-spread-of-literals` keeps the form as refused (`andThen`); the row moves. Reviewer: a4acaf9379d5cf3d7.
 - `spread-merge.ts`: the review found that the checker takes `t && b` for a `b` where `t` is of a type parameter. A key that the literal must have and that a falsy `t` leaves out is refused there; it was an internal error.
+
+### 2026-12-31T20:32Z · obj-O5 · touches after review: the coverage of the constructs
+- The reviewer asks for `...(a && b)` in the row `ObjectLiteralExpression` of spec 016 and for its way out in `docs/unsupported-features.md`, which is made from the samples and `unsupported-page.ts`.
+- T-P6-325 (samples `front.ts`, `declarations.ts`) and T-P6-786 change other rows of spec 016; the page is made again by whoever lands second.
