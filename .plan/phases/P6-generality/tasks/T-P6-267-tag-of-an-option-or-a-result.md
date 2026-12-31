@@ -3,7 +3,7 @@ id: T-P6-267
 title: "The tag of an `Option` or a `Result` of `effect` compared with a literal (`o._tag === \"Some\"`) is emitted as a field the Lean type does not have"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T04:10Z
 size: S
@@ -57,9 +57,9 @@ T-P6-237 admits the aliases of these types and the types beside a nil, so more f
 2. One rule for the comparison and the plain read: emit the tag of the Lean value, or refuse the read. A narrowing by the tag (`o._tag === "Some" ? o.value : d`) and `switch` follow the same rule or stay refused.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/tag-of-an-option-or-a-result.test.ts` → exit 0, red before the fix, with rows compared with Node in real Lean
-- [ ] `gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/tag-of-an-option-or-a-result.test.ts` → exit 0, red before the fix, with rows compared with Node in real Lean
+- [x] `gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -73,3 +73,14 @@ T-P6-237 admits the aliases of these types and the types beside a nil, so more f
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/eq.ts`, `expr/declared-types.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-31T04:35Z · obj-O5 · claimed → review
+- Did: the test `o._tag === "Some"` is a node of its own in the TSIR (`typeTest`, `tagEq`), and `type-test.ts` emitted it for any value as the field `_tag` of the Lean value. The tag of an `Option` and of a `Result` is now that of the constructor of the Lean value: `taggedConstructors` (`types.ts`, beside the Lean type of both) and `libraryTag` (`tag-reads.ts`), used by the comparison, by the plain read (`field.ts`) and through `?.`. A value of any other type that has no `_tag` in the model is refused in the comparison as in the read (`requireProperty`, `held.ts`). EL-COMP-011 §4, CCR-EL-765.
+- More is accepted than before: `return o._tag`, `switch (o._tag)` and `a._tag === b._tag` were refused.
+- Still refused: the payload after a test of the tag (`o._tag === "Some" ? o.value : d`), `TSL-E500`. Instruction 2 leaves that open.
+- Acceptance, on 1b035f57d: `npx vitest run packages/translate` exit 0, 431 files, 5713 passed, `tag-of-an-option-or-a-result.test.ts` among them: 29 functions run in Node with values of `effect` and in real Lean, and a control of five wrong answers that Lean rejects. `gen-corpus-lean.mjs --check` exit 0, 161 files identical. The gate's parts guards, source-rows, source-readers, static-steps, documents and test-lists exit 0. `pnpm check` not run.
+- Red before the fix, seen on main with a program of the same forms: the functions that compare were `emitted` with `o._tag`. The test file itself was not run on the old code.
+- Tree: 8139e8bbe79c31c2d927f8ad209a29891175397f; base f327b78e1.
+- Probes: ten hand mutants for this task and T-P6-304 together, ten killed. Two survived at first: one was a repair made twice, and one is taken out; the other had no row, and has one (the type behind an alias). The two on the tags and two others were run again after the table went to `types.ts`.
+- Regenerated artifacts: one new recording.
+- Open: none.

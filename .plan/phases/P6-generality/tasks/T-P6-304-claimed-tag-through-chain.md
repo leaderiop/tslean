@@ -3,7 +3,7 @@ id: T-P6-304
 title: "The translator throws a `TypeError` on `xs.find(isA)?._tag === \"A\"` where the predicate `isA` claims a `_tag` the record does not have"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T04:10Z
 size: S
@@ -47,8 +47,8 @@ export function f(xs: readonly B[]): boolean { return xs.find(isA)?._tag === "A"
 2. Correct every caller that hands `refuseField` a type that may be an option, not this one alone.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/claimed-tag-through-chain.test.ts` → exit 0, red before the fix
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/claimed-tag-through-chain.test.ts` → exit 0, red before the fix
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -62,3 +62,12 @@ export function f(xs: readonly B[]): boolean { return xs.find(isA)?._tag === "A"
 
 ### 2026-12-27T01:31Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `translate/src/expr.ts` was split by T-P6-360. The task now names `expr/field.ts`, `expr/held.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-360. The claim narrows or adds as the code asks.
+
+### 2026-12-31T04:35Z · obj-O5 · claimed → review
+- Did: `refuseField` (`held.ts`) names the record of a type that may also be absent, so no caller can hand it a type that it throws on (instruction 2). The read is refused `TSL-E500`.
+- Since T-P6-464 the `TypeError` no longer took the module with it: the declaration was refused as a defect of ts-lean (`TSL-E599`).
+- `findLast`, which instruction 1 names, is refused by the front end (`TSL-E214`) and does not reach the translator; the rows use `find`.
+- Acceptance, on 1b035f57d, with T-P6-267 on top: `npx vitest run packages/translate` exit 0, 5713 passed, `claimed-tag-through-chain.test.ts` among them. The other checks are in the handoff of T-P6-267.
+- Probes: the hand mutant that takes the change back is killed.
+- Regenerated artifacts: one new recording.
+- Open: none.
