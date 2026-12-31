@@ -586,7 +586,7 @@ export function noteBeside(mayTake, label, dir = defaultSlotDir(), failed = () =
   }
   const end = () => {
     process.off("exit", end)
-    attempt(() => rmSync(note, { recursive: true, force: true }))
+    attempt(() => free(dir, path.basename(note)))
   }
   const isThere = attempt(() => {
     mkdirSync(draft, { recursive: true })

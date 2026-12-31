@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -805,6 +806,26 @@ describe("the memory beside live suites (T-P6-433)", () => {
     expect(left()).toHaveLength(1)
     ;(await start("suite", () => 16)).release()
     expect(left()).toEqual([])
+  })
+  it("the note of the quick checks goes away in one step: a gate that is killed at that moment leaves none that nobody clears (T-P6-747)", async () => {
+    // The removal is killed after the owner is gone and before the folder is.
+    const killed = `
+      import fs from "node:fs"
+      import { syncBuiltinESMExports } from "node:module"
+      import { noteBeside } from ${JSON.stringify(path.resolve("scripts/lib/check-slots.mjs"))}
+      const note = noteBeside(1, "the quick checks of a gate", process.env.DIR)
+      fs.rmSync = (folder) => {
+        fs.unlinkSync(folder + "/owner.json")
+        process.kill(process.pid, "SIGKILL")
+      }
+      syncBuiltinESMExports()
+      note.end()
+    `
+    const gate = spawnSync(process.execPath, ["--input-type=module", "-e", killed], { env: { ...process.env, DIR: slots }, encoding: "utf8", timeout: 60_000, killSignal: "SIGTERM" })
+    expect(gate.signal, gate.stderr).toBe("SIGKILL")
+    expect(readdirSync(slots)).toEqual([expect.stringMatching(new RegExp(`^\\.tmp-${gate.pid}-`))])
+    ;(await acquireSlot({ dir: slots, kind: "suite", train: true, timeoutMs: 0 })).release()
+    expect(readdirSync(slots).filter((name) => name !== "gate")).toEqual([])
   })
   it("a run that looks at the memory alone waits neither for an idle processor nor for the start before it, and waits for the memory (T-P6-703)", async () => {
     const memory = { free: 30 }
