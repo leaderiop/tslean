@@ -3,7 +3,7 @@ id: T-P6-783
 title: "Tests and the check of the recorded scenarios read our Lean program as text where the compiled one is there"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T12:35Z
 size: S
@@ -80,3 +80,11 @@ Rows in `lean-judge-build`, with a small library in the place of ours: the same 
 Already compiled: `axiom-audit`, `verify-matcher-deps`, `check-lean-axioms.mjs`, `verdict`. No real Lean: `lean-audit`, `pipeline`, `module-isolation`, `compiled-fixpoint`. The whole command, or a copy of the repository with its compiled files: the wall tests, `kept-library`, `walled-build-without`, the features, the census and generality scripts. The oracle builds of drt and `dates`/`libraries-against-node` start other programs; `gen-judge` builds this one.
 
 **Run on c9859a9a9** (main 2588cef95): 11 test files, 431 tests passed, all five changed test files and `verdict`, `axiom-audit`, `lean-toolchain`, `lean-audit`, `lean-scenarios`, `check-steps-empty` among them; step 81, 12 equal; types, test types, the seam check, and the gate parts static-steps and source-readers green. Not run: the whole cli suite.
+
+### 2026-12-31T14:26Z · obj-O1-rev-430 · review → done (head 172bef423)
+- **Verdict:** approved after one repair: step 81 names `lean/TsLeanJudge.lean` among its inputs now, because its result depends on the compiled program since this change. Before, a recorded green result would have been used again although that file had changed.
+- **The line of an error:** I ran one failing program with our real library before it, as text and compiled, each with and without the wall: the same five errors with the same file, line and column in all four. The library's text ends with a line end, so no line belongs to both parts. A name for the part before the program hurts no reader of `file` that I found: the scenarios keep a name that begins with `<`, the audit prints it, and `locate.ts` reads messages of the Lake build.
+- **The starts left on the text:** read, and the reasons hold.
+- **Shown red, what the author had not shown:** without the repository in its helper, a row of `library-takes-no-part` is red ("expected 'text' to be 'compiled'").
+- **Run by me, each file alone through `low.mjs`, all green.** On 172bef423: `step-record` 150, `check-steps-empty` 11, step 81 (12 scenarios equal), the gate parts `guards`, `static-steps` and `source-readers`. On 942e33651, which has the same code but for step 81 and the table of `step-record`: `lean-judge-build` 17, `library-takes-no-part` 19, `lean-compiled-refused` 10, `lean-compiled-files` 4, `every-name-has-an-owner` 3, `axiom-audit` 29, `lean-audit` 59, `verdict` 75.
+- **Not run:** `pnpm check` (the sentinel, PROTOCOL §9.2). Whole suites, `cli` and `script-tests`: in the gate.
