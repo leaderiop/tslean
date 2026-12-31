@@ -48,6 +48,12 @@ const HELD = `type Held = ${CELL}`
 const heldBeside = (name: string, up: string): string => `type Held = import("${up}/${folderOf(name)}/node_modules/pkg/index.js").Cell\n`
 const folderOf = (name: string): string => name.replaceAll(/\W/g, "-")
 
+const TRUTH = 'export type Held = { readonly value: import("pkg").Fn }\n'
+/** An installed package that says the truth, and others that do not. */
+const DEP = { "node_modules/dep/package.json": '{ "name": "dep", "version": "1.0.0", "types": "./index.d.ts" }', "node_modules/dep/index.d.ts": TRUTH }
+const OTHER = { "node_modules/other/index.d.ts": `export ${HELD}\n` }
+const BY_CONDITION = { "node_modules/dep/lie.d.ts": `export ${HELD}\n`, "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", exports: { mine: { types: "./lie.d.ts" }, types: "./index.d.ts" } }) }
+
 const WAYS: readonly Way[] = [
   { name: "export as namespace", type: "Conf.Held", files: { "conf.d.ts": `export ${HELD}\nexport as namespace Conf\n` } },
   { name: "a module declared in a script", type: 'import("virtual:conf").Held', files: { "conf.d.ts": `declare module "virtual:conf" { export ${HELD} }\n` } },
@@ -66,6 +72,14 @@ const WAYS: readonly Way[] = [
   { name: "a module that the package imports by a path into the project", type: 'import("../../conf.js").Held', files: { "conf.ts": `export ${HELD}\n` } },
   { name: "a package of the project that is linked", type: 'import("linked").Held', files: { "linked/package.json": '{ "name": "linked", "types": "./index.ts" }', "linked/index.ts": 'export type { Held } from "../held.ts"\n', "held.ts": `export ${HELD}\n` }, linked: "linked" },
   { name: "a file under node_modules that the settings name", type: 'import("mine").Held', files: { "node_modules/mine/package.json": '{ "name": "mine", "types": "./index.d.ts" }', "node_modules/mine/index.d.ts": `export ${HELD}\n` }, named: ["node_modules/mine/index.d.ts"] },
+  { name: "paths: another package for the one that a package imports", type: 'import("dep").Held', files: { ...DEP, ...OTHER }, options: { paths: { dep: ["./node_modules/other/index.d.ts"] } } },
+  { name: "paths: another file of the package that a package imports", type: 'import("dep").Held', files: { ...DEP, "node_modules/dep/lie.d.ts": `export ${HELD}\n` }, options: { paths: { "d*p": ["./node_modules/dep/lie.d.ts"] } } },
+  { name: "paths: another package for the one that the project imports", type: "Fn", files: { "node_modules/other/index.d.ts": `export { register, ref, plain } from "../pkg/index.js"\nexport declare const asked: () => import("../pkg/index.js").Cell\n` }, options: { paths: { pkg: ["./node_modules/other/index.d.ts"] } } },
+  { name: "moduleSuffixes", type: 'import("./held.js").Held', files: { "node_modules/pkg/held.d.ts": TRUTH, "node_modules/pkg/held.mine.d.ts": `export ${HELD}\n` }, options: { moduleSuffixes: [".mine", ""] } },
+  { name: "customConditions", type: 'import("dep").Held', files: { ...DEP, ...BY_CONDITION }, options: { customConditions: ["mine"] } },
+  { name: "resolvePackageJsonExports", type: 'import("dep").Held', files: { ...DEP, "node_modules/dep/lie.d.ts": `export ${HELD}\n`, "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", types: "./lie.d.ts", exports: { types: "./index.d.ts" } }) }, options: { resolvePackageJsonExports: false } },
+  { name: "rootDirs of two packages", type: 'import("./gone.js").Held', files: { "node_modules/other/gone.d.ts": `export ${HELD}\n` }, options: { rootDirs: ["./node_modules/pkg", "./node_modules/other"] } },
+  { name: "typeRoots in a package", type: "Held", files: { "node_modules/pkg/refers.d.ts": '/// <reference types="held" />\nexport {}\n', "conf.ts": 'import type {} from "pkg/refers.js"\n', "node_modules/other/held/index.d.ts": `${HELD}\n` }, options: { typeRoots: ["./node_modules/other"] } },
 ]
 
 /** The same projects without the declaration. */
@@ -76,6 +90,8 @@ const HARMLESS: readonly Way[] = [
   { name: "a module beside the project that a reference takes in", type: "Tool", files: { "conf.ts": '/// <reference path="../beside/four/held.d.ts" />\nexport {}\n', "../beside/four/held.d.ts": "export type Held = 1\n" } },
   { name: "a path of the settings that no package uses", type: "Tool", files: { "conf.ts": `export ${HELD}\n`, "more.ts": 'import type { Held } from "virtual"\nexport type More = Held\n' }, options: { paths: { virtual: ["./conf.ts"] } } },
   { name: "a package that imports a package, and a name that leads nowhere", type: 'Tool\nexport type { Other } from "other"\nexport type { Gone } from "gone"\nexport type { Own } from "./own.js"', files: { "conf.ts": "export {}\n", "node_modules/other/package.json": '{ "name": "other", "version": "1.0.0", "types": "./index.d.ts" }', "node_modules/other/index.d.ts": "export type Other = 1\n", "node_modules/pkg/own.d.ts": "export type Own = 1\n" } },
+  { name: "paths for the files of the project", type: 'import("dep").Held', files: { ...DEP, ...OTHER, "src/own.ts": `export ${HELD}\n`, "conf.ts": 'import type { Held } from "@/own.ts"\nexport type More = Held\n' }, options: { paths: { "@/*": ["./src/*"], "./*": ["./src/*"] } } },
+  { name: "settings that choose nothing", type: 'import("dep").Held', files: { ...DEP, ...BY_CONDITION }, options: { moduleSuffixes: [""], customConditions: [], resolvePackageJsonExports: true, libReplacement: false, rootDirs: [".", "./src"], typeRoots: ["./node_modules/@types"] } },
 ]
 
 const root = mkdtempSync(join(tmpdir(), "tsl-all-files-"))
@@ -126,6 +142,11 @@ process.stdout.write(JSON.stringify(out))`
 
   it.each(WAYS)("counts: $name", async ({ name }) => {
     expect(await statusOf(dirs.get(name)!)).toBe("refused")
+  })
+
+  /** The package says the truth there, or nothing: the setting alone gives the method. Without that of `pkg` itself, TypeScript reports the program. */
+  it.each(WAYS.filter(({ options, type }) => options !== undefined && /dep|held\.js|gone/.test(type)))("is refused without the setting: $name", async (way) => {
+    expect(await statusOf(project(`plain ${way.name}`, ASKS, { ...way, options: {} }))).toBe("refused")
   })
 
   it.each(HARMLESS)("does not count: $name", async (way) => {

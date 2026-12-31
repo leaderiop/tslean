@@ -46,18 +46,23 @@ export class PackageTypes {
   }
 
   /** Whether the project can say what a name means that a package writes. What the package writes for a result (`Register extends { cell: infer C } ? C : never`,
-   * `Conf.Held`) can then be the project's to say. It declares something for all files, or a package imports a file of it (`paths`, a linked package).
+   * `Conf.Held`) can then be the project's to say. It declares something for all files, a package imports a file of it (a linked package), or its settings choose
+   * the file that an import means, an installed one too.
    * A declaration file that is of no installed package counts as the project's (`typeRoots`, `/// <reference …>`). */
   private fillsIn(): boolean {
-    if (this.opened.some(declaresForAll)) return true
+    const options = this.program.getCompilerOptions() as FileOptions
+    if (choosesFiles(options) || this.opened.some(declaresForAll)) return true
+    const isMapped = mappedBy(options.paths)
     // Where the file system does not tell the cases apart, a declaration has its path in lower case.
     const own = new Set(this.opened.map(({ fileName }) => fileName.toLowerCase()))
     const others = this.program.getSourceFileNames().filter((path) => !own.has(path.toLowerCase()) && !isEsLibraryPath(path))
     const isInstalled = (path: string): boolean => !own.has(path.toLowerCase()) && declarationPackage(this.adapter, path) !== undefined
+    // The project's own import of a package, led to another file.
+    if (this.opened.some((file) => file.imports.some((name) => isMapped(name) && this.pathsOfModule(name).some(isInstalled)))) return true
     return others.some((path) => {
       const file = this.program.getSourceFile(path)
       if (file === undefined) return true
-      return isInstalled(path) ? file.imports.some((name) => !this.pathsOfModule(name).every(isInstalled)) : declaresForAll(file)
+      return isInstalled(path) ? file.imports.some((name) => isMapped(name) || !this.pathsOfModule(name).every(isInstalled)) : declaresForAll(file)
     })
   }
 
@@ -130,4 +135,32 @@ function declaresForAll(file: SourceFile): boolean {
     return statement.kind === SyntaxKind.NamespaceExportDeclaration
       || (statement.kind === SyntaxKind.ModuleDeclaration && (name?.kind === SyntaxKind.StringLiteral || textOf(name) === "global"))
   }) || (file.externalModuleIndicator === undefined && statements.some(({ kind }) => !NAMES_NOTHING.has(kind)))
+}
+
+/** The settings by which the project chooses the file that an import or a `/// <reference types>` means. */
+interface FileOptions {
+  readonly paths?: Readonly<Record<string, readonly string[]>>
+  readonly moduleSuffixes?: readonly string[]
+  readonly customConditions?: readonly string[]
+  readonly resolvePackageJsonExports?: boolean
+  readonly libReplacement?: boolean
+  readonly rootDirs?: readonly string[]
+  readonly typeRoots?: readonly string[]
+}
+
+/** Whether the settings choose files for the packages as well, `paths` aside. */
+function choosesFiles({ moduleSuffixes, customConditions, resolvePackageJsonExports, libReplacement, rootDirs, typeRoots }: FileOptions): boolean {
+  return (moduleSuffixes ?? []).some((suffix) => suffix !== "") || (customConditions ?? []).length > 0 || resolvePackageJsonExports === false || libReplacement === true
+    || (rootDirs ?? []).some((dir) => /(?:^|[\\/])node_modules(?:[\\/]|$)/.test(dir))
+    || (typeRoots ?? []).some((dir) => /(?:^|[\\/])node_modules(?![\\/]@types[\\/]?$)(?:[\\/]|$)/.test(dir))
+}
+
+/** Whether `paths` says what the text of an import means. It says nothing of a relative one. */
+function mappedBy(paths: FileOptions["paths"]): (name: Node) => boolean {
+  const keys = Object.keys(paths ?? {}).map((key) => key.split("*"))
+  return (name) => {
+    const { text } = name as unknown as { readonly text: string }
+    return !/^\.{0,2}(?:\/|$)/.test(text)
+      && keys.some(([before = "", after]) => (after === undefined ? text === before : text.length >= before.length + after.length && text.startsWith(before) && text.endsWith(after)))
+  }
 }
