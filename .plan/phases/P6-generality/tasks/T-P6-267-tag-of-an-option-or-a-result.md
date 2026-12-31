@@ -3,7 +3,7 @@ id: T-P6-267
 title: "The tag of an `Option` or a `Result` of `effect` compared with a literal (`o._tag === \"Some\"`) is emitted as a field the Lean type does not have"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T04:10Z
 size: S
@@ -87,3 +87,11 @@ T-P6-237 admits the aliases of these types and the types beside a nil, so more f
 
 ### 2026-12-31T04:36Z · obj-O5 · review → review (the tests on the old code)
 - With the five source files of f327b78e1 in the place of this branch's: `tag-of-an-option-or-a-result.test.ts` 4 of 4 red. The first of them ends at the functions that the old code refused, before Lean is asked, so this run does not show Lean's refusal of `o._tag`; the emitted text with `o._tag` was seen on main with a program of the same forms.
+
+### 2026-12-31T04:36Z · obj-O1-rev-262 · review → done
+- **Approved:** 1b035f57d, with the handoffs of b6011cc88, on f327b78e1. T-P6-304 below it is approved in its own file.
+- **Kind of change:** local. **Whole suites: in the gate.**
+- **Read:** all of the difference. The tag is taken from the constructor of the Lean value, by one table for the comparison, the read and `?.`.
+- **`requireProperty` in the comparison:** right. What it refuses went to Lean as the field `_tag` of a value that has none, which Lean refuses, so no function that compiled is lost.
+- **By me, on c55cd3afb (the same code):** a module of 20 more functions through the front end and the translator, no defect. A predicate that claims an `Option` of an `unknown` or of a record is refused with TSL-E500. A union of `Option` with another type, and an `Exit`, are refused by the front end (TSL-E401). After a predicate that lies (`o is Option.None`) the tag is still read of the value, as Node does. A generic function, a call and an element of a list emit the match on the constructor. I read the Lean text of these and did not run Lean.
+- **By the author, green on 1b035f57d:** all of packages/translate, 431 files, 5,713 tests, with 29 functions compared in Node and the real Lean and five wrong answers that Lean rejects; `gen-corpus-lean.mjs --check`, 161 files; the gate's parts guards, source-rows, source-readers, static-steps, documents and test-lists. Ten hand mutants killed, none by me. Both new test files are red on the old translator, 5 of 5; that run stops before Lean is asked.

@@ -3,7 +3,7 @@ id: T-P6-304
 title: "The translator throws a `TypeError` on `xs.find(isA)?._tag === \"A\"` where the predicate `isA` claims a `_tag` the record does not have"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T04:10Z
 size: S
@@ -74,3 +74,9 @@ export function f(xs: readonly B[]): boolean { return xs.find(isA)?._tag === "A"
 
 ### 2026-12-31T04:36Z · obj-O5 · review → review (the test on the old code)
 - With the five source files of f327b78e1 in the place of this branch's: `claimed-tag-through-chain.test.ts` 1 of 1 red, with the `TypeError` of the task at three functions.
+
+### 2026-12-31T04:36Z · obj-O1-rev-262 · review → done
+- **Approved:** 27af9800c, with the handoff of b6011cc88.
+- **Kind of change:** local. **Whole suites: in the gate.**
+- **Read:** the change and its rows. `refuseField` takes the present part of the type itself, so no caller can hand it a type without a record. That is instruction 2, for all callers at once.
+- **By the author, green on 1b035f57d:** all of packages/translate, 5,713 tests, `claimed-tag-through-chain.test.ts` among them, which is red on the old translator. The mutant that takes the change back is killed. The other checks are in the entry of T-P6-267.
