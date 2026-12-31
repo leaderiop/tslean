@@ -3,7 +3,7 @@ id: T-P6-774
 title: "A generic instance whose type argument leaves only undefined, or loses one of two nils, gives a wrong value: refuse it by name"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: "2026-12-31T07:50Z"
 size: S
@@ -56,3 +56,11 @@ No instance of a generic function gives a value that Node does not give, because
 **Checks**: the new test file 3 of 3 (19 functions against Node in the real Lean compiler, 25 instances refused by name, the rule alone on hand-built TSIR); 27 of 27 hand mutants killed; tsc, test types; the emitted texts of 566 recorded programs equal to main except the new fixture. Gate groups on e185bb81d: static-steps, guards, source-rows green; source-readers red on `import-layers-translate.test.ts` alone, because the new file had no layer. With the layer (the commit after it) that test file is green; the whole group was not run again by me. Not run by me: whole suites, `pnpm check`.
 **Not refused**: a place without any nil under a read with one (`{ a: n }` at `a: number | undefined`). Lean rejects it today; T-P6-767 converts it.
 **Next**: T-P6-767 moves onto this and narrows the refusal to what it does not convert.
+
+### 2026-12-31T08:14Z · obj-O1-rev-262 · review → done
+- **Approved:** e185bb81d, and 83decc645, one line that gives `instance-nils.ts` its layer.
+- **Kind of change:** wide (PROTOCOL §9.2): the rule can refuse any instance of a generic function. **Open when I write this:** the wide run. The hold of landing place 1 on 83415d333, the same code without the line of the layer, was red in `import-layers-translate.test.ts` alone and ended throw-free, script-tests and translate before their end. The landing merges only when a hold on the new head is green, with the six throw-free shares.
+- **Read:** the whole change. The rule compares the type of a place with the type of its read, at any depth, and looks at no form of the body. A place that it does not know (a library member, a type assertion) is not refused by it.
+- **By me, 60 functions:** 47 are generic, nearly all with a nil as type argument, and 13 without generics with `null`; those that are emitted against Node in the real Lean compiler at 0, 1, 2 and 30. None gives a wrong value. They agree, are refused by name, call an external member that has no model, or are rejected by Lean.
+- **Rejected by Lean, four forms with `[undefined]`:** `t.slice(0)[0] === undefined`, `const [a] = t.slice(0)`, `t.slice(0)[0] ?? 40`, `(t as I)[0] === undefined`. No wrong value; T-P6-767 takes them.
+- **By the author, not repeated:** the new test file, 27 mutants, the count over 207 instances, the texts of 566 recorded programs.
