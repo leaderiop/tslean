@@ -26,6 +26,7 @@ touches:
   - "packages/translate/test/an-error-in-each-stage.test.ts"
   - "packages/translate/test/support/planted.ts"
   - "packages/cli/test/a-defect-is-loud.test.ts"
+  - "tests/import-layers-translate.test.ts"
   - "vitest.config.ts"
   - "docs/cli.md"
   - "spec/components/008-tsl-diagnostics.md"
