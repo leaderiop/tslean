@@ -260,7 +260,8 @@ const isThere = (commit) => {
 function askedBy(maker, at) {
   // It runs with the packages of its tree ({@link requirePackages}).
   const lock = git("ls-tree", at, "--", "pnpm-lock.yaml") === "" ? null : createHash("sha256").update(`${git("show", `${at}:pnpm-lock.yaml`)}\n`).digest("hex")
-  const variables = Object.entries(process.env).filter(([name]) => name.startsWith("TSL_") || name === "TZ").sort()
+  // `TSL_TEST_COMMAND` is another word for each command that a test starts, and only the helper of the tests reads it.
+  const variables = Object.entries(process.env).filter(([name]) => (name.startsWith("TSL_") && name !== "TSL_TEST_COMMAND") || name === "TZ").sort()
   return createHash("sha256").update(JSON.stringify([process.version, maker.run, lock, variables])).digest("hex")
 }
 const answers = () => readJson(ANSWERS) ?? []

@@ -1,9 +1,10 @@
 /** The world of the tests of the gate: repositories of their own, with a table of fake checks (T-P6-385, T-P6-443). */
-import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { type ChildProcess, spawn } from "node:child_process"
 import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach } from "vitest"
+import { outputOf, runCommand } from "./run-command.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "../..")
 
@@ -14,11 +15,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-export const git = (cwd: string, ...args: string[]): string => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd, encoding: "utf8" })
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`)
-  return result.stdout.trim()
-}
+export const git = (cwd: string, ...args: string[]): string => outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd }).trim()
 export const put = (dir: string, file: string, text: string): void => {
   mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
   writeFileSync(path.join(dir, file), text)
@@ -262,8 +259,8 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
     primary,
     work,
     gate: (...args) => {
-      const { status, stdout, stderr } = spawnSync("node", ["scripts/gate.mjs", ...args], { cwd: work, encoding: "utf8", env })
-      return { status, out: stdout + stderr }
+      const { code, stdout, stderr } = runCommand("node", ["scripts/gate.mjs", ...args], { cwd: work, env })
+      return { status: code, out: stdout + stderr }
     },
     start: (...args) => {
       const file = openSync(path.join(dir, "said.txt"), "a")
@@ -346,8 +343,8 @@ export function joint(branches: readonly Branch[], before: (made: World) => void
     ...made,
     joint: own,
     together: (...args) => {
-      const { status, stdout, stderr } = spawnSync("node", command(args), { cwd: own, encoding: "utf8", env })
-      return { status, out: stdout + stderr }
+      const { code, stdout, stderr } = runCommand("node", command(args), { cwd: own, env, limitMs: 170_000 })
+      return { status: code, out: stdout + stderr }
     },
     startTogether: (...args) => {
       const child = spawn("node", command(args), { cwd: own, stdio: ["ignore", "pipe", "ignore"], env })

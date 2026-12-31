@@ -4,12 +4,13 @@
  * The unit part works on a scratch repository and a scratch record directory; the runner part drives the real
  * run-check.mjs in a scratch directory whose only check-step is a stand-in; the last part checks what the real steps declare.
  */
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { chmodSync, cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { MAX_AGE_MS, freshReason, openRecord, recordDirectory, stepHash } from "../scripts/lib/step-record.mjs"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 const ROOT = process.cwd()
 const scratch = mkdtempSync(path.join(os.tmpdir(), "tsl-step-record-"))
@@ -310,7 +311,7 @@ describe("an unknown input runs the step and records nothing", () => {
     "a tool that is not known": [() => ({ files: ["src"], tools: ["constructor"] }), /unknown tool constructor/],
     "a function that cannot say": [() => () => { throw new Error("no checkout") }, /no checkout/],
     "a link to a directory": [() => { symlinkSync("..", path.join(root, "src/up")); return { files: ["src"] } }, /src\/up is a link to a directory/],
-    "a pipe": [() => { spawnSync("mkfifo", [path.join(root, "src/pipe")]); return { files: ["src"] } }, /src\/pipe is not a file/],
+    "a pipe": [() => { outputOf("mkfifo", [path.join(root, "src/pipe")]); return { files: ["src"] } }, /src\/pipe is not a file/],
     "a file that cannot be read": [() => { chmodSync(path.join(root, "src/a.ts"), 0); return { files: ["src"] } }, /EACCES/],
     "a tool that fails": [() => { put("bin/git", "#!/bin/sh\necho 'git version 1'\nexit 1\n"); return { files: ["src"], tools: ["git"] } }, /git --version does not answer/],
     "a tool that says nothing": [() => { put("bin/git", "#!/bin/sh\n"); return { files: ["src"], tools: ["git"] } }, /git --version does not answer/],
@@ -515,12 +516,11 @@ export function run() {
 `
   const checkEnvironment = (extra: Record<string, string>) => ({ ...process.env, XDG_CACHE_HOME: cache, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "ci", TSL_CHECK_FRESH: "", TSL_CHECK_STEPS_DIR: "", TSL_SLOT_DIR: path.join(root, "slots"), TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_PARTIAL_OK: "1", ...extra })
   const runCheck = (args: readonly string[] = [], extra: Record<string, string> = {}) => {
-    const result = spawnSync(process.execPath, [path.join(ROOT, "scripts/run-check.mjs"), ...args], {
+    const result = runCommand(process.execPath, [path.join(ROOT, "scripts/run-check.mjs"), ...args], {
       cwd: root,
-      encoding: "utf8",
       env: checkEnvironment(extra),
     })
-    return { status: result.status, out: `${result.stdout}${result.stderr}`, ran: result.stdout.includes("THE STEP RAN") }
+    return { status: result.code, out: `${result.stdout}${result.stderr}`, ran: result.stdout.includes("THE STEP RAN") }
   }
   /** The full run goes on to the spec gates, which a scratch directory does not have: it ends there, after the step. */
   const full = (extra: Record<string, string> = {}) => runCheck([], extra)
@@ -617,11 +617,7 @@ describe("the steps that declare their inputs", () => {
   /** A small checkout of qadi, and a root whose pin names its commit: what step 71 declares there, with or without the real one. */
   const qadiCheckout = (exported = "export {}"): Given => {
     const at = `${root}-qadi`
-    const git = (...args: string[]): string => {
-      const result = spawnSync("git", ["-C", at, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" })
-      if (result.status !== 0) throw new Error(result.stderr)
-      return result.stdout.trim()
-    }
+    const git = (...args: string[]): string => outputOf("git", ["-C", at, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args]).trim()
     for (const [file, text] of [["packages/core/src/Policy.ts", exported], ["tsconfig.base.json", "{}"], ["package.json", "{}"]] as const) put(file, text, at)
     git("init", "-q")
     git("add", "packages", "tsconfig.base.json", "package.json")

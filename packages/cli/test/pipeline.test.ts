@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -18,6 +17,7 @@ import type { VerifyTarget } from "../src/pipeline/target.ts"
 import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
 import { DRIVERS } from "./fixtures/lean/drivers.ts"
 import type { VerifyPipelineResult } from "./fixtures/lean/drivers.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
 
 /* T-PIPE-04: the one verify pipeline, at its interface. No Lean is touched:
  * the Lean steps replay recorded scenarios (T-PIPE-03) and everything else
@@ -1263,10 +1263,7 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
   })
 
   it("scripts/gen-tsir-goldens.mjs refuses an ill-typed corpus: exit 1, the located diagnostic, no golden written (a well-typed one writes them)", () => {
-    const run = (cwd: string) => {
-      const r = spawnSync(process.execPath, ["--experimental-strip-types", join(REPO, "scripts/gen-tsir-goldens.mjs")], { cwd, encoding: "utf8" })
-      return { code: r.status, stdout: r.stdout, stderr: r.stderr }
-    }
+    const run = (cwd: string) => runCommand(process.execPath, ["--experimental-strip-types", join(REPO, "scripts/gen-tsir-goldens.mjs")], { cwd })
     const corpus = (body: string): string => {
       const dir = temp("tsl-gen-goldens-")
       write(dir, { "fixtures/tsconfig.json": TSCONFIG, "fixtures/apps/x.ts": body })

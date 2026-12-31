@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -19,7 +19,9 @@ import { readLeft } from "../scripts/lib/leftovers.mjs"
 
 const REPO = process.cwd()
 const CLI = path.join(REPO, "scripts/test-record.mjs")
-const linux = process.platform === "linux" && process.arch === "x64" && spawnSync("cc", ["--version"]).status === 0
+/** Is the program there, and does it end well? The shell says 127 for one that is not there. */
+const works = (...command: string[]): boolean => runCommand("sh", ["-c", '"$@"', "sh", ...command]).code === 0
+const linux = process.platform === "linux" && process.arch === "x64" && works("cc", "--version")
 // A program has one tracer. So this file cannot run alone in a check: it is red there at once, and vitest runs it.
 if (linux && !/^TracerPid:\t0$/m.test(readFileSync("/proc/self/status", "utf8"))) throw new Error("this file starts the tracer, and is traced itself")
 /**
@@ -28,7 +30,7 @@ if (linux && !/^TracerPid:\t0$/m.test(readFileSync("/proc/self/status", "utf8"))
  * that says which looks are left.
  */
 const gnu = (name: string): string => (existsSync(`/usr/bin/gnu${name}`) ? `gnu${name}` : name)
-const overlays = linux && spawnSync("bwrap", ["--dev-bind", "/", "/", "true"]).status === 0
+const overlays = linux && works("bwrap", "--dev-bind", "/", "/", "true")
 
 let tools: string
 let tracer: string
@@ -41,11 +43,8 @@ const put = (file: string, text: string, mode = 0o644) => {
   writeFileSync(place, text)
   chmodSync(place, mode)
 }
-const git = (...args: string[]): string => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root, encoding: "utf8" })
-  expect(result.status, result.stderr).toBe(0)
-  return result.stdout.trim()
-}
+const git = (...args: string[]): string =>
+  outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root }).trim()
 
 beforeAll(() => {
   tools = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tsl-test-record-tools-")))
@@ -65,8 +64,8 @@ function trace(script: string, options: { readonly env?: Record<string, string> 
   const own = path.join(dir, "own")
   rmSync(own, { recursive: true, force: true })
   mkdirSync(own)
-  const run = spawnSync(tracer, [log, "/bin/sh", "-c", script], { cwd: root, encoding: "utf8", env: { PATH: "/usr/bin:/bin", OWN: own, ...options.env } })
-  return { ...run, ...readLog(readFileSync(log), { root, own: [own], gitFolders: [path.join(root, ".git")], tools: [] }) }
+  const { code: status, ...said } = runCommand(tracer, [log, "/bin/sh", "-c", script], { cwd: root, env: { PATH: "/usr/bin:/bin", OWN: own, ...options.env } })
+  return { status, ...said, ...readLog(readFileSync(log), { root, own: [own], gitFolders: [path.join(root, ".git")], tools: [] }) }
 }
 
 describe.runIf(linux)("the tracer sees what every process looks at", () => {
@@ -189,7 +188,7 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
     expect(trace("ls /proc").none).toContain("lists the processes of the machine")
     expect(trace(connect('"/run/nobody.sock"')).none).toBe("connects (unix:/run/nobody.sock)")
     writeFileSync(path.join(dir, "netlink.c"), "#include <linux/netlink.h>\n#include <sys/socket.h>\nint main(void) { struct sockaddr_nl a = {.nl_family = AF_NETLINK}; return connect(socket(AF_NETLINK, SOCK_RAW, 0), (struct sockaddr *)&a, sizeof a); }\n")
-    expect(spawnSync("cc", ["-o", path.join(dir, "netlink"), path.join(dir, "netlink.c")]).status).toBe(0)
+    outputOf("cc", ["-o", path.join(dir, "netlink"), path.join(dir, "netlink.c")])
     expect(trace(path.join(dir, "netlink")), "asks this kernel").toMatchObject({ none: null, status: 0 })
     // The longest name the kernel takes, whole: a cut one could be that of a folder of the run.
     const longest = `/run/${"n".repeat(102)}`
@@ -227,7 +226,7 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
 
   it.each(["fork", "vfork"])("a child made with %s is followed", (make) => {
     writeFileSync(path.join(dir, "child.c"), `#include <sys/wait.h>\n#include <unistd.h>\nint main(void) { if (${make}() == 0) { execl("/bin/cat", "cat", "a/two.txt", (char *)0); _exit(1); } int s; wait(&s); return s != 0; }\n`)
-    expect(spawnSync("cc", ["-o", path.join(dir, "child"), path.join(dir, "child.c")]).status).toBe(0)
+    outputOf("cc", ["-o", path.join(dir, "child"), path.join(dir, "child.c")])
     const { looks, status } = trace(path.join(dir, "child"))
     expect(status).toBe(0)
     expect(looks).toContain("a/two.txt")
@@ -236,8 +235,7 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
   /** A program that makes one call by its number, with `D` the open folder `a`, `b` a place for the answer. */
   const calling = (call: string) => {
     writeFileSync(path.join(dir, "call.c"), `#define _GNU_SOURCE\n#include <fcntl.h>\n#include <linux/openat2.h>\n#include <linux/stat.h>\n#include <string.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nstatic char b[65536];\nint main(void) { int D = open("a", O_PATH | O_DIRECTORY); (void)D; char *none[] = {0}; (void)none; struct open_how how = {0}; (void)how; return syscall(${call}) < 0; }\n`)
-    const built = spawnSync("cc", ["-o", path.join(dir, "call"), path.join(dir, "call.c")], { encoding: "utf8" })
-    expect(built.status, built.stderr).toBe(0)
+    outputOf("cc", ["-o", path.join(dir, "call"), path.join(dir, "call.c")])
     return trace(path.join(dir, "call"))
   }
 
@@ -383,13 +381,13 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
 
   it("a call that is newer than the table is not there", () => {
     writeFileSync(path.join(dir, "new.c"), "#include <errno.h>\n#include <unistd.h>\nint main(void) { return syscall(470, 0, 0, 0, 0) == -1 && errno == ENOSYS && syscall(511) == -1 && errno == ENOSYS ? 0 : 1; }\n")
-    expect(spawnSync("cc", ["-o", path.join(dir, "new"), path.join(dir, "new.c")]).status).toBe(0)
+    outputOf("cc", ["-o", path.join(dir, "new"), path.join(dir, "new.c")])
     expect(trace(path.join(dir, "new")).status).toBe(0)
   })
 
   it("io_uring, whose opens nobody would see, is not there", () => {
     writeFileSync(path.join(dir, "ring.c"), "#include <errno.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nint main(void) { char b[256] = {0}; return syscall(SYS_io_uring_setup, 1, b) == -1 && errno == ENOSYS ? 0 : 1; }\n")
-    expect(spawnSync("cc", ["-o", path.join(dir, "ring"), path.join(dir, "ring.c")]).status).toBe(0)
+    outputOf("cc", ["-o", path.join(dir, "ring"), path.join(dir, "ring.c")])
     expect(trace(path.join(dir, "ring")).status).toBe(0)
   })
 
@@ -1739,8 +1737,8 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
     return { ...env, TSL_CHECK_PROFILE: "ci" }
   }
   const cli = (...args: string[]) => {
-    const result = spawnSync(process.execPath, [CLI, ...args, "--records", path.join(dir, "store")], { cwd: root, encoding: "utf8", env: environment() })
-    return { status: result.status, text: `${result.stdout}${result.stderr}` }
+    const result = runCommand(process.execPath, [CLI, ...args, "--records", path.join(dir, "store")], { cwd: root, env: environment() })
+    return { status: result.code, text: `${result.stdout}${result.stderr}` }
   }
   /** The commands read the installed packages; here they are a small folder of their own, with vitest behind a link of its own. */
   const install = () => {

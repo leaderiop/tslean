@@ -6,11 +6,11 @@
 // list). An exact list is Stryker's `mutate` as it stands and the verifier's exact scope (parseScope refuses globs).
 // Every tracked front source file is in exactly one list; a new file goes to front-core (D-16 decision 2a), and moving
 // one out of core needs a panel decision, which is why the lists are pinned here member by member.
-import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { ATTESTED_SCOPE, SCOPES, SCOPE_PATH, parseScopeFile, scopeCoverage } from "../scripts/mutation-ledger.mjs"
+import { outputOf } from "./support/run-command.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const TEXT = readFileSync(path.join(ROOT, SCOPE_PATH), "utf8")
@@ -216,7 +216,7 @@ const FRONT_REST = front([
   "write.ts",
 ])
 
-const tracked = (): string[] => execFileSync("git", ["ls-files", "--", "packages/front/src/"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter((line) => line !== "")
+const tracked = (): string[] => outputOf("git", ["ls-files", "--", "packages/front/src/"], { cwd: ROOT }).split("\n").filter((line) => line !== "")
 
 describe("the committed front scope (D-16, .plan/mutation-scope.json)", () => {
   it("pins front-core and front-rest to exactly the D-16 members", () => {

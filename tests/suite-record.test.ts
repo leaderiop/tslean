@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { type ChildProcess, spawn } from "node:child_process"
 import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import { greenCounts, isPackageSuite, MAX_AGE_MS, readRecord, recordDirectory, suiteKey, writeRecord } from "../scripts/lib/suite-record.mjs"
 import { useCompileCache } from "./support/compile-cache.ts"
+import { outputOf, runCommand } from "./support/run-command.mjs"
 
 useCompileCache()
 
@@ -32,8 +33,7 @@ const put = (file: string, text: string, mode = 0o644) => {
   chmodSync(file, mode)
 }
 const git = (...args: string[]) => {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root, encoding: "utf8" })
-  expect(result.status, result.stderr).toBe(0)
+  outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root })
 }
 const commit = () => {
   git("add", "-A")
@@ -101,8 +101,8 @@ const environment = (extra: Record<string, string | undefined> = {}): Record<str
   ...extra,
 })
 const heavy = (args: string[], extra: Record<string, string | undefined> = {}, cwd = root) => {
-  const result = spawnSync(process.execPath, [HEAVY, ...args], { cwd, encoding: "utf8", env: environment(extra), timeout: 25_000 })
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+  const result = runCommand(process.execPath, [HEAVY, ...args], { cwd, env: environment(extra), limitMs: 25_000 })
+  return { status: result.code, stdout: result.stdout, stderr: result.stderr }
 }
 const suite = (extra?: Record<string, string | undefined>, ...flags: string[]) => heavy(["--kind", "suite", ...flags, "--", ...SUITE], extra)
 const runs = () => (existsSync(path.join(dir, "runs")) ? readFileSync(path.join(dir, "runs"), "utf8").trim().split("\n").length : 0)
@@ -399,7 +399,7 @@ describe("heavy.mjs --kind suite: what is not recorded", () => {
     expect(suite().stdout).toContain("REUSED")
   })
   it("a suite ended by a signal", () => {
-    suite({ DURING: "kill -KILL $$" })
+    expect(() => suite({ DURING: "kill -KILL $$" }), "it ends as its suite did").toThrow(/^was ended by SIGKILL$/m)
     expect([runs(), existsSync(records())]).toEqual([1, false])
   })
   it("a suite that was told to stop, even when it then ends green", async () => {

@@ -1,10 +1,10 @@
-import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { timeOfFiles } from "../scripts/lib/file-time.mjs"
 import { describeUse } from "../scripts/lib/memory-scope.mjs"
 import { DONE, git, started, until, world } from "./support/gate-world.ts"
+import { runCommand } from "./support/run-command.mjs"
 
 /** The runner of the gate before a merge, on fake checks in repositories of their own (T-P6-385). Not this repository: so these files have a record (T-P6-493). */
 
@@ -286,7 +286,8 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate().status).toBe(0)
     const given = JSON.parse(readFileSync(path.join(dir, "variables"), "utf8")) as Record<string, string>
     const mine: Record<string, string | undefined> = { ...process.env, GATE_NOTES: dir, TSL_SLOT_DIR: path.join(dir, "slots") }
-    expect(Object.keys(given).filter((name) => given[name] !== mine[name] && !["TMPDIR", "PWD", "OLDPWD", "SHLVL", "_"].includes(name))).toEqual([])
+    // The last one is of `runCommand`, which started the gate; no key holds it.
+    expect(Object.keys(given).filter((name) => given[name] !== mine[name] && !["TMPDIR", "PWD", "OLDPWD", "SHLVL", "_", "TSL_TEST_COMMAND"].includes(name))).toEqual([])
     expect(given["TMPDIR"]).toMatch(/work\/\.tmp$/)
   })
 
@@ -308,7 +309,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
 
   it("runs from a folder of the worktree as from its root", () => {
     const { dir, work } = world()
-    const there = spawnSync("node", ["../scripts/gate.mjs"], { cwd: path.join(work, "a"), encoding: "utf8", env: { ...process.env, GATE_NOTES: dir, TSL_SLOT_DIR: path.join(dir, "slots") } })
+    const there = runCommand("node", ["../scripts/gate.mjs"], { cwd: path.join(work, "a"), env: { ...process.env, GATE_NOTES: dir, TSL_SLOT_DIR: path.join(dir, "slots") } })
     expect(there.stdout).toContain("GREEN: 4 checks")
   })
 
