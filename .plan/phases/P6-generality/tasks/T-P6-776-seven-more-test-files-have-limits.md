@@ -3,7 +3,7 @@ id: T-P6-776
 title: "Seven more test files start no command without a limit"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T08:37Z
 size: S
@@ -62,3 +62,17 @@ As T-P6-495 says: `runCommand` or `outputOf` of `tests/support/run-command.mjs`.
 - Deviations: 1. `scripts/gate-together.mjs`, not in the task as filed (plan commit c94913187).
 - Open: the 17 calls stay in T-P6-495. T-P6-630 changes other lines of `gate.test`, `step-record`, `gate-world` and `test-record`.
 - Next: nothing special; it changes no product code.
+
+### 2026-12-31T09:47Z · obj-O1-rev-430 · review → done (head 690402cdc)
+- **Did:** read the whole change. Approved.
+- **Acceptance:** the seven files are off `LEFT`, no number was raised, and what is left adds up to 17 calls in 4 files. A row that expects an exit code still looks at it; a command that a signal ends now throws, which is stricter than before.
+- **The key in `scripts/gate-together.mjs`:** right. `TSL_TEST_COMMAND` is another word for each command, only `tests/support/run-command.mjs` reads it, and `step-record.mjs` and `record-key.mjs` leave it out already.
+- **`works` in `test-record.test.ts`:** right. A program that is not there is 127 of the shell and so "not there"; one that hangs is an error.
+- **Tree:** 690402cdc on main 483fba567.
+- **Probes:** none planted. The row "a suite ended by a signal" now expects an exact message, so I ran it five times more at a load near 87: green each time.
+- **Commands:** on 690402cdc, in a worktree of my own, one file at a time: blocking-calls-guard 38, mutation-scope 4, run-command 20, suite-record 87, gate-together-made 37, gate 30, step-record 150, test-record 262, pipeline 95, all green; static-steps passed.
+- **By the author, not repeated by me:** the other test files that use `tests/support/gate-world.ts`.
+- **Not run by me:** `pnpm check`; the test files that reach `gate-together.mjs` through another script (the gate runs them).
+- **Limits:** the row "a program that is killed while it looks" of `test-record.test.ts` has 60 s, and its command now has 100 s. So this one limit is not shorter than that of its row, as the instructions ask. A command that hangs there still ends, and the row is red; it only takes 40 s longer. No reason to hold the landing.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** unchanged; none; no.
+- **Valid for:** 690402cdc, and a rebase whose range-diff shows only "=".
