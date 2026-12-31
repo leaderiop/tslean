@@ -3,7 +3,7 @@ id: T-P6-720
 title: "The lists of declared inputs hold no front end and no tsir, so a change there does not run the tests of our tools twice"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T18:26Z
 size: S
@@ -105,3 +105,15 @@ Where the list and the shared part both stand, neither run is made. That saves m
 - **On ba6be5da1:** static-steps and source-readers, green.
 - **Not ended at this handoff, run by place 2 on the join or by its gate:** kept-results and check-gate-readers, which has no number yet.
 - **Not run by me:** guards, source-rows, documents, test-lists and plan-state on this head; `old-compiled` and the other named files run once on the join of the round (place 2), the other affected files in its gate. No whole suite.
+
+### 2026-12-31T01:22Z · obj-O1-rev-430 · review → done (head 890ae4a1d)
+  - **Did:** read the four commits: what reads the notes of the extractions no longer loads the front end and tsir, the two new modules, the shorter lists with their reasons, and the reason without a key that names the old compiled file. Approved.
+  - **Acceptance:** criteria 2 and 3 are met. Criterion 1 stays unticked for one file: `kept-results` has not run in both ways on the new base. It was red on the old one only at the two rows that T-P6-718 has repaired. Whole suites: in the gate. The test files that count or list what the round changes run once on its join, at landing place 2.
+  - **Tree:** code ba6be5da1, whose four commits are equal by range-diff to those of cdc7cb5e4, which I read and ran; 890ae4a1d changes the task file only.
+  - **Probes:** on a53cd5c4c, made-record recorded alone in both ways: its list has 15 files of `packages/cli/src/lean`, and none of the front end or of tsir. No mistake planted.
+  - **Commands:** on cdc7cb5e4: declared-inputs, made-record, shadow-extractions, noted-extractions, test-reuse-commands, test-reuse-during, handed-over and source-rows-guard, 213 tests, exit 0. Static steps: the partial run passed.
+  - **By the author, not repeated by me:** both runs of the 14 declared files, static-steps and source-readers on ba6be5da1, the types of the tests, noted-extractions-traced, tests-of-packages, front-doors, vitest-projects, check-extract-callers.
+  - **Not run by me:** `check-gate-readers`, which had not ended at the author either and stays with the gate; the other affected files; the whole suites; `pnpm check`.
+  - **Limits:** the change ends all records once, as its scope says.
+  - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+  - **Valid for:** 890ae4a1d, and each rebase of it whose range-diff shows only equal commits.
