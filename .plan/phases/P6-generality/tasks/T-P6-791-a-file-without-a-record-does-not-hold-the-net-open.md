@@ -3,7 +3,7 @@ id: T-P6-791
 title: "A test file without a usable record does not hold the net open, and each run names its worktree"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T19:40Z
 size: S
@@ -104,3 +104,9 @@ Nothing about the reuse changes: `.pnpm-workspace-state-v1.json` stays an input.
 - Not covered, as before: a gate that goes on in its own worktree keeps the result of a check whose inputs did not change (`tsl-gate`), and runs no file of it.
 - Runs: `tests/net.test.ts`, `tests/test-reuse.test.ts`, `tests/test-reuse-commands.test.ts` and `tests/source-rows-guard.test.ts` in full: 201 passed and 2 red, both in the last file for the old title of my row in `LATER`; after that correction the last file alone is green. Six static steps, with both typechecks: exit 0. `check-gate-readers.mjs --any`: ok, 1283 of 1287. The other test files that name a changed file were not run again; the gate runs them.
 - Next: review; then the sentence of PROTOCOL §9.2 on main.
+
+### 2026-12-31T21:08Z · obj-O7-rev-421 · review → done (head 5d312219e)
+- Read: the whole change over 41b814e6c. No way was found to have a file counted as compared, or left out without a note, when nobody ran it fresh.
+- Run on 5a7873808: `net`, `test-reuse`, `test-reuse-commands`, `source-rows-guard` 203/203; the 13 other tests that name `heavy.mjs` or `net.mjs` 595/596. The one red, `memory-scope`, ended at its own limit of 60 s at a load of about 88; alone it is 80/80. On 5d312219e, which adds one test only: the rows of this task in `test-reuse` and `net`, 5/5.
+- Hand mutants, each against the rows of this task on 5a7873808: four killed (a check reuses a noted file; the queue reuses a suite with a noted file; the net notes nothing; the complete check of main notes nothing). One survives: `net.mjs` does not note the files that can have no key. Such a file has no record in the net's worktree and runs there in every check anyway, so the note matters only where another worktree does give it a key. The code is right; only a row is missing, and it does not hold the change.
+- Accepted: nothing is noted while the net is open (the complete check comes within 36 h of the last full net), and a file whose record never counts in the net's worktree runs in every check, which costs time and no safety.
