@@ -89,13 +89,13 @@ export function isOverdue(directory, now) {
  *
  * With `atOnce` the part stands beside a landing and can be asked to stop at any time. Then it is what is late, the longest wait first, and no more than begins at once, so that each of
  * these files is compared: vitest has an order of its own, and runs the files of `features/` after all others, one at a time (`groupOrder` in vitest.config.ts). */
-export function nextPart(net, inUse, { now, draw, budgetMs, msOf, atOnce = null }) {
+export function nextPart(net, inUse, { now, draw, budgetMs, msOf, atOnce = 0 }) {
   const ageOf = (file) => age(net.files[file]?.at, now)
   const waits = (file) => Math.min(ageOf(file), age(net.files[file]?.since, now))
   const drawn = new Map([...inUse].sort().map((file) => [file, draw()]))
   const late = inUse.filter((file) => ageOf(file) > FULL_MS).sort((a, b) => waits(b) - waits(a) || drawn.get(a) - drawn.get(b))
   const due = inUse.filter((file) => ageOf(file) >= DUE_MS && ageOf(file) <= FULL_MS).sort((a, b) => drawn.get(a) - drawn.get(b))
-  if (atOnce !== null) {
+  if (atOnce > 0) {
     const isAlone = (file) => file.startsWith("features/")
     const longest = late.filter((file) => waits(file) >= LATE_MS)
     if (longest.length > 0) return isAlone(longest[0]) ? [longest[0]] : longest.filter((file) => !isAlone(file)).slice(0, atOnce)

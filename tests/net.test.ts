@@ -70,11 +70,11 @@ it("a part takes the files that hold the net open first, the longest wait first,
 it("beside a landing a part is what is late and begins at once: a file of features/ alone, for vitest runs it after all others (T-P6-749)", () => {
   const late = (hours: number) => ago(LATE_MS + hours * 3_600_000)
   const inUse = ["open", "due", "a", "b", "c", "d", "e", "features/x.steps.test.ts"]
-  const part = (scenario: number, atOnce: number | null = 4) =>
+  const part = (scenario: number, atOnce = 4) =>
     nextPart({ files: { open: ago(FULL_MS + 1), due: ago(DUE_MS), a: late(1), b: late(2), c: late(3), d: late(4), e: late(5), "features/x.steps.test.ts": late(scenario) } }, inUse, { now: NOW, draw: fractions(1), budgetMs: 1000, msOf: () => 1, atOnce })
   expect(part(6)).toEqual(["features/x.steps.test.ts"])
   expect(part(4.5), "its turn comes when it has waited longest").toEqual(["e", "d", "c", "b"])
-  expect(part(6, null), "beside no landing").toHaveLength(8)
+  expect(part(6, 0), "beside no landing").toHaveLength(8)
   expect(nextPart({ files: { a: ago(FULL_MS + 1) } }, ["a"], { now: NOW, draw: fractions(1), budgetMs: 1, msOf: () => 1, atOnce: 4 }), "the check-steps are late, no file is").toEqual(["a"])
 })
 

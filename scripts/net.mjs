@@ -210,7 +210,7 @@ if (!(now - net.steps < DUE_MS)) {
 } else {
   const seed = randomInt(2 ** 31)
   const msOf = (file) => Math.max(...readRecords(directory, file).map(({ ms }) => ms ?? 0), 0)
-  const part = nextPart(net, files.inUse, { now, draw: fractions(seed), budgetMs: BUDGET_MS, msOf, atOnce: beside ? AT_ONCE : null })
+  const part = nextPart(net, files.inUse, { now, draw: fractions(seed), budgetMs: BUDGET_MS, msOf, atOnce: beside ? AT_ONCE : 0 })
   if (part.length === 0) {
     const { isFull } = conclude()
     say("nothing is due")
