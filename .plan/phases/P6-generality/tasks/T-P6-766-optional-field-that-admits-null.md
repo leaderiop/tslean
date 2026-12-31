@@ -53,6 +53,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - ".reports/tsl/census/qadi-e2e.json"
   - ".reports/tsl/drt/mutation.json"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
