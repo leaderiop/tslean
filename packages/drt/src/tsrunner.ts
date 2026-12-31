@@ -94,6 +94,11 @@ export interface FoundCall {
   readonly exact: boolean
 }
 
+/** Why Node tried none of the calls of `TsRunner.find` to their end: the module does not load, or the time was up. */
+export interface NoneTried {
+  readonly notRun: string
+}
+
 /** The object in the place `path` of a list of arguments (first the number of the argument) is the one that `call` makes. The record that stands
  * there says which fields it must have; with others nothing is called (`unmade`). */
 export interface ObjectAt {
@@ -218,7 +223,7 @@ export interface TsRunner {
   run(calls: readonly TsCall[]): Promise<TsOutcome[]>
   /** The first of `calls` that makes an object with the fields of the record `want`, else the first of those that give the most of these fields. Undefined
    * when none makes an object, or when they take longer than the budget of a call. They run one after the other in one worker. Never rejects. */
-  find(calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | undefined>
+  find(calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | NoneTried | undefined>
   /** Workers replaced after a fault (a timeout, a death). */
   readonly restarts: number
   /** Run Effect exports (`effect.ts`): one outcome per call, in order, in the same queue as `run`. Total like `run`. */
@@ -1474,9 +1479,10 @@ class Runner implements TsRunner {
     return this.enqueue(calls) as Promise<EffectOutcome[]>
   }
 
-  async find(calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | undefined> {
+  async find(calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | NoneTried | undefined> {
     const [found] = await this.enqueue([{ kind: "find", calls, want }])
-    return found?.k === "returned" ? (found.value as FoundCall | undefined) : undefined
+    if (found?.k === "returned") return found.value as FoundCall | undefined
+    return { notRun: found?.k === "runner" ? found.message : found?.k === "timeout" ? `timed out after ${found.ms} ms` : "the calls did not end" }
   }
 
   private enqueue(calls: readonly (TsCall | EffectCall | FindCall)[]): Promise<AnyOutcome[]> {

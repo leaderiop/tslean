@@ -156,21 +156,36 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     const root = tmp()
     mkdirSync(join(root, "src"))
     writeFileSync(join(root, module.path), calling)
-    const target = openReplayTarget({
+    const targetWith = (args: number) => openReplayTarget({
       timeoutMs: 30_000,
       callableMembers: new Map([[module.path, new Set(["Kept.constructor", "Pair.constructor", "Pair#least"])]]),
       classTypes: new Set([`t:${module.path}#Kept`]),
       plainTypes: new Set(),
       modules: [module],
       codec: valueCodec(programTypeTable(program.modules)),
-      functions: (_, request) => ({ ...drtFunctionOf(request), params: [...maker.params, ...fn.params.slice(1)].map(({ type }) => type), made: { args: 2, rest: true } }),
+      functions: (_, request) => ({ ...drtFunctionOf(request), params: [...maker.params, ...fn.params.slice(1)].map(({ type }) => type), made: { args, rest: true } }),
     })
+    const target = targetWith(2)
     try {
       const run = await target.replay({ module, fn, modulePath: join(root, module.path), args: [{ first: 5, rest: [] }, { n: 3 }] })
       expect(run).toMatchObject({ ts: { k: "returned", value: 2 }, made: [{ at: "self", call: "new Pair(new Kept(5))" }, { at: "other", call: "new Kept(3)" }] })
     } finally {
       target.close()
     }
+    // What is said where no call runs, or Lean cannot be asked (T-P6-782).
+    const again = async (args: number) => {
+      const other = targetWith(args)
+      try {
+        return await other.replay({ module, fn, modulePath: join(root, module.path), args: [{ first: 5, rest: [] }, { n: 3 }] })
+      } finally {
+        other.close()
+      }
+    }
+    expect(await again(3)).toMatchObject({ ts: { k: "returned", value: 2 }, lean: { k: "skipped", reason: "not replayed: the call that made the object gives the constructor 2 arguments, and its entry on the Lean side takes 3" } })
+    writeFileSync(join(root, module.path), `${calling}\nthrow new Error("no start")\n`)
+    const { ts } = await again(2)
+    expect(ts).toMatchObject({ k: "unmade", reason: expect.stringMatching(/Node could not try the \d+ calls? that may make it: .*no start/) })
+    expect(JSON.stringify(ts)).not.toContain("none of the")
   })
 
   it("an entry of the table is used as it is: a call that reads the clock is outside, not a difference (T-P6-628)", async () => {

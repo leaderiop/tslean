@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url"
-import type { FoundCall, ObjectAt, ObjectCall } from "@ts-lean/drt"
+import type { FoundCall, NoneTried, ObjectAt, ObjectCall } from "@ts-lean/drt"
 import { refusedBy, type MadeInput } from "@ts-lean/smt"
 import { fitted, misfitOf, valuePlaceKey, walkExpr, walkStmts } from "@ts-lean/tsir"
 import type { DeclaredValues, TsirExpr, TsirFunction, TsirModule, TsirType, TypeTable, ValuePlace } from "@ts-lean/tsir"
@@ -28,7 +28,7 @@ export interface ClassProgram {
   readonly nameOf: (module: TsirModule, fn: TsirFunction) => string | undefined
   readonly fileOf: (module: TsirModule) => string
   /** The call that makes an object with these fields or the nearest one, `DifferentialProbe.find`. */
-  readonly find: (calls: readonly ObjectCall[], want: unknown) => Promise<FoundCall | undefined>
+  readonly find: (calls: readonly ObjectCall[], want: unknown) => Promise<FoundCall | NoneTried | undefined>
   /** What was found for an object, so that the same one is looked for once. */
   readonly known: Map<string, Promise<Made | Search>>
 }
@@ -37,6 +37,8 @@ export interface ClassProgram {
  * arguments that there were. */
 export interface Search {
   readonly tried: number
+  /** Why Node ran none of them. */
+  readonly notRun?: string
   /** `requires`: what says that there is one, an annotation or a comment. */
   readonly unread: readonly { readonly maker: string; readonly requires: string }[]
   readonly barred: readonly string[]
@@ -204,6 +206,7 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
   if (decl?.k !== "record") return NOTHING
   const want = object.value as Readonly<Record<string, unknown>>
   let tried = 0
+  let notRun: string | undefined
   const unread = new Map<string, string>()
   const barred = new Set<string>()
   const inner = new Map<string, { readonly runs: string; readonly requires: string }>()
@@ -251,12 +254,17 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
     }
     tried += calls.length
     if (isBarred && calls.length === 0) barred.add(fn.name)
-    const found = calls.length === 0 ? undefined : await program.find(calls.map(({ call }) => call), want)
+    const answer = calls.length === 0 ? undefined : await program.find(calls.map(({ call }) => call), want)
+    if (answer !== undefined && "notRun" in answer) {
+      notRun ??= answer.notRun
+      continue
+    }
+    const found = answer
     if (found?.exact === true) return { ...calls[found.at]!, value: found.value }
     const same = found === undefined ? 0 : decl.fields.filter(({ name }) => sourceOf((found.value as Readonly<Record<string, unknown>>)[name]) === sourceOf(want[name])).length
     if (found !== undefined && (near === undefined || same > near.same)) near = { tried: calls[found.at]!, found, same }
   }
-  const search = { tried, unread: [...unread].map(([maker, requires]) => ({ maker, requires })), barred: [...barred], inner: [...inner].map(([maker, runs]) => ({ maker, ...runs })) }
+  const search = { tried, ...(notRun === undefined ? {} : { notRun }), unread: [...unread].map(([maker, requires]) => ({ maker, requires })), barred: [...barred], inner: [...inner].map(([maker, runs]) => ({ maker, ...runs })) }
   return near === undefined ? search : { ...near.tried, value: near.found.value, nearOf: search }
 }
 

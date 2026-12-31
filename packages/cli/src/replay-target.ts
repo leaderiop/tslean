@@ -158,8 +158,8 @@ function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed
   return name === undefined ? undefined : [name, ...member].join(".")
 }
 
-const notMade = ({ param, unknown, tried, unread, barred, inner }: Search & { readonly param: string; readonly unknown: string }, isCalledOn = false): string =>
-  `${isCalledOn ? "the call is on" : `the parameter \`${param}\` holds`} an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map(({ maker, requires }) => `; \`${maker}\` was not called, since ts-lean did not read its ${requires}`).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs, requires }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose ${requires} such a call can break`).join("")}`
+const notMade = ({ param, unknown, tried, notRun, unread, barred, inner }: Search & { readonly param: string; readonly unknown: string }, isCalledOn = false): string =>
+  `${isCalledOn ? "the call is on" : `the parameter \`${param}\` holds`} an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${notRun !== undefined ? ` (Node could not try the ${tried} calls that may make it: ${notRun})` : tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map(({ maker, requires }) => `; \`${maker}\` was not called, since ts-lean did not read its ${requires}`).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs, requires }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose ${requires} such a call can break`).join("")}`
 
 export interface ReplayTargetOptions {
   /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */
@@ -208,8 +208,12 @@ function calledAs(entry: DrtFunction, plain: DrtFunction, input: InputOfCalls, i
   const standsForIt = ({ path }: ObjectAt): boolean => path.length === 1 && path[0] === 0
   const object = input.calls.find(standsForIt)?.call
   if (object === undefined || (entry.made === undefined && !isOnObject)) return { fn: entry, args: input.args, calls: input.calls }
-  if (entry.made?.args !== object.args.length || !object.exportName.endsWith(".constructor")) {
-    return { fn: isOnObject ? { ...plain, onObject: true } : plain, args: input.args, calls: input.calls, skip: "not replayed: the constructor did not make the object, and the Lean side makes one by the constructor only" }
+  const isConstructed = object.exportName.endsWith(".constructor")
+  if (!isConstructed || entry.made?.args !== object.args.length) {
+    const why = !isConstructed ? "the constructor did not make the object, and the Lean side makes one by the constructor only"
+      : entry.made === undefined ? "the Lean side has no entry that makes the object"
+      : `the call that made the object gives the constructor ${object.args.length} arguments, and its entry on the Lean side takes ${entry.made.args}`
+    return { fn: isOnObject ? { ...plain, onObject: true } : plain, args: input.args, calls: input.calls, skip: `not replayed: ${why}` }
   }
   const others = input.calls.filter((at) => !standsForIt(at)).map(({ path: [arg, ...path], call }) => ({ path: [(arg as number) - 1 + object.args.length, ...path], call }))
   return { fn: entry, args: [...object.args, ...input.args.slice(1)], calls: [...(object.objects ?? []), ...others] }

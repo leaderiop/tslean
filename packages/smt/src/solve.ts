@@ -193,13 +193,18 @@ export async function solveBlocked(
   blocks: readonly string[],
   timeoutMs = 5000,
   declared?: DeclaredValues,
-  /** The constructor whose arguments are asked for (`planQueries`). */
+  /** The constructor whose arguments are asked for (`planQueries`). An exact model is taken first then: in one of the havoc tier a sum can be
+   * anything, and each such model costs one of the few rounds. */
   maker?: TsirFunction,
 ): Promise<string | undefined> {
   const query = planQueries(tsir, fnName, depth, declared, maker).find((q) => q.name === queryName)
   if (query === undefined || query.unsupported.length > 0) return undefined
-  const answer = await runTier({ ...query, script: [query.script, ...blocks].join("\n") }, "havoc", timeoutMs)
-  return answer.kind === "sat" ? answer.model : undefined
+  const blocked = { ...query, script: [query.script, ...blocks].join("\n") }
+  for (const tier of maker === undefined ? (["havoc"] as const) : (["exact", "havoc"] as const)) {
+    const answer = await runTier(blocked, tier, timeoutMs)
+    if (answer.kind === "sat") return answer.model
+  }
+  return undefined
 }
 
 /** Plan and solve the bounded queries for one function. Iterative: each

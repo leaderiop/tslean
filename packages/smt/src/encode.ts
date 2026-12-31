@@ -680,7 +680,7 @@ class Encoder {
     }
   }
 
-  /** The call of `maker` that makes `object`, with new inputs for its arguments; its `requires` over them. Arguments for which it throws make no object. */
+  /** The call of `maker` that makes `object`, with new inputs for its arguments; its `requires` over them. Arguments for which it throws make no object. Where it only can fail in the model, a comparison with a fraction for one, Node says what it makes. */
   private make(maker: TsirFunction, object: Val): readonly string[] {
     if (object.s === "") this.reportUnsupported(`an object of ${maker.name}, whose type is outside the encoded subset`)
     const env = new Map<string, Val>()

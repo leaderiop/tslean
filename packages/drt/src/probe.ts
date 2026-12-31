@@ -1,7 +1,7 @@
 import type { ValueCodec } from "@ts-lean/tsir"
 import { calledWith } from "./as-called.ts"
 import { openTsRunner } from "./tsrunner.ts"
-import type { FoundCall, ObjectAt, ObjectCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
+import type { FoundCall, NoneTried, ObjectAt, ObjectCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import type { LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 import { OracleProcess, captureNode, classifyCase, handedIn, makeCase, nodeCall, signatureOf } from "./run.ts"
 import type { DrtCase, DrtFunction, OracleCommand } from "./run.ts"
@@ -70,7 +70,7 @@ export interface DifferentialProbe {
    * their fields. Never rejects. */
   run(fn: DrtFunction, args: readonly unknown[], skipLean?: string, objects?: readonly ObjectAt[]): Promise<ProbeRun>
   /** `TsRunner.find`, in a worker with the module of `fn`. */
-  find(fn: DrtFunction, calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | undefined>
+  find(fn: DrtFunction, calls: readonly ObjectCall[], want: unknown): Promise<FoundCall | NoneTried | undefined>
   /** One generated DRT case: Node receives the arguments decoded from the case's own encoding, the oracle
    * its request line (an ill-typed sample is still sent, so the comparator reports it as a harness defect). Never rejects. */
   runCase(fn: DrtFunction, c: DrtCase): Promise<ProbeRun>
@@ -174,7 +174,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
   })
 
   return {
-    async find(fn, calls, want): Promise<FoundCall | undefined> {
+    async find(fn, calls, want): Promise<FoundCall | NoneTried | undefined> {
       return closed ? undefined : await runnerOf(fn).find(calls, want)
     },
     async run(fn, args, skipLean, objects): Promise<ProbeRun> {
