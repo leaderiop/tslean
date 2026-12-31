@@ -143,6 +143,15 @@ const FILLS_NOTHING_IN: readonly Row[] = [
   { name: "a module of the project", types: "", project: { "own.ts": "export interface Own { readonly a: number }\n", "more.ts": "export {}\ndeclare module \"./own.ts\" { interface Own { readonly b: number } }\n" } },
 ]
 
+/** Other ways out of the package to its method, which the second program has to find at the same place. */
+const WAYS_OUT: Readonly<Record<string, { readonly types: string; readonly call: string; readonly expected?: string }>> = {
+  "a name behind letters that are more than one byte": { types: "/** \u00e9 \u20ac \ud834\udd1e */ export declare const after: () => Tool; /* \ud834\udd1e */ export declare const last: () => Tool", call: "pkg.last().use(at)" },
+  "a module that the package hands on under a name": { types: 'export * as ns from "./index.js"', call: "pkg.ns.plain().use(at)" },
+  "a default export without a name": { types: "export default function (): Tool", call: "whole().use(at)" },
+  "a member that a mapped type makes": { types: "export declare const many: () => { readonly [K in keyof Tool]: Tool[K] }", call: "pkg.many().use(at)", expected: "refused" },
+  "a method that takes and gives what its object is made of": { types: "export interface Way<A> { then<B>(this: Way<A>, f: (a: A) => B | Way<B>, ...more: readonly [A?]): Way<B> }\nexport declare const way: () => Way<number>", call: "pkg.way().then((n) => n)" },
+}
+
 const root = mkdtempSync(join(tmpdir(), "tsl-for-all-files-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -208,6 +217,11 @@ process.stdout.write(JSON.stringify(out))`
 
   it.each(FILLS_NOTHING_IN)("no package means it: $name", async (row) => {
     expect(await statusOf(project(row.name, NO_ASKING, row))).toBe("extracted")
+  })
+
+  it.each(Object.entries(WAYS_OUT))("the way out of the package: %s", async (name, { types, call, expected = "extracted" }) => {
+    const text = program(`void asked; ${call}; void [${F}]`).replace('import * as pkg from "pkg"', types.includes("export default") ? 'import whole, * as pkg from "pkg"' : 'import * as pkg from "pkg"')
+    expect(await statusOf(project(`way ${name}`, text, { name, types, project: forAll("var __own: number | undefined") }))).toBe(expected)
   })
 
   it.each(WORD_OF_THE_PACKAGE)("the package gives its word: $name", async (row) => {

@@ -123,11 +123,13 @@ function modulesOfBoth({ program, adapter, isInstalled }: Compared, expected: re
   }) ? modules : undefined
 }
 
-/** What stands in the second program where `symbol` is declared: at its name, or, of a whole module, at an import of it. */
+/** What stands in the second program where `symbol` is declared: at its name or at the word `default`, or, of a whole module, at an import of it. */
 function inSecond(adapter: CheckerAdapter, second: OpenedProject, modules: ReadonlyMap<string, Place>, symbol: SymbolRef): SymbolRef | undefined {
   const paths = asText(adapter.declarationPaths(symbol))
   const declaration = certain(() => adapter.primaryDeclaration(symbol))
-  const { name } = (declaration ?? {}) as { readonly name?: Node }
+  const view = (declaration ?? {}) as { readonly name?: Node; readonly modifiers?: readonly Node[] }
+  // `export default function (): A`: the checker has the function at that word.
+  const name = view.name ?? view.modifiers?.find(({ kind }) => kind === SyntaxKind.DefaultKeyword)
   const file = name === undefined ? undefined : certain(() => adapter.sourceFileOf(name))
   const place = declaration?.kind === SyntaxKind.SourceFile ? modules.get(paths) : file === undefined ? undefined : { path: file.fileName, position: name!.getStart(file) }
   const found = place === undefined ? undefined : certain(() => second.symbolsAtPlaces(place.path, [place.position])?.[0])

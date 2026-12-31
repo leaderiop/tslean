@@ -92,9 +92,8 @@ export class PackageTypes {
 
   /** Whether the value is an import of a package, a member of one, what a call of it gives, or a `const` of one of these. */
   private startsAtPackage(value: Node): boolean {
-    const seen = new Set<Node>()
-    for (let at: Node | undefined = strip(value); at !== undefined && !seen.has(at);) {
-      seen.add(at)
+    // It ends: a `const` that is given itself is an error of the checker.
+    for (let at: Node | undefined = strip(value); at !== undefined;) {
       if (at.kind === SyntaxKind.Identifier && this.imported(at) !== undefined) return true
       const next: Node | undefined = at.kind === SyntaxKind.PropertyAccessExpression || at.kind === SyntaxKind.CallExpression ? (at as unknown as Parts).expression : valueOfConst(this.adapter, at)
       at = next === undefined ? undefined : strip(next)

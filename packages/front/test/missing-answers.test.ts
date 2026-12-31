@@ -57,6 +57,7 @@ const MAY_BE_NONE: Readonly<Record<string, readonly [why: string, ...questions: 
     ({ adapter, at }) => () => adapter.symbolAt(at("x.missing", SyntaxKind.PropertyAccessExpression)),
   ],
   symbolsAt: ["as `symbolAt`", ({ adapter, at }) => () => adapter.symbolsAt([at("pair"), at("missing")])],
+  thisParameter: ["few functions write one", ({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.thisParameter }],
   parentSymbol: ["a local variable is a member of nothing", ({ adapter, symbolOf }) => () => adapter.parentSymbol(symbolOf("step"))],
   memberDeclarations: ["the checker makes the members of a tuple itself", ({ adapter, typeOf }) => { const first = adapter.propertyNamed(typeOf("pair"), "0")!; return () => adapter.memberDeclarations(first) }],
   contextualType: ["nothing demands a type of the value of a variable that writes none", ({ adapter, at }) => () => adapter.contextualType(at("2", SyntaxKind.NumericLiteral))],
@@ -133,6 +134,7 @@ const HAS_ONE: Readonly<Record<string, readonly Question[]>> = {
   parameters: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.parameters }],
   rest: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.rest }],
   returnType: [({ adapter, signatureOf }) => { const shape = adapter.signatureShape(signatureOf("spread")); return () => shape.returnType }],
+  thisParameter: [({ adapter, typeOf }) => { const shape = adapter.signatureShape(adapter.callSignatures(adapter.typeOfSymbol(adapter.propertyNamed(typeOf("xs"), "flat")!)!)[0]!); return () => shape.thisParameter }],
   predicateOf: [
     ({ adapter, signatureOf }) => { const box = signatureOf("isBox"); return () => adapter.predicateOf(box) },
     ({ adapter, signatureOf }) => { const box = signatureOf("mustBox"); return () => adapter.predicateOf(box) },
