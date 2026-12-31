@@ -647,10 +647,12 @@ export interface Picked {
   readonly swept: ReadonlySet<string>
 }
 /** The panic positions of the k-th target. An asking line is swept once, by the first target that reaches it, so the picks of a
- * target depend on the traces of the targets before it: each reads the previous one's swept lines. */
+ * target depend on the traces of the targets before it: each reads the previous one's swept lines. An additive target hands on what it
+ * got, so nobody traces it to know that (T-P6-785). */
 export const pickedRuns: readonly (() => Promise<Picked>)[] = TARGETS.map((target, k) =>
   memoInTests(async () => {
-    const swept = new Set(k === 0 ? [] : (await pickedRuns[k - 1]!()).swept)
+    const before = TARGETS.findLastIndex((other, at) => at < k && other.additive !== true)
+    const swept = new Set(before < 0 ? [] : (await pickedRuns[before]!()).swept)
     const trace = await traceOf(nameOf(target))
     const byQuery = new Map([...picks(trace.keys, target.additive === true ? new Set(swept) : swept)].filter(([query]) => ONLY_QUERIES === undefined || ONLY_QUERIES.includes(query)))
     return { byQuery, swept }
