@@ -280,7 +280,11 @@ let ownStress = null
 let second = null
 /** A signal ends this gate. It goes only when what it started is gone: until then nobody else may begin in this worktree, and no further command starts. */
 let isEnding = false
-const hasExited = (child) => new Promise((resolve) => (child === null || child.exitCode !== null || child.signalCode !== null ? resolve() : child.on("exit", resolve)))
+function hasExited(child) {
+  if (child === null || child.exitCode !== null || child.signalCode !== null) return
+  child.ref() // the stress part was let go: with nothing else left Node would end here, with 13
+  return new Promise((resolve) => child.on("exit", resolve))
+}
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, async () => {
     if (isEnding) return

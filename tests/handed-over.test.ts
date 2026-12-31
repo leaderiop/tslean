@@ -18,7 +18,7 @@ const BY_THEMSELVES = Object.fromEntries(
     "lib/end-of-output": 1,
     // An option they do not know, in one line; and a signal, which ends them also while nobody reads.
     gate: 3,
-    "gate-together": 2,
+    "gate-together": 3,
     // How it is used, before anything runs, and a signal, both below; else after `outputTaken` (heavy-killed.test.ts).
     heavy: 4,
     // A signal: check-slots below, qadi-snapshot in its own test file.
