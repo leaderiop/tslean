@@ -693,7 +693,7 @@ compiled file was not found to be marked. The compiled file of a module of
 `TsLean` that only the proof library imports is not compared: that build may
 have made it.
 When the code of the proofs was behind the wall, another program changed the
-compiled file, and the failure says that `verify` can safely be started again.
+compiled file, and `verify` has no result: exit 5, without a report (T-P6-757).
 
 Lake never looks at the bytes of a compiled file again: with one of them
 changed, or with the file that another source gave, `lake build` says that all is

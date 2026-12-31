@@ -148,21 +148,24 @@ describe("verify with the real Lean", { timeout: 900_000 }, () => {
   })
 
   const CHANGED = "was changed after the generated library was built"
-  const AGAIN = "Starting verify again is safe once that one has ended"
   /** The proofs in a package of their own, which requires the one of the generated library. */
   const proofsBeside = (dir: string): string => write(temp(), { "Away.lean": `import ${GEN}\ntheorem Away.t : ${GEN}.g = 7 := rfl\n` }, `\n[[require]]\nname = "p4"\npath = ${JSON.stringify(dir)}\n`)
-  it.each([
-    ["the proofs were behind a wall: another program did it, and to start again is safe", true],
-    ["the proofs had no wall: their code can have done it, with a trace that fits, and nothing of the kind is said", false],
-  ])("another file while verify reads, and %s", async (_, wall) => {
+  it("another file while verify reads, and the proofs were behind a wall: another program did it, so there is no verdict; the next run finds the file that stayed", async () => {
     const dir = copy(7)
-    const { openWall, ...bare } = lean
-    const real: LeanToolchain = wall ? { ...bare, openWall: openWall! } : bare
-    const toolchain: LeanToolchain = { ...real, inspect: (workspace, program, options) => (cpSync(join(other, OURS), join(dir, OURS)), lean.inspect(workspace, program, options)) }
-    const evidence = await runVerifyPipeline(targetOf(dir, proofsBeside(dir)), { toolchain, userStore: () => null, ...(wall ? {} : { trustProofBuild: true }) })
-    expect(evidence.proofBuild?.wall, said(evidence).join("\n")).toBe(wall)
-    const told = said(evidence).filter((message) => message.includes(`${OURS} ${CHANGED}`))
-    expect(told.map((message) => message.includes(AGAIN))).toEqual([wall])
+    const target = targetOf(dir, proofsBeside(dir))
+    const toolchain: LeanToolchain = { ...lean, inspect: (workspace, program, options) => (cpSync(join(other, OURS), join(dir, OURS)), lean.inspect(workspace, program, options)) }
+    await expect(runVerifyPipeline(target, { toolchain, userStore: () => null })).rejects.toThrow(`${join(dir, ".lake/build")} changes while it is read (${join(dir, OURS)})`)
+    const again = await runVerifyPipeline(target, { toolchain: lean, userStore: () => null })
+    expect(said(again)).toContainEqual(expect.stringContaining(NOT_MADE))
+  })
+
+  it("another file while verify reads, and the proofs had no wall: their code can have done it, with a trace that fits, so it is a failure", async () => {
+    const dir = copy(7)
+    const { openWall: _none, ...bare } = lean
+    const toolchain: LeanToolchain = { ...bare, inspect: (workspace, program, options) => (cpSync(join(other, OURS), join(dir, OURS)), lean.inspect(workspace, program, options)) }
+    const evidence = await runVerifyPipeline(targetOf(dir, proofsBeside(dir)), { toolchain, userStore: () => null, trustProofBuild: true })
+    expect(evidence.proofBuild?.wall, said(evidence).join("\n")).toBe(false)
+    expect(said(evidence).filter((message) => message.includes(`${OURS} ${CHANGED}`))).toHaveLength(1)
     expect(said(evidence)).toContainEqual(expect.stringContaining(NOT_MADE))
   })
 

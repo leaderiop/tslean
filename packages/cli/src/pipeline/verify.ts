@@ -4,7 +4,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem, notPassed } from "../claims.ts"
 import type { TheoremEvidence } from "../claims.ts"
-import { LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../lean/index.ts"
+import { FolderChanges, LeanToolchainError, LeanToolchainTimeout, giveUpKeptLibrary } from "../lean/index.ts"
 import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
 import type { WalledBuilds } from "../lean/walled-build.ts"
 import { compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
@@ -86,8 +86,6 @@ function relativeTo(dirs: readonly string[]): (text: string) => string {
 }
 
 const COMPILED_FILE = /\.olean(?:\.server|\.private)?$/
-/** Of a compiled file, when the code of the proofs was behind a wall. Without one that code can write a trace that fits as well. */
-const STARTED_AGAIN = "The code of the proofs could not do this from behind its wall, so another program did, such as a second build in the same folder. Starting verify again is safe once that one has ended: it holds each compiled file that Lean loads against what its build wrote down"
 
 /** What the build step leaves for the steps after it. */
 interface Built {
@@ -418,7 +416,10 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const merged = (all: readonly FileMarks[]): FileMarks => new Map(all.flatMap((each) => [...each]))
       const { files: changed, unmarked } = marks.size === 0 ? { files: [], unmarked: [] } : changedFiles(merged([...marks.values()]), merged([...marks.keys()].map(workspaceMarks)), { modules: generated, proofs: target.proofs })
       for (const name of unmarked) failures.push({ message: `the compiled file of the module ${name} was not found in the build folder of its package (a folder there that is a link is not entered), so nobody can say whether it changed while the proof library was built`, lean: null, theorem: null, ts: [] })
-      for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated${wall !== null && COMPILED_FILE.test(path) ? `. ${STARTED_AGAIN}` : ""}`, lean: null, theorem: null, ts: [] })
+      // Behind its wall the code of the proofs could not do this, so another build did (T-P6-757). Without one it can have, with a trace that fits as well.
+      const replaced = wall === null ? undefined : changed.find((path) => COMPILED_FILE.test(path))
+      if (replaced !== undefined) throw new FolderChanges(replaced.replace(/(\/\.lake\/build)\/.*$/, "$1"), replaced)
+      for (const path of changed) failures.push({ message: `${path} was changed after the generated library was built, while the proof library was built or read: a theorem may be about another function than the one that was translated`, lean: null, theorem: null, ts: [] })
       return { ...step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures), ...onlyOf("proofs", failures.map((f) => (owners.has(f) ? [owners.get(f)!] : null))) }
     },
     // 5. theorems.
