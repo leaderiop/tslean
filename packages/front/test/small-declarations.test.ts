@@ -91,3 +91,24 @@ describe("a default of a parameter of a constructor (T-P6-325)", () => {
     })
   })
 })
+
+describe("a default export without a name (T-P6-325)", () => {
+  it("a function is called `default`, and its importers find it; an arrow, a class and a generator stay refused", async () => {
+    expect(await outcomesOf(DIR, "anonymous.ts")).toEqual({ default: "extracted" })
+    expect(await outcomesOf(DIR, "anonymous-readers.ts")).toEqual({ callPlain: "extracted", callArrow: "TSL-E213" })
+    expect(await outcomesOf(DIR, "anonymous-arrow.ts")).toEqual({ default: "TSL-E242" })
+    expect(await outcomesOf(DIR, "anonymous-generator.ts")).toEqual({ default: "TSL-E238" })
+    expect((await outcomesOf(DIR, "anonymous-class.ts"))["<anonymous>"]).toBe("TSL-E121")
+  })
+
+  it("a set of overloads that is refused has that name too, so its importers are told of the refusal", async () => {
+    const { codes, messages } = await ofText('import own from "./a.ts"\nexport default function (a: string): string\nexport default function (a: string | number): string | number { return a }\nexport const use = (): string => own("a")\n')
+    expect(codes).toEqual({ default: "TSL-E230", use: "TSL-E217" })
+    expect(messages).toContainEqual(expect.stringMatching(/use uses v:a\.ts#default, and it is refused \(TSL-E230\)$/))
+  })
+
+  it("the module exports it as `default` and under no other name", async () => {
+    const { module } = await ofText("export default function (): number { return 1 }\n")
+    expect(module!.functions.map(({ name, exported, defaultExport, hoisted }) => ({ name, exported, defaultExport, hoisted }))).toEqual([{ name: "default", exported: true, defaultExport: true, hoisted: true }])
+  })
+})

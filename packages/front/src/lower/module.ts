@@ -21,6 +21,7 @@ import { beginDeclaration, bindLocal, bug, functionInitializer, freshSynthesized
 import { makeLowerContext } from "./lowerers.ts"
 import { findEmbeddedDiagnostic } from "../types/codes.ts"
 import { retractType } from "../types/context.ts"
+import { DEFAULT_EXPORT } from "../types/names.ts"
 import { letWrittenAt, writtenAt, writtenDetail } from "./written-names.ts"
 import { assertWellScoped, missingTypes, namedTypes, type Lowered } from "../tsir-scope.ts"
 import { SELF_ID, unbuiltFields, widerRecordClassValue, withClassReceiver, withOwnParameters } from "./expr.ts"
@@ -806,8 +807,7 @@ function moduleLevelNames(file: Node): string[] {
   for (const statement of topLevelStatements(file)) {
     const kind = statement.kind
     if (kind === SyntaxKind.FunctionDeclaration) {
-      const name = ((statement as unknown as { name?: Node }).name as unknown as { text?: string } | undefined)?.text
-      if (name !== undefined) names.push(name)
+      names.push(functionName(statement))
       continue
     }
     if (kind === SyntaxKind.VariableStatement) {
@@ -930,7 +930,7 @@ function lowerOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string, 
   if (isAmbientStatement(first)) return refusedAt(lowerAmbient(ctx, first, rel))
   const gap = overloadGap(ctx, run)
   if (gap === undefined) return lowerTopLevel(ctx, run[run.length - 1]!, rel, functions, constants, externals)
-  const name = declarationName(run[run.length - 1]!) ?? "<anonymous>"
+  const name = functionName(run[run.length - 1]!)
   const diagnostic = overloadRefusal(ctx, `function ${name}`, run, gap)
   return refusedAt([{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }])
 }
@@ -1202,7 +1202,7 @@ function lowerStatement(
     case SyntaxKind.ClassDeclaration:
       return lowerClass(ctx, statement, rel, functions, externals)
     case SyntaxKind.FunctionDeclaration:
-      return refuseWritten(ctx, statement, statement, declarationName(statement) ?? "<anonymous>", rel, "function") ?? lowerFunctionDeclaration(ctx, statement, rel, functions, externals)
+      return refuseWritten(ctx, statement, statement, functionName(statement), rel, "function") ?? lowerFunctionDeclaration(ctx, statement, rel, functions, externals)
     case SyntaxKind.VariableStatement:
       return lowerModuleConst(ctx, statement, rel, functions, constants, externals)
     case SyntaxKind.ModuleDeclaration: {
@@ -1381,6 +1381,10 @@ function declarationName(statement: Node): string | undefined {
   return view.name === undefined ? undefined : identifierText(view.name)
 }
 
+/** The name of a function declaration. One without a name can only be the default export, and it is `default` for its importers and for JavaScript
+ * itself (ECMA-262 §16.2.3.7), a word that names no other declaration (T-P6-325). */
+const functionName = (statement: Node): string => declarationName(statement) ?? DEFAULT_EXPORT
+
 /** A generic type declaration is refused whole, defaults or not (v0 scope); the refusal names the defaults it does not read (T-CHK-14). */
 function typeParameterDefaultsNote(ctx: LowerContext, statement: Node): string {
   const defaulted: string[] = []
@@ -1428,7 +1432,7 @@ function lowerFunctionDeclaration(
   functions: TsirFunction[],
   externals: TsirExternal[],
 ): DeclarationOutcome[] {
-  const name = declarationName(statement) ?? "<anonymous>"
+  const name = functionName(statement)
   // Another declaration of the name (a module augmentation) adds an overload (T-P6-96): a call may be typed by it, and the
   // body is not checked against it. `overloadGap` has judged a set the file writes before its implementation comes here.
   if (ownSignature(ctx, statement) === undefined) {

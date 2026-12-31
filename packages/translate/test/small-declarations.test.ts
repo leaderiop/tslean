@@ -12,7 +12,7 @@ import { answers } from "./support/union-answers.ts"
 const ROOT = join(REPO, "packages/translate/test/fixtures/small-declarations")
 /** Of a module that another imports the text comes first. */
 const FILES = [
-  "constructors.ts", "local-types.ts", "lets.ts", "reads-lets.ts",
+  "constructors.ts", "anonymous.ts", "lib/anonymous.ts", "anonymous-beside.ts", "anonymous-overloads.ts", "calls-anonymous.ts", "local-types.ts", "lets.ts", "reads-lets.ts",
 ]
 /** Not extracted, and nothing of the fixture reads it. */
 const REFUSED = ["v:lets.ts#later"]

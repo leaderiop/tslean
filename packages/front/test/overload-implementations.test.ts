@@ -237,7 +237,7 @@ describe("an overload set whose signatures have no name is the set of the implem
   it.each(["string", "number"])("a signature that TypeScript finds no implementation for, silenced by a comment, keeps its own refusal: %s", async (result) => {
     const signature = ["// @ts-ignore", `export default function  (a: string): ${result};`]
     const other = await project({ "a.ts": [...signature, "// @ts-ignore", "function other(a: string): number { return a.length }", "export const u = () => other('x')"] })
-    expect(outcomes(other)).toEqual(["a.ts#<anonymous> refused TSL-E230", "a.ts#other refused TSL-E254", "a.ts#u refused TSL-E217"])
+    expect(outcomes(other)).toEqual(["a.ts#default refused TSL-E230", "a.ts#other refused TSL-E254", "a.ts#u refused TSL-E217"])
     expect(errors(other)).toContain("TSL-E230 src/a.ts:2")
   })
 
@@ -253,6 +253,6 @@ describe("an overload set whose signatures have no name is the set of the implem
 
   it("without a name in the implementation either, the set is as before", async () => {
     const e = await project({ "a.ts": ["export default function(a: string): number;", "export default function(a: string): number { return a.length }", "export function after(): number { return 1 }"] })
-    expect(outcomes(e)).toEqual(["a.ts#<anonymous> extracted", "a.ts#after extracted"])
+    expect(outcomes(e)).toEqual(["a.ts#default extracted", "a.ts#after extracted"])
   })
 })
