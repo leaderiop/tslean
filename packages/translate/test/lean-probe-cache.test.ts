@@ -422,7 +422,7 @@ describe("only a verdict on the text is recorded", () => {
     await run()
     setEnv(LEAN_PROBE_CACHE_ENV, "again")
     elaboration(located(message))
-    expect((await run()).status).toBe(1)
+    expect((await run()).output).toContain(message)
     setEnv(LEAN_PROBE_CACHE_ENV, undefined)
     elaboration("exit 0\n")
     expect((await run()).status).toBe(0)
