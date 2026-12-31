@@ -12,7 +12,7 @@ import { indexSignaturesOf } from "./checker-types.ts"
 import { objectKey } from "./constant-value.ts"
 import { checkerContextualType, contextualType, demandingSite } from "./demanded-type.ts"
 import { landsIf, landsThere, unknownPlaceOf } from "./landing.ts"
-import { ctxSpan, deferredType, isDiagnostic, refuseType, typeResolverOf } from "./lowered.ts"
+import { ctxSpan, deferredType, isDiagnostic, refuseType, typeAtHandle, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { isDemanded, literalAtUnion, literalPlace, literalRecordType, recordClassMemberProperty, unionAt, updatedRecord } from "./object-type.ts"
 import { checkMergeSource, spreadMayOverride } from "./spread-merge.ts"
@@ -119,6 +119,19 @@ function spreadSources(
     const elseSources = spreadSources(ctx, view.whenFalse, spreads)
     if (isRefusal(elseSources)) return elseSources
     return [{ k: "when", test, then: thenSources, else: elseSources }]
+  }
+  const binary = expression as unknown as { readonly left: Node; readonly operatorToken: Node; readonly right: Node }
+  if (expression.kind === SyntaxKind.BinaryExpression && binary.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken) {
+    // `...(a && b)` is `...(a ? b : {})` (T-P6-790): a falsy value is a primitive without own properties (`false`, `0`, `""`, `null`,
+    // `undefined`), so its spread gives none.
+    const test = lowerExpr(ctx, binary.left)
+    if (isDiagnostic(test)) return test
+    const sources = spreadSources(ctx, binary.right, spreads)
+    if (isRefusal(sources)) return sources
+    // Where the type of `a` has no falsy value, the checker says that the literal has the keys of `b` in every run.
+    const always = unionMembers(ctx.adapter, typeAtHandle(ctx, expression)).every((part) => ctx.adapter.typeFacts(part).has("object"))
+    if (!always) return [{ k: "when", test, then: sources, else: [] }]
+    return isTotalPure(test) ? sources : refuseExpr(ctx, "TSL-E214", binary.left, "in `...(a && b)`, an `a` whose type is never falsy and that may fail or have an effect — write `...b`, and `a` in a statement of its own before the literal")
   }
   const value = lowerExpr(ctx, expression)
   if (isDiagnostic(value)) return value

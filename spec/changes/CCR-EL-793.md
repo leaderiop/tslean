@@ -1,0 +1,10 @@
+---
+date: 2026-12-31
+task: T-P6-790
+---
+
+CCR-EL-793 — T-P6-790: an object literal that spreads `a && b` was refused, or, where it began the literal, gave Lean that does not compile. It is the spread of a conditional now.
+
+## spec/components/005-tsir-v0.md
+
+CCR-EL-793 — T-P6-790: the spread of `a && b` is that of `a ? b : {}`, since a falsy value has no own properties; where the type of `a` has no falsy value, it is the spread of `b`.

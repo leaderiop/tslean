@@ -917,7 +917,9 @@ wins:
   (`TSL-E216`);
 - `when` selects the source list of one branch at the position where the
   conditional is evaluated (`...(c ? {} : { k })`); the test is evaluated after
-  every earlier source and before every later one;
+  every earlier source and before every later one. The spread of `a && b` is that of
+  `a ? b : {}` (CCR-EL-793): a falsy value has no own properties. Where the type of
+  `a` has no falsy value, it is the spread of `b`;
 - a `spread` of an object literal is flattened by the front-end into `props`
   (`{ ...{ a: 1 } }` is `{ a: 1 }`), and a `spread` of a non-record value is
   refused (`TSL-E216`).

@@ -70,7 +70,6 @@ describe("an object literal that spreads one of two literals (T-P6-287)", () => 
       tagOfSide: "TSL-E103",
       tagOfSideOrBase: "",
       noRecord: "TSL-E103",
-      andThen: "TSL-E216",
       boundFirst: "",
     })
     expect(reasons.filter((reason) => reason.includes("write the conditional outside"))).toHaveLength(BESIDE.length)

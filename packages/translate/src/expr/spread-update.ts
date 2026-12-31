@@ -21,6 +21,8 @@ export function emitSpreadUpdate(expr: Extract<TsirExpr, { readonly k: "spreadUp
     if (expr.fields.length === 0 && unionOf(unaliased(expr.type, declsOf(ctx)), declsOf(ctx)) === union) return ctx.emit.expr(expr.base, ctx, { lands: false })
     return refuse("TSL-E500", `the spread of a value of the union \`${union.name}\` beside other properties has no emission: test its \`${union.tagField}\` first, and spread the variant`)
   }
+  // A value that may be `false` is no structure of Lean (T-P6-790).
+  if (recordOf(expr.base.type, declsOf(ctx)) === undefined) return refuse("TSL-E500", "the spread of a value that may be no record has no emission: write the test in the spread, `...(c ? x : {})`")
   const spread = spreadSource(expr.base, (name) => expr.fields.some((given) => given.name === name), ctx)
   // Each field the literal does not give is read from the base, and so is a constant, which its Lean record leaves out.
   const kept = [...fieldNames(expr.type, ctx)].filter((name) => !expr.fields.some((given) => given.name === name))
