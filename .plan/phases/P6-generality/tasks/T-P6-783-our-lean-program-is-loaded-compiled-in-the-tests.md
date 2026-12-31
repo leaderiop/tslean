@@ -23,6 +23,8 @@ touches:
   - "packages/cli/test/lean-judge-build.test.ts"
   - "packages/cli/test/fixtures/lean/introspection-failure.scenario.json"
   - "packages/cli/test/fixtures/lean/project-introspection-failure.scenario.json"
+  - "scripts/check-steps/81-lean-scenarios.mjs"
+  - "tests/step-record.test.ts"
 kpis: []
 adrs: []
 evidence: []
