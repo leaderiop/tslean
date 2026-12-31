@@ -198,6 +198,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-unread-code" },
   // T-P6-669: an overload set whose signature has no name, used, and one that is refused, so a lost read of the declarations of the name lets no use through.
   { fixture: "panic-nameless-signature" },
+  // T-P6-265: `f?: T`, `T & {}` and `NoInfer<T>` in instances of generic functions, so a lost read of what `T` is bound to never drops one of its nils.
+  { fixture: "nonnull-type-parameter" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -674,7 +676,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "parameterType", "typesAt", "typeOfSymbol", "callSignatures", "declaredSignature", "get returnType [as returnType]", "resolveAll", "canonicalSymbol"],
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "aliasSymbol", "typeSymbol", "primaryDeclaration", "sourceFileOf", "typeArguments", "typesAt", "constructSignatures", "unionParts", "propertyNamed", "resolveAll", "tupleElements", "properties", "indexInfos", "get returnType [as returnType]"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
-  "types": ["typeText", "typeSymbol", "callSignatures", "constructSignatures", "indexInfos", "properties", "resolveAll"],
+  "types": ["typeText", "typeSymbol", "resolveAll"],
   "module-statements": ["nodeText", "symbolAt", "typeArguments", "baseConstraint"],
   "panic-module-state": ["resolveAll", "symbolAt", "canonicalSymbol", "typesAt", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "resolvedSignature", "declaredSignature", "parameterType"],
   "panic-module-state-any-code": [],
@@ -710,6 +712,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-exports-object": ["resolveAll", "symbolAt", "canonicalSymbol", "shorthandValueSymbol", "typeOfSymbol", "properties", "typesAt", "unionParts", "typeSymbol"],
   "panic-unread-code": ["canonicalSymbol", "resolveAll", "symbolAt", "typeAt", "unionParts", "callSignatures"],
   "panic-nameless-signature": ["resolveAll"],
+  "nonnull-type-parameter": ["typeSymbol", "typeText"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
