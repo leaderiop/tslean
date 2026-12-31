@@ -64,6 +64,9 @@ export interface FacadeRow {
    * and an absent one are one JavaScript value, so the emitter joins it (`flattenOption`, T-BLT-15). Whether the row's
    * result is an option under an optional chain is `memberResultOf`'s (`@ts-lean/tsir/builtins`, T-BLT-31); `String.at` is not one (a string's element is a string, never an option). */
   readonly elementResult?: true
+  /** The result is the receiver's own elements, whatever type the call has: a list of them, or one of them or absent. In an instance of a generic
+   * function the call may have a wider type (`expr/claims.ts#givenOfList`, T-P6-767). */
+  readonly ownElements?: "list" | "one"
   // What the emitters must know of the form beyond its term (D-03, T-TRK-54): they read the row and never test a form id
   // (`tests/translate-form-guard.test.ts`).
   /** The row takes a list of LISTS, so a receiver whose elements are tuples has no emission: a tuple is an array in
@@ -214,6 +217,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // `xs.slice(b?, e?)`: clamped relative bounds, BOTH explicit in the facade: an absent start is `0` and an absent
   // end is `xs.length` (ECMA-262 §23.1.3.27 steps 3-9). Fallible on a `frac` bound.
   "Array.slice": {
+    ownElements: "list",
     names: ["TsLean.Array.slice", "TsLean.JsNum.int", "TsLean.Array.length"],
     emit: (call) => ({
       fn: "TsLean.Array.slice",
@@ -225,7 +229,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // an index out of range is `undefined` (`none`), a fractional index fails `nonIntegral`. The ONLY row that reaches
   // `atIndex`: the bracket read `xs[i]` is `getIndex` (T-BLT-13). Fallible (`JsResult`); the Lean result is already
   // the `T | undefined` option.
-  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), elementResult: true },
+  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), elementResult: true, ownElements: "one" },
   // `xs.concat(ys)` for an array of the receiver's element type: pure `++`. JavaScript spreads an array argument, a tuple included.
   "Array.concat": { ...pureFirst("TsLean.Array.concat"), tupleArgument: "refused" },
   "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),
@@ -242,8 +246,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.sort:cmp": receiverLast("TsLean.Array.sort"),
   // `xs.toSorted()` / `xs.toSorted(cmp)` (ECMA-262 §23.1.3.34, T-P2-53): the same rows on a copy (`sort cmp` IS
   // `toSorted cmp` in Lean; the receiver is never written).
-  "Array.toSorted:default": defaultSortRow("Array.toSorted:default"),
-  "Array.toSorted:cmp": receiverLast("TsLean.Array.toSorted"),
+  "Array.toSorted:default": { ...defaultSortRow("Array.toSorted:default"), ownElements: "list" },
+  "Array.toSorted:cmp": { ...receiverLast("TsLean.Array.toSorted"), ownElements: "list" },
   // `Array.isArray` lowers to the `typeTest` node (T-BLT-03), never to a `libCall`.
   "Array.isArray": noEmission("Array.isArray", "is lowered to a type test, not emitted as a facade call"),
   "String.split": {

@@ -1,6 +1,6 @@
 /** Expression emission: what the rest of the translator reads of `expr/*.ts`. `expr/emit.ts` names the module of every kind of
  * expression, which has the name of the kind (`index-read.ts` for `index`); a new form edits that module, not this file. */
-export { checksResult, namedType } from "./expr/claims.ts"
+export { checksResult, keptElement, namedType } from "./expr/claims.ts"
 export { emitTest } from "./expr/conditions.ts"
 export type { ConversionOverride, Emission } from "./emission.ts"
 export { declsOf, indentBlock, tyOf } from "./emission.ts"

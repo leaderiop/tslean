@@ -1,20 +1,22 @@
-import { recordOf } from "@ts-lean/tsir"
+import { allFields, isUnknownType, recordOf, recordsOf } from "@ts-lean/tsir"
 import type { FunctionType, TsirExpr, TsirType } from "@ts-lean/tsir"
-import { declResolver } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, declResolver } from "@ts-lean/tsir/builtins"
 import { applyConversion, conversion } from "../convert.ts"
-import { arg, bindMonadic, declsOf } from "../emission.ts"
+import { arg, ascribed, bindMonadic, declsOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
+import { FACADE } from "../facade.ts"
 import { claimedType, keepsFields, lackedField } from "../held-types.ts"
 import { ident } from "../leandoc.ts"
 import { refuse, TranslatorRefusal } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { typeofUnionOf } from "../typeof-unions.ts"
+import { memberTagOf, typeofUnionOf } from "../typeof-unions.ts"
+import { isOptionType, isUnitType, tupleOfType } from "../types.ts"
 import { unionOf } from "../unions.ts"
 import { isContainer, localType, presentType } from "./declared-types.ts"
 import { elementNarrowing } from "./element-narrowing.ts"
 import type { NarrowingStep } from "./element-narrowing.ts"
-import { heldAs, heldKinds, heldRecord, refuseField, storedValue } from "./held.ts"
-import { optionOfNarrowed } from "./narrowing.ts"
+import { heldAs, heldKinds, heldRecord, refuseField, storedType, storedValue } from "./held.ts"
+import { neverRead, optionOfNarrowed } from "./narrowing.ts"
 import { claimsAnotherKind, claimsTag, landingRecords, moduleFunction, refuseKind, sameHeldType, sameLeanType } from "./type-relations.ts"
 
 /* What a type predicate or a cast claims of the value an expression reads, and the checks of it. */
@@ -70,16 +72,116 @@ function declaredFunctionValue(expr: TsirExpr, ctx: DeclarationScope): TsirType 
   return expr.k === "var" ? moduleFunction(String(expr.ref), ctx) : expr.k === "call" ? moduleFunction(String(expr.callee), ctx)?.result : undefined
 }
 
+/** The type of the place that `expr` reads in an instance of a generic function (T-P6-767). The type parameter stands for the type argument
+ * there, and TypeScript has checked the body once, at the constraint: where the argument says more, the read has a wider type than its place,
+ * or one that no value of the place has. `undefined` for any other expression, and where the value read is no longer that of the place, behind
+ * `?.`. */
+function readInInstance(expr: TsirExpr, ctx: DeclarationScope): TsirType | undefined {
+  if (!("instanceOf" in ctx.names.source)) return undefined
+  if (expr.k === "call") return calleeType(String(expr.callee), ctx)?.result
+  if (expr.k === "libCall" || expr.k === "extCall") return givenOfList(expr, ctx)
+  if (expr.k !== "var" && expr.k !== "index" && (expr.k !== "field" || expr.optionalChain)) return undefined
+  const stored = storedType(expr, ctx)
+  if (stored === undefined || (expr as { readonly type?: TsirType }).type === undefined || isUnknownType(stored) || isUnknownType(expr.type)) return undefined
+  return expr.k !== "index" || tupleOfType(expr.arr.type, declsOf(ctx)) !== undefined ? stored : elementRead(stored, expr.type, ctx)
+}
+
+/** The type of the value that a read of an element gives, for a read of the type `read`: the element, or an option of it where it may be out of
+ * range. `undefined` where the read is only the nil. An element that may be `null` has no read (`elementOptionOf`). */
+function elementRead(element: TsirType, read: TsirType, ctx: DeclarationScope): TsirType | undefined {
+  const at = declResolver(declsOf(ctx)).resolve(element)
+  if (isUnitType(read)) return undefined
+  if (at.k === "null") return refuse("TSL-E500", "the read of an element of a list of `null` in an instance of a generic function has no emission: the read may also be `undefined`, and the list does not tell the two apart")
+  const some = at.k === "option" ? at.some : at
+  return isOptionType(read) ? { k: "option", some, none: "undef" } : some
+}
+
+/** The type of what the call `expr` of a member of a list gives, by the elements of its receiver: the list, or an element. `undefined` for a member
+ * whose result another value decides. `concat`, and a `reduce` that starts at the first element, take the elements at the type of the result, and
+ * have no emission where it is another one. */
+function givenOfList(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>, ctx: DeclarationScope): TsirType | undefined {
+  const list = expr.receiver == null ? undefined : presentType(expr.receiver.type, ctx)
+  if (list?.k !== "array") return undefined
+  const read = presentType(expr.type, ctx)
+  const member = builtinCallOf(expr)?.ref.member
+  const folds = expr.args.length === 1 && (member === "reduce" || member === "reduceRight")
+  if (folds || member === "concat") {
+    const taken = !folds && read.k === "array" ? read.elem : read
+    if (!sameLeanType(list.elem, taken, ctx)) refuse("TSL-E500", `the member \`${member}\` of a list in an instance of a generic function has no emission: its list has elements of another type than its result`)
+    return undefined
+  }
+  const given = expr.k === "extCall" || expr.form === null ? undefined : FACADE[expr.form].ownElements
+  if (given === undefined) return undefined
+  if (given === "one") return elementRead(list.elem, expr.type, ctx)
+  return isOptionType(expr.type) ? { k: "option", some: list, none: "undef" } : list
+}
+
+/** The option `kept` that a local keeps of the element `expr` reads (`const u = t[0]`), at the type of the read ({@link widening}). */
+export function keptElement(expr: Extract<TsirExpr, { readonly k: "index" }>, kept: Emission, ctx: DeclarationScope): Emission {
+  const option: TsirExpr = { ...expr, type: { k: "option", some: expr.type, none: "undef" } }
+  const element = readInInstance(expr, ctx)
+  // An option of the one and an option of the other have `none` in common: it is the element that says whether the branch runs.
+  if (element !== undefined && standing(element, expr.type, ctx) === "apart") return neverRead(option, kept, ctx)
+  return widening(option, ctx)?.(kept) ?? kept
+}
+
+/** How the values of the type `held` stand to the type `read`. `apart`: no value of `held` is one of `read`, so the read stands in a branch that never
+ * runs (`typeof t === "string" ? t.length : 0` at the type argument `number`). `boxed`: a primitive of `held` may be a value of an object
+ * type of `read`, as a text is a `{ readonly length: number }`; the branch runs, and the model has no such value to give. `undefined` for all
+ * else, and wherever a type does not say what its values are. */
+function standing(held: TsirType, read: TsirType, ctx: DeclarationScope): "apart" | "boxed" | undefined {
+  const [own, asked] = [partsOf(held, ctx), partsOf(read, ctx)]
+  if (own.some((part) => part.kind in BOXED && asked.some((other) => other.kind === "object" && fits(part, other, ctx)))) return "boxed"
+  return own.some((part) => asked.some((other) => fits(part, other, ctx))) ? undefined : "apart"
+}
+
+/** A value of each primitive that has members, by its `typeof`. */
+const BOXED: Readonly<Record<string, object>> = { string: Object(""), number: Object(0), bigint: Object(0n), boolean: Object(false) }
+
+/** One member of a type: a nil, a primitive (by its `typeof`), an `object`, or `unsaid` where the type does not tell its values. */
+interface Part { readonly kind: string; readonly type: TsirType }
+
+function partsOf(type: TsirType, ctx: DeclarationScope): readonly Part[] {
+  const at = declResolver(declsOf(ctx)).resolve(type)
+  if (at.k === "option") return [...partsOf(at.some, ctx), ...(at.none === "both" ? ["undef", "null"] : [at.none]).map((kind) => ({ kind, type: at }))]
+  const union = typeofUnionOf(at, declsOf(ctx))
+  if (union !== undefined) return union.members.flatMap((member) => partsOf(member, ctx))
+  if (at.k === "undef" || at.k === "null") return [{ kind: at.k, type: at }]
+  const tag = memberTagOf(at, declsOf(ctx))
+  if (tag !== undefined && tag !== "object" && tag !== "record") return [{ kind: tag, type: at }]
+  const known = tag !== undefined || at.k === "array" || at.k === "tuple" || at.k === "set" || at.k === "map" || at.k === "fn" || recordsOf(at, declsOf(ctx)).length > 0
+  return [{ kind: known ? "object" : "unsaid", type: at }]
+}
+
+/** Can a value of the member `own` be one of the member `asked`? */
+function fits(own: Part, asked: Part, ctx: DeclarationScope): boolean {
+  if (own.kind === asked.kind || own.kind === "unsaid" || asked.kind === "unsaid") return true
+  const boxed = BOXED[own.kind]
+  if (boxed === undefined || asked.kind !== "object") return false
+  // A name in brackets is a symbol, and one of digits a place of a text: neither is asked for here.
+  return recordsOf(asked.type, declsOf(ctx)).some((record) => allFields(record).every(({ name, optional }) => optional || name in boxed || !/^[A-Za-z_$][\w$]*$/.test(name)))
+}
+
 /** The conversion of the value of `expr`, a function of the module or what one gives, from the type the function declares to the one it
  * is read or called at: the function takes fewer parameters, or gives less, than the type of the constant it initialises says. No flow
  * site is there, so no analysis asks for a field the value is not known to lack, and a conversion that leaves one out is none.
  * `undefined` where the value is of the type of `expr` as it is, and where that type says more: what is claimed is checked
  * ({@link claimedContainer}, {@link claimedResult}). */
 export function widening(expr: TsirExpr, ctx: DeclarationScope): ((value: Emission) => Emission) | undefined {
-  const own = declaredFunctionValue(expr, ctx)
-  if (own === undefined || claimsTag(own, expr.type, ctx)) return undefined
+  const declared = declaredFunctionValue(expr, ctx)
+  const own = declared ?? readInInstance(expr, ctx)
+  if (own === undefined) return undefined
+  const stands = declared === undefined ? standing(own, expr.type, ctx) : undefined
+  if (stands === "apart") return (value) => neverRead(expr, value, ctx)
+  if (stands === "boxed") return refuseKind(own, expr.type, ctx)
+  if (claimsTag(own, expr.type, ctx)) return undefined
   const converted = conversion(own, expr.type, { rule: "self", path: "", calling: true }, ctx)
-  return converted instanceof TranslatorRefusal || converted.k === "identity" || converted.absent.length > 0 ? undefined : (value) => applyConversion(value, converted, ctx)
+  if (converted instanceof TranslatorRefusal || converted.k === "identity" || converted.absent.length > 0) return undefined
+  // The `none` that an `undefined` becomes names no type, and a test of it asks for one.
+  return (value) => {
+    const given = applyConversion(value, converted, ctx)
+    return declared === undefined ? ascribed(given, expr.type, ctx) : given
+  }
 }
 
 /** The type of the function `id` names, as it is declared, whatever holds it: a function of the module, a local or a constant (the present
@@ -114,6 +216,8 @@ export function checkHeldRecord(expr: TsirExpr, to: TsirType | undefined, kept: 
   const whole = claimedType(expr)
   const lacking = whole === undefined ? undefined : lackedField(whole, type, to, declsOf(ctx))
   if (lacking !== undefined) refuseField(lacking.name, lacking.record, ctx)
+  // Converted where it is read, the value is of its own type, whatever its place holds.
+  if (widening(expr, ctx) !== undefined) return { type }
   const [claimed, at] = [presentType(type, ctx), presentType(to, ctx)]
   const kinds = typeofUnionOf(claimed, declsOf(ctx)) !== undefined
   if ((kept === "named" || (kept === "operand" && !kinds)) && sameLeanType(claimed, at, ctx)) return { type }
@@ -131,5 +235,5 @@ export function checkHeldRecord(expr: TsirExpr, to: TsirType | undefined, kept: 
 /** The type of the name a `let` of type `type` gives to the value `init` ({@link heldAs}). */
 export function namedType(init: TsirExpr, type: TsirType, ctx: DeclarationScope): TsirType {
   checkHeldRecord(init, type, "named", ctx)
-  return heldAs(init, type, ctx)
+  return widening(init, ctx) === undefined ? heldAs(init, type, ctx) : type
 }

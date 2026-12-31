@@ -4,7 +4,7 @@ import type { LeanDoc, LeanTest } from "./leandoc.ts"
 import { decided, leanDo, paren, raw } from "./leandoc.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder, noCodecReason, thrownRefusal } from "./codec.ts"
-import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableList, namedType, namesCarrier, thunkList, tupleProjection, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, assignedTag, isVariantTag, someHolds, emitExpr, emitTest, flatChains, emitIndex, iterableList, namedType, namesCarrier, keptElement, thunkList, tupleProjection, writesLocal } from "./expr.ts"
 import { holdsFunction, opensErrorType, presentBranchesOf, returnsOf } from "./open-functions.ts"
 import { isNilType, isOptionType, undefinedAt } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
@@ -695,7 +695,7 @@ function flatLadder(rungs: readonly EmittedRung[], last: readonly string[], ctx:
 
 /** The `Option` an index read keeps for `const x = a[i]` (`declaredIndexKeepsOption`), at the declared element type. */
 function emitKeptIndex(init: Extract<TsirExpr, { readonly k: "index" }>, declared: TsirType, ctx: DeclarationScope): Emission {
-  const kept = emitIndex(init, ctx, false)
+  const kept = keptElement(init, emitIndex(init, ctx, false), ctx)
   const site = siteOf(ctx.flows, init)
   return keptIndexConversion(kept, init.type, declared, { rule: site?.rule ?? "declared", path: site?.path ?? "init" }, ctx)
 }

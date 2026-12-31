@@ -58,9 +58,9 @@ export function emitCall(expr: Extract<TsirExpr, { readonly k: "call" }>, ctx: D
   if (isEffectScope(ctx) && backwardCallee(callee, ctx.program) !== undefined) {
     return refuse("TSL-E500", `a call of the backward function \`${callee}\` inside an Effect computation has no emission (its written-back parameters cannot ride the effect's channels)`)
   }
-  const unit = expr.args.length === 0 && omitted.length === 0 && calleeDeclared !== undefined ? ["()"] : []
   // An argument past the last parameter is evaluated and dropped (ECMA-262 §10.2.11).
   const taken = argDocs.slice(0, calleeType(callee, ctx)?.params.length)
+  const unit = taken.length === 0 && omitted.length === 0 && calleeDeclared !== undefined ? ["()"] : []
   const applied = [unwrapped === undefined ? ctx.lean.ref(callee) : unwrapped.name, ...clockArgument(callee, ctx), ...taken.map(arg), ...omitted, ...unit].join(" ")
   // A callee emitted in backward mode returns its mutated parameters: settle the call, write them back (T-OUT-03).
   if (backwardCallee(callee, ctx.program) !== undefined) {

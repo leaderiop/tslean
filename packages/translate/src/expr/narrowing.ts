@@ -365,3 +365,9 @@ export function narrowedPayload(expr: TsirExpr, read: Emission, held: boolean, c
   const narrow = presentNarrowing({ ...expr, type: to.some }, "kind", ctx)
   return narrow === undefined ? read : optionOfNarrowed(read, narrow, to.none === "both", base, ctx)
 }
+
+/** The read `expr` in code that never runs (`claims.ts#standing`, T-P6-767): it fails the model, so it gives no value there. */
+export function neverRead(expr: TsirExpr, value: Emission, ctx: DeclarationScope): Emission {
+  const name = ctx.names.fresh(`${expr.k === "var" ? ctx.lean.local(String(expr.ref)) : expr.k === "field" ? expr.name : "elem"}_never`)
+  return { bindings: [...value.bindings, `let ${name} : ${tyOf(expr.type, ctx)} ← ${NARROW_FAIL}`], doc: ident(name) }
+}

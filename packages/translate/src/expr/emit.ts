@@ -103,10 +103,11 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     const place = ofHeldKind(expr, ctx)
     const inner = emitExprInner(place, ctx)
     // What a function of the module is, or gives, is of the type it declares, and is taken to the one it is read or called at first.
-    const read = widening(expr, ctx)?.(inner) ?? inner
+    const widened = widening(expr, ctx)?.(inner)
+    const read = widened ?? inner
     const { claim, asStored, landing, own, converts, asserted, taken } = landingClaims(expr, site, override, ctx)
     if (asStored) return read
-    const held = claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
+    const held = widened !== undefined ? read : claim === undefined ? narrowedPayload(place, read, override.held === true, ctx) : claim.narrow(read)
     const value = own.rebuild !== undefined ? own.rebuild(held) : asserted === undefined ? held : claimedRead({ ...expr, type: asserted }, held, presentType(own.type, ctx), ctx)
     // A spread item is the list of what its iterable gives; a list is that already.
     const iterable = override.listed === true ? baseTypeOf(expr.type, declsOf(ctx)) : undefined
