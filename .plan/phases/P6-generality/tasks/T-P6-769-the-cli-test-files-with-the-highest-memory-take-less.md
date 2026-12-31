@@ -3,7 +3,7 @@ id: T-P6-769
 title: "The six cli test files with the highest memory take 5 to 7 GiB, because a small Lean program in them loads all of Lean, or asks eleven questions in one process"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T06:43Z
 size: S
@@ -49,7 +49,25 @@ More files of the cli suite fit beside one another, with the same rows.
 4. `verify-shipped-build` and `proven-needs-every-step` belong to T-P6-735.
 
 ## Acceptance criteria
-- [ ] A table: file, processor seconds and peak, before and after, measured in the same way; none of the six over 3.5 GiB.
-- [ ] Every row that was there is there and green.
+- [x] A table: file, processor seconds and peak, before and after, measured in the same way; none of the six over 3.5 GiB.
+- [x] Every row that was there is there and green.
 - [ ] The table of memory by which the suite places its files has the new peaks.
 - [ ] After landing: the first gate that runs the suite, its elapsed time and the memory counted, beside the last one before.
+
+### 2026-12-31T07:29Z · obj-O7 · claimed → review
+Each file alone, processor seconds and peak of the whole process tree, sampled every half second:
+
+| file | before | after |
+|---|---|---|
+| verdict | 344 s, 7,135 MiB | 383 s, 3,062 MiB |
+| kept-library | 214 s, 5,142 MiB | 280 s, 3,190 MiB |
+| lean-wall-reach | 79 s, 5,012 MiB | 56 s, 3,058 MiB |
+| library-takes-no-part-cli | 31 s, 4,929 MiB | 29 s, 3,039 MiB |
+| lean-wall | 123 s, 4,896 MiB | 103 s, 3,039 MiB |
+| walled-build | 215 s, 4,863 MiB | 150 s, 3,105 MiB |
+
+- **The seconds are not a gain that is shown.** The load of the machine was between 58 and 114 meanwhile, and an earlier run gave 352, 251, 64, 31, 92 and 156 s. verdict and kept-library took more in both runs after the change. The peaks were the same within 140 MiB.
+- **Code** in 162b0fd8b. `verdict` asks its eleven questions in four Lean programs, in one row; each answer is still held against that of the program that is read as text, and the number of answers against that of the questions.
+- **Rows, all green:** verdict 75, kept-library 11, library-takes-no-part-cli 1, lean-wall 31, lean-wall-reach 1, walled-build 22, lean-judge-build 14, verify-matcher-deps 9, derived-field-names 4, derived-instance-names 3, json-parse-in-a-carrying-try 3, minus-zero-census 1, union-helper-names 5. Types and test types.
+- **The table of memory** needs no change by hand, as I read `test-reuse.mjs` (`peakOf`): it takes the newest record of a file, whatever that was made of. So the first gate still places these files by their old peaks, and the next one by the new. Not seen in a run; the criterion stays open.
+- **Not run:** whole suites, `affected`, static-steps, source-readers.
