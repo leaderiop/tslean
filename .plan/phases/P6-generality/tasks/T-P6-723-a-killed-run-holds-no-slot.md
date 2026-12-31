@@ -58,6 +58,7 @@ touches:
   - "tests/ts-canary.test.ts"
   - "tests/worker-result.test.ts"
   - "tests/made-record.test.ts"
+  - "scripts/check-gate-readers.mjs"
 kpis: []
 adrs: []
 evidence: []
