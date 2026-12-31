@@ -18,6 +18,7 @@ touches:
   - "packages/translate/test/value-printer.test.ts"
   - "packages/translate/test/fixtures/throw-free-compared/**"
   - "packages/translate/test/recorded/requests/translate/throw-free-compared.json"
+  - ".reports/tsl/drt/mutation.json"
 kpis: []
 adrs: []
 evidence: []
