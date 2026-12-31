@@ -25,3 +25,5 @@ export class Static { static a = 1; static { Static.a = 2 } }
 export class Blocks { readonly a: number = 1; static { const n = 1; if (n > 1) throw n } }
 // SuperKeyword @Reads.read: refused TSL-E211
 export class Reads extends Methods { read(): () => number { return super.twice } }
+// NewExpression: refused TSL-E310
+export function besideFields(p: { readonly a: number }): number { return new Proxy(p, { get: (t, k) => (k === "a" ? t.a : 0) }).a }

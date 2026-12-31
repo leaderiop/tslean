@@ -891,6 +891,7 @@ export function f(xs: number[]): number { take(xs); return xs.length }
 Instead: Use a plain field of the exact record shape.
 
 ```ts
+export function besideFields(p: { readonly a: number }): number { return new Proxy(p, { get: (t, k) => (k === "a" ? t.a : 0) }).a }
 export function newProxy(p: P): number { return new Proxy(p, {}).a }
 ```
 

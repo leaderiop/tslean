@@ -194,6 +194,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/written-export.test.ts",
   "packages/front/test/module-state-package.test.ts",
   "packages/front/test/node-modules-that-run-code.test.ts",
+  "packages/front/test/a-proxy-beside-a-class.test.ts",
   "packages/front/test/function-through-a-key.test.ts",
   "packages/front/test/keys-that-a-caller-decides.test.ts",
   "packages/front/test/text-makers.test.ts",

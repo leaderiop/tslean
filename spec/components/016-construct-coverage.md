@@ -199,6 +199,22 @@ them stay accepted. A refused function is still code that can write: what holds
 module state that it can reach is refused too (`TSL-E244`, `TSL-E249`), as beside
 any other refused function. A method of a class counts as such state.
 
+**A class beside a `Proxy`** (T-P6-631). The traps of a proxy decide which members it shows, so it can show the built-in Function,
+which makes code out of a text, and such code can write any class. A class of the program stays accepted beside one only where the source
+excludes that: `new Proxy(target, { … })` with the handler written in place, each trap a function written there under its name, and
+
+- only the traps `get`, `has` and `deleteProperty` with at most two parameters, and `set` with at most three. `ownKeys` and
+  `getOwnPropertyDescriptor` decide which members there are; `apply`, `construct` and the parameter `receiver` are given an object that
+  the call or the read began at, which can be the class;
+- no rest parameter, no `this`, no `super` and no `arguments` in a trap: they are the handler, which could get more traps, or what the parameters leave out.
+
+A target or a trap that names the class, an instance or the namespace object of its module, and a trap that makes code, refuse the class as they do in
+any other function. Everything else that has to do with `Proxy` refuses every class of the program: a handler in a variable or with a spread,
+`Proxy.revocable`, `Proxy` under another name.
+
+`new WeakRef` leaves the classes alone: it gives its target back and runs nothing. `import(x)` of a computed text and `eval` cannot be
+narrowed: they run code that nobody has read.
+
 ## Coverage test
 
 `packages/front/test/construct-coverage.test.ts` holds the table against what the
