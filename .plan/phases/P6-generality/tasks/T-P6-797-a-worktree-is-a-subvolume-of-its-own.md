@@ -18,7 +18,8 @@ touches:
   - "scripts/same-installation.mjs"
   - "scripts/hand-mutants.mjs"
   - "tests/same-installation.test.ts"
-  - "tests/source-rows-guard.test.ts"
+  - "tests/script-limits.test.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "tests/hand-mutants-file.test.ts"
 kpis: []
 adrs: []
