@@ -36,6 +36,7 @@ touches:
   - "packages/front/test/primitive-or-record-union.test.ts"
   - "packages/front/test/fixtures/primitive-or-record-union/**"
   - "packages/front/test/support/lower-panic-sweep.ts"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -101,3 +102,6 @@ A type is `any` only where the checker says the value really is.
 
 ### 2026-12-31T18:08Z · obj-O5 · touches
 - `lower-panic-sweep.ts` (shared with T-P6-327 and T-P6-265, local lines): the fixture of this task becomes a target.
+
+### 2026-12-31T18:31Z · obj-O5 · touches
+- The generality census: four declarations of std-semver and tempo are no longer refused as `any`.
