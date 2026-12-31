@@ -39,3 +39,6 @@ export function maybeResult(r: R | undefined): boolean { return r?._tag === "Fai
 export function optionalField(r: R | undefined): boolean { const h: Pick<Holder, "r"> = r === undefined ? {} : { r }; return h.r?._tag === "Success" }
 
 export function nested(o: Option.Option<O>): boolean { return o._tag === "Some" }
+/** In a type predicate, and of a value that both nils can stand for (T-P6-731). */
+export function predicate(o: O): o is Option.Some<string> { return o._tag === "Some" }
+export function maybeBoth(o: O | null | undefined): boolean { return o?._tag === "None" }

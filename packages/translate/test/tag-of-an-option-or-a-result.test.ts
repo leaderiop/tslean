@@ -26,6 +26,7 @@ const orAbsent = (values: readonly Argument[], absent: null | undefined = undefi
 const OTHERS: Readonly<Record<string, readonly Argument[]>> = {
   success: RESULTS, failure: RESULTS, notSuccess: RESULTS, plainResult: RESULTS, switchedResult: RESULTS,
   maybe: orAbsent(OPTIONS), maybeNot: orAbsent(OPTIONS), maybePlain: orAbsent(OPTIONS), maybeChecked: orAbsent(OPTIONS), maybeNull: orAbsent(OPTIONS, null),
+  maybeBoth: [...OPTIONS.map(([node, term]): Argument => [node, `(.val ${term})`]), [undefined, ".undef"], [null, ".null"]],
   maybeResult: orAbsent(RESULTS), optionalField: orAbsent(RESULTS),
   nested: [[Option.some(Option.none()), "(some none)"], ...OPTIONS.slice(1)],
 }
@@ -42,7 +43,7 @@ describe("the tag of an Option and of a Result of effect (T-P6-267)", () => {
     expect([...translate([mod]).declarations].filter(([, d]) => d.status !== "emitted")).toEqual([])
     const node = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Readonly<Record<string, (value: unknown) => unknown>>
     const functions = mod.functions.map((f) => f.name)
-    expect(functions).toHaveLength(29)
+    expect(functions).toHaveLength(31)
     const guards = functions.flatMap((fn) => (OTHERS[fn] ?? OPTIONS).map(([value, term]) => guard(mod, fn, term, node[fn]!(value))))
     // Two functions give one answer to all values; each other tells two of them apart.
     const steady = functions.filter((fn) => new Set((OTHERS[fn] ?? OPTIONS).map(([value]) => node[fn]!(value))).size === 1)

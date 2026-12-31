@@ -31,12 +31,6 @@ export const REFUSED = [
     error: /^\(deterministic\) timeout at |` was not compiled; `compileDecls` must run on inductive types first$/,
     why: "types just over what Lean compiles in its limit: the command reads this error and translates again without them (T-P6-448)",
   },
-  {
-    of: "packages/front/test/fixtures/library-container-names/merged/tsconfig.json",
-    programs: 1,
-    error: /^error\(lean\.invalidField\): Invalid field `_tag`: The environment does not contain `Option\._tag`/,
-    why: "a type predicate reads the tag of an Option (T-P6-731)",
-  },
 ]
 
 /** One text for the modules of a program: what a module imports of the program stands before it, and what one opens or sets ends with it.
@@ -107,6 +101,26 @@ async function* fixturePrograms(only) {
   }
 }
 
+const moduleNames = (files) => Object.keys(files).filter((file) => file.endsWith(".lean")).map((file) => file.replace(/\.lean$/, "").replaceAll("/", "."))
+
+/** What Lean says of those module names that it does not take ("module name 'A.Nul' is not portable: …"). A program is compiled as one
+ * text, which shows none of its names. */
+export async function refusedNames(names) {
+  const { boundedToolchain, resolveLake } = await import("../packages/cli/src/lean/start.ts")
+  const text = `import Lean.Elab.Import
+def names : List String := [${names.map((name) => JSON.stringify(name)).join(", ")}]
+#eval show IO Unit from do
+  for name in names do
+    for message in (Lean.Elab.checkModuleNamePortability name.toName (Lean.Parser.mkInputContext "" "Names.lean") 0 {}).toList do
+      IO.println s!"REFUSED {← message.data.toString}"
+  IO.println s!"ASKED {names.length}"
+`
+  const run = boundedToolchain(resolveLake(), { timeoutMs: TIMEOUT_MS }).elaborate(REPO, { name: "Names", file: "Names.lean", text })
+  const said = [...run.diagnostics.map(({ message }) => message), ...run.lines].join("\n")
+  if (run.exit !== 0 || !said.includes(`ASKED ${names.length}`)) throw new Error(`Lean does not judge the module names: ${said.slice(0, 500)}`)
+  return [...new Set([...said.matchAll(/REFUSED (.*)/g)].map(([, message]) => message))]
+}
+
 /** Lean's errors about each program (`{ name, askers, text }`). */
 export async function compiled(programs, jobs) {
   const { boundedToolchain, resolveLake } = await import("../packages/cli/src/lean/start.ts")
@@ -158,6 +172,7 @@ async function main(args) {
   const { translate } = await import("../packages/translate/src/index.ts")
   const failures = []
   const programs = new Map() // by text: many tests ask for the same one
+  const names = new Set()
   let functions = 0
   for (const source of [recordedPrograms(only), fixturePrograms(only)]) {
     for await (const { name, askers, modules } of source) {
@@ -168,6 +183,7 @@ async function main(args) {
         failures.push(`the translator ends at ${name}: ${error instanceof Error ? error.message : String(error)}`)
         continue
       }
+      for (const module of moduleNames(translation.files)) names.add(module)
       const text = programText(translation.files)
       if (text === null) continue
       const known = programs.get(text)
@@ -182,6 +198,7 @@ async function main(args) {
   if (programs.size === 0) return console.error(`lean-of-recordings: no program has ${JSON.stringify(only)} in its name`), 2
   console.log(`lean-of-recordings: ${programs.size} programs with ${functions} emitted declarations (${minutes()})`)
   const results = await compiled([...programs.values()], jobs)
+  failures.push(...await refusedNames([...names].sort()))
   failures.push(...verdict(results, REFUSED, only !== ""))
   for (const failure of failures) console.error(`lean-of-recordings: ${failure}`)
   for (const { of, why } of REFUSED) console.log(`lean-of-recordings: ${results.filter(({ askers, errors }) => errors.length > 0 && askers.includes(of)).length} refused of ${of}: ${why}`)

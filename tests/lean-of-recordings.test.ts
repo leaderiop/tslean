@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { compiled, programText, verdict } from "../scripts/lean-of-recordings.mjs"
+import { compiled, programText, refusedNames, verdict } from "../scripts/lean-of-recordings.mjs"
 import { runCommand } from "./support/run-command.mjs"
 
 /** T-P6-722: `scripts/lean-of-recordings.mjs`, which each night lets Lean compile all that we call translated. */
@@ -43,6 +43,13 @@ describe("the run", { timeout: 600_000 }, () => {
     const results = await compiled([program("a", "def a : Nat := 1"), program("b", `def b : Nat := "x"`), program("c", "def c : Nat := 2")], 2)
     expect(results.map(({ name, errors }: { readonly name: string; readonly errors: readonly string[] }) => [name, errors.length])).toEqual([["a", 0], ["b", 1], ["c", 0]])
     expect(results[1]?.errors[0]).toMatch(/^Type mismatch/)
+  })
+
+  it("names the module names that Lean does not take, whatever part it is", async () => {
+    expect(await refusedNames(["P.A", "P.Nul_", "P.Console"])).toEqual([])
+    const refused = await refusedNames(["P.A", "P.Nul", "P.com1.B"])
+    expect(refused).toHaveLength(2)
+    expect(refused.join("\n")).toMatch(/module name 'P\.Nul' is not portable.*\n.*module name 'P\.com1\.B' is not portable/)
   })
 
   it("asks Lean for the programs that --only names, and says when there is none", () => {

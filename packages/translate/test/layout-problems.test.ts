@@ -35,6 +35,25 @@ describe("TSL-E510 through translate()", () => {
     ])
   })
 
+  it("gives a part that Lean refuses as a file name a `_`, a folder too, and nothing else (T-P6-731)", () => {
+    const lean = (path: string): string => {
+      const translation = translate([mod(path)])
+      expect(translation.projectRefusals).toEqual([])
+      return translation.modules.get(path)!.lean.slice(DEFAULT_LEAN_ROOT.length + 1)
+    }
+    const numbered = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`com${n}`, `lpt${n}`])
+    for (const name of ["con", "prn", "aux", "nul", "NUL", ...numbered]) {
+      const part = name.charAt(0).toUpperCase() + name.slice(1)
+      expect(lean(`${name}.ts`)).toBe(`${part}_`)
+      expect(lean(`a/${name}/b.ts`)).toBe(`A.${part}_.B`)
+    }
+    for (const name of ["com", "com0", "com10", "lpt", "null", "console", "auxiliary", "nul2", "falcon", "menul"]) expect(lean(`${name}.ts`)).toBe(name.charAt(0).toUpperCase() + name.slice(1))
+    expect(translate([mod("aux.ts")]).modules.get("aux.ts")!.file).toBe(`${DEFAULT_LEAN_ROOT}/Aux_.lean`)
+    // `nul_.ts` has the same name as `nul.ts`: a `_` of the source is left out.
+    expect(refusals(["nul.ts", "nul_.ts"])).toEqual([expect.stringContaining("maps to the Lean module <Root>.Nul_, as does module nul.ts")])
+    expect(() => translate([mod("a.ts")], { root: "Nul" })).toThrow("the root namespace Nul is a reserved file name")
+  })
+
   it("refuses the modules the layout reserves: External, Shapes, the Oracle root and <M>.Oracle", () => {
     const reserved = "which the generated layout reserves (<Root>.External, <Root>.Shapes, <Root>.Oracle, <Root>.<M>.Oracle): rename the file"
     expect(refusals(["external.ts", "shapes.ts", "oracle.ts", "lib/oracle.ts", "oracle/x.ts"])).toEqual(

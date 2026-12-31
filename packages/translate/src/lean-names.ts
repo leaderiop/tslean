@@ -83,8 +83,13 @@ const RESERVED_LEAN_ROOTS: ReadonlySet<string> = new Set([
 export function leanRootProblem(root: string): string | null {
   if (!/^[A-Z][A-Za-z0-9_]*$/.test(root)) return `the root namespace must be one capitalised Lean identifier ([A-Z][A-Za-z0-9_]*), got ${JSON.stringify(root)}`
   if (RESERVED_LEAN_ROOTS.has(root)) return `the root namespace ${root} is reserved (the TsLean library, a Lean toolchain root, a keyword, or a name the generated Lean uses unqualified)`
+  if (RESERVED_FILE_NAME.test(root)) return `the root namespace ${root} is a reserved file name on some operating systems, and Lean refuses it`
   return null
 }
+
+/** The parts of a module name that Lean refuses, in any case: the device names of Windows ("module name … is not portable",
+ * `checkComponentPortability` of Lean 4.34). Its other names end in a superscript digit, which no part of ours has. */
+const RESERVED_FILE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
 function pascalCase(s: string): string {
   return s
@@ -94,12 +99,14 @@ function pascalCase(s: string): string {
 }
 
 /** A module's repository-relative path as its PascalCase Lean module suffix.
- * `apps/ledger-service.ts` → `Apps.LedgerService`. */
+ * `apps/ledger-service.ts` → `Apps.LedgerService`. A part that Lean does not take as a file name gets a `_`, which no other part has:
+ * `apps/nul.ts` → `Apps.Nul_` (T-P6-731). */
 export function moduleNamespace(modulePath: string): string {
   return modulePath
     .replace(/\.ts$/, "")
     .split("/")
     .map((seg) => pascalCase(seg))
+    .map((seg) => (RESERVED_FILE_NAME.test(seg) ? `${seg}_` : seg))
     .join(".")
 }
 
@@ -437,7 +444,7 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
       const refuse = (why: string): void => {
         problems.push({ code: "TSL-E510", module: path, message: `module ${path} maps to the Lean module <Root>.${suffix}, ${why}` })
       }
-      const bad = segments.find((seg) => !/^[A-Za-z][A-Za-z0-9]*$/.test(seg) || seg === "Type" || seg === "Prop" || seg === "Sort")
+      const bad = segments.find((seg) => !/^[A-Za-z][A-Za-z0-9]*_?$/.test(seg) || seg === "Type" || seg === "Prop" || seg === "Sort")
       if (bad !== undefined) {
         refuse(`and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file`)
         continue
