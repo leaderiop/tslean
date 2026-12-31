@@ -50,6 +50,20 @@ const NAMED: Readonly<Record<string, readonly [line: string, claim: string]>> = 
   "a tag of what is absent": [`export const f = (s: S | undefined): s is Item => s?.k !== "gap"`, "s is Item"],
   "the tag of another parameter": [`export const f = (s: S, t: S): s is Item => t.k === "item"`, "s is Item"],
   "a parameter behind another": [`export const f = (t: "a", s: string): s is "a" => t.length > 0`, `s is "a"`],
+  "a text that is claimed to be one value, asked for another": [`export const f = (x: unknown): x is "a" | "b" => typeof x === "string" && (x === "a" || x === "c")`, `x is "a" | "b"`],
+  "one value fewer than is claimed": [`export const f = (x: unknown): x is "a" | "b" => typeof x === "string" && x === "a"`, `x is "a" | "b"`],
+  "a number of the other sign": [`export const f = (x: unknown): x is -1 => typeof x === "number" && x === 1`, "x is -1"],
+  "an enum, asked for the value of its member": [`enum E { A = "a" }\nexport const f = (x: string): x is E => x === "a"`, "x is E"],
+  "an object, without the question for null": [`export const f = (x: unknown): x is object => typeof x === "object"`, "x is object"],
+  "an object, which a function is too": [`export const f = (x: unknown): x is object => typeof x === "object" && x !== null`, "x is object"],
+  "an object that is no array": [`export const f = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x)`, "x is Record<string, unknown>"],
+  "an array of anything": [`export const f = (x: unknown): x is readonly number[] => Array.isArray(x)`, "x is readonly number[]"],
+  "an array that is no array": [`export const f = (x: unknown): x is readonly unknown[] => !Array.isArray(x)`, "x is readonly unknown[]"],
+  "an array whose elements are of two kinds": [`export const f = (x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y) => typeof y === "number" || typeof y === "string")`, "x is readonly number[]"],
+  "an array whose elements are fewer than is claimed": [`export const f = (x: unknown): x is readonly (number | string)[] => Array.isArray(x) && x.every((y) => typeof y === "number")`, "x is readonly (number | string)[]"],
+  "an array of which one element is asked": [`export const f = (x: unknown): x is readonly number[] => Array.isArray(x) && x.some((y) => typeof y === "number")`, "x is readonly number[]"],
+  "an array, asked by a function that calls another": [`const isN = (n: unknown): boolean => typeof n === "number"\nexport const f = (x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y) => isN(y))`, "x is readonly number[]"],
+  "an array, asked of the array itself": [`export const f = (x: readonly (number | string)[]): x is readonly number[] => x.every((y) => typeof x === "object")`, "x is readonly number[]"],
   "a call behind the question": [`const g = (s: S): boolean => s.k === "gap"\nexport const f = (s: S): s is Item => s.k === "item" && g(s)`, "s is Item"],
 }
 
@@ -63,6 +77,19 @@ const PROVED: Readonly<Record<string, string>> = {
   "a member that is true": `type Yes = { readonly ok: true; readonly v: number }\ntype No = { readonly ok: false }\nexport const f = (r: Yes | No): r is Yes => r.ok`,
   "a member that is not true": `type Yes = { readonly ok: true; readonly v: number }\ntype No = { readonly ok: false }\nexport const f = (r: Yes | No): r is No => !r.ok`,
   "the kind of an unknown value": `export const f = (x: unknown): x is string => typeof x === "string"`,
+  "a text and its values": `export const f = (x: unknown): x is "a" | "b" => typeof x === "string" && (x === "a" || x === "b")`,
+  "a text, asked for its values": `export const f = (x: string): x is "a" | "b" => x === "a" || x === "b"`,
+  "a number and its values": `export const f = (x: unknown): x is -1 | 1 => typeof x === "number" && (x === -1 || x === 1)`,
+  "a boolean": `export const f = (x: unknown): x is boolean => typeof x === "boolean"`,
+  "a boolean and its value": `export const f = (x: unknown): x is true => typeof x === "boolean" && x === true`,
+  "an array": `export const f = (x: unknown): x is readonly unknown[] => Array.isArray(x)`,
+  "an array that can be written": `export const f = (x: unknown): x is unknown[] => Array.isArray(x)`,
+  "an array of numbers": `export const f = (x: unknown): x is number[] => Array.isArray(x) && x.every((y) => typeof y === "number")`,
+  "an array of two kinds": `export const f = (x: unknown): x is readonly (number | string)[] => Array.isArray(x) && x.every((y) => typeof y === "number" || typeof y === "string")`,
+  "an array of texts, asked by a predicate": `export const f = (x: unknown): x is readonly string[] => Array.isArray(x) && x.every((y): y is string => typeof y === "string")`,
+  "an array of a known type": `export const f = (xs: readonly (string | undefined)[]): xs is readonly string[] => xs.every((x) => x !== undefined)`,
+  "an array beside a text": `export const f = (x: string | readonly string[]): x is readonly string[] => Array.isArray(x)`,
+  "a text beside an array": `export const f = (x: string | readonly string[]): x is string => !Array.isArray(x)`,
   "one of two kinds": `export const f = (x: unknown): x is string | number => typeof x === "string" || typeof x === "number"`,
   "null or undefined": `export const f = (x: unknown): x is null | undefined => x === null || x === undefined`,
   "no undefined": `export const f = (x: string | undefined): x is string => x !== undefined`,
@@ -204,16 +231,36 @@ const REFUSED: Readonly<Record<string, readonly [line: string, code: string, nee
   "an overload": [`function p(x: T): x is A\nfunction p(x: T): boolean { return x.k !== "c" }\nexport const f = (x: T): number => (p(x) ? 1 : 0)`, "TSL-E217", "the claim is of a signature without a body"],
   "a function without a body": [`declare function p(x: T): x is A\nexport const f = (x: T): number => (p(x) ? 1 : 0)`, "TSL-E217", "as a predicate of a package"],
 }
+/** The front end refuses some of these, so the proof alone is asked. */
+const PROOF: Readonly<Record<string, readonly [predicate: string, isProved: boolean]>> = {
+  "an array, asked with the place of the element": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y, i) => typeof y === "number" || i === 5)`, false],
+  "an `isArray` of the program": [`(x: unknown): x is readonly unknown[] => List.isArray(x)`, false],
+  "an `every` of the program": [`(x: Own | null): x is null => x === null || x.every((y) => typeof y === "number")`, false],
+  "an array of values, asked by a block": [`(x: unknown): x is readonly ("a" | "b")[] => Array.isArray(x) && x.every((y) => { return y === "a" || y === "b" })`, true],
+  "an `Array` of the program": [`(x: unknown, Array: ArrayConstructor): x is readonly unknown[] => Array.isArray(x)`, false],
+  "an array, asked with a default for what is absent": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y = 1) => typeof y === "number")`, false],
+  "an array, asked with a value for `this`": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y) => typeof y === "number", x)`, false],
+  "an array of arrays": [`(x: unknown): x is readonly (readonly number[])[] => Array.isArray(x) && x.every((y) => Array.isArray(y) && y.every((z) => typeof z === "number"))`, true],
+  "an array that the caller cannot write": [`(x: readonly (string | number)[]): x is string[] => x.every((y) => typeof y === "string")`, false],
+  "an array that the caller can write": [`(x: (string | number)[]): x is string[] => x.every((y) => typeof y === "string")`, true],
+  "an object or a function": [`(x: unknown): x is object => (typeof x === "object" && x !== null) || typeof x === "function"`, true],
+  "a symbol": [`(x: unknown): x is symbol => typeof x === "symbol"`, true],
+  "a value of the type `any`": [`(x: any): x is string => typeof x === "string"`, true],
+}
 /** The front end refuses this one today, so the proof alone is asked. */
 const TEXT_OR_OBJECT = `export const f = (x: T | string): x is string => typeof x === "string"`
 
 /* Predicates that are put together at random. Node runs each on a value of every part of the declared type. */
-const VALUES = [`{ k: "item", tag: "", yes: true, perhaps: 0 }`, `{ k: "item", tag: "a", yes: true, perhaps: 1 }`, `{ k: "gap", yes: false, perhaps: 0 }`, `{ k: "both", n: 1, yes: {}, perhaps: undefined }`, `"a"`, `""`, `0`, `2`, `true`, `false`, `null`, `undefined`, `Object.assign(() => 0, { k: "item" })`] as const
+const VALUES = [`{ k: "item", tag: "", yes: true, perhaps: 0 }`, `{ k: "item", tag: "a", yes: true, perhaps: 1 }`, `{ k: "gap", yes: false, perhaps: 0 }`, `{ k: "both", n: 1, yes: {}, perhaps: undefined }`, `"a"`, `""`, `0`, `2`, `true`, `false`, `null`, `undefined`, `Object.assign(() => 0, { k: "item" })`, `[]`, `[1, 2]`, `["a"]`, `[1, "a"]`, `[{}]`, `new Date(0)`, `new Map()`, `new (class { k = 1 })()`, `{}`] as const
 const PARTS: readonly (readonly [type: string, values: readonly number[]])[] = [
   ["Item", [0, 1]], ["Gap", [2]], ["Both", [3]], ["string", [4, 5]], ["number", [6, 7]], ["boolean", [8, 9]], ["null", [10]], ["undefined", [11]],
+  ["object", [0, 1, 2, 3, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]], ["readonly unknown[]", [13, 14, 15, 16, 17]], ["readonly number[]", [13, 14]], [`readonly ("a" | number)[]`, [13, 14, 15, 16]],
 ]
 const ATOMS = [
-  `x?.k === "item"`, `"gap" === x?.k`, `x === null`, `x !== undefined`, `typeof x === "string"`, `typeof x !== "number"`, `typeof x === "object"`, `typeof x === "boolean"`, `x === "a"`, `x === 0`, `x === true`, `x`, `!x`, `true`, `false`, `other(x)`,
+  `x?.k === "item"`, `"gap" === x?.k`, `x === null`, `x !== undefined`, `typeof x === "string"`, `typeof x !== "number"`, `typeof x === "object"`, `typeof x === "boolean"`, `x === "a"`, `x === 0`, `x === -1`, `x === true`, `x`, `typeof x === "function"`, `Array.isArray(x)`, `(Array.isArray(x) && x.every((y) => typeof y === "number"))`, `(Array.isArray(x) && x.every((y) => y === "a" || typeof y === "number"))`, `(Array.isArray(x) && !x.every((y) => typeof y !== "number"))`, `!x`, `true`, `false`, `other(x)`,
+]
+const LIST_ATOMS = [
+  `Array.isArray(x)`, `(Array.isArray(x) && x.every((y) => typeof y === "number"))`, `(Array.isArray(x) && x.every((y) => y === "a" || typeof y === "number"))`, `(Array.isArray(x) && !x.every((y) => y !== "a"))`, `(typeof x === "object" && x !== null)`, `typeof x === "object"`, `typeof x === "function"`, `x === null`, `true`,
 ]
 const next = below(592)
 const condition = (depth: number, atoms: readonly string[]): string => {
@@ -221,12 +268,14 @@ const condition = (depth: number, atoms: readonly string[]): string => {
   return kind < 2 ? atoms[next(atoms.length)]! : kind === 2 ? `!(${condition(depth - 1, atoms)})` : `(${condition(depth - 1, atoms)} ${kind === 3 ? "&&" : "||"} ${condition(depth - 1, atoms)})`
 }
 interface Random { readonly text: string; readonly values: readonly number[]; readonly claimed: readonly number[]; readonly isAssertion: boolean; readonly isAlone?: boolean }
-const RANDOM: readonly Random[] = Array.from({ length: 1500 }, (_, i) => {
-  const isTagged = next(2) === 0
-  const parts = PARTS.filter((_, at) => (isTagged ? at < 3 : next(2) === 0))
+const RANDOM: readonly Random[] = Array.from({ length: 3000 }, (_, i) => {
+  // The second half claims an array or an object, and asks for one.
+  const isList = i >= 1500
+  const isTagged = !isList && next(2) === 0
+  const parts = PARTS.filter((_, at) => (isTagged ? at < 3 : isList ? at === 8 + (i % 4) || (at > 2 && next(4) === 0) : next(2) === 0))
   const declared = parts.length === 0 ? PARTS : parts
   const some = declared.filter(() => next(2) === 0)
-  const claimed = some.length === 0 ? declared.slice(0, 1) : some
+  const claimed = isList ? PARTS.slice(8 + (i % 4), 9 + (i % 4)) : some.length === 0 ? declared.slice(0, 1) : some
   const wide = isTagged || next(2) === 0 ? undefined : next(4) > 0 ? "unknown" : "any"
   const atoms = isTagged ? [`x.k === "item"`, `x.k !== "gap"`, `"both" === x.k`, `x.k === "none"`, "x.yes", "!x.yes", "x.perhaps", "x.tag", `x.tag === "a"`, "x.n === 1", `other(x)`, "true"] : ATOMS
   const type = (of: typeof PARTS): string => of.map(([text]) => text).join(" | ")
@@ -276,6 +325,7 @@ interface Found { readonly file: string; readonly line: number; readonly id: str
 const found: Found[] = []
 /** The lines of the random ones that are assumed. */
 const unproved = new Set<number>()
+const unprovedAlone = new Set<number>()
 let allDown = 0
 let writeAlone: readonly string[] = []
 let blindAlone: readonly string[] = []
@@ -319,6 +369,7 @@ beforeAll(async () => {
   }
   symlinkSync(join(import.meta.dirname, "../../../node_modules/effect"), join(packages, "effect"))
   for (const [name, text] of files) writeFileSync(join(root, name), text)
+  writeFileSync(join(random, "proof.ts"), `// @ts-nocheck\ninterface Own { readonly every: (p: (y: unknown) => boolean) => boolean }\nconst List = { isArray: (x: unknown): boolean => x === null }\n${Object.values(PROOF).map(([text], i) => `export const f${i} = ${text}`).join("\n")}\n`)
   writeFileSync(join(random, "text-or-object.ts"), `${U}${TEXT_OR_OBJECT}\n`)
   writeFileSync(join(random, "two.ts"), `${U}export const f = (p: (x: T) => x is A, q: (y: T) => y is B, x: T): number => { const g = (p: (y: T) => y is B): boolean => p(x); return p(x) || g(q) ? 1 : 0 }\n`)
   writeFileSync(join(random, "deaf.ts"), `${U}export const f = (x: T): string => (isA(x) ? "" : x.k.slice(1))\n`)
@@ -333,6 +384,7 @@ beforeAll(async () => {
       return predicateAssumptions(file, by, random, new Map([[name, [{ file: name, start: 0, end: file.text.length, line: 1, column: 1 }]]]))
     }
     for (const { span } of all("random.ts")) unproved.add(span.line)
+    for (const { span } of all("proof.ts")) unprovedAlone.add(span.line)
     alone.set("two.ts", all("two.ts").map(({ note }) => note))
     alone.set("text-or-object.ts", all("text-or-object.ts").map(({ note }) => note))
     // A checker that gives up proves nothing.
@@ -386,6 +438,20 @@ describe("a type predicate that a program writes (T-P6-592)", () => {
     expect(status.get(`v:${file}#f`)).toBe("extracted")
     expect(own(file).map(({ note }) => note)).toEqual([expect.stringContaining("the type predicate `x is A` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `A`")])
   })
+  it.each(Object.entries(PROOF).map(([name, [, isProved]], i) => [name, isProved, i + 4] as const))("by the proof alone: %s: %s", (_, isProved, line) => {
+    expect(!unprovedAlone.has(line)).toBe(isProved)
+  })
+  it("the entry names the values that pass, where they have a name", () => {
+    const at = Object.keys(NAMED)
+    const doubts = (name: string): string | undefined => /the body may (.*)$/.exec(own(`n${at.indexOf(name)}.ts`)[0]!.note)?.[1]
+    expect([doubts("an object, which can be one of any class"), doubts("an object that is no array"), doubts("an object, without the question for null"), doubts("an array of anything"), doubts("a kind that is not the claimed one")]).toEqual([
+      "answer `true` for a value that is not of the type `Record<string, unknown>` (an array, a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`",
+      "answer `true` for a value that is not of the type `Record<string, unknown>` (a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`",
+      "answer `true` for a value that is not of the type `object` (`null`), or answer `false` for a value of the type `object` (a function)",
+      "answer `true` for a value that is not of the type `readonly number[]` (an array)",
+      "answer `true` for a value that is not of the type `string` (a number), or answer `false` for a value of the type `string`",
+    ])
+  })
   it("a text is no part of an object type, by the walk alone", () => {
     expect(alone.get("text-or-object.ts")).toEqual([])
   })
@@ -430,7 +496,9 @@ describe("a type predicate that a program writes (T-P6-592)", () => {
     expect(stderr).toBe("")
     const isTrue = JSON.parse(stdout) as readonly boolean[]
     expect(accepted.filter(({ isProved }, at) => isProved && !isTrue[at]).map(({ text }) => text)).toEqual([])
+    if (process.env["SHOWP"]) console.log(accepted.filter(({ isProved }) => isProved).length, accepted.filter(({ isProved, i }) => isProved && i >= 1500 && i < RANDOM.length).map(({ text }) => text).filter((_, i) => i % 12 === 0).join("\n"))
     // Not a vacuous pass: many are proved, and many are not.
     expect(accepted.filter(({ isProved }) => isProved).length).toBeGreaterThan(50)
+    expect(accepted.filter(({ isProved, i }) => isProved && i >= 1500 && i < RANDOM.length).length).toBeGreaterThan(100)
   })
 })
