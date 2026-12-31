@@ -254,7 +254,7 @@ process.exitCode = code
       mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
       writeFileSync(path.join(root, rel), text)
     }
-    for (const file of ["scripts/tsl-census-against-node.mjs", "scripts/lib/worker-result.mjs"]) cpSync(path.join(REPO, file), path.join(root, file))
+    for (const file of ["scripts/tsl-census-against-node.mjs", "scripts/lib/handed-over.mjs", "scripts/lib/worker-result.mjs"]) cpSync(path.join(REPO, file), path.join(root, file))
     write("package.json", '{ "type": "module" }')
     write("packages/cli/src/pipeline/defects.ts", `export class NoResult extends Error {}\nexport const NO_RESULT_EXIT = ${NO_RESULT_EXIT}\n`)
     write("packages/drt/src/index.ts", 'export const ZONE_ENV = "TSL_ZONE"\nexport const zoneOf = async (name: string) => ({ name, table: "0" })\n')

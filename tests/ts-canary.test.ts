@@ -12,8 +12,8 @@ const REPO = resolve(import.meta.dirname, "..")
 const scratch = mkdtempSync(join(tmpdir(), "tsl-ts-canary-"))
 /** The checkout that the canary runs in: it holds the scripts alone, and the canary makes its worktree beside it. */
 const root = join(scratch, "checkout")
-mkdirSync(join(root, "scripts"), { recursive: true })
-for (const script of ["ts-canary.sh", "canary-known.mjs"]) cpSync(join(REPO, "scripts", script), join(root, "scripts", script))
+mkdirSync(join(root, "scripts/lib"), { recursive: true })
+for (const script of ["ts-canary.sh", "canary-known.mjs", "lib/handed-over.mjs"]) cpSync(join(REPO, "scripts", script), join(root, "scripts", script))
 writeFileSync(join(root, "package.json"), '{ "devDependencies": { "typescript": "7.0.2" } }')
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
