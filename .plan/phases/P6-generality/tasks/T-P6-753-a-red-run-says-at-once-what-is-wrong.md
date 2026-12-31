@@ -3,7 +3,7 @@ id: T-P6-753
 title: "A red run says at once what is wrong: a missing report shows how the command ended, and forbidden words in Lean are found before the build"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T01:36Z
 size: M
@@ -67,3 +67,13 @@ Who reads a red run knows why it is red without starting it again, and does not 
 
 **Run, green:** on 429e4b3af the static steps, source-readers, the types of the packages and of the tests, check-gate-readers (1,225 of 1,235 files have a record that counts). Records: `check-steps-fail`, `command-file`, `drt-gate`, `gave-up`, `unread-annotations`; on 078ef868d, with the same text of these files, `step-record`, `axiom-audit`, `overloaded-declaration`, `proven-needs-every-step`, `two-numbers`, `merged-values`, `zones-against-node`.
 **Not run:** the other changed test files of the command line (`compiled-fixpoint`, `cross-module-ref`, `every-name-has-an-owner`, `module-isolation`, `proven-limits`, `statement-assumptions`, `theorem-notes-on-screen`, `verify-project`, `verify-shipped-build`): long runs of Lean in which only the reading of the report changed; their types are checked, and the gate runs them. No whole suite and no `pnpm check` (§9.2).
+
+### 2026-12-31T02:32Z · obj-O1-rev-262 · review → done
+- **Approved:** the code of 429e4b3af, with the entry of 9d00f68ed. This branch is rebased onto the `main` that has T-P6-754; the code is unchanged.
+- **Kind of change:** local. The scan is part of every audit, but it gives the same answers as before, so there is no wide run.
+- **The scan, by reading:** the kept end is always the end of the whole text. It is asked only when the run of identifier characters begins at its third character or later. Then the character before the run is known whole, also when it is made of two halves, so the run is the same one as in the whole text. In every other case the whole text is read as before, and a run that reaches the start of a window still refuses the file.
+- **The scan, by comparison, mine:** 70,100 texts made for the lengths around 128, 256 and 512, with letters of two halves, numbers, every kind of string, comments and escaped names. Old and new give the same findings in all; 37,587 have a finding, 33 are refused. As a control I broke the new rule in two ways in a copy: looking only at the kept end gives 447 differences in 16,000 texts, and a limit that is one lower gives 3 in 17,300.
+- **On the repository:** the text of 225 files is clean, in 1.3 s.
+- **Run by me** on 9d00f68ed: `check-steps-fail`, `command-file` and `unread-annotations`, 48 of 48. On this head: `gate-table` and `gate-readers`, since T-P6-754 changed the same table, and `static-steps`, which has the new step.
+- **Not run:** nine long Lean test files of the command line in which only the reading of the report changed. The gate runs them.
+- Whole suites: in the gate.
