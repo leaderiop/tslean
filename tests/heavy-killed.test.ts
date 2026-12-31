@@ -79,7 +79,7 @@ const slotNames = () => (existsSync(slots) ? readdirSync(slots).filter((name) =>
 const number = (file: string) => until(() => Number(/^\d+\n/.exec(readFileSync(path.join(dir, file), "utf8"))![0]))
 
 describe("which scope may be ended: only the one of a run that is proven dead", () => {
-  const gone = spawnSync(process.execPath, ["-e", ""], { timeout: 30_000 }).pid
+  const gone = spawnSync(process.execPath, ["-e", ""], { timeout: 30_000, killSignal: "SIGKILL" }).pid
   const owner = (extra: object = {}) => ({ token: "t", host: os.hostname(), pid: gone, procStart: "Thu Jan  1 00:00:00 1970", unit: `tsl-low-${gone}-0123abcd.scope`, ...extra })
   const me = { pid: process.pid, unit: `tsl-low-${process.pid}-0123abcd.scope` }
   it("that of a run whose heavy.mjs is gone", () => {
@@ -113,7 +113,7 @@ async function liveRun(extra: Record<string, string>, stopped: boolean) {
   })
   left.push(...pids, owner.group)
   const dog = await until(() => {
-    const row = spawnSync("ps", ["-o", "pid=,args=", "--ppid", String(child.pid)], { encoding: "utf8", timeout: 10_000 }).stdout.split("\n").find((line) => line.includes("read _; kill"))
+    const row = spawnSync("ps", ["-o", "pid=,args=", "--ppid", String(child.pid)], { encoding: "utf8", timeout: 10_000, killSignal: "SIGKILL" }).stdout.split("\n").find((line) => line.includes("read _; kill"))
     expect(row).toBeDefined()
     return Number.parseInt(row!, 10)
   })
