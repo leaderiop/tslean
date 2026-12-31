@@ -21,6 +21,7 @@ touches:
   - "scripts/heavy.mjs"
   - "tests/test-variables.test.ts"
   - "tests/test-record.test.ts"
+  - "tests/source-rows-guard.test.ts"
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-changes.test.ts"
   - "scripts/lib/gate-rules.mjs"
