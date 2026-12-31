@@ -46,7 +46,8 @@ export function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr)
 }
 
 /** True when every declaration of the optional property provably declares a
- * type without `undefined`. Anything unprovable (no declaration, a
+ * type without `undefined`, and the property has none in the object it is read of: `f?: T` declares a `T`, and `Box<string | undefined>` makes
+ * it hold `undefined` (T-P6-787). Anything unprovable (no declaration, a
  * declaration that is not a typed property signature) counts as "may". */
 export function optionalKeyIsAbsentOrValue(ctx: LowerContext, property: SymbolRef): boolean {
   const paths = ctx.adapter.declarationPaths(property)
@@ -58,7 +59,16 @@ export function optionalKeyIsAbsentOrValue(ctx: LowerContext, property: SymbolRe
     const typeNode = (declaration as unknown as { readonly type?: Node }).type
     if (typeNode === undefined || typeNodeMayBeUndefined(ctx, typeNode)) return false
   }
-  return true
+  // Without `exactOptionalPropertyTypes` the checker's type of every optional property has `undefined`: the callers refuse there by the flag.
+  return !flagEvidence(ctx).optionalPresence || !propertyMayBeUndefined(ctx, property)
+}
+
+/** Whether the type of the property, with the arguments of the object it is read of, can hold `undefined`. */
+function propertyMayBeUndefined(ctx: LowerContext, property: SymbolRef): boolean {
+  const type = certain(() => ctx.adapter.typeOfSymbol(property))
+  if (type === undefined || certain(() => ctx.adapter.admitsUndefined(type))) return true
+  // The `undefined` of an absent key is another type, which `admitsUndefined` leaves out.
+  return certain(() => ctx.adapter.unionParts(type)).some((part) => !ctx.adapter.typeFacts(part).has("undefined") && typeMayBeUndefined(ctx, part))
 }
 
 function typeNodeMayBeUndefined(ctx: LowerContext, node: Node): boolean {
