@@ -20,7 +20,7 @@ touches:
   - "spec/changes/CCR-EL-765.md"
   - "packages/translate/test/tag-of-an-option-or-a-result.test.ts"
   - "packages/translate/test/fixtures/tag-of-an-option-or-a-result/**"
-  - "fixtures/README.md"
+  - "fixtures/provenance/packages_translate_test_fixtures_tag-of-an-option-or-a-result_tsconfig.json_input.ts_refused.ts.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

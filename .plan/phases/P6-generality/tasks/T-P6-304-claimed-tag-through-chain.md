@@ -15,7 +15,7 @@ touches:
   - "packages/translate/src/expr/held.ts"
   - "packages/translate/test/claimed-tag-through-chain.test.ts"
   - "packages/translate/test/fixtures/claimed-tag-through-chain/**"
-  - "fixtures/README.md"
+  - "fixtures/provenance/packages_translate_test_fixtures_claimed-tag-through-chain_tsconfig.json_input.ts.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
