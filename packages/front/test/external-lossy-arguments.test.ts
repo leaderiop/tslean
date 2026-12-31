@@ -48,7 +48,7 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   ...["unseenClaim", "unseenRequired"].map((name) => [name, "es/ReadonlyArray#prototype.findLast", "its receiver", KEYS] as const),
 ]
 const ACCEPTED = [
-  "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "valuesOfMap", "callback", "pairs", "firstIsSeed", "optionalComparator", "whichNil",
+  "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "callback", "pairs", "firstIsSeed", "optionalComparator", "whichNil",
   "groupedByNumber", "groupedByChoice", "entriesOfMap", "writtenTag", "writtenTags", "writtenOrNull", "onlyTag", "ownTag", "mergedTag",
   "countedFrom", "indexesFrom", "absentFrom", "defaultFrom", "voidFrom", "replacedAt", "replacedAllAt", "replacerOfNumber", "replacerConstant", "absentReplacer", "restFrom", "restReplacer", "restComparator", "restUnread", "paddedReplacer", "eachOfPair",
   "seenList", "seenFewer", "seenPairs", "seenFields", "seenWritten", "seenWrittenOne", "seenWrittenValues", "seenWrittenPairs", "seenMerged", "seenAnswers", "seenFold", "seenScalars",
@@ -81,6 +81,13 @@ describe("an external over an operand whose encoding drops what it may read (T-P
     expect(JSON.stringify(fn)).toContain('"k":"extCall"')
   })
 
+  it("valuesOfMap has a model, which reads the keys and no value (T-P6-328)", () => {
+    expect(outcomeOf("valuesOfMap")).toEqual({ status: "extracted", codes: [] })
+    const fn = program.modules.flatMap((m) => m.functions).find((f) => f.name === "valuesOfMap")
+    expect(JSON.stringify(fn)).toContain('"form":"Map.has"')
+    expect(JSON.stringify(fn)).not.toContain('"k":"extCall"')
+  })
+
   it("a call whose result has a type nothing is known of is refused too", () => {
     // No program of the checker has one, so the type of the call is written here.
     const [module] = program.modules
@@ -92,6 +99,6 @@ describe("an external over an operand whose encoding drops what it may read (T-P
 
   it("every value of the fixture is in this file", () => {
     const values = outcomes.filter((o) => o.decl.startsWith(`v:${FILE}#`)).map((o) => o.decl.split("#")[1])
-    expect(values.sort()).toEqual([...REFUSED.map(([name]) => name), ...ACCEPTED, "inc1", "inc2"].sort())
+    expect(values.sort()).toEqual([...REFUSED.map(([name]) => name), ...ACCEPTED, "valuesOfMap", "inc1", "inc2"].sort())
   })
 })

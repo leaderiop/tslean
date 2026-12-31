@@ -191,7 +191,8 @@ describe("an external over an operand whose encoding dropped what the member rea
       ...[2, -0].map((x) => guard(e, "subset", x, "some (.ok _)", " (TsLean.JsSet.ofValues [.num (.int 0)])")),
       // The key of a lookup is read by its value, whatever keys the map has.
       ...[0.5, 1].map(numberTerm).map((key) => `#guard (match (fromKeys${errorType(e, "fromKeys")} (TsLean.JsMap.ofEntries [(.num ${key}, ${numberTerm(0)})])).run with | ${key.includes("frac") ? FAILS("nonIntegral") : "some (.ok _)"} => true | _ => false)`),
-      guard(e, "lookup", 0.25, FAILS("nonIntegral")),
+      // The model of `has` compares a fraction with a whole key, and answers as Node does (T-P6-328).
+      guard(e, "lookup", 0.25, `some (.ok ${String(js.lookup!(0.25))})`),
       guard(e, "lookup", 2, "some (.ok _)"),
       ...["fromMap", "fromWritten"].map((fn) => guard(e, fn, 0, "some (.ok _)")),
       // No zero stops the model, which has both; nor do moved elements and a callback that is never called.

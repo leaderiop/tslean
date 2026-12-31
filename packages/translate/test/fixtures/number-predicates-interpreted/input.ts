@@ -23,7 +23,7 @@ export function finiteString(s: string): boolean {
   return Number.isFinite(s)
 }
 
-// `Number.isSafeInteger` has no form (no corpus site uses it): it stays opaque.
+// `Number.isSafeInteger` is `TsLean.JsNum.isSafeInteger` (T-P6-328).
 export function isSafe(x: number): boolean {
   return Number.isSafeInteger(x)
 }

@@ -554,7 +554,7 @@ describe("lowerExpr refusals", () => {
       })
     })
 
-    it("(e) `Number.isInteger(x)` is the library call of the canonicalised row's form (T-P2-26); `Number.isSafeInteger(x)` has no form and is the opaque external; both ids stay origin-exact", async () => {
+    it("(e) `Number.isInteger(x)` is the library call of the canonicalised row's form (T-P2-26); `Number.isSafeInteger(x)` of a value that may be `undefined` has no form and is the opaque external; both ids stay origin-exact", async () => {
       await exprFixture(({ lowerByName }) => {
         expect(asExpr(lowerByName("numberIsInteger"))).toMatchObject({ k: "libCall", model: "lib:es/NumberConstructor#isInteger", form: "Number.isInteger", receiver: null })
         expect(asExpr(lowerByName("staticIsSafeInteger"))).toMatchObject({ k: "extCall", ext: "x:es/NumberConstructor#isSafeInteger" })

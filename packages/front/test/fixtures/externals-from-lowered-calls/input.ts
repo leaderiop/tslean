@@ -13,8 +13,8 @@ function mapWithThisValue(xs: readonly number[], f: (n: number) => number): read
   return xs.map(f, undefined)
 }
 
-export function nested(s: string): number {
-  return Number.isSafeInteger(s.slice(1).length) ? 1 : 0
+export function nested(n: number): string {
+  return n.toLocaleString().slice(1)
 }
 
 export const sliced: string = "abcdef".slice(1)

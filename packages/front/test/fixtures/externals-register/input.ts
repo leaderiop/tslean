@@ -10,8 +10,8 @@ export function mapWithThis(xs: readonly number[], f: (n: number) => number): re
   return xs.map((n) => f(n), undefined)
 }
 
-export function isInt(n: number): boolean {
-  return Number.isSafeInteger(n)
+export function isOne(n: number): boolean {
+  return n.toLocaleString() === "1"
 }
 
 export function mapModelled(xs: readonly number[], f: (n: number) => number): readonly number[] {

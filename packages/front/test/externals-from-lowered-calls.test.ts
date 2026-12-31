@@ -7,6 +7,7 @@ import { extractProgram } from "../src/extract.ts"
 import { extractProgram as lowerProgram } from "../src/lower/module.ts"
 import { assertWellScoped, scopeViolations } from "../src/tsir-scope.ts"
 import { memoInTests, type Extraction } from "./support/extract-cache.ts"
+import { OPAQUE_EXTERNAL } from "../../../tests/support/opaque-call.ts"
 
 // T-P0-57: every `extCall` of a module names an external that module declares
 // (`TsirModule.externals`), and the TSIR scope check (EL-COMP-005 §5.1)
@@ -88,7 +89,7 @@ describe("T-P0-57 the lowering declares the externals of the calls it emitted", 
   it("lists the opaque external a modelled entry falls back to, and every other emitted one", () => {
     expect(input).toBeDefined()
     const emitted = extCallIds([input?.functions, input?.constants])
-    expect(emitted).toEqual(new Set(["x:es/ReadonlyArray#prototype.map", "x:es/NumberConstructor#isSafeInteger", "x:es/String#prototype.slice"]))
+    expect(emitted).toEqual(new Set(["x:es/ReadonlyArray#prototype.map", OPAQUE_EXTERNAL, "x:es/String#prototype.slice"]))
     expect(new Set(input?.externals.map((e) => e.id))).toEqual(emitted)
     expect(scopeViolations(lowered)).toEqual([])
   })

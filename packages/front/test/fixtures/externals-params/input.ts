@@ -5,7 +5,8 @@ export function sliceIt(s: string): string {
   return s.slice(1)
 }
 
-export function isSafeInt(n: number): boolean {
+// The form takes a plain number: over `undefined` the call is an external.
+export function isSafeInt(n: number | undefined): boolean {
   return Number.isSafeInteger(n)
 }
 
