@@ -3,7 +3,7 @@
     {
       "id": "a:predicate.1",
       "k": "cast",
-      "note": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`",
+      "note": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>` (a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`",
       "span": {
         "column": 41,
         "end": 4910,

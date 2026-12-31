@@ -959,7 +959,7 @@
         "file": "fixtures/apps/field-path-project.ts",
         "line": 89
       },
-      "statement": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`"
+      "statement": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>` (a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`"
     },
     {
       "decls": [
@@ -977,7 +977,7 @@
         "file": "fixtures/apps/iterative-json-depth-guard.ts",
         "line": 45
       },
-      "statement": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`"
+      "statement": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>` (a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`"
     },
     {
       "decls": [
@@ -995,7 +995,7 @@
         "file": "fixtures/apps/json-get-by-path.ts",
         "line": 36
       },
-      "statement": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`"
+      "statement": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>` (a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`"
     },
     {
       "decls": [
@@ -1013,7 +1013,7 @@
         "file": "fixtures/apps/json-predicates.ts",
         "line": 38
       },
-      "statement": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`"
+      "statement": "the type predicate `value is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>` (a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`"
     },
     {
       "decls": [
@@ -1031,13 +1031,13 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 17
       },
-      "statement": "the type predicate `v is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`"
+      "statement": "the type predicate `v is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>` (a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`"
     },
     {
       "decls": [
         "v:apps/json-predicates.ts#isObject"
       ],
-      "id": "a:predicate.2@apps/json-predicates.ts",
+      "id": "a:predicate.2",
       "kind": "cast",
       "level": "ASSUMED",
       "modules": [
@@ -1049,25 +1049,7 @@
         "file": "fixtures/apps/json-predicates.ts",
         "line": 41
       },
-      "statement": "the type predicate `v is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>`, or answer `false` for a value of the type `Record<string, unknown>`"
-    },
-    {
-      "decls": [
-        "v:apps/unknown-questions.ts#isLetterA"
-      ],
-      "id": "a:predicate.2@apps/unknown-questions.ts",
-      "kind": "cast",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/unknown-questions.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 33,
-        "file": "fixtures/apps/unknown-questions.ts",
-        "line": 87
-      },
-      "statement": "the type predicate `v is \"a\"` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `\"a\"`"
+      "statement": "the type predicate `v is Record<string, unknown>` is assumed to be true: TypeScript does not check it, and the body may answer `true` for a value that is not of the type `Record<string, unknown>` (an array, a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`"
     },
     {
       "decls": [
@@ -4663,6 +4645,16 @@
       "scope": "theorem",
       "source": null,
       "statement": "the Lean model stops with a model fault (TsLean.JsFault.model: unsafeNumber, nonIntegral, unsupported) where JavaScript computes outside it, and an opaque external may return anything: the `stops` of a declaration list where that may be; a theorem speaks about the JavaScript behaviour on such inputs only as far as its statement says"
+    },
+    {
+      "decls": [],
+      "id": "b:not-compared",
+      "kind": "model-boundary",
+      "level": "ASSUMED",
+      "modules": [],
+      "scope": "theorem",
+      "source": null,
+      "statement": "no case of these functions was compared with Node, by themselves or through a function that calls them (.reports/tsl/drt/pr.json); a theorem about one holds of its Lean model, and nothing but the translator says that the model answers as the TypeScript does"
     },
     {
       "decls": [],
@@ -22087,16 +22079,16 @@
       "id": "v:apps/field-path-project.ts#grantsWhole",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through project: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/field-path-project.ts",
       "node": {
-        "by": "v:apps/field-path-project.ts#project",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts"
       },
       "opaques": [],
       "span": {
@@ -22178,16 +22170,16 @@
       "id": "v:apps/field-path-project.ts#groupByHead",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through project: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/field-path-project.ts",
       "node": {
-        "by": "v:apps/field-path-project.ts#project",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts"
       },
       "opaques": [],
       "span": {
@@ -22282,16 +22274,16 @@
       "id": "v:apps/field-path-project.ts#isPlainObject",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through project: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/field-path-project.ts",
       "node": {
-        "by": "v:apps/field-path-project.ts#project",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts"
       },
       "opaques": [],
       "span": {
@@ -22340,16 +22332,16 @@
       "id": "v:apps/field-path-project.ts#project",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 3 places, the first String.split (line 130): nonIntegral",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/field-path-project.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts"
       },
       "opaques": [],
       "span": {
@@ -22460,16 +22452,16 @@
       "id": "v:apps/field-path-project.ts#projectRec",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through project: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/field-path-project.ts",
       "node": {
-        "by": "v:apps/field-path-project.ts#project",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/field-path-project.ts"
       },
       "opaques": [],
       "span": {
@@ -23478,16 +23470,16 @@
       "id": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 13 places, the first > (line 53): nonIntegral",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/iterative-json-depth-guard.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/iterative-json-depth-guard.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/iterative-json-depth-guard.ts"
       },
       "opaques": [],
       "span": {
@@ -23680,16 +23672,16 @@
       "id": "v:apps/iterative-json-depth-guard.ts#isPlainObject",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through exceedsJsonDepth: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/iterative-json-depth-guard.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/iterative-json-depth-guard.ts",
       "node": {
-        "by": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/iterative-json-depth-guard.ts"
       },
       "opaques": [],
       "span": {
@@ -24382,16 +24374,16 @@
       "id": "v:apps/json-get-by-path.ts#getByPath",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 2 places, the first String.split (line 53): nonIntegral",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/json-get-by-path.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/json-get-by-path.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/json-get-by-path.ts"
       },
       "opaques": [],
       "span": {
@@ -24483,16 +24475,16 @@
       "id": "v:apps/json-get-by-path.ts#getByPathAt",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through getByPath: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/json-get-by-path.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/json-get-by-path.ts",
       "node": {
-        "by": "v:apps/json-get-by-path.ts#getByPath",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/json-get-by-path.ts"
       },
       "opaques": [],
       "span": {
@@ -24632,16 +24624,16 @@
       "id": "v:apps/json-get-by-path.ts#isPlainObject",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through getByPath: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/json-get-by-path.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/json-get-by-path.ts",
       "node": {
-        "by": "v:apps/json-get-by-path.ts#getByPath",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/json-get-by-path.ts"
       },
       "opaques": [],
       "span": {
@@ -26085,16 +26077,16 @@
       "id": "v:apps/json-predicates.ts#containsValue",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 4 places, the first Array.includes (line 50): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/json-predicates.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/json-predicates.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/json-predicates.ts"
       },
       "opaques": [],
       "span": {
@@ -26209,7 +26201,7 @@
     {
       "assumptions": [
         "a:declared-types.1",
-        "a:predicate.2@apps/json-predicates.ts",
+        "a:predicate.2",
         "a:realm.1",
         "a:realm.10",
         "a:realm.2",
@@ -26232,16 +26224,16 @@
       "id": "v:apps/json-predicates.ts#isObject",
       "kind": "function",
       "level": {
-        "next": null,
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/json-predicates.ts",
         "opaque": [],
-        "reached": "L5"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/json-predicates.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/json-predicates.ts"
       },
       "opaques": [],
       "span": {
@@ -26311,16 +26303,16 @@
       "id": "v:apps/json-predicates.ts#isPlainObject",
       "kind": "function",
       "level": {
-        "next": null,
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/json-predicates.ts",
         "opaque": [],
-        "reached": "L5"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/json-predicates.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/json-predicates.ts"
       },
       "opaques": [],
       "span": {
@@ -26397,16 +26389,16 @@
       "id": "v:apps/json-predicates.ts#lengthOf",
       "kind": "function",
       "level": {
-        "next": null,
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/json-predicates.ts",
         "opaque": [],
-        "reached": "L5"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/json-predicates.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/json-predicates.ts"
       },
       "opaques": [],
       "span": {
@@ -36614,16 +36606,16 @@
       "id": "v:apps/unknown-questions.ts#NAMES",
       "kind": "constant",
       "level": {
-        "next": "compared with Node only through standardNames: a constant: only a function that reads it is run",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
-        "by": "v:apps/unknown-questions.ts#standardNames",
-        "compared": "through",
-        "reason": "a constant: only a function that reads it is run"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -36668,16 +36660,16 @@
       "id": "v:apps/unknown-questions.ts#andOne",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -36723,16 +36715,16 @@
       "id": "v:apps/unknown-questions.ts#anyValue",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v[…] (line 60): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -36784,16 +36776,16 @@
       "id": "v:apps/unknown-questions.ts#boolArm",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -36841,16 +36833,16 @@
       "id": "v:apps/unknown-questions.ts#elementAt",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -36894,16 +36886,16 @@
       "id": "v:apps/unknown-questions.ts#elementsOf",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -36949,16 +36941,16 @@
       "id": "v:apps/unknown-questions.ts#everyText",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 93): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37014,16 +37006,16 @@
       "id": "v:apps/unknown-questions.ts#firstOf",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 2 places, the first v (line 69): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37084,16 +37076,16 @@
       "id": "v:apps/unknown-questions.ts#forgotten",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37138,16 +37130,16 @@
       "id": "v:apps/unknown-questions.ts#hasKey",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first Reflect.has (line 41): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37201,16 +37193,16 @@
       "id": "v:apps/unknown-questions.ts#hasToString",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first Reflect.has (line 42): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37265,16 +37257,16 @@
       "id": "v:apps/unknown-questions.ts#hasUndefined",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first hasKey (line 120): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37329,16 +37321,16 @@
       "id": "v:apps/unknown-questions.ts#holdsUndefined",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 98): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37391,16 +37383,16 @@
       "id": "v:apps/unknown-questions.ts#isIn",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first Array.includes (line 102): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37430,7 +37422,6 @@
     {
       "assumptions": [
         "a:declared-types.1",
-        "a:predicate.2@apps/unknown-questions.ts",
         "a:realm.1",
         "a:realm.10",
         "a:realm.2",
@@ -37453,16 +37444,16 @@
       "id": "v:apps/unknown-questions.ts#isLetterA",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through letterA: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
-        "by": "v:apps/unknown-questions.ts#letterA",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37515,16 +37506,16 @@
       "id": "v:apps/unknown-questions.ts#isList",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37567,16 +37558,16 @@
       "id": "v:apps/unknown-questions.ts#isNoText",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37619,16 +37610,16 @@
       "id": "v:apps/unknown-questions.ts#isNotNull",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37671,16 +37662,16 @@
       "id": "v:apps/unknown-questions.ts#isNotUndefined",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37723,16 +37714,16 @@
       "id": "v:apps/unknown-questions.ts#isNull",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37776,16 +37767,16 @@
       "id": "v:apps/unknown-questions.ts#isNumber",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 2 places, the first v (line 72): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37847,16 +37838,16 @@
       "id": "v:apps/unknown-questions.ts#isPlainObject",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through anyValue: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
-        "by": "v:apps/unknown-questions.ts#anyValue",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37899,16 +37890,16 @@
       "id": "v:apps/unknown-questions.ts#isText",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 71): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -37960,16 +37951,16 @@
       "id": "v:apps/unknown-questions.ts#isTrue",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 73): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38021,16 +38012,16 @@
       "id": "v:apps/unknown-questions.ts#isTruthyText",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 74): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38082,16 +38073,16 @@
       "id": "v:apps/unknown-questions.ts#isUndefined",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38134,16 +38125,16 @@
       "id": "v:apps/unknown-questions.ts#itself",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38187,16 +38178,16 @@
       "id": "v:apps/unknown-questions.ts#keysOf",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first Object.keys (line 54): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38248,16 +38239,16 @@
       "id": "v:apps/unknown-questions.ts#kindBySwitch",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38300,16 +38291,16 @@
       "id": "v:apps/unknown-questions.ts#kindOf",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38353,16 +38344,16 @@
       "id": "v:apps/unknown-questions.ts#kindOfEach",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38408,16 +38399,16 @@
       "id": "v:apps/unknown-questions.ts#kindsOf",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38462,16 +38453,16 @@
       "id": "v:apps/unknown-questions.ts#letterA",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 2 places, the first isLetterA (line 88): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38532,16 +38523,16 @@
       "id": "v:apps/unknown-questions.ts#listHas",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 2 places, the first v (line 104): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38602,16 +38593,16 @@
       "id": "v:apps/unknown-questions.ts#names",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through namesOf: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
-        "by": "v:apps/unknown-questions.ts#namesOf",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38657,16 +38648,16 @@
       "id": "v:apps/unknown-questions.ts#namesOf",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 64): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38721,16 +38712,16 @@
       "id": "v:apps/unknown-questions.ts#nanIn",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first isIn (line 118): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38782,16 +38773,16 @@
       "id": "v:apps/unknown-questions.ts#notNullArm",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 82): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38843,16 +38834,16 @@
       "id": "v:apps/unknown-questions.ts#notUndefinedArm",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 80): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38904,16 +38895,16 @@
       "id": "v:apps/unknown-questions.ts#nullArm",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -38958,16 +38949,16 @@
       "id": "v:apps/unknown-questions.ts#nullIn",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first isIn (line 117): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39022,16 +39013,16 @@
       "id": "v:apps/unknown-questions.ts#nullValue",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first ownValue (line 115): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39083,16 +39074,16 @@
       "id": "v:apps/unknown-questions.ts#numberArm",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39138,16 +39129,16 @@
       "id": "v:apps/unknown-questions.ts#ownValue",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 2 places, the first Object.hasOwn (line 58): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39208,16 +39199,16 @@
       "id": "v:apps/unknown-questions.ts#ownsFirst",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first Object.hasOwn (line 53): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39270,16 +39261,16 @@
       "id": "v:apps/unknown-questions.ts#ownsKey",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first Object.hasOwn (line 50): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39332,16 +39323,16 @@
       "id": "v:apps/unknown-questions.ts#ownsLength",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first Object.hasOwn (line 52): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39395,16 +39386,16 @@
       "id": "v:apps/unknown-questions.ts#ownsUndefined",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first ownsKey (line 119): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39457,16 +39448,16 @@
       "id": "v:apps/unknown-questions.ts#plain",
       "kind": "function",
       "level": {
-        "next": "compared with Node only through stillPlain: not exported: Node cannot call it; it is compared only where a compared function calls it",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
         "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
-        "by": "v:apps/unknown-questions.ts#stillPlain",
-        "compared": "through",
-        "reason": "not exported: Node cannot call it; it is compared only where a compared function calls it"
+        "by": null,
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39511,16 +39502,16 @@
       "id": "v:apps/unknown-questions.ts#recordOf",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 65): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39572,16 +39563,16 @@
       "id": "v:apps/unknown-questions.ts#sameKind",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39627,16 +39618,16 @@
       "id": "v:apps/unknown-questions.ts#someNull",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 92): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39694,16 +39685,16 @@
       "id": "v:apps/unknown-questions.ts#standardNames",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first hasKey (line 48): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39758,16 +39749,16 @@
       "id": "v:apps/unknown-questions.ts#stillPlain",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 108): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39819,16 +39810,16 @@
       "id": "v:apps/unknown-questions.ts#undefinedArm",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39873,16 +39864,16 @@
       "id": "v:apps/unknown-questions.ts#undefinedIn",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first isIn (line 116): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39934,16 +39925,16 @@
       "id": "v:apps/unknown-questions.ts#unitsAfterReturn",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first v (line 85): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -39995,16 +39986,16 @@
       "id": "v:apps/unknown-questions.ts#unitsOf",
       "kind": "function",
       "level": {
-        "next": "no theorem about it is PROVEN",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L4"
+        "reached": "L2"
       },
       "modelFault": "none",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -40048,16 +40039,16 @@
       "id": "v:apps/unknown-questions.ts#valuesOf",
       "kind": "function",
       "level": {
-        "next": "the model may stop in 1 place, the first Object.values (line 55): unsupported",
+        "next": "never compared with Node: .reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts",
         "opaque": [],
-        "reached": "L3"
+        "reached": "L2"
       },
       "modelFault": "possible",
       "module": "apps/unknown-questions.ts",
       "node": {
         "by": null,
-        "compared": "itself",
-        "reason": null
+        "compared": "never",
+        "reason": ".reports/tsl/drt/pr.json is of another text of apps/unknown-questions.ts"
       },
       "opaques": [],
       "span": {
@@ -41640,7 +41631,7 @@
       },
       {
         "path": "apps/field-path-project.ts",
-        "tsirHash": "7234a82916b3ed7f3f18bd8475217d55208c7417f70fd543f2cb508ca4d44417"
+        "tsirHash": "f3eca99b4f7f9d42be5146e2042e2d5fb1e1febc0c2320be883df3e2702cceaa"
       },
       {
         "path": "apps/field-path-shape.ts",
@@ -41660,7 +41651,7 @@
       },
       {
         "path": "apps/iterative-json-depth-guard.ts",
-        "tsirHash": "898eee92818f4957433768410993655f8ee6b6dd4851393559d1cae796e6bcc2"
+        "tsirHash": "3911255cd401c6576e6c4cf142412a743501dc6cd2d1138f9d174f3f66f548f3"
       },
       {
         "path": "apps/iterative-role-names.ts",
@@ -41672,7 +41663,7 @@
       },
       {
         "path": "apps/json-get-by-path.ts",
-        "tsirHash": "3cc579ef1ec330f753eb6b7d8effb82f06feeba0b07542f3a30274a24d5acdb8"
+        "tsirHash": "327879c043f3797f79f44c68a04293af37aa1aed661eeb745848702135d851a1"
       },
       {
         "path": "apps/json-keys.ts",
@@ -41684,7 +41675,7 @@
       },
       {
         "path": "apps/json-predicates.ts",
-        "tsirHash": "3ae81a64d538a0b80b2442783f4aede73d1e2ba48a6a521df0fa41d029662b8d"
+        "tsirHash": "1fa31a417225793cefadef19f598fdc7ee022c4221168f329fd91e578805aa6e"
       },
       {
         "path": "apps/label-lattice.ts",
@@ -41804,7 +41795,7 @@
       },
       {
         "path": "apps/unknown-questions.ts",
-        "tsirHash": "c9a48435ad22587850af69271cc5622bde252175deb41cfdbba43ca75fae0c4e"
+        "tsirHash": "f4ac3cba11db5c916b2ce3e444c23e2f6cb3438d05fd33977956f93bb8aaf990"
       },
       {
         "path": "apps/visible-fields.ts",
@@ -41865,17 +41856,17 @@
   "summary": {
     "L0": 7,
     "L1": 0,
-    "L2": 28,
-    "L3": 134,
-    "L4": 37,
-    "L5": 58,
+    "L2": 89,
+    "L3": 97,
+    "L4": 16,
+    "L5": 55,
     "built": 463,
     "declarations": 471,
     "declarationsWithProvenTheorems": 267,
     "extracted": 463,
     "extractionRefused": 8,
     "proven": 956,
-    "provenNotCompared": 0,
+    "provenNotCompared": 104,
     "provenUnderKeyedReads": 15,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
@@ -47507,7 +47498,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole"
@@ -47550,7 +47542,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole"
@@ -47593,7 +47586,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole"
@@ -47636,7 +47630,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole"
@@ -47679,7 +47674,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole"
@@ -47731,7 +47727,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole"
@@ -47784,7 +47781,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead"
@@ -47828,7 +47826,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead",
@@ -47872,7 +47871,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead"
@@ -47924,7 +47924,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#groupByHead"
@@ -48022,7 +48023,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48070,7 +48072,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48120,7 +48123,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48177,7 +48181,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48242,7 +48247,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48291,7 +48297,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48340,7 +48347,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48389,7 +48397,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48438,7 +48447,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48487,7 +48497,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48536,7 +48547,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48585,7 +48597,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -48634,7 +48647,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/field-path-project.ts#grantsWhole",
@@ -51229,7 +51243,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -51285,7 +51301,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -51333,7 +51351,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -51383,7 +51403,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -51443,7 +51464,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -51495,7 +51517,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -51563,7 +51586,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -51615,7 +51639,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -51667,7 +51692,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -51728,7 +51754,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -51783,7 +51810,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -51850,7 +51879,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -51904,7 +51934,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -52041,7 +52072,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -52083,7 +52116,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -52124,7 +52159,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -52400,7 +52437,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -52457,7 +52496,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -52525,7 +52566,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -52569,7 +52612,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -52613,7 +52658,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -52813,7 +52860,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -53001,7 +53050,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -53050,7 +53101,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#isPlainObject"
       ],
@@ -53111,7 +53164,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -56405,7 +56459,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56463,7 +56518,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56520,7 +56576,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56578,7 +56635,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56626,7 +56684,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56676,7 +56735,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56742,7 +56802,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56799,7 +56860,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56865,7 +56927,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -56955,7 +57018,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -57029,7 +57093,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -57095,7 +57160,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPathAt",
@@ -57152,7 +57218,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -57201,7 +57268,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -57251,7 +57319,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -57302,7 +57371,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -57360,7 +57430,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -57410,7 +57481,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-get-by-path.ts#getByPath",
@@ -57455,7 +57527,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57497,7 +57570,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57539,7 +57613,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57581,7 +57656,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57623,7 +57699,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57665,7 +57742,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57708,7 +57786,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57750,7 +57829,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57792,7 +57872,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57836,7 +57917,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57878,7 +57960,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57920,7 +58003,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -57973,7 +58057,8 @@
       ],
       "boundaries": [
         "model-fault",
-        "stop-unseen"
+        "stop-unseen",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -58015,7 +58100,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -58057,7 +58143,8 @@
         "propext"
       ],
       "boundaries": [
-        "model-fault"
+        "model-fault",
+        "not-compared"
       ],
       "callers": [
         "v:apps/json-predicates.ts#containsValue"
@@ -58081,7 +58168,7 @@
       ],
       "assumptions": [
         "a:declared-types.1",
-        "a:predicate.2@apps/json-predicates.ts",
+        "a:predicate.2",
         "a:realm.1",
         "a:realm.10",
         "a:realm.2",
@@ -58098,7 +58185,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isObject"
       ],
@@ -58121,7 +58210,7 @@
       ],
       "assumptions": [
         "a:declared-types.1",
-        "a:predicate.2@apps/json-predicates.ts",
+        "a:predicate.2",
         "a:realm.1",
         "a:realm.10",
         "a:realm.2",
@@ -58138,7 +58227,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isObject"
       ],
@@ -58161,7 +58252,7 @@
       ],
       "assumptions": [
         "a:declared-types.1",
-        "a:predicate.2@apps/json-predicates.ts",
+        "a:predicate.2",
         "a:realm.1",
         "a:realm.10",
         "a:realm.2",
@@ -58179,7 +58270,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isObject"
       ],
@@ -58202,7 +58295,7 @@
       ],
       "assumptions": [
         "a:declared-types.1",
-        "a:predicate.2@apps/json-predicates.ts",
+        "a:predicate.2",
         "a:realm.1",
         "a:realm.10",
         "a:realm.2",
@@ -58219,7 +58312,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isObject"
       ],
@@ -58242,7 +58337,7 @@
       ],
       "assumptions": [
         "a:declared-types.1",
-        "a:predicate.2@apps/json-predicates.ts",
+        "a:predicate.2",
         "a:realm.1",
         "a:realm.10",
         "a:realm.2",
@@ -58259,7 +58354,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isObject"
       ],
@@ -58282,7 +58379,7 @@
       ],
       "assumptions": [
         "a:declared-types.1",
-        "a:predicate.2@apps/json-predicates.ts",
+        "a:predicate.2",
         "a:realm.1",
         "a:realm.10",
         "a:realm.2",
@@ -58299,7 +58396,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isObject"
       ],
@@ -58340,7 +58439,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isPlainObject"
       ],
@@ -58381,7 +58482,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isPlainObject"
       ],
@@ -58422,7 +58525,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isPlainObject"
       ],
@@ -58464,7 +58569,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isPlainObject"
       ],
@@ -58505,7 +58612,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isPlainObject"
       ],
@@ -58546,7 +58655,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isPlainObject"
       ],
@@ -58587,7 +58698,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isPlainObject"
       ],
@@ -58628,7 +58741,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#isPlainObject"
       ],
@@ -58668,7 +58783,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],
@@ -58708,7 +58825,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],
@@ -58748,7 +58867,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],
@@ -58789,7 +58910,9 @@
         "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],
@@ -58829,7 +58952,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],
@@ -58869,7 +58994,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],
@@ -58909,7 +59036,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],
@@ -58949,7 +59078,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],
@@ -58989,7 +59120,9 @@
       "axioms": [
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "not-compared"
+      ],
       "callers": [
         "v:apps/json-predicates.ts#lengthOf"
       ],

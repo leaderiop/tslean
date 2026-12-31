@@ -55,8 +55,7 @@
     "a:predicate.1@apps/json-get-by-path.ts": "cast",
     "a:predicate.1@apps/json-predicates.ts": "cast",
     "a:predicate.1@apps/unknown-questions.ts": "cast",
-    "a:predicate.2@apps/json-predicates.ts": "cast",
-    "a:predicate.2@apps/unknown-questions.ts": "cast",
+    "a:predicate.2": "cast",
     "a:prototype.hasKey.1": "external",
     "a:prototype.hasToString.1": "external",
     "a:prototype.hasUndefined.1": "external",
@@ -175,6 +174,7 @@
     "a:unwritten.signatureCount.1": "external",
     "a:unwritten.transfer.1": "external",
     "b:model-fault": "model-boundary",
+    "b:not-compared": "model-boundary",
     "b:proof-library-build": "model-boundary",
     "c:callers": "caller-input",
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
@@ -187,9 +187,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2533301,
+    "bytes": 2541943,
     "format": "tsl-report/1",
-    "sha256": "14da18c99bd71969e953b5ca891c499aa53155a36c30b2a47c4ed71b99ce843b"
+    "sha256": "c4767ceb152bddbf8e1e792f40a6b8fd14d7d3dbdeb1171f29bd1b652067aeac"
   },
   "steps": {
     "audit": "pass",
@@ -201,17 +201,17 @@
   "summary": {
     "L0": 7,
     "L1": 0,
-    "L2": 28,
-    "L3": 134,
-    "L4": 37,
-    "L5": 58,
+    "L2": 89,
+    "L3": 97,
+    "L4": 16,
+    "L5": 55,
     "built": 463,
     "declarations": 471,
     "declarationsWithProvenTheorems": 267,
     "extracted": 463,
     "extractionRefused": 8,
     "proven": 956,
-    "provenNotCompared": 0,
+    "provenNotCompared": 104,
     "provenUnderKeyedReads": 15,
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
