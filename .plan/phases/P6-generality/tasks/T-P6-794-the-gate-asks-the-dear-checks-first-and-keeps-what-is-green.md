@@ -25,6 +25,8 @@ touches:
   - "scripts/lib/memory-scope.mjs"
   - "tests/memory-scope.test.ts"
   - "tests/gate.test.ts"
+  - "tests/gate-together.test.ts"
+  - "tests/handed-over.test.ts"
   - "tests/made-record.test.ts"
   - "scripts/heavy.mjs"
   - "scripts/lib/check-slots.mjs"
