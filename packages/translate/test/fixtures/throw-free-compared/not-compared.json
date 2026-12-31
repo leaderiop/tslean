@@ -1,5 +1,8 @@
 {
  "v:packages/front/test/fixtures/class-member-kinds/refusals.ts#AssignsMethod.m": "no object: the model has no constructor of its class, and the TSIR does not say that `new` gives its fields no value",
+ "v:packages/front/test/fixtures/class-no-construction/input.ts#Declared.sum": "no object: the model has no constructor of its class, and the TSIR does not say that `new` gives its fields no value",
+ "v:packages/front/test/fixtures/class-no-construction/input.ts#OfNumbered.one": "no object: the model has no constructor of its class, and the TSIR does not say that `new` gives its fields no value",
+ "v:packages/front/test/fixtures/class-no-construction/other.ts#Numbered.one": "no object: the model has no constructor of its class, and the TSIR does not say that `new` gives its fields no value",
  "v:packages/front/test/fixtures/derived-class-constructor/input.ts#Calls.width": "no object: the model has no constructor of its class, and the TSIR does not say that `new` gives its fields no value",
  "v:packages/front/test/fixtures/derived-class-constructor/input.ts#Later.width": "no object: the model has no constructor of its class, and the TSIR does not say that `new` gives its fields no value",
  "v:packages/front/test/fixtures/derived-class-constructor/input.ts#OfDefault.get": "no object: the model has no constructor of its class, and the TSIR does not say that `new` gives its fields no value",
