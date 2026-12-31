@@ -3,7 +3,7 @@ id: T-P6-788
 title: "A local that holds a `Record` literal of only `undefined` or `null` is emitted as Lean that does not build"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T18:31Z
 size: S
@@ -103,3 +103,7 @@ A third probe (21 functions) found the same fault with no local: `Object.entries
 - **Correction of my first entry.** "The Lean text of every program that builds today is the same" is wrong. It holds for the 4,400 recorded files, which is all that was compared. A program that builds today and gets another text: `const held: Record<string, () => number | undefined> = { a: () => undefined }`. A function that gives a nil counts as holding only nils, so the call carries its type, and the `let` has the same type already. The type then stands there twice. Lean accepts it and the value is the same. The coordinator decided to leave the rule as it is.
 - **New row** `givesNil` with this program: it runs in Node, is `#guard`ed in real Lean, and the test states that the type is written. No source file changes.
 - **Run on this content before its commit:** `nil-record-local` and `source-rows-guard`, 80 of 80. The recording of the fixture is made again.
+
+### 2026-12-31T20:28Z · obj-O6 · review → done (head 25d3308ba)
+- **Verdict:** approved. The correction is right: my own probe had such a program, built by the old code and by the new, with another text. I read the difference to 826b8c953: a row, its fixture, its recording and two texts; no source file.
+- **Run by me, exit 0, on 25d3308ba:** `nil-record-local`, 26 of 26, real Lean among them. `source-rows-guard` is from the author.
