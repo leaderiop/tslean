@@ -1,0 +1,69 @@
+---
+id: T-P6-788
+title: "A local that holds a `Record` literal of only `undefined` or `null` is emitted as Lean that does not build"
+phase: P6
+lane: translate
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-31T18:31Z
+size: S
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/test/nil-record-local.test.ts"
+  - "packages/translate/test/fixtures/nil-record-local/**"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "vitest.config.ts"
+kpis: [TSL-C3]
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-788 — A local that holds a `Record` literal of only `undefined` or `null` is emitted as Lean that does not build
+
+> **Filed 2026-12-31T18:31Z under PROTOCOL §16** (O6) by obj-O7-rev-421, by order of the coordinator: found beside T-P6-786, on the code before it.
+
+## Goal
+A local whose value is a string-keyed plain object that holds only nils, at any depth, is emitted at its declared type.
+
+## Why
+Extracted and emitted with no refusal, rejected by Lean. Loud, never a wrong value, but no declaration of the project gets a result:
+
+```ts
+const some: Record<string, number | undefined> = { a: undefined }
+return Object.entries(some).length + n
+```
+
+The emission is `let some := (TsLean.JsMap.fromEntries (TsLean.List.ofArray [("a", none)]))`. Lean says "don't know how to synthesize implicit argument `α`" and "failed to infer `let` declaration type".
+
+T-P6-163 ascribes a local whose array, tuple, conditional or function holds only nils (`holdsOnlyNils` of `stmt.ts`). A call of the library that makes a map from such a list is not among them, and an object literal is such a call (`Object.fromEntries:record`).
+
+## Read first
+- `packages/translate/src/stmt.ts`: `opensPayload`, `holdsOnlyNils`, and the `let` of `emitStmt`
+- [T-P6-163](T-P6-163-nil-container-initialiser.md), and its test `packages/translate/test/nil-container-local.test.ts`
+
+## Measured on 4e52217b1 (T-P6-327, without T-P6-786), 90 functions through the real Lean compiler
+Rejected, each a local that holds such an object:
+- `{ a: undefined }`, `{ a: null }`, both nils, two keys, an `as` to the type; a `let` that is written again with another such object;
+- in a conditional of two of them, or of one and `undefined`; in a `Record` of records; in an array; as a value of a `Map`;
+- `const es = Object.entries(r)` after it: only because `r` is open.
+
+Accepted: `{}`; `{ a: undefined, b: n }`; the object as an argument, a default value, an answer, a field of a record, a member of a tuple, and a module constant; `Object.fromEntries` of a written list of pairs; `[undefined]`, `[]`, `[[]]`, `new Map()`, `new Set()`, a `Map` of `undefined` or of `[]`, a tuple and a record of `undefined`, alone, nested and as an argument; the methods of an array of `undefined` (`concat`, `slice`, `map`, `filter`, `toReversed`, `flat`).
+Refused by name: an argument `new Map()` or a `Map` of one with no type of its own (`TSL-E100`), `[undefined].at(0)` (`TSL-E512`).
+
+## Instructions
+1. The type comes from the declared type of the local, as for the other values of `holdsOnlyNils`, and the rule asks what the value is made from: no name of a form.
+2. A local whose object has one value of a known type keeps its text.
+
+## Acceptance criteria
+- [ ] each rejected shape builds and equals Node, and one row shows a local with a known value that has no ascription
+- [ ] `npx vitest run packages/translate/test/nil-record-local.test.ts` → exit 0, red before the change
+- [ ] Hand-applied mutants of each changed rule are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The refusals above.
