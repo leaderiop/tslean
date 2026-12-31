@@ -76,3 +76,15 @@ T-P6-767 converts what an instance reads from the type of its place to the type 
 - **Still refused, though right in Node:** `===` and `switch` between two kinds, a list claimed by a predicate and handed on as `T` (TSL-E512), elements of a list of `null`, `concat` and `reduce` without a start value at another element type.
 - **Ran on 42c8c3fc3:** gate groups `static-steps`, `source-readers`, `guards`, `source-rows`: 0 each; `generic-instance-uses`, `generic-instance-types` and `instance-nils` green; tsc and `check-test-types`. On earlier versions of the commit: facade, `array-claimed-nils`, `nil-container-local`, `claimed-nil-constant`, `narrowed-to-some-variants`.
 - **For the hold (wide):** the whole suites, `lean-of-recordings`, throw-free and the generators of the repository. None of them ran here.
+
+### 2026-12-31T10:30Z · obj-O6 · review → review
+- **Head:** the code is 169c1f33a, one commit on 42c8c3fc3 and the entry above.
+- **Fault (found by the reviewer), a wrong value:** a field that holds only `null`, read behind `?.` in an instance, was read as `undefined`. `meet` took "no payload in common" for "only the absent nil is left", and the payload was the other nil. The refusal of T-P6-774 caught this before.
+- **Repair:** `claims.ts#meet` refuses by name (`TSL-E500`) where what is there is the one nil and what is absent the other. All places go through it. Refused and not converted, because outside instances `?.` over a field of `T | null` has no emission either (`emitChainedField`). The same nil twice stays converted.
+- **Two corrections of the entry above:** not all that T-P6-774 refused is converted, this shape is refused again; and the mutant `absent-both` can be reached, a new row kills it.
+- **Rows:** nine in `instance-nils/refused.ts`: a local handed on, `=== null`, `=== undefined`, `T | null`, `xs[n]`, `at`, `find`, an optional field, and a field of `number | null`.
+- **Mutants of the repair:** 5 by hand, 4 killed. `undef-arm` survives: it needs a type of only `null | undefined`, which the front end refuses (TSL-E103). The check stays, as a guard.
+- **Ran on 169c1f33a:** the 5 test files that the branch adds or changes (30 tests), in one run with 100 older ones that name what changed: 105 files, 2,044 tests, green. The gate groups `static-steps`, `source-readers`, `guards`, `source-rows`: 0. tsc and `check-test-types`.
+- **Against Node, on 169c1f33a:** the 1,207 generated results are equal again, and 352 of 356 values of the reviewer's functions and of new ones of mine. The other 4 are one function through `join`, which the model does not evaluate; none differs. The 424 probe values of the entry above were not run again.
+- **Recorded programs:** the same 30 texts of 569 programs change as before the repair. The status or code changes for 68 declarations, all in the fixtures of `generic-instance-uses` and `instance-nils/only-nils.ts`.
+- **For the hold (wide):** as above.
