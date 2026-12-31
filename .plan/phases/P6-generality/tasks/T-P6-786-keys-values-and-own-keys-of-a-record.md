@@ -26,6 +26,16 @@ touches:
   - "packages/translate/test/recorded/**"
   - "fixtures/provenance/**"
   - "spec/components/015-jscollections-semantics.md"
+  - "packages/translate/src/model-run/library/keyed.ts"
+  - "packages/tsir/test/forms-site-facts.test.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
+  - "packages/translate/test/opaque-entries.test.ts"
+  - "packages/translate/test/support/opaque-entry-rows.ts"
+  - "packages/translate/test/mutation-model-run-library.test.ts"
+  - "packages/translate/test/constant-kernel-budget.test.ts"
+  - "packages/front/test/object-entries-records.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-791.md"
 kpis: [TSL-C3]
 adrs: []
@@ -58,6 +68,15 @@ The three calls over a string-keyed plain object extract as `Object.entries` of 
 - `keys`, `values` and `entries` give the same keys in the same order: `"0"` and `"4294967294"` first, ascending; `"4294967295"`, `"01"`, `"-1"`, `"1.5"` with the others, as they were made. An own `__proto__` (`JSON.parse`, a computed key, `Object.fromEntries`) is a key like any other; `r["__proto__"] = 5` makes none.
 - **`hasOwn` differs for a key that is not enumerable:** after `Object.defineProperty(r, "hid", { value: 9, enumerable: false })`, `Object.hasOwn(r, "hid")` is `true` and `Object.keys(r)` leaves it out. The model holds the enumerable keys only, so it would answer `false`.
 - `hasOwn(r, "toString")` is `false`.
+
+## Amendment, 2026-12-31 (obj-O7-rev-421)
+Ten paths are added to the touches, allowed by the coordinator:
+- `model-run/library/keyed.ts`: the reference rows of the three forms, so that a module constant which one of them makes is checked. Shared with T-P6-328, on which this task stands.
+- `forms-site-facts.test.ts`, `catalogue.golden.json` (shared with T-P6-328), `opaque-entries.test.ts`, `support/opaque-entry-rows.ts`, `mutation-model-run-library.test.ts`: they list the forms and their rows.
+- `constant-kernel-budget.test.ts`: the depth that the new rows add in the kernel.
+- `object-entries-records.test.ts`: its row says that `Object.keys` of a `Record` is refused.
+- `vitest.config.ts`: one line of `SPAWNING_TESTS`, for the test that runs Lean.
+- `spec/components/007-ownership-tier1.md`: only the sentences of section 6 on the keys and the values of a `Record`. T-P6-312 holds the file, and the handoff names the sentences.
 
 ## Acceptance criteria
 - [ ] `keys` and `values` equal Node, also with integer-like keys, `__proto__` and no key at all
