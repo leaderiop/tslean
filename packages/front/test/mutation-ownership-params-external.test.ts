@@ -71,7 +71,7 @@ describe("R-External: a built-in's callback (case 3)", () => {
 describe("R-External: an external (case 1)", () => {
   it("names an external without a record by its id, and judges an untyped operand writable", () => {
     expect(messages(program(recs, ext("x:tsl-probe/tsl-probe#sink", undefined, [v("l:probe_xs", undefined)])))).toEqual([
-      "probe hands the parameter `probe_xs` to the external `tsl-probe/tsl-probe#sink`, whose contract declares no `modifies` clause: a write by the external would not reach the model (spec 007 R-External)",
+      "probe hands the parameter `probe_xs` to the external `tsl-probe/tsl-probe#sink`, and nothing says that it leaves the value unchanged: a write by the external would not reach the model (spec 007 R-External)",
     ])
   })
 })

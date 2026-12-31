@@ -143,7 +143,7 @@ const KEYWORDS = new Set([
   "any", "unknown", "never", "void", "null", "undefined", "symbol", "bigint", "object", "this",
   "var", "let", "const", "new", "in", "delete", "typeof", "instanceof", "yield", "await", "using",
   "arguments", "eval", "with", "switch", "case", "default", "break", "continue", "finally", "try", "catch",
-  "===", "!==", "==", "!=", "+", "++", "--", "**", "?.", "??", "...", "Record<string, V>",
+  "return", "string", "number", "boolean", "function", "Record<string, V>",
 ])
 
 /** Split a type text at its top-level `sep` (outside <>, (), [], {} and quotes). */
@@ -221,10 +221,11 @@ export function constructOf(code, message) {
   const ambient = /names an ambient declaration/.test(detail)
   detail = detail
     .replace(/v:[^\s,;)]+/g, "<decl>")
+    .replace(/ at line \d+/g, "") // where a refusal of an update found its reason (T-P6-330)
     .replace(/`([^`]*)`/g, (_m, inner) => {
       // A keyword or a built-in member (`Map#clear`, `RegExp#test`) is the construct; a keyword
-      // before a program name (`let x`) keeps the keyword.
-      if (KEYWORDS.has(inner) || new RegExp(`^${NAME}#${NAME}$`).test(inner)) return `\`${inner}\``
+      // before a program name (`let x`) keeps the keyword. An operator holds no letter or digit.
+      if (KEYWORDS.has(inner) || /^[^\w$\s"'`]+$/.test(inner) || new RegExp(`^${NAME}#${NAME}$`).test(inner)) return `\`${inner}\``
       const lead = new RegExp(`^(${NAME}) ${NAME}$`).exec(inner)
       return lead !== null && KEYWORDS.has(lead[1]) ? `\`${lead[1]} <name>\`` : "`<name>`"
     })

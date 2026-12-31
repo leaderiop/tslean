@@ -107,7 +107,7 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
   const extended = extendsBase(statement, env)
   if (extended !== undefined && "code" in extended) return extended
   if (((statement as unknown as { readonly typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0) {
-    return { code: "TSL-E122", node: statement, detail: "is generic, and only generic functions and types are instantiated: write the class at the concrete type, or use an interface with plain functions" }
+    return { code: "TSL-E122", node: statement, detail: "is generic: only generic functions and types are instantiated, so write the class at the concrete type, or use an interface with plain functions" }
   }
   if (extended !== undefined && "error" in extended) return errorClassShape(statement, extended, env.adapter)
   const base = extended?.shape

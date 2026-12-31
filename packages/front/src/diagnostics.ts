@@ -379,7 +379,7 @@ export const CODES = {
   // (`ownership/external.ts`).
   "TSL-E309": {
     block: "ownership",
-    title: "A call hands a value to an external without the matching contract clause",
+    title: "A call hands a value that can be written to code that the model does not hold",
     hint: "Pass a fresh copy (`[...xs]`, `{ ...o }`), or keep the external call outside the verified code; a function value whose body is not in the program counts as such an external.",
   },
   // Spec 007 §10, realm assumption enforcement (T-BUG-05/T-P3-12, CCR-EL-182):

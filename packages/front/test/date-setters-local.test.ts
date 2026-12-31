@@ -52,26 +52,27 @@ describe("Date setters on a local receiver (T-P6-53)", () => {
   })
 
   it("a setter on any other operand stays TSL-E313 and names the source that makes it shared (freshnessWitness)", () => {
+    // A local is updated in place where nothing bars it, so its refusal says what does (T-P6-330).
+    const LOST = "the value semantics cannot carry that update"
     const refused: Record<string, string> = {
-      onParam: "`Date#setUTCDate` mutates its receiver, the parameter `d`",
-      onField: "`Date#setUTCDate` mutates its receiver, the field `at` of the parameter `o`",
-      aliasLocal: "`Date#setUTCDate` mutates its receiver, the local `a`",
-      onCaptured: "`Date#setUTCDate` mutates its receiver, the local `d`",
-      outerBuilderInLambda: "`Date#setTime` mutates its receiver, the local `d`",
-      onModuleConstant: "`Date#setUTCDate` mutates its receiver, the module constant `EPOCH`",
-      stored: "`Date#setUTCDate` mutates its receiver, the local `d`",
-      resultKept: "`Date#setUTCDate` mutates its receiver, the local `d`",
-      reassigned: "`Date#setUTCDate` mutates its receiver, the local `d`",
-      inFinally: "`Date#setUTCDate` mutates its receiver, the local `d`",
+      onParam: `\`Date#setUTCDate\` mutates its receiver, the parameter \`d\`; ${LOST}`,
+      onField: `\`Date#setUTCDate\` mutates its receiver, the field \`at\` of the parameter \`o\`; ${LOST}`,
+      aliasLocal: "`Date#setUTCDate` mutates its receiver, the local `a`, and it does not start as a new value that the function made",
+      onCaptured: "`Date#setUTCDate` mutates its receiver, the local `d`, and a function inside the body uses it at line 52",
+      outerBuilderInLambda: "`Date#setTime` mutates its receiver, the local `d`, and a function inside the body uses it at line 61",
+      onModuleConstant: `\`Date#setUTCDate\` mutates its receiver, the module constant \`EPOCH\`; ${LOST}`,
+      stored: "`Date#setUTCDate` mutates its receiver, the local `d`, and it is used as a whole at line 86",
+      resultKept: "`Date#setUTCDate` mutates its receiver, the local `d`, and the update at line 93 is part of a larger expression",
+      reassigned: "`Date#setUTCDate` mutates its receiver, the local `d`, and it is assigned again at line 100",
+      inFinally: "`Date#setUTCDate` mutates its receiver, the local `d`, and it is updated in a `finally` block at line 109",
       // conservative: the number-hint coercion is `Date#valueOf`, whose catalogue result is its receiver
-      numberHintAfterSet: "`Date#setUTCDate` mutates its receiver, the local `d`",
+      numberHintAfterSet: "`Date#setUTCDate` mutates its receiver, the local `d`, and a call on it at line 116 may keep it or change it",
       // conservative: `new Date(a)` takes `a` as a bare argument
-      copyOfOwned: "`Date#setUTCDate` mutates its receiver, the local `a`",
+      copyOfOwned: "`Date#setUTCDate` mutates its receiver, the local `a`, and it is used as a whole at line 121",
     }
     for (const [name, text] of Object.entries(refused)) {
       expect(outcome(FILE, name), name).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
       expect(diagnostic(FILE, name)?.message, name).toContain(text)
-      expect(diagnostic(FILE, name)?.message, name).toContain("the value semantics cannot carry that update")
     }
   })
 

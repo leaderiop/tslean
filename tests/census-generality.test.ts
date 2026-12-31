@@ -117,7 +117,7 @@ function corpus() {
         diag("TSL-E208", REGEX, "src/a.ts", 5),
         diag("TSL-E217", "This declaration depends on a declaration that is not extracted: use uses v:src/a.ts#parse, and it is refused (TSL-E208)", "src/a.ts", 55),
         diag("TSL-E107", "Class types are outside the verified subset: class Bar (classes are outside v0 records)", "src/a.ts", 90),
-        diag("TSL-E122", "Generic declaration is outside the verified subset: g is generic — monomorphization lands in T-P0-19", "src/a.ts", 150),
+        diag("TSL-E122", "Generic declaration is outside the verified subset: g is generic: only generic functions and types are instantiated, so write the class at the concrete type", "src/a.ts", 150),
       ],
       translation: [
         { id: "v:src/a.ts#f", kind: "function", status: "emitted" },
@@ -134,11 +134,18 @@ describe("constructOf", () => {
   })
   it("replaces the program's names, never a built-in's", () => {
     expect(constructOf("TSL-E107", "Class types are outside the verified subset: class Foo (classes are outside v0 records)")).toBe(constructOf("TSL-E107", "Class types are outside the verified subset: class Bar (classes are outside v0 records)"))
-    expect(constructOf("TSL-E213", "Identifier does not resolve to a local or a collected declaration: callee parseInt names an ambient declaration (a .d.ts value the host provides)")).toBe("callee parseInt names an ambient declaration")
+    expect(constructOf("TSL-E213", "This name stands for no value of the program or the model: callee parseInt names an ambient declaration (a .d.ts value the host provides)")).toBe("callee parseInt names an ambient declaration")
     expect(constructOf("TSL-E231", "`var` hoists across blocks: module-level `nowFn` is mutable state — use a const")).toBe("module-level `<name>` is mutable state")
     expect(constructOf("TSL-E231", "`var` hoists across blocks: module-level `let zoneOffsetTs` is mutable state — use a const")).toBe("module-level `let <name>` is mutable state")
     expect(constructOf("TSL-E100", "A value typed `any` cannot be verified: `any`")).toBe("`any`")
-    expect(constructOf("TSL-E313", "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Map#clear` mutates its receiver, the module constant `cache`; the value semantics cannot carry that update")).toBe("`Map#clear` mutates its receiver, the module constant `<name>`")
+    expect(constructOf("TSL-E313", "A built-in changes a value in place where the model has no update for it: `Map#clear` mutates its receiver, the module constant `cache`; the value semantics cannot carry that update")).toBe("`Map#clear` mutates its receiver, the module constant `<name>`")
+  })
+  it("keeps an operator and the kind of an operand, and drops the line of a reason, so one gap is one key (T-P6-330)", () => {
+    expect(constructOf("TSL-E212", "The model has no such operation on operands of these types: `%` with a `bigint` operand: the model has arithmetic on numbers only")).toBe("`%` with a `bigint` operand")
+    expect(constructOf("TSL-E214", "This expression form is outside the verified subset: `&` works on the bits of a number, and the model has no bits: write arithmetic")).toBe("`&` works on the bits of a number, and the model has no bits")
+    const shared = (name: string, line: number) => constructOf("TSL-E313", `A built-in changes a value in place where the model has no update for it: \`Array#push\` mutates its receiver, the local \`${name}\`, and it is used as a whole at line ${line}: a local is updated in place only while no other name can hold its value`)
+    expect(shared("xs", 4)).toBe("`Array#push` mutates its receiver, the local `<name>`, and it is used as a whole")
+    expect(shared("out", 90)).toBe(shared("xs", 4))
   })
   it("keeps English words that follow a keyword", () => {
     expect(constructOf("TSL-E111", "This type parameter is not instantiated: unresolved substitution or type parameter")).toBe("unresolved substitution or type parameter")
@@ -205,7 +212,7 @@ describe("the idiom class (ADR-EL-001: a key that still names the program's own 
   })
 
   it("classes both spellings of the RegExp constructor (TSL-E205 `new RegExp`, TSL-E213 callee `RegExp`) as constructs", () => {
-    const k213 = constructOf("TSL-E213", "Identifier does not resolve to a local or a collected declaration: callee RegExp names an ambient declaration (a .d.ts value the host provides): its value is not in the program")
+    const k213 = constructOf("TSL-E213", "This name stands for no value of the program or the model: callee RegExp names an ambient declaration (a .d.ts value the host provides): its value is not in the program")
     expect(k213).toBe("callee RegExp names an ambient declaration")
     expect(projectNamesIn(k213, new Set(["parse", "Duration"]))).toEqual([])
     expect(isConsequence("TSL-E213", k213)).toBe(false)

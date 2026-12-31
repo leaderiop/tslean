@@ -455,7 +455,7 @@ export function externalHandOffs(program: TsirProgram, callers: CallersOf = CALL
             const label = externalLabel(expr, view)
             messages.add(
               clause === "uncontracted"
-                ? `${name} hands ${what} to the external \`${label}\`, whose contract declares no \`modifies\` clause: a write by the external would not reach the model (spec 007 R-External)`
+                ? `${name} hands ${what} to the external \`${label}\`, and nothing says that it leaves the value unchanged: a write by the external would not reach the model (spec 007 R-External)`
                 : clause === "modifies"
                 ? `${name} hands ${what} to the external \`${label}\`, whose contract declares that it modifies ${placeLabel(place)}: the model does not carry an external's write back to the call site (spec 007 R-External)`
                 : `${name} hands ${what} to the external \`${label}\`, whose contract declares that it captures ${placeLabel(place)}: a later write to the retained value would not reach the model (spec 007 R-External)`,

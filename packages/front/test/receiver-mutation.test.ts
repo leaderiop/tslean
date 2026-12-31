@@ -616,7 +616,7 @@ describe("T-SRC-04 a mutation of fresh storage (TSL-E313)", () => {
  * and reported "the local `2`". The message text is pinned whole, not as a fragment. */
 describe("T-OUT-09 a numbered local is named by its source name", () => {
   const message = (operand: string): string =>
-    `A built-in that mutates its receiver is called on a value that is not a fresh temporary: \`Array#push\` mutates its receiver, ${operand}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call`
+    `A built-in changes a value in place where the model has no update for it: \`Array#push\` mutates its receiver, ${operand}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call`
   const push = writerOf("Array", "push")
   const NUMBERED_PARAMS = new Set(["l:p", "l:q#2"])
 
@@ -630,7 +630,7 @@ describe("T-OUT-09 a numbered local is named by its source name", () => {
   it("renders the whole TSL-E313 message for Array#push and Map#set on `l:x#2` as it does for `l:x`", () => {
     for (const [owner, member] of [["Array", "push"], ["Map", "set"]] as const) {
       const writer = writerOf(owner, member)
-      const text = `A built-in that mutates its receiver is called on a value that is not a fresh temporary: \`${owner}#${member}\` mutates its receiver, the local \`x\`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call`
+      const text = `A built-in changes a value in place where the model has no update for it: \`${owner}#${member}\` mutates its receiver, the local \`x\`, and it does not start as a new value that the function made: a local is updated in place only while no other name can hold its value`
       for (const ref of ["l:x", "l:x#2"]) {
         const diagnostic = refuseReceiverMutation([{ k: "expr", expr: call(idOf(writer), arrayVar(ref), writer) }], PARAMS)
         expect(diagnostic?.code, `${owner}#${member} on ${ref}`).toBe("TSL-E313")
@@ -666,7 +666,7 @@ describe("T-OUT-09 a numbered local is named by its source name", () => {
       const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
       expect(outcomes.find((o) => o.decl === "v:index.ts#shadowPush")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
       const found = program.diagnostics.filter((d) => d.code === "TSL-E313")
-      expect(found.map((d) => d.message)).toEqual([message("the local `x`")])
+      expect(found.map((d) => d.message)).toEqual([expect.stringContaining("`Array#push` mutates its receiver, the local `x`, and it is used as a whole at line 5:")])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

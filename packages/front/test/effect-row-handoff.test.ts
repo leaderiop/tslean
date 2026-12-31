@@ -147,7 +147,7 @@ describe("T-P5-13 R-External over hand-built TSIR", () => {
     expect(handedTo("pkg:effect/Effect#succeed")).toEqual([])
     const port = handedTo("pkg:effect/Context#Service.op")
     expect(port).toHaveLength(1)
-    expect(port[0]).toContain("the external `pkg:effect/Context#Service.op`, whose contract declares no `modifies` clause")
+    expect(port[0]).toContain("the external `pkg:effect/Context#Service.op`, and nothing says that it leaves the value unchanged")
     expect(handedTo("pkg:effect/Effect#runSync")).toHaveLength(1)
   })
 })

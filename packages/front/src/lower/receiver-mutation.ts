@@ -685,7 +685,7 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
     }
     const bare = localOf(e)
     if (bare !== undefined) {
-      bar(bare, `another place takes it as a whole ${atLine(e)}: ${SHARED}`)
+      bar(bare, `it is used as a whole ${atLine(e)}: a local is updated in place only while the function reads parts of it and no other name can hold its value`)
       return
     }
     if (e.k === "field" || e.k === "index") {
@@ -731,8 +731,9 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
   }
   visitStmts(body, root, false)
   for (const { local, frame, at } of [...occurrences, ...candidates.map((c) => ({ ...c, at: c.call }))]) {
-    if (declared.get(local) === frame) continue
-    bar(local, declared.has(local) ? `a function inside the body uses it ${atLine(at)}: ${SHARED}` : `it does not start as a new value that the function made: ${SHARED}`)
+    // A value that the function did not make cannot be updated wherever it is used, so that reason goes before the others.
+    if (!declared.has(local)) bad.set(local, `it does not start as a new value that the function made: ${SHARED}`)
+    else if (declared.get(local) !== frame) bar(local, `a function inside the body uses it ${atLine(at)}: ${SHARED}`)
   }
   // A `for…of` over the builder whose body updates it: JavaScript's iteration is live, the emitted one a snapshot.
   for (const { local, body: loop } of iterated) {

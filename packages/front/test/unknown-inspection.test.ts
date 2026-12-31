@@ -172,7 +172,7 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     ["refused.ts", "shown", "TSL-E101", 15, "an `unknown` value used as the operand of an implicit ToString"],
     ["refused.ts", "asString", "TSL-E101", 17, "an `unknown` value used as the argument of `String(…)`"],
     ["refused.ts", "cast", "TSL-E101", 21, "an `unknown` value used as the operand of a cast or a non-null assertion"],
-    ["refused.ts", "caught", "TSL-E101", 28, "a caught value is `unknown`: the thrown-value boundary is not an inspected `unknown`"],
+    ["refused.ts", "caught", "TSL-E101", 28, "the handler uses the value that it caught, and nothing in the model says what that value is"],
     ["refused.ts", "recordHasA", "TSL-E201", 34, "`in` operator"],
     ["refused.ts", "firstPlus", "TSL-E101", 41, "narrowed it to an array of typed elements (`v is number[]`)"],
     ["refused.ts", "numKey", "TSL-E101", 50, "an `unknown` value used as the object of an element read"],

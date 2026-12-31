@@ -106,7 +106,7 @@ describe("T-P6-72 R-External applies the port contract only where it is recorded
     expect(violationDecls(program)).toEqual(ACCEPTED.slice().sort())
     for (const v of externalHandOffViolations(program)) {
       expect(v.code).toBe("TSL-E309")
-      expect(v.message).toContain("to the external `pkg:effect/Context#Service.op`, whose contract declares no `modifies` clause")
+      expect(v.message).toContain("to the external `pkg:effect/Context#Service.op`, and nothing says that it leaves the value unchanged")
     }
   })
 

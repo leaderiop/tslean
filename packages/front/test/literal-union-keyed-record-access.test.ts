@@ -180,7 +180,7 @@ describe("a key that is not total, or a receiver that is not a `const` object li
     expect(at("withSpread").join("\n")).toMatch(/the literal holds a spread, a method or an accessor, so its keys are not its static names/)
     expect(at("withComputed").join("\n")).toMatch(/the literal holds a computed or numeric name whose key is not static/)
     // the key's own refusal, reported once: never a second "not a plain read" refusal of the match
-    expect(at("refusedKey")).toEqual([expect.stringMatching(/unsupported binary operator/)])
+    expect(at("refusedKey")).toEqual([expect.stringMatching(/`\|` works on the bits of a number/)])
   })
 
   it("a lone-surrogate member that is not an own key and a member no source literal spells are refused", async () => {

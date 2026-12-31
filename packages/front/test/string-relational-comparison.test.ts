@@ -126,12 +126,12 @@ describe("relational comparison on strings and string | number operands lowers t
       const span = spans.get(fn)
       return program.diagnostics.find((d) => d.code === "TSL-E212" && d.span.file === INPUT && span !== undefined && d.span.start >= span.start && d.span.end <= span.end)?.message
     }
-    expect(message("boolLess")).toMatch(/relational comparison on non-numeric operands: a `boolean` operand/)
+    expect(message("boolLess")).toMatch(/`<` with a `boolean` operand: the model compares numbers and strings only/)
     expect(message("bigintUnionLess")).toMatch(/a union with a `bigint` member \(only string and number members are compared\)/)
     expect(message("optionalLess")).toMatch(/an optional operand \(`undefined` or `null` is not compared\)/)
     expect(message("boolUnionLess")).toMatch(/a union with a `boolean` member/)
     // The right operand is judged too: a string on the left does not admit it.
-    expect(message("stringLessBoolUnion")).toMatch(/relational comparison on non-numeric operands: a union with a `boolean` member/)
+    expect(message("stringLessBoolUnion")).toMatch(/`<` with a union with a `boolean` member/)
     expect(message("objectLess")).toMatch(/a value of the record `Box`/)
   })
 

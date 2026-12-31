@@ -110,6 +110,6 @@ describe("record literals through the whole pipeline (T-P0-24)", () => {
     expect(byName("mixedLocal")).toBeUndefined()
     const messages = program.diagnostics.filter((d) => d.span.file.endsWith("expr/input.ts")).map((d) => d.message)
     expect(messages.some((m) => m.includes("may hold an explicit undefined"))).toBe(true)
-    expect(messages.some((m) => m.includes("unsupported object literal member"))).toBe(true)
+    expect(messages.some((m) => m.includes("a method in an object literal"))).toBe(true)
   })
 })

@@ -1,6 +1,6 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { CODES } from "../src/diagnostics.ts"
 import { extractTypeValid } from "../src/extract.ts"
@@ -19,6 +19,15 @@ interface Row {
   /** A part of the old text, which no refusal of the program has any more. */
   readonly was: string
   readonly says: string
+  /** The files beside the program. */
+  readonly files?: Readonly<Record<string, string>>
+}
+
+/** A package whose one function takes a list. */
+const PACKAGE = {
+  "node_modules/pkg/package.json": '{ "name": "pkg", "version": "1.0.0", "type": "module", "types": "index.d.ts", "main": "index.js" }',
+  "node_modules/pkg/index.d.ts": "export declare function take(xs: number[]): number\n",
+  "node_modules/pkg/index.js": "export const take = (xs) => xs.length\n",
 }
 
 const FN = "export function f(n: number): number {\n"
@@ -39,9 +48,10 @@ const ROWS: readonly Row[] = [
   { name: "a sum of bigints", program: "export const f = (a: bigint, b: bigint): bigint => a + b", code: "TSL-E212", at: "1:52", was: "neither both numeric", says: "`+` with a `bigint` operand: the model adds two numbers, or joins text" },
   { name: "a power of bigints", program: "export const f = (a: bigint, b: bigint): bigint => a ** b", code: "TSL-E212", at: "1:52", was: "`+` operand mix", says: "`**` with a `bigint` operand" },
   { name: "a label that is no literal", program: `${FN}  switch (n) {\n    case n + 1: return 1\n    default: return 0\n  }\n}`, code: "TSL-E235", at: "3:5", was: "Switch fall-through with a non-empty case body: a switch case label", says: "This `switch` clause or its label is outside the verified subset: a switch case label must be" },
-  { name: "a generic class", program: "export class Box<T> { constructor(readonly v: T) {} }", code: "TSL-E122", at: "1:1", was: "T-P0-19", says: "class Box is generic, and only generic functions and types are instantiated" },
+  { name: "a list handed to a package", files: PACKAGE, program: 'import { take } from "pkg"\nexport function f(xs: number[]): number {\n  return take(xs)\n}', code: "TSL-E309", at: "2:1", was: "contract", says: "the parameter `xs` to the external `pkg#take`, and nothing says that it leaves the value unchanged" },
+  { name: "a generic class", program: "export class Box<T> { constructor(readonly v: T) {} }", code: "TSL-E122", at: "1:1", was: "T-P0-19", says: "class Box is generic: only generic functions and types are instantiated" },
   { name: "a caught value that is used", program: "export function f(n: number, t: string): string {\n  try { return n.toLocaleString(t) } catch (e) { throw e }\n}", code: "TSL-E101", at: "2:56", was: "T-P0-18", says: "the handler uses the value that it caught" },
-  { name: "a push before a second name", program: `${FN}  const ys: number[] = []\n  ys.push(n)\n  const zs = ys\n  return zs.length\n}`, code: "TSL-E313", at: "3:3", was: "not a fresh temporary", says: `${PUSH}another place takes it as a whole at line 4: a local is updated in place only while no other name can hold its value` },
+  { name: "a push before a second name", program: `${FN}  const ys: number[] = []\n  ys.push(n)\n  const zs = ys\n  return zs.length\n}`, code: "TSL-E313", at: "3:3", was: "not a fresh temporary", says: `${PUSH}it is used as a whole at line 4: a local is updated in place only while the function reads parts of it and no other name can hold its value` },
   { name: "a push into a captured list", program: `${FN}  const ys: number[] = []\n  const g = (): number => ys.length\n  ys.push(n)\n  return g()\n}`, code: "TSL-E313", at: "4:3", was: "not a fresh temporary", says: `${PUSH}a function inside the body uses it at line 3` },
   { name: "a push whose result is used", program: `${FN}  const ys: number[] = []\n  return ys.push(n)\n}`, code: "TSL-E313", at: "3:10", was: "not a fresh temporary", says: `${PUSH}the update at line 3 is part of a larger expression` },
   { name: "a push into a value that has another name", program: "export function f(xs: number[]): number {\n  const ys = xs\n  ys.push(1)\n  return ys.length\n}", code: "TSL-E313", at: "3:3", was: "not a fresh temporary", says: `${PUSH}it does not start as a new value that the function made` },
@@ -64,11 +74,14 @@ const TAKEN: readonly (readonly [string, string])[] = [
   ["a handler without a name", `export function f(n: number): string {\n  try {\n    if (n > 1) throw new Error("a")\n    return "b"\n  } catch {\n    return "c"\n  }\n}`],
 ]
 
-async function read(program: string): Promise<readonly { readonly code: string; readonly message: string; readonly hint?: string | undefined; readonly span: { readonly line: number; readonly column: number } }[]> {
+async function read(program: string, files: Readonly<Record<string, string>> = {}): Promise<readonly { readonly code: string; readonly message: string; readonly hint?: string | undefined; readonly span: { readonly line: number; readonly column: number } }[]> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-messages-"))
   try {
     writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", lib: ["ESNext"], strict: true, noUncheckedIndexedAccess: true, types: [], module: "esnext", moduleResolution: "bundler" }, include: ["*.ts"] }))
-    writeFileSync(join(dir, "a.ts"), program)
+    for (const [file, text] of Object.entries({ ...files, "a.ts": program })) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true })
+      writeFileSync(join(dir, file), text)
+    }
     return (await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })).program.diagnostics
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -76,8 +89,8 @@ async function read(program: string): Promise<readonly { readonly code: string; 
 }
 
 describe("a refusal names its cause (T-P6-330)", () => {
-  it.each(ROWS)("$name", async ({ program, code, at, was, says }) => {
-    const found = await read(program)
+  it.each(ROWS)("$name", async ({ program, files, code, at, was, says }) => {
+    const found = await read(program, files)
     expect(found.map((d) => `${d.code} ${d.span.line}:${d.span.column}`)).toContain(`${code} ${at}`)
     expect(found.find((d) => d.code === code && `${d.span.line}:${d.span.column}` === at)!.message).toContain(says)
     expect(found.filter((d) => `${d.message} ${d.hint ?? ""}`.includes(was))).toEqual([])

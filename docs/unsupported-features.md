@@ -357,7 +357,7 @@ export class Blocks { readonly a: number = 1; static { const n = 1; if (n > 1) t
 
 ### TSL-E122: Generic declaration is outside the verified subset
 
-Instead: Call the generic at concrete type arguments so monomorphization can instantiate it; generic type declarations, polymorphic recursion and higher-rank uses stay outside v0.
+Instead: Call the generic at concrete type arguments so monomorphization can instantiate it; a generic class, a generic function that calls itself at type parameters of its own, and a function value that is generic itself are outside the subset.
 
 ```ts
 export function conditionalOpen<T>(x: T, f: (y: Elem<T>) => number): number { return x === undefined ? 0 : f.length }
@@ -461,7 +461,7 @@ export function thisOutside(this: { readonly a: number }): number { return this.
 export class Reads extends Methods { read(): () => number { return super.twice } }
 ```
 
-### TSL-E212: `+` operand mix has no implicit coercion in v0
+### TSL-E212: The model has no such operation on operands of these types
 
 Instead: Make both operands numbers, or convert explicitly with String(...) or Number(...).
 
@@ -472,9 +472,9 @@ export function bigintLess(a: bigint): boolean { return a < 2n }
 export function bigintSubtract(a: bigint, b: bigint): bigint { return a - b }
 ```
 
-### TSL-E213: Identifier does not resolve to a local or a collected declaration
+### TSL-E213: This name stands for no value of the program or the model
 
-Instead: Declare the value in the lowered function or at module level.
+Instead: Declare the value in the function or at module level, or write the call or the constant of the standard library that you need in terms of what the model has.
 
 ```ts
 export function importedNamespace(): number { return other.one }
@@ -589,7 +589,7 @@ export let shared = 0
 
 ### TSL-E232: Function declaration inside a block
 
-Instead: Declare at module level (P0-08) or bind an arrow to a const.
+Instead: Declare at module level or bind an arrow to a const.
 
 ```ts
 export function inner(n: number): number { if (n > 0) { function f(): number { return 1 } return f() } return 0 }
@@ -612,9 +612,9 @@ Instead: Read the properties through explicit field accesses.
 export function f(o: { readonly a: number }): number { with (o) { return 1 } }
 ```
 
-### TSL-E235: Switch fall-through with a non-empty case body
+### TSL-E235: This `switch` clause or its label is outside the verified subset
 
-Instead: End every clause that has a body, except the last one, with break, continue, return or throw; clauses without a body share the next one's.
+Instead: End every clause that has a body, except the last one, with break, continue, return or throw (clauses without a body share the next one's), and write each label as a literal; for other tests use `if`/`else if`.
 
 ```ts
 export function fallsThrough(k: "a" | "b"): number { let n = 0; switch (k) { case "a": n = 1; case "b": n += 2 } return n }
@@ -640,7 +640,7 @@ export function* generator(): Generator<number> { yield 1 }
 
 ### TSL-E239: catch binds an unknown-thrown value without rethrowing
 
-Instead: Around an opaque external call the handler may only rethrow; handle known errors before the try.
+Instead: Leave the call that may throw anything outside the `try`, so that the caller gets its error, and check what can go wrong before the call.
 
 ```ts
 export function e239(n: number, tag: string): string { try { return n.toLocaleString(tag) } catch { return "" } }
@@ -874,7 +874,7 @@ Instead: Pass the value as a parameter, or read it before the async call and han
 export async function e308(n: number): Promise<number> { const a = shared; await awaited(n); return a + shared }
 ```
 
-### TSL-E309: A call hands a value to an external without the matching contract clause
+### TSL-E309: A call hands a value that can be written to code that the model does not hold
 
 Instead: Pass a fresh copy (`[...xs]`, `{ ...o }`), or keep the external call outside the verified code; a function value whose body is not in the program counts as such an external.
 
@@ -893,9 +893,9 @@ export function besideFields(p: { readonly a: number }): number { return new Pro
 export function newProxy(p: P): number { return new Proxy(p, {}).a }
 ```
 
-### TSL-E313: A built-in that mutates its receiver is called on a value that is not a fresh temporary
+### TSL-E313: A built-in changes a value in place where the model has no update for it
 
-Instead: Build a new value instead (`[...xs, v]`, `new Map([...m, [k, v]])`, `[...xs].sort()`, a `reduce` accumulator); an in-place update is only carried once backward functions land (T-P3-05).
+Instead: Build a new value instead (`[...xs, v]`, `new Map([...m, [k, v]])`, `[...xs].sort()`, a `reduce` accumulator), or update a new local that only this function uses, and hand it out with `return` at the end.
 
 ```ts
 export function pushesParameter(xs: number[]): number { xs.push(1); return xs.length }
@@ -905,7 +905,7 @@ export function reversesTuple(t: [number, number]): number { t.reverse(); return
 
 ### TSL-E314: An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold
 
-Instead: Rebuild the value instead (`o = { ...o, f: v }`, `xs = [...xs.slice(0, i), v, ...xs.slice(i + 1)]`); an in-place update is only carried once backward functions land (T-P3-05).
+Instead: Rebuild the value instead (`o = { ...o, f: v }`, `xs = [...xs.slice(0, i), v, ...xs.slice(i + 1)]`).
 
 ```ts
 export function interiorAssign(o: { a: number }): number { o.a = 1; return o.a }

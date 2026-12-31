@@ -109,7 +109,7 @@ describe("T-CHK-42 a function-typed record field as a callee", () => {
     expect(outcomeOf("namespaceCall")).toMatchObject({ status: "refused", codes: ["TSL-E213"] })
     expect(outcomeOf("getterCall")).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
     for (const line of [source.findIndex((l) => l.startsWith("export const methodCall =")) + 1, source.findIndex((l) => l.startsWith("export const namespaceCall =")) + 1]) {
-      expect(program.diagnostics.filter((d) => d.span.file === REL && d.span.line === line).map((d) => d.message)).toEqual(["Identifier does not resolve to a local or a collected declaration: callee does not resolve to a local or a collected declaration"])
+      expect(program.diagnostics.filter((d) => d.span.file === REL && d.span.line === line).map((d) => d.message)).toEqual(["This name stands for no value of the program or the model: callee does not resolve to a local or a collected declaration"])
     }
   })
 

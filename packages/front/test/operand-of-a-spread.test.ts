@@ -25,7 +25,7 @@ const REFUSED: Readonly<Record<string, readonly [string, string]>> = {
   excessKey: ["TSL-E305", "reflective operation on l:r"],
   atTuple: ["TSL-E116", "`never` is unresolvable"],
   noPlace: ["TSL-E116", "`never` is unresolvable"],
-  tupleArgument: ["TSL-E214", "unsupported expression form"],
+  tupleArgument: ["TSL-E214", "this call takes a fixed number of arguments"],
   restOfTuple: ["TSL-E214", "a spread argument of lengths that is not an array, a Set, a Map or a string"],
 }
 

@@ -307,7 +307,7 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
     await exprFixture(({ lowerByName, diagnostics }) => {
       const accessor = lowerByName("withMethod")
       expect(accessor).toMatchObject({ code: "TSL-E214" })
-      expect((accessor as Diagnostic).message).toContain("unsupported object literal member")
+      expect((accessor as Diagnostic).message).toContain("a `get` accessor in an object literal")
       expect(diagnostics.filter((d) => d.code === "TSL-E214")).toHaveLength(1)
     })
   })

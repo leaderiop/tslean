@@ -81,7 +81,7 @@ describe("thrown-type unions (T-P0-18)", () => {
     const { refused } = applyThrownTypes(program as never, analysis as never)
     expect(refused.map((r) => r.code)).toEqual(["TSL-E240"])
     expect(refused[0]!.message).toBe(
-      "probe throws 6 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything); " +
+      "probe throws 6 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (a call that the model does not hold may throw anything); " +
         "the built-in's own SyntaxError; the literal \"boom\"; a Failure value; a num value) — v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)",
     )
   })

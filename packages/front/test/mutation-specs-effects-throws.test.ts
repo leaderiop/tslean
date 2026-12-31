@@ -105,7 +105,7 @@ describe("applyThrownTypes", () => {
     expect(refused).toEqual([{
       decl: "v:input.ts#f",
       code: "TSL-E240",
-      message: "f throws 8 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything); "
+      message: "f throws 8 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (a call that the model does not hold may throw anything); "
         + "the built-in's own SyntaxError; the built-in's own pkg/es/Thing; a opaque value; the literal \"boom\"; a Fault value; a num value) — "
         + "v0 requires a single thrown type (no throw sum is modelled; the Error constructors are one type)",
     }])

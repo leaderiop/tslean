@@ -69,7 +69,7 @@ describe("an external over an operand whose encoding drops what it may read (T-P
   it.each(REFUSED)("%s: %s may read what %s loses, refused TSL-E214 at the call", (name, external, operand, loss) => {
     expect(outcomeOf(name)).toEqual({ status: "refused", codes: ["TSL-E214"] })
     const line = source.split("\n").findIndex((text) => text.startsWith(`export const ${name} =`)) + 1
-    const message = `line ${line}: \`${external}\` may read what the model drops from its operands: ${operand} ${loss}, so two calls with different results would be provably equal (T-P6-293)`
+    const message = `line ${line}: \`${external}\` may read what the model drops from its operands: ${operand} ${loss}, so two calls with different results would be provably equal`
     expect(program.diagnostics.filter((d) => d.code === "TSL-E214" && d.message.endsWith(message))).toHaveLength(1)
   })
 

@@ -81,7 +81,7 @@ describe("the error constructors (T-P6-17)", () => {
     ["isTypeError", "TSL-E213", "identifier TypeError names an ambient declaration"],
     ["sameError", "TSL-E303", "opaque and opaque"],
     ["stringAndError", "TSL-E240", 'stringAndError throws 2 distinct types (the literal "negative"; an error built by `new Error(...)` or a NativeError)'],
-    ["errorAndExternal", "TSL-E240", "errorAndExternal throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (an opaque external call may throw anything))"],
+    ["errorAndExternal", "TSL-E240", "errorAndExternal throws 2 distinct types (an error built by `new Error(...)` or a NativeError; an unknown value (a call that the model does not hold may throw anything))"],
   ]
   for (const [name, code, detail] of refused) {
     it(`${name} stays refused ${code}, located: ${detail}`, () => {

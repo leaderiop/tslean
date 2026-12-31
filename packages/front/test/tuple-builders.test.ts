@@ -90,8 +90,9 @@ describe("T-P6-300 a write in place on a tuple (TSL-E313)", () => {
     expect(at("throughName").map((d) => d.message)).toEqual([expect.not.stringContaining(tuple)])
     // An optional tuple is one; an optional array is not, and says who holds it.
     for (const name of ["optionalPop", "nullablePop", "nullishPop"]) expect(at(name).map((d) => d.message), name).toEqual([expect.stringContaining(`the local \`t\`, ${tuple}`)])
-    const held = { arrayParameter: "the parameter `xs`", arrayField: "the field `xs` of the parameter `r`", arrayConditional: "a library constant", absentEntry: "the local `e`", absentEntryNull: "the local `e`" }
+    const held = { arrayParameter: "the parameter `xs`", arrayField: "the field `xs` of the parameter `r`", arrayConditional: "a library constant" }
     for (const [name, who] of Object.entries(held)) expect(at(name).map((d) => d.message), name).toEqual([expect.stringContaining(`${who}; the value semantics cannot carry that update`)])
+    for (const name of ["absentEntry", "absentEntryNull"]) expect(at(name).map((d) => d.message), name).toEqual([expect.stringContaining("the local `e`, and it does not start as a new value that the function made")])
   })
 })
 
