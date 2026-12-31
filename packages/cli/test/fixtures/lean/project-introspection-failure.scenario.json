@@ -59,7 +59,7 @@
         "diagnostics": [
           {
             "file": "<verdict>/Verdict.lean",
-            "line": 2270,
+            "line": 1,
             "column": 0,
             "severity": "error",
             "message": "import ProjProofs failed, environment already contains 'TsLeanProject.Index.double' from TsLeanProject.Index"
@@ -82,7 +82,7 @@
         "diagnostics": [
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 2270,
+            "line": 1,
             "column": 0,
             "severity": "error",
             "message": "import TsLeanProject.Index failed, environment already contains 'TsLeanProject.Index.double' from ProjProofs"

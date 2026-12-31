@@ -1,4 +1,4 @@
-import type { InspectProgram } from "./adapter.ts"
+import type { InspectProgram, LeanDiagnostic } from "./adapter.ts"
 
 /** How a program of ours reads libraries that are not ours (T-P6-465).
  *
@@ -34,6 +34,20 @@ import type { InspectProgram } from "./adapter.ts"
 
 /** The program with its library before it. */
 export const wholeText = ({ library, text }: InspectProgram): string => `${library?.text ?? ""}${text}`
+
+/** The file that Lean reads for `program`, and what Lean says of that file (`name`) told of the program itself (T-P6-783). Its library is
+ * loaded or stands before it as text, and a reader must not see another line for the one than for the other. A line of the part before the
+ * program is given by the name of that part: the library, whose text it is, or the imports. */
+export function programFile(program: InspectProgram, loaded: boolean): { readonly text: string; readonly told: (said: readonly LeanDiagnostic[], name: string) => readonly LeanDiagnostic[] } {
+  const { library } = program
+  const before = library === undefined ? "" : loaded ? `import Lean\nimport ${library.module}\n` : library.text
+  const lines = before.split("\n").length - 1
+  const part = (name: string): string => (loaded ? `${name} (imports)` : name.replace(/[^/]*$/, () => `${library!.module}.lean`))
+  return {
+    text: `${before}${program.text}`,
+    told: (said, name) => said.map((d) => (d.file !== name || lines === 0 ? d : d.line > lines ? { ...d, line: d.line - lines } : { ...d, file: part(name) })),
+  }
+}
 
 /** The environment variables that `LeanToolchain.inspect` sets for the program. */
 export const INSPECT_ENV = { searchPath: "TSL_INSPECT_PATH", report: "TSL_INSPECT_REPORT", key: "TSL_INSPECT_KEY" } as const

@@ -36,6 +36,7 @@ export interface InspectProgram extends LeanProgram {
 export interface LeanDiagnostic {
   /** Workspace-relative, `/`-separated, no `./` prefix; `<name>/<file>` for an elaborated program. */
   readonly file: string
+  /** Of a program with a `library`: counted from the first line of the program itself, in both forms of the library (`programFile`). */
   readonly line: number
   readonly column: number
   readonly severity: "error" | "warning" | "info"

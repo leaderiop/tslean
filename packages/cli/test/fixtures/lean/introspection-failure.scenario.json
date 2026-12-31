@@ -49,7 +49,7 @@
         "diagnostics": [
           {
             "file": "<introspection>/Introspect.lean",
-            "line": 2270,
+            "line": 1,
             "column": 0,
             "severity": "error",
             "message": "unknown module prefix 'TsLeanCorpus'\n\nNo directory 'TsLeanCorpus' or file 'TsLeanCorpus.olean' in the search path entries:\n./.lake/build/lib/lean\n{{sysroot}}/lib/lean"

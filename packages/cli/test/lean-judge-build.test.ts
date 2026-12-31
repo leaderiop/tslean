@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { LeanInspection, LeanLibrary } from "../src/lean/index.ts"
 import { sha256 } from "../src/lean/judge-build.ts"
-import { JUDGE, compiledJudge, judgeBuilt } from "../src/lean/judge.ts"
+import { JUDGE, auditLibrary, compiledJudge, judgeBuilt } from "../src/lean/judge.ts"
 
 /* T-P6-614: our program is loaded as the repository compiled it as long as the file has the hash that a build of the committed text gave. */
 
@@ -94,6 +94,37 @@ def report (line : String) : IO Unit := do
     expect(ask(whole).report).toEqual(["one"])
     // The text is not looked at, so the bytes are what is run.
     expect(ask(whole, TWO).report).toEqual(["one"])
+  })
+
+  describe("an error, by the line of the program itself (T-P6-783)", () => {
+    const said = (text: string, bytes: Uint8Array | null, of = ONE) => lean.inspect(repo, { name: "small", file: "Ask.lean", text, library: of }, { folders: [], compiled: bytes })
+
+    it("is the same whether the library was loaded or read: on the first line, and on a later one", () => {
+      const text = "#eval report nowhere\n\n#eval report said\n  #eval report elsewhere\n"
+      const loaded = said(text, whole)
+      expect(loaded).toEqual({ ...said(text, null), loaded: true })
+      expect(loaded.diagnostics.map((d) => [d.file, d.line, d.severity])).toEqual([["<small>/Ask.lean", 1, "error"], ["<small>/Ask.lean", 4, "error"]])
+    })
+
+    it("in the part before the program it is named by that part, with its line there", () => {
+      // The last line of the text and the first of the program lie side by side.
+      const text = said("#eval nowhere\n", null, { ...ONE, text: `${ONE.text}#eval before\n` }).diagnostics
+      expect(text.map((d) => [d.file, d.line])).toEqual([["<small>/Small.lean", ONE.text.split("\n").length], ["<small>/Ask.lean", 1]])
+      const imports = said("#eval nowhere\n", ofAnotherLean()).diagnostics
+      expect(imports.length).toBeGreaterThan(0)
+      for (const d of imports) {
+        expect(d.file).toBe("<small>/Ask.lean (imports)")
+        expect([1, 2]).toContain(d.line)
+      }
+    })
+
+    it("is what the audit prints when it does not complete, in both forms", () => {
+      write(ONE.text)
+      // `ONE` in the place of our program: it has none of the names that the audit asks for.
+      const audit = (bytes: Uint8Array | null) => auditLibrary({ ...lean, inspect: (ws, program) => lean.inspect(ws, { ...program, library: ONE }, { folders: [], compiled: bytes }) }, repo, "Small").findings.map((f) => f.detail)
+      expect(audit(whole)).toEqual(audit(null))
+      expect(audit(whole).join("\n")).toMatch(/^the kernel audit of Small did not complete \(exit 1\):\n<audit>\/KernelAudit\.lean:1:\d+: error/m)
+    })
   })
 
   it("not there, or older than its text: it is built", async () => {

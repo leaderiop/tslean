@@ -7,7 +7,7 @@ import type { CallOptions, LeanToolchain, OtherProgram } from "./adapter.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
 import type { LakeBinary } from "./discovery.ts"
 import { helperEnded, watchedCommand } from "./helper-watch.ts"
-import { INSPECT_ENV, readReport, wholeText } from "./inspect.ts"
+import { INSPECT_ENV, programFile, readReport } from "./inspect.ts"
 import { compiledLibrary } from "./judge-build.ts"
 import { isRelease, pinnedToolchain } from "./version.ts"
 import { openWall } from "./wall.ts"
@@ -100,14 +100,16 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
           writeFileSync(copy, compiled)
           writeFileSync(join(dir, "setup.json"), JSON.stringify({ name: "Program", isModule: false, plugins: [], options: {}, dynlibs: [], importArts: { [library.module]: [[copy]] } }), "utf8")
         }
-        writeFileSync(file, compiled === null ? wholeText(program) : `import Lean\nimport ${library!.module}\n${program.text}`, "utf8")
+        const read = programFile(program, compiled !== null)
+        writeFileSync(file, read.text, "utf8")
         writeFileSync(report, "", "utf8")
         const asked = { [INSPECT_ENV.searchPath]: options.folders === undefined ? modulePath(workspace) : [...options.folders, join(path, "../../lib/lean")].join(":"), [INSPECT_ENV.report]: report, [INSPECT_ENV.key]: key }
         const call = options.wall === undefined
           ? { args: [...loaded, file], program: { path, env: plainEnv(asked) } }
           : walled(options.wall.start(path, [...loaded, file], { cwd: dir, writes: [dir], reads: options.reads ?? [], env: asked }), ["lean", program.file])
         const r = run(call.args, dir, call.program)
-        return { exit: r.exit, ...parseLeanDiagnostics(r.output.split(dir).join(`<${program.name}>`), workspace), report: readReport(readFileSync(report, "utf8"), key), ...(loaded.length === 0 ? {} : { loaded: true as const }) }
+        const { diagnostics, lines } = parseLeanDiagnostics(r.output.split(dir).join(`<${program.name}>`), workspace)
+        return { exit: r.exit, diagnostics: read.told(diagnostics, `<${program.name}>/${program.file}`), lines, report: readReport(readFileSync(report, "utf8"), key), ...(loaded.length === 0 ? {} : { loaded: true as const }) }
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
