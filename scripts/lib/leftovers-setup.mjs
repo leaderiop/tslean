@@ -7,6 +7,7 @@ import { expect, inject } from "vitest"
 const run = inject("TSL_RUN_MARK") ?? process.env.TSL_RUN_MARK?.split(":")[0]
 const file = path.relative(process.cwd(), expect.getState().testPath ?? "?")
 if (run) process.env.TSL_RUN_MARK = `${run}:${file}`
-// In a run that compares the records: which files share this process, in their order (scripts/lib/net.mjs, T-P6-749).
+// In a run that compares the records (scripts/lib/net.mjs, T-P6-749): the file waits for its marks, and those that share this process are noted in their order.
+// Loaded only there: else it would be in the key of every file.
 const mix = inject("netMix")
-if (mix) appendFileSync(mix, `${process.pid} ${file}\n`)
+if (mix && (await (await import("./run-marks.mjs")).mayBegin(mix, file))) appendFileSync(mix, `${process.pid} ${file}\n`)

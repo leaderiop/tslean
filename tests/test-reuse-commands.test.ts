@@ -181,6 +181,7 @@ describe.runIf(linux)("the commands", () => {
   /** The steps of the real repository have nothing to judge here: they were made an hour ago. */
   const installNet = (workers = 1) => {
     install()
+    put("tests/support/random.ts", readFileSync(path.join(import.meta.dirname, "support/random.ts"), "utf8"))
     put("tests/known-failures.json", "[]\n")
     put("vitest.config.ts", `export default { test: { isolate: false, pool: "forks", maxWorkers: ${workers}, projects: [{ test: { name: "unit", include: ["packages/*/test/*.test.ts"], exclude: [], setupFiles: ["scripts/lib/leftovers-setup.mjs"], testTimeout: 30000, hookTimeout: 30000 } }] } }\n`)
     commit("known")
@@ -235,7 +236,7 @@ describe.runIf(linux)("the commands", () => {
     expect(part.text).toContain("net: 2 of the 3 files compared; not compared: ")
     expect(part.text).not.toMatch(/WRONG|RED/)
     expect(existsSync(path.join(dir, "long-ended"))).toBe(true)
-    expect(existsSync(path.join(dir, "third")), "no test of the held file runs").toBe(false)
+    expect(existsSync(path.join(dir, "third")), part.text).toBe(false)
     const rest = net()
     expect(rest, rest.text).toMatchObject({ status: 0 })
     expect(rest.text).toContain("net: 1 of the 1 files compared\n")
@@ -254,11 +255,11 @@ describe.runIf(linux)("the commands", () => {
     expect(other.text).toContain("Of the first one: the environment (TSL_MIN_FREE_GB) changed")
     // A landing waits: no part, until something waits for 36 hours.
     const ticket = path.join(dir, "slots", "wait-a")
-    put(path.relative(root, ticket), JSON.stringify({ kind: "suite", train: true, token: "a", pid: process.pid, startedAt: Date.now() }))
+    put(path.relative(root, path.join(ticket, "owner.json")), JSON.stringify({ kind: "suite", train: true, token: "a", pid: process.pid, startedAt: Date.now() }))
     const waits = net()
     expect(waits, waits.text).toMatchObject({ status: 6 })
     expect(waits.text).toContain("net: no part: a landing or a full check runs or waits")
-    rmSync(ticket)
+    rmSync(ticket, { recursive: true })
     // Main has moved on since the watcher looked.
     git("checkout", "-q", "--detach")
     commit("newer")

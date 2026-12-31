@@ -30,6 +30,7 @@ import { DUE_MS, FULL_MS, LATE_MS, neighbours, nextPart, readNet, stateOf, write
 import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason } from "./lib/test-reuse.mjs"
 import { begunOf, doneOf, STOP } from "./lib/run-marks.mjs"
 import { NO_ROOM } from "./lib/temporary-room.mjs"
+import { fractions } from "../tests/support/random.ts"
 import "./lib/handed-over.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
@@ -184,7 +185,7 @@ if (!(now - net.steps < DUE_MS)) {
 } else {
   const seed = randomInt(2 ** 31)
   const msOf = (file) => Math.max(...readRecords(directory, file).map(({ ms }) => ms ?? 0), 0)
-  const part = nextPart(net, files.inUse, { now, seed, budgetMs: BUDGET_MS, msOf })
+  const part = nextPart(net, files.inUse, { now, draw: fractions(seed), budgetMs: BUDGET_MS, msOf })
   if (part.length === 0) {
     const { isFull } = conclude()
     say("nothing is due")

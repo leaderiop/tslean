@@ -8,7 +8,6 @@
  */
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { fractions } from "../../tests/support/random.ts"
 
 const HOUR = 3_600_000
 /** A file that was compared so long ago is in the next parts. */
@@ -86,9 +85,8 @@ export function isOverdue(directory, now) {
   return age(full, now) >= LATE_MS && age(tried, now) >= AGAIN_MS
 }
 
-/** The files of the next part, about `budgetMs` of test time and at least one: first those that hold the net open, the longest wait first, then a draw by `seed` among those that are due, so that others meet each day. */
-export function nextPart(net, inUse, { now, seed, budgetMs, msOf }) {
-  const draw = fractions(seed)
+/** The files of the next part, about `budgetMs` of test time and at least one: first those that hold the net open, the longest wait first, then by `draw`, numbers from 0 to 1, among those that are due, so that others meet each day. */
+export function nextPart(net, inUse, { now, draw, budgetMs, msOf }) {
   const ageOf = (file) => age(net.files[file]?.at, now)
   const waits = (file) => Math.min(ageOf(file), age(net.files[file]?.since, now))
   const drawn = new Map([...inUse].sort().map((file) => [file, draw()]))

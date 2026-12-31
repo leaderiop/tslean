@@ -11,7 +11,7 @@ export default class LiveReporter {
   #marker = null
   #vitest = null
   #running = new Set()
-  #held = []
+  #holds = false
   #errors = () => []
 
   onInit(vitest) {
@@ -23,10 +23,10 @@ export default class LiveReporter {
     delete process.env[MARKS]
   }
 
-  // Vitest waits for it before it loads the file. When a mark cannot be placed, the file is red.
+  // Vitest does not wait for this. In a run with marks the setup file does, for what is answered here (`leftovers-setup.mjs`).
   onTestModuleQueued(module) {
-    if (this.#marker?.mustStop()) return this.#hold()
     const file = this.#name(module)
+    if (this.#marker?.mustStop()) return this.#hold(file)
     this.#running.add(module.moduleId)
     this.#marker?.starts(file)
     this.#notes.set(module.moduleId, noteLive(file))
@@ -46,18 +46,19 @@ export default class LiveReporter {
   }
 
   /** Asked to give way: the file waits until those that run have ended. */
-  #hold() {
-    const held = new Promise((resolve) => this.#held.push(resolve))
+  #hold(file) {
+    this.#marker.holds(file)
+    this.#holds = true
     this.#giveWay()
-    return held
   }
 
   /** Vitest drops the files that wait for a process. Of a held one it still loads the module, and skips every test and hook. */
   #giveWay() {
-    if (this.#running.size > 0 || this.#held.length === 0) return
-    this.#marker.gaveWay()
+    if (this.#running.size > 0 || !this.#holds) return
+    this.#holds = false
     this.#vitest.cancelCurrentRun("keyboard-input")
-    for (const go of this.#held.splice(0)) go()
+    // The held ones go on when they see this, and ask vitest for their module over the way by which the word to stop came first.
+    setImmediate(() => this.#marker.gaveWay())
   }
 
   onTestRunEnd() {

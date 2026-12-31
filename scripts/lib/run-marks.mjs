@@ -24,6 +24,20 @@ export const begunOf = (stop) => `${stop}.begun`
 /** The check-steps that were green, a line each. */
 export const doneOf = (stop) => `${stop}.done`
 const GAVE_WAY = "gave-way"
+const heldOf = (folder, file) => path.join(folder, `${encodeURIComponent(file)}.held`)
+/** The reporter answers at once. */
+const ANSWER_MS = 60_000
+
+/** For the setup file of `file`, in a worker of the run whose `mixOf` is `mix`: waits until its marks are placed, or, held back, until the run has given way. */
+export async function mayBegin(mix, file) {
+  const folder = path.dirname(mix)
+  const since = Date.now()
+  while (!existsSync(path.join(folder, encodeURIComponent(file))) && !existsSync(path.join(folder, GAVE_WAY))) {
+    if (Date.now() - since > ANSWER_MS && !existsSync(heldOf(folder, file))) throw new Error(`the marks of ${file} were not placed within ${ANSWER_MS / 1000} s (scripts/lib/live-reporter.mjs)`)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  return existsSync(path.join(folder, encodeURIComponent(file)))
+}
 const FIRST = "first"
 
 /** What both sides do. `suites` are the green records of whole suites with these files: `[{ key, folders, marks }]`. */
@@ -77,6 +91,7 @@ export function markerIn(root, env = process.env) {
   writeFileSync(path.join(folder, FIRST), "")
   return {
     mustStop: () => isFirst && plan.stop !== null && existsSync(plan.stop),
+    holds: (file) => writeFileSync(heldOf(folder, file), ""),
     gaveWay: () => writeFileSync(path.join(folder, GAVE_WAY), ""),
     starts(file) {
       if (plan.stop !== null) writeFileSync(begunOf(plan.stop), "")

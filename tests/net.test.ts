@@ -3,6 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
 import { AGAIN_MS, DUE_MS, FULL_MS, isOverdue, keepMix, LATE_MS, neighbours, nextPart, noteCompared, readNet, stateOf, writeNet } from "../scripts/lib/net.mjs"
+import { fractions } from "./support/random.ts"
 
 /** T-P6-749: what the net under the records has compared, and what its next part is. The commands: tests/test-reuse-commands.test.ts. */
 
@@ -57,7 +58,7 @@ it("notes keep what others noted; those that cannot be read are empty, so all is
 it("a part takes the files that hold the net open first, the longest wait first, then a draw among those that are due, and no other", () => {
   const net = { files: { fresh: ago(DUE_MS - 1), due1: ago(DUE_MS), due2: ago(FULL_MS), old: ago(FULL_MS + 1), older: ago(FULL_MS + 2), missed: { since: NOW - FULL_MS - 3 } } }
   const inUse = ["fresh", "due1", "due2", "old", "older", "missed"]
-  const part = (seed: number, budgetMs = 1000) => nextPart(net, inUse, { now: NOW, seed, budgetMs, msOf: () => 1 })
+  const part = (seed: number, budgetMs = 1000) => nextPart(net, inUse, { now: NOW, draw: fractions(seed), budgetMs, msOf: () => 1 })
   expect(part(1).slice(0, 3)).toEqual(["missed", "older", "old"])
   expect([...part(1)].sort()).toEqual(["due1", "due2", "missed", "old", "older"])
   expect(part(1), "the seed says the draw").toEqual(part(1))
