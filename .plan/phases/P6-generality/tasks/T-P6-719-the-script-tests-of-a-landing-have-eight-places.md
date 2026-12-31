@@ -91,3 +91,17 @@ Not in the sum: with more at a time each file can take longer on a busy machine.
   - **Limits:** 1,056 s is no promise for a landing: another commit, the lowest weight, a busy machine. A file can take longer with seven beside it.
   - **Recordings, regenerated artifacts, flakes, baseline-only:** none.
   - **Valid for:** 74c2cfe0c, and each rebase of it whose range-diff shows only equal commits.
+
+### 2026-12-31T01:30Z · obj-O7-rev-421 · eight places in the gates of a landing
+From landing place 1, the check `script-tests` in the two gates that landed this task:
+
+| | Gate of 01:08 CET, first full pass | Gate of 02:06 CET |
+|---|---|---|
+| Clock | 1,625 s | 702 s |
+| Processor time | 5,084 s | 4,050 s |
+| Memory, at most | 6.3 of 40 GiB | 10.3 of 40 GiB |
+| Test files | not known, its log was overwritten | 74 run, 367 reused |
+
+- The second one says "8 test files at a time" and names 13 second runs, 1,074 s of the places together. So a landing gets the eight places, and the memory is enough.
+- **Not a comparison with 1,747 s:** other files and another load, 75 to 95 with the gate of place 2 and runs ahead beside it.
+- **Criterion 2 stays open:** no run is known that was whole, with nothing reused, and green.
