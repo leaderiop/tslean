@@ -31,6 +31,9 @@ touches:
   - "tests/test-reuse.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "tests/heavy-queue.test.ts"
+  - "scripts/gate.mjs"
+  - "tests/gate-main-moved.test.ts"
+  - "tests/gate-together.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
