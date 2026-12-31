@@ -1,6 +1,6 @@
 ---
 id: T-P6-327
-title: "`Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused"
+title: "An interface with a string index signature, and a generic function that calls itself are refused"
 phase: P6
 lane: front
 status: claimed
@@ -20,6 +20,7 @@ touches:
   - "packages/front/test/mutation-mono.test.ts"
   - "packages/front/test/fixtures/mono-defaults/input.ts"
   - "packages/front/test/fixtures/mutation-mono/input.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/record-keys-and-index-signatures.test.ts"
   - "packages/front/test/fixtures/record-keys-and-index-signatures/**"
   - "packages/translate/test/record-keys-and-index-signatures.test.ts"
@@ -33,12 +34,12 @@ evidence: []
 ccr: CCR-EL-789
 ---
 
-# T-P6-327 — `Object.keys(r)` over a `Record`, an interface with a string index signature, and a generic function that calls itself are refused
+# T-P6-327 — An interface with a string index signature, and a generic function that calls itself are refused
 
 > **Filed 2026-12-26 by the orchestrator** from the coverage study, on the owner's instruction to apply all its improvements and recommendations ([D-31](../../../../.tasks/decisions/D-31-coverage-programme.md)).
 
 ## Goal
-The three forms extract like their accepted twins.
+The two forms extract like their accepted twins.
 
 ## Why
 `Object.entries(r)` of the same value is accepted, `keys`, `values` and `hasOwn` are not (E305). `interface D { [k: string]: T }` gives "numeric index signature" while the same `type` works (E104). `size<T>(xs: T[])` that calls itself at the same `T` is ordinary recursion, not polymorphic recursion (E122).
@@ -52,12 +53,12 @@ The three forms extract like their accepted twins.
 - `packages/front/src/mono.ts`
 
 ## Instructions
-1. `keys`, `values` and `hasOwn` of a dictionary come from the model `entries` uses, with the same key order rule.
+1. (`keys`, `values` and `hasOwn` of a dictionary are T-P6-786 since 2026-12-31.)
 2. Map the interface form as the type form; keep the message for a real numeric signature.
 3. E122 only when a recursive call changes the type arguments without end.
 
 ## Acceptance criteria
-- [ ] the forms equal Node, also with integer-like keys, whose order differs
+- [ ] the forms equal Node, also for a dictionary with integer-like keys
 - [ ] `npx vitest run packages/front/test/record-keys-and-index-signatures.test.ts packages/translate/test/record-keys-and-index-signatures.test.ts` → exit 0, red before the change
 - [ ] Hand-applied mutants of each changed rule are killed
 - [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
@@ -85,3 +86,7 @@ The three forms extract like their accepted twins.
 
 ### 2026-12-31T16:27Z · obj-O7 · plan amendment
 - `touches` += three test files and two of their programs: they pin that a generic which calls itself at the same type arguments is refused.
+
+### 2026-12-31T16:47Z · obj-O7 · plan amendment (allowed by the coordinator)
+- Split: instruction 1 is T-P6-786, which depends on T-P6-328, and gate 1 (T-P6-332) depends on it. The two other forms do not wait for it.
+- `touches` += `lower-panic-sweep.ts`, which T-P6-312, T-P6-537 and T-P6-785 hold too: a self-call asks the checker five questions that the sweep of `mono-defaults` did not list. They rebase over it.
