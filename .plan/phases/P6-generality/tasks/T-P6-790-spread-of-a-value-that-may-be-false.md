@@ -28,6 +28,7 @@ touches:
   - "packages/front/test/fixtures/construct-coverage/rows/expressions.ts"
   - "packages/front/test/fixtures/construct-coverage/codes/translator.ts"
   - "packages/front/test/support/unsupported-page.ts"
+  - "packages/translate/test/mutation-expr-s06.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -78,3 +79,6 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 ### 2026-12-31T20:32Z · obj-O5 · touches after review: the coverage of the constructs
 - The reviewer asks for `...(a && b)` in the row `ObjectLiteralExpression` of spec 016 and for its way out in `docs/unsupported-features.md`, which is made from the samples and `unsupported-page.ts`.
 - T-P6-325 (samples `front.ts`, `declarations.ts`) and T-P6-786 change other rows of spec 016; the page is made again by whoever lands second.
+
+### 2026-12-31T21:48Z · obj-O5 · touches: a row on merges built by hand
+- `mutation-expr-s06` was red after the review: it expects an internal error for a required key that no source has. A row there holds where the refusal of this task ends.
