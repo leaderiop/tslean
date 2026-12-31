@@ -11,18 +11,19 @@ priority: critical-path
 depends_on: [T-P6-314]
 human_gate: null
 touches:
-  - "packages/cli/src/claims.ts"
-  - "packages/cli/src/tsl-c3.ts"
+  - "packages/cli/src/levels.ts"
   - "packages/cli/src/commands/verify.ts"
-  - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/cli/test/declaration-levels.test.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - "vitest.config.ts"
   - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-775.md"
   - "docs/cli.md"
-  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-775
 ---
 
 # T-P6-318 — The report gives each declaration a level from L0 to L5 and names every opaque built-in its result rests on
