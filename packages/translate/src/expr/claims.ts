@@ -126,6 +126,9 @@ function meet(held: TsirType, read: TsirType, ctx: DeclarationScope): TsirType {
   const [own, asked] = [types.resolve(held), types.resolve(read)]
   const nils = (at: TsirType): readonly ("undef" | "null")[] => (at.k === "option" ? (at.none === "both" ? ["undef", "null"] : [at.none]) : at.k === "undef" || at.k === "null" ? [at.k] : [])
   const [payload, wanted] = [own, asked].map((at) => (at.k === "option" ? types.resolve(at.some) : at.k === "undef" || at.k === "null" ? undefined : at)) as [TsirType | undefined, TsirType | undefined]
+  // What is there is the one nil, and what is absent the other (`o?.v` of a field that holds only `null`): no option of the read tells them apart.
+  const inner = own.k === "option" ? types.resolve(own.some) : own
+  if (own.k === "option" && (inner.k === "undef" || inner.k === "null") && own.none !== inner.k) refuse("TSL-E500", "a read of `null` or `undefined` in an instance of a generic function has no emission: the type argument leaves `null` alone in a place that may also be absent, and the model does not tell the two apart")
   const kept = nils(own).filter((nil) => nils(asked).includes(nil))
   const some = payload === undefined || wanted === undefined ? undefined : presentMeet(payload, wanted, ctx)
   if (some === undefined) return kept.length === 1 && payload !== undefined ? { k: kept[0]! } : held

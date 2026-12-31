@@ -22,16 +22,19 @@ it("the reads of an instance that leaves only a nil, or one of two, their neighb
   expectRejected(wrong, FALSE_GUARD)
 })
 
-it("an element of a list of `null`, and `null | undefined` against `null`, are refused by name", async () => {
+it("an element of a list of `null`, a field that holds `null` behind `?.`, and `null | undefined` against `null`, are refused by name", async () => {
   const path = `${DIR}/refused.ts`
   const { program } = await recorded(`${DIR}/tsconfig.json`)
   const module = program.modules.find((m) => m.path === path)!
   const { declarations, defects } = translate([module])
   expect(defects).toEqual([])
   const why = (name: string): string => { const d = declarations.get(`v:${path}#${name}`)!; return d.status === "refused" ? `${d.code} ${d.detail}` : d.status }
-  const instances = module.functions.filter((fn) => fn.instanceOf !== undefined).map((fn) => why(fn.name))
-  expect(instances).toHaveLength(1)
-  expect(instances[0]).toContain("TSL-E500 the read of an element of a list of `null` in an instance of a generic function")
+  const instances = new Map(module.functions.flatMap((fn) => fn.instanceOf === undefined ? [] : [[fn.instanceOf.name, why(fn.name)]]))
+  expect(instances.get("orNull")).toContain("TSL-E500 the read of an element of a list of `null` in an instance of a generic function")
+  const chained = ["handed", "isNull", "isUndefined", "orNullish", "ofIndex", "ofAt", "ofFind", "ofField"]
+  expect(chained.filter((name) => !instances.get(name)!.includes("the type argument leaves `null` alone in a place that may also be absent"))).toEqual([])
+  expect(instances.get("eitherNil")).toContain("TSL-E500 `?.v` whose value is `T | null | undefined`")
+  expect([...instances.keys()].sort()).toEqual(["orNull", "eitherNil", ...chained].sort())
   const nil = /^TSL-E500 a comparison with `null` of a value that is `null \| undefined`/
   expect(["plainNull", "plainNotNull", "plainChain"].filter((name) => !nil.test(why(name)))).toEqual([])
   expect(why("onlyNull")).toMatch(/^TSL-E507/)
