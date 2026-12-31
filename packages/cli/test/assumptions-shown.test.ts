@@ -61,6 +61,8 @@ describe("the row of a function names the assumption that its answer hangs on (T
     expect(more).toEqual([])
     expect(entry).toMatchObject({ id: "a:realm.5.caught.1", kind: "realm-reliance", decls: ["v:a.ts#caught"] })
     expect(entry!.statement).toContain("`down` can call itself")
+    // The count of the declarations that rest on a located reliance has it too.
+    expect(printed.find((line) => line.includes("realm reliances: "))).toMatch(/realm reliances: 1\/\d+ \(realm\.5: 1, realm\.6: 0, /)
   })
 
   it("a function runs before its module has loaded", () => {
