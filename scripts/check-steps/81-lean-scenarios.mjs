@@ -6,7 +6,7 @@ export const lane = "beside-tests"
 
 /** What the result depends on (scripts/lib/step-record.mjs). */
 export const inputs = {
-  files: [...TS_LEAN_FILES, ...TSLEAN_FILES, "lean/TsLeanCorpus.lean", "lean/TsLeanCorpus", "packages/cli/test/fixtures/lean", "scripts/lean-scenarios.mjs", "scripts/lib/left-files.mjs"],
+  files: [...TS_LEAN_FILES, ...TSLEAN_FILES, "lean/TsLeanJudge.lean", "lean/TsLeanCorpus.lean", "lean/TsLeanCorpus", "packages/cli/test/fixtures/lean", "scripts/lean-scenarios.mjs", "scripts/lib/left-files.mjs"],
   optional: [...TS_LEAN_OPTIONAL, ...TSLEAN_OPTIONAL, "packages/cli/test/package.json", "packages/cli/test/fixtures/package.json"],
   tools: ["lean"],
 }
