@@ -577,9 +577,9 @@ export function restPattern(p: { readonly a: number; readonly b: number }): numb
 export abstract class Abstract { abstract a(): number }
 ```
 
-### TSL-E231: `var` hoists across blocks
+### TSL-E231: A `var`, or a variable of the module that changes
 
-Instead: Use `let`, or `const` when never reassigned.
+Instead: Use `let` in a function, or `const` when never reassigned; a function takes what changes as a parameter and returns it.
 
 ```ts
 export let written = 1

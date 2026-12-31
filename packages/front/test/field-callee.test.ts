@@ -108,9 +108,12 @@ describe("T-CHK-42 a function-typed record field as a callee", () => {
     expect(outcomeOf("methodCall")).toMatchObject({ status: "refused", codes: ["TSL-E213"] })
     expect(outcomeOf("namespaceCall")).toMatchObject({ status: "refused", codes: ["TSL-E213"] })
     expect(outcomeOf("getterCall")).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
-    for (const line of [source.findIndex((l) => l.startsWith("export const methodCall =")) + 1, source.findIndex((l) => l.startsWith("export const namespaceCall =")) + 1]) {
-      expect(program.diagnostics.filter((d) => d.span.file === REL && d.span.line === line).map((d) => d.message)).toEqual(["This name stands for no value of the program or the model: callee does not resolve to a local or a collected declaration"])
+    const said = (name: string): readonly string[] => {
+      const line = source.findIndex((l) => l.startsWith(`export const ${name} =`)) + 1
+      return program.diagnostics.filter((d) => d.span.file === REL && d.span.line === line).map((d) => d.message.slice(d.message.indexOf(": ") + 2))
     }
+    expect(said("methodCall")).toEqual([expect.stringMatching(/^a call of a method: `m\.run` /)])
+    expect(said("namespaceCall")).toEqual(["callee does not resolve to a local or a collected declaration"])
   })
 
   it("a `Function`-typed field never reaches the classification: the declaration is refused for the `any` it yields (TSL-E100)", () => {

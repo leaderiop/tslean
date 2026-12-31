@@ -88,7 +88,7 @@ describe("a checker-typed Record<string, V> maps to a TSIR map (T-P2-25)", () =>
   it("refuses a numeric index signature TSL-E104 and a key-less mapped type TSL-E106", async () => {
     const result = await extracted()
     expect(outcomeOf(result, "ByIndex")).toEqual({ status: "refused", codes: ["TSL-E104"] })
-    expect(messagesAt(result, "ByIndex")).toEqual(["TSL-E104 interface ByIndex is refused, field byIndex: Index signatures are outside `Record<string, V>`: numeric index signature"])
+    expect(messagesAt(result, "ByIndex")).toEqual(["TSL-E104 interface ByIndex is refused, field byIndex: Index signatures are outside `Record<string, V>`: numeric index signature: the keys of a dictionary are strings here, so write an array, a `Map<number, V>` or a `Record<string, V>`"])
     expect(outcomeOf(result, "NoKeys")).toEqual({ status: "refused", codes: ["TSL-E106"] })
     expect(messagesAt(result, "NoKeys")).toEqual(["TSL-E106 interface NoKeys is refused, field none: This mapped type does not resolve to a supported shape: unresolved mapped type"])
   })

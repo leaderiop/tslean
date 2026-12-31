@@ -202,7 +202,7 @@ describe("planMonomorphization over the mutation-mono fixture", () => {
 
   it("a self-call whose type arguments grow is polymorphic recursion; one that nothing else calls has no tuple to begin with (T-P6-327)", () => {
     const roomy = roomyPlan()
-    expect(roomy.refusals.get("poly")).toBe("polymorphic recursion: its calls of itself lead to more than 3 different tuples of type arguments")
+    expect(roomy.refusals.get("poly")).toMatch(/^polymorphic recursion: its calls of itself lead to more than 3 different tuples of type arguments, the last by the call at line \d+$/)
     expect(roomy.unresolved.has("poly")).toBe(false)
     expect(roomy.refusals.has("outer")).toBe(false)
     expect(roomy.unresolved.get("outer")).toBe("only its own body calls it")

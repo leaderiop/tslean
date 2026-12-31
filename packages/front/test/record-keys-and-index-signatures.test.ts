@@ -49,7 +49,7 @@ describe("an interface with a string index signature", () => {
     const { outcomesOf, messages } = await extraction()
     const outcomes = outcomesOf("refused.ts")
     for (const name of ["Numeric", "Mixed", "Both", "Extended"]) expect(outcomes[name], name).toBe("refused TSL-E104")
-    expect(messages("refused.ts", "TSL-E104")).toEqual(["numeric index signature", ...Array<string>(3).fill("index signature mixed with properties")])
+    expect(messages("refused.ts", "TSL-E104").map((m) => m.split(": ")[0])).toEqual(["numeric index signature", "index signature mixed with properties", "several index signatures", "index signature mixed with properties"])
     expect(outcomes).toMatchObject({ Symbols: "refused TSL-E102", OfRefused: "refused TSL-E102", Itself: "refused TSL-E118" })
     for (const name of ["Callable", "numeric", "mixed", "ofRefused"]) expect(outcomes[name], name).toMatch(/^refused/)
     expect(messages("refused.ts", "TSL-E102").some((m) => m.startsWith("interface OfRefused is refused because it depends on"))).toBe(true)
@@ -113,7 +113,7 @@ describe("a generic that calls itself", () => {
     const { outcomesOf, messages, instancesOf } = await extraction()
     const said = messages("self-calls.ts", "TSL-E122")
     for (const [name, caller] of [["deeper", "deep"], ["wider", "wide"], ["orders", "ordered"]] as const) {
-      expect(said).toContain(`${name} is generic: polymorphic recursion: its calls of itself lead to more than 16 different tuples of type arguments`)
+      expect(said.filter((m) => m.startsWith(`${name} is generic: polymorphic recursion: its calls of itself lead to more than 16 different tuples of type arguments, the last by the call at line `))).toHaveLength(1)
       expect(outcomesOf("self-calls.ts")).toMatchObject({ [name]: "refused TSL-E122", [caller]: "refused TSL-E217" })
       expect(instancesOf(name)).toEqual([])
     }

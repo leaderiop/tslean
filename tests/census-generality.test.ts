@@ -135,8 +135,8 @@ describe("constructOf", () => {
   it("replaces the program's names, never a built-in's", () => {
     expect(constructOf("TSL-E107", "Class types are outside the verified subset: class Foo (classes are outside v0 records)")).toBe(constructOf("TSL-E107", "Class types are outside the verified subset: class Bar (classes are outside v0 records)"))
     expect(constructOf("TSL-E213", "This name stands for no value of the program or the model: callee parseInt names an ambient declaration (a .d.ts value the host provides)")).toBe("callee parseInt names an ambient declaration")
-    expect(constructOf("TSL-E231", "`var` hoists across blocks: module-level `nowFn` is mutable state — use a const")).toBe("module-level `<name>` is mutable state")
-    expect(constructOf("TSL-E231", "`var` hoists across blocks: module-level `let zoneOffsetTs` is mutable state — use a const")).toBe("module-level `let <name>` is mutable state")
+    expect(constructOf("TSL-E231", "A `var`, or a variable of the module that changes: module-level `nowFn` is mutable state — use a const")).toBe("module-level `<name>` is mutable state")
+    expect(constructOf("TSL-E231", "A `var`, or a variable of the module that changes: module-level `let zoneOffsetTs` is mutable state — use a const")).toBe("module-level `let <name>` is mutable state")
     expect(constructOf("TSL-E100", "A value typed `any` cannot be verified: `any`")).toBe("`any`")
     expect(constructOf("TSL-E313", "A built-in changes a value in place where the model has no update for it: `Map#clear` mutates its receiver, the module constant `cache`; the value semantics cannot carry that update")).toBe("`Map#clear` mutates its receiver, the module constant `<name>`")
   })
@@ -236,6 +236,11 @@ describe("isConsequence", () => {
     expect(isConsequence("TSL-E507", "")).toBe(true)
     expect(isConsequence("TSL-E213", "Identifier does not resolve…: identifier ZodObject does not resolve to a local or a collected declaration")).toBe(true)
     expect(isConsequence("TSL-E213", "Identifier does not resolve…: callee parseInt names an ambient declaration")).toBe(false)
+    for (const detail of ["callee Intl names an ambient declaration of the standard library: the model does not have it", "a call of a method: `m.run` is chosen by the value", "a call of the value of an expression: `g()`", "identifier globalThis is the global object: the model has none"]) {
+      expect(isConsequence("TSL-E213", `This name stands for no value of the program or the model: ${detail}`)).toBe(false)
+    }
+    // The file is refused itself (TSL-E242).
+    expect(isConsequence("TSL-E213", "This name stands for no value of the program or the model: identifier c names the content of a JSON file: the model does not read it")).toBe(true)
     expect(isConsequence("TSL-E208", REGEX)).toBe(false)
   })
 })

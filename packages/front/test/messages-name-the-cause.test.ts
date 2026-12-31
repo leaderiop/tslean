@@ -60,6 +60,25 @@ const ROWS: readonly Row[] = [
   { name: "a push in a finally block", program: "export function f(n: number): number[] {\n  const ys: number[] = []\n  try { return ys } finally {\n    ys.push(n)\n  }\n}", code: "TSL-E313", at: "4:5", was: "not a fresh temporary", says: `${PUSH}it is updated in a \`finally\` block at line 4` },
   { name: "a push in a loop over the list", program: `${FN}  const ys: number[] = [1]\n  for (const y of ys) {\n    if (y < n) ys.push(y + 1)\n  }\n  return ys.length\n}`, code: "TSL-E313", at: "4:16", was: "not a fresh temporary", says: `${PUSH}the update at line 4 is within a loop over the same value` },
   { name: "a sort of a local", program: "export function f(xs: readonly number[]): number[] {\n  const ys = [...xs]\n  ys.sort((a, b) => a - b)\n  return ys\n}", code: "TSL-E313", at: "3:3", was: "not a fresh temporary", says: "the model has this update only for a new value without a name: write it where the value is made (`[...xs].sort(…)`)" },
+  { name: "a dictionary with number keys", program: "export const f = (d: { [k: number]: string }): string => d[0] ?? \"\"", code: "TSL-E104", at: "1:19", was: "index signature mixed", says: "numeric index signature: the keys of a dictionary are strings here" },
+  { name: "a dictionary with two types of key", program: "export interface D { [k: string]: number; [k: symbol]: number }", code: "TSL-E104", at: "1:1", was: "mixed with properties", says: "several index signatures: `string`, `symbol`: a dictionary has one type of key" },
+  { name: "a dictionary with a named field", program: "export interface D { [k: string]: number; n: number }", code: "TSL-E104", at: "1:1", was: "numeric", says: "index signature mixed with properties: a record has the fields that its type names" },
+  { name: "a generic that calls itself at more and more types", program: "export function f<T>(x: T, n: number): number {\n  if (n > 9) return f(x, 0)\n  return n <= 0 ? 0 : f([x], n - 1)\n}\nexport const g = (n: number): number => f(1, n)", code: "TSL-E122", at: "1:1", was: "type arguments and", says: "the last by the call at line 3" },
+  { name: "a generic default export without a name", files: { "b.ts": 'import id from "./a.js"\nexport const g = (n: number): number => id(n)' }, program: "export default function <T>(x: T): T { return x }", code: "TSL-E122", at: "1:1", was: "type-argument tuple and", says: "it has no name, so no call is known to be of it: give it one" },
+  { name: "a value of the standard library", program: "export const f = (): unknown => Intl", code: "TSL-E213", at: "1:33", was: "the host provides", says: "identifier Intl names an ambient declaration of the standard library: the model does not have it" },
+  { name: "a value of a declaration file of the project", files: { "h.d.ts": "declare const HOST: number" }, program: "export const f = (): number => HOST", code: "TSL-E213", at: "1:32", was: "the model does not have it", says: "identifier HOST names an ambient declaration (a .d.ts value the host provides)" },
+  { name: "the global object", program: "export const f = (): unknown => globalThis", code: "TSL-E213", at: "1:33", was: "does not resolve", says: "identifier globalThis is the global object" },
+  { name: "the content of a JSON file, where it is read", files: { "c.json": '{ "n": 1 }' }, program: 'import c from "./c.json"\nexport const f = (): number => c.n', code: "TSL-E213", at: "2:32", was: "does not resolve", says: "identifier c names the content of a JSON file: the model does not read it" },
+  { name: "the content of a JSON file", files: { "c.json": '{ "n": 1 }' }, program: 'import c from "./c.json"\nexport const f = (): number => c.n', code: "TSL-E242", at: "1:1", was: "expression statement", says: "the content of a JSON file: the model does not read it" },
+  { name: "a method of an interface", program: "export interface M { run(n: number): number }\nexport const f = (m: M): number => m.run(1)", code: "TSL-E213", at: "2:36", was: "does not resolve", says: "a call of a method: `m.run` is chosen by the value when the program runs: declare a field that holds a function" },
+  { name: "a method of a class", program: "class A {\n  readonly n: number\n  constructor(n: number) { this.n = n }\n  m(): number { return this.n }\n}\nexport const f = (a: A): number => a.m()", code: "TSL-E213", at: "6:36", was: "does not resolve", says: "a call of a method: `a.m` is chosen by the value when the program runs: write a function that takes the instance" },
+  { name: "a method of the base class", program: "class A { m(): number { return 1 } }\nexport class B extends A { m(): number { return super.m() + 1 } }", code: "TSL-E213", at: "2:49", was: "does not resolve", says: "a call of a method of the base class: `super.m`" },
+  { name: "a call of what a call returns", program: "export const f = (g: () => () => number): number => g()()", code: "TSL-E213", at: "1:53", was: "does not resolve", says: "a call of the value of an expression: `g()`: keep the function in a local first" },
+  { name: "a statement without a form", program: "export {}\ndebugger", code: "TSL-E242", at: "2:1", was: "SyntaxKind", says: "the statement `debugger` at module level runs when the module loads" },
+  { name: "a variable of the module that changes", program: "let z = 1\nexport function f(): number { z = 2; return z }", code: "TSL-E231", at: "1:1", was: "hoists", says: "A `var`, or a variable of the module that changes: module-level `let z` is mutable state" },
+  { name: "a map that nothing says the types of", program: "export const f = (): unknown => new Map()", code: "TSL-E100", at: "1:33", was: "Object.", says: "`any` from a declaration file: nothing here says what the `Map` holds, so write its type arguments" },
+  { name: "the values of a record", program: "interface I { readonly a: number }\nexport const f = (o: I): number[] => Object.values(o)", code: "TSL-E100", at: "2:38", was: "`Map`", says: "`Object.values` has no type for the values of an object with named fields" },
+  { name: "the text of a date in the standard format", program: "export const f = (d: Date): string => d.toISOString()", code: "TSL-E214", at: "1:39", was: "time-zone", says: "`Date#toISOString` writes the date in the format of the standard" },
   { name: "a splice with a count that may be absent", program: "export function f(n: number | undefined): number {\n  const ys: number[] = [1, 2]\n  ys.splice(0, n)\n  return ys.length\n}", code: "TSL-E313", at: "3:3", was: "not a fresh temporary", says: "an argument of the update at line 3 is not always a `number`" },
 ]
 
@@ -69,6 +88,11 @@ const TAKEN: readonly (readonly [string, string])[] = [
   ["an Error beside a push", `${FN}  const ys: number[] = []\n  ys.push(n)\n  if (n > 1) throw new Error("a")\n  return ys.length\n}`],
   ["`replace` with a callback", 'export const f = (s: string): string => s.replace(/a/g, (m) => m + "b")'],
   // What a message tells the user to write.
+  ["a `Map` with number keys", 'export const f = (d: ReadonlyMap<number, string>): string => d.get(0) ?? ""'],
+  ["a field that holds a function, read into a local", "export interface M { readonly run: (n: number) => number }\nexport const f = (m: M): number => {\n  const run = m.run\n  return run(1)\n}"],
+  ["what a call returns, kept in a local", "export const f = (g: () => () => number): number => {\n  const h = g()\n  return h()\n}"],
+  ["a map with its type arguments", "export const f = (): unknown => new Map<string, number>()"],
+  ["the time of a date", "export const f = (d: Date): number => d.getTime()"],
   ["a field that holds an arrow function", `${FN}  const o = { m: (k: number): number => k }\n  const g = o.m\n  return g(n)\n}`],
   ["a copy that is sorted where it is made", "export const f = (xs: readonly number[]): number[] => [...xs].sort((a, b) => a - b)"],
   ["a handler without a name", `export function f(n: number): string {\n  try {\n    if (n > 1) throw new Error("a")\n    return "b"\n  } catch {\n    return "c"\n  }\n}`],
@@ -77,7 +101,7 @@ const TAKEN: readonly (readonly [string, string])[] = [
 async function read(program: string, files: Readonly<Record<string, string>> = {}): Promise<readonly { readonly code: string; readonly message: string; readonly hint?: string | undefined; readonly span: { readonly line: number; readonly column: number } }[]> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-messages-"))
   try {
-    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", lib: ["ESNext"], strict: true, noUncheckedIndexedAccess: true, types: [], module: "esnext", moduleResolution: "bundler" }, include: ["*.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", lib: ["ESNext"], strict: true, noUncheckedIndexedAccess: true, types: [], module: "esnext", moduleResolution: "bundler", resolveJsonModule: true }, include: ["*.ts"] }))
     for (const [file, text] of Object.entries({ ...files, "a.ts": program })) {
       mkdirSync(dirname(join(dir, file)), { recursive: true })
       writeFileSync(join(dir, file), text)
