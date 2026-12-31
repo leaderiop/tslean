@@ -55,3 +55,10 @@ export const lit = (k: number): string => { const c: "" | "x" = k > 1 ? "x" : ""
 export const litT = (k: number): string => { const c: "y" | "x" = k > 1 ? "x" : "y"; const o = { ...(c && { s: "t" }), n: k }; return show(o) }
 export const list = (k: number): string => { const o: { readonly n: number; readonly xs?: readonly number[] } = { n: k, ...(k > 1 && { xs: [] }) }; return o.xs === undefined ? "-" : `${o.xs.length}` }
 export const uni = (k: number): string => { const v: V = { n: k, ...(k > 1 ? { k: "a" } : { k: "b" }), ...(k > 5 && { n: 3 }) }; return v.k }
+
+// The value of a type parameter is never falsy where each instance is an object.
+interface JM { readonly j?: string; readonly m?: number }
+function gen<T>(t: T, k: number): JM { return { j: "j", ...(t && { m: k }) } }
+export const genRecord = (k: number): number => gen<S>({ s: "x" }, k).m ?? -1
+export const genList = (k: number): number => gen<readonly number[]>([], k).m ?? -1
+export const genWritten = (k: number): number => gen<"a" | "b">(k > 1 ? "a" : "b", k).m ?? -1

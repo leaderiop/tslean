@@ -7,4 +7,4 @@ CCR-EL-793 — T-P6-790: an object literal that spreads `a && b` was refused, or
 
 ## spec/components/005-tsir-v0.md
 
-CCR-EL-793 — T-P6-790: the spread of `a && b` is that of `a ? b : {}`, since a falsy value has no own properties; where the type of `a` has no falsy value, it is the spread of `b`.
+CCR-EL-793 — T-P6-790: the spread of `a && b` is that of `a ? b : {}`, since a falsy value has no own properties; where no value of `a` in the model is falsy, it is the spread of `b`.

@@ -46,7 +46,7 @@ describe("the spread of `a && b` in an object literal (T-P6-790)", () => {
     const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${FILE}#`) && o.status !== "extracted")).toEqual([])
     const answers = await inNode()
-    expect(answers).toHaveLength(43 * CASES.length)
+    expect(answers).toHaveLength(46 * CASES.length)
     // Each function tells two of the cases apart.
     expect([...new Set(answers.map((a) => a.fn))].filter((fn) => new Set(answers.filter((a) => a.fn === fn).map((a) => a.text)).size === 1)).toEqual([])
     expect([...new Set(answers.filter((a) => a.threw).map((a) => `${a.fn} ${a.text}`))]).toEqual(["testThrows first", "order test", "order side", "orderLate test"])
@@ -69,5 +69,22 @@ describe("the spread of `a && b` in an object literal (T-P6-790)", () => {
     expect(named).toEqual({ neverFalsyCall: ["TSL-E214"], explicitUndefined: ["TSL-E216"] })
     expect(program.diagnostics.filter((d) => d.code === "TSL-E214").map((d) => d.message)).toEqual([expect.stringContaining("an `a` whose type is never falsy")])
     expect(translate(program.modules).declarations.get(`v:${DIR}/refused.ts#behindSatisfies`)).toMatchObject({ status: "refused", code: "TSL-E500", detail: "the spread of a value that may be no record has no emission: write the test in the spread, `...(c ? x : {})`" })
+  })
+
+  it("is refused where a falsy `a` that the checker's type leaves out would take a key away that the literal must have", async () => {
+    const node = (await import(pathToFileURL(join(REPO, `${DIR}/refused.ts`)).href)) as Readonly<Record<string, (k: number) => object>>
+    const { program } = await recorded(`${DIR}/tsconfig.json`)
+    const { declarations } = translate(program.modules)
+    const falsy = Object.keys(node).filter((fn) => fn.startsWith("falsy"))
+    expect(falsy).toHaveLength(10)
+    const missing = "TSL-E500: an object literal whose type requires the key `m`, which a conditional spread may leave out, has no emission: JavaScript makes an object without it — write `...(t ? { m: … } : {})`"
+    const why = new Map([...declarations].flatMap(([id, d]) => (d.status === "refused" ? [[id.split("#")[1]!, `${d.code}: ${d.detail}`]] : [])))
+    for (const fn of falsy) {
+      expect(Object.keys(node[fn]!(0)), fn).toEqual(["j"])
+      const own = why.get(fn) ?? ""
+      const callee = /^TSL-E507: uses (\S+),/.exec(own)?.[1]
+      expect(callee === undefined ? own : why.get(callee), fn).toBe(missing)
+    }
+    expect(why.get("anything")).toBe("TSL-E500: the truthiness of a `lib` value is not decided by its static type")
   })
 })

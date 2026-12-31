@@ -97,7 +97,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
         } else acc = slot.optional ? found : `(${found}.getD ${acc})`
       } else for (const s of refining) acc = spreadReadAt(s.read(), s.source, slot, ctx, acc)
       if (acc === undefined) {
-        if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal that misses a required property)`)
+        if (!slot.optional) return refuseMissing(slot.name)
         acc = absentAt(slot)
       }
       return { name: projName(slot.name), value: acc }
@@ -317,8 +317,14 @@ function emitConditionals(
   const assigns = target.fields.map((slot) => {
     const value = given.get(slot)
     if (value?.always === true) return { name: projName(slot.name), value: value.text }
-    if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source that always gives it (the checker rejects an object literal that misses a required property)`)
+    if (!slot.optional) return refuseMissing(slot.name)
     return { name: projName(slot.name), value: value === undefined ? absentAt(slot) : `(_root_.Option.getD ${value.text} ${absentAt(slot)})` }
   })
   return { bindings: [...lines, ...checks], doc: raw(`(${lets.map((l) => `${l}; `).join("")}${recordTerm(assigns, type)})`) }
+}
+
+/** A key that the type of a literal requires and that no source always gives. The checker says that `...(t && b)` gives the keys of `b`
+ * where the type of `t` is a type parameter or a template type, and a falsy `t` gives none (T-P6-790). */
+function refuseMissing(name: string): never {
+  return refuse("TSL-E500", `an object literal whose type requires the key \`${name}\`, which a conditional spread may leave out, has no emission: JavaScript makes an object without it — write \`...(t ? { ${name}: … } : {})\``)
 }

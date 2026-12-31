@@ -1,4 +1,4 @@
-import { allFields, pushAll, recordOf } from "@ts-lean/tsir"
+import { allFields, pushAll, recordOf, unaliased } from "@ts-lean/tsir"
 import type { ArrayItem, Diagnostic, ExprField, ObjectSource, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinRef, builtinRow, canonicalModelId, selectForm } from "@ts-lean/tsir/builtins"
 import { SyntaxKind } from "../../tsapi.ts"
@@ -12,7 +12,7 @@ import { indexSignaturesOf } from "./checker-types.ts"
 import { objectKey } from "./constant-value.ts"
 import { checkerContextualType, contextualType, demandingSite } from "./demanded-type.ts"
 import { landsIf, landsThere, unknownPlaceOf } from "./landing.ts"
-import { ctxSpan, deferredType, isDiagnostic, refuseType, typeAtHandle, typeResolverOf } from "./lowered.ts"
+import { ctxSpan, deferredType, isDiagnostic, refuseType, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { isDemanded, literalAtUnion, literalPlace, literalRecordType, recordClassMemberProperty, unionAt, updatedRecord } from "./object-type.ts"
 import { checkMergeSource, spreadMayOverride } from "./spread-merge.ts"
@@ -128,15 +128,36 @@ function spreadSources(
     if (isDiagnostic(test)) return test
     const sources = spreadSources(ctx, binary.right, spreads)
     if (isRefusal(sources)) return sources
-    // Where the type of `a` has no falsy value, the checker says that the literal has the keys of `b` in every run.
-    const always = unionMembers(ctx.adapter, typeAtHandle(ctx, expression)).every((part) => ctx.adapter.typeFacts(part).has("object"))
-    if (!always) return [{ k: "when", test, then: sources, else: [] }]
+    // Where `a` has no falsy value, the literal has the keys of `b` in every run. The checker's type of `a && b` does not say it: it leaves
+    // the falsy part of a type parameter, of `{}` and of a template type out.
+    if (!isAlwaysTruthy(test.type, declarations(ctx.types))) return [{ k: "when", test, then: sources, else: [] }]
     return isTotalPure(test) ? sources : refuseExpr(ctx, "TSL-E214", binary.left, "in `...(a && b)`, an `a` whose type is never falsy and that may fail or have an effect — write `...b`, and `a` in a statement of its own before the literal")
   }
   const value = lowerExpr(ctx, expression)
   if (isDiagnostic(value)) return value
   spreads.push({ node: expression, value })
   return [{ k: "spread", value }]
+}
+
+/** Is every value of `type` in the model truthy: an object, a function, or a literal that is? `false` where it is not known. */
+function isAlwaysTruthy(type: TsirType, decls: ReturnType<typeof declarations>): boolean {
+  const at = unaliased(type, decls)
+  switch (at.k) {
+    case "array":
+    case "tuple":
+    case "map":
+    case "set":
+    case "fn":
+      return true
+    case "lit":
+      return Boolean(at.value)
+    case "ref": {
+      const decl = decls.get(at.decl)
+      return decl?.k === "enum" ? !decl.members.includes("") : decl?.k === "record" || decl?.k === "union"
+    }
+    default:
+      return false
+  }
 }
 
 /** `sources` with the properties that follow each other in one `props` group, whichever of the spread literals writes them, and each
