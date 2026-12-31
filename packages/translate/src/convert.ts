@@ -4,6 +4,7 @@ import { declarationGroups, deeper, fieldValueType, restSplit, sharedTypeName, t
 import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl, MemberKind, Walk } from "@ts-lean/tsir"
 import { leanKey, resolveTraced } from "./lean-key.ts"
 import { ident, paren, raw } from "./leandoc.ts"
+import { holdsFunction } from "./open-functions.ts"
 import { projName } from "./names.ts"
 import { typeText } from "./shapes.ts"
 import { print } from "./print.ts"
@@ -347,7 +348,9 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   if (dst.k === "array" && src.k === "array") {
     const inner = plan(src.elem, dst.elem, scope, depth + 1, calling)
     if (inner === undefined || inner === "identity") return inner
-    return { apply: (term) => `(_root_.List.map (fun x => ${inner.apply("x")}) ${term})`, absent: inner.absent.map((p) => `[].${p}`) }
+    // An element that is only a nil becomes one that names no type.
+    const typed = isNilType(unaliased(src.elem, decls)) && !holdsFunction(dst, scope) ? typedAs(dst, scope) : (term: string) => term
+    return { apply: (term) => typed(`(_root_.List.map (fun x => ${inner.apply("x")}) ${term})`), absent: inner.absent.map((p) => `[].${p}`) }
   }
 
   // A tuple into a tuple of the same length, member by member (T-P6-166; into the carrier of `unknown` since T-P6-74). A

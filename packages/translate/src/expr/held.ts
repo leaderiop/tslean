@@ -149,32 +149,6 @@ export function heldAs(expr: TsirExpr, type: TsirType, ctx: DeclarationScope): T
   return ofPresent(type, held, ctx)
 }
 
-/** The type at which the Lean value of the read `expr` is held (T-P6-92). It is `expr.type`, except for a read of an
- * option of a union of primitive members (or with a `Date`) whose payload the checker narrowed (`x: string | Date | null`
- * after `if (x instanceof Date) return`, read at `string | null`): Lean does not follow the narrowing and the read keeps
- * the option of the DECLARED union (`narrow` extracts a member only from a present value), so the payload is tested as
- * that union, one arm per member. ToBoolean is a function of the value alone (ECMA-262 §7.1.2), so the answer is the
- * narrowed read's. Which nils the option holds is still the read's (`narrow` has already removed a nil the checker did). */
-export function heldType(expr: TsirExpr, ctx: DeclarationScope): TsirType {
-  // No place is read: a node the translator synthesises, which carries no recorded type, included.
-  const stored = storedType(expr, ctx)
-  if (stored === undefined) return expr.type
-  const types = declResolver(declsOf(ctx))
-  const place = ofHeldKind(expr, ctx)
-  const read = types.resolve(place.type)
-  if (read.k !== "option") return place.type
-  const at = types.resolve(stored)
-  const payload = at.k === "option" ? at.some : at
-  return typeofNarrowing(payload, read.some, declsOf(ctx), ctx.lean) === undefined ? place.type : { ...read, some: payload }
-}
-
-/** Is an operand of the tested `&&` / `||` `expr` (at any depth) an option held at a wider union than it is read at
- * ({@link heldType})? */
-export function testsHeldUnion(expr: TsirExpr, ctx: DeclarationScope): boolean {
-  if (expr.k === "logic") return testsHeldUnion(expr.l, ctx) || testsHeldUnion(expr.r, ctx)
-  return heldType(expr, ctx) !== expr.type
-}
-
 /** Does a read narrowed to a nil land at the very option its place holds (`return y` at `number | null`, an operand of
  * `y ?? y ?? 0`)? The value held is then the value that lands: it is passed as it is, with nothing to check (T-P6-133). */
 export function heldNilLands(expr: TsirExpr, to: TsirType, ctx: DeclarationScope): boolean {

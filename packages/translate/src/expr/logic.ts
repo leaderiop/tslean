@@ -32,7 +32,6 @@ export function emitLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx:
   const chain = flatChain(expr, ctx)
   if (chain !== undefined) return chain
   if (expr.op === "nullish") {
-    const optionRight = isOptionType(expr.r.type) || isNilType(expr.r.type)
     // `a ?? b` with a left operand that is never `null`/`undefined` (`(a, x) => x ?? a` over `number` elements, whose
     // type the checker records as the left's, or a local narrowed by `a !== undefined`, whose Lean value is still an
     // `Option` and is read at its payload): `b` is unreachable (ECMA-262 §13.13.2), so the value is `a`, and `b`, an
@@ -51,7 +50,9 @@ export function emitLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx:
     // `a ?? b` with an option right operand and an option result: `a` when present, else `b`, ONE option level
     // (`Logic.nullish` returns the payload, so it has no instance for an option `b`). `b` runs only in the `none` arm.
     // An `a` narrowed to its nil lands as the option that holds it (`heldNilLands`), so it takes the same form (T-P6-133).
-    if (optionRight && (expr.l.type.k === "option" || isNilType(expr.l.type)) && expr.type.k === "option") return optionNullish(expr, ctx)
+    // So does a present `b` where the result has a nil that `a` has not: the default of a field at an instance that leaves `undefined` of the
+    // `null | undefined` the body is written for (T-P6-773).
+    if ((expr.l.type.k === "option" || isNilType(expr.l.type)) && expr.type.k === "option") return optionNullish(expr, ctx)
   }
   // `a ?? b` and `a || b` over an optional `a` unwrap it themselves: `a` lands at the `Option` of the result.
   const consumed = consumedAt(expr, declResolver(declsOf(ctx)))

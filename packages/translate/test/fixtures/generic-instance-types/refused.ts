@@ -94,3 +94,5 @@ export const listOfNull = (n: number): number => nullOr([null]) + n
 /** At the type of its elements a fold has an emission. */
 const folded = <T extends readonly string[]>(t: T): number => t.reduce((a, x) => a + x).length
 export const accepted = (n: number): number => folded(["abc", "d"]) + n
+const joinedToItself = <T extends (string | number)[]>(t: T): number => t.concat(t).length
+export const listConcatItself = (n: number): number => joinedToItself([n]) + 1

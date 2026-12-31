@@ -8,6 +8,7 @@ import type { LeanDoc } from "../leandoc.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofUnionOf } from "../typeof-unions.ts"
+import { widening } from "./claims.ts"
 import { comparedType, isNumberPayload, leanIsOption, localType, neverNullish, presentType, receiverTuple, typeName } from "./declared-types.ts"
 import { isNilType } from "../types.ts"
 import type { NilKind } from "./declared-types.ts"
@@ -35,7 +36,7 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
   // the Lean option itself instead of unwrapping it first. A local narrowed to
   // a nil answers from its type below, so its read is checked (T-P6-191).
   const rawSide = (side: TsirExpr): Emission =>
-    side.k === "var" && nilOperandKind(side) === undefined && leanIsOption(side, ctx) && (lNil !== undefined || rNil !== undefined)
+    side.k === "var" && nilOperandKind(side) === undefined && leanIsOption(side, ctx) && widening(side, ctx) === undefined && (lNil !== undefined || rNil !== undefined)
       ? pure(raw(optionRef(String(side.ref), ctx)))
       : emitOperand(side, ctx, { held: lNil !== undefined || rNil !== undefined })
   // The other operand of a nil test, when it reads an `unknown` element or member, is the carrier (T-P6-175).
@@ -179,7 +180,7 @@ function nilOperandKind(expr: TsirExpr): NilKind | undefined {
  * `undefined` when it is not an option. */
 function optionNone(expr: TsirExpr, ctx: DeclarationScope): "undef" | "null" | "both" | undefined {
   if (expr.type.k === "option") return expr.type.none
-  if (expr.k !== "var") return undefined
+  if (expr.k !== "var" || widening(expr, ctx) !== undefined) return undefined
   const declared = localType(String(expr.ref), ctx)
   return declared !== undefined && declared.k === "option" ? declared.none : undefined
 }
@@ -193,7 +194,7 @@ function nilableCarrier(expr: TsirExpr, ctx: DeclarationScope): boolean {
     return resolved.k === "option" && resolved.none === "both"
   }
   if (both(expr.type)) return true
-  if (expr.k !== "var") return false
+  if (expr.k !== "var" || widening(expr, ctx) !== undefined) return false
   const declared = localType(String(expr.ref), ctx)
   return declared !== undefined && both(declared)
 }

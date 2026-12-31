@@ -15,7 +15,7 @@ import type { ConversionOverride } from "../../emission.ts"
 /** `&&`, `||` and `??`. */
 
 /** Is each operand of the tested `&&` / `||` `e` tested where it is held (`expr/conditions.ts#conditionOf`)? So it is when one is an option
- * of a union of primitive members the checker narrowed (`expr/held.ts#testsHeldUnion`), and when the value of `e` has no emission. */
+ * of a union of primitive members the checker narrowed (`expr/claims.ts#testsHeldUnion`), and when the value of `e` has no emission. */
 function testsHeld(run: Run, e: TsirExpr, scope: Scope): boolean {
   return readsHeldUnion(run, e, scope) || !hasValue(run, e, scope)
 }

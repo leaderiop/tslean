@@ -7,7 +7,6 @@ import { emitExpr } from "./expr.ts"
 import { paren } from "./leandoc.ts"
 import { print } from "./print.ts"
 import { largeTypeIn } from "./large-types.ts"
-import { lostNil } from "./instance-nils.ts"
 import { mangleIdent } from "./names.ts"
 import type { DeclRefusal, ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -93,8 +92,6 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const large = largeTypeIn(own.source as TsirFunction, program.facts.types)
   if (large !== undefined) refuse("TSL-E500", large)
   refuseOverweight("TSL-E500", "list literals", listsWeight(source.body), LITERAL_WEIGHT)
-  const nil = lostNil(source, program.facts.types)
-  if (nil !== undefined) refuse("TSL-E500", nil)
   const used = withoutDeadFunctions(own.source as TsirFunction, program)
   // A local that is only asked for what its type decides (`typeof g === "function"`) is not in the text of the test, which a first
   // emission shows; its names are thrown away.

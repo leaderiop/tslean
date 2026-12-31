@@ -15,7 +15,7 @@ import type { DeclarationScope } from "../scope.ts"
 import { emitArray } from "./array.ts"
 import { emitAssumeCast } from "./assume-cast.ts"
 import { emitCall } from "./call.ts"
-import { claimedRead, widening } from "./claims.ts"
+import { claimedRead, partRead, widening } from "./claims.ts"
 import { emitCond } from "./cond.ts"
 import { assertNoNestedOption, presentType } from "./declared-types.ts"
 import { emitEq } from "./eq.ts"
@@ -101,9 +101,11 @@ export function emitExpr(recorded: TsirExpr, ctx: DeclarationScope, override: Co
     if (handed !== undefined) refuseField(handed.name, handed.record, ctx)
     // A record claimed of a place that holds a union of kinds is read out of the union first (T-P6-223).
     const place = ofHeldKind(expr, ctx)
-    const inner = emitExprInner(place, ctx)
+    const part = expr.k === "var" || expr.k === "field" || expr.k === "index" || expr.k === "libCall" ? partRead(expr, ctx) : undefined
+    const partial = part === undefined ? place : { ...place, type: part } as TsirExpr
+    const inner = emitExprInner(partial, ctx)
     // What a function of the module is, or gives, is of the type it declares, and is taken to the one it is read or called at first.
-    const widened = widening(expr, ctx)?.(inner)
+    const widened = widening(expr, ctx)?.(part === undefined ? inner : narrowedPayload(partial, inner, false, ctx))
     const read = widened ?? inner
     const { claim, asStored, landing, own, converts, asserted, taken } = landingClaims(expr, site, override, ctx)
     if (asStored) return read

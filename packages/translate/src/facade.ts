@@ -64,9 +64,6 @@ export interface FacadeRow {
    * and an absent one are one JavaScript value, so the emitter joins it (`flattenOption`, T-BLT-15). Whether the row's
    * result is an option under an optional chain is `memberResultOf`'s (`@ts-lean/tsir/builtins`, T-BLT-31); `String.at` is not one (a string's element is a string, never an option). */
   readonly elementResult?: true
-  /** The result is the receiver's own elements, whatever type the call has: a list of them, or one of them or absent. In an instance of a generic
-   * function the call may have a wider type (`expr/claims.ts#givenOfList`, T-P6-767). */
-  readonly ownElements?: "list" | "one"
   // What the emitters must know of the form beyond its term (D-03, T-TRK-54): they read the row and never test a form id
   // (`tests/translate-form-guard.test.ts`).
   /** The row takes a list of LISTS, so a receiver whose elements are tuples has no emission: a tuple is an array in
@@ -217,7 +214,6 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // `xs.slice(b?, e?)`: clamped relative bounds, BOTH explicit in the facade: an absent start is `0` and an absent
   // end is `xs.length` (ECMA-262 §23.1.3.27 steps 3-9). Fallible on a `frac` bound.
   "Array.slice": {
-    ownElements: "list",
     names: ["TsLean.Array.slice", "TsLean.JsNum.int", "TsLean.Array.length"],
     emit: (call) => ({
       fn: "TsLean.Array.slice",
@@ -229,7 +225,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // an index out of range is `undefined` (`none`), a fractional index fails `nonIntegral`. The ONLY row that reaches
   // `atIndex`: the bracket read `xs[i]` is `getIndex` (T-BLT-13). Fallible (`JsResult`); the Lean result is already
   // the `T | undefined` option.
-  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), elementResult: true, ownElements: "one" },
+  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), elementResult: true },
   // `xs.concat(ys)` for an array of the receiver's element type: pure `++`. JavaScript spreads an array argument, a tuple included.
   "Array.concat": { ...pureFirst("TsLean.Array.concat"), tupleArgument: "refused" },
   "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),
@@ -246,8 +242,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.sort:cmp": receiverLast("TsLean.Array.sort"),
   // `xs.toSorted()` / `xs.toSorted(cmp)` (ECMA-262 §23.1.3.34, T-P2-53): the same rows on a copy (`sort cmp` IS
   // `toSorted cmp` in Lean; the receiver is never written).
-  "Array.toSorted:default": { ...defaultSortRow("Array.toSorted:default"), ownElements: "list" },
-  "Array.toSorted:cmp": { ...receiverLast("TsLean.Array.toSorted"), ownElements: "list" },
+  "Array.toSorted:default": defaultSortRow("Array.toSorted:default"),
+  "Array.toSorted:cmp": receiverLast("TsLean.Array.toSorted"),
   // `Array.isArray` lowers to the `typeTest` node (T-BLT-03), never to a `libCall`.
   "Array.isArray": noEmission("Array.isArray", "is lowered to a type test, not emitted as a facade call"),
   "String.split": {
@@ -496,6 +492,107 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "globalThis.String": primitiveConversionRow("String", { num: ["TsLean.JsString.ofNum", true], str: ["_root_.id", false], bool: ["TsLean.JsString.ofBool", false] }),
   "globalThis.Number": primitiveConversionRow("Number", { num: ["_root_.id", false], str: ["TsLean.JsNum.ofJsString", true], bool: ["TsLean.JsNum.ofBool", false] }),
   "globalThis.Boolean": primitiveConversionRow("Boolean", { num: ["TsLean.JsNum.toBool", false], str: ["TsLean.JsString.toBool", false], bool: ["_root_.id", false] }),
+}
+
+/** What the type of a call's result follows in an instance of a generic function, where the call can have a wider type than what the row gives (T-P6-773):
+ * - `call`: nothing but the call. The value has one type whatever the elements are (a number, a text), or is built by the callback or of the arguments, each of which lands at
+ *   the type that the call gives it.
+ * - `list`: a list of the receiver's own elements. `one`: one of them (of a map, one of its values), or absent.
+ * - `joined`, `flattened`: the receiver's own elements, or those of its lists, with others beside them.
+ * - `folded`: the first element, with others beside it: a `reduce` without an initial value, which is no form and stays external. */
+export type ResultFollows = "call" | "list" | "one" | "joined" | "flattened" | "folded"
+
+/** {@link ResultFollows} of each form. A new form does not compile until it says it. */
+export const RESULT_FOLLOWS: { readonly [F in FormId]: ResultFollows } = {
+  "Array.map": "call",
+  "Array.map:idx": "call",
+  "Array.filter": "list",
+  "Array.filter:idx": "list",
+  "Array.find": "one",
+  "Array.find:idx": "one",
+  "Array.some": "call",
+  "Array.some:idx": "call",
+  "Array.every": "call",
+  "Array.every:idx": "call",
+  "Array.reduce": "call",
+  "Array.reduce:idx": "call",
+  "Array.flat": "flattened",
+  "Array.slice": "list",
+  "Array.at": "one",
+  "Array.concat": "joined",
+  "Array.includes:num": "call",
+  "Array.includes:unknown": "call",
+  "Array.indexOf:num": "call",
+  "Array.sort:default": "list",
+  "Array.sort:cmp": "list",
+  "Array.toSorted:default": "list",
+  "Array.toSorted:cmp": "list",
+  "Array.isArray": "call",
+  "String.split": "call",
+  "String.at": "call",
+  "String.includes": "call",
+  "String.trim": "call",
+  "String.trimStart": "call",
+  "String.trimEnd": "call",
+  "RegExp.test": "call",
+  "String.replace:regexp": "call",
+  "String.split:regexp": "call",
+  "RegExp.exec": "call",
+  "String.match:regexp": "call",
+  "String.search:regexp": "call",
+  "String.replaceAll:regexp": "call",
+  "String.matchAll:regexp": "call",
+  "String.replace:regexp:fn": "call",
+  "String.replaceAll:regexp:fn": "call",
+  "RegExp.literal": "call",
+  "Math.max": "call",
+  "Math.min": "call",
+  "Math.floor": "call",
+  "Math.ceil": "call",
+  "Math.trunc": "call",
+  "Math.round": "call",
+  "Math.abs": "call",
+  "Math.sign": "call",
+  "Math.pow": "call",
+  "Number.isInteger": "call",
+  "Number.isFinite": "call",
+  "Number.isNaN": "call",
+  "Set.has": "call",
+  "Map.get": "one",
+  "Map.new": "call",
+  "Map.new:copy": "call",
+  "Map.new:entries": "call",
+  "Set.new": "call",
+  "Set.new:array": "call",
+  "Set.new:copy": "call",
+  "Error.new": "call",
+  "Date.UTC": "call",
+  "Date.new:time": "call",
+  "Date.new:parse": "call",
+  "Date.parse": "call",
+  "Date.now": "call",
+  "Date.new:now": "call",
+  "Date.new:copy": "call",
+  "Date.timeValue": "call",
+  "Date.getUTC": "call",
+  "Date.setUTC": "call",
+  "Date.getLocal": "call",
+  "Date.setLocal": "call",
+  "JSON.stringify": "call",
+  "JSON.parse": "call",
+  "Object.hasOwn:unknown": "call",
+  "Object.keys:unknown": "call",
+  "Object.values:unknown": "call",
+  "Object.entries:record": "call",
+  "Object.fromEntries:record": "call",
+  "Reflect.has:unknown": "call",
+  "globalThis.parseInt": "call",
+  "globalThis.parseFloat": "call",
+  "globalThis.isNaN": "call",
+  "globalThis.isFinite": "call",
+  "globalThis.String": "call",
+  "globalThis.Number": "call",
+  "globalThis.Boolean": "call",
 }
 
 /** A comparator-less sort (`sort()`, `toSorted()`) by the key kind of the receiver's elements: the catalogue's

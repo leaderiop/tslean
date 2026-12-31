@@ -31,7 +31,7 @@ const LIVING: Readonly<Record<string, number>> = {
   listNoNil: 2, tuple: 2, lambda: 2, nameOfAFunction: 4, listOrText: 2, textInAField: 3,
   listInAField: 2, textInATuple: 3, textGiven: 3, listGiven: 2, textToALocal: 3, textInALambda: 3,
   textAsAClass: 3, boxedMember: 3, memberOfANumber: 3, setSize: 2, mapSize: 1, fieldOfALibraryValue: 2, libraryValueHandedOn: 2,
-  listConcat: 3, listReduce: 2, listReduceRight: 1, listOfNull: 1,
+  listConcat: 3, listConcatItself: 3, listReduce: 2, listReduceRight: 1, listOfNull: 1,
 }
 
 it("a value that has the members of an object type without being a record of the model is refused by name, for its branch runs", async () => {
