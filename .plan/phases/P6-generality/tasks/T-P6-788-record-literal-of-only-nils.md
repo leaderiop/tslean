@@ -107,3 +107,7 @@ A third probe (21 functions) found the same fault with no local: `Object.entries
 ### 2026-12-31T20:28Z · obj-O6 · review → done (head 25d3308ba)
 - **Verdict:** approved. The correction is right: my own probe had such a program, built by the old code and by the new, with another text. I read the difference to 826b8c953: a row, its fixture, its recording and two texts; no source file.
 - **Run by me, exit 0, on 25d3308ba:** `nil-record-local`, 26 of 26, real Lean among them. `source-rows-guard` is from the author.
+
+### 2026-12-31T20:33Z · obj-O6 · done, read again (head cba38af50)
+- **Verdict:** approved. One line in `tests/import-layers-translate.test.ts`: `only-nils.ts` stands in the layer `scope`, beside `open-functions.ts` and `emission.ts`, which it reads; `types.ts` is below it. My first review missed that the new file had no layer.
+- **Run by me, exit 0, on cba38af50:** that test file, 16 of 16.
