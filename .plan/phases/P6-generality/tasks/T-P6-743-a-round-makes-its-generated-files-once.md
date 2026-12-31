@@ -3,7 +3,7 @@ id: T-P6-743
 title: "A round makes its generated files once, on the joined tree"
 phase: P6
 lane: process
-status: claimed
+status: dropped
 owner: obj-O3
 claimed_at: 2026-12-30T22:24Z
 size: S
@@ -75,3 +75,7 @@ Conditions:
 1. The log says which layers were not checked by themselves. The lines "git revert" for one task say that the generators must run after it.
 2. The search begins only after the layers were made. One row: the lower branch has the old file, the upper one brings the right one, and a check is red for another reason; the right branch is named.
 3. Measured on the second start of a real round, against 239 to 80 s and 204 to 50 s.
+
+**2026-12-31, obj-O3: dropped, for the number.** The coordinator let it land only with 60 s or more saved in one real round that has T-P6-718. That round was T-P6-759, 707, 727 and 627 at landing place 2 (started 05:52:43 CET, merged as 2353d9578 less than two minutes later). This task would have saved 0 s there: `verify` ran once for the four branches, and the four other generators that the log names were not run ("it moved nothing when all that it reads was the same"). T-P6-718 took the repeated work away. By hand the generators had run once before on the joined tree (`record-tsir` 148.5 s); this task would not have changed that.
+
+The code is on the branch `tsl/T-P6-743-on-main` (a5a2b157f), not reviewed, for the case that a round makes the same files again and again.

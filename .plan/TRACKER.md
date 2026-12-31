@@ -7,13 +7,13 @@
 | Status | Count |
 |---|---|
 | `todo` | 177 |
-| `claimed` | 28 |
+| `claimed` | 27 |
 | `in-progress` | 3 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 1 |
 | `done` | 1025 |
-| `dropped` | 36 |
+| `dropped` | 37 |
 | **total** | **1286** |
 
 Sizes: S = 609, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
@@ -1213,7 +1213,7 @@ Sizes: S = 609, M = 515, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-740](phases/P6-generality/tasks/T-P6-740-a-silenced-type-error-stops-the-build.md) | One silenced type error stops the Lean build of the whole project | translate | M |  | T-P6-732, T-P6-739 |  | `review` | obj-O9 |
 | [T-P6-741](phases/P6-generality/tasks/T-P6-741-a-large-literal-does-not-stop-leans-code-generator.md) | A definition with many different constants does not stop Lean's code generator: the text of a large literal stays under its recursion depth | translate | M | ★ | T-P6-722 |  | `claimed` | obj-O6 |
 | [T-P6-742](phases/P6-generality/tasks/T-P6-742-a-generator-sees-its-locals-as-javascript-does.md) | A generator that reads a local which is written later is refused, as a lambda is: every closure goes through the one place that asks TSL-E302 | front | M | ★ | — |  | `done` | obj-O6 |
-| [T-P6-743](phases/P6-generality/tasks/T-P6-743-a-round-makes-its-generated-files-once.md) | A round makes its generated files once, on the joined tree | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |
+| [T-P6-743](phases/P6-generality/tasks/T-P6-743-a-round-makes-its-generated-files-once.md) | A round makes its generated files once, on the joined tree | process | S |  | T-P6-718 |  | `dropped` | obj-O3 |
 | [T-P6-744](phases/P6-generality/tasks/T-P6-744-the-verify-report-of-the-corpus-has-a-key.md) | The verify report of the corpus has a key, so that an unchanged input is not judged again | process | S |  | T-P6-718 |  | `claimed` | obj-O3 |
 | [T-P6-745](phases/P6-generality/tasks/T-P6-745-the-small-lean-terms-have-a-file-of-their-own.md) | The small Lean terms of the tests have a file of their own, so a change of the value printer ends 104 records less | process | S | ★ | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-746](phases/P6-generality/tasks/T-P6-746-the-readers-of-a-data-file-take-kept-results.md) | The checks for the readers of a data file take kept results, and leave out what a suite of the same gate runs | process | S | ★ | T-P6-733 |  | `done` | obj-O3 |
