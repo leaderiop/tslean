@@ -20,11 +20,12 @@ touches:
   - "tests/step-record.test.ts"
   - "tests/support/command-file.ts"
   - "tests/command-file.test.ts"
+  - "spec/process/definitions-of-done.md"
   - "packages/front/test/overloaded-declaration.test.ts"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-740
 ---
 
 # T-P6-753 — A red run says at once what is wrong
