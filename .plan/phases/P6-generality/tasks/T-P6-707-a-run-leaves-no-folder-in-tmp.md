@@ -16,8 +16,9 @@ touches:
   - "scripts/lib/test-reuse.mjs"
   - "scripts/gate.mjs"
   - "scripts/check-steps/README.md"
-  - "packages/cli/test/support/walled-library.ts"
   - "tests/temporary-room.test.ts"
+  - "tests/support/gate-world.ts"
+  - "packages/cli/test/lean-wall.test.ts"
   - "tests/memory-scope.test.ts"
   - "tests/test-reuse.test.ts"
 kpis: []
