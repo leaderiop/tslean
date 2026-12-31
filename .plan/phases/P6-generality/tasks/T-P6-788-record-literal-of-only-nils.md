@@ -3,7 +3,7 @@ id: T-P6-788
 title: "A local that holds a `Record` literal of only `undefined` or `null` is emitted as Lean that does not build"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T18:31Z
 size: S
@@ -76,3 +76,17 @@ A third probe (21 functions) found the same fault with no local: `Object.entries
 
 ## Out of scope
 - The refusals above.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T19:40Z · obj-O7-rev-421 · claimed → review
+- Cause, seen on the code before (4e52217b1): Lean says "don't know how to synthesize implicit argument `α`", and "failed to infer `let` declaration type" where a local holds the object. T-P6-156, T-P6-163 and T-P6-177 are near it and done; none covers it.
+- Did, in two commits. 729a5b37a moves `opensPayload` and `holdsOnlyNils` from `stmt.ts` to `only-nils.ts`; the only change in them is the word `export`. f0142e484 is the rule, in `expr/lib-call.ts`: a library call with an argument that holds only nils carries its own type, as an empty `[]` does. An object literal of a `Record` type is such a call. No form is named.
+- The Lean text of every program that builds today is the same: every recorded program that the front end accepts, translated with and without the rule, 4,400 files, and only the new fixture differs.
+- Rows for the three positions, each run in Node and `#guard`ed in real Lean: a local (11, with two keys, both nils, a cast, a second write, a conditional, an optional, a list of its entries), inside another container (`Record`, array, `Map`, and what is taken from one), and no local (a call, a read by key, a `for…of`, `Object.entries` of a conditional). Four rows with a named type show that nothing is written there.
+- Before the change, on 107 functions of my probes: every rejected one held or read such an object. After it: 0 errors of Lean in all three probes. Arrays, `new Map()`, `new Set()`, tuples and records of only nils built before too, also nested, as an argument, a default value and a constant. Refused by name, as before: `new Map()` as an argument or inside a `Map` with no type of its own (TSL-E100), `[undefined].at(0)` and `undefined ?? { a: undefined }` at a `Record` (TSL-E512), a spread of such an object (TSL-E305).
+- Acceptance, on f0142e484 over 4625d1c20: `nil-record-local` 25 (red before the change), `nil-container-local` 4, `undefined-initialised-local` 3, `object-entries-records` 2, `constant-from-plain-object` 6, `record-plain-map-reads` 6, `unsound-programs` 26, `false-theorems` 11, `vitest-projects` 13, `source-rows-guard` 54; `typecheck:packages`, `check-test-types`, `check-builtin-ids`, `check-gate-readers` exit 0.
+- Probes: 3 hand mutants of the rule, all killed (no rule, every call, every argument in place of one). A fourth condition, "the result is a map", could not be told from its absence by any form, so it was taken out.
+- Deviations: instruction 1 is replaced, see the amendment. The full `pnpm check` is left to the sentinel (PROTOCOL §9.2).
+- Open: none.
