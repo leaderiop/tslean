@@ -603,9 +603,9 @@ export function whyNoRecord(dir, newest, keyOf) {
     ...(marks.settings === now.settings ? [] : ["the settings"]),
     ...[...looks, ...lists.map((name) => `${name}/`)].filter((_, at) => marks.inputs.slice(at * MARK, (at + 1) * MARK) !== now.inputs.slice(at * MARK, (at + 1) * MARK)),
   ]
+  if (changed.length === 0 && !isUnmarked(dir, known.file, known.list, keyOf(known), known.startedAt)) return "a run that did it again has not ended green"
   if (changed.length === 0 && known.none !== null) return `its last run with these inputs had no key: ${known.none}`
   if (changed[0] === "the machine") return `its newest record is of a run with another time zone, other processors or another system, in ${path.basename(known.root)}`
-  if (changed.length === 0 && !isUnmarked(dir, known.file, known.list, keyOf(known), known.startedAt)) return "a run that did it again has not ended green"
   return changed.length === 0 ? "its record cannot be read, or an input changed that has the same mark" : `${changed[0]} changed${changed.length === 1 ? "" : `, and ${changed.length - 1} more`}`
 }
 

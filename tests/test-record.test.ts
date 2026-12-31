@@ -5,7 +5,7 @@ import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   buildTracer, changedParts, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
-  sharedPart, SKIPPED, staticImports, testFiles, worktree, writeRecord,
+  sharedPart, SKIPPED, staticImports, testFiles, whyNoRecord, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 import { wronglyLeftOut } from "./support/settings-left-out.ts"
 import { outputOf, runCommand } from "./support/run-command.mjs"
@@ -1131,6 +1131,26 @@ describe("records", () => {
     }
     dropRecord(store, record.file)
     expect(readRecord(store, record.file, 1000)).toBeNull()
+  })
+
+  it.each([
+    ["a green run", null, "its record cannot be read, or an input changed that has the same mark"],
+    ["a run without a key", "asks git about this repository", "its last run with these inputs had no key: asks git about this repository"],
+  ])("the log says first that the whole file is marked, and only then what else is so: %s that began before the mark (T-P6-718, T-P6-737)", (_, none, unmarked) => {
+    const store = path.join(dir, "store")
+    put("vitest.config.ts", "export default 1\n")
+    put("x", "1\n")
+    const tree = worktree(root)
+    const keyOf = keyMaker(tree, "s")
+    const run = { file: "tests/a.test.ts", looks: ["x"], lists: [] }
+    const at = Date.now() - 1000
+    const written = () => {
+      writeRecord(store, { ...run, counts: { passed: 1, failed: 0, skipped: 0 }, commit: "c", root, startedAt: at, endedAt: at, none, self: tree.state(run.file), key: none === null ? keyOf(run) : null, marks: keyOf.marks(run) })
+      return whyNoRecord(store, readRecords(store, run.file)[0], keyOf)
+    }
+    expect(written()).toBe(unmarked)
+    dropRecord(store, run.file)
+    expect(written()).toBe("a run that did it again has not ended green")
   })
 
   it("runs of several trees and with several lists keep their records beside each other; each is found by its own tree only", () => {
