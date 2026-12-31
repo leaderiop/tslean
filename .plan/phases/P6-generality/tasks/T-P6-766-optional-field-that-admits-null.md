@@ -45,6 +45,11 @@ touches:
   - "packages/cli/test/optional-null-against-node.test.ts"
   - ".reports/tsl/census/generality/**"
   - "spec/components/008-tsl-diagnostics.md"
+  - "scripts/lib/census-against-node.mjs"
+  - "fixtures/golden/tsir/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
