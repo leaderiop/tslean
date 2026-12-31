@@ -19,7 +19,7 @@ const LAYERS: Layers = {
     below: ["text"],
   },
   scope: {
-    files: ["backward-mode.ts", "block-end.ts", "chain-link.ts", "emission.ts", "loops.ts", "open-functions.ts", "operations.ts", "place-text.ts", "scope.ts", "unknown-match.ts", "void-values.ts"],
+    files: ["backward-mode.ts", "block-end.ts", "chain-link.ts", "emission.ts", "loops.ts", "only-nils.ts", "open-functions.ts", "operations.ts", "place-text.ts", "scope.ts", "unknown-match.ts", "void-values.ts"],
     below: ["text", "types"],
   },
   conversions: { files: ["convert.ts", "effect-types.ts", "held-types.ts", "lean-key.ts", "same-calls.ts"], below: ["text", "types", "scope"] },
