@@ -25,6 +25,11 @@ export function sameLeanType(a: TsirType, b: TsirType, ctx: DeclarationScope): b
   return leanKey(a, ctx) === leanKey(b, ctx) && sameCalls(a, b, ctx)
 }
 
+/** Have the two types one Lean type, whatever else tells them apart? Lean compares no two values of two types. */
+export function oneCarrier(a: TsirType, b: TsirType, ctx: DeclarationScope): boolean {
+  return leanKey(a, ctx) === leanKey(b, ctx)
+}
+
 /** The tag literal (string or boolean) the record type `type` holds in its required field `tagField`, if any. */
 export function heldTag(type: TsirType, tagField: string, decls: TypeDecls): TsirTag | undefined {
   const record = type.k === "ref" ? decls.get(type.decl) : undefined

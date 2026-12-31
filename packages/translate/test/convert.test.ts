@@ -103,7 +103,10 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "a map whose values would gain a field below them", from: mapOf(array(R("Src"))), to: mapOf(array(R("Dst"))), detail: /Map<str, Src\[\]> → Map<str, Dst\[\]> has no conversion/ },
     { name: "a map into a map of other keys", from: mapOf(R("VarA"), NUM), to: mapOf(R("Tag")), detail: /Map<num, VarA> → Map<str, Tag> has no conversion/ },
     { name: "a map into a map whose keys need a conversion", from: mapOf(R("VarA")), to: mapOf(R("Tag"), option(STR)), detail: /Map<str, VarA> → Map<str \| undefined, Tag> has no conversion/ },
-    { name: "an ES map into a plain object", from: mapOf(R("VarA")), to: plainOf(R("Tag")), detail: /Map<str, VarA> → Map<str, Tag> has no conversion/ },
+    { name: "an ES map into a plain object", from: mapOf(R("VarA")), to: plainOf(R("Tag")), detail: /Map<str, VarA> → Record<str, Tag> has no conversion/ },
+    // One Lean type each (T-P6-740).
+    { name: "a plain object into an ES map of the same values", from: plainOf(NUM), to: mapOf(NUM), detail: /Record<str, num> → Map<str, num> has no conversion/ },
+    { name: "an ES map into a plain object of the same values, in a list", from: array(mapOf(NUM)), to: array(plainOf(NUM)), detail: /Map<str, num>\[\] → Record<str, num>\[\] has no conversion/ },
     { name: "maps nested deeper than the catalogue looks", from: Array.from({ length: 17 }).reduce<TsirType>((t) => mapOf(t), R("VarA")), to: Array.from({ length: 17 }).reduce<TsirType>((t) => mapOf(t), R("Tag")), detail: /has no conversion/ },
     { name: "a function value that declares more parameters than its calling type", from: fn([NUM, NUM], NUM), to: fn([NUM], NUM), detail: /\(num, num\) => num → \(num\) => num has no conversion/ },
     { name: "an option into its payload where no assertion unwraps it", from: option(R("Src")), to: R("Src"), detail: /Src \| undefined → Src has no conversion/ },

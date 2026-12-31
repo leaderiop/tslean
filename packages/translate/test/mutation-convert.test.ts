@@ -233,9 +233,11 @@ describe("a rest function and a one-list-parameter function are two values insid
     expect(alike(fn([LIST_FN, REST_FN], LIST_FN), fn([LIST_FN, LIST_FN], REST_FN))).toBe(false)
     expect(alike(map(REST_FN, LIST_FN), map(LIST_FN, REST_FN))).toBe(false)
     expect(alike(tuple(LIST_FN, REST_FN), tuple(REST_FN, LIST_FN))).toBe(false)
-    // A container holds no call of its own.
+    // A container holds no call of its own; a map is a place, as a dictionary has its Lean type (T-P6-740).
     expect(alike(set(option(array(REST_FN))), REST_FN)).toBe(true)
-    expect(alike(map(REST_FN, LIST_FN), tuple(REST_FN, LIST_FN))).toBe(true)
+    expect(alike(map(REST_FN, LIST_FN), map(REST_FN, LIST_FN))).toBe(true)
+    expect(alike(map(STR, NUM), { ...map(STR, NUM), plain: true } as TsirType)).toBe(false)
+    expect(alike(array(map(STR, NUM)), array({ ...map(STR, NUM), plain: true } as TsirType))).toBe(false)
     // A record and a union are each a place of their own.
     expect(alike(R("HoldRest"), R("RestArm"))).toBe(true)
     expect(alike(R("HoldRest"), REST_FN)).toBe(false)

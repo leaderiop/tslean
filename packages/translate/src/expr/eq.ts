@@ -6,7 +6,6 @@ import type { Emission } from "../emission.ts"
 import { binop, ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
-import { leanKey } from "../lean-key.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofUnionOf } from "../typeof-unions.ts"
 import { comparedType, isNumberPayload, leanIsOption, localType, neverNullish, presentType, receiverTuple, typeName } from "./declared-types.ts"
@@ -15,6 +14,7 @@ import { testedCarrier } from "./fallible.ts"
 import { optionRef } from "./narrowing.ts"
 import { emitOperand } from "./operand.ts"
 import { optionTagOf } from "./tag-reads.ts"
+import { oneCarrier } from "./type-relations.ts"
 
 /* `===` and `!==` (ECMA-262 §7.2.14, §7.2.15). */
 
@@ -85,7 +85,7 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
   const kinded = typeofUnionEquality(expr, l, r, ctx)
   if (kinded !== undefined) return kinded
   // Lean compares two values of one type. Of two types TypeScript reports the comparison, and a comment can silence that.
-  if (comparedKey(expr.l.type, ctx) !== comparedKey(expr.r.type, ctx)) {
+  if (!oneCarrier(presentType(expr.l.type, ctx), presentType(expr.r.type, ctx), ctx)) {
     return refuse("TSL-E500", `\`===\` / \`!==\` of a \`${typeName(expr.l.type, ctx)}\` and a \`${typeName(expr.r.type, ctx)}\` has no emission: no value is of both types`)
   }
   // Two options whose absent values differ (`number | null` against
@@ -149,9 +149,6 @@ export function emitEq(expr: Extract<TsirExpr, { readonly k: "eq" }>, ctx: Decla
   }
   return { bindings, doc: binop(expr.negate ? "!=" : "==", l.doc, r.doc) }
 }
-
-/** The Lean type of a compared value that is there. */
-const comparedKey = (type: TsirType, ctx: DeclarationScope): string => leanKey(presentType(type, ctx), ctx)
 
 /** A strict comparison whose operands are numbers, at least one of them optional
  * (the pair of plain numbers is the `num` relation, decided by the front-end). */

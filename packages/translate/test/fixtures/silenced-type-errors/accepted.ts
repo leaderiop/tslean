@@ -77,3 +77,8 @@ export function noLabel(n: number): number {
   const e = n > 0 ? n : null
   switch (e) { case null: return 5; case 1: return 6; default: return 7 }
 }
+type Order = 0
+export function sortedByOrder(n: number): number {
+  const same = (_a: number, _b: number): Order => 0
+  return [n, 5, 3].toSorted(same)[0] ?? 0
+}

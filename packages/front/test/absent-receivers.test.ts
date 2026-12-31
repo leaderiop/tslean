@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
+import { memoInTests } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
 
 /** T-P6-740: a comment silences the error of a read through a value that may be absent. JavaScript throws there, and the model read
@@ -82,6 +83,7 @@ const ACCEPTED: Readonly<Record<string, readonly [type: string, body: string]>> 
   chainOfReduce: ["readonly number[] | undefined", "return e?.reduce((a, b) => ({ c: a.c + b }), { c: 0 }).c"],
   chainOfCalls: ["string | undefined", "return e?.trim().toUpperCase()"],
   tested: ["R | undefined", 'return e === undefined ? "z" : e.v'],
+  elementTestedInChain: ["readonly R[] | undefined", "return e?.[0] === undefined ? 7 : e?.[0].v"],
   tagOfTested: ["{ readonly k: 'a'; readonly v: number } | { readonly k: 'b'; readonly w: string } | null", 'return e !== null && e.k === "a"'],
   tagOfChain: ["{ readonly k: 'a'; readonly v: number } | { readonly k: 'b'; readonly w: string } | null", 'return e?.k === "a"'],
   left: ["readonly number[] | null", "if (e === null) return 7; return e[0]"],
@@ -90,13 +92,19 @@ const ACCEPTED: Readonly<Record<string, readonly [type: string, body: string]>> 
   asserted: ["R | undefined", "return (e as R).v"],
 }
 
+/** Where nobody asks TypeScript to say that an element may be absent, it is there. */
+const UNASKED: Readonly<Record<string, readonly [string, string]>> = {
+  elementUnasked: ["readonly R[] | undefined", "return e?.[0].v"],
+  keyUnasked: ["Readonly<Record<string, R>> | undefined", 'return e?.["a"].v'],
+}
+const configOf = (noUncheckedIndexedAccess: boolean, files: readonly string[]): string =>
+  programConfig({ compilerOptions: { target: "es2023", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess, noEmit: true, types: [], erasableSyntaxOnly: true }, files: [...files] })
+
 const functions = (rows: Readonly<Record<string, readonly [string, string, ...unknown[]]>>, comment: string): string =>
   Object.entries(rows).map(([name, [type, body]]) => `export function ${name}(e: ${type}): unknown {\n${comment}  ${body}\n}\n`).join("")
 
-let dir: string
-let codes: ReadonlyMap<string, readonly string[]>
-beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "tsl-absent-"))
+const dir = mkdtempSync(join(tmpdir(), "tsl-absent-"))
+const codes = memoInTests(async (): Promise<ReadonlyMap<string, readonly string[]>> => {
   mkdirSync(join(dir, "node_modules/p"), { recursive: true })
   const files = {
     "package.json": '{"type":"module"}',
@@ -104,22 +112,28 @@ beforeAll(async () => {
     "node_modules/p/index.d.ts": "export interface P { m(a: number): number }\n",
     "refused.ts": PRE + functions(REFUSED, "  // @ts-ignore\n"),
     "accepted.ts": PRE.replace(/const generic[^]*/, "").replace(/import.*\n/, "") + functions(ACCEPTED, ""),
-    "tsconfig.json": programConfig({ compilerOptions: { target: "es2023", module: "nodenext", moduleResolution: "nodenext", strict: true, noUncheckedIndexedAccess: true, noEmit: true, types: [], erasableSyntaxOnly: true }, files: ["refused.ts", "accepted.ts"] }),
+    "unasked.ts": "interface R { readonly v: number }\n" + functions(UNASKED, ""),
+    "tsconfig.json": configOf(true, ["refused.ts", "accepted.ts"]),
+    "unasked.json": configOf(false, ["unasked.ts"]),
   }
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
-  const { outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
-  codes = new Map(outcomes.map((outcome) => [outcome.decl, outcome.status === "refused" ? outcome.codes : []]))
+  const outcomes = [...(await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })).outcomes, ...(await extractTypeValid(join(dir, "unasked.json"), { repoRoot: dir })).outcomes]
+  return new Map(outcomes.map((outcome) => [outcome.decl, outcome.status === "refused" ? outcome.codes : []]))
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 describe("a read through a value that may be absent (T-P6-740)", () => {
   it.each(Object.entries(REFUSED))("%s is refused, and Node throws", async (name, [type, , code]) => {
-    expect(codes.get(`v:refused.ts#${name}`)).toEqual([code])
+    expect((await codes()).get(`v:refused.ts#${name}`)).toEqual([code])
     const node = (await import(pathToFileURL(join(dir, "refused.ts")).href)) as Record<string, (e: unknown) => unknown>
     expect(() => node[name]!(name in GIVEN ? GIVEN[name] : type.endsWith("null") ? null : undefined)).toThrow(TypeError)
   })
 
-  it.each(Object.keys(ACCEPTED))("%s is accepted", (name) => {
-    expect(codes.get(`v:accepted.ts#${name}`)).toEqual([])
+  it.each(Object.keys(ACCEPTED))("%s is accepted", async (name) => {
+    expect((await codes()).get(`v:accepted.ts#${name}`)).toEqual([])
+  })
+
+  it.each(Object.keys(UNASKED))("%s is accepted without noUncheckedIndexedAccess", async (name) => {
+    expect((await codes()).get(`v:unasked.ts#${name}`)).toEqual([])
   })
 })

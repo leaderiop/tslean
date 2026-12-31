@@ -7,6 +7,7 @@ import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
+import { numberTerm } from "./support/value-printer.ts"
 
 /** T-P6-740: under a comment that silences an error of TypeScript, a value can have another type than its place. Lean stops at such a term,
  * and with it every module that needs this one. The declaration is refused before that, and the rest of the program is built. */
@@ -46,7 +47,7 @@ const IN_FRONT: Readonly<Record<string, readonly [status: "external" | "refused"
   elementOfAbsent: ["refused", "TypeError", true],
   spreadOfDictionary: ["refused", "TypeError", "TypeError"],
 }
-const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel"]
+const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel", "sortedByOrder"]
 
 const recorded = recordings(import.meta.url)
 const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules
@@ -68,7 +69,7 @@ describe("a value whose type is not that of its place, under a silenced error (T
     const text = files[byPath.get(mod.path)!.file]!
     const program = (guard: string) =>
       [HEADER([mod]).split("\n").filter((line) => !line.startsWith("opaque ")).join("\n"), "namespace TsLeanCorpus.External", ...externals, "end TsLeanCorpus.External", text.slice(text.indexOf("namespace ")), guard].join("\n")
-    const absentIsNone = (at: number) => `#guard (match (${/^namespace (\S+)/m.exec(text)![1]}.absent (ε := Empty) (TsLean.JsNum.int ${at})).run with | some (.ok none) => true | _ => false)`
+    const absentIsNone = (at: number) => `#guard (match (${/^namespace (\S+)/m.exec(text)![1]}.absent (ε := Empty) ${numberTerm(at)}).run with | some (.ok none) => true | _ => false)`
     const built = await lean(program(absentIsNone(0)))
     expect(built.output).not.toContain("error")
     expect(built.status).toBe(0)
