@@ -1,0 +1,83 @@
+---
+id: T-P6-781
+title: "The setup of every test file loads the whole translator, and a recorded door at translate does not pay"
+phase: P6
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: []
+human_gate: null
+touches:
+  - "packages/translate/src/defects.ts"
+  - "packages/translate/src/defect-log.ts"
+  - "packages/translate/test/support/no-defects.ts"
+  - "tests/tests-of-packages.test.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-781 — The setup of every test file loads the whole translator, and a recorded door at `translate` does not pay
+
+> **Filed 2026-12-31 under PROTOCOL §16** (O3) by a091-successor-2, on the coordinator's order: the design first, no code. No open task of O7 fits.
+
+## Goal
+A change of the translator runs no test file that does not use the translator.
+
+## The answer in short
+- **Advice: do not build the door.** Counted over the last twenty landings it saves about 4 % of the running time of all suites with the small exports, and about 3 % without them. Over sixty landings it is 1.5 % and 1 %. The bar was 5 %.
+- **Do this instead:** `packages/translate/test/support/no-defects.ts` is a setup file of every test file (T-P6-464). For one array, `defectLog`, it loads `defects.ts`, with it `print.ts`, `refusal.ts`, `names.ts` and `packages/tsir`. So a change there runs all 1,271 test files again, those of front, tsir and smt too. With the array in a module that imports nothing, that ends. It saves 6.5 % over the twenty landings (1.9 % over the sixty) and needs no rule that can be wrong.
+
+## The count
+From the newest record of each of 1,271 test files (30,831 s of running time together), against what each landing changed. A file runs when a path of its list changed. In seconds of running time; `vitest.config.ts` is left out, since its rows are judged one by one.
+
+| | 20 landings | 60 landings |
+|---|---|---|
+| all that ran | 396,976 | 1,273,831 |
+| after the split of `defectLog` | 371,209 (−6.5 %) | 1,249,220 (−1.9 %) |
+| of these, run for `packages/translate/src` alone | 30,716 | 37,723 |
+| … and reach a changed module only through `translate` | 18,476 | 23,420 |
+| … or through the small exports too | 26,827 | 31,792 |
+
+- **The last two rows are a ceiling: they take every answer as unchanged.** ae1bee9ebdd48c5d7 compared the translations of 676 programs for T-P6-770 and T-P6-774: 78 of 105 cli files, 62 % of their time, had known programs and only equal answers. The others have no key, an extraction that cannot be asked again, or no known program. With that share for all suites, less about 270 s for each landing to ask again, about 15,600 s are left of 371,209 (4.2 %), and about 10,400 s (2.8 %) with `translate` alone.
+- **It is rare.** Only 4 of the 20 landings have such files at all, and T-P6-770 and T-P6-774 hold 24,000 of the 26,827 s. The others change the front end, `packages/tsir` or the Lean library as well.
+- **Which other suites gain** (ceiling with the small exports, 20 landings): cli 18,559 s, translate 3,188, front 1,908, tests 1,442, features 1,071, drt 649, smt and tsir nearly nothing. The tests of translate gain little, for most of them take inner modules directly.
+- **Limits of the count.** The lists are those of today, so older landings are less exact. It is running time, not processor time: for cli and front the last large gate used 0.7 s of processor time for each second, for the others I have no sound factor. The share of 62 % is of the cli suite and of one run of it. That the small exports give equal answers was not compared, apart from the source maps.
+
+## The door, as it would be
+1. **Note.** `translate` looks for a function that notes, as `extract.ts` does. A note holds the hash of the input (all modules, the root, `gaveUp`) and the hash of the whole answer: files, outcomes, oracle, refusals and what was added to `defectLog`, by `canonicalText`. The input itself is kept once by its hash, so that asking again needs no front end. The small exports (`servicesOf`, `leanRootProblem`, `reachedDeclarations`, `buildSourceMap`, `renderSourceMap`, `declarationsAt`) get the same.
+2. **Ask again.** When only `packages/translate/src` changed, each noted input is asked once for a change. The test file runs when an input is missing, an answer differs, throws or passes its limit, or holds something that has no text (a function, a class).
+3. **Reached by anything else.** All doors stand in one module, and whoever outside takes another module of the translator takes it beside the doors. Can the record see that for certain?
+   - **A subprocess:** yes. The tracer sees that a process opened the translator, and a process without notes has no answers, so the file runs. A hook of Node's loader in that process names who loads what, computed paths too.
+   - **A module that is only loaded:** that it was loaded, yes. What loading it did to the process, no: a changed line at its top can change a global and give the same answers. That needs a rule that such modules have no effect at the top.
+   - **The process of the test itself:** no. vitest loads the modules there and not Node, so the tracer sees the file and not who asked for it. Today this is read from the text of the imports, which has known gaps. Certain would be a plugin in vitest, or V8's coverage for each call outside a door, and coverage does not see a constant that is read (`DEFAULT_LEAN_ROOT`, `LEAN_IDENT_TOKENS`).
+   - **Threads:** no. The tracer does not tell them apart; the front end has a list by hand for that.
+   - **Time, memory, being ended:** only by looking for words in the test, as the front door does.
+4. **When most answers do change,** a landing pays for asking and for the runs too: for the 676 programs 42 to 69 s, about 107 s of processor time, and two programs took longer than 25 s each. That is little beside a cli suite of 7,953 s. The notes cost every run, also without such a landing; for the front end that was 0.1 to 0.7 %.
+5. **The net of T-P6-749** runs every test file without reuse within 36 hours and compares it with its record. It finds a wrong reuse when the file is red now, or has other counts, and then the reuse is off and the sentinel stops. It finds it after the landing. It does not find a wrong reuse whose file is still green; that one does no harm on that day. Records that stand by a door would have to go first in the net.
+
+**What speaks against it beside the number:** the same rule for the front end was dropped yesterday (T-P6-580). In 26 hours it applied to 3 runs of a test file, and 39 of 42 noted runs had something against them. Point 3 leaves three things that no record sees for certain, and what they miss is a test that should have run.
+
+**What would change the advice:** ten landings in a row of which more than half change `packages/translate/src` and nothing else that the cli files read.
+
+## Plan
+1. `packages/translate/src/defect-log.ts` holds `defectLog` and imports nothing but the type. `defects.ts` gives it on, so its users stay as they are; `no-defects.ts` takes it from the new module.
+2. A row in `tests/tests-of-packages.test.ts`: what the setup file reaches by imports is that one module of `packages/*/src`. Red with the setup file of today.
+3. The guard of T-P6-464 is as strict as before: the array is the same object, and a test file that never loads the translator can have met no defect.
+
+## Acceptance
+- [ ] `packages/cli/test/a-defect-is-loud.test.ts` and `packages/translate/test/a-defect-refuses-one-declaration.test.ts` green; a test that meets a defect and does not ask for it is still red
+- [ ] The new row, red before and green after
+- [ ] In the record of a test file of front, tsir and smt no source of `packages/translate/src` but the new module
+- [ ] The time of one short test file alone, before and after: loading `defects.ts` in a bare Node took 0.5 s of processor time, in vitest it is not measured
+
+## Out of scope
+- The door at `translate`, unless the coordinator decides otherwise
+- The front end's own notes, which go with T-P6-728
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
