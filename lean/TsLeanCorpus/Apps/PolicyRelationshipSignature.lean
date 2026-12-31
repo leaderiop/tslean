@@ -33,6 +33,8 @@ abbrev Record_MergedDepthFieldsᵤ002D49419af40a50 := TsLeanCorpus.Shapes.Shape_
 abbrev Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128 := TsLeanCorpus.Shapes.Shape_tag_fields_meaning_scope_signerRole_53809835
 /-- `Record-2d9b305be449`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
 abbrev Record_Recordᵤ002D2d9b305be449 := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
+/-- `Record_tagFieldsNameParams-e5d856c31d4d`: the canonical shape `Shape_tag_fields_name_params_254a5ba4` (structural identity, T-P2-09-F4). -/
+abbrev Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d := TsLeanCorpus.Shapes.Shape_tag_fields_name_params_254a5ba4
 end TsLeanCorpus.Apps.PolicyRelationshipSignature
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
@@ -141,6 +143,17 @@ namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
   def dec_Record_Recordᵤ002D2d9b305be449 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449 := do
     let _fields ← TsLean.Oracle.recFields [] v
     pure ({  } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449)
+  /-- `Record_tagFieldsNameParams-e5d856c31d4d` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("name", TsLean.Oracle.encStr x.name)] ++ (if TsLean.Nilable.isUndef x.params then [] else [("params", (TsLean.Oracle.encNilable TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_Recordᵤ002D2d9b305be449) x.params)]) ++ TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
+  /-- `{rec}` → `Record_tagFieldsNameParams-e5d856c31d4d`: declared fields only, required fields present. -/
+  def dec_Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d := do
+    let fields ← TsLean.Oracle.recFields ["_tag", "name", "params", "fields"] v
+    let f0 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
+    let f1 ← TsLean.Oracle.reqField fields "name" TsLean.Oracle.decStr
+    let f2 ← (fun o => _root_.Option.getD o TsLean.Nilable.undef) <$> TsLean.Oracle.optField fields "params" (TsLean.Oracle.decNilable TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.dec_Record_Recordᵤ002D2d9b305be449)
+    let f3 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
+    pure ({ _tag := f0, name := f1, params := f2, fields := f3 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d)
 end TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature

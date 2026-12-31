@@ -13,7 +13,7 @@ import { isEndToEnd, outcomeDeclarations } from "../../packages/cli/src/tsl-c3.t
 export const COMPARED_WITH_NODE = Object.freeze({
   "std-semver@f834d02": { functions: 8, constants: 16 },
   "tempo@e80e7f2": { functions: 48, constants: 8 },
-  "zod@ca42965": { functions: 4, constants: 2 },
+  "zod@ca42965": { functions: 5, constants: 2 },
 })
 
 const KINDS = [["function", "functions"], ["constant", "constants"]]

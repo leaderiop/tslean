@@ -1825,11 +1825,63 @@
       "k": "record",
       "name": "Record-2d9b305be449",
       "span": {
-        "column": 37,
-        "end": 4295,
+        "column": 21,
+        "end": 4334,
         "file": "apps/policy-relationship-signature.ts",
-        "line": 113,
-        "start": 4289
+        "line": 110,
+        "start": 4222
+      }
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "_tag",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "params",
+          "optional": true,
+          "type": {
+            "k": "option",
+            "none": "both",
+            "some": {
+              "decl": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449",
+              "k": "ref"
+            }
+          }
+        },
+        {
+          "name": "fields",
+          "optional": true,
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/policy-relationship-signature.ts#Record_tagFieldsNameParams-e5d856c31d4d",
+      "k": "record",
+      "name": "Record_tagFieldsNameParams-e5d856c31d4d",
+      "span": {
+        "column": 21,
+        "end": 4334,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 110,
+        "start": 4222
       }
     }
   ]

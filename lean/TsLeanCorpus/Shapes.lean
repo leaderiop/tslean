@@ -586,6 +586,13 @@ structure Shape_tag_fields_meaning_scope_signerRole_53809835 where
   signerRole : (Option TsLean.JsString)
   deriving Repr, BEq
 
+structure Shape_tag_fields_name_params_254a5ba4 where
+  _tag : TsLean.JsString
+  fields : (Option (List TsLean.JsString))
+  name : TsLean.JsString
+  params : (TsLean.Nilable TsLeanCorpus.Shapes.Shape_empty_e3b0c442)
+  deriving Repr, BEq
+
 structure Shape_tag_fields_name_params_7af434e0 where
   _tag : TsLean.JsString
   fields : (Option (List TsLean.JsString))

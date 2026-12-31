@@ -131,7 +131,7 @@
     },
     {
       "path": "apps/policy-relationship-signature.ts",
-      "tsirHash": "0b27f102597c5466fd066ea77eac1fdd02c59110d22d3e574599240a17ab1560"
+      "tsirHash": "01563c6e99b147dd8829df6cf5a54a68800519d5b9317d23c16afaceaca1ace8"
     },
     {
       "path": "apps/policy-trees.ts",
