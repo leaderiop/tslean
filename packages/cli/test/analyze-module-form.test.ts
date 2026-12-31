@@ -25,9 +25,9 @@ const wrongOf = (compiler: Readonly<Record<string, string>>): { readonly verdict
   }
   const out = join(dir, "a.json")
   const run = runCli(["analyze", "--project", join(dir, "tsconfig.json"), "--lean-replay", "off", "--out", out])
-  const { functions } = JSON.parse(readFileSync(out, "utf8")) as { readonly functions: readonly { readonly fn: string; readonly verdict: string; readonly made?: readonly { readonly call: string }[] }[] }
+  const { functions } = JSON.parse(readFileSync(out, "utf8")) as { readonly functions: readonly { readonly fn: string; readonly verdict: string; readonly made?: readonly { readonly call?: string }[] }[] }
   const spent = functions.filter((r) => r.fn === "spend")
-  return { made: spent.map((r) => `${r.verdict} ${r.made?.[0]?.call.replace(/\(.*/, "") ?? ""}`).join(), verdict: functions.filter((r) => r.fn === "wrong").map((r) => r.verdict).join(), said: run.stderr }
+  return { made: spent.map((r) => `${r.verdict} ${r.made?.[0]?.call?.replace(/\(.*/, "") ?? ""}`).join(), verdict: functions.filter((r) => r.fn === "wrong").map((r) => r.verdict).join(), said: run.stderr }
 }
 
 it("a counterexample of a CommonJS project is replayed in the output of its compiler", { timeout: 300_000 }, () => {
