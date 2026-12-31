@@ -52,6 +52,7 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - "lean/TsLeanCorpus/**"
   - ".reports/tsl/census/qadi-e2e.json"
+  - ".reports/tsl/drt/mutation.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
