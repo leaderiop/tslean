@@ -228,7 +228,7 @@ describe("whatever the report file says of a theorem is on the screen", () => {
     expect(ASSUMPTION_WORDS[kind].length).toBeGreaterThan(20)
     expect(rowWith({ assumptions: ["x:1", "x:2"] }, register)).toContain(`rests on x:1 x:2 (${ASSUMPTION_WORDS[kind]})`)
   })
-  // The three families of `realm-reliance` assume different things, and a type predicate is no `as` (T-P6-716).
+  // The four families of `realm-reliance` assume different things, and a type predicate is no `as` (T-P6-716).
   it.each([
     ["a:realm.5.f.1", "realm-reliance", "full stack"],
     ["a:realm.6.f.1", "realm-reliance", "plain data"],
@@ -245,8 +245,8 @@ describe("whatever the report file says of a theorem is on the screen", () => {
   })
   it("each family of a kind that several located realms share has words of its own", () => {
     const shared = ASSUMPTION_FAMILIES.filter((family) => family.kinds.includes("realm-reliance"))
-    expect(shared).toHaveLength(3)
-    expect(new Set(shared.map((family) => family.words ?? "")).size).toBe(3)
+    expect(shared).toHaveLength(4)
+    expect(new Set(shared.map((family) => family.words ?? "")).size).toBe(4)
     expect(shared.filter((family) => family.words === undefined)).toEqual([])
   })
   it("no two kinds have the same words", () => {
