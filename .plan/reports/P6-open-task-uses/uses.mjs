@@ -55,6 +55,10 @@ const literalAt = (o, key) => {
 const spreadsOf = (o) => o.properties.filter(ts.isSpreadAssignment).map((p) => strip(p.expression))
 const takesPart = (e) => ts.isConditionalExpression(e) || ts.isObjectLiteralExpression(e)
 
+/** The type is made with a type parameter. */
+const isOpen = (type, ch, depth = 0) => depth < 6 && ((type.flags & F.TypeParameter) !== 0 || (type.isUnionOrIntersection() && type.types.some((t) => isOpen(t, ch, depth + 1))) || [...(type.aliasTypeArguments ?? []), ...(type.objectFlags & ts.ObjectFlags.Reference ? ch.getTypeArguments(type) : [])].some((t) => isOpen(t, ch, depth + 1)))
+const inGeneric = (n) => { for (let up = n.parent; up; up = up.parent) if (ts.isFunctionLike(up) && up.typeParameters?.length > 0) return true; return false }
+
 /** Task, shape, and whether a node has it. */
 const SHAPES = [
   ["T-P6-230", "`for…of` over a text", (n, ch) => ts.isForOfStatement(n) && isText(ch.getTypeAtLocation(n.expression))],
@@ -115,6 +119,16 @@ const SHAPES = [
     return !isText(type) && !ch.isArrayLikeType(type) && ch.getPropertyOfType(type, "length") !== undefined && !ch.getPropertiesOfType(type).some((p) => p.name.startsWith("__@iterator"))
   }],
   ["T-P6-356", "`text.match(…)`", (n, ch) => ts.isCallExpression(n) && methodOf(n) === "match" && isText(ch.getTypeAtLocation(n.expression.expression))],
+  ["none (E122)", "a generic function of the program, called in a generic function with an open type", (n, ch) => {
+    if (!ts.isCallExpression(n) || !inGeneric(n)) return false
+    const to = ch.getResolvedSignature(n)?.declaration
+    return to?.typeParameters?.length > 0 && !to.getSourceFile().isDeclarationFile && [...n.arguments, ...(n.typeArguments ?? [])].some((a) => isOpen(ch.getTypeAtLocation(a), ch))
+  }],
+  ["none (E103)", "a local without a type that takes a `T` without its nils", (n, ch) => {
+    if (!ts.isVariableDeclaration(n) || n.type || !n.initializer) return false
+    const type = ch.getTypeAtLocation(n.name)
+    return (type.isUnion() ? type.types : [type]).some((t) => t.isIntersection() && t.types.some((m) => m.flags & F.TypeParameter))
+  }],
   ["T-P6-695", "a write to an `any` under a key of the type `number`", (n, ch) => {
     if (!ts.isBinaryExpression(n) || n.operatorToken.kind !== K.EqualsToken || !ts.isElementAccessExpression(n.left)) return false
     return (ch.getTypeAtLocation(n.left.expression).flags & F.Any) !== 0 && (ch.getTypeAtLocation(n.left.argumentExpression).flags & F.NumberLike) !== 0

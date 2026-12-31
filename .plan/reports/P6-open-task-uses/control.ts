@@ -26,3 +26,6 @@ export const t347later = (o: { readonly n: number }, p: { readonly m: number }) 
 export const t355 = (n: number): number[] => { const o = { length: n }; return Array.from(o, () => 0) }
 export const t356 = (s: string): number => s.match(/a/g)?.length ?? 0
 export const t695 = (k: number): void => { (globalThis as any)[k] = 1 }
+const same = <U>(v: U): U => v
+export const e122 = <T>(v: T): T => same(v)
+export const e103 = <T>(o: { readonly f?: T }, d: T): T => { if (o.f === undefined) return d; const f = o.f; return f }
