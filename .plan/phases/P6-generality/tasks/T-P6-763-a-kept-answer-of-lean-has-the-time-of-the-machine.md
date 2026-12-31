@@ -15,6 +15,15 @@ touches:
   - "packages/translate/test/support/lean-probe.ts"
   - "packages/translate/test/lean-probe-cache.test.ts"
   - ".reports/tsl/drt/mutation.json"
+  - "packages/translate/test/concatenation-of-many-parts.test.ts"
+  - "packages/translate/test/constant-long-text.test.ts"
+  - "packages/translate/test/declaration-too-large.test.ts"
+  - "packages/translate/test/expression-chain-depth.test.ts"
+  - "packages/translate/test/external-lossy-arguments.test.ts"
+  - "packages/translate/test/large-types.test.ts"
+  - "packages/translate/test/literal-of-many-elements.test.ts"
+  - "packages/translate/test/long-function-body.test.ts"
+  - "packages/translate/test/value-printer.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -39,9 +48,12 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 2. An answer that began after now does not count, and is written anew when Lean is asked. A file whose last use is after now is dropped first. So the store heals itself, and nobody deletes it by hand.
 3. The other stores under `~/.cache/tslean` had no file with such a time on that day; nothing is changed there.
 
+4. Added on 2026-12-31 by the coordinator: an answer in which Lean stops at a limit that it counts (heartbeats, depth of recursion) is used by the run that got it and is not kept, unless the test says that it expects one. One text of `throw-free` was answered four times and refused once, at 192,806 of 200,000 heartbeats, and the refusal was kept for everybody.
+
 ## Acceptance criteria
 - [ ] A row: an answer that is kept, and one that is used, under the moved date has the time of the machine, for both times.
 - [ ] A row: an answer with a beginning after now does not count, and the next run writes it anew.
 - [ ] A row: when the store is full, files with a last use after now go before all others.
 - [ ] A row: a mark ends an answer that was made under the moved date.
+- [ ] Rows: an answer at a limit is not kept, and Lean is asked again; one that the test expects is kept, and answers no test that does not expect it; in a run that uses nothing kept it does not turn the store off.
 - [ ] After some gates on it: the age of the oldest answer, in the log.
