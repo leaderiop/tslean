@@ -695,7 +695,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "flag-dependent-types": ["typeAt", "isAssignable", "resolveAll", "unionParts"],
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue", "sourceFileOf", "symbolAt"],
   "literal-union-keyed-record-access/refused": ["typeText"],
-  "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType", "symbolAt", "typeOfSymbol", "literalValue", "isAssignable", "primitiveType", "typeText", "properties", "propertyNamed"],
+  "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType", "symbolAt", "typeOfSymbol", "literalValue", "isAssignable", "primitiveType", "typeText", "properties", "propertyNamed", "parentSymbol", "resolveAll", "sourceFileOf", "indexInfos", "typeSymbol"],
   "unknown-holder-panic": ["typeAt", "resolvedSignature", "declaredSignature", "parameterType", "nonNullable", "callSignatures", "get returnType [as returnType]", "get typeParameters [as typeParameters]", "typeOfSymbol", "tupleElements"],
   "adapter-json": ["parentOf", "typeAt"],
   "default-parameter-values": ["parameterType", "typeAt", "propertyNamed"],
