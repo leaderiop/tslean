@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { auditPackages, readLakefile } from "./lakefile.ts"
 import { BUILT, isFile } from "./built.ts"
+import { settled } from "./settled.ts"
 import { moduleSources, sourceFiles } from "./source-scan.ts"
 
 /** What lies in a workspace, before and after the build of a proof library (T-P6-465). That build runs the library's code
@@ -36,7 +37,9 @@ const moduleOf = (parts: readonly string[], ending: RegExp): string => parts.joi
 /** The compiled modules, the sources and the settings of the package at `workspace` and of all that it requires. A folder that
  * is a link is not entered, and what is no regular file is not read; {@link changedFiles} names a module whose compiled file was not
  * found. */
-export function workspaceMarks(workspace: string): FileMarks {
+export const workspaceMarks = (workspace: string): FileMarks => settled(workspace, () => marksIn(workspace))
+
+function marksIn(workspace: string): FileMarks {
   const marks = new Map<string, FileMark>()
   const add = (path: string, kind: FileMark["kind"], module: string | null): void => {
     marks.set(path, { mark: markOf(readFileSync(path), statSync(path, { bigint: true })), kind, module })

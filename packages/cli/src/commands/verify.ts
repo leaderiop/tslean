@@ -22,7 +22,7 @@ import { DRT_REPORT_FORMAT } from "@ts-lean/drt"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanToolchain } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem } from "../lean/judge.ts"
-import { DEFECT_HELP, NO_RESULT_HELP, failingOnDefects } from "../pipeline/defects.ts"
+import { DEFECT_EXIT, DEFECT_HELP, NO_RESULT_HELP, failingOnDefects, unexpected } from "../pipeline/defects.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
 import { byString, declarationsBehind, indexMaps, namedExactly, relative, toPosix, tsPath, typesByShape } from "../pipeline/locate.ts"
@@ -63,7 +63,9 @@ import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
  * Every step runs; a step that cannot run (its input failed) is recorded as
  * `skipped`, and the verdict is `pass` only when every step passed. Exit
  * codes: 0 pass; 1 a step failed or was skipped; 2 usage error, or the
- * project was refused before anything could be checked.
+ * project was refused before anything could be checked; 4 and 5 no verdict
+ * (`defects.ts`). An error that nobody expected is one of those two, never 1,
+ * and once the run has begun no report of an earlier one is left.
  *
  * Every `lake` call is bounded (T-RUN-13: `--lake-timeout`, else
  * `TSL_LAKE_TIMEOUT`, else {@link LAKE_TIMEOUT_SECONDS}): a build that
@@ -1176,6 +1178,13 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   return lines.join("\n")
 }
 
+/** Removes what an earlier run wrote at `path`: a run that ends without a verdict must not leave it for the new answer (T-P6-757). What is no
+ * regular file stays (`/dev/null`), and so does where a link of the system leads (`/dev/stdout`). */
+function removeOld(path: string): void {
+  if (/^\/(?:dev|proc)\//.test(path) || statSync(path, { throwIfNoEntry: false })?.isFile() !== true) return
+  rmSync(realpathSync(path), { force: true })
+}
+
 function writeReport(path: string, report: unknown): string {
   mkdirSync(dirname(path), { recursive: true })
   const text = toCanonicalJson(report)
@@ -1252,9 +1261,9 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
   const report = reportOf(root, target, evidence)
   const problems = validateReport(report)
   if (problems.length > 0) {
-    // An internal inconsistency: the report is not written, and verify fails.
+    // An internal inconsistency: the report is not written, and there is no verdict.
     for (const p of problems) console.error(`ts-lean internal error: invalid tsl-report/1: ${p}`)
-    return { code: 1, report: null }
+    return { code: DEFECT_EXIT, report: null }
   }
   const text = writeReport(resolve(args.report), report)
   if (args.digest !== undefined) writeReport(resolve(args.digest), reportDigest(text))
@@ -1313,6 +1322,9 @@ export const runVerify = failingOnDefects(async (argv: readonly string[], deps: 
   const guard = installInterruptCleanup()
   try {
     return await verifyRun(args, deps, timeoutSeconds, guard)
+  } catch (error) {
+    if (guard.signal.aborted) throw error
+    throw unexpected(error)
   } finally {
     guard.dispose()
   }
@@ -1373,6 +1385,8 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
   } else if (deps.store === undefined && deps.toolchain === undefined && usedStore(() => "") !== null) {
     console.error("verify: nothing is kept for the next run: ~/.cache/ts-lean/builds cannot be made, or it or a folder on the way to it is a link or can be written by others")
   }
+  // From here on there is no other report at these paths than that of this run.
+  for (const path of [args.report, args.digest]) if (path !== undefined) removeOld(resolve(path))
   try {
     const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal, trustProofBuild: args.trustProofBuild, disturbed: kept.disturbed, store, userStore, onInterrupt: guard.onInterrupt })
     if (evidence.unkept !== null && !said) console.error(`verify: ${evidence.unkept}`)
@@ -1383,7 +1397,7 @@ async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: num
       return 2
     }
     const { code, report } = finish(args, root, target, evidence)
-    if (report === null) return 1
+    if (report === null) return DEFECT_EXIT
     return evidence.refused ? 2 : code
   } finally {
     if (copies !== null) rmSync(copies, { recursive: true, force: true })

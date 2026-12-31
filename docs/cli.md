@@ -188,6 +188,13 @@ project; when each run ends so, TypeScript fails on it. A Ctrl-C reaches
 the Lean program that it would ask is not the one that its build made; the line then
 names the folder to remove.
 
+`verify` also ends so when another build changes the compiled files while it reads them: it looks again
+for 3 seconds, then names the folder and a file and exits **5**. Start it again when that build has
+ended. The same holds for any other error of the system, such as a full disk. An error in `ts-lean` itself
+that nobody expected exits **4**, with the stack on standard error. So exit **1** of `verify` always comes with a
+report whose verdict is `fail`, or with a refuted claim under `--gate`. Once `verify` has begun
+to check, a report or digest of an earlier run at the paths you gave is removed: when there is one at the end, it is of this run.
+
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 
 `ts-lean analyze [--bench] [--project <tsconfig>] [--out <file>] [--depth n]

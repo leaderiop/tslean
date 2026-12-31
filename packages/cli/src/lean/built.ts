@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { auditPackages } from "./lakefile.ts"
+import { settled } from "./settled.ts"
 
 /** Whether a file that Lake built is still the one that its build made. Lake never looks at the bytes again, so each is held against
  * the trace of its build: the compiled modules (T-P6-615), and a program with what it was linked from (T-P6-636). It is a file of
@@ -61,6 +62,20 @@ export interface Altered {
  * is for `misplacedModules`. */
 export function alteredModules(workspace: string, modules: readonly string[]): readonly Altered[] {
   const packages = auditPackages(workspace).packages.map((each) => resolve(workspace, each))
+  return atRest(workspace, () => alteredIn(packages, modules))
+}
+
+/** What `look` finds at rest: a build that runs meanwhile has replaced a file and not yet its trace. */
+const atRest = (folder: string, look: () => readonly Altered[]): readonly Altered[] => settled(folder, look, (found) => found.map(({ file }) => ({ file, mark: markIn(file) })))
+
+/** A file as it lies there: another one after each time that it was written. */
+export function markIn(file: string): string {
+  const stat = statSync(file, { bigint: true, throwIfNoEntry: false })
+  return stat === undefined ? "gone" : `${stat.ino} ${stat.size} ${stat.ctimeNs}`
+}
+
+/** {@link alteredModules} of the packages at `packages`, at one look. */
+export function alteredIn(packages: readonly string[], modules: readonly string[]): readonly Altered[] {
   return modules.flatMap((module) => packages.flatMap((dir) => {
     const path = join(dir, BUILT, module.split(".").join("/"))
     if (!isFile(`${path}.olean`)) return []
@@ -82,7 +97,9 @@ const isMade = (path: string, made: unknown): boolean => typeof made === "string
  * it was linked from, their C, and the compiled files of those modules, as far as they lie there. One of these that was wrong when the
  * program was linked, and that somebody put right since, is not found: the trace holds the hash that Lake believed. Where there is no
  * program, nothing is said, for nothing will answer. */
-export function alteredProgram(workspace: string, name: string): readonly Altered[] {
+export const alteredProgram = (workspace: string, name: string): readonly Altered[] => atRest(workspace, () => programAltered(workspace, name))
+
+function programAltered(workspace: string, name: string): readonly Altered[] {
   const program = join(resolve(workspace), BUILD, "bin", name)
   if (!isFile(program)) return []
   const trace = traceOf(`${program}.trace`)
@@ -99,7 +116,7 @@ export function alteredProgram(workspace: string, name: string): readonly Altere
     const wrong = [...(isFile(object) && !isMade(object, traceOf(`${object}.trace`)?.outputs) ? [object] : []), ...(isFile(c) && !isMade(c, made) ? [c] : [])]
     return wrong.map((file) => ({ module: path!.split("/").join("."), file, folder: join(dir, BUILD) }))
   }))
-  return [...own, ...parts, ...alteredModules(workspace, linked.map(([path]) => path!.split("/").join(".")))]
+  return [...own, ...parts, ...alteredIn(packages, linked.map(([path]) => path!.split("/").join(".")))]
 }
 
 /** One line about files that are not what their build made, `so` what may be wrong because of it: `null` where there are none. The whole

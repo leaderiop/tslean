@@ -2,11 +2,13 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathS
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import type { LeanRun } from "./adapter.ts"
-import { buildKey, copyListed, listOf, ownFile, writeListed } from "./build-store.ts"
+import { buildKey, copyListed, digest, listOf, ownFile, writeListed } from "./build-store.ts"
 import type { BuildStore, Listed } from "./build-store.ts"
+import { alteredIn } from "./built.ts"
 import { exists, readLakefile, relativePath } from "./lakefile.ts"
 import type { Lakefile } from "./lakefile.ts"
 import type { PackageBuild } from "./proof-build.ts"
+import { FolderChanges, isGone, settled } from "./settled.ts"
 import type { Place, Wall } from "./wall.ts"
 import { LAKE_ENV, NO_ARTIFACT_CACHE, manifestText } from "./workspace.ts"
 
@@ -45,6 +47,8 @@ export interface WalledBuilds {
   readonly keeps: boolean
   /** The packages that were built and do not stay, by their names, each with the reason. */
   readonly unkept: ReadonlyMap<string, string>
+  /** Throws {@link FolderChanges} when a compiled file of the repository is no longer the one that the builds saw. */
+  unmoved(): void
   close(): void
 }
 
@@ -85,7 +89,8 @@ export function walledBuilds({ wall, repository, store, release, run }: {
     const id = modules.join(" ")
     const known = ours.get(id)
     if (known !== undefined) return known
-    const paths = modules.flatMap((module) => {
+    const at = join(folder, `ours-${ours.size}`)
+    const pathsNow = (): readonly string[] => modules.flatMap((module) => {
       const path = module.split(".").join("/")
       const source = home.lakefile.libraries.map((l) => join(l.srcDir, `${path}.lean`)).find((file) => exists(join(home.dir, file)))
       const made = ["lib/lean", "ir"].flatMap((kind) => {
@@ -94,9 +99,13 @@ export function walledBuilds({ wall, repository, store, release, run }: {
       })
       return [...(source === undefined ? [] : [source]), ...made]
     })
-    const at = join(folder, `ours-${ours.size}`)
     const settings = [LAKEFILE, TOOLCHAIN, MANIFEST].filter((name) => exists(join(home.dir, name)))
-    const made = { at, files: copyListed(home.dir, at, [...new Set([...settings, ...paths])]) }
+    // Another build can write there. What was copied fits together, or it is copied again.
+    const files = settled(join(home.dir, BUILD), () => {
+      rmSync(at, { recursive: true, force: true })
+      return copyListed(home.dir, at, [...new Set([...settings, ...pathsNow()])])
+    }, (copied) => alteredIn([at], modules).map(({ file }) => ({ file: join(home.dir, relativePath(at, file)), mark: copied.find(({ path }) => join(at, path) === file)?.sha256 ?? "" })))
+    const made = { at, files }
     ours.set(id, made)
     return made
   }
@@ -149,7 +158,14 @@ export function walledBuilds({ wall, repository, store, release, run }: {
       // Not built here: one of which no module is needed, whose settings Lake reads, or the generated library, built outside.
       for (const [i, dir] of plan.sees.entries()) if (!copies.has(dir)) {
         const other = copyOf(dir, plan.sees.slice(0, i))
-        if (exists(join(dir, BUILD))) other.built = copyListed(join(dir, BUILD), join(other.at, BUILD), regularFiles(join(dir, BUILD)))
+        if (exists(join(dir, BUILD))) {
+          const to = join(other.at, BUILD)
+          other.built = settled(join(dir, BUILD), () => {
+            rmSync(to, { recursive: true, force: true })
+            mkdirSync(to, { recursive: true })
+            return copyListed(join(dir, BUILD), to, regularFiles(join(dir, BUILD)))
+          })
+        }
       }
       const copy = copyOf(plan.dir, plan.sees)
       const repo = oursWith(plan.ours)
@@ -209,6 +225,19 @@ export function walledBuilds({ wall, repository, store, release, run }: {
     },
     keeps: store !== null && release !== null,
     unkept,
+    unmoved: () => {
+      for (const { files } of ours.values()) for (const { path, sha256 } of files) {
+        if (!path.endsWith(".olean")) continue
+        let now: string
+        try {
+          now = digest(readFileSync(join(home.dir, path)))
+        } catch (error) {
+          if (!isGone(error)) throw error
+          now = "gone"
+        }
+        if (now !== sha256) throw new FolderChanges(join(home.dir, BUILD), join(home.dir, path))
+      }
+    },
     // A Lake that was just killed can still let go of files there.
     close: () => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),
   }

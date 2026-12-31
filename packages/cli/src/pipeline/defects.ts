@@ -1,6 +1,7 @@
 import { translate } from "@ts-lean/translate"
 import type { Defect, Translation } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
+import { FolderChanges } from "../lean/settled.ts"
 
 /** T-P6-464: what the commands do with an error of the translator itself, in one declaration (`TSL-E599`) or outside of any. It is no
  * refusal like the others: every command that met one says it on standard error, by itself, and ends with {@link DEFECT_EXIT}, whatever
@@ -12,17 +13,18 @@ export const DEFECT_EXIT = 4
 /** The exit code of a command that has no result, for a reason that is neither in the program nor in ts-lean. */
 export const NO_RESULT_EXIT = 5
 
-/** The run has no result: the TypeScript process was ended under it (T-P6-578). It says nothing of the project, and nothing is written. */
+/** The run has no result: the TypeScript process was ended under it (T-P6-578), or a file or a folder could not be read (T-P6-757). It says nothing of the project, and nothing is written. */
 export class NoResult extends Error {
   override readonly name = "NoResult"
 }
 
-export const noResultLine = (error: NoResult): string => `error: no result: ${error.message}`
+export const noResultLine = (error: Error): string => `error: no result: ${error.message}`
 
 /** The line of the help of a command that extracts. */
 export const NO_RESULT_HELP = `  ${NO_RESULT_EXIT}  no result: the TypeScript process was ended from outside, ran out of
-     memory, or crashed; nothing is written, and it says nothing of the
-     project, unless each run ends so: then TypeScript itself fails on it`
+     memory, or crashed, or another build changed the compiled files while they
+     were read; nothing is written, and it says nothing of the project, unless
+     each run ends so: then TypeScript itself fails on it`
 
 /** The defects the commands of this process met since the last {@link failingOnDefects} began, by declaration. */
 const met = new Map<string, Defect>()
@@ -50,6 +52,15 @@ export function failureOf(error: unknown): TranslatorFailure {
   const failure = new TranslatorFailure(error)
   failures.set(failure.what, { failure, said: false })
   return failure
+}
+
+/** What an error that nobody expected says of a run of `verify`: never exit code 1, which is that of a verdict. One of the system (a file that is gone or
+ * cannot be read, a full disk) is no result; any other is ours, and its stack is on standard error for the report of it. */
+export function unexpected(error: unknown): Error {
+  if (error instanceof NoResult || error instanceof FolderChanges || error instanceof TranslatorFailure) return error
+  if (error instanceof Error && typeof (error as { readonly syscall?: unknown }).syscall === "string") return new NoResult(error.message)
+  if (error instanceof Error && error.stack !== undefined) console.error(error.stack)
+  return failureOf(error)
 }
 
 /** Says a failure with the `line` of a command that has more to say of it; the others are said when the command ends. */
@@ -94,7 +105,7 @@ export const failingOnDefects = <Args extends readonly unknown[]>(run: (...args:
     const code = await run(...args)
     return defectsMet() ? DEFECT_EXIT : code
   } catch (error) {
-    if (error instanceof NoResult) {
+    if (error instanceof NoResult || error instanceof FolderChanges) {
       console.error(noResultLine(error))
       return NO_RESULT_EXIT
     }

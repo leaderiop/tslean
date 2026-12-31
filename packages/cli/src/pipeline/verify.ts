@@ -459,6 +459,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   const relative = relativeTo(target.pathsToRelativize)
   const ordered = steps.map((s): StepOutcome<unknown> => ({ ...s, detail: relative(s.detail), failures: s.failures.map((f) => ({ ...f, message: relative(f.message) })) }))
   const translation = steps[1].value
+  // Whatever the verdict would be: it rests on compiled files that another build has replaced since.
+  builds?.unmoved()
   return {
     steps: ordered,
     manifest: translation?.manifest ?? EMPTY_MANIFEST,

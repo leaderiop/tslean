@@ -25,7 +25,7 @@ const MODE = 0o644
 const TIME = new Date("2000-01-01T00:00:00Z")
 
 const codeOf = (error: unknown): string => (error as { readonly code?: string }).code ?? ""
-const digest = (data: Uint8Array | string): string => createHash("sha256").update(typeof data === "string" ? new TextEncoder().encode(data) : data).digest("hex")
+export const digest = (data: Uint8Array | string): string => createHash("sha256").update(typeof data === "string" ? new TextEncoder().encode(data) : data).digest("hex")
 
 /** A file by its path from the folder of the list, with the SHA-256 of its content. */
 export interface Listed {

@@ -39,6 +39,7 @@ declare module "node:fs" {
   export function openSync(path: string, flags: "r"): number
   export function fsyncSync(fd: number): void
   export function closeSync(fd: number): void
+  export function statSync(path: string, options: { readonly bigint: true; readonly throwIfNoEntry: false }): { readonly ino: bigint; readonly size: bigint; readonly ctimeNs: bigint } | undefined
   export function statSync(path: string, options: { readonly bigint: true }): { readonly ino: bigint; readonly size: bigint; readonly ctimeNs: bigint }
 }
 
