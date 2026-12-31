@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/instance-nils.ts"
   - "packages/translate/src/funs.ts"
+  - "packages/translate/src/expr/eq.ts"
   - "packages/translate/test/**"
   - "fixtures/provenance/**"
   - "vitest.config.ts"
@@ -30,7 +31,7 @@ ccr: null
 No instance of a generic function gives a value that Node does not give, because a nil that is there and one that is absent are one Lean value.
 
 ## Why
-`const f = <T extends readonly (number | undefined)[]>(t: T): number => t[0] === undefined ? 0 : 5`, called with `[undefined]`: Node gives 0, the model 5, and Lean accepts it. The list is `List Unit`, so the read is `some ()`, and the test asks `isNone`. The body is written for elements that are a number or `undefined`; the instance leaves only `undefined`. Wrong on 98c6529a1, measured against Node: `t[0]` tested, named, destructured, under `typeof` and through `?.`, and a field through a chain (`t?.a` with `a: undefined`). Without generics no wrong value was found.
+`const f = <T extends readonly (number | undefined)[]>(t: T): number => t[0] === undefined ? 0 : 5`, called with `[undefined]`: Node gives 0, the model 5, and Lean accepts it. The list is `List Unit`, so the read is `some ()`, and the test asks `isNone`. The body is written for elements that are a number or `undefined`; the instance leaves only `undefined`. Wrong on 98c6529a1, measured against Node: `t[0]` tested, named, destructured, under `typeof` and through `?.`, and a field through a chain (`t?.a` with `a: undefined`). Without generics one is wrong: `zs[0] === null` on a `readonly null[]` under `noUncheckedIndexedAccess`, and `c?.a === null` with `a: null`: the test looks at the nil of the option and not at the value that is there.
 
 ## Scope
 1. One decision for the instance, from the types: a read whose place holds only `undefined`, `null` or `void`, or has lost one of two nils, while the read has a type that can be something else, refuses the whole instance by name, with the read.
