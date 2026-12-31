@@ -40,6 +40,15 @@ touches:
   - "tests/check-builtin-ids.test.ts"
   - "tests/support/opaque-call.ts"
   - "vitest.config.ts"
+  - "packages/cli/test/fixtures/lean/external-hypothesis.scenario.json"
+  - "packages/cli/test/fixtures/lean/project-external-hypothesis.scenario.json"
+  - "packages/cli/test/lean-scenarios.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
+  - "packages/translate/test/fixtures/oracle/**"
+  - "packages/translate/test/oracle-native.test.ts"
+  - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/effect-oracle.test.ts"
+  - "spec/components/013-tsl-report.md"
   - "fixtures/provenance/**"
   - "spec/components/006-jsnum-semantics.md"
   - "spec/components/015-jscollections-semantics.md"
@@ -102,3 +111,7 @@ The row was not joined to the model, so nothing can be proved about a program th
 
 ### 2026-12-31T17:18Z · obj-O1-rev-430 · touches +vitest.config.ts
 - The new test file starts a process, so it needs its one line in `SPAWNING_TESTS` (found by the gate at landing place 2).
+
+### 2026-12-31T17:40Z · obj-O1-rev-430 · touches + the other places that used `Number.isSafeInteger` as the example of an external
+- Two recorded scenarios of Lean, the oracle fixture, and the tests that name them (one was red in the gate at landing place 2, one was found by a search).
+- `spec/components/013-tsl-report.md`: one sentence gave `Number.isSafeInteger` as an external, which this task makes false. T-P6-312 holds the file; the coordinator allowed the change, and T-P6-312 rebases over it.
