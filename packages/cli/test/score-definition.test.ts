@@ -130,8 +130,8 @@ export declare class Outside { method(): number }
 })
 
 describe("the committed census", () => {
-  it("has 558 rows, 262 of them class members, as the study counted them", () => {
+  it("has 557 rows, 262 of them class members: the 558 of the study without the one that it counted twice", () => {
     const { summary } = JSON.parse(readFileSync(join(REPO, ".reports/tsl/census/generality/census.json"), "utf8")) as { summary: { score: unknown } }
-    expect(summary.score).toMatchObject({ definition: "D-32", rows: 558, members: 262, comparedWithNode: true })
+    expect(summary.score).toMatchObject({ definition: "D-32", rows: 557, members: 262, comparedWithNode: true })
   })
 })
