@@ -60,8 +60,21 @@ export function keptUnknownsType(ctx: LowerContext, node: Node, ref: BuiltinRef,
 /** An element of a match array. */
 export const MAYBE_TEXT: TsirType = { k: "option", some: { k: "str" }, none: "undef" }
 
-/** The members of a list that give a list with elements of it. */
-const GIVES_ITS_ELEMENTS: ReadonlySet<string> = new Set(["concat", "copyWithin", "fill", "filter", "reverse", "slice", "sort", "splice", "toReversed", "toSorted", "toSpliced", "with"])
+/** The operand whose elements the call of the member `ref` with `given` arguments gives as they are (`xs.slice(1)`, `xs.concat(ys)`, `Array.from(xs)`), or that it
+ * gives itself (`xs.sort()`): the receiver, or an argument by its position. `undefined` where the elements are made (`xs.map(f)`). */
+function givesElementsOf(ref: BuiltinRef, given: number): "receiver" | number | undefined {
+  const { elements, result } = builtinRow(ref).facts
+  if (result.k === "operand") return result.operand === "receiver" ? "receiver" : 0
+  for (const source of elements) if ("elementsOf" in source && (source.through === undefined || source.through >= given)) return source.elementsOf
+  return undefined
+}
+
+/** The operand `of` of a call, as it is written. `undefined` for a receiver that is not (`f(1)`). */
+function operandNode(call: Node, of: "receiver" | number): Node | undefined {
+  const view = call as unknown as { readonly expression: Node; readonly arguments?: readonly Node[] }
+  if (of !== "receiver") return view.arguments?.[of]
+  return view.expression.kind === SyntaxKind.PropertyAccessExpression ? (view.expression as unknown as { readonly expression: Node }).expression : undefined
+}
 
 /** Does the checker itself say that an element of `list` may be `undefined`? Such a list is the program's own (`(string | undefined)[]`), and what
  * the program claims of it (`xs.filter((x): x is string => …)`) is a claim of the program, with its own rules. */
@@ -76,11 +89,10 @@ export function saysAbsent(ctx: LowerContext, list: Node): boolean {
  * a capture that took no part is among them (EL-COMP-012 §6.1). It keeps the type that the match array has, so it is checked only where strings are
  * asked for. `undefined` for every other call. */
 export function keptTextsType(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: TsirExpr | null, args: readonly TsirExpr[]): TypeAt | undefined {
-  if (ref.owner !== "Array" && ref.owner !== "ReadonlyArray") return undefined
-  const copied = ref.placement === "static" && ref.member === "from" && args.length === 1
-  const of = copied ? args[0]! : ref.placement === "instance" && GIVES_ITS_ELEMENTS.has(ref.member) ? receiver : null
-  const call = node as unknown as { expression: Node; arguments: readonly Node[] }
-  if (of === null || isTypeDiagnostic(of.type) || saysAbsent(ctx, copied ? call.arguments[0]! : (call.expression as unknown as { expression: Node }).expression)) return undefined
+  const place = givesElementsOf(ref, args.length)
+  const of = place === undefined ? undefined : place === "receiver" ? receiver : args[place]
+  const written = place === undefined ? undefined : operandNode(node, place)
+  if (of === undefined || of === null || written === undefined || isTypeDiagnostic(of.type) || saysAbsent(ctx, written)) return undefined
   const typed = typeAt(ctx, node)
   const texts = isMaybeTextList(presentType(ctx, of.type)) && "type" in typed ? withItsTexts(ctx, typed.type) : undefined
   return texts === undefined ? undefined : { type: texts }
@@ -94,20 +106,27 @@ function yieldsTexts(ctx: LowerContext, list: Node): boolean {
   const local = node.kind === SyntaxKind.Identifier ? localOf(ctx, node) : undefined
   if (local !== undefined) return isTextName(ctx, local)
   if (node.kind !== SyntaxKind.CallExpression) return false
-  const callee = (node as unknown as { expression: Node }).expression
-  const origin = resolveOrigin(ctx.adapter, ctx.program, callee)
-  const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
-  if (ref === undefined || ref.placement !== "instance" || ref.owner !== "Array" || !GIVES_ITS_ELEMENTS.has(ref.member)) return false
-  return callee.kind === SyntaxKind.PropertyAccessExpression && yieldsTexts(ctx, (callee as unknown as { expression: Node }).expression)
+  const ref = calledMember(ctx, node)
+  const place = ref === undefined ? undefined : givesElementsOf(ref, (node as unknown as { arguments: readonly Node[] }).arguments.length)
+  const from = place === undefined ? undefined : operandNode(node, place)
+  return from !== undefined && yieldsTexts(ctx, from)
+}
+
+/** The built-in that the call `call` names. */
+function calledMember(ctx: LowerContext, call: Node): BuiltinRef | undefined {
+  const origin = resolveOrigin(ctx.adapter, ctx.program, (call as unknown as { expression: Node }).expression)
+  return origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
 }
 
 /** Is the parameter `position` of the callback `lambda` given an element of a match array (`m.map((x) => …)`, T-P6-356)? */
 export function takesText(ctx: LowerContext, lambda: Node, position: number): boolean {
-  const call = lambda.parent as unknown as { kind: SyntaxKind; expression: Node; arguments: readonly Node[] } | undefined
-  if (call?.kind !== SyntaxKind.CallExpression || call.arguments[0] !== lambda || call.expression.kind !== SyntaxKind.PropertyAccessExpression) return false
-  const member = call.expression as unknown as { expression: Node; name: { text: string } }
-  const at = ["reduce", "reduceRight"].includes(member.name.text) ? [1] : ["sort", "toSorted"].includes(member.name.text) ? [0, 1] : [0]
-  return at.includes(position) && yieldsTexts(ctx, member.expression)
+  const call = lambda.parent as Node | undefined
+  if (call?.kind !== SyntaxKind.CallExpression) return false
+  const ref = calledMember(ctx, call)
+  const at = (call as unknown as { arguments: readonly Node[] }).arguments.indexOf(lambda)
+  if (ref?.placement !== "instance" || builtinRow(ref).facts.callbacks.find((flow) => flow.arg === at)?.params[position] !== "element") return false
+  const list = operandNode(call, "receiver")
+  return list !== undefined && yieldsTexts(ctx, list)
 }
 
 /** `type`, the checker's of a list that a match array gave, or of one that may be absent, with the elements that the list has. `undefined` for any other type. */

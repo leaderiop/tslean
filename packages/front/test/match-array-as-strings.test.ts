@@ -19,7 +19,7 @@ it("a match array is written where it has no second name, and a test for its abs
   const { outcomes } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
   const refused = outcomes.filter((o) => o.status === "refused").map((o) => [o.decl.split("#")[1], o.codes[0]])
   expect(Object.fromEntries(refused)).toEqual(REFUSED)
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "extracted").length).toBe(15)
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "extracted").length).toBe(21)
 })
 
 const TEXT: TsirType = { k: "str" }
@@ -31,6 +31,8 @@ it.each<[string, { readonly gives?: TsirType; readonly takes?: TsirType }]>([
   ["filtered", { gives: MAYBE, takes: MAYBE }],
   ["concatenated", { gives: MAYBE }],
   ["copied", { gives: MAYBE }],
+  ["joined", { gives: MAYBE }],
+  ["sorted", { gives: MAYBE, takes: MAYBE }],
   ["mapped", { takes: MAYBE }],
   ["ownTexts", { gives: TEXT, takes: TEXT }],
   ["ownMapped", { takes: TEXT }],
@@ -58,4 +60,33 @@ it("a list of the program's own that says `undefined` gives, after its own test,
     if (lambda.k === "lambda") takes.push(lambda.params[0]!.type)
   })
   expect(takes.toSorted((a, b) => a.k.localeCompare(b.k))).toEqual([MAYBE, TEXT])
+})
+
+it.each<[string, readonly TsirType[]]>([
+  ["readInCallback", [MAYBE, TEXT]],
+  ["readInLoop", [MAYBE, TEXT]],
+])("%s: an element is read as it is where `undefined` is taken, and as a string elsewhere", async (name, reads) => {
+  const { program } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
+  const fn = program.modules.find((m) => m.path === REL)!.functions.find((f) => f.name === name)!
+  const found: TsirType[] = []
+  forEachNode(fn.body, (node) => {
+    const read = node as unknown as TsirExpr
+    if (read.k === "var" && read.ref.startsWith("l:x")) found.push(read.type)
+  })
+  expect(found).toEqual(reads)
+})
+
+it.each<[string, readonly TsirType[]]>([
+  ["folded", [TEXT, MAYBE]],
+  ["sorted", [MAYBE, MAYBE]],
+  ["flattened", [MAYBE]],
+])("%s: the parameters that take an element", async (name, takes) => {
+  const { program } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
+  const fn = program.modules.find((m) => m.path === REL)!.functions.find((f) => f.name === name)!
+  const found: (readonly TsirType[])[] = []
+  forEachNode(fn.body, (node) => {
+    const lambda = node as unknown as TsirExpr
+    if (lambda.k === "lambda") found.push(lambda.params.map((p) => p.type), (lambda.type as Extract<TsirType, { k: "fn" }>).params)
+  })
+  expect(found).toEqual([takes, takes])
 })

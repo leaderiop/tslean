@@ -28,3 +28,11 @@ export function declared(m: RegExpMatchArray): number { const rest: readonly str
 // A list that the program itself declares so: a type predicate about it is a claim of the program, and keeps its own rule.
 export function claimed(xs: readonly (string | undefined)[]): number { return xs.filter((x): x is string => x !== undefined).length }
 export function claimedMapped(xs: readonly (string | undefined)[]): number { return xs.filter((x): x is string => x !== undefined).map((x) => x.length).length }
+
+// How a name of an element is read: as it is where the program takes `undefined`, as a string elsewhere.
+export function readInCallback(m: RegExpMatchArray): number { return m.map((x) => (x ?? "").length + x.length).length }
+export function readInLoop(m: RegExpMatchArray): number { let n = 0; for (const x of m) n += (x ?? "").length + x.length; return n }
+export function folded(m: RegExpMatchArray): string { return m.reduce((acc, x) => acc + (x ?? "_"), "") }
+export function sorted(m: RegExpMatchArray): number { return m.slice(1).sort((a, b) => (a ?? "").length - (b ?? "").length).length }
+export function flattened(m: RegExpMatchArray): number { return m.slice(1).map((x) => x.length).length }
+export function joined(m: RegExpMatchArray): string { return m.slice(1).join("-") }

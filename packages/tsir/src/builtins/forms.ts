@@ -210,6 +210,9 @@ export interface CallForm {
   readonly readsLocalTime?: "always" | "without-offset"
   /** The form reads the host clock (T-P6-60, H-18; T-TRK-52): every evaluation is a fresh time value. */
   readonly readsClock?: true
+  /** The call makes the object it gives, and that object holds none of the operands (T-P6-356). Said of the form where the member does not always do
+   * so: `s.match(o)` gives what the `Symbol.match` of `o` returns. Absent: the row's `facts.result` stands. */
+  readonly makesResult?: true
 }
 export interface FormCall {
   readonly receiver: TsirType | null
@@ -1142,6 +1145,7 @@ const FORMS: Record<FormId, CallForm> = {
   // without `g`, `lastIndex` is 0 when the call reads it and its write is unobservable.
   "RegExp.exec": {
     id: "RegExp.exec",
+    makesResult: true,
     args: { min: 1, max: 1 },
     accepts: (call, types) => {
       if (call.receiver === null || !isRegExpValueType(call.receiver)) return "the receiver is not a regular expression"
@@ -1155,6 +1159,7 @@ const FORMS: Record<FormId, CallForm> = {
   // selected only for a fresh literal or a `const` bound to a literal without `g` (`LASTINDEX_FREE_FORMS`).
   "String.match:regexp": {
     id: "String.match:regexp",
+    makesResult: true,
     args: { min: 1, max: 1 },
     site: "regexp-protocol",
     accepts: (call, types) => {
