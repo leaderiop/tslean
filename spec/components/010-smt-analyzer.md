@@ -422,12 +422,24 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
 - **What Node cannot call (T-P6-628).** The target is asked once for each
   counterexample, before the first attempt, whether the model has a value for
   every input. It has none for a parameter that is a function (one that can be
-  left out is left out, T-P6-639), and none for the object of a method or a get accessor.
-  That object is one that the constructor made. The model gives only the
-  fields, and a record with those fields is no object of the class: it has
-  none of its methods, and it may be one that no constructor makes. A static
-  method whose first parameter is named `self` and has the type of its class
-  looks the same in the TSIR and is treated the same. Then nothing runs.
+  left out is left out, T-P6-639). Then nothing runs. Nor does it for a method or
+  a get accessor that code outside the class cannot call (private, protected).
+- **The object that a member is called on (T-P6-637).** The model gives the
+  fields of the object of a method or a get accessor. A record with them has none
+  of the members of the class, so the object is always one that a call makes: rule
+  1 or 3 of the next point, never an object literal. Node calls the member on it.
+  The object is of the class itself, so rule 1 asks nothing of other classes with
+  the same fields. The front end tells a method from a static method whose first
+  parameter is named `self` and has the type of its class; the TSIR has both alike,
+  and the static one is called as it is.
+
+  Lean's entry of a member takes the arguments of the constructor (EL-COMP-009 §8),
+  so both sides make the object from them. Where a static method made it, Node alone
+  runs, and the row says so.
+
+  A verdict covers what it did before. `BOUNDED` holds for an object with any
+  fields, so also for one that no call makes. `REFUTED` needs an object that was
+  made. A claim that only such an object breaks stays `unconfirmed`.
 - **An input that holds an object that is not plain (T-P6-647, T-P6-648).** The
   model gives the fields of an object, for a parameter and inside a record, a
   list or a union. An object literal makes it if its type is plain: declared by
@@ -462,8 +474,8 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   `unconfirmed` with the name of the parameter and of the type, and further
   models are asked for, after an exact one too. What counts is the value: `[]`
   for a list of a class and `null` for `C | null` hold no object. Limits, where
-  a real fault stays unconfirmed: a constructor that computes its fields; an
-  object in a map or a set; a member of a union by a tag that is itself a class
+  a real fault stays unconfirmed: a constructor that computes its fields
+  (`this.n = Math.abs(n)`), of which the solver is not asked; an object in a map or a set; a member of a union by a tag that is itself a class
   with a hidden member; what TypeScript derives from such a class
   (`C & { … }`, an interface that extends it).
 - **An input has values of the declared types (T-P6-678).** The TSIR says `num`

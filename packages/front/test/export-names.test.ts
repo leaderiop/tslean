@@ -50,7 +50,7 @@ describe("the members of a class that other code can call (T-P6-648)", () => {
     const { callableMembers } = await extracted({
       "base.ts": "export class Far { protected constructor() {} }\nexport class Near { readonly n: number = 1 }\n",
       "a.ts": `import { Far, Near } from "./base.ts"
-export class Open { constructor(n: number) { void n } static of(): Open { return new Open(1) } kept(): number { return 1 } }
+export class Open { constructor(n: number) { void n } static of(): Open { return new Open(1) } kept(): number { return 1 } get read(): number { return 1 } set wrote(n: number) { void n } field = (): number => 1; private own(): number { return 1 } protected get near(): number { return 1 } #hash(): number { return 1 } }
 export class Shut { private constructor() {} static of(): Shut { return new Shut() } private static no(): Shut { return new Shut() } protected static nor(): Shut { return new Shut() } }
 export abstract class Bare { readonly n: number = 1; static of(): number { return 1 } }
 export class FromFar extends Far {}
@@ -63,7 +63,7 @@ export const Named = class { static of(): number { return 1 } }, Hidden = class 
       "none.ts": "export const n = 1\n",
     })
     expect(Object.fromEntries([...callableMembers].map(([module, names]) => [module, [...names].sort()]))).toEqual({
-      "a.ts": ["Bare.of", "FromNear.constructor", "Named.constructor", "Named.of", "Open.constructor", "Open.of", "OwnFar.constructor", "Shut.of"],
+      "a.ts": ["Bare.of", "FromNear.constructor", "Named.constructor", "Named.of", "Open#kept", "Open#read", "Open.constructor", "Open.of", "OwnFar.constructor", "Shut.of"],
       "base.ts": ["Near.constructor"],
     })
   })

@@ -30,6 +30,7 @@ export interface Row {
   query?: string
   reason?: string
   input?: Record<string, unknown>
+  made?: readonly { readonly at: string; readonly call?: string }[]
   result?: Record<string, unknown>
   lean?: { k: string; reason?: string; detail?: string; kind?: string; ts?: string; lean?: string }
   findings?: Array<Record<string, unknown>>

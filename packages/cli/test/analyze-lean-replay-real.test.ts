@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { programTypeTable, valueCodec } from "@ts-lean/tsir"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { buildOracle, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
@@ -65,15 +66,11 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
   it("a declaration that Node cannot call is not replayed: the row says why, without a finding, and Lean is asked about the others (T-P6-628)", () => {
     const r = building("--project", join(MEMBERS, "tsconfig.json"))
     expect(r.code).toBe(0)
-    const object = "not replayed: the input is an object of the class `Low` by its fields, and only its constructor makes one"
     const absent = (name: string) => `not replayed: the module does not export \`${name}\``
     const skipped = (reason: string) => ({ verdict: "unconfirmed", reason, replayStatus: "failed", lean: { k: "skipped", reason }, findings: [] })
-    expect(rowOf(r.report, "Low.add", "no-fail")).toMatchObject({ ...skipped(object), input: { self: { rec: [["n", expect.anything()]] } } })
-    expect(rowOf(r.report, "Low.twice", "no-fail")).toMatchObject(skipped(object))
     expect(rowOf(r.report, "inner", "no-fail")).toMatchObject({ ...skipped(absent("inner")), input: { x: expect.anything() } })
     expect(rowOf(r.report, "Hidden.less", "no-fail")).toMatchObject(skipped(absent("Hidden.less")))
-    // A static method that looks like a method, and functions handed in: as a parameter and in a record.
-    expect(rowOf(r.report, "Low.own", "no-fail")).toMatchObject(skipped(object))
+    // Functions handed in: as a parameter and in a record.
     const handed = "not replayed: the parameter `f` is a function, and a counterexample has no value for it"
     expect(rowOf(r.report, "ignored", "no-fail")).toMatchObject(skipped(handed))
     expect(rowOf(r.report, "inside", "no-fail")).toMatchObject({ verdict: "unconfirmed", reason: "not replayed: reify inside/r.f: a function, and replay makes none", findings: [] })
@@ -81,14 +78,93 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(rowOf(r.report, "Low.from", "no-fail")).toMatchObject({ verdict: "REFUTED", made: [{ at: "low", call: expect.stringMatching(/^new Low\(/) }], lean: { k: "agree" }, findings: [] })
     // Static methods, and functions that take a record.
     for (const fn of ["Low.less", "Low.plain", "Low.of", "field", "perhaps"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 16 }, leanOutcomes: { agree: 34, harness: 0, skipped: 16 } })
-    expect(r.stdout).toContain(`analyze:   3 (src/members.ts Low.add, src/members.ts Low.own, src/members.ts Low.twice): ${object}. To compare them, write it as an exported function that takes the fields as a record.\n`)
+    expect(r.report.summary).toMatchObject({ leanSkipped: { "replay did not run": 23 }, leanOutcomes: { agree: 51, harness: 0, skipped: 23 } })
     // Not every declaration says how it is exported: a list, another name, a default export, the instance of a generic function.
     for (const fn of ["listed", "late", "Listed.less", "byDefault", "use__str", "Kept.minus", "renamed"]) expect(rowOf(r.report, fn, "no-fail"), fn).toMatchObject({ verdict: "REFUTED", lean: { k: "agree" }, findings: [] })
-    expect(rowOf(r.report, "Kept.less", "no-fail")).toMatchObject(skipped(object.replace("Low", "Kept")))
     expect(r.stdout).toContain(`analyze:   1 (src/members.ts Hidden.less): ${absent("Hidden.less")}. To compare them, export it.\n`)
     expect(r.stdout).toContain(`analyze:   1 (src/members.ts ignored): ${handed}. To compare them, write an exported function that calls it with a function of its own.\n`)
     for (const blame of ["fault of ts-lean", "is not a function", "harness finding", "encoder bug", "drt --only"]) expect(r.stdout, blame).not.toContain(blame)
+  })
+
+  it("a method and a get accessor are called on an object that a call of the class makes, in Node and in Lean (T-P6-637)", () => {
+    const r = building("--project", join(MEMBERS, "tsconfig.json"))
+    const rowIn = (module: string, fn: string, query: string) => r.report.functions.find((row) => row.module === `src/${module}.ts` && row.fn === fn && row.query === query)!
+    const refuted = (...made: (readonly [at: string, call: RegExp])[]) => ({ verdict: "REFUTED", made: made.map(([at, call]) => ({ at, call: expect.stringMatching(call) })), lean: { k: "agree" }, findings: [] })
+    for (const fn of ["Low.add", "Low.twice"]) expect(rowIn("members", fn, "no-fail"), fn).toMatchObject(refuted(["self", /^new Low\(/]))
+    // A static method whose first parameter is named `self`, and a class that only the default export names.
+    expect(rowIn("members", "Low.own", "no-fail")).toMatchObject({ ...refuted(["self", /^new Low\(-0\)$/]), result: { actual: "-Inf" } })
+    expect(rowIn("kept", "Kept.less", "no-fail")).toMatchObject(refuted(["self", /^new Kept\(/]))
+    for (const fn of ["Kept.value", "Kept.read"]) expect(rowIn("methods", fn, "spec"), fn).toMatchObject(refuted(["self", /^new Kept\(-/]))
+    expect(rowIn("methods", "Kept.minus", "spec")).toMatchObject(refuted(["self", /^new Kept\(/], ["other", /^new Kept\(/]))
+    // Lean has no entry for an object that a static method makes, and the row says so.
+    const notInLean = "not replayed: the constructor did not make the object, and the Lean side makes one by the constructor only"
+    expect(rowIn("methods", "Given.value", "spec")).toMatchObject({ ...refuted(["self", /^Given\.of\(-/]), lean: { k: "skipped", reason: notInLean } })
+    expect(rowIn("methods", "Pair.least", "spec")).toMatchObject(refuted(["self", /^new Pair\(new Kept\(/], ["other", /^new Kept\(/]))
+    // The constructor throws below 0, so 0 is the one number that breaks the claim.
+    expect(rowIn("methods", "Never.above", "spec")).toMatchObject(refuted(["self", /^new Never\(-?0\)$/]))
+  })
+
+  it("no object that the class does not give refutes a method, and no member that other code cannot call is called (T-P6-637)", () => {
+    const r = building("--project", join(MEMBERS, "tsconfig.json"))
+    const reasonOf = (fn: string): string => {
+      const row = r.report.functions.find((row) => row.module === "src/methods.ts" && row.fn === fn && row.query === "spec")!
+      expect(row, fn).toMatchObject({ verdict: "unconfirmed", findings: [] })
+      expect(row.made, fn).toBeUndefined()
+      return row.reason!
+    }
+    const unmade = (name: string) => `not replayed: the call is on an object of the type \`${name}\` by its fields, and whether the program can make one is not known`
+    for (const fn of ["Never.value", "Far.value"]) expect(reasonOf(fn)).toContain(`${unmade(fn.split(".")[0]!)} (none of the 3 calls that were tried gives it)`)
+    expect(reasonOf("Closed.value")).toContain(`${unmade("Closed")} (3 further`)
+    for (const fn of ["Kept.hidden", "Kept.near"]) expect(reasonOf(fn)).toBe(`not replayed: the input is an object of the class \`Kept\`, and nothing says that code outside the class can call \`${fn}\` on one`)
+    // Limit: `new Far(0)` breaks this claim, but the arguments that are tried are the fields of the model.
+    expect(reasonOf("Far.above")).toContain(unmade("Far"))
+    expect(r.report.functions.filter((row) => row.fn === "Written.next")).toEqual([])
+  })
+
+  it("the target alone: a member of an object, a static one whose first parameter is named `self`, and no object where nothing says who makes one (T-P6-637)", async () => {
+    const { program } = await extract(join(MEMBERS, "tsconfig.json"), MEMBERS)
+    const module = program.modules.find(({ path }) => path === "src/members.ts")!
+    const callableMembers = new Map([["src/members.ts", new Set(["Low.constructor", "Low.own", "Low#add", "Low#twice"])]])
+    const answers = async (plainTypes?: ReadonlySet<string>) => {
+      const target = openReplayTarget({ timeoutMs: 30_000, callableMembers, classTypes: new Set(["t:src/members.ts#Low"]), modules: program.modules, codec: valueCodec(programTypeTable(program.modules)), ...(plainTypes === undefined ? {} : { plainTypes }) })
+      const replay = async (name: string, args: readonly unknown[]) => (await target.replay({ module, fn: module.functions.find((f) => f.name === name)!, modulePath: join(MEMBERS, module.path), args })).ts
+      try {
+        return [await replay("Low.add", [{ n: 3 }, 4]), await replay("Low.twice", [{ n: 3 }]), await replay("Low.own", [{ n: 3 }, 4])]
+      } finally {
+        target.close()
+      }
+    }
+    expect(await answers(new Set())).toMatchObject([{ k: "returned", value: 7 }, { k: "returned", value: 6 }, { k: "returned", value: -1 }])
+    const unmade = (name: string) => ({ k: "unmade", reason: `no call is known that makes the object of the call of \`${name}\`` })
+    expect(await answers()).toMatchObject([unmade("Low.add"), unmade("Low.twice"), { k: "returned", value: -1 }])
+  })
+
+  it("an object that the constructor takes, and one that the member takes, is of its class too (T-P6-637)", async () => {
+    const { program } = await extract(join(MEMBERS, "tsconfig.json"), MEMBERS)
+    const module = program.modules.find(({ path }) => path === "src/methods.ts")!
+    const [maker, fn] = ["Pair.constructor", "Pair.least"].map((name) => module.functions.find((f) => f.name === name)!) as [(typeof module.functions)[0], (typeof module.functions)[0]]
+    // The same declarations in a source that calls a method on both objects, which a record does not have.
+    const source = readFileSync(join(MEMBERS, module.path), "utf8")
+    const calling = source.replace("this.first = kept.n", "this.first = kept.value()").replace("this.first - other.n", "this.first - other.value()")
+    expect(calling.split(".value()")).toHaveLength(source.split(".value()").length + 2)
+    const root = tmp()
+    mkdirSync(join(root, "src"))
+    writeFileSync(join(root, module.path), calling)
+    const target = openReplayTarget({
+      timeoutMs: 30_000,
+      callableMembers: new Map([[module.path, new Set(["Kept.constructor", "Pair.constructor", "Pair#least"])]]),
+      classTypes: new Set([`t:${module.path}#Kept`]),
+      plainTypes: new Set(),
+      modules: [module],
+      codec: valueCodec(programTypeTable(program.modules)),
+      functions: (_, request) => ({ ...drtFunctionOf(request), params: [...maker.params, ...fn.params.slice(1)].map(({ type }) => type), made: { args: 2, rest: true } }),
+    })
+    try {
+      const run = await target.replay({ module, fn, modulePath: join(root, module.path), args: [{ first: 5, rest: [] }, { n: 3 }] })
+      expect(run).toMatchObject({ ts: { k: "returned", value: 2 }, made: [{ at: "self", call: "new Pair(new Kept(5))" }, { at: "other", call: "new Kept(3)" }] })
+    } finally {
+      target.close()
+    }
   })
 
   it("an entry of the table is used as it is: a call that reads the clock is outside, not a difference (T-P6-628)", async () => {

@@ -16,6 +16,8 @@ export interface ClassProgram {
   readonly plain: ReadonlySet<string>
   readonly open: ReadonlySet<string>
   readonly classes: ReadonlySet<string>
+  /** The class of the object that a member is called on (T-P6-637): that one is of the class, whatever else the TSIR has under its id. */
+  readonly calledOn?: string
   /** What the declared types have where the TSIR has a wider type (T-P6-678). */
   readonly declared: DeclaredValues
   /** `unreadRequires` of the front end. A call of such a member may break what its author requires, and refutes nothing (T-P6-678). */
@@ -144,7 +146,7 @@ export function choicesOf(lists: readonly (readonly unknown[])[]): readonly (rea
 
 /** The calls that code outside the class can make to get an object of the declaration `id`: its constructor, then its static methods. */
 function makersOf(program: ClassProgram, id: string): readonly { readonly module: TsirModule; readonly fn: TsirFunction; readonly exportName: string }[] {
-  if (!program.classes.has(id)) return []
+  if (!program.classes.has(id) && program.calledOn !== id) return []
   return program.modules.flatMap((module) => module.functions.flatMap((fn) => {
     const isMaker = fn.result.k === "ref" && fn.result.decl === id && fn.name.includes(".") && `t:${module.path}#${fn.name.slice(0, fn.name.indexOf("."))}` === id && fn.params[0]?.id !== "l:self" && !fn.effects.async
     const exportName = isMaker ? program.nameOf(module, fn) : undefined
@@ -154,7 +156,7 @@ function makersOf(program: ClassProgram, id: string): readonly { readonly module
 
 function madeBy(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | Search> {
   if (depth > MOST_DEPTH) return Promise.resolve(NOTHING)
-  const key = `${depth} ${object.decl} ${sourceOf(object.value)}`
+  const key = `${depth} ${program.calledOn === object.decl ? "on " : ""}${object.decl} ${sourceOf(object.value)}`
   const found = program.known.get(key) ?? lookFor(program, object, depth)
   program.known.set(key, found)
   return found
@@ -192,6 +194,8 @@ function contractIn(program: ClassProgram, fn: TsirFunction): { readonly runs: s
   return found === undefined ? undefined : { runs: found.name, requires: program.unreadRequires.get(found.id) ?? "`//@ requires`" }
 }
 
+const withoutObject = ({ calledOn: _, ...program }: ClassProgram): ClassProgram => program
+
 /** The call that makes `object`, or what was looked for. */
 async function lookFor(program: ClassProgram, object: HeldObject, depth: number): Promise<Made | Search> {
   const decl = program.types.decl(object.decl)
@@ -217,7 +221,7 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
     let isBarred = false
     const bounds = boundsOf(fn)
     for (const args of choicesOf(fn.params.map((param, i) => valuesFor(param.name, param.type, { owner: fn.id, path: [i] }, want, decl.fields, program, bounds)))) {
-      const found = await inputOf(program, fn.params.map(({ type }) => type), args, depth + 1)
+      const found = await inputOf(withoutObject(program), fn.params.map(({ type }) => type), args, depth + 1)
       const search = "unknown" in found ? found : found.near
       for (const { maker, requires } of search?.unread ?? []) unread.set(maker, requires)
       for (const name of search?.barred ?? []) barred.add(name)
@@ -297,14 +301,14 @@ async function inputOf(program: ClassProgram, paramTypes: readonly TsirType[], a
 }
 
 /** How a caller gets the input `args` of `fn`: each object of a class by a call that makes it, or, where the class has public properties and nothing
- * else, by an object literal. */
+ * else, by an object literal. With `calledOn` the first one is the object that `fn` is called on. */
 export async function callsFor(program: ClassProgram, fn: Pick<TsirFunction, "params">, args: readonly unknown[]): Promise<Input> {
   const calls: ObjectAt[] = []
   const shown: MadeInput[] = []
   const input: unknown[] = []
   let near: InputOfCalls["near"]
   for (const [i, param] of fn.params.entries()) {
-    const found = await inputOf(program, [param.type], [args[i]], 0)
+    const found = await inputOf(i === 0 ? program : withoutObject(program), [param.type], [args[i]], 0)
     if ("unknown" in found) return { ...found, param: param.name }
     input.push(found.args[0])
     if (found.near !== undefined) near ??= { ...found.near, param: param.name }

@@ -40,7 +40,7 @@ export function listedExports(files: readonly SourceFile[], pathOf: (file: Sourc
 }
 
 /** Of each module (its path), the constructors and the static methods of its classes that code outside the class can call (T-P6-648), as `C.constructor`
- * and `C.of`: no private and no protected one, and not the constructor of an abstract class. A class without a constructor of its own has that of its
+ * and `C.of`, and as `C#m` the methods and the get accessors that it can call on an object of the class (T-P6-637): no private and no protected one, and not the constructor of an abstract class. A class without a constructor of its own has that of its
  * base; when nobody can say which one that is, it is not here. The TSIR has all of them alike. */
 export type CallableMembers = ReadonlyMap<string, ReadonlySet<string>>
 
@@ -89,7 +89,9 @@ export function callableMembers(adapter: CheckerAdapter, files: readonly SourceF
       }
       for (const member of (node as unknown as ClassView).members) {
         const key = viewOf(member).name
-        if (key?.kind === SyntaxKind.Identifier && modifiersOf(member).some(({ kind }) => kind === SyntaxKind.StaticKeyword) && !hides(member)) names.add(`${textOf(name)}.${textOf(key)}`)
+        if (key?.kind !== SyntaxKind.Identifier || hides(member)) continue
+        if (modifiersOf(member).some(({ kind }) => kind === SyntaxKind.StaticKeyword)) names.add(`${textOf(name)}.${textOf(key)}`)
+        else if (member.kind === SyntaxKind.MethodDeclaration || member.kind === SyntaxKind.GetAccessor) names.add(`${textOf(name)}#${textOf(key)}`)
       }
     }
     ;(file as unknown as Node).forEachChild((statement) => { for (const [name, node] of classesOf(statement)) add(name, node) })

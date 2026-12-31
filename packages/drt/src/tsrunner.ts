@@ -125,6 +125,8 @@ export interface TsCall {
    * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
   readonly rest?: boolean
   readonly made?: MadeObject
+  /** The export is a method or a get accessor, and the first argument the object that it is called on: one of `objects` (T-P6-637). */
+  readonly onObject?: true
   readonly objects?: readonly ObjectAt[]
   readonly callbacks?: readonly TsCallback[]
   /** What a function that is handed in does besides its answer: it writes an object that it is given, or its answer depends on arguments that
@@ -763,6 +765,7 @@ function exportOf(mod, call, watch) {
   let home = C.prototype
   while (home !== null && !hasOwn(home, key)) home = protoOf(home)
   const ofObject = home !== null && home !== noObject
+  if (call.onObject === true) return !ofObject ? undefined : describeOwn(home, key).get !== undefined ? (object) => object[key] : (object, ...args) => object[key](...args)
   const { made } = call
   if (made === undefined) return typeof C[key] !== "function" ? undefined : (...args) => C[key](...args)
   const make = (args) => watch(made.filled !== undefined ? filledOf(C, made.filled, args[0]) : new C(...(made.rest === true ? spreadLast(args) : args)))

@@ -68,6 +68,8 @@ export interface DrtFunction {
   /** A member of a class that needs an object (T-P6-610): the first `args` of {@link params} are the arguments of the constructor, which makes
    * the object in Node as in the oracle; `rest`: the last of them is a rest list. */
   readonly made?: MadeObject
+  /** As in `TsCall`. */
+  readonly onObject?: true
   /** The parameters that are functions (T-P6-610). Their type in {@link params} is that of the table that a request holds. */
   readonly callbacks?: readonly TsCallback[]
   /** What an entry of the report assumes of the functions that are handed in: that they write nothing they are given (`writes`), or read no
@@ -899,6 +901,7 @@ export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall
     async: fn.async,
     ...(fn.rest === true ? { rest: true } : {}),
     ...(fn.made === undefined ? {} : { made: fn.made }),
+    ...(fn.onObject === undefined ? {} : { onObject: fn.onObject }),
     ...(isVoid(fn.result, codec) ? { drops: true } : {}),
     ...(fn.callbacks === undefined ? {} : { callbacks: fn.callbacks }),
     ...(situations.includes("callback-writes") ? { callbacksAlso: "write" } : situations.includes("callback-reads-more") ? { callbacksAlso: "read-more" } : {}),

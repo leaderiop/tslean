@@ -13,7 +13,7 @@
 
 import { resolve } from "node:path"
 import { describeLean, describeNode, describeUndecided, openDifferentialProbe, oracleStartFailure, tooManyLines } from "@ts-lean/drt"
-import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
+import type { DifferentialProbe, DrtFunction, Erased, LeanSide, NodeCapture, ObjectAt, OracleCommand, ProbeRun, TsOutcome, Verdict } from "@ts-lean/drt"
 import type { LeanReplay, ReplayRequest, ReplayRun, ReplayTarget, TsReplay } from "@ts-lean/smt"
 import { exportNameOf, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { DeclaredValues, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
@@ -128,17 +128,25 @@ export function drtFunctionOf(request: Pick<ReplayRequest, "module" | "fn" | "mo
   }
 }
 
-/** Why a counterexample has no value for an input of `fn` (T-P6-628). A method or a get accessor is called on an object of its class, and that is
- * one that the constructor made: a record with the same fields has none of its methods, and what a method does with it is no behaviour of the program.
- * The front end names a member `Class.member` and its object `l:self`; a static method whose first parameter is named `self` and has the type of its
- * class looks the same, and is not replayed either. A model has no value for a function; one that
- * can be left out is left out (T-P6-639). */
-export function noValue({ module, fn }: Pick<ReplayRequest, "module" | "fn">): string | undefined {
+/** Whether the first input of `fn` is the object of a class that it is called on. The front end names a member `Class.member` and that object `l:self`;
+ * a static method whose first parameter is named `self` and has the type of its class looks the same, and only `callableMembers` tells them apart. */
+function objectOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, callable: ReadonlySet<string> | undefined): "none" | "made" | { readonly unable: string } {
   const name = fn.name.slice(0, Math.max(0, fn.name.indexOf(".")))
   const [self] = fn.params
-  const handed = fn.params.find((p) => p.type.k === "fn")
+  if (self?.id !== "l:self" || self.type.k !== "ref" || self.type.decl !== `t:${module.path}#${name}`) return "none"
+  const isStatic = callable?.has(fn.name) === true
+  const isOfObject = callable?.has(fn.name.replace(".", "#")) === true
+  if (isStatic !== isOfObject) return isStatic ? "none" : "made"
+  return { unable: `the input is an object of the class \`${name}\`, and nothing says that code outside the class can call \`${fn.name}\` on one` }
+}
+
+/** Why a counterexample has no value for an input of `fn`, or no caller for it (T-P6-628, T-P6-637). A model has no value for a function; one that
+ * can be left out is left out (T-P6-639). */
+export function noValue(request: Pick<ReplayRequest, "module" | "fn">, callable?: ReadonlySet<string>): string | undefined {
+  const handed = request.fn.params.find((p) => p.type.k === "fn")
   if (handed !== undefined) return `the parameter \`${handed.name}\` is a function, and a counterexample has no value for it`
-  return self?.id === "l:self" && self.type.k === "ref" && self.type.decl === `t:${module.path}#${name}` ? `the input is an object of the class \`${name}\` by its fields, and only its constructor makes one` : undefined
+  const object = objectOf(request, callable)
+  return typeof object === "string" ? undefined : object.unable
 }
 
 /** The name under which Node has the declaration that the request is about, or undefined when the module exports it under none (T-P6-643): another
@@ -150,8 +158,8 @@ function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed
   return name === undefined ? undefined : [name, ...member].join(".")
 }
 
-const notMade = ({ param, unknown, tried, unread, barred, inner }: Search & { readonly param: string; readonly unknown: string }): string =>
-  `the parameter \`${param}\` holds an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map(({ maker, requires }) => `; \`${maker}\` was not called, since ts-lean did not read its ${requires}`).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs, requires }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose ${requires} such a call can break`).join("")}`
+const notMade = ({ param, unknown, tried, unread, barred, inner }: Search & { readonly param: string; readonly unknown: string }, isCalledOn = false): string =>
+  `${isCalledOn ? "the call is on" : `the parameter \`${param}\` holds`} an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map(({ maker, requires }) => `; \`${maker}\` was not called, since ts-lean did not read its ${requires}`).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs, requires }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose ${requires} such a call can break`).join("")}`
 
 export interface ReplayTargetOptions {
   /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */
@@ -166,7 +174,7 @@ export interface ReplayTargetOptions {
   readonly declared?: DeclaredValues
   /** The functions with a `requires` that was not read (`unreadRequires` of the front end): no input of them counts, and no object that they make. Default: none. */
   readonly unreadRequires?: ReadonlyMap<string, string>
-  /** `callableMembers` of the front end: per module, the constructors and static methods that code outside their class can call. Default: none. */
+  /** `callableMembers` of the front end: per module, the constructors, the static methods and the members of an object that code outside their class can call. Default: none. */
   readonly callableMembers?: ReadonlyMap<string, ReadonlySet<string>>
   /** The modules whose classes make objects, all under one directory. Default: the module of the request. */
   readonly modules?: readonly TsirModule[]
@@ -194,6 +202,19 @@ export interface ReplayTargetOptions {
   readonly leanReplay?: "auto" | "off"
 }
 
+/** How both sides are called. The Lean entry of a member has the arguments of the constructor in place of the object (`made`, T-P6-610), so where the
+ * constructor made the object, both sides make it from these (T-P6-637). An object that came another way is made in Node alone. */
+function calledAs(entry: DrtFunction, plain: DrtFunction, input: InputOfCalls, isOnObject: boolean): { readonly fn: DrtFunction; readonly args: readonly unknown[]; readonly calls: readonly ObjectAt[]; readonly skip?: string } {
+  const isObject = ({ path }: ObjectAt): boolean => path.length === 1 && path[0] === 0
+  const object = input.calls.find(isObject)?.call
+  if (object === undefined || (entry.made === undefined && !isOnObject)) return { fn: entry, args: input.args, calls: input.calls }
+  if (entry.made?.args !== object.args.length || !object.exportName.endsWith(".constructor")) {
+    return { fn: isOnObject ? { ...plain, onObject: true } : plain, args: input.args, calls: input.calls, skip: "not replayed: the constructor did not make the object, and the Lean side makes one by the constructor only" }
+  }
+  const others = input.calls.filter((at) => !isObject(at)).map(({ path: [arg, ...path], call }) => ({ path: [(arg as number) - 1 + object.args.length, ...path], call }))
+  return { fn: entry, args: [...object.args, ...input.args.slice(1)], calls: [...(object.objects ?? []), ...others] }
+}
+
 /** The reason of every Lean side when the target was given no oracle. */
 export const NO_ORACLE = "no oracle configured"
 
@@ -216,8 +237,9 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
   }
   const known: ClassProgram["known"] = new Map()
   /** How a caller gets the input of the request, when some type of the program is known not to be plain. */
-  const inputOf = async (request: ReplayRequest, plain: ReadonlySet<string>): Promise<Input> => {
+  const inputOf = async (request: ReplayRequest, plain: ReadonlySet<string>, isOnObject: boolean): Promise<Input> => {
     const { module, fn, args } = request
+    const self = isOnObject ? fn.params[0]!.type : undefined
     const isOfProgram = options.modules?.includes(module) === true
     const file = resolve(request.modulePath)
     const root = file.endsWith(module.path) ? file.slice(0, -module.path.length) : undefined
@@ -230,9 +252,10 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       plain,
       open: options.openTypes ?? new Set(),
       classes: options.classTypes ?? new Set(),
+      ...(self?.k === "ref" ? { calledOn: self.decl } : {}),
       declared: options.declared ?? new Map(),
       unreadRequires: options.unreadRequires ?? new Map(),
-      nameOf: (of, maker) => (noValue({ module: of, fn: maker }) !== undefined || options.callableMembers?.get(of.path)?.has(maker.name) !== true ? undefined : nodeNameOf({ module: of, fn: maker }, options.listedExports)),
+      nameOf: (of, maker) => (noValue({ module: of, fn: maker }, options.callableMembers?.get(of.path)) !== undefined || options.callableMembers?.get(of.path)?.has(maker.name) !== true ? undefined : nodeNameOf({ module: of, fn: maker }, options.listedExports)),
       fileOf: (of) => inNode.get(of) ?? sourceOf(of),
       find: (calls, want) => probeOf(request).find({ ...drtFunctionOf(request), modulePath: inNode.get(module) ?? file }, calls, want),
       known,
@@ -240,7 +263,7 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
   }
   const unable = (request: Pick<ReplayRequest, "module" | "fn">): string | undefined => {
     const unread = options.unreadRequires?.get(request.fn.id)
-    return unread === undefined ? noValue(request) : `\`${request.fn.name}\` has a ${unread} that ts-lean did not read, so which inputs it allows is not known`
+    return unread === undefined ? noValue(request, options.callableMembers?.get(request.module.path)) : `\`${request.fn.name}\` has a ${unread} that ts-lean did not read, so which inputs it allows is not known`
   }
   let closed = false
   return {
@@ -251,21 +274,24 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       const notRun = (k: "absent" | "unmade", reason: string): ReplayRun => ({ ts: { k, reason }, lean: { k: "skipped", reason: off ? "disabled" : `not replayed: ${reason}` }, request: null, faults: [] })
       const exportName = nodeNameOf(request, options.listedExports)
       if (exportName === undefined) return notRun("absent", `the module does not export \`${request.fn.name}\``)
+      const isOnObject = objectOf(request, options.callableMembers?.get(request.module.path)) === "made"
       let input: InputOfCalls = { args: request.args, calls: [], shown: [] }
       if (options.plainTypes !== undefined) {
-        const found = await inputOf(request, options.plainTypes)
-        if ("unknown" in found) return notRun("unmade", notMade(found))
+        const found = await inputOf(request, options.plainTypes, isOnObject)
+        if ("unknown" in found) return notRun("unmade", notMade(found, isOnObject && found.param === request.fn.params[0]!.name))
         input = found
       }
+      // A record with the fields has none of the members of the class.
+      if (isOnObject && !input.calls.some(({ path }) => path.length === 1 && path[0] === 0)) return notRun("unmade", `no call is known that makes the object of the call of \`${request.fn.name}\``)
       const found = options.functions?.(request.fn.id as string, request) ?? drtFunctionOf(request)
-      const fn = "skipLean" in found ? drtFunctionOf(request) : found
+      const { fn, args, calls, skip } = calledAs("skipLean" in found ? drtFunctionOf(request) : found, drtFunctionOf(request), input, isOnObject)
       // The translator's refusal is `no oracle entry: <reason>`; an argument with no tsl-value form is the more specific
       // reason for THIS attempt (it names the argument), so it is checked first: the refusal is the skip the probe applies
       // to an attempt whose arguments all encode, verbatim, as `skipLean` does.
       const refusal = fn.refused === null ? undefined : `no oracle entry: ${fn.refused}`
-      const skipLean = "skipLean" in found ? found.skipLean : refusal
-      const probed = await probeOf(request).run({ ...fn, exportName, refused: null, modulePath: await fileInNode(resolve(request.modulePath)) }, input.args, skipLean, input.calls.length === 0 ? undefined : input.calls)
-      const run: ReplayRun = { ...replayRunOf(probed), ...(input.shown.length === 0 ? {} : { made: input.shown }), ...(input.near === undefined ? {} : { near: { args: input.args, reason: notMade(input.near) } }) }
+      const skipLean = "skipLean" in found ? found.skipLean : refusal ?? skip
+      const probed = await probeOf(request).run({ ...fn, exportName, refused: null, modulePath: await fileInNode(resolve(request.modulePath)) }, args, skipLean, calls.length === 0 ? undefined : calls)
+      const run: ReplayRun = { ...replayRunOf(probed), ...(input.shown.length === 0 ? {} : { made: input.shown }), ...(input.near === undefined ? {} : { near: { args: input.args, reason: notMade(input.near, isOnObject && input.near.param === request.fn.params[0]!.name) } }) }
       // `--lean-replay off` is the reason whatever else would have skipped the Lean side.
       return off ? { ...run, lean: { k: "skipped", reason: "disabled" } } : run
     },
