@@ -225,6 +225,9 @@ describe("values that the model holds as one", () => {
   it("a claim of equal values alone has no line about a function that is given, and a report without the answer is refused", () => {
     const lines = mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.stated_a_list"))
     expect(lines).toEqual([expect.stringContaining("1 of 1 theorems speak of equal values"), expect.stringContaining("the model holds as one: ")])
+    // One that is given a function has the line about it, and this one says nothing of equal values.
+    const given = mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.keyOrder"))
+    expect(given).toEqual([expect.stringContaining("1 of 1 theorems rest on a function that code outside the program gives"), expect.stringContaining("the model holds as one: ")])
     const [first, ...rest] = report.theorems
     expect(validateReport({ ...report, theorems: [{ ...first!, equates: "no" }, ...rest] })).toEqual(["report.theorems[0].equates: not a boolean"])
   })
