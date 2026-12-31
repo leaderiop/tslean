@@ -65,6 +65,9 @@ const CHANCE = /^(?:looks behind mounts at a file whose place here is not known 
 const NOT_ALONE = ["depends on the date", "a test was green only at a later try"]
 const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason))
 
+/** The state of the list of recordings that the test `file` asks for (`requestsFile` of `packages/translate/test/support/recorded-program.ts`). */
+const asksOf = (tree, file) => tree.state(file.replace(/^packages\/([^/]+)\/test\/(.+)\.test\.ts$/, "packages/translate/test/recorded/requests/$1/$2.json"))
+
 /** Begins the line of a run that reuses nothing at all and leaves no record. scripts/gate.mjs looks for it and says it in its own lines. */
 const NOTHING_REUSED = "test-reuse: every test file runs in vitest: "
 
@@ -416,12 +419,14 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: its declared list cannot be proved here, there is no bwrap`)
     } else {
-      todo.push({ file, ms: newest?.ms ?? Infinity })
+      todo.push({ file, ms: newest?.aloneMs ?? newest?.ms ?? Infinity })
       if (newest === undefined || newest.none !== null || newest.self !== tree.state(file) || inView(file)) unproven.add(file)
     }
   }
+  /** Was no run of `file` recorded with the text that it has now, and the list of recordings that it asks for? A red one says nothing. */
+  const hasChanged = (file) => !readRecords(directory, file).some(({ none, self, asks }) => none !== RED_ALONE && self === tree.state(file) && (asks === undefined || asks === asksOf(tree, file)))
   const longestOf = (file) => readRecords(directory, file).filter(({ ms, none }) => ms > 0 && none !== RED_ALONE).map(({ ms }) => ms).sort((a, b) => b - a)[0]
-  /** Of each file that was red alone and goes to vitest: `kept`, where its output is, and `read`, what the run read with the inputs it had (`declared-inputs.mjs`). */
+  /** Of each file that was red alone and goes to vitest: `kept`, where its output is, `took`, how long it ran, and `read`, what the run read with the inputs it had (`declared-inputs.mjs`). */
   const redAlone = new Map()
   const red = []
   const load = sampleLoad(loadNow)
@@ -500,6 +505,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     const since = running.get(file)
     const took = Date.now() - since
     running.delete(file)
+    if (front.delete(file) && front.size === 0) log(`test-reuse: the changed files at the front had their results ${Math.round((Date.now() - firstAt) / 1000)} s after the first file began`)
     signal?.throwIfAborted()
     times.set(file, took)
     const { output = record.red, ...rest } = record
@@ -524,7 +530,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         writeRecord(directory, { file, counts: {}, ms: took, startedAt: since, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: RED_ALONE, key: null, looks: [file], lists: [] })
         return
       }
-      redAlone.set(file, { kept, read: record.read ?? null })
+      redAlone.set(file, { kept, took, read: record.read ?? null })
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record)}`)
       return
@@ -532,7 +538,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     // A key that is lost by chance each time costs a traced run in every check: the count shows it.
     const last = found.get(file)?.known
     if (record.none !== null && isChance(record.none)) record.lost = 1 + (last !== undefined && last.none !== null && isChance(last.none) ? (last.lost ?? 1) : 0)
-    if (plain === undefined) waiting.push(record)
+    if (plain === undefined) waiting.push(Object.assign(record, { asks: asksOf(tree, file) }))
     if (record.provedMs !== undefined) proofs.push(record.provedMs)
     if (Date.now() - keptAt > KEEP_MS) keep()
     alone.set(file, record.counts)
@@ -550,11 +556,18 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     modules = made
     log(`test-reuse: ${made.files.size} modules translated once for all, in ${made.ms}ms`)
   }
-  // Those that a gate leaves to the check of main go first, so that main is red early (T-P6-668); then the longest, so that none is left running at the end.
-  todo.sort((a, b) => Number(inView(b.file)) - Number(inView(a.file)) || (a.ms === b.ms ? 0 : b.ms - a.ms))
+  // The longest first, so that none is left running at the end.
+  todo.sort((a, b) => (a.ms === b.ms ? 0 : b.ms - a.ms))
+  // Before them those that changed themselves, so that a fault of the change is seen early (T-P6-765): no more than there are places. In a check of main nothing has changed.
+  const front = new Set(ofMain ? [] : todo.filter(({ file }) => hasChanged(file)).slice(0, jobs).map(({ file }) => file))
+  if (front.size > 0) log(`test-reuse: first, because they changed: ${[...front].join(", ")}`)
+  // Before all of them those that a gate leaves to the check of main, so that main is red early (T-P6-668).
+  const place = ({ file }) => (inView(file) ? 0 : front.has(file) ? 1 : 2)
+  todo.sort((a, b) => place(a) - place(b))
   const saying = setInterval(() => {
     if (running.size > 0) log(`test-reuse: running alone: ${[...running].map(([file, since]) => `${file} (${Math.round((Date.now() - since) / 1000)} s)`).join(", ")}`)
   }, sayMs)
+  const firstAt = Date.now()
   let ranAll = false
   try {
     // Also the gherkin files, which vitest.config.ts runs one at a time: each has a process and a temporary folder of its own here.
@@ -587,10 +600,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     alone,
     settle: async (results) => {
       // Not red twice: a run alone is no measure for this file until something changes that it read.
-      for (const [file, { kept, read }] of redAlone) {
+      for (const [file, { kept, took, read }] of redAlone) {
         // A file whose worker died is "passed" in the report of vitest, without a test that ran.
         if (read === null || results?.get(file)?.green !== true || !(results.get(file).counts.passed > 0)) continue
-        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, ...read, ...declaredMark(file, declared) })
+        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, aloneMs: took, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, ...read, ...declaredMark(file, declared) })
       }
       if (broken) return ["the shared modules changed during the run, so no result of a file that ran alone counts: run it again"]
       return red.map((file) => `${file} is red: it failed alone, see above`)

@@ -387,6 +387,65 @@ it("luck", { retry: 1 }, () => {
     expect(began.findIndex((line) => line.includes(GIT))).toBe(0)
   })
 
+  /** The files in the order in which a run, one place for all, said what they gave. */
+  const order = () => out.flatMap((line) => /^ (?:✓|>|×) \|unit\| (\S+) /.exec(line)?.[1] ?? [])
+  const lasted = (file: string, ms: number) => writeRecord(store, { ...readRecord(store, file)!, ms })
+  /** What `LEAF` and `DATA` read has changed, and not their own texts. */
+  const newInputs = () => {
+    put("packages/p/src/deep.ts", "export const deep = 7 // seven\n")
+    put("packages/p/test/fixtures/more.json", "7\n")
+  }
+
+  it("a file that was red alone and green in vitest goes by the time that it took (T-P6-765)", async () => {
+    const only = { select: (file: string) => file === LEAF || file === DATA, jobs: 1 }
+    test(LEAF, "  execFileSync('sleep', ['3'])\n  expect(leaf).toBe(process.env.TSL_CHECK_PROFILE === 'ci' ? 7 : 8)", 'import { leaf } from "../src/leaf.ts"')
+    const one = await start(only)
+    expect(shape(one)).toEqual({ vitest: [LEAF], reused: [], alone: [DATA] })
+    await one.settle(green())
+    lasted(DATA, 2000)
+    newInputs()
+    await start(only)
+    expect(order()).toEqual([LEAF, DATA])
+    // It is no time for the limits of the runs alone.
+    expect(readRecord(store, LEAF)).toMatchObject({ ms: 0, aloneMs: expect.any(Number) })
+  })
+
+  it("the changed files go first, no more of them than there are places and the longest of them, and the rest by length; not in a check of main (T-P6-765)", async () => {
+    await recorded()
+    const only = { select: (file: string) => file === LEAF || file === DATA || file === LEAN, jobs: 1 }
+    const again = async (options: Options = {}) => {
+      lasted(LEAF, 900_000)
+      lasted(LEAN, 60_000)
+      lasted(DATA, 10)
+      return start({ ...only, ...options })
+    }
+    const change = (file: string) => put(file, `${readFileSync(path.join(root, file), "utf8")}// changed\nexport {}\n`)
+    newInputs()
+    change(DATA)
+    await again()
+    expect(order()).toEqual([DATA, LEAF])
+    expect(out).toContain(`test-reuse: first, because they changed: ${DATA}`)
+    expect(out).toContainEqual(expect.stringMatching(/^test-reuse: the changed files at the front had their results \d+ s after the first file began$/))
+    // Its text is known now, and its list of recordings is another.
+    put("packages/p/src/deep.ts", "export const deep = 7 // 7\n")
+    put("packages/p/test/fixtures/third.json", "7\n")
+    put("packages/translate/test/recorded/requests/p/data.json", "[]\n")
+    await again()
+    expect(order()).toEqual([DATA, LEAF])
+    // One place: the longer of two goes first, and the other one follows by length.
+    put("packages/p/src/deep.ts", "export const deep = 7 // 07\n")
+    change(DATA)
+    change(LEAN)
+    await again()
+    expect(order()).toEqual([LEAN, LEAF, DATA])
+    const now = Date.now()
+    await (await start({ ofMain: true, now })).settle(green())
+    put("packages/p/src/deep.ts", "export const deep = 7 // 007\n")
+    change(DATA)
+    await again({ ofMain: true, now })
+    expect(order()).toEqual([LEAF, DATA])
+  })
+
   it("a record that does not say with which inputs its reason was found counts for nothing: the file is tried alone once", async () => {
     const only = { select: (file: string) => file === GIT }
     await start(only)
