@@ -3,7 +3,7 @@ id: T-P6-627
 title: "The comparison runs a file in the module form that the project states"
 phase: P6
 lane: drt
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-30T22:57Z
 size: M
@@ -50,12 +50,47 @@ A pass speaks of a program that the user does not run otherwise. With an export 
 4. The blind spot of T-P6-626 then names only the files that still run in another form.
 
 ## Acceptance criteria
-- [ ] The list of the differences stands in the handoff, each with its program, the answer of both forms and the answer of the model
-- [ ] The program of T-P6-609 with a `.ts` file: the comparison fails; red without the rule
-- [ ] The time of the comparison on the corpus before and after is in the handoff
+- [x] The list of the differences stands in the handoff, each with its program, the answer of both forms and the answer of the model
+- [x] The program of T-P6-609 with a `.ts` file: the comparison fails; red without the rule
+- [x] The time of the comparison on the corpus before and after is in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 Programs of a bundler.
 
 ## Handoff log
+
+### 2026-12-31T01:10Z · obj-O1 · claimed → review
+- **Did:** where the project has files that TypeScript compiles to CommonJS (`notEs`), `ts-lean drt` and the replay of `ts-lean analyze` run the output of the project's own TypeScript, with its options (`packages/cli/src/pipeline/emitted-form.ts`). The worker reads the exports from the object that the file has at each call, so a later write shows. Schemas that inputs are drawn from come from the output too. A project of ES modules is not compiled.
+- **Where a listed file has no output,** the whole project runs from its sources, stderr says why, and the blind spot of T-P6-626 names the files as before. A file outside the folder of the `tsconfig.json` is such a case.
+- **No false result found.** Each program below whose answer differs is refused, but for one, which Node could not run as an ES module and which is right as CommonJS. So no critical-path task is filed. "Neither" in the last column means that the front end refuses, so the model has neither form.
+
+| Program | ES | CommonJS | Model |
+|---|---|---|---|
+| `this` at the top of a file | `undefined` | the exports | neither, E217 |
+| lines between two imports | after both imports | in their place | neither, E217 |
+| a constant of a cycle, read too early (number, text, copy, list, `typeof` of an arrow) | the file does not load | `undefined` goes on: NaN, "undefinedx", … | neither, E217 |
+| the same inside `try` | 8 | 5 | neither, E217 |
+| a default export of a cycle, too early | throws | `undefined` | neither, E217 |
+| `Object.keys` of a namespace | "a,z" | "z,a" | neither, E213 |
+| `"__esModule" in ns`, `"toString" in ns` | false | true | neither, E201 |
+| an export written from another file | the write throws, 1 | 3 | neither, E217 |
+| an export written by its own file | 9 (throws; in the worker 1, see below) | 3 | neither, E215 |
+| an export written by built code, `.ts` (T-P6-609) | 5 | 7 | 5, with the entry `a:unwritten`; the comparison fails now |
+| `typeof module`, `typeof require`, `__filename` | absent, but for the test's own frame | present | neither, E217 |
+| the text of a function | the source | the output (`exports.n`) | neither, E214 |
+| an import without an ending | does not load | 1 | 1, extracted |
+| JSON import, enum, enum of another file | does not load | the value | neither, E213 |
+| parameter property | does not load | 3 | neither, E205 |
+
+  The same in both forms: a write to a frozen object, a `let` that changes, also handed on, two `export *`, a function of a cycle, a constant that such a function reads too early, the name of a function, a destructured export, an exported `let` in a loop. Not decided, since the project is refused before: `alwaysStrict: false` (TSL-E002) and `useDefineForClassFields: false` over an accessor (TS2610).
+- **Strict mode** gives no difference: the compiler writes `"use strict"`, and an ES module is strict.
+- **Acceptance row:** `packages/cli/test/written-export.test.ts`: with the output the comparison fails at `x`, `reads` and `calls`; with the sources, which is the state before, the same program passes.
+- **Time on the corpus** (`drt --profile pr`, 44,407 cases, three runs each on one tree at load 100): before 15.0, 18.6 and 20.3 s; after 15.8, 17.0 and 17.3 s. The corpus has no `notEs`, so nothing is compiled. A CommonJS project pays one run of its compiler, and with `--jobs` one for each process.
+- **Probes:** 17 hand-applied mistakes, all found: 13 killed at first; 3 in the making of class objects survived, got rows and are killed; 1 (the schema loaded from the source) counts as an error of the tool, since the module then does not load.
+- **Seen, not changed:** the worker leaves `exports`, `module` and `require` as globals, which plain Node does not give an ES module. The front end refuses a program that uses them. `compareProjectWithNode`, a helper of the tests, still runs the sources.
+- **For the landing:** after T-P6-683. It changes `packages/drt/src/tsrunner.ts` and `packages/cli/src`, which are in the key of every DRT mutant. No golden, no Lean text and no committed report moves; one recording is new.
+- **Run on f67f15c99, exit 0:** 27 test files, 590 tests: those of this task, of `analyze`, `drt`, `replay-target`, class objects, libraries, the solver's replay and the effect oracle; `check-gate-readers`. On 42bda21e9: all of `packages/drt/test` with the nearest files of the CLI, 57 files, 1,163 passed, 1 skipped, and no source file changed after it. `tsc`, `drt --profile pr`: exit 0. Gate parts static-steps, test-lists, source-readers, source-rows: exit 0.
+- **Not run:** whole suites, `pnpm check`, Stryker, the DRT mutants.
+- **Join:** `git merge-tree` with T-P6-683 (773c4069c) has no conflict; nothing was run on the join.
+- **Baseline-only:** no. **Flakes:** none seen.
