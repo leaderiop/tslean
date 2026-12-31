@@ -1,5 +1,5 @@
 import * as childProcess from "node:child_process"
-import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
@@ -96,10 +96,10 @@ function unlimited(source: string, lang: "ts" | "js" = "ts"): readonly number[] 
   return lines
 }
 
-const files = (): readonly string[] => globSync(TESTS, { exclude: (name) => name === "node_modules" || name === "fixtures" }).filter((file) => file !== HELPER && !/\.d\.m?ts$/.test(file)).sort()
-const found = (): readonly string[] =>
-  files().flatMap((file) => {
-    const source = readFileSync(file, "utf8")
+const files = (root = "."): readonly string[] => globSync(TESTS, { cwd: root, exclude: (name) => name === "node_modules" || name === "fixtures" }).filter((file) => file !== HELPER && !/\.d\.m?ts$/.test(file)).sort()
+const found = (root = "."): readonly string[] =>
+  files(root).flatMap((file) => {
+    const source = readFileSync(path.join(root, file), "utf8")
     if (![...BLOCKING].some((name) => source.includes(name))) return []
     return unlimited(source, /ts$/.test(file) ? "ts" : "js").map((line) => `${file}:${line}`)
   })
@@ -112,6 +112,30 @@ describe("a command that a test starts has a limit (T-P6-483)", () => {
   it("the scan reads the tests of the root and of each package, their helpers and the step definitions", () => {
     expect(files()).toEqual(expect.arrayContaining(["tests/run-command.test.ts", "tests/support/gate-world.ts", "packages/cli/test/analyze.test.ts", "packages/drt/test/support/children.ts", "features/step-definitions/VerifySteps.ts"]))
     expect(files()).not.toContain(HELPER)
+  })
+
+  it("the scan gives the file and the line of each call without a limit, so that it does not pass for having found nothing", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "tsl-blocking-calls-"))
+    try {
+      const call = (options: string): string => `import { spawnSync } from "node:child_process"\n\nspawnSync("a", []${options})\n`
+      const sources = {
+        "tests/a.test.ts": call(""),
+        "tests/b.test.ts": call(`, { timeout: 5000, killSignal: "SIGKILL" }`),
+        "tests/none.test.ts": "export {}\n",
+        "tests/support/c.mjs": `${call("")}spawnSync("b")\n`,
+        "packages/p/test/d.test.ts": call(""),
+        "packages/p/src/e.ts": call(""),
+        "features/step-definitions/F.ts": call(""),
+        [HELPER]: call(""),
+      }
+      for (const [file, source] of Object.entries(sources)) {
+        mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+        writeFileSync(path.join(root, file), source)
+      }
+      expect(found(root)).toEqual(["features/step-definitions/F.ts:3", "packages/p/test/d.test.ts:3", "tests/a.test.ts:3", "tests/support/c.mjs:3", "tests/support/c.mjs:4"])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it.each([...BLOCKING])("%s without a limit is found, and with one it is not", (name) => {
