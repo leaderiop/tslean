@@ -3,7 +3,7 @@ id: T-P6-328
 title: "`Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O1-rev-430
 claimed_at: 2026-12-31T15:54Z
 size: S
@@ -80,10 +80,10 @@ The row was not joined to the model, so nothing can be proved about a program th
 2. List every other catalogue row whose name has a definition in `lean/TsLean` and no form; join it or file it under P11's library tasks.
 
 ## Acceptance criteria
-- [ ] a theorem about `m.has(k)` after `m.set(k, v)` is proved in a fixture
-- [ ] `npx vitest run packages/translate/test/rows-with-an-unused-model.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] a theorem about `m.has(k)` after `m.set(k, v)` is proved in a fixture
+- [x] `npx vitest run packages/translate/test/rows-with-an-unused-model.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -145,3 +145,13 @@ The row was not joined to the model, so nothing can be proved about a program th
 - Deviations: (1) `Number.isSafeInteger` beyond the title, by instruction 2, kept by the coordinator. (2) 12 existing tests changed, allowed by the coordinator: nine used `isSafeInteger` as their example of an opaque call. Those that need just some opaque call take `toLocaleString` from `tests/support/opaque-call.ts`; those about a built-in by name use `number | undefined`. In the translate test `external-lossy-arguments`, `m.has(0.25)` is Node's `false` now, where it expected the model to stop.
 - Open: `Number.parseInt(s, undefined)` stays an opaque external, though it equals `parseInt(s)`; the global form does the same (found by the reviewer). `s.length.toLocaleString()` is refused (TSL-E214), while `n.toLocaleString()` is an opaque external: loud, and so before this task.
 - Next: T-P6-782 changes the same table in `packages/smt/src/encode.ts` and lands later; it keeps the two `null` lines. T-P6-327 brings a third form.
+
+### 2026-12-31T17:06Z · obj-O7 · review → done (head bef266581)
+- **Verdict:** approved. bef266581 adds only the handoff to 9e8fd1662, the head whose source I read. The boxes are ticked by me, on the evidence of the handoff and of this entry.
+- **No wrong model found.** I ran 23 programs of mine, and two that change a built-in, through the front end of main and of this branch. No program is accepted that main refuses. A subclass with its own `has`, an alias, a closure, a local named `Number`, `Number.parseInt` passed as a value and a replaced `Map.prototype.has` stay refused. In the Lean of `delete` and `clear` before `has` the write is kept.
+- **The 12 changed tests** ask what they asked before. `m.has(0.25)` over whole keys is Node's `false`.
+- **Instruction 2, counted again by me:** 940 rows, 123 with a form, and the same members without one. T-P11-09 and T-P11-10 do not name most of the members; their goals ask for every member, so the list of the handoff is what to start from there.
+- **Run by me:** `rows-with-an-unused-model` 12 of 12 on bef266581. Four mutants of mine, all killed: `hasM` never used, the kind of the argument not checked, the lower bound of a safe integer, `parseFloat` with the form of `parseInt`.
+- **From the handoff, not run by me:** the 19 mutants, `unsound-programs`, `false-theorems`, the other test files, the generators and the census. **Run by nobody yet:** the gates and the whole suites (the landing) and `pnpm check` (the sentinel, PROTOCOL §9.2).
+- **Correction to the handoff:** T-P6-327 brings no form. The next forms for a `Record` come with T-P6-786, which depends on this task.
+- **Open:** `Number.parseInt(s, undefined)`, as the handoff says.
