@@ -74,3 +74,10 @@ ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T15:53Z · obj-O5 · note, for this task and T-P11-22
+- **How many declarations TSL-E122 refuses** in the two committed censuses: 10 of zod, and 54 of qadi (`.reports/tsl/census/qadi-e2e.json`, the pinned sources). It is the largest code near O5.
+- **A generic that calls a generic:** 39 of 53 qadi functions stand in such a chain (they call one, or one of them calls them). The 54th entry is an instance, and is not counted. zod has 2 generic functions that call another. This is from a scan of the sources by text, so it is an estimate.
+- **15 of the 39 are reached from a concrete call**, so copies for each argument could serve them: `annotateQuestion`, `askRemotely`, `boundedPort`, `encodeSpan`, `isFieldOf`, `project`, `projectVisible`, `remoteFailure`, `retryCountingAttempts`, `retryingPort`, `timingOutPort`, `walk`, `wrapPort`, `wrapService`, `wrapServiceEffect`. 9 of them use the Effect library and would probably be refused again; `encodeSpan`, `isFieldOf`, `project`, `projectVisible`, `remoteFailure`, `walk` do not.
+- **24 of the 39 have no concrete call in the sources**, and need the one general definition: `annotateAnswer`, `answerRemotely`, `assert`, `decideOne`, `decideSubjectsStream`, `enforce`, `enforceLoaded`, `enforceProjected`, `enforceProjectedLoaded`, `filter`, `filterProjected`, `filterStream`, `filterStreamProjected`, `filterSubjectsStream`, `foldAligned`, `foldExplanation`, `foldTrace`, `foldTree`, `foldTreeBy`, `guard`, `permitted`, `recordingPort`, `servePortRead`, `withLoadedResource`.
+- The coordinator decided against a slice in `packages/front/src/mono.ts` that makes the copies for the 15: the general definition serves the whole chain.
