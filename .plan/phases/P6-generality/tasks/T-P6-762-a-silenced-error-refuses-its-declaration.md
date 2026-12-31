@@ -3,7 +3,7 @@ id: T-P6-762
 title: "A declaration with an error of TypeScript that a comment silences is refused"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2026-12-31T03:45Z
 size: M
@@ -47,7 +47,7 @@ ccr: CCR-EL-762
 No claim rests on a type that TypeScript itself denies.
 
 ## Why
-Under `@ts-ignore` or `@ts-expect-error` a value can have another type than its place. The front end believes the place. Run on main c9afb7188 against Node (2026-12-31): 263 programs with a wrong value under one of these comments, through `any` or `unknown`, or under `@ts-nocheck`. 41 of them end with a TypeError in Node, and the TSIR says `throws: null` and `effects.throws: false`:
+Under `@ts-ignore` or `@ts-expect-error` a value can have another type than its place. The front end believes the place. Run on main c9afb7188 against Node (2026-12-31): 331 programs with a value of another type under one of these comments, through `any` or `unknown`, or under `@ts-nocheck`. 41 of them end with a TypeError in Node, and the TSIR says `throws: null` and `effects.throws: false`:
 - a library call: `"ab".padEnd(b)`, `Math.floor(b)` with a bigint, `xs.toSorted("t")`, `xs.map()`;
 - a call of a value that may be `undefined`, and a read through one;
 - a call of a function of the program: `h(b)`, where `h` takes a number and is `"ab".padEnd(x)`.
@@ -69,3 +69,22 @@ Under `@ts-ignore` or `@ts-expect-error` a value can have another type than its 
 - [ ] `h` keeps its answer when its caller is refused, and no report counts the caller as covered
 - [ ] `any`, `as unknown as T`, `as never`, `b as number` and a lying predicate answer as before; `@ts-nocheck` is refused by the real commands
 - [ ] The number of accepted functions that the rule costs in the corpora, measured with the code; the list of our own expectations that change, each with its reason
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T04:43Z · obj-O9 · claimed → review
+- **Head:** 52a050c4f on `tsl/T-P6-762-row`, five commits on 3cf7167cc: f83d26c5d (rule), 21c4b8538 (recordings, page), a9cbacd58 (list of throw-free), 7d8806b19 (rows for `@ts-nocheck`, limit in spec 008), 52a050c4f (list of the node guard). This entry is a commit of the task file alone.
+- **False result on main that this closes,** measured on 52a050c4f with 331 small programs against Node: 268 of them throw. Main c9afb7188 said of 41 that they do not throw, and ended with an internal error on 15. With the rule it is 0 and 0.
+- **What it costs there:** 63 of the 331 give a value in Node. 23 of these were accepted by main and are refused now, each with an error of TypeScript under a comment.
+- **Price in the corpora,** measured on a9cbacd58, which has the same sources as the head: none. Every declaration of tempo, std-semver, compare-versions, luxon and zod has the outcome that it has on main 3cf7167cc or before.
+- **Price in the recorded programs:** 20 declarations. TS2448 8 (arrow-below, expression-below, value-arrow-below, same-statement of constant-initialiser-16); TS2355 and TS2366 6, three of them users (`emptyBody`, `onePath` of unassigned-local); TS2322 3 (`emptyReturn*`); TS2454 1 (`silenced`); TS2554 1 (`leftOut`); TS2307 1 (`f` of the `@ts-ignore` row in assumption-texts).
+- **One of the 20 was right before:** `(n: number): number | undefined => {}`. TypeScript reports TS2355 though Node gives a value of the type. It stays refused; spec 008 names the limit.
+- **Expectations that changed:** comments-and-checker-panic (`ignored`), written-name (`f`: TSL-E254 for E217), code-out-of-a-package (`this` in a key of a class, a row of its own), script-files (the program needs no comment any more), assumption-texts (`@ts-ignore` is a note, no assumption), unassigned-local and constant-initialiser-16 (the fixtures reach the same places without a silenced error). a16a6959638695214 read each with its reason.
+- **`@ts-nocheck`:** `verify` and `analyze` give exit 2 with TSL-E008, two rows in `packages/cli/test/ended-checker.test.ts`. `drt` has no `--project`; it takes TSIR that is already made. It was not run on such a project.
+- **`h` and its caller:** `h` keeps its answer; the caller is refused, so no report counts it as covered. Rows in `silenced-type-errors.test.ts`.
+- **Green by my runs on 52a050c4f:** `guards` whole; the 331 programs.
+- **Green on 7d8806b19:** ended-checker, vitest-projects, spec-changes, spec-gate, specification-text (145 of 145).
+- **Green on a9cbacd58:** static-steps, source-readers, share 6 of throw-free whole. The generators of landing place 1 moved no file.
+- **Red without the rule:** with `extract.ts` of main, 24 rows of `silenced-type-errors.test.ts` failed (measured before the rebase).
+- **Only the gate has a result for:** source-rows, `check-gate-readers.mjs --any --since 0`, `lower-panic*`, `deep-types-cost`, `construct-coverage`, the other touched test files, and the suites of front, translate, drt and cli. I ended my own runs of these on the coordinator's word. The hold of landing place 1 on 52a050c4f (head 7e6215b36, started 05:41:22) decides.
