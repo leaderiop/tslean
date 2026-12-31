@@ -116,7 +116,7 @@ export const CODES = {
   },
   "TSL-E208": {
     block: "expr",
-    title: "Retired (T-P6-07): a regular expression literal is lowered",
+    title: "Retired: a regular expression literal is lowered",
     hint: "Not produced: a literal lowers to the modelled regular expression (EL-COMP-012 §6.1); what the model does not carry is TSL-E247.",
   },
   "TSL-E209": {
@@ -136,13 +136,13 @@ export const CODES = {
   },
   "TSL-E212": {
     block: "expr",
-    title: "`+` operand mix has no implicit coercion in v0",
+    title: "The model has no such operation on operands of these types",
     hint: "Make both operands numbers, or convert explicitly with String(...) or Number(...).",
   },
   "TSL-E213": {
     block: "expr",
-    title: "Identifier does not resolve to a local or a collected declaration",
-    hint: "Declare the value in the lowered function or at module level.",
+    title: "This name stands for no value of the program or the model",
+    hint: "Declare the value in the function or at module level, or write the call or the constant of the standard library that you need in terms of what the model has.",
   },
   "TSL-E214": {
     block: "expr",
@@ -184,7 +184,7 @@ export const CODES = {
   "TSL-E122": {
     block: "module",
     title: "Generic declaration is outside the verified subset",
-    hint: "Call the generic at concrete type arguments so monomorphization can instantiate it; generic type declarations, polymorphic recursion and higher-rank uses stay outside v0.",
+    hint: "Call the generic at concrete type arguments so monomorphization can instantiate it; a generic class, a generic function that calls itself at type parameters of its own, and a function value that is generic itself are outside the subset.",
   },
   "TSL-E230": {
     block: "stmt",
@@ -213,8 +213,8 @@ export const CODES = {
   },
   "TSL-E235": {
     block: "stmt",
-    title: "Switch fall-through with a non-empty case body",
-    hint: "End every clause that has a body, except the last one, with break, continue, return or throw; clauses without a body share the next one's.",
+    title: "This `switch` clause or its label is outside the verified subset",
+    hint: "End every clause that has a body, except the last one, with break, continue, return or throw (clauses without a body share the next one's), and write each label as a literal; for other tests use `if`/`else if`.",
   },
   "TSL-E236": {
     block: "stmt",
@@ -223,7 +223,7 @@ export const CODES = {
   },
   "TSL-E237": {
     block: "stmt",
-    title: "Retired (T-P0-52): continue to an outer labeled loop is lowered",
+    title: "Retired: continue to an outer labeled loop is lowered",
     hint: "Not produced: the translator carries `continue` of an enclosing labelled loop (ADR-EL-010 as amended).",
   },
   "TSL-E241": {
@@ -254,7 +254,7 @@ export const CODES = {
   "TSL-E239": {
     block: "stmt",
     title: "catch binds an unknown-thrown value without rethrowing",
-    hint: "Around an opaque external call the handler may only rethrow; handle known errors before the try.",
+    hint: "Leave the call that may throw anything outside the `try`, so that the caller gets its error, and check what can go wrong before the call.",
   },
   "TSL-E240": {
     block: "stmt",
@@ -319,14 +319,14 @@ export const CODES = {
   // T-P3-05/T-P3-08), so the declaration is refused instead of losing it.
   "TSL-E313": {
     block: "ownership",
-    title: "A built-in that mutates its receiver is called on a value that is not a fresh temporary",
-    hint: "Build a new value instead (`[...xs, v]`, `new Map([...m, [k, v]])`, `[...xs].sort()`, a `reduce` accumulator); an in-place update is only carried once backward functions land (T-P3-05).",
+    title: "A built-in changes a value in place where the model has no update for it",
+    hint: "Build a new value instead (`[...xs, v]`, `new Map([...m, [k, v]])`, `[...xs].sort()`, a `reduce` accumulator), or update a new local that only this function uses, and hand it out with `return` at the end.",
   },
   // T-P0-47 reviewer finding: an interior assignment rebinds only the root name.
   "TSL-E314": {
     block: "ownership",
     title: "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold",
-    hint: "Rebuild the value instead (`o = { ...o, f: v }`, `xs = [...xs.slice(0, i), v, ...xs.slice(i + 1)]`); an in-place update is only carried once backward functions land (T-P3-05).",
+    hint: "Rebuild the value instead (`o = { ...o, f: v }`, `xs = [...xs.slice(0, i), v, ...xs.slice(i + 1)]`).",
   },
   "TSL-E302": {
     block: "ownership",
@@ -395,7 +395,7 @@ export const CODES = {
   "TSL-E400": {
     block: "adapters",
     title: "An Effect computation has no Lean emission in this version",
-    hint: "Keep the logic you want verified in plain functions that the Effect.gen body calls; the Effect computation itself is emitted once the translator's Effect adapter (T-P5-03b) lands.",
+    hint: "Keep the logic you want verified in plain functions that the Effect.gen body calls.",
   },
   "TSL-E401": {
     block: "adapters",

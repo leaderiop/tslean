@@ -91,7 +91,7 @@ export function isOptionalChainCall(node: Node): boolean {
 }
 
 /** Where an update's value may be used (`stmt.ts` `lowerUpdateValue`). */
-export const VALUE_POSITION = "only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
+export const VALUE_POSITION = "only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement; write the update as its own statement"
 
 // Runtime SyntaxKind values of the object-literal member forms (the unstable
 // declarations do not export them).

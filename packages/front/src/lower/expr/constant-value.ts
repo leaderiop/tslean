@@ -1,3 +1,4 @@
+import { quoted } from "../../form-names.ts"
 import { distinctValues, logicValues, type Diagnostic } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../../tsapi.ts"
@@ -64,7 +65,7 @@ export function objectKey(ctx: LowerContext, nameNode: Node): string | Diagnosti
     nameNode,
     nameNode.kind === SyntaxKind.NumericLiteral
       ? "numeric property name whose JavaScript key (the value's Number::toString) is not the checker's name for it"
-      : `property name of SyntaxKind ${nameNode.kind}`,
+      : `the property name ${quoted(ctx.sf, nameNode)}, which has no fixed key here`,
   )
 }
 
@@ -177,7 +178,7 @@ export function constantKeyValue(ctx: ValueContext, expression: Node, depth: num
       return "why" in init ? init : constantKeyValue(ctx, init.node, depth + 1)
     }
     default:
-      return { why: `an expression of SyntaxKind ${node.kind}, which may run code or read a value the program does not fix` }
+      return { why: "an expression that may run code or read a value the program does not fix" }
   }
 }
 

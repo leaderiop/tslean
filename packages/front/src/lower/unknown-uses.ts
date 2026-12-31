@@ -289,7 +289,7 @@ export function unknownUseReason(what: string): string {
 /** Judge `e` used at `position`, then its sub-expressions at the positions `e` gives them. */
 function expr(e: TsirExpr, position: Position, w: Walk): void {
   if (e.k === "var" && w.caught.has(e.ref as LocalId) && holds(e.type, w)) {
-    w.out.push({ reason: "a caught value is `unknown`: the thrown-value boundary is not an inspected `unknown` (T-P0-18, T-P0-33)", span: e.span })
+    w.out.push({ reason: "the handler uses the value that it caught, and nothing in the model says what that value is, so it cannot be tested, kept or thrown again: write `catch {` without a name where only errors of the program reach the handler; otherwise leave the call outside the `try`, so that the caller gets the error", span: e.span })
     return
   }
   if (position.k === "refused" && e.k !== "cond" && holds(e.type, w)) {
@@ -308,7 +308,7 @@ function expr(e: TsirExpr, position: Position, w: Walk): void {
       // of an `unknown` value is no inspection.
       const obj = e.obj.type
       if (holds(obj, w) && optionalUnknownField(obj, e.name, w)) {
-        w.out.push({ reason: `a read of the optional \`unknown\` field \`.${e.name}\` (an absent key and a key present with \`undefined\` read alike, which the carrier's option keeps apart; T-P0-46 passes the field through, it does not read it)`, span: e.span })
+        w.out.push({ reason: `a read of the optional \`unknown\` field \`.${e.name}\` (an absent key and a key present with \`undefined\` read alike, and the model keeps them apart: the field can be passed on with its record, not read)`, span: e.span })
         return
       }
       const held = presentType(obj, w).k

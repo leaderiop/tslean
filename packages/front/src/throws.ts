@@ -186,7 +186,7 @@ export function analyzeThrownTypes(
 function thrownTypeText(type: TsirType): string {
   if (type.k === "opaque" && type.origin.k === "lib") {
     if (type.origin.name === "es/Error") return "an error built by `new Error(...)` or a NativeError"
-    if (type.origin.name === "unknown") return "an unknown value (an opaque external call may throw anything)"
+    if (type.origin.name === "unknown") return "an unknown value (a call that the model does not hold may throw anything)"
     return `the built-in's own ${type.origin.name.replace(/^es\//, "")}`
   }
   if (type.k === "lit") return `the literal ${JSON.stringify(type.value)}`

@@ -1,3 +1,4 @@
+import { operatorForm } from "../../form-names.ts"
 import { memberKindOf, typeTable, typeofTagOfMember } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { canonicalModelId, constantBySpelling } from "@ts-lean/tsir/builtins"
@@ -46,7 +47,7 @@ const NUMBER_HINT_OPERATORS: ReadonlyMap<SyntaxKind, string> = new Map([
 
 export function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
-    operatorToken: { kind: SyntaxKind }
+    operatorToken: Node
     left: Node
     right: Node
   }
@@ -93,21 +94,21 @@ export function lowerBinary(ctx: LowerContext, node: Node): Lowered {
       if (refusal !== undefined) return refusal
       return { k: "strConcat", parts: [l, r], type, span: ctxSpan(ctx, node) }
     }
-    return refuseExpr(ctx, "TSL-E212", node, "`+` operands are neither both numeric nor string-involved")
+    return refuseExpr(ctx, "TSL-E212", node, `\`+\` with ${arithmeticOperand(ctx, l.type, r.type)}: the model adds two numbers, or joins text when one side is a \`string\``)
   }
   if (operator === SyntaxKind.AsteriskAsteriskToken) {
     // `a ** b` on numbers is `Math.pow(a, b)` (ECMA-262 §13.6.1 and §21.3.2.26 both apply Number::exponentiate to the
     // operands in the same order), so it is the `Math.pow` libCall: one TSIR spelling, one `JsNum.pow` (T-P0-62; it
     // lowered to `floorDiv` until T-P0-52, then was refused TSL-E214). BigInt exponentiation is not modelled.
     if (!isNumType(l.type) || !isNumType(r.type)) {
-      return refuseExpr(ctx, "TSL-E212", node, "`**` on operands that are not both numbers (BigInt exponentiation is not modelled)")
+      return refuseExpr(ctx, "TSL-E212", node, `\`**\` with ${arithmeticOperand(ctx, l.type, r.type)}: the model has arithmetic on numbers only`)
     }
     return lowerOpaqueCall(ctx, { synthesized: "**" }, { libCall: { model: MATH_POW, form: "Math.pow", receiver: null, args: [l, r], type } }, node, "`**`")
   }
   if (operator === SyntaxKind.MinusToken || operator === SyntaxKind.AsteriskToken ||
       operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken) {
     if (!isNumType(l.type) || !isNumType(r.type)) {
-      return refuseExpr(ctx, "TSL-E212", node, "arithmetic on non-numeric operands")
+      return refuseExpr(ctx, "TSL-E212", node, `${NUMBER_HINT_OPERATORS.get(operator)} with ${arithmeticOperand(ctx, l.type, r.type)}: the model has arithmetic on numbers only`)
     }
     const op =
       operator === SyntaxKind.MinusToken ? "sub" :
@@ -125,7 +126,7 @@ export function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     // T-P6-20: two strings compare by UTF-16 code units, and a string, a number or a union of string and number members
     // by ECMA-262 IsLessThan (`rel`, `tsir/0.13`); any other operand keeps TSL-E212.
     const refusal = relOperandRefusal(ctx, l.type) ?? relOperandRefusal(ctx, r.type)
-    if (refusal !== undefined) return refuseExpr(ctx, "TSL-E212", node, `relational comparison on non-numeric operands: ${refusal}`)
+    if (refusal !== undefined) return refuseExpr(ctx, "TSL-E212", node, `${NUMBER_HINT_OPERATORS.get(operator)} with ${refusal}: the model compares numbers and strings only`)
     return { k: "rel", op, l, r, type, span: ctxSpan(ctx, node) }
   }
   if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken) {
@@ -162,7 +163,7 @@ export function lowerBinary(ctx: LowerContext, node: Node): Lowered {
       operator === SyntaxKind.QuestionQuestionEqualsToken) {
     return refuseExpr(ctx, "TSL-E215", node, "an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here: " + VALUE_POSITION)
   }
-  return refuseExpr(ctx, "TSL-E214", node, `unsupported binary operator (SyntaxKind ${operator})`)
+  return refuseExpr(ctx, "TSL-E214", node, operatorForm(operator, ctx.sf.text.slice(view.operatorToken.getStart(ctx.sf), view.operatorToken.end)))
 }
 
 /** The library constant that the word `undefined` reads. */
@@ -199,6 +200,18 @@ const readTwice = (x: TsirExpr): boolean => x.k === "var" || (x.k === "field" &&
  * members that are all strings or numbers (T-P6-08), through aliases. ECMA-262 IsLessThan (§7.2.13) on two strings
  * compares their code units and otherwise converts both with ToNumeric; on a boolean, a bigint, `undefined`, `null` or an
  * object (ToPrimitive calls its `valueOf`) it is not modelled. */
+/** The operand that keeps an arithmetic operator from two numbers. */
+function arithmeticOperand(ctx: LowerContext, left: TsirType, right: TsirType): string {
+  const types = typeTable(declarations(ctx.types))
+  for (const type of [left, right]) {
+    if (isNumType(type) || "code" in type) continue
+    const resolved = types.resolve(type)
+    const tag = resolved.k === "type" ? typeofTagOfMember(resolved.ty, (id) => types.decl(id)?.k === "enum") : undefined
+    return tag === undefined ? "an operand that is not always a `number`" : `a \`${tag}\` operand`
+  }
+  return "an operand whose type does not map"
+}
+
 function relOperandRefusal(ctx: LowerContext, type: TsirType): string | undefined {
   if ("code" in type) return "an operand whose type does not map"
   const types = typeTable(declarations(ctx.types))

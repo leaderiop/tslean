@@ -52,6 +52,8 @@ export interface ReceiverMutation {
   readonly restricted: boolean
   /** The call updates a list and the operand is none by its type: a tuple, optional or not (T-P6-300). */
   readonly fixed: boolean
+  /** What keeps the local from being updated in place, where the operand is one (T-P6-330). */
+  readonly barred: string | undefined
 }
 
 /** Whether the value model has the update `write` makes, by the type of its operand (T-P6-300). A member of `Array` that
@@ -87,7 +89,7 @@ export function findReceiverMutations(
   fresh: FreshResults = PROVISIONAL_FRESH_RESULTS,
 ): ReceiverMutation[] {
   const found: ReceiverMutation[] = []
-  const builders = Array.isArray(root) ? admittedLocalBuilders(root as readonly TsirStmt[], fresh) : new Set<TsirExpr>()
+  const { admitted: builders, barred } = Array.isArray(root) ? judgeLocalBuilders(root as readonly TsirStmt[], fresh) : NO_BUILDERS
   /** Whether `operand` is fresh storage that a call restricted. */
   const isRestricted = (operand: TsirExpr): boolean => isFreshStorage(operand, fresh) && !isWritableStorage(operand, fresh)
   const restrictedLocals = new Set<string>()
@@ -109,6 +111,7 @@ export function findReceiverMutations(
       what: operand === null ? "a receiver the lowering did not keep" : (freshnessWitness(operand, params) ?? "a fresh value"),
       restricted: operand !== null && (isRestricted(operand) || restrictedLocals.has(localOf(operand) ?? "")),
       fixed: !updatesAList(write),
+      barred: params.has(localOf(operand) ?? "") ? undefined : barred.get(localOf(operand) ?? ""),
     })
   }
   if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { stmt, expr: visit })
@@ -146,6 +149,8 @@ function receiverMutationDetail(first: ReceiverMutation, more: number): string {
     return `\`${label}\` mutates ${target}, ${first.what}, which is a tuple and not an array: its length and the place of each member are fixed by its type, and the value semantics has no update that changes them${others}`
   if (first.restricted)
     return `\`${label}\` mutates ${target}, ${first.what}, whose storage \`Object.freeze\`, \`Object.seal\` or \`Object.preventExtensions\` restricted: JavaScript throws a \`TypeError\` when the write needs what was taken away, and the value semantics has no such state${others}`
+  if (first.barred !== undefined)
+    return `\`${label}\` mutates ${target}, ${first.what}, and ${first.barred}${others}`
   return `\`${label}\` mutates ${target}, ${first.what}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call${others}`
 }
 
@@ -557,16 +562,43 @@ function isReceiverRead(expr: TsirExpr): boolean {
  * still run on the declaration (R-Escape, R-LiveIteration), and `desugarMapWriteBacks` has already turned the
  * get-then-push idiom into a `set` of the map. */
 export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults = PROVISIONAL_FRESH_RESULTS): ReadonlySet<TsirExpr> {
+  return judgeLocalBuilders(body, fresh).admitted
+}
+
+interface LocalBuilders {
+  readonly admitted: ReadonlySet<TsirExpr>
+  /** For each local that is no builder, the first thing that the judgement met against it, as the message says it. */
+  readonly barred: ReadonlyMap<string, string>
+}
+const NO_BUILDERS: LocalBuilders = { admitted: new Set(), barred: new Map() }
+
+const atLine = (at: TsirExpr): string => `at line ${at.span.line}`
+
+/** Why a value that another name may hold is not updated: the end of each reason that says so. */
+const SHARED = "a local is updated in place only while no other name can hold its value"
+
+/** Why an update that is no statement of its own, or that no local has, is not carried. */
+function keptUpdate({ ref: { owner, member } }: WriteCall, call: CallNode): string {
+  if (!isRebindable(owner, member)) return `the model has this update only for a new value without a name: write it where the value is made${owner === "Array" ? ` (\`[...xs].${member}(…)\`)` : ""}`
+  if (!rebindableArgs(call, owner, member)) return `an argument of the update ${atLine(call)} is not always a \`number\`: give it one that is`
+  return `the update ${atLine(call)} is part of a larger expression: a local is updated in place only by a statement of its own`
+}
+
+/** {@link admittedLocalBuilders}, with the reason for each local that it does not admit (T-P6-330). */
+function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): LocalBuilders {
   type Frame = object
   const root: Frame = {}
   /** The frames whose builders the translator rebinds (T-P2-140): the function body and each lambda's block body. A
    * `genBlock` body is a frame too, but no rebinding is emitted in it. */
   const owned = new Set<Frame>([root])
   const declared = new Map<string, Frame>()
-  const occurrences: { readonly local: string; readonly frame: Frame }[] = []
+  const occurrences: { readonly local: string; readonly frame: Frame; readonly at: TsirExpr }[] = []
   const candidates: { readonly call: TsirExpr; readonly local: string; readonly frame: Frame }[] = []
   const iterated: { readonly local: string; readonly body: readonly TsirStmt[] }[] = []
-  const bad = new Set<string>()
+  const bad = new Map<string, string>()
+  const bar = (local: string, why: string): void => {
+    if (!bad.has(local)) bad.set(local, why)
+  }
   const placeRoot = (place: Place): string => (place.k === "local" ? String(place.local) : placeRoot(place.base))
   const visitStmts = (stmts: readonly TsirStmt[], frame: Frame, inFinally: boolean): void => {
     for (const s of stmts) visitStmt(s, frame, inFinally)
@@ -574,7 +606,7 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
   const visitStmt = (s: TsirStmt, frame: Frame, inFinally: boolean): void => {
     const rebind = rebindableStatement(s) ?? takingInitialiser(s)
     if (rebind !== undefined) {
-      if (inFinally) bad.add(rebind.local)
+      if (inFinally) bar(rebind.local, `it is updated in a \`finally\` block ${atLine(rebind.call)}, after a \`return\` may have handed it out`)
       candidates.push({ call: rebind.call, local: rebind.local, frame })
       for (const arg of rebind.call.args) visitExpr(arg, frame)
       return
@@ -586,7 +618,7 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
         if (s.init !== null) visitExpr(s.init, frame)
         return
       case "assign":
-        bad.add(placeRoot(s.target))
+        bar(placeRoot(s.target), s.target.k === "local" ? `it is assigned again ${atLine(s.value)}` : `a place in it is assigned ${atLine(s.value)}`)
         for (const e of placeExprs(s.target)) visitExpr(e, frame)
         visitExpr(s.value, frame)
         return
@@ -594,7 +626,7 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
         const returned = s.value === null ? undefined : returnedLocal(s.value)
         if (returned !== undefined) {
           const local = String(returned.local)
-          occurrences.push({ local, frame })
+          occurrences.push({ local, frame, at: s.value! })
           for (const call of returned.restricting) candidates.push({ call, local, frame })
           return
         }
@@ -603,7 +635,7 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
       case "forOf": {
         const over = localOf(s.iterable)
         if (over !== undefined) {
-          occurrences.push({ local: over, frame })
+          occurrences.push({ local: over, frame, at: s.iterable })
           iterated.push({ local: over, body: s.body })
           visitStmts(s.body, frame, inFinally)
           return
@@ -653,13 +685,13 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
     }
     const bare = localOf(e)
     if (bare !== undefined) {
-      bad.add(bare)
+      bar(bare, `another place takes it as a whole ${atLine(e)}: ${SHARED}`)
       return
     }
     if (e.k === "field" || e.k === "index") {
       const base = localOf(e.k === "field" ? e.obj : e.arr)
       if (base !== undefined) {
-        occurrences.push({ local: base, frame })
+        occurrences.push({ local: base, frame, at: e })
         if (e.k === "index") visitExpr(e.index, frame)
         return
       }
@@ -667,8 +699,8 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
     if (e.k === "libCall" || e.k === "extCall") {
       const receiver = localOf(e.receiver)
       if (receiver !== undefined) {
-        if (isReceiverRead(e)) occurrences.push({ local: receiver, frame })
-        else bad.add(receiver)
+        if (isReceiverRead(e)) occurrences.push({ local: receiver, frame, at: e })
+        else bar(receiver, writeCallOf(e) === undefined ? `a call on it ${atLine(e)} may keep it or change it: ${SHARED}` : keptUpdate(writeCallOf(e)!, e))
         for (const arg of e.args) visitExpr(arg, frame)
         return
       }
@@ -676,7 +708,7 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
     if (e.k === "array") {
       for (const item of e.items) {
         const copied = item.k === "spread" ? localOf(item.value) : undefined
-        if (copied !== undefined) occurrences.push({ local: copied, frame })
+        if (copied !== undefined) occurrences.push({ local: copied, frame, at: item.value })
         else visitExpr(item.value, frame)
       }
       return
@@ -698,18 +730,20 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
     }
   }
   visitStmts(body, root, false)
-  for (const { local, frame } of [...occurrences, ...candidates]) {
-    if (declared.get(local) !== frame) bad.add(local)
+  for (const { local, frame, at } of [...occurrences, ...candidates.map((c) => ({ ...c, at: c.call }))]) {
+    if (declared.get(local) === frame) continue
+    bar(local, declared.has(local) ? `a function inside the body uses it ${atLine(at)}: ${SHARED}` : `it does not start as a new value that the function made: ${SHARED}`)
   }
   // A `for…of` over the builder whose body updates it: JavaScript's iteration is live, the emitted one a snapshot.
   for (const { local, body: loop } of iterated) {
-    if (candidates.some((c) => c.local === local && containsNode(loop, c.call))) bad.add(local)
+    const update = candidates.find((c) => c.local === local && containsNode(loop, c.call))
+    if (update !== undefined) bar(local, `the update ${atLine(update.call)} is within a loop over the same value`)
   }
   const inOwnedFrame = (local: string): boolean => {
     const frame = declared.get(local)
     return frame !== undefined && owned.has(frame)
   }
-  return new Set(candidates.filter((c) => inOwnedFrame(c.local) && !bad.has(c.local)).map((c) => c.call))
+  return { admitted: new Set(candidates.filter((c) => inOwnedFrame(c.local) && !bad.has(c.local)).map((c) => c.call)), barred: bad }
 }
 
 /** Whether `node` occurs in the statements `stmts` (lambda bodies included). */

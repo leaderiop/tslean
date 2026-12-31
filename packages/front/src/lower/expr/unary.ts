@@ -1,3 +1,4 @@
+import { expressionForm, operatorForm } from "../../form-names.ts"
 import { isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinRefOfOrigin, builtinRow, globalOriginName, isDateValueType, selectForm } from "@ts-lean/tsir/builtins"
@@ -50,7 +51,7 @@ export function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E203", node, "void operator")
   }
   if (view.operator === SyntaxKind.TildeToken) {
-    return refuseExpr(ctx, "TSL-E214", node, "bitwise not")
+    return refuseExpr(ctx, "TSL-E214", node, operatorForm(view.operator, "~"))
   }
   if (view.operator === SyntaxKind.PlusToken) {
     const operand = lowerExpr(ctx, view.operand)
@@ -59,7 +60,7 @@ export function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
     if (!isTypeDiagnostic(operand.type) && isDateValueType(operand.type)) return dateNumberHint(ctx, operand, view.operand, "unary `+`")
     return lowerToNumber(ctx, node, operand, "+")
   }
-  return refuseExpr(ctx, "TSL-E214", node, `unsupported unary operator (SyntaxKind ${view.operator})`)
+  return refuseExpr(ctx, "TSL-E214", node, expressionForm(ctx.sf, node))
 }
 
 /** The origin of the global `Number` (`lib:es/globalThis#Number`): unary `+` and `-` are its ToNumber (T-P6-30, T-P6-183). */

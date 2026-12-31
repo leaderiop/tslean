@@ -1,3 +1,4 @@
+import { objectMemberForm } from "../../form-names.ts"
 import { allFields, pushAll, recordOf, unaliased } from "@ts-lean/tsir"
 import type { ArrayItem, Diagnostic, ExprField, ObjectSource, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinRef, builtinRow, canonicalModelId, selectForm } from "@ts-lean/tsir/builtins"
@@ -74,7 +75,7 @@ function collectSources(
     if (property.kind !== PROPERTY_ASSIGNMENT || kids.length < 2) {
       // Methods, accessors and any other member form must never vanish from
       // the record silently (KPI TSL-S1: refuse, never guess).
-      return refuseExpr(ctx, "TSL-E214", property, `unsupported object literal member (SyntaxKind ${property.kind})`)
+      return refuseExpr(ctx, "TSL-E214", property, objectMemberForm(ctx.sf, property))
     }
     const nameNode = kids[0]!
     const init = kids[kids.length - 1]!

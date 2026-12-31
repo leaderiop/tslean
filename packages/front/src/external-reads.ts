@@ -45,13 +45,13 @@ function problem(call: ExternalCall, registry: LibraryRegistry, types: TypeTable
   const name = call.ext.replace(/^x:/, "")
   if (fixity !== "fixed" && registry.get(`pkg:${name}` as LibModelId)?.deterministic !== true) {
     const why = fixity === "varies" ? "gives a result its arguments do not determine" : "is an external the model knows nothing about: its result may differ between two calls with the same arguments"
-    return `\`${name}\` ${why}, and the model would hold it as one fixed function of them, so two calls would be provably equal (T-P6-89)`
+    return `\`${name}\` ${why}, and the model would hold it as one fixed function of them, so two calls would be provably equal`
   }
   const operands = externalOperands(call, types, initialiser)
   const judged = [...(operands.receiver === undefined ? [] : [{ what: "its receiver", operand: operands.receiver }]), ...operands.args.map((operand, i) => ({ what: `argument ${i + 1}`, operand })), ...(operands.result === undefined ? [] : [{ what: "its result", operand: operands.result }])]
   for (const { what, operand } of judged) {
     // Which `void` is known to be `undefined` is seen by the translator, which refuses the read of any other (`void-values.ts`).
-    if ("lost" in operand && operand.lost !== "void") return `\`${name}\` may read what the model drops from its operands: ${what} ${LOSSES[operand.lost]}, so two calls with different results would be provably equal (T-P6-293)`
+    if ("lost" in operand && operand.lost !== "void") return `\`${name}\` may read what the model drops from its operands: ${what} ${LOSSES[operand.lost]}, so two calls with different results would be provably equal`
   }
   return null
 }

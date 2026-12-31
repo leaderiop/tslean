@@ -1,3 +1,4 @@
+import { expressionForm } from "../../form-names.ts"
 import { isUnknownType } from "@ts-lean/tsir"
 import { asyncLambdaRefusal } from "../../adapters/async.ts"
 import { lowerAwait } from "../../adapters/await.ts"
@@ -115,7 +116,7 @@ export function lowerExprKind(ctx: LowerContext, node: Node): Lowered {
     case SyntaxKind.RegularExpressionLiteral:
       return lowerRegexLiteral(ctx, node)
     default:
-      return refuseExpr(ctx, "TSL-E214", node, `unsupported expression form (SyntaxKind ${node.kind})`)
+      return refuseExpr(ctx, "TSL-E214", node, expressionForm(ctx.sf, node))
   }
 }
 

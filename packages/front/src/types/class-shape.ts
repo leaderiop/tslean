@@ -107,7 +107,7 @@ export function recordClassShape(sf: SourceFile, statement: Node, env: ClassShap
   const extended = extendsBase(statement, env)
   if (extended !== undefined && "code" in extended) return extended
   if (((statement as unknown as { readonly typeParameters?: readonly Node[] }).typeParameters?.length ?? 0) > 0) {
-    return { code: "TSL-E122", node: statement, detail: "is generic — monomorphization lands in T-P0-19" }
+    return { code: "TSL-E122", node: statement, detail: "is generic, and only generic functions and types are instantiated: write the class at the concrete type, or use an interface with plain functions" }
   }
   if (extended !== undefined && "error" in extended) return errorClassShape(statement, extended, env.adapter)
   const base = extended?.shape
@@ -333,7 +333,7 @@ function errorClassShape(statement: Node, base: ErrorClassShape, adapter: Checke
     if (member.kind === SyntaxKind.Constructor && isForwardingConstructor(member, adapter)) continue
     const detail =
       member.kind === SyntaxKind.Constructor
-        ? `extends ${base.error} with a constructor that does more than forward its parameters to super (constructors are T-P6-09's)`
+        ? `extends ${base.error} with a constructor that does more than forward its parameters to super`
         : `extends ${base.error} and declares a member: the modelled error value holds only name and message`
     return { code: "TSL-E121", node: member, detail }
   }
