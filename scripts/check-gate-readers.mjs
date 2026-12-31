@@ -75,7 +75,7 @@ export function leftOut(tracked, records, { choose = pick, unknown = unknownPath
 }
 
 /** These run, record or choose every test file alike. A change of one asks for the tests of the tools, and not for the scenarios. */
-const RUNS_EVERY_TEST = /^scripts\/(?:lib\/(?:check-profile|marks|noted-extractions|shared-modules-plugin|shared-modules-run|stress-lane|test-record|test-record-clock|test-record-run|test-reuse)|record-tsir)\.mjs$/
+const RUNS_EVERY_TEST = /^scripts\/(?:lib\/(?:check-profile|end-of-output|extraction-recorder|marks|noted-extractions|shared-modules-plugin|shared-modules-run|stress-lane|test-record|test-record-clock|test-record-run|test-reuse)|record-tsir)\.mjs$/
 
 /** The files that a scenario of `features/` reads and whose change does not start it, sources and helpers too: the scenarios run the whole program, so nothing of it is left to the sentinel (T-P6-754). */
 export const scenariosLeftOut = (tracked, records, options = {}) =>
