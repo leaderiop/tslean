@@ -28,6 +28,7 @@ touches:
   - "packages/cli/test/a-defect-is-loud.test.ts"
   - "tests/import-layers-translate.test.ts"
   - "vitest.config.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "docs/cli.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-772.md"
