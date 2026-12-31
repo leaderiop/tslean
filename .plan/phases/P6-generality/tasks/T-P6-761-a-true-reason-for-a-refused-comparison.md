@@ -3,9 +3,9 @@ id: T-P6-761
 title: "The reason of a refused comparison is true for every program"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O9
-claimed_at: 2026-12-31T03:20Z
+claimed_at: 2026-12-31T03:14Z
 size: S
 priority: normal
 depends_on: [T-P6-740, T-P6-751]
@@ -55,10 +55,10 @@ Tried on fb1b02da5 (2026-12-31). The text after "`===` / `!==` of a … has no e
 3. No other refusal and no other term: this task changes words.
 
 ## Acceptance criteria
-- [ ] One row for each form of the table, with the exact text of the reason, or with the value of Node in the real Lean compiler where the form is translated
-- [ ] `twoAbsent` stands in a fixture without a silencing comment: Node gives `true` for two `undefined`, and we refuse
-- [ ] No text in `packages/*/src` says "no value is of both types"
-- [ ] The recordings and the emitted Lean of every recorded program are the same but for that text
+- [x] One row for each form of the table, with the exact text of the reason, or with the value of Node in the real Lean compiler where the form is translated
+- [x] `twoAbsent` stands in a fixture without a silencing comment: Node gives `true` for two `undefined`, and we refuse
+- [x] No text in `packages/*/src` says "no value is of both types"
+- [x] The recordings and the emitted Lean of every recorded program are the same but for that text
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -66,3 +66,12 @@ Tried on fb1b02da5 (2026-12-31). The text after "`===` / `!==` of a … has no e
 
 ### 2026-12-31T03:20Z · obj-O9 · filed and claimed
 - Work starts when T-P6-740 and T-P6-751 have landed.
+
+### 2026-12-31T06:07Z · obj-O9 · claimed → review
+- **Head:** 6635b319d on `tsl/T-P6-761-R11`, on T-P6-751 (2c920293f). It lands on `tsl/T-P6-740-751-761`, after T-P6-740 and T-P6-751. This entry is a commit of the task file alone. `claimed_at` was 6 minutes ahead of the clock and is corrected.
+- **Changed:** the reason is now "Lean compares two values of one type only", and the comment in `eq.ts` says that TypeScript also accepts two types that share a nil. No other refusal and no other term.
+- **Rows** (`compared-types.test.ts`): ten refused forms with their exact text, nine of them with what Node gives for the shared nil; four translated forms compared with Node in the real Lean compiler. No fixture has a silencing comment.
+- **Not a row:** the forms with different nils, which TypeScript reports, so T-P6-762 refuses them first; and a library value of an unknown type, for which no program is known.
+- **Price** against T-P6-751: 1 of 777 programs changed, silenced-type-errors, in the text of the reason; no TSIR changed; compared-types is new.
+- **Green on 6635b319d:** tsc, guards, static-steps, source-readers, source-rows; `check-gate-readers.mjs --any --since 0`; `record-tsir --check`; 12 test files with 486 rows.
+- **Not run by me:** the whole suites. No front source is changed, so `lower-panic*`, deep-types-cost and construct-coverage were run for T-P6-740 only.
