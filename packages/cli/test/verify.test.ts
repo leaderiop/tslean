@@ -22,7 +22,7 @@ import type { Report } from "./support/verify-run.ts"
  * restates the corpus and the proofs and is not committed). It is
  * regenerated EXPLICITLY (never by this test) with
  *
- *   pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json
+ *   node --experimental-strip-types packages/cli/src/main.ts verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json
  *
  * whenever the corpus, its goldens or the proofs change. A change of the corpus TSIR, the text of an assumption too, needs
  * `pnpm ts-lean drt --profile pr` first: the comparison with Node counts only for the TSIR it ran on. */

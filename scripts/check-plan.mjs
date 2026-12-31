@@ -63,7 +63,7 @@ export const REGENERATED = [
   { glob: "lean/TsLeanCorpus.lean", generator: "node --experimental-strip-types scripts/gen-corpus-lean.mjs", gate: "check-steps 74, 77" },
   {
     glob: "packages/cli/test/golden/corpus.report.digest.json",
-    generator: "pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json",
+    generator: "node --experimental-strip-types packages/cli/src/main.ts verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json",
     gate: "packages/cli/test/verify.test.ts",
   },
   { glob: ".plan/TRACKER.md", generator: "node scripts/check-plan.mjs --write", gate: "check-step 10 (`--check-trackers` on `main`)" },

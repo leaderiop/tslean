@@ -9,7 +9,8 @@ export const QUEUED_GENERATORS = {
   qadiEndToEnd: ["node", "--experimental-strip-types", "scripts/tsl-census.mjs", "--translate"],
   leanScenarios: ["node", "scripts/lean-scenarios.mjs", "--write"],
   unsupportedFeatures: ["node", "--experimental-strip-types", "scripts/gen-unsupported-features.mjs"],
-  digest: ["pnpm", "ts-lean", "verify", "--gate", "--report", ".reports/tsl/verify/report.json", "--digest", "packages/cli/test/golden/corpus.report.digest.json"],
+  // Not through pnpm: it reads the load of the machine, and asks its registry once a day whether there is a newer pnpm. No answer of such a run can be kept (T-P6-744).
+  digest: ["node", "--experimental-strip-types", "packages/cli/src/main.ts", "verify", "--gate", "--report", ".reports/tsl/verify/report.json", "--digest", "packages/cli/test/golden/corpus.report.digest.json"],
 }
 
 /** All that a change asks for, one after the other in one place (T-P6-670). A base may follow. */

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -48,9 +48,9 @@ copyFileSync(".tmp/made/" + process.argv[2] + "/made.txt", "made.txt")
 `)
   put(".gitignore", ".tmp/\n")
   // The digest is made by the command line of the project.
-  mkdirSync(path.join(dir, "bin"))
-  writeFileSync(path.join(dir, "bin/pnpm"), `#!/bin/sh\necho "digest $TSL_HEAVY_TOKEN" >> "${dir}/log"\n`)
-  chmodSync(path.join(dir, "bin/pnpm"), 0o755)
+  put("packages/cli/src/main.ts", `import fs from "node:fs"
+fs.appendFileSync(${JSON.stringify(path.join(dir, "log"))}, "digest " + process.env.TSL_HEAVY_TOKEN + "\\n")
+`)
   git("init", "-q", "-b", "main")
   git("add", "-A")
   commit("0")
@@ -76,7 +76,7 @@ const names = () => ran().map(([name]) => name)
 function start(...args: string[]) {
   const { code, stdout, stderr } = runCommand("node", ["scripts/run-generators.mjs", ...args], {
     cwd: root,
-    env: { ...process.env, PATH: `${path.join(dir, "bin")}:${process.env.PATH}`, TSL_CHECK_FRESH: "1", TSL_SLOT_DIR: slots, TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1" },
+    env: { ...process.env, TSL_CHECK_FRESH: "1", TSL_SLOT_DIR: slots, TSL_CHECK_SLOT_HELD: "", TSL_HEAVY_TOKEN: "", TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1" },
   })
   return { code, out: stdout + stderr }
 }
@@ -94,6 +94,10 @@ describe("run-generators.mjs: one place for all generators of a change (T-P6-670
     expect(ran()[0]![2]).toBe("[true]")
     expect(places(out)).toBe(1)
     expect(readdirSync(slots).filter((name) => name.startsWith("slot-"))).toEqual([])
+  })
+
+  it("none starts through pnpm: that reads the load of the machine and asks its registry, so no answer of such a run could be kept (T-P6-744)", () => {
+    expect([...Object.values(QUEUED_GENERATORS), ...MAKERS.map(({ run }) => run)].filter((run) => run.includes("pnpm"))).toEqual([])
   })
 
   it("one that is asked for only by what another wrote runs too", () => {

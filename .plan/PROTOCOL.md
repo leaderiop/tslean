@@ -237,7 +237,7 @@ Outside a full check (a package suite, a targeted run) the re-run is made by han
 | `fixtures/golden/tsir/**` | `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` | check-step 72 |
 | `lean/TsLeanCorpus/**` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-step 74 |
 | `lean/TsLeanCorpus.lean` | `node --experimental-strip-types scripts/gen-corpus-lean.mjs` | check-step 74 |
-| `packages/cli/test/golden/corpus.report.digest.json` | `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | `packages/cli/test/verify.test.ts` |
+| `packages/cli/test/golden/corpus.report.digest.json` | `node --experimental-strip-types packages/cli/src/main.ts verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` | `packages/cli/test/verify.test.ts` |
 | `.plan/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`; `TSL_CHECK_TRACKERS=1\|0` forces the strict or advisory form, §2) |
 | `.tasks/TRACKER.md` | `node scripts/check-plan.mjs --write` | check-step 10 (`--check-trackers` on `main`; `TSL_CHECK_TRACKERS=1\|0` forces the strict or advisory form, §2) |
 | `.reports/tsl/census/generality/**` | `node scripts/tsl-census.mjs --corpus generality` | check-step 88 (`--check`) |
