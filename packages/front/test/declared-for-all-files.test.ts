@@ -88,7 +88,7 @@ const project = (name: string, text: string, { type, files, options, linked, nam
     "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, ...options }, include: ["*.ts", "*.js"], ...(named === undefined ? {} : { files: named }) }),
     "node_modules/pkg/package.json": JSON.stringify({ name: "pkg", version: "1.0.0", type: "module", main: "./index.js", types: "./index.d.ts" }),
     "node_modules/pkg/index.js": PACKAGE_JS,
-    "node_modules/pkg/index.d.ts": `${PACKAGE_TYPES}declare global { namespace PkgAll { namespace ByProject { type Held = ${CELL} } } }\nexport declare const asked: () => ${type}\n`,
+    "node_modules/pkg/index.d.ts": `${PACKAGE_TYPES}declare global { namespace PkgAll { namespace ByProject { type Held = Cell } } }\nexport declare const asked: () => ${type}\n`,
     ...files,
   }
   for (const [file, content] of Object.entries(all)) {
