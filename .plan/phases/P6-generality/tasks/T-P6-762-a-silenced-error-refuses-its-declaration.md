@@ -3,7 +3,7 @@ id: T-P6-762
 title: "A declaration with an error of TypeScript that a comment silences is refused"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T03:45Z
 size: M
@@ -63,12 +63,12 @@ Under `@ts-ignore` or `@ts-expect-error` a value can have another type than its 
 5. The words of `a:trust-N` say the same in the report and in the entry, and are true.
 
 ## Acceptance criteria
-- [ ] Each form that was found has a row that is checked against Node, and is red without the repair
-- [ ] A row for each place of scope 2, with a user in another file
-- [ ] A text as a callback refuses one function, and the rest of the program is extracted
-- [ ] `h` keeps its answer when its caller is refused, and no report counts the caller as covered
-- [ ] `any`, `as unknown as T`, `as never`, `b as number` and a lying predicate answer as before; `@ts-nocheck` is refused by the real commands
-- [ ] The number of accepted functions that the rule costs in the corpora, measured with the code; the list of our own expectations that change, each with its reason
+- [x] Each form that was found has a row that is checked against Node, and is red without the repair
+- [x] A row for each place of scope 2, with a user in another file
+- [x] A text as a callback refuses one function, and the rest of the program is extracted
+- [x] `h` keeps its answer when its caller is refused, and no report counts the caller as covered
+- [x] `any`, `as unknown as T`, `as never`, `b as number` and a lying predicate answer as before; `@ts-nocheck` is refused by the real commands
+- [x] The number of accepted functions that the rule costs in the corpora, measured with the code; the list of our own expectations that change, each with its reason
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -99,3 +99,15 @@ Under `@ts-ignore` or `@ts-expect-error` a value can have another type than its 
 - **Corpora on 3ccd1eb96:** every declaration of tempo, std-semver, compare-versions, luxon and zod has the outcome that it has on main (counted there between c9afb7188 and 3cf7167cc).
 - **Green by my runs on 3ccd1eb96:** `lower-panic*` (4 files, 573 rows); 13 files with 1053 rows: silenced-type-errors, silenced-errors, same-node-guard, deep-types-cost, construct-coverage, ended-checker, comments-and-checker-panic, written-name, code-out-of-a-package, script-files, assumption-texts, unassigned-local, constant-initialiser-16; `guards` whole; static-steps; `record-tsir --check` (575 recordings, none moved).
 - **Not run by me on 3ccd1eb96:** source-readers, source-rows, `check-gate-readers.mjs --any --since 0`, throw-free, and the suites of front, translate, drt and cli. In the hold on 7e6215b36, before the repair, landing place 1 reports throw-free, translate, source-rows and source-readers green, front red in lower-panic-fixtures alone and cli unfinished. The hold on 3ccd1eb96 (head 7e63f0287, started 06:05:58) decides.
+
+### 2026-12-31T05:43Z · obj-O1-rev-262 · review → done
+- **Approved:** 3ccd1eb96 with the handoff fc498c697. I read each head: 91d839419 (three changes asked, all made), 50314b0df, a9cbacd58, 52a050c4f, the two recordings of 4efdc8ab2, and the repair of the panic.
+- **Kind of change:** wide: the rule judges every program. The wide run is the hold of landing place 1 on 7e63f0287 (main 8c0387247, the code of 3ccd1eb96): 26 checks green, no red.
+  - front 350 files run and 20 reused; cli 71 and 38; translate 33 and 396; script-tests 52 and 2; features 11 and 4. "Reused" is a result of an earlier run with the same inputs.
+  - Every test file that the change touches has a green result there. Two of them, unassigned-local and constant-initialiser-16, are reused from the hold before the repair of the panic; they read recordings, and none moved.
+  - All six shares of throw-free, `record-tsir --check` (576), guards, source-rows, source-readers, spec-readers, static-steps, gate-readers, report-claims, outcomes, emission, generality-census, generality-proofs, qadi-e2e, lean-scenarios and drt-pr ran.
+  - Not run: the suites of drt, tsir, smt and library. The change touches no file of theirs, and the gate did not ask for them.
+- **What I missed:** at 52a050c4f I had said yes, and a panic of the checker in `fitsImplementation` ended the whole project. The gate found it. I read each question of `silenced-errors.ts` after the repair, and a row asks each of them.
+- **By me:** probes on 50314b0df, whose rule is that of the head. A chained `declare module` and a script file that nobody imports are refused. A comparison without overlap that is true in Node (`xs.length === 1` after a `push`) keeps its answer, and a use of the `never` in it is refused.
+- **Price:** no declaration of the five corpora. 20 of our own recorded programs, each with an error of TypeScript under a comment. One of them, `emptyBody`, was right before; it stays refused, and spec 008 names the limit.
+- **Numbers of the author that I did not repeat:** the 331 programs against Node and the corpora. `drt` was not run on a project under `@ts-nocheck`, since it takes TSIR that is already made.
