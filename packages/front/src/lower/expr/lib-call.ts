@@ -21,7 +21,7 @@ import type { Lowered, TypeAt } from "./lowered.ts"
 import { regexSourceOf } from "./regex.ts"
 import { isOptionalChainCall } from "./syntax.ts"
 import { refuseExplicitConversion } from "./to-string.ts"
-import { keptUnknownsType } from "./unknown-elements.ts"
+import { keptTextsType, keptUnknownsType } from "./unknown-elements.ts"
 
 /* A call of a member of the library: the form its catalogue row selects. */
 
@@ -218,7 +218,7 @@ export function lowerLibCall(ctx: LowerContext, site: CallSite, origin: Extract<
       ? undefined
       : errorValue
       ? { type: ERROR_VALUE_TYPE }
-      : unknownValuesType(ref, args) ?? keptUnknownsType(ctx, node, ref, receiver) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? emptyFromEntriesUnknownType(ctx, node) ?? callTypeAtItsPlace(ctx, node) ?? emptyMap ?? typeAt(ctx, node)
+      : unknownValuesType(ref, args) ?? keptUnknownsType(ctx, node, ref, receiver) ?? keptTextsType(ctx, node, ref, receiver, args) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? emptyFromEntriesUnknownType(ctx, node) ?? callTypeAtItsPlace(ctx, node) ?? emptyMap ?? typeAt(ctx, node)
   // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
   // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
   // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name

@@ -280,6 +280,8 @@ export function beginDeclaration(ctx: LowerContext): void {
   issued(ctx).clear()
   elementNames.get(ctx)?.clear()
   carrierNames.get(ctx)?.clear()
+  textNames.get(ctx)?.clear()
+  partNames.get(ctx)?.clear()
 }
 
 /** The type `T | undefined` of a value the checker types `T`. */
@@ -328,6 +330,36 @@ export function bindCarrierName(ctx: LowerContext, id: LocalId, held: TsirType):
 /** What the local `id` holds when it is one of {@link carrierNames}, else `undefined`. */
 export function carrierNameType(ctx: LowerContext, id: string): TsirType | undefined {
   return carrierNames.get(ctx)?.get(id)
+}
+
+/** The locals of the declaration being lowered that hold a list a match array gave (`const rest = m.slice(1)`, T-P6-356), which the checker types
+ * `string[]`. Keyed as {@link elementNames}. */
+const textNames = new WeakMap<LowerContext, Set<string>>()
+
+/** Record that the local `id` holds such a list. */
+export function bindTextName(ctx: LowerContext, id: LocalId): void {
+  const names = textNames.get(ctx)
+  if (names === undefined) textNames.set(ctx, new Set([id]))
+  else names.add(id)
+}
+
+export function isTextName(ctx: LowerContext, id: string): boolean {
+  return textNames.get(ctx)?.has(id) === true
+}
+
+/** The parameters of callbacks and the bindings of a `for…of` that hold an element of a match array (T-P6-356), which the checker types `string`: a
+ * capture that took no part is `undefined`. Keyed as {@link elementNames}. */
+const partNames = new WeakMap<LowerContext, Set<string>>()
+
+/** Record that the local `id` holds such an element. */
+export function bindPartName(ctx: LowerContext, id: LocalId): void {
+  const names = partNames.get(ctx)
+  if (names === undefined) partNames.set(ctx, new Set([id]))
+  else names.add(id)
+}
+
+export function isPartName(ctx: LowerContext, id: string): boolean {
+  return partNames.get(ctx)?.has(id) === true
 }
 
 /** The local a reference names: the binding in scope whose symbol is the

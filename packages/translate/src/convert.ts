@@ -74,6 +74,26 @@ export type Conversion =
    * `(<asFn> value).getDM` (a model failure where it is another variant), then `then` converts the arm record. */
   | { readonly k: "project"; readonly asFn: string; readonly then: Conversion; readonly absent: readonly string[] }
 
+/** `type` as the library types it where the elements of a match array stand (T-P6-356, EL-COMP-012 *Match arrays*): a text that may be
+ * absent is said to be a text. `undefined` where `type` holds no such list. The checker lets a `(string | undefined)[]` be a `string[]`
+ * only where the library said so of a match array, or a cast or a type predicate did. */
+export function libraryTexts(type: TsirType, scope: DeclarationScope): TsirType | undefined {
+  const at = unaliased(type, scope.program.facts.types)
+  if (at.k === "option") {
+    const some = libraryTexts(at.some, scope)
+    return some === undefined ? undefined : { ...at, some }
+  }
+  if (at.k !== "array") return undefined
+  const elem = maybeText(at.elem, scope) ? { k: "str" as const } : libraryTexts(at.elem, scope)
+  return elem === undefined ? undefined : { ...at, elem }
+}
+
+/** Is `type` a text that may be absent, as an element of a match array is? */
+export function maybeText(type: TsirType, scope: DeclarationScope): boolean {
+  const at = unaliased(type, scope.program.facts.types)
+  return at.k === "option" && at.none === "undef" && unaliased(at.some, scope.program.facts.types).k === "str"
+}
+
 /** What a flow site is, for the conversion and its refusal. */
 export interface ConversionSite {
   readonly rule: FlowRule
@@ -598,8 +618,19 @@ function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<
   const arity = calling ? dst.params.length : n
   const params: Planned[] = []
   const absent: string[] = []
+  /** The parameters that take a text of a match array, or its list, as the library types it: read first, and a capture that took no part
+   * is a model failure. */
+  const read = new Map<number, (term: string) => string>()
   for (let i = 0; i < n; i++) {
-    const p = plan(dst.params[i] as TsirType, src.params[i] as TsirType, scope, depth + 1, true)
+    const [given, asked] = [dst.params[i] as TsirType, src.params[i] as TsirType]
+    let p = plan(given, asked, scope, depth + 1, true)
+    if (p === undefined && !calling) {
+      const [one, list] = [maybeText(given, scope), libraryTexts(given, scope)]
+      p = one ? plan({ k: "str" }, asked, scope, depth + 1, true) : list === undefined ? undefined : plan(list, asked, scope, depth + 1, true)
+      const flat = list?.k === "array" && list.elem.k === "str"
+      if (!one && !flat) return undefined
+      read.set(i, one ? (term) => `${term}.getDM (${NARROW_FAIL})` : (term) => `TsLean.Array.mapM (fun ${term}_1 => ${term}_1.getDM (${NARROW_FAIL})) ${term}`)
+    }
     if (p === undefined) return undefined
     params.push(p)
     if (p !== "identity") pushAll(absent, p.absent.map((path) => `(param ${i + 1}).${path}`))
@@ -607,15 +638,16 @@ function etaFunction(src: Extract<TsirType, { readonly k: "fn" }>, dst: Extract<
   const result = plan(src.result, dst.result, scope, depth + 1, true)
   if (result === undefined) return undefined
   if (result !== "identity") pushAll(absent, result.absent.map((path) => `(result).${path}`))
-  if (result === "identity" && arity === n && params.every((p) => p === "identity")) return "identity"
+  if (result === "identity" && arity === n && read.size === 0 && params.every((p) => p === "identity")) return "identity"
   return {
     apply: (term) => {
       // Fresh names are drawn when the term is built, once, so a plan that is discarded takes none.
       const names = Array.from({ length: arity }, () => scope.names.fresh("p"))
-      const passed = names.slice(0, n).map((name, i) => (params[i] === "identity" ? name : (params[i] as Rebuild).apply(name)))
+      const texts = new Map([...read.keys()].map((i) => [i, scope.names.fresh("text")]))
+      const passed = names.slice(0, n).map((name, i) => (params[i] === "identity" ? (texts.get(i) ?? name) : (params[i] as Rebuild).apply(texts.get(i) ?? name)))
       const args = n === 0 ? "()" : passed.join(" ")
       const binder = bindersOf(names, dst.params, calling, scope)
-      const call = `${term} ${args}`
+      const call = `${[...read].map(([i, of]) => `${of(names[i]!)} >>= fun ${texts.get(i)!} => `).join("")}${term} ${args}`
       if (result === "identity") return `(fun ${binder} => ${call})`
       const r = scope.names.fresh("r")
       // `>>=`, not a one-line `do let r ← …; pure …`: a lambda value is a multi-line term whose continuation lines sit

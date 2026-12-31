@@ -6,7 +6,7 @@ import { assignedIdentifiers } from "../../ownership/captures.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { mapType, restListOf } from "../../types.ts"
-import { bindCarrierName, bindLocal, lowerExpr, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, withLocalScope } from "../context.ts"
+import { bindCarrierName, bindLocal, bindPartName, lowerExpr, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, withLocalScope } from "../context.ts"
 import { findEmbeddedDiagnostic } from "../../types/codes.ts"
 import { localSourceName } from "../../tsir-scope.ts"
 import type { LowerContext } from "../context.ts"
@@ -16,7 +16,7 @@ import { completesNormally } from "../../tsir-completion.ts"
 import { landedFunctionType, landsIf } from "./landing.ts"
 import { deferredType, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { unknownCallbackParam } from "./unknown-elements.ts"
+import { MAYBE_TEXT, takesText, unknownCallbackParam } from "./unknown-elements.ts"
 import { widerRecordClassValue } from "./wider-record.ts"
 
 /* Arrow functions and function expressions, and what they capture. */
@@ -57,6 +57,8 @@ export function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const patternNames = new Set<LocalId>()
   let nextPosition = 0
   // The lambda's own scope: its parameters and locals end with it.
+  /** The parameters that hold an element of a match array, by their position. */
+  const parts = new Set<number>()
   const body = withLocalScope(ctx, (): TsirExpr | readonly TsirStmt[] | Diagnostic => {
     for (const parameter of view.parameters) {
       // T-P6-45: a binding pattern binds the names inside it: one parameter `l:pat'` of the parameter's type, and a head
@@ -95,7 +97,13 @@ export function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       // An element of a list of `unknown` values the checker types `any` (T-P0-45): the carrier.
       const carried = "code" in mapped && mapped.code === "TSL-E100" ? unknownCallbackParam(ctx, node, parameter) : undefined
       if (carried !== undefined) bindCarrierName(ctx, id, carried)
-      const mappedParam = carried ?? mapped
+      // An element of a match array, which may be `undefined` where the checker says `string` (T-P6-356).
+      const part = !("code" in mapped) && mapped.k === "str" && parameter.dotDotDotToken === undefined && takesText(ctx, node, position) ? MAYBE_TEXT : undefined
+      if (part !== undefined) {
+        bindPartName(ctx, id)
+        parts.add(position)
+      }
+      const mappedParam = carried ?? part ?? mapped
       // A refused parameter type refuses the lambda by its kind (T-BLT-24: never a diagnostic-shaped type in the IR).
       const paramType = deferredType("code" in mappedParam ? { refusal: mappedParam } : { type: mappedParam })
       // A rest lambda is a closure of ONE list parameter flagged `rest`, as a declaration is (`tsir/0.6`, T-CHK-25, mirrors
@@ -151,9 +159,10 @@ export function lowerLambda(ctx: LowerContext, node: Node): Lowered {
     }
 
     const typed = typeAt(ctx, node)
+    const withParts = (type: TsirType): TsirType => (parts.size === 0 || type.k !== "fn" ? type : { ...type, params: type.params.map((param, i) => (parts.has(i) ? MAYBE_TEXT : param)) })
     // A callback over a list of `unknown` values (T-P0-45): the checker's type names `any` for the parameter the lowering
     // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
-    const own = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
+    const own = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : withParts(deferredType(typed))
     landed = landedFunctionType(ctx, node, params, body as TsirExpr | readonly TsirStmt[], blockBody && completesNormally(body as readonly TsirStmt[]))
     // The default bindings run first, in parameter order; an expression body becomes the block that returns it.
     const withDefaults: TsirExpr | readonly TsirStmt[] = head.length === 0

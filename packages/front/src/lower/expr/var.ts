@@ -4,7 +4,7 @@ import { lowerTagReference } from "../../adapters/effect.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { typeDiagnostic } from "../../types/codes.ts"
-import { carrierNameType, elementNameType, localOf, namesFunction, refuseExpr, resolveModuleDecl } from "../context.ts"
+import { carrierNameType, elementNameType, isPartName, isTextName, localOf, namesFunction, refuseExpr, resolveModuleDecl } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { refuseElementName, useTakesAbsent } from "./absentable.ts"
 import { libConst, libConstOf } from "./lib-const.ts"
@@ -15,6 +15,7 @@ import { wholeAtOpenRecord } from "./open-record.ts"
 import { withOwnParameters } from "./own-parameters.ts"
 import { provenPresent } from "./present.ts"
 import { shorthandOf } from "./syntax.ts"
+import { MAYBE_TEXT, withItsTexts } from "./unknown-elements.ts"
 
 /* Names. */
 
@@ -73,7 +74,8 @@ export function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
       const read = unknownReadType(ctx, node, typed)
       return "code" in read ? read : { k: "var", ref: local, type: read, span: ctxSpan(ctx, node) }
     }
-    const type = "type" in typed ? typed.type : declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
+    if (isPartName(ctx, local) && "type" in typed && typed.type.k === "str" && useTakesAbsent(ctx, node)) return { k: "var", ref: local, type: MAYBE_TEXT, span: ctxSpan(ctx, node) }
+    const type = "type" in typed ? ((isTextName(ctx, local) ? withItsTexts(ctx, typed.type) : undefined) ?? typed.type) : declared === undefined ? deferredType(typed) : withoutLostNils(ctx, declared, typeAtHandle(ctx, node))
     return { k: "var", ref: local, type: withOwnParameters(ctx, node, wholeAtOpenRecord(ctx, node, type), shorthand), span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)

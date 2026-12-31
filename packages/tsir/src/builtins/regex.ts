@@ -58,12 +58,16 @@ export function isRegExpValueType(type: TsirType): boolean {
  * of the type is covered, not only the call forms: a parameter, a field and an opaque external hold the same values. */
 export const REGEXP_MATCH_ARRAY_TYPE: TsirType = { k: "array", elem: { k: "option", some: { k: "str" }, none: "undef" }, readonly: false }
 
+/** Is `type` a list of texts that may be absent, as {@link REGEXP_MATCH_ARRAY_TYPE} is? */
+export function isMaybeTextList(type: TsirType): boolean {
+  return type.k === "array" && type.elem.k === "option" && type.elem.none === "undef" && type.elem.some.k === "str"
+}
+
 /** Whether a type is a match result `RegExpMatchArray | null` as the type mapper builds it: an option (absent as `null`)
  * of {@link REGEXP_MATCH_ARRAY_TYPE}. The forms that produce one (`RegExp.exec`, `String.match:regexp`) accept only it. */
 export function isRegExpMatchResultType(type: TsirType): boolean {
   if (type.k !== "option" || type.none !== "null") return false
-  const array = type.some
-  return array.k === "array" && array.elem.k === "option" && array.elem.none === "undef" && array.elem.some.k === "str"
+  return isMaybeTextList(type.some)
 }
 
 export type CharRange = readonly [number, number]

@@ -541,7 +541,8 @@ function isReceiverRead(expr: TsirExpr): boolean {
  * - otherwise used only as the receiver of another such statement (not inside a `finally` block, which runs after a
  *   `return x` has handed the value out), as the receiver of a call that only reads it ({@link isReceiverRead}), as the
  *   base of a field or index read (`x.length`, `x[i]`), as a spread item of an array literal (`[...x]`, a copy), as the
- *   iterable of a `for…of` whose body does not update it, and as what a `return` hands out (a move, `returnedLocal`):
+ *   iterable of a `for…of` whose body does not update it, in a test of whether it is there (`x === null`, `!x`, `if (x)`,
+ *   T-P6-356), and as what a `return` hands out (a move, `returnedLocal`):
  *   `return x`, or `return Object.freeze(x)`, which is admitted with it. The function's result is then restricted storage,
  *   which `writableResults` (`ownership/local.ts`) says of it.
  *
@@ -617,6 +618,10 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
       case "genBlock":
         visitStmts(s.body, {}, inFinally)
         return
+      case "if":
+        visitTest(s.cond, frame)
+        for (const branch of [s.then, s.else]) visitStmts(branch, frame, inFinally)
+        return
       default:
         break
     }
@@ -625,7 +630,28 @@ export function admittedLocalBuilders(body: readonly TsirStmt[], fresh: FreshRes
       else visitExpr(part as TsirExpr, frame)
     }
   }
+  /** The tests of `test`: a local that is only asked for its presence (`x === null`, `!x`, `x && x.length > 0` as a condition) gets no second name. */
+  const visitTest = (test: TsirExpr, frame: Frame): void => {
+    const asked = localOf(test)
+    if (asked !== undefined) occurrences.push({ local: asked, frame })
+    else if (test.k === "not") visitTest(test.arg, frame)
+    else if (test.k === "logic" && test.op !== "nullish") for (const side of [test.l, test.r]) visitTest(side, frame)
+    else visitExpr(test, frame)
+  }
   const visitExpr = (e: TsirExpr, frame: Frame): void => {
+    if (e.k === "not") return visitTest(e.arg, frame)
+    if (e.k === "eq") {
+      const compared = isNil(e.r) ? localOf(e.l) : isNil(e.l) ? localOf(e.r) : undefined
+      if (compared !== undefined) {
+        occurrences.push({ local: compared, frame })
+        return
+      }
+    }
+    if (e.k === "cond") {
+      visitTest(e.test, frame)
+      for (const branch of [e.then, e.else]) visitExpr(branch, frame)
+      return
+    }
     const bare = localOf(e)
     if (bare !== undefined) {
       bad.add(bare)
@@ -702,6 +728,9 @@ const isUndefinedValue = (expr: TsirExpr): boolean => {
   const ref = expr.k === "libConst" ? builtinRef(String(expr.model)) : undefined
   return ref !== undefined && ref.owner === "undefined" && ref.member === "value" && ref.placement === "value"
 }
+
+/** `null` or `undefined`, written as a value. */
+const isNil = (expr: TsirExpr): boolean => isUndefinedValue(expr) || (expr.k === "lit" && expr.value === null)
 
 /** Whether every value of `type` is a primitive, which `Map` compares by value: the key read twice is the same key. The
  * values of an enum declaration are strings. */

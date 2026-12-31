@@ -1,0 +1,26 @@
+/** T-P6-356: the program's own match array. A test for its absence gives it no second name; every other bare use does. */
+export function shifted(s: string): number { const m = s.match(/(a)(b)?/); if (m === null) return -1; m.shift(); return m.length }
+export function thrown(s: string) { const m = s.match(/(a)(b)?/); if (!m) { throw new Error("none") } m.shift(); return m }
+export function chained(s: string): number { const m = /(a)(b)?/.exec(s); m?.shift(); return m?.length ?? -1 }
+export function both(s: string): number { const m = s.match(/(a)(b)?/); if (!m || s.length > 9) return -1; m.shift(); return m.length }
+export function chosen(s: string): number { const m = s.match(/(a)(b)?/); if (undefined === s.at(0) || m == null) return -1; m.push("z"); return m === null ? 0 : m.length }
+
+export function alias(s: string): number { const m = s.match(/(a)(b)?/); if (m === null) return 0; const n = m; m.shift(); return n.length }
+export function aliasOr(s: string): number { const m = s.match(/(a)(b)?/); const n = m || []; m?.shift(); return n.length }
+export function aliasNullish(s: string): number { const m = s.match(/(a)(b)?/); const n = m ?? []; m?.shift(); return n.length }
+export function aliasAnd(s: string): number { const m = s.match(/(a)(b)?/); const n = m && m; m?.shift(); return n?.length ?? -1 }
+export function aliasChosen(s: string): number { const m = s.match(/(a)(b)?/); if (m === null) return 0; const n = s === "a" ? m : ["x"]; m.shift(); return n.length }
+export function aliasHeld(s: string): number { const m = s.match(/(a)(b)?/); if (m === null) return 0; const n = [m]; m.shift(); return n.length }
+export function later(s: string): number { const m = s.match(/(a)(b)?/); if (m === null) return 0; const f = (): number => m.length; m.shift(); return f() }
+export function given(m: RegExpMatchArray): number { m.shift(); return m.length }
+export function other(s: string, o: { [Symbol.match](s: string): RegExpMatchArray | null }): number { const m = s.match(o); if (m === null) return 0; m.shift(); return m.length }
+
+// What a member gives of the elements, with a model or without.
+export function sliced(m: RegExpMatchArray): number { return m.slice(1).length }
+export function filtered(m: RegExpMatchArray): number { return m.filter((x) => x !== "a").length }
+export function concatenated(m: RegExpMatchArray): number { return m.concat(["x"]).length }
+export function copied(m: RegExpMatchArray): number { return Array.from(m).length }
+export function mapped(m: RegExpMatchArray): number { return m.map((x) => x.length).length }
+export function ownTexts(xs: readonly string[]): number { return xs.slice(1).filter((x) => x !== "a").length }
+export function ownMapped(xs: readonly string[]): number { return xs.map((x) => x.length).length }
+export function declared(m: RegExpMatchArray): number { const rest: readonly string[] = m.slice(1); return rest.length }

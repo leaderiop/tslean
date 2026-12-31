@@ -33,3 +33,10 @@ export function commented(s: string): number {
   //@ts-ignore
   return (s.match(/a/g) ?? []).length
 }
+
+/** A match array where strings are expected, with an empty list beside it or without (T-P6-356). */
+export function alone(s: string): readonly string[] { const m = s.match(/a/g); return m === null ? ["n"] : m }
+export function listed(s: string): readonly string[] { return s.match(/[ab]/g) ?? [] }
+export function lengths(s: string): readonly number[] { return (s.match(/a+/g) ?? []).map((x) => x.length) }
+export function kept(s: string): readonly string[] { return (s.match(/[ab]/g) ?? []).filter((x) => x !== "b") }
+export function spread(s: string): readonly string[] { return ["x", ...(s.match(/a/g) ?? [])] }

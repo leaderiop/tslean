@@ -3,8 +3,10 @@ import type { Diagnostic, LocalId, Place, SourceSpan, TsirExpr, TsirStmt, TsirTy
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { BindingKind, Node, SymbolRef, TypeRef, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
 import { exactPropertyName, mapType } from "../types.ts"
-import { bindCarrierName, bindLocal, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, lowerExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
+import { bindCarrierName, bindLocal, bindPartName, bindTextName, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, lowerExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
 import { absentElementType, provenPresent, recordElementKey, refuseImplicitToString, refuseAddedIterator } from "./expr.ts"
+import { withItsTexts } from "./expr/unknown-elements.ts"
+import { isMaybeTextList } from "@ts-lean/tsir/builtins"
 import { recordWrittenValue } from "./receiver-mutation.ts"
 import { forAwaitRefusal } from "../adapters/async.ts"
 import { completesNormally } from "../tsir-completion.ts"
@@ -245,8 +247,10 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
     // that follow it, not over its own initializer, so a self-reference (a
     // recursive `const f = () => f()`) does not resolve and is refused
     // (TSL-E213) instead of naming a binding the emitted `let` does not have.
-    const bound = bindName(ctx, declView.name, type, held, mutable, init)
+    const texts = declView.type !== undefined || init === null || !isMaybeTextList(init.type.k === "option" ? init.type.some : init.type) ? undefined : withItsTexts(ctx, type)
+    const bound = bindName(ctx, declView.name, texts ?? type, held, mutable, init)
     if ("code" in bound) return bound
+    if (texts !== undefined && bound.k === "let") bindTextName(ctx, bound.id)
     out.push(bound)
   }
   return out
@@ -921,6 +925,7 @@ function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
       const binding = bindLocal(ctx, nameNode, (nameNode as unknown as { text: string }).text)
       // An item of a list of `unknown` values, whose checker type may be `any` (T-P0-79).
       if (iterable.type.k === "array" && isUnknownType(iterable.type.elem)) bindCarrierName(ctx, binding, iterable.type.elem)
+      if (isMaybeTextList(iterable.type)) bindPartName(ctx, binding)
       return { binding, body: lowerBody(ctx, view.statement) }
     }),
   )

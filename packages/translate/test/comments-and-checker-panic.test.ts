@@ -5,7 +5,6 @@ import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
-import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { leanTerm } from "./support/value-printer.ts"
 
@@ -24,7 +23,7 @@ const each = (fns: readonly string[], values: readonly unknown[]): Row[] => fns.
 
 const ROWS: readonly Row[] = [
   ...each(
-    ["counted", "byOr", "firstMatch", "bound", "first", "captures", "looped", "destructured", "inField", "commented"],
+    ["counted", "byOr", "firstMatch", "bound", "first", "captures", "looped", "destructured", "inField", "commented", "alone", "listed", "lengths", "kept", "spread"],
     ["", "xyz", "a", "b", "xabxaa"],
   ),
   ...each(["each"], [[], ["", "aa", "b"]]),
@@ -56,10 +55,5 @@ describe("an empty list as the other value of an array (T-P6-326)", () => {
     const outcome = await lean([HEADER([mod]), text, `open ${namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)}`, ...guards].join("\n"), { name: "CommentsAndCheckerPanicProbe" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
-  })
-  it("a use that needs an array of strings is refused, as the same use with no empty list is", async () => {
-    const { program } = await extractTypeValid(`${DIR}/tsconfig.refused.json`, { repoRoot: REPO })
-    const outcomes = [...translate(program.modules).declarations.values()].filter((o) => o.kind === "function")
-    expect(outcomes.map((o) => [o.id.split("#")[1], o.status === "refused" ? o.code : o.status]).toSorted()).toEqual(["alone", "kept", "lengths", "listed", "spread"].map((fn) => [fn, "TSL-E512"]))
   })
 })

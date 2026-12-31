@@ -44,12 +44,17 @@ type ResultRelation =
   | { readonly k: "view"; readonly receiver: TsirExpr } // a live iterator over the receiver's storage
   | { readonly k: "other" } // a result that may be, or be part of, any operand
 
+/** The calls that make a match array, or give `null` (T-P6-356, ECMA-262 §22.2.7.2 step 22, §22.2.6.8 step 6.e): a new array of texts at each call. It is
+ * said of the form and not of the member: `s.match(o)` gives what the `Symbol.match` of another object returns. */
+const MATCH_FORMS: ReadonlySet<string | null> = new Set(["String.match:regexp", "RegExp.exec"])
+
 /** The ONLY place in this module that reads built-in facts: the catalogue row's `result`
  * relation (`@ts-lean/tsir/builtins`, T-BLT-02). `part`, `value` and `opaque` are all "may be, or
  * be part of, any operand" here (a sound over-approximation: loud, never silent). */
 function resultRelation(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>): ResultRelation {
   const call = builtinCallOf(expr)
   if (call === undefined) return { k: "other" }
+  if (expr.k === "libCall" && MATCH_FORMS.has(expr.form)) return { k: "fresh", holds: false }
   const result = call.row.facts.result
   const receiver = expr.receiver ?? undefined
   switch (result.k) {

@@ -1,15 +1,16 @@
 import { UNKNOWN_TYPE, isUnknownType } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import { builtinRefOfOrigin, builtinRow, formById } from "@ts-lean/tsir/builtins"
+import { builtinRefOfOrigin, builtinRow, formById, isMaybeTextList, REGEXP_MATCH_ARRAY_TYPE } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, FormId } from "@ts-lean/tsir/builtins"
 import { resolveOrigin } from "../../origin.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import type { CheckerType } from "../../types.ts"
-import { carrierNameType, localOf } from "../context.ts"
+import { carrierNameType, isTextName, localOf } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { arrayElementType } from "./checker-types.ts"
 import { constantKeyValue, numberOfKey } from "./constant-value.ts"
+import { typeAt } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
 import { carrierFieldDeclared } from "./member-symbols.ts"
 import { declaredTypeOf } from "./narrowing.ts"
@@ -54,6 +55,59 @@ export function keptUnknownsType(ctx: LowerContext, node: Node, ref: BuiltinRef,
   if (receiver === null || isTypeDiagnostic(receiver.type) || !keepsElements(ref) || !narrowedToAnyList(ctx, node)) return undefined
   const list = presentType(ctx, receiver.type)
   return list.k === "array" && isUnknownType(list.elem) ? { type: UNKNOWN_LIST_TYPE } : undefined
+}
+
+/** An element of a match array. */
+export const MAYBE_TEXT: TsirType = { k: "option", some: { k: "str" }, none: "undef" }
+
+/** The members of a list that give a list with elements of it. */
+const GIVES_ITS_ELEMENTS: ReadonlySet<string> = new Set(["concat", "copyWithin", "fill", "filter", "reverse", "slice", "sort", "splice", "toReversed", "toSorted", "toSpliced", "with"])
+
+/** The list that a member of a match array gives of its elements (`m.slice(1)`), and `Array.from(m)` (T-P6-356): the checker types them `string`, and
+ * a capture that took no part is among them (EL-COMP-012 §6.1). It keeps the type that the match array has, so it is checked only where strings are
+ * asked for. `undefined` for every other call. */
+export function keptTextsType(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: TsirExpr | null, args: readonly TsirExpr[]): TypeAt | undefined {
+  if (ref.owner !== "Array" && ref.owner !== "ReadonlyArray") return undefined
+  const copied = ref.placement === "static" && ref.member === "from" && args.length === 1
+  const of = copied ? args[0]! : ref.placement === "instance" && GIVES_ITS_ELEMENTS.has(ref.member) ? receiver : null
+  if (of === null || isTypeDiagnostic(of.type)) return undefined
+  const typed = typeAt(ctx, node)
+  const texts = isMaybeTextList(presentType(ctx, of.type)) && "type" in typed ? withItsTexts(ctx, typed.type) : undefined
+  return texts === undefined ? undefined : { type: texts }
+}
+
+/** Is `list` a match array, or a list of its elements, judged without lowering it? */
+function yieldsTexts(ctx: LowerContext, list: Node): boolean {
+  const node = stripParens(list)
+  const typed = typeAt(ctx, node)
+  if ("type" in typed && isMaybeTextList(presentType(ctx, typed.type))) return true
+  const local = node.kind === SyntaxKind.Identifier ? localOf(ctx, node) : undefined
+  if (local !== undefined) return isTextName(ctx, local)
+  if (node.kind !== SyntaxKind.CallExpression) return false
+  const callee = (node as unknown as { expression: Node }).expression
+  const origin = resolveOrigin(ctx.adapter, ctx.program, callee)
+  const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
+  if (ref === undefined || ref.placement !== "instance" || ref.owner !== "Array" || !GIVES_ITS_ELEMENTS.has(ref.member)) return false
+  return callee.kind === SyntaxKind.PropertyAccessExpression && yieldsTexts(ctx, (callee as unknown as { expression: Node }).expression)
+}
+
+/** Is the parameter `position` of the callback `lambda` given an element of a match array (`m.map((x) => …)`, T-P6-356)? */
+export function takesText(ctx: LowerContext, lambda: Node, position: number): boolean {
+  const call = lambda.parent as unknown as { kind: SyntaxKind; expression: Node; arguments: readonly Node[] } | undefined
+  if (call?.kind !== SyntaxKind.CallExpression || call.arguments[0] !== lambda || call.expression.kind !== SyntaxKind.PropertyAccessExpression) return false
+  const member = call.expression as unknown as { expression: Node; name: { text: string } }
+  const at = ["reduce", "reduceRight"].includes(member.name.text) ? [1] : ["sort", "toSorted"].includes(member.name.text) ? [0, 1] : [0]
+  return at.includes(position) && yieldsTexts(ctx, member.expression)
+}
+
+/** `type`, the checker's of a list that a match array gave, or of one that may be absent, with the elements that the list has. `undefined` for any other type. */
+export function withItsTexts(ctx: LowerContext, type: TsirType): TsirType | undefined {
+  if (type.k === "option") {
+    const some = withItsTexts(ctx, type.some)
+    return some === undefined ? undefined : { ...type, some }
+  }
+  const list = isTypeDiagnostic(type) ? type : presentType(ctx, type)
+  return list.k === "array" && list.elem.k === "str" ? REGEXP_MATCH_ARRAY_TYPE : undefined
 }
 
 /** Does a form of the member `ref` give a list of the receiver's own elements? */
