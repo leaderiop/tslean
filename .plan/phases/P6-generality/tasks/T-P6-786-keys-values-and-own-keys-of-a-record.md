@@ -3,9 +3,9 @@ id: T-P6-786
 title: "`Object.keys`, `Object.values` and `Object.hasOwn` of a `Record` are refused"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2026-12-31T17:14Z
 size: M
 priority: normal
 depends_on: [T-P6-328]
@@ -26,10 +26,11 @@ touches:
   - "packages/translate/test/recorded/**"
   - "fixtures/provenance/**"
   - "spec/components/015-jscollections-semantics.md"
+  - "spec/changes/CCR-EL-791.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-791
 ---
 
 # T-P6-786 — `Object.keys`, `Object.values` and `Object.hasOwn` of a `Record` are refused
