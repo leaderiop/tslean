@@ -5,7 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { boundedToolchain, resolveLake } from "../../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../../cli/src/lean/start.ts"
 import { translate } from "../../src/translation.ts"
-import { asksAgain, isVerdict, markRecorded, printsText, probeCacheDirectory, probeKey, readRecorded, record, refuteRecorded } from "./lean-probe-cache.ts"
+import { asksAgain, isVerdict, markRecorded, printsText, probeCacheDirectory, probeKey, readRecorded, record, refuteRecorded, timeNow } from "./lean-probe-cache.ts"
 
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */
@@ -89,7 +89,7 @@ export async function lean(text: string, options: LeanOptions = {}): Promise<Lea
   const recorded = cache === null || key === null ? null : readRecorded(cache, key)
   const again = asksAgain()
   if (recorded !== null && !again) return recorded
-  const startedAt = Date.now()
+  const startedAt = Math.floor(timeNow())
   const unmark = cache !== null && key !== null && again ? markRecorded(cache, key) : null
   const built = leanBuild(workspace, buildTargets, buildTimeoutMs)
   expect(built.status, built.output).toBe(0)

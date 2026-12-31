@@ -168,12 +168,13 @@ describe("one input changed on its own is a miss", () => {
     expect(names).toEqual([
       ...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => `packages/translate/test/support/${f}`),
       "scripts/lib/marks.mjs",
+      "scripts/lib/file-time.mjs",
       ...["adapter.ts", "build-lock.ts", "diagnostics.ts", "discovery.ts", "lakefile.ts", "start.ts"].map((f) => `packages/cli/src/lean/${f}`),
     ])
     // `harnessFiles` reads the imports with one expression; TypeScript's parser gives the same files.
     const { loadedBy } = (await import(join(REPO, "scripts/lib/module-loads.mjs"))) as { loadedBy: (root: string, roots: readonly string[]) => ReadonlyMap<string, { readonly files: ReadonlySet<string> }> }
     const start = "packages/cli/src/lean/start.ts"
-    expect(names.slice(3)).toEqual([...loadedBy(REPO, [start]).get(start)!.files].sort())
+    expect(names.slice(4)).toEqual([...loadedBy(REPO, [start]).get(start)!.files].sort())
     write("harness.ts", "a")
     const key = () => probeKey(request(), {}, [join(dir, "harness.ts")])
     const before = key()
@@ -476,6 +477,55 @@ describe("the entries", () => {
     expect(readdirSync(cacheDir()).filter((f) => ["a.json", "b.json", "c.json"].includes(f))).not.toContain("a.json")
     expect(readdirSync(cacheDir())).toContain("e.json")
     expect(readdirSync(cacheDir()).length).toBeLessThan(4)
+  })
+
+  /** The clock of a lone record run (`scripts/lib/test-record-clock.mjs`): only `Date` moves. */
+  const ahead = async <T>(work: () => Promise<T>): Promise<T> => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1000 * 86_400_000 })
+    try {
+      return await work()
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+  const begun = (entry: string): number => (JSON.parse(readFileSync(entry, "utf8")) as { readonly startedAt: number }).startedAt
+
+  it("an answer that is made or used under a moved date has the time of the machine, and a mark ends it (T-P6-763)", async () => {
+    await ahead(run)
+    const [entry] = entries()
+    expect(Math.abs(begun(entry!) - Date.now())).toBeLessThan(600_000)
+    utimesSync(entry!, new Date(0), new Date(0))
+    await ahead(run)
+    expect(elaborations()).toBe(1)
+    expect(Math.abs(statSync(entry!, { throwIfNoEntry: false })!.mtimeMs - Date.now())).toBeLessThan(600_000)
+    // The mark of a run that was ended, made under the right date and under the moved one: both end what was there, and nothing that comes later.
+    for (const [starts, marked] of [[2, async (work: () => Promise<unknown>) => work()], [3, ahead]] as const) {
+      await marked(async () => markRecorded(cacheDir(), entry!.slice(cacheDir().length + 1, -".json".length)))
+      await new Promise((next) => setTimeout(next, 20)) // more than one tick of the kernel's clock
+      await run()
+      await run()
+      expect(elaborations()).toBe(starts)
+    }
+  })
+
+  it("an answer that says that it began after its file was made does not count, and is made anew", async () => {
+    await run()
+    const [entry] = entries()
+    const key = entry!.slice(cacheDir().length + 1, -".json".length)
+    record(cacheDir(), key, { status: 0, output: "of a moved clock" }, Date.now() + 1000 * 86_400_000)
+    expect(readRecorded(cacheDir(), key)).toBeNull()
+    expect((await run()).output).toBe("")
+    expect(elaborations()).toBe(2)
+    expect(begun(entry!)).toBeLessThanOrEqual(Date.now())
+  })
+
+  it("a last use in the future is no use later than the kernel saw it", async () => {
+    const limits = { entries: 100, bytes: 1_000_000, sweepEvery: 1 }
+    record(cacheDir(), "future", { status: 0, output: "" }, 1, limits)
+    utimesSync(join(cacheDir(), "future.json"), new Date(Date.now() + 1e11), new Date(Date.now() + 1e11))
+    await new Promise((next) => setTimeout(next, 20))
+    for (const key of ["a", "b"]) record(cacheDir(), key, { status: 0, output: "" }, 1, { ...limits, entries: 2 })
+    expect(entries().map((entry) => entry.slice(cacheDir().length + 1)).filter((name) => name.endsWith(".json")).sort()).toEqual(["a.json", "b.json"])
   })
 
   it("a process sweeps at its first write: most write fewer entries than lie between two sweeps", async () => {

@@ -1,16 +1,19 @@
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
 import { readLakefile } from "../../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../../cli/src/lean/start.ts"
 // @ts-expect-error -- a plain ES module of the scripts, with no declaration file
 import { counts, mark, newRun, unmark } from "../../../../scripts/lib/marks.mjs"
+// @ts-expect-error -- the same
+import { timeOfFiles } from "../../../../scripts/lib/file-time.mjs"
 
 // The Node functions of this file that the workspace's small ambient stubs do not declare.
 declare module "node:fs" {
   export function renameSync(from: string, to: string): void
   export function utimesSync(path: string, atime: Date, mtime: Date): void
-  export function statSync(path: string, options: { readonly throwIfNoEntry: false }): { readonly mtimeMs: number; readonly size: number; isFile(): boolean; isDirectory(): boolean } | undefined
+  export function statSync(path: string, options: { readonly throwIfNoEntry: false }): { readonly mtimeMs: number; readonly ctimeMs: number; readonly size: number; isFile(): boolean; isDirectory(): boolean } | undefined
 }
 declare module "node:path" {
   export function isAbsolute(path: string): boolean
@@ -40,6 +43,9 @@ declare module "node:path" {
  */
 export const LEAN_PROBE_CACHE_ENV = "TSL_LEAN_PROBE_CACHE"
 
+/** The clock that nothing moves; the stubs of the workspace do not declare it. */
+declare const performance: { readonly timeOrigin: number; now(): number }
+
 type Env = Readonly<Record<string, string | undefined>>
 
 const isThere = (path: string): boolean => statSync(path, { throwIfNoEntry: false }) !== undefined
@@ -64,11 +70,20 @@ const OFF = "OFF"
 /** Inside the directory: what a test reads there is no input of its own (`toolFolders` of scripts/lib/test-record.mjs). */
 const marksOf = (dir: string): string => join(dir, "marks")
 
+/** Now, as the kernel gives it to a new file, in ms. A lone record run moves `Date` by 1000 days (`scripts/lib/test-record-clock.mjs`) and shares this store: on
+ * 2026-12-31 a third of the answers said that they began in 2029, and no mark could end them (T-P6-763). */
+export function timeNow(): number {
+  const now = timeOfFiles(tmpdir()) as number | null
+  if (now === null) throw new Error(`there is no folder for temporary files: ${tmpdir()}`)
+  return now
+}
+
 /** Says that no answer to `key` counts that was asked for until now, and gives what takes that back. */
 export function markRecorded(dir: string, key: string): () => void {
   const run = newRun()
   try {
-    mark(marksOf(dir), key, run)
+    // Rounded up, and the beginning of an answer down: in the same millisecond the mark ends it.
+    mark(marksOf(dir), key, run, Math.ceil(timeNow()))
   } catch (error) {
     // A directory that cannot be written keeps nothing. But an answer that is there would go on counting.
     if (isThere(entryPath(dir, key))) throw error
@@ -285,7 +300,7 @@ export function harnessFiles(): readonly string[] {
   for (const file of port) {
     for (const [, types, next] of readFileSync(file, "utf8").matchAll(/^(?:import|export)( type)? [^"]*"(\.[^"]+)"/gm)) if (types === undefined) port.add(resolve(file, "..", next!))
   }
-  return [...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => join(import.meta.dirname, f)), resolve(import.meta.dirname, "../../../../scripts/lib/marks.mjs"), ...[...port].sort()]
+  return [...["lean-probe.ts", "lean-probe-cache.ts"].map((f) => join(import.meta.dirname, f)), ...["marks.mjs", "file-time.mjs"].map((f) => resolve(import.meta.dirname, "../../../../scripts/lib", f)), ...[...port].sort()]
 }
 
 /** The variables that change which compiler runs, what it finds, or how it runs. */
@@ -354,8 +369,11 @@ export function readRecorded(dir: string, key: string): RecordedOutcome | null {
   try {
     const { status, output, startedAt, sum } = JSON.parse(readFileSync(path, "utf8")) as { readonly status: number; readonly output: string; readonly startedAt: number; readonly sum: string }
     if (typeof status !== "number" || typeof output !== "string" || sum !== checksum(key, { status, output }, startedAt) || !counts(marksOf(dir), key, startedAt)) return null
+    // It cannot have begun after its file was made: that time is of a moved clock, and no mark would end it.
+    if (startedAt > statSync(path, { throwIfNoEntry: false })!.ctimeMs) return null
     try {
-      const now = new Date()
+      // Not `Date`, see `timeNow`. This clock stands still while the machine sleeps, which is good enough for an order.
+      const now = new Date(performance.timeOrigin + performance.now())
       utimesSync(path, now, now) // the size bound drops the least recently used first
     } catch {
       // another process dropped it, or the directory is read-only: the entry read is good
@@ -389,10 +407,12 @@ export function record(dir: string, key: string, outcome: RecordedOutcome, start
   }
 }
 
+/** The last use is the time that a reader gave the file, and never later than the kernel's own time of that change: a date in the future would keep an
+ * answer for good. */
 function sweep(dir: string, limits: typeof PROBE_CACHE_LIMITS): void {
   const files = readdirSync(dir)
     .map((name) => ({ path: join(dir, name), stat: statSync(join(dir, name), { throwIfNoEntry: false }) }))
-    .flatMap(({ path, stat }) => (stat?.isFile() === true && path !== join(dir, OFF) ? [{ path, bytes: stat.size, used: stat.mtimeMs }] : []))
+    .flatMap(({ path, stat }) => (stat?.isFile() === true && path !== join(dir, OFF) ? [{ path, bytes: stat.size, used: Math.min(stat.mtimeMs, stat.ctimeMs) }] : []))
     .sort((a, b) => b.used - a.used)
   let bytes = 0
   for (const [index, file] of files.entries()) {
