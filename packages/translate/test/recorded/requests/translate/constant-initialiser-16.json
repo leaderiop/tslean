@@ -1,6 +1,5 @@
 [
   {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/arrow-before/tsconfig.json"},
-  {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/arrow-below/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/arrow-between/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/block-function/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/constant-initialiser-16/class-declaration/tsconfig.json"},

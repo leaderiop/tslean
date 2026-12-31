@@ -765,6 +765,17 @@ export function e253(): number {
 }
 ```
 
+### TSL-E254: A comment silences an error of TypeScript that says the types are wrong
+
+Instead: Repair what TypeScript reports without the comment. What is said of the program rests on its types.
+
+```ts
+export function e254(width: bigint): string {
+  // @ts-ignore TypeScript reports the argument. JavaScript throws here when it runs.
+  return "ab".padEnd(width)
+}
+```
+
 ### TSL-E260: A contract cannot be read
 
 Instead: Write `//@ requires <condition>`, `//@ ensures <condition on __result and the parameters>` or `//@ exact <parameter>`.

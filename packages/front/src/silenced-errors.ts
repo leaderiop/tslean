@@ -3,7 +3,7 @@ import type { LateRefusal } from "./diagnostics.ts"
 import type { DeclarationOutcome } from "./lower/module.ts"
 import { hasModifier, isFunctionLike, isModule, isWrapper } from "./lower/syntax-shape.ts"
 import type { LoadedProject, SilencedError } from "./project.ts"
-import { relativeToRoot, spanOf } from "./span.ts"
+import { relativeToRoot } from "./span.ts"
 import { SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile, type TypeFact, type TypeRef } from "./tsapi.ts"
 
 /* What a comment silences (T-P6-762). Under `@ts-ignore` or `@ts-expect-error` a value can have another type than its place, and all that is
