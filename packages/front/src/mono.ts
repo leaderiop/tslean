@@ -90,7 +90,7 @@ export interface SelfCall {
   /** The instance the call stands in → the instance it calls. The first is the whole key ({@link InstanceKey}) of its type arguments as the module of
    * the generic maps them, which is how they are bound while it is lowered: a record of another module can have another name there. Records of
    * two modules can have one name there, and then their instances have one body: the call is of the first. `undefined` where a conditional type could tell
-   * them apart. */
+   * them apart, and where the call resolves in no way in one of them. */
   readonly within: ReadonlyMap<string, MonoInstance | undefined>
 }
 
@@ -736,6 +736,8 @@ function planSelfCalls(
   })
   // The calls from outside alone are more than the cap: that is said of them.
   if (tuples.size > cap) return undefined
+  // Calls in an instance whose type arguments have no key here: nobody can say whether another instance has the same.
+  const unplaced = new Set<Map<string, MonoInstance | undefined>>()
   // A map visits what is added to it on the way.
   for (const bindings of tuples.values()) {
     const under = new Map(generic.typeParamNames.map((name, i) => [ids[i]!, bindings.get(name)!] as const))
@@ -744,19 +746,29 @@ function planSelfCalls(
     for (const { call, file, within, conditional } of found) {
       // The call stands in the module of the generic.
       const bound = generic.typeParamNames.map((name) => boundIn(file, bindings.get(name)!, mapArg))
-      if (!bound.every((type) => type !== null)) continue
+      if (!bound.every((type) => type !== null)) {
+        unplaced.add(within)
+        continue
+      }
       const here = instanceKey(bound).whole
       let tuple: ResolvedTuple | UnresolvedTuple
       try {
         tuple = resolveTuple(call, generic, adapter, mapHere, file)
       } catch (error) {
         if (!(error instanceof CheckerPanicError)) throw error
+        within.set(here, undefined)
         continue
       }
-      if ("unresolved" in tuple) continue
+      if ("unresolved" in tuple) {
+        within.set(here, undefined)
+        continue
+      }
       const same = generic.typeParamNames.map((name, i) => isParameter(adapter, tuple.bindings.get(name)!, ids[i]!))
       // The checker resolves a conditional type of the signature for each call from outside, and not for the arguments of this one.
-      if (conditional && same.includes(false)) continue
+      if (conditional && same.includes(false)) {
+        within.set(here, undefined)
+        continue
+      }
       const passed = new Map(generic.typeParamNames.map((name) => [name, boundWithin(tuple.bindings.get(name)!, under)] as const))
       const instance = instanceFor(generic, { ...tuple, bindings: passed })
       // `encoded` can say that only `1 | 2` is passed, where another call of the instance around it passes any number. A copy says nothing of the kind,
@@ -764,11 +776,15 @@ function planSelfCalls(
       for (const [i, name] of generic.typeParamNames.entries()) if (!same[i]!) planned.uses.get(tuple.key)!.get(name)!.push(structuredClone(tuple.bindings.get(name)!.encoded))
       if (!tuples.has(tuple.key)) tuples.set(tuple.key, passed)
       if (tuples.size > cap) return `polymorphic recursion: its calls of itself lead to more than ${cap} different tuples of type arguments`
-      if (instance === undefined) continue
       if (!within.has(here)) within.set(here, instance)
-      else if (conditional && within.get(here)?.id !== instance.id) within.set(here, undefined)
+      const called = within.get(here)
+      if (called === undefined || called.id === instance?.id) continue
+      if (conditional || instance === undefined) within.set(here, undefined)
+      // This instance calls the first one too, with values of its own.
+      else for (const types of planned.uses.get(called.key)!.values()) types.push(structuredClone(types[0]!))
     }
   }
+  for (const within of unplaced) within.clear()
   return undefined
 }
 

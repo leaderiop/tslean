@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { valuePlaceKey, type DeclaredValues, type TsirFunction } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/extract.ts"
 import { memoInTests } from "./support/extract-cache.ts"
+import { run } from "./support/lower-panic-sweep.ts"
 
 /** T-P6-327: an interface with a string index signature is the dictionary that the type literal of the same members is, and a call that a generic
  * makes of itself is resolved in each of its instances. */
@@ -136,4 +137,30 @@ describe("a generic that calls itself", () => {
     const { outcomesOf } = await extraction()
     expect(outcomesOf("self-calls.ts")).toMatchObject({ clash: "refused TSL-E122", clashes: "refused TSL-E217" })
   })
+})
+
+describe("instances whose type arguments are the same in the module of the generic", () => {
+  const TWO = `${DIR}/two-modules`
+
+  it("get what each of them passes: the first of the two gets any number from the second", async () => {
+    const { declaredValues, program }: Extracted = await extractTypeValid(`${TWO}/tsconfig.json`, { repoRoot: REPO, schemaDomains: true })
+    const instances = program.modules.find((module) => module.path === `${TWO}/generics.ts`)!.functions.filter(({ name }) => name.startsWith("few__"))
+    const first = instances.find(({ name }) => name.includes("first.ts"))!
+    const called = instances.map(({ body }) => JSON.stringify(body)).filter((body) => body.includes(JSON.stringify(first.id)))
+    expect([instances.length, called.length]).toEqual([2, 2])
+    expect(declaredValues.get(valuePlaceKey({ owner: `v:${TWO}/first.ts#one`, path: [1] }))).toEqual({ k: "values", values: [1, 2] })
+    expect(declaredValues.get(valuePlaceKey({ owner: first.id, path: [1] }))).toBeUndefined()
+  }, 120_000)
+
+  it("are refused both where a conditional type could tell them apart, also when the checker loses an answer about the call of one", async () => {
+    const target = { fixture: "record-keys-and-index-signatures/two-modules" }
+    const kept = ({ outcomes }: Awaited<ReturnType<typeof run>>): readonly (string | undefined)[] => ["first", "second"].map((file) => outcomes[`v:${TWO}/${file}.ts#kept`])
+    const base = await run(target, undefined, true)
+    expect(kept(base)).toEqual(["refused:TSL-E217", "refused:TSL-E217"])
+    const asked = base.keys.flatMap((key, at) => (key.startsWith("resolvedSignature @ src/mono.ts:") ? [at] : []))
+    expect(asked.length).toBeGreaterThan(4)
+    const both: number[] = []
+    for (const at of asked) if (kept(await run(target, at)).every((outcome) => outcome === "extracted:")) both.push(at)
+    expect(both).toEqual([])
+  }, 300_000)
 })
