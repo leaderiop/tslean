@@ -30,3 +30,13 @@ Its 24 places are in 17 declarations of qadi. The first refusal of each:
 | TSL-E101, E104, E115, E205, E230 | 1 each | 5 |
 
 No cause stands before most of them.
+
+## The largest first causes in qadi
+Counted by the first refusal of each of the 509 refused declarations of qadi core. What stands behind the first cause was not measured, so these are no promised gains.
+
+| First cause | Declarations | Task |
+|---|---:|---|
+| TSL-E101, an `unknown` value that is used | 94 | not looked up; one code with many forms |
+| TSL-E122, a generic function that no call gives a type | 52 | T-P11-21 is the nearest: one Lean definition with a type variable, for a generic that only moves values. How many of the 52 do no more than that was not counted |
+| TSL-E217, only another declaration is refused | 44 | the task of that declaration |
+| TSL-E401, `.pipe` | 37 | T-P15-03, which waits for T-P11-21 and T-P9-08 |
