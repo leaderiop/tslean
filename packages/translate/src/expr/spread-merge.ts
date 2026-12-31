@@ -97,7 +97,8 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
         } else acc = slot.optional ? found : `(${found}.getD ${acc})`
       } else for (const s of refining) acc = spreadReadAt(s.read(), s.source, slot, ctx, acc)
       if (acc === undefined) {
-        if (!slot.optional) return refuseMissing(slot.name)
+        if (!slot.optional && expr.sources.some((source) => source.k === "when")) return refuseMissing(slot.name)
+        if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal without a conditional spread that misses a required property)`)
         acc = absentAt(slot)
       }
       return { name: projName(slot.name), value: acc }
