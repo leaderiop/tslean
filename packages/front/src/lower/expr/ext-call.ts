@@ -12,7 +12,7 @@ import { lowerExpr } from "../context.ts"
 import { callTypeAtItsPlace } from "./demanded-type.ts"
 import { deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { keptTextsType } from "./unknown-elements.ts"
+import { keptTextsType, refuseFoldFromText } from "./unknown-elements.ts"
 
 /* A call of a library or a package that no form models: an opaque external. */
 
@@ -51,6 +51,8 @@ export function extCallReceiverNode(
  * a different program (T-P0-29/T-P0-30). */
 export function lowerExtCall(ctx: LowerContext, site: CallSite, origin: Extract<Origin, { readonly k: "lib" | "package" }>, receiverNode: Node | undefined, receiver: TsirExpr | null): Lowered {
   const { node, callee, argumentNodes, args, calleeName, ref } = site
+  const fold = ref === undefined ? undefined : refuseFoldFromText(ctx, node, ref, receiver, args)
+  if (fold !== undefined) return fold
   const type = deferredType((ref === undefined ? undefined : keptTextsType(ctx, node, ref, receiver, args)) ?? callTypeAtItsPlace(ctx, node) ?? typeAt(ctx, node))
   // What the library's declaration only claims of the call is no fact (T-P6-301): a call that breaks the claim is refused, after
   // the rules of an opaque call, which keep their codes.

@@ -9,17 +9,18 @@ const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.re
 const DIR = "packages/front/test/fixtures/match-array-as-strings"
 const REL = `${DIR}/input.ts`
 
-/** The writes of a match array that has a second name, or is not the program's own. */
+/** The writes of a match array that has a second name, or is not the program's own, and the folds that start from an element. */
 const REFUSED: Readonly<Record<string, string>> = {
   alias: "TSL-E313", aliasOr: "TSL-E313", aliasNullish: "TSL-E313", aliasAnd: "TSL-E313", aliasChosen: "TSL-E313", aliasHeld: "TSL-E313", later: "TSL-E313", given: "TSL-E313",
   other: "TSL-E102", andTested: "TSL-E313",
+  unseeded: "TSL-E214", unseededTail: "TSL-E214", unseededByName: "TSL-E214", unseededRight: "TSL-E214", unseededFirst: "TSL-E214", unseededMaybe: "TSL-E214",
 }
 
 it("a match array is written where it has no second name, and a test for its absence is none", async () => {
   const { outcomes } = await extractCached(`${DIR}/tsconfig.json`, ROOT)
   const refused = outcomes.filter((o) => o.status === "refused").map((o) => [o.decl.split("#")[1], o.codes[0]])
   expect(Object.fromEntries(refused)).toEqual(REFUSED)
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "extracted").length).toBe(25)
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status === "extracted").length).toBe(29)
 })
 
 const TEXT: TsirType = { k: "str" }

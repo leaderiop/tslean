@@ -264,6 +264,10 @@ Until then the elements keep the type that they have, whatever the checker calls
   hold a `string | undefined`. A use that JavaScript defines on `undefined` (`x === undefined`, `x ?? "-"`, `!x`, `typeof x`,
   `` `${x}` ``) has its value; any other (`x.length`) reads a string, and is a model failure on an absent one, where JavaScript throws or goes on with `undefined`.
 - A function that is named at the call (`m.map(size)`) and takes a `string` is given one, or the call is a model failure.
+- The list that a callback takes as its last parameter (`(x, i, all) => …`) is asked for strings as a whole: the call is a model failure where any
+  element is absent, also for `all[i] === undefined`.
+- `reduce` and `reduceRight` without an initial value are refused `TSL-E214`: the first accumulator is an element, which may be `undefined` where the
+  checker says `string`. With an initial value, or of a local that is declared a list of strings, they are admitted.
 
 A match array is new at each call of `match` and `exec` (§22.2.7.2 step 22, §22.2.6.8 step 6.e), so a local that holds one is a builder
 (EL-COMP-007 §4a): `m.shift()` is admitted where `m` has no second name. This is said of the forms with a regular expression; `s.match(o)` gives what the

@@ -1,12 +1,12 @@
 import { UNKNOWN_TYPE, isUnknownType } from "@ts-lean/tsir"
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import type { Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { builtinRefOfOrigin, builtinRow, formById, isMaybeTextList, REGEXP_MATCH_ARRAY_TYPE } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, FormId } from "@ts-lean/tsir/builtins"
 import { resolveOrigin } from "../../origin.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import type { CheckerType } from "../../types.ts"
-import { carrierNameType, isTextName, localOf } from "../context.ts"
+import { carrierNameType, isTextName, localOf, refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import { arrayElementType } from "./checker-types.ts"
 import { constantKeyValue, numberOfKey } from "./constant-value.ts"
@@ -96,6 +96,17 @@ export function keptTextsType(ctx: LowerContext, node: Node, ref: BuiltinRef, re
   const typed = typeAt(ctx, node)
   const texts = isMaybeTextList(presentType(ctx, of.type)) && "type" in typed ? withItsTexts(ctx, typed.type) : undefined
   return texts === undefined ? undefined : { type: texts }
+}
+
+/** The refusal of a call that folds a match array, or a list of its elements, from its first element on (`m.reduce(f)`: no initial value). That
+ * element may be `undefined`, and it is the first accumulator, which the checker types `string`: what the callback asks of it (`a === undefined`)
+ * would be answered by the type. `undefined` for every other call. */
+export function refuseFoldFromText(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: TsirExpr | null, args: readonly TsirExpr[]): Diagnostic | undefined {
+  const start = builtinRow(ref).facts.valueArgs?.find((flow) => flow.into === "accumulator")
+  if (start === undefined || start.arg < args.length || receiver === null || isTypeDiagnostic(receiver.type) || !isMaybeTextList(presentType(ctx, receiver.type))) return undefined
+  const written = operandNode(node, "receiver")
+  if (written === undefined || saysAbsent(ctx, written)) return undefined
+  return refuseExpr(ctx, "TSL-E214", node, `${ref.member} of the elements of a match array without an initial value: the first element is the first accumulator, and it is \`undefined\` where a capture took no part. Give an initial value, or make it a list of strings first (\`const xs: string[] = m\`)`)
 }
 
 /** Is `list` a match array, or a list of its elements, judged without lowering it? */

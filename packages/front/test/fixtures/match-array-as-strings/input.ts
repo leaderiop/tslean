@@ -41,3 +41,15 @@ export function nullFirst(s: string): number { const m = s.match(/(a)(b)?/); if 
 export function named(m: RegExpMatchArray): number { const xs = m.slice(1); return xs.map((y) => (y ?? "").length).length }
 export function namedRead(m: RegExpMatchArray): number { const xs = m.slice(1); return xs.length }
 export function declaredMapped(m: RegExpMatchArray): number { const xs: readonly string[] = m.slice(1); return xs.map((y) => y.length).length }
+
+const joinTwo = (a: string, x: string): string => a + x
+export function unseeded(s: string): string { const m = s.match(/a/g); return m === null ? "n" : m.reduce((a, x) => a + x) }
+export function unseededTail(s: string): string { const m = s.match(/(b)?(a)/); return m === null ? "n" : m.slice(1).reduce((a, x) => (a === undefined ? "W" : a + (x ?? "U"))) }
+export function unseededByName(s: string): string { const m = s.match(/a/g); return m === null ? "n" : m.reduce(joinTwo) }
+export function unseededRight(s: string): string { const m = s.match(/(b)?(a)/); return m === null ? "n" : m.slice(1).reduceRight((a, x) => a + (x ?? "U")) }
+export function unseededFirst(m: RegExpMatchArray): string { const rest = m.slice(1); return rest.reduce((a) => a) }
+export function unseededMaybe(s: string): string { return (s.match(/a/g) ?? []).reduce((a, x) => a + x) }
+/** A list of strings, or one that says itself what it holds, is folded from its first element. */
+export function ownFold(xs: readonly (string | undefined)[]): string | undefined { return xs.reduce((a, x) => a ?? x) }
+export function stringsFold(m: RegExpMatchArray): string { const xs: readonly string[] = m; return xs.reduce((a, x) => a + x) }
+export function foldedRight(m: RegExpMatchArray): string { return m.slice(1).reduceRight((a, x) => a + (x ?? "_"), "") }
