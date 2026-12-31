@@ -117,6 +117,9 @@ function lowerStatement(ctx: LowerContext, node: Node): LoweredStatements {
     case SyntaxKind.Block:
       return lowerBlock(ctx, node)
     case SyntaxKind.EmptyStatement:
+    // A type has no effect, and what uses it asks the checker for it, by its declaration and not by its name (T-P6-325).
+    case SyntaxKind.TypeAliasDeclaration:
+    case SyntaxKind.InterfaceDeclaration:
       return []
     case SyntaxKind.VariableStatement:
       return lowerVariableStatement(ctx, node)

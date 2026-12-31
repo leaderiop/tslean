@@ -31,6 +31,14 @@ const ofText = async (text: string) => {
   return { module: program.modules[0], messages: program.diagnostics.map((d) => d.message), codes: Object.fromEntries(outcomes.map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), o.status === "refused" ? o.codes.join(",") : o.status])) }
 }
 
+describe("a type declared in a body (T-P6-325)", () => {
+  it("has no effect; an enum, a class or a function there has one and is refused", async () => {
+    expect(await outcomesOf(DIR, "bodies.ts")).toEqual({
+      withType: "extracted", withEnum: "TSL-E230", withConstEnum: "TSL-E230", withClass: "TSL-E230", withFunction: "TSL-E232", withAny: "TSL-E100",
+    })
+  })
+})
+
 describe("a default of a parameter of a constructor (T-P6-325)", () => {
   it("is read as in a function; overloads, a parameter property and a type that cannot tell `undefined` stay refused", async () => {
     expect(await outcomesOf(DIR, "defaults.ts")).toEqual({
