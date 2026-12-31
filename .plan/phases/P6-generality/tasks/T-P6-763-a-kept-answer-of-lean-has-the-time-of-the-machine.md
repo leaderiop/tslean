@@ -14,6 +14,7 @@ touches:
   - "packages/translate/test/support/lean-probe-cache.ts"
   - "packages/translate/test/support/lean-probe.ts"
   - "packages/translate/test/lean-probe-cache.test.ts"
+  - ".reports/tsl/drt/mutation.json"
 kpis: []
 adrs: []
 evidence: []
