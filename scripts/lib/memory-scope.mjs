@@ -421,6 +421,9 @@ export const belowLanding = (pid = process.pid, read = text) => isBelow(/(?:^|\0
 /** Does a landing or the check of main wait for this process? Only then may it go before all others (`--train` of scripts/heavy.mjs). */
 export const mayGoFirst = (pid = process.pid, read = text) => belowLanding(pid, read) || isBelow(/\/tslean-sentinel\/sentinel\.sh\0/, pid, read)
 
+/** Is this process a part of what is run ahead of the gate of a round: the long generators, or what the gate would have to run first (T-P6-794)? */
+export const belowPreparation = (pid = process.pid, read = text) => isBelow(/scripts\/(?:run-generators\.mjs\0--long|gate\.mjs\0(?:[^\0]*\0)*?--prepare)\0/, pid, read)
+
 /** Is `words` in the command line of this process or of one of those that started it? */
 function isBelow(words, pid, read) {
   for (let at = pid, left = 64; at > 1 && left > 0; left--) {

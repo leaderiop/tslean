@@ -347,6 +347,36 @@ describe("heavy.mjs: a suite of a task gives way to a landing (T-P6-662)", () =>
     for (const slot of [held, maker]) slot.release()
   })
 
+  it.each([["done", true], ["review", false]])("what runs ahead of a gate says that it prepares a round when each task of the tree is done: %s (T-P6-794)", async (status, prepares) => {
+    const repository = path.join(dir, "repository")
+    const git = (...args: string[]) => outputOf("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: repository })
+    const task = (name: string, is: string) => writeFileSync(path.join(repository, ".plan/phases/P0/tasks", `${name}-x.md`), `---\nid: ${name}\nstatus: ${is}\n---\nstatus: done\n`)
+    mkdirSync(path.join(repository, ".plan/phases/P0/tasks"), { recursive: true })
+    git("init", "-q", "-b", "main")
+    task("T-P0-01", "claimed")
+    git("add", "-A")
+    git("commit", "-q", "-m", "0")
+    git("switch", "-q", "-c", "round")
+    task("T-P0-02", "done")
+    task("T-P0-03", status)
+    git("add", "-A")
+    git("commit", "-q", "-m", "1")
+    const proc = path.join(dir, "proc")
+    mkdirSync(path.join(proc, "20"), { recursive: true })
+    writeFileSync(path.join(proc, "20/cmdline"), "node\0scripts/gate.mjs\0--prepare\0")
+    writeFileSync(path.join(proc, "20/status"), "PPid:\t1\n")
+    // A landing and a run that stands back are live, so it waits and its ticket can be read.
+    const live = [await acquireSlot({ dir: slots, kind: "suite", train: true, low: false }), await acquireSlot({ dir: slots, kind: "suite", low: true })]
+    const script = 'mkdir -p "$1/$$" && printf "PPid:\\t20\\n" > "$1/$$/status" && shift && exec "$@"'
+    const child = spawn("sh", ["-c", script, "sh", proc, process.execPath, HEAVY, "--kind", "suite", "--", "true"], { cwd: repository, env: environment({ TSL_HEAVY_PROC: proc }), stdio: "ignore" })
+    children.push(child)
+    await until(() => expect(outputOf(process.execPath, [HEAVY, "--status"], { env: environment() })).toMatch(/^waiting 1: suite \(stands back\)/m))
+    expect(outputOf(process.execPath, [HEAVY, "--status"], { env: environment() }).includes("(stands back) (prepares a round)")).toBe(prepares)
+    for (const slot of live) slot.release()
+    await exited(child)
+    expect(child.exitCode).toBe(0)
+  })
+
   it.each([["--train"], []])("a suite below a gate goes on, with and without --train (%s)", async (...flags) => {
     const proc = path.join(dir, "proc")
     mkdirSync(path.join(proc, "20"), { recursive: true })

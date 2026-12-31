@@ -96,7 +96,7 @@ describe("which run is next", () => {
 
 describe("a run that stands back holds no place that another run waits for (T-P6-447)", () => {
   const NOW = 10_000_000_000
-  type Ticket = { token: string; kind: string; low: boolean; startedAt: number; train?: boolean; stress?: boolean; generator?: boolean }
+  type Ticket = { token: string; kind: string; low: boolean; startedAt: number; train?: boolean; stress?: boolean; generator?: boolean; prepares?: boolean }
   const ticket = (token: string, minutesAgo: number, extra: object = {}): Ticket => ({ token, kind: "suite", low: false, train: false, stress: false, startedAt: NOW - minutesAgo * 60_000, ...extra })
   const low = (token: string, minutesAgo: number, extra: object = {}) => ticket(token, minutesAgo, { low: true, ...extra })
   const lows = (count: number) => Array.from({ length: count }, () => ({ kind: "suite", low: true }))
@@ -145,6 +145,20 @@ describe("a run that stands back holds no place that another run waits for (T-P6
     const waiting = low("maker", 2, { generator: true })
     expect(next([], low("task", 10), waiting), "nor does one that came first, while it waits").toEqual(["maker"])
     expect(next([], low("task", LOW_YIELD_MS / 60_000), waiting), "one that has waited long does").toEqual(["task", "maker"])
+  })
+  it("the preparation of a round goes before the runs of authors, after what a landing could start now, and ends none that is live (T-P6-794)", () => {
+    const long = low("long", 0, { generator: true, prepares: true })
+    const throwFree = low("throw-free", 0, { prepares: true })
+    const ofAuthor = low("author", LOW_YIELD_MS / 60_000 + 5, { generator: true })
+    const landing = ticket("landing", 0, { train: true })
+    expect(next([], ofAuthor, low("task", 60), long)).toEqual(["long"])
+    expect(next([], ofAuthor, low("task", 60), throwFree)).toEqual(["throw-free"])
+    expect(next([], long, low("other", 1, { prepares: true })), "of two preparations the first").toEqual(["other"])
+    expect(next([], long, landing), "the landing first").toEqual(["landing"])
+    expect(next(others(4), long, landing), "one that has no place is not held up").toEqual(["long"])
+    expect(next([{ kind: "suite", low: true, generator: true }], long, ofAuthor), "the generator of an author is live").toEqual([])
+    expect(next([...lows(1), { kind: "suite", low: false, train: true }], throwFree), "beside a landing one is enough").toEqual([])
+    expect(next(others(1), throwFree)).toEqual(["throw-free"])
   })
   it("after a time it starts beside landings that follow one another for hours", () => {
     const waited = LOW_YIELD_MS / 60_000

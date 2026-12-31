@@ -50,10 +50,11 @@ import { setTimeout } from "node:timers/promises"
 import { acquireSlot, capTestWorkers, defaultSlotDir, describeQueue, heldAdmission, IDLE_WINDOW_MS, idleShare, KEEP_READING_MS, keepReading, MAX_START_LOAD, MAX_START_PRESSURE, MEMORY_PER_LIVE_SUITE, WIDE_MEMORY, MEMORY_WAIT_MS, MIN_START_IDLE, mustGiveWay, processStart, readAvailableMemory, readCpuTimes, readLowWeight, readMemoryPressure, reapStaleSlots, RUN_KINDS, START_MEMORY, yieldedShare } from "./lib/check-slots.mjs"
 import { endWith, outputTaken } from "./lib/end-of-output.mjs"
 import { isGenerator } from "./lib/generators.mjs"
-import { belowGate, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, memoryOfTree, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
+import { belowGate, belowPreparation, describeDeath, describeUse, diedOfMemory, endScope, killTree, LIVE_DIR, liveFiles, machineMemory, mayGoFirst, memoryOfTree, MEMORY_LIMITS, reportsLive, scoped, sliceOfRuns, watchScope, watchTree } from "./lib/memory-scope.mjs"
 import { mustRun } from "./lib/net.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { newRun } from "./lib/marks.mjs"
+import { isReviewed } from "./lib/reviewed-tree.mjs"
 import { begunOf, STOP } from "./lib/run-marks.mjs"
 import { FRESH_TESTS } from "./lib/test-reuse.mjs"
 import { changesOf, PARTS, partArgument, SPLIT_PACKAGE, waitsForStress } from "./lib/stress-lane.mjs"
@@ -346,6 +347,8 @@ process.on("exit", () => rmSync(live, { recursive: true, force: true }))
 const generates = isGenerator(command)
 /** A suite of a task gives way (T-P6-662). One that a landing or the watcher of main has started does not, whatever its flags are. */
 const givesWay = !waits(kind, train) && !generates && startedBy(mayGoFirst) !== true
+/** What is run ahead for a round whose tasks are all done goes before the runs of authors (T-P6-794). */
+const prepares = !waits(kind, train) && startedBy(belowPreparation) === true && isReviewed(process.cwd())
 const YIELD_LOOK_MS = 5000
 const YIELD_END_MS = 10_000
 
@@ -407,6 +410,7 @@ async function queueAndRun(again) {
     stress,
     low: !waits(kind, train),
     generator: !waits(kind, train) && generates,
+    prepares,
     since: queued,
     signals: false,
     ...startGuard(kind, train),

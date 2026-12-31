@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { whenRead } from "../scripts/lib/last-words.mjs"
-import { belowGate, belowLanding, describeDeath, describeRun, enterScope, killOrder, killTree, limitHere, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, TEST_SLICE, watchTree } from "../scripts/lib/memory-scope.mjs"
+import { belowGate, belowLanding, belowPreparation, describeDeath, describeRun, enterScope, killOrder, killTree, limitHere, liveFiles, LOW_SLICE, mayGoFirst, mayMove, MEMORY_LIMITS, memoryOfTree, noteLive, reportsLive, scoped, sliceOfRuns, STAND_BACK_WEIGHT, TEST_SLICE, watchTree } from "../scripts/lib/memory-scope.mjs"
 import { readLowWeight } from "../scripts/lib/check-slots.mjs"
 import setupStandBack, { limitFor } from "../scripts/lib/stand-back.mjs"
 import { ratchetVitestArgs } from "../scripts/lib/known-failures.mjs"
@@ -594,6 +594,14 @@ describe("the weight of a run", () => {
     expect(below(["node", "scripts/gate.mjs", "--prepare"]), "what is run ahead of a gate (T-P6-794)").toBe(false)
     expect(below(only, ["node", "scripts/gate-together.mjs", "--merge", "tsl/a"])).toBe(true)
     expect(below(["node", "scripts/other.mjs"])).toBe(false)
+  })
+  it("what is run ahead of a gate is known by its command, that of its own process too (T-P6-794)", () => {
+    const ahead = (...by: string[]) => belowPreparation(30, machine({ started: { 30: [20, "node", "scripts/heavy.mjs", "--kind", "suite", "--", "x"], 20: [1, ...by] } }))
+    expect(ahead("node", "scripts/run-generators.mjs", "--long", "main")).toBe(true)
+    expect(ahead("node", "scripts/gate.mjs", "--prepare")).toBe(true)
+    expect(ahead("node", "scripts/run-generators.mjs")).toBe(false)
+    expect(ahead("node", "scripts/gate.mjs", "--merge")).toBe(false)
+    expect(belowPreparation(30, machine({ started: { 30: [1, "node", "scripts/heavy.mjs", "--", "node", "scripts/run-generators.mjs", "--long"] } }))).toBe(true)
   })
   it("which run may go before all others: that of a gate or of the watcher of main, and no run of a task", () => {
     const first = (...by: string[]) => mayGoFirst(30, machine({ started: { 30: [20, "node", "scripts/heavy.mjs"], 20: [10, "sh", "-c", "x"], 10: [1, ...by] } }))

@@ -694,11 +694,17 @@ const oneIsEnough = (live, waiting) => live.some((run) => run.low) && [...live, 
  * A run that stands back holds no place that another run waits for: the others count neither the live runs that stand back nor the waiting ones. It
  * takes a place that they leave free, lets every run before it in the queue go first until it has waited for `LOW_YIELD_MS`, and one of them may always be live, but
  * no second one beside a landing. A generator stands back too, but waits for no suite of a task and no landing: only for the generators before it.
+ *
+ * The preparation of a round, `prepares`, goes before every other run that stands back, however long that one waits, and after the run of a landing that could start now (T-P6-794). It ends none that
+ * is live, and has no more places than they have.
  */
 export function mayStart(run, live, waiting, now = Date.now(), limits = RUN_LIMITS) {
   const others = waiting.filter((other) => other.low !== true)
   const kinds = live.filter(({ low }) => !low).map(({ kind }) => kind)
-  if (run.low !== true) return nextInQueue(kinds, others, limits)?.token === run.token
+  const next = nextInQueue(kinds, others, limits)
+  if (run.low !== true) return next?.token === run.token
+  const preparing = waiting.find((other) => other.prepares === true)
+  if (preparing !== undefined) return preparing.token === run.token && next?.train !== true && (run.generator === true ? !live.some((other) => other.generator) : lowFits(live, limits.together) && !oneIsEnough(live, waiting))
   if (run.generator === true) return !live.some((other) => other.generator) && waiting.find((other) => other.generator === true)?.token === run.token
   if (!lowFits(live, limits.together) || oneIsEnough(live, waiting) || waiting.find((other) => other.low === true)?.token !== run.token) return false
   if (now - run.startedAt >= LOW_YIELD_MS) return true
@@ -742,7 +748,7 @@ export function describeQueue(dir) {
   return [
     ...occupants(dir).map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`),
     ...besides(dir).map((owner) => `beside: ${describeOwner(owner)}`),
-    ...waiting.map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : owner.generator === true ? " (generator)" : owner.low === true ? " (stands back)" : ""} ${describeOwner(owner)}${why(owner) ? `; ${why(owner)}` : ""}`),
+    ...waiting.map((owner, index) => `waiting ${index + 1}: ${owner.kind}${owner.train === true ? " (train)" : owner.generator === true ? " (generator)" : owner.low === true ? " (stands back)" : ""}${owner.prepares === true ? " (prepares a round)" : ""} ${describeOwner(owner)}${why(owner) ? `; ${why(owner)}` : ""}`),
   ]
 }
 
@@ -775,6 +781,7 @@ export class SlotTimeoutError extends Error {}
  * record keeps it as `measure`.
  * Without `minIdle` and `maxLoad` the memory alone decides, and no start is waited for: so a landing starts (T-P6-703).
  * With `low: true` the run stands back (T-P6-447, `mayStart`): it holds none of the places that the others wait for, with a kind or without.
+ * With `prepares: true` too it goes before the others that stand back (T-P6-794).
  * With `generator: true` too it waits for no suite of a task and no landing, only for another generator, and a suite of a task gives way to it (T-P6-662).
  * `since` is when the run came to the queue first, if it was there before (a suite that gave way): its place and its waiting time count from then.
  * `slot.update(fields)` adds fields to the owner record (the process group of the command, and its scope).
@@ -796,7 +803,7 @@ export async function acquireSlot(opts = {}) {
   const token = randomBytes(8).toString("hex")
   let owner = {
     ...(opts.owner ?? {}),
-    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ...(opts.low === undefined ? {} : { low: opts.low }), ...(opts.generator === true ? { generator: true } : {}), ages: true }),
+    ...(kind === null ? {} : { kind, train: opts.train === true, stress: opts.stress === true, ...(opts.low === undefined ? {} : { low: opts.low }), ...(opts.generator === true ? { generator: true } : {}), ...(opts.prepares === true ? { prepares: true } : {}), ages: true }),
     token,
     pid: process.pid,
     host: os.hostname(),
