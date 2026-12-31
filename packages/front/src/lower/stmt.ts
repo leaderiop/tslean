@@ -1,7 +1,7 @@
 import { isUnknownType, pushAll } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, Place, SourceSpan, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
-import type { BindingKind, Node, SymbolRef, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
+import type { BindingKind, Node, SymbolRef, TypeRef, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
 import { exactPropertyName, mapType } from "../types.ts"
 import { bindCarrierName, bindLocal, bug, elementNameType, freshSynthesizedLocal, isCarrierType, localOf, lowerExpr, withLocalScope, type ElementOption, type LowerContext } from "./context.ts"
 import { absentElementType, provenPresent, recordElementKey, refuseImplicitToString, refuseAddedIterator } from "./expr.ts"
@@ -225,7 +225,7 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
       continue
     }
     if (declView.name.kind !== SyntaxKind.Identifier) bug(`a declaration name of SyntaxKind ${declView.name.kind}`)
-    const type = typeAt(ctx, declView.name)
+    const type = (isLet && declView.type === undefined && declView.initializer === undefined ? typeOfItsUses(ctx, declView.name) : undefined) ?? typeAt(ctx, declView.name)
     let init = null
     let held: ElementOption | undefined
     if (declView.initializer !== undefined) {
@@ -250,6 +250,35 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
     out.push(bound)
   }
   return out
+}
+
+/** The type of `let x;` (T-P6-323), which the checker declares `any` and types at each read by the assignments that reach it: the one of the
+ * types of its reads and of the values assigned to it that takes all of them, as an annotation would write it. `undefined` where there is
+ * none, and where that one is an `any`. */
+function typeOfItsUses(ctx: LowerContext, name: Node): TsirType | undefined {
+  const text = identifierText(name)
+  const idOf = (node: Node): number | undefined => {
+    const shorthand = node.parent?.kind === SyntaxKind.ShorthandPropertyAssignment
+    const symbol = certain(() => (shorthand ? ctx.adapter.shorthandValueSymbol(node.parent!) : ctx.adapter.symbolAt(node)))
+    return symbol === undefined ? undefined : ctx.adapter.symbolId(symbol)
+  }
+  const id = idOf(name)
+  const held: { readonly at: Node; readonly type: TypeRef; readonly place: TypeRef }[] = []
+  const visit = (node: Node): void => {
+    if (node.kind === SyntaxKind.Identifier && node !== name && identifierText(node) === text && idOf(node) === id) {
+      const parent = node.parent as unknown as { readonly kind: number; readonly left: Node; readonly operatorToken: Node; readonly right: Node }
+      const written = parent.kind === SyntaxKind.BinaryExpression && parent.left === node && parent.operatorToken.kind === SyntaxKind.EqualsToken
+      const at = written ? parent.right : node
+      const type = certain(() => ctx.adapter.typeAt(at))
+      const place = type === undefined || !written ? type : certain(() => ctx.adapter.literalsAsKinds(type))
+      if (type !== undefined && place !== undefined) held.push({ at, type, place })
+    }
+    node.forEachChild(visit)
+  }
+  visit(name.parent!.parent!.parent!.parent!)
+  const widest = held.find(({ place }) => held.every(({ type }) => certain(() => ctx.adapter.isAssignable(type, place)) === true))
+  const mapped = widest === undefined ? undefined : mapType(ctx.types, widest.place, widest.at, 0)
+  return mapped === undefined || "code" in mapped ? undefined : mapped
 }
 
 /** The refusal of a declaration that states `type` for the value `init` of `node`, an `unknown` value or a list of them the checker

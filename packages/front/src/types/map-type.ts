@@ -168,6 +168,8 @@ function mapKind(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number
   }
 
   if (facts.has("literal")) {
+    // A literal type of the TSIR is a text, a number or a boolean: `1n` is a `bigint` there (T-P6-323).
+    if (facts.has("bigintLike")) return wider({ k: "bigint" }, [type])
     const value = literalValue(ctx, type)
     return value === undefined
       ? typeDiagnostic(ctx, "TSL-E100", at, adapter.stringLiteralText(type) !== undefined ? "unknown literal value: the checker reports U+FFFD, which it also reports for a lone surrogate, and no literal of the source spells this type, so its exact UTF-16 code units are unknown" : "unknown literal value")
@@ -555,6 +557,9 @@ export function mapUnion(
     if (refusedMember !== undefined) return refusedMember
   }
 
+  // `1n | 2n`: each is a `bigint` (T-P6-323).
+  if (rest.every((part) => ctx.adapter.typeFacts(part).has("bigintLike"))) return wider({ k: "bigint" }, rest)
+
   // T-P6-08: members of two or more distinct `typeof` kinds, all primitive, are a sum discriminated by `typeof`.
   const typeofUnion = mapTypeofUnion(ctx, rest, at, depth)
   if (typeofUnion !== undefined) return typeofUnion
@@ -705,12 +710,11 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
 
 /** Whether the parts beside the record candidates leave the union to {@link mapTypeofUnion} (T-P6-108): one object part that is
  * neither an array nor a `Date`, or several, which {@link mapRecordMember} merges (T-P6-160); no array beside them (its `typeof` is the record's, and a record typed with an
- * array's own members holds one); a `Date` alone in its group; and no bigint literal, which has no form alone either. String
- * and number literals map as a union of them alone does (T-P6-109), so what a `typeof` test leaves has the member's type. */
+ * array's own members holds one); and a `Date` alone in its group. String
+ * and number literals map as a union of them alone does (T-P6-109), so what a `typeof` test leaves has the member's type; `1n` maps as `bigint`. */
 function recordBeside(ctx: TypeMapContext, groups: ReadonlyMap<MemberKind, readonly CheckerType[]>): boolean {
   const objects = groups.get("object") ?? []
-  if (!objects.every((part) => dateCandidate(ctx, part))) return false
-  return !groups.get("bigint")?.some((part) => ctx.adapter.typeFacts(part).has("literal"))
+  return objects.every((part) => dateCandidate(ctx, part))
 }
 
 /** The record member of a union of primitive members (`string | Options`, `string | Date | Options`, `Date | Options`;

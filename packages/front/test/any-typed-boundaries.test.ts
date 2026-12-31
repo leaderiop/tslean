@@ -110,7 +110,7 @@ describe("TSL-E100 names the origin of the `any` (ADR-EL-006 clause (d))", () =>
     expect(anyMessages.get(54)).toBe(message("indirect"))
   })
 
-  it("a variable declared without a type or an initializer is the evolving implicit `any`, which noImplicitAny admits: TypeScript and checked JavaScript", async () => {
+  it("a variable declared without a type or an initializer and assigned an `any` is the implicit `any`, which noImplicitAny admits: TypeScript and checked JavaScript", async () => {
     const ts = await extract("written", "input.ts")
     expect(ts.outcomes.get("untypedLocalTs")).toEqual({ status: "refused", codes: ["TSL-E100"] })
     expect(ts.anyMessages.get(57)).toBe(message("implicitVariable"))

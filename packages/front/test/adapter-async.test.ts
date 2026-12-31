@@ -44,7 +44,7 @@ function diagnosticsAt(result: ExtractResult, code: string): readonly { readonly
   return result.program.diagnostics.filter((d) => d.code === code).map((d) => ({ line: d.span.line, message: d.message }))
 }
 
-const ADMITTED = ["addOne", "double", "chain", "arrowChain", "unannotated", "both", "rejecting", "awaitsRejection", "localState", "fee", "catches", "bothArgs", "boomA", "boomB", "tick", "pair", "saidPromise", "awaitsSaid"]
+const ADMITTED = ["addOne", "double", "chain", "arrowChain", "unannotated", "both", "rejecting", "awaitsRejection", "localState", "fee", "bigFee", "catches", "bothArgs", "boomA", "boomB", "tick", "pair", "saidPromise", "awaitsSaid"]
 
 describe("async functions are extracted with sequential semantics (await = bind)", () => {
   it.each(ADMITTED)("%s is extracted, marked async, with no diagnostic", async (name) => {
@@ -55,7 +55,7 @@ describe("async functions are extracted with sequential semantics (await = bind)
 
   it("the result type is the awaited type, never a Promise", async () => {
     const result = await extracted()
-    for (const name of ADMITTED) expect(fn(result, name).result).toEqual({ k: "num" })
+    for (const name of ADMITTED) expect(fn(result, name).result).toEqual({ k: name === "bigFee" ? "bigint" : "num" })
   })
 
   it("an awaited call lowers to the call itself, typed by the awaited type", async () => {

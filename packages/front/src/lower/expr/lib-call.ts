@@ -6,15 +6,16 @@ import { jsonParseCallType } from "../../adapters/json.ts"
 import { modelIdForOrigin } from "../../registry/index.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
-import { recordClassOf } from "../../types.ts"
+import { mapType, recordClassOf } from "../../types.ts"
 import { lowerOpaqueCall } from "../call-flows.ts"
 import { JUDGED_FORMS, claimKey } from "../claimed-results.ts"
 import { refuseExpr } from "../context.ts"
 import type { LowerContext } from "../context.ts"
 import type { CallSite } from "./arguments.ts"
 import { brokenClaim } from "./call-claims.ts"
-import { callTypeAtItsPlace } from "./demanded-type.ts"
+import { callTypeAtItsPlace, checkerContextualType, contextualType } from "./demanded-type.ts"
 import { emptyFromEntriesUnknownType } from "./from-entries.ts"
+import { landsIf } from "./landing.ts"
 import { ctxSpan, isDiagnostic, refuseType, typeAt, typeResolverOf } from "./lowered.ts"
 import type { Lowered, TypeAt } from "./lowered.ts"
 import { regexSourceOf } from "./regex.ts"
@@ -184,6 +185,21 @@ function refuseUnserialized(ctx: LowerContext, args: readonly TsirExpr[], nodes:
   return why === undefined ? undefined : refuseExpr(ctx, "TSL-E214", nodes[1]!, `the replacer of \`JSON.stringify\` is called on the whole value too, and its result ${why}: ${declared}`)
 }
 
+/** The type of `new Map()` with no type arguments and no entries, which the library declares `Map<any, any>` whatever its place is: the map its
+ * place takes (T-P6-323). An empty map is a map of any keys and values. A map with no form there is refused for what it is (`Map<bigint, string>`).
+ * `undefined` for any other call, and where the place is no map. */
+function emptyMapAtItsPlace(ctx: LowerContext, node: Node, ref: BuiltinRef, args: readonly TsirExpr[]): TypeAt | undefined {
+  if (ref.placement !== "constructor" || ref.owner !== "Map" || args.length > 0) return undefined
+  if ((node as unknown as { readonly typeArguments?: readonly Node[] }).typeArguments !== undefined) return undefined
+  const place = contextualType(ctx, node)
+  const type = place?.k === "option" ? place.some : place
+  if (type !== undefined) return type.k === "map" && type.plain !== true ? { type } : undefined
+  const demanded = checkerContextualType(ctx, node)
+  if (demanded === undefined || !["Map", "ReadonlyMap"].includes(ctx.adapter.libraryTypeName(demanded) ?? "")) return undefined
+  const refusal = mapType(ctx.types, demanded, node, 0)
+  return "code" in refusal ? { refusal } : undefined
+}
+
 /** A call of a member of the library, by the form its catalogue row selects; `undefined` where no form models it and the call may
  * stay an opaque external ({@link lowerExtCall}). */
 export function lowerLibCall(ctx: LowerContext, site: CallSite, origin: Extract<Origin, { readonly k: "lib" }>, ref: BuiltinRef, receiver: TsirExpr | null): Lowered | undefined {
@@ -196,12 +212,13 @@ export function lowerLibCall(ctx: LowerContext, site: CallSite, origin: Extract<
   // `new Error(m)` and the NativeErrors build the one modelled error value, whatever TypeScript names its type (T-P6-17:
   // the lib's `Error` interface is not that record, and `TypeError` and `Error` must be one thrown type).
   const errorValue = ref.placement === "constructor" && NATIVE_ERROR_CONSTRUCTORS.includes(ref.owner)
+  const emptyMap = emptyMapAtItsPlace(ctx, node, ref, args)
   const typed =
     ref.placement === "constructor" && row.forms.length === 0
       ? undefined
       : errorValue
       ? { type: ERROR_VALUE_TYPE }
-      : unknownValuesType(ref, args) ?? keptUnknownsType(ctx, node, ref, receiver) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? emptyFromEntriesUnknownType(ctx, node) ?? callTypeAtItsPlace(ctx, node) ?? typeAt(ctx, node)
+      : unknownValuesType(ref, args) ?? keptUnknownsType(ctx, node, ref, receiver) ?? matchAllCallType(node, ref) ?? jsonParseCallType(ctx, node, ref) ?? emptyFromEntriesUnknownType(ctx, node) ?? callTypeAtItsPlace(ctx, node) ?? emptyMap ?? typeAt(ctx, node)
   // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
   // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
   // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name
@@ -225,7 +242,8 @@ export function lowerLibCall(ctx: LowerContext, site: CallSite, origin: Extract<
     }
     if (ref.placement === "constructor") {
       if (ref.owner === "Map" || ref.owner === "Set") {
-        return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: constructorModelId(ref.owner), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
+        const made = lowerOpaqueCall(ctx, { call: node }, { libCall: { model: constructorModelId(ref.owner), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)
+        return isDiagnostic(made) ? made : landsIf(emptyMap !== undefined, made)
       }
       if (errorValue) {
         return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: canonicalModelId(ref), form: selected.form.id, receiver: null, args, type: type! } }, node, calleeName)

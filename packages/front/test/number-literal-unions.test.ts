@@ -6,7 +6,7 @@ import { memoInTests } from "./support/extract-cache.ts"
 /** T-P6-21: a union whose members are all number literal types (`1 | -1 | 0`, the inferred result of a comparator) maps
  * to the `number` model at every position (return, parameter, local, field, array element, option), instead of TSL-E103
  * "non-string literal union has no enum form in v0"; `switch`, `===` and arithmetic on it lower as on a `number`. A union
- * mixing number literals with string or boolean literals, a bigint literal union, and a union of numeric `enum` members
+ * mixing number literals with string or boolean literals and a union of numeric `enum` members
  * (collected or ambient) stay refused. The Lean side and the Node agreement are
  * `packages/translate/test/number-literal-unions.test.ts`. */
 
@@ -104,9 +104,10 @@ describe("a union of number literal types maps to the number model (T-P6-21)", (
     const { codes, e103 } = await extracted()
     expect(codes.get("mixedString")).toEqual(["TSL-E103"])
     expect(codes.get("mixedBoolean")).toEqual(["TSL-E103"])
-    expect(codes.get("bigLiterals")).toEqual(["TSL-E103"])
-    // `"a" | 1 | 2` and `true | 1 | 2` keep the existing detail; `1n | 2n` names its members.
-    expect([...e103(INPUT)].sort()).toEqual(["The union is not discriminated: 1n | 2n", NO_ENUM_FORM, NO_ENUM_FORM])
+    // `1n | 2n` is a `bigint` (T-P6-323).
+    expect(codes.get("bigLiterals")).toEqual([])
+    // `"a" | 1 | 2` and `true | 1 | 2` keep the existing detail.
+    expect([...e103(INPUT)].sort()).toEqual([NO_ENUM_FORM, NO_ENUM_FORM])
   })
 
   it("a union of numeric enum members follows the enum's rules, collected (TSL-E114) or ambient (TSL-E103)", async () => {

@@ -4,8 +4,9 @@
 export function untypedParam(x) {
   return 1
 }
-
+/** @returns {number} */
 export function untypedLocal() {
   let y
+  y = JSON.parse("1")
   return y
 }

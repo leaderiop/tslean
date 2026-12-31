@@ -55,7 +55,7 @@ export const fromMergedMember = Math.random("seed")
 
 export function untypedLocalTs(): number {
   let y
-  y = 1
+  y = JSON.parse("1")
   return y
 }
 

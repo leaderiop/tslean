@@ -254,6 +254,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/optional-chain-in-union-test.test.ts",
   "packages/translate/test/optional-field-with-null.test.ts",
   "packages/translate/test/nonnull-type-parameter.test.ts",
+  "packages/translate/test/false-any.test.ts",
   "packages/translate/test/function-value-in-place.test.ts",
   "packages/translate/test/open-function-types.test.ts",
   "packages/translate/test/function-stored-in-a-written-list.test.ts",

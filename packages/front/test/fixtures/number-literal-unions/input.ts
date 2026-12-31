@@ -77,7 +77,7 @@ export function pick(flag: boolean): number {
   return v + 1
 }
 
-// Refused, unchanged: number literals mixed with string or boolean literals, and bigint literals.
+// Refused, unchanged: number literals mixed with string or boolean literals. A union of bigint literals is a `bigint` (T-P6-323).
 export function mixedString(x: "a" | 1 | 2): boolean {
   return x === 1
 }

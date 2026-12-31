@@ -88,10 +88,12 @@ describe("what stays refused (T-P6-109)", () => {
     }
   })
 
-  it("bigint literals, number literals with no record, and an enum or a template literal beside `string & {}`: TSL-E103", async () => {
+  it("number literals with no record, and an enum or a template literal beside `string & {}`: TSL-E103", async () => {
     const e = await extracted()
-    for (const name of ["bigints", "noRecord", "enumOrOpen", "templateOrOpen"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
+    for (const name of ["noRecord", "enumOrOpen", "templateOrOpen"]) expect(outcome(e, name), name).toMatchObject({ status: "refused", codes: ["TSL-E103"] })
     expect(messages(e, "noRecord")).toContain("non-string literal union has no enum form in v0")
+    // Beside a record, bigint literals are a `bigint` (T-P6-323).
+    expect(outcome(e, "bigints")).toMatchObject({ status: "extracted" })
   })
 
   it("only `string & {}` is any string: an intersection of empty records, a brand and a type parameter are not", async () => {

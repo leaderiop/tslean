@@ -27,6 +27,6 @@ export function typed(n) {
 /** @returns {number} */
 export function untypedLocal() {
   let y
-  y = 1
+  y = JSON.parse("1")
   return y
 }

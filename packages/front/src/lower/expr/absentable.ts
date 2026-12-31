@@ -4,7 +4,7 @@ import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node, TypeFact } from "../../tsapi.ts"
 import { declarations } from "../../types.ts"
 import { unionMembers } from "../../types/substitution.ts"
-import { elementNameType, refuseExpr } from "../context.ts"
+import { elementNameType, flagEvidence, refuseExpr } from "../context.ts"
 import type { ElementOption, LowerContext } from "../context.ts"
 import { arrayElementType, indexSignaturesOf } from "./checker-types.ts"
 import { checkerContextualType, contextualType } from "./demanded-type.ts"
@@ -147,7 +147,7 @@ function assignableAt(ctx: LowerContext, value: Node, target: Node): boolean {
  * be absent and the checker types it `T` (T-P6-90): an index read, or a read of a name that holds one. `undefined` for
  * any other value, whose checker type is evidence, and so for every value with `noUncheckedIndexedAccess` on. */
 export function absentElementType(ctx: LowerContext, node: Node, value: TsirExpr): ElementOption | undefined {
-  if (value.type.k !== "option" || !testsElementOption(ctx, value)) return undefined
+  if (flagEvidence(ctx).indexReads || value.type.k !== "option" || !testsElementOption(ctx, value)) return undefined
   return value.k === "var" || mappedKind(typeAt(ctx, node)) !== "option" ? value.type : undefined
 }
 
