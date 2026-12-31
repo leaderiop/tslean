@@ -3,7 +3,7 @@ id: T-P6-772
 title: "An error of ts-lean in the types or codecs of one declaration ends the translation of the whole project"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T07:43Z
 size: M
@@ -91,3 +91,12 @@ An error in the body of a function or a constant (T-P6-464) or in its entry of t
 - Deviations: 1. The errors are planted, by a seam that throws at each stage: no real program is known to meet one. 2. `leanStringLiteral` on names in `codec.ts` is guarded by `leanLit` before, and `adapters/json.ts` runs inside the emission of a function, so neither needed a change
 - Open: none
 - Next: T-P6-766 meets this task in `codec.ts` and `oracle.ts`; its only conflict in the source is the one with T-P6-770
+
+### 2026-12-31T08:19Z · obj-O1-rev-262 · review → done
+- **Approved:** 764aa5450, with the handoff 4b3b38116.
+- **Kind of change:** local. No text that the translator writes changes in the 783 programs of the author's `compare-outputs`; the new code acts only on an error of ts-lean. The gate runs the suites that it asks for on such a change; those that it leaves out are the sentinel's.
+- **Read:** the whole diff of the source, the tests, the spec section and `docs/cli.md`. Nothing was run by me.
+- **`usesLostType`:** the references are collected by a walk over the whole node, types of every expression included, after the passes that change types (`atHeldTypes`). So a type that the emission reads from the TSIR is among them. The row over the corpus finds the dependents in another way, from the text of the TSIR, and asks for "refused" and for "as before" at every declaration. A type that the emission would make up without a node for it is not covered by this; its name would stand as an `opaque` type, which Lean rejects for a value of it.
+- **`blamedOnce`:** its `undefined` is reached only for a declaration that is refused for a defect already. In the external calls the signature is then missing that this function alone needed; another function with the same call meets the error itself. In the recursive functions each other member asks again and meets it too.
+- **By the author:** on 24745024a, which differs from this head in `.plan/` and `spec/CHANGES.md` alone: 27 test files (733 tests), the four gate parts, the gate readers, 585 recordings. On this head: tsc and the new test file (21). The 20 mutants ran before two late repairs and not again.
+- **All errors are planted.** No real program is known that meets one.
