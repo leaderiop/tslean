@@ -284,6 +284,11 @@ describe("values that the model holds as one", () => {
     const statements = new Map([["a:function-input.g.1@a.ts", `${note} \`f\`, whose body … ${answers}`], ["a:function-input.g.2@a.ts", `${note}, which \`xs.map\` calls … ${answers}`]])
     expect(functionInputsText([...statements.keys()], statements)).toBe(` · \`f\` of g, a function of g ${GIVEN}`)
   })
+  it("one function with two entries has the duties of both, and another one beside it only its own", () => {
+    const note = "function input (EL-COMP-013 §3, ASSUMED): the function value", { answers, writes, reads } = FUNCTION_INPUT_CLAUSES
+    const statements = new Map([["a:function-input.g.1", `${note} \`f\`, whose body … ${answers}`], ["a:function-input.g.2", `${note} \`f\` whose body … ${reads}`], ["a:function-input.g.3", `${note} \`h\`, whose body … ${answers}; … ${writes}`]])
+    expect(functionInputsText([...statements.keys()], statements)).toBe(` · \`f\` of g must ${EQUALLY}, and read no argument past those its type shows · \`h\` of g must ${EQUALLY}, and write nothing it is handed and keep none of it`)
+  })
   it("each has words of its own", () => {
     expect(new Set(Object.values(MERGED_VALUES)).size).toBe(Object.keys(MERGED).length)
   })
