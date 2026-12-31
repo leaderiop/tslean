@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto"
+import { blamedOnce } from "./defects.ts"
+import type { Defect } from "./defects.ts"
 import { sharedTypeName, typeKey } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
@@ -152,19 +154,20 @@ export function externalSignature(
 /** The distinct external signatures the given modules call, sorted by name
  * (deterministic; one declaration per signature-keyed name). The calls are
  * the program index's (`externalUses`: every `extCall` of each module's
- * functions and constants). */
-export function collectExternalSignatures(modules: readonly TsirModule[]): readonly ExternalSignature[] {
+ * functions and constants). `known`: the declarations that are refused for an error of ours (T-P6-772). */
+export function collectExternalSignatures(modules: readonly TsirModule[], known: ReadonlyMap<string, Defect> = new Map()): readonly ExternalSignature[] {
   const index = indexProgram(modules)
   const found = new Map<string, ExternalSignature>()
-  for (const module of modules) {
-    for (const call of index.externalUses(module.path)) {
+  // An error of ours in the signature of a call is that of the function that calls it. Another function with the same call meets it too.
+  for (const module of modules) for (const owner of [...module.functions, ...module.constants]) blamedOnce(owner.id, module.path, known, () => {
+    for (const call of index.externalUsesOf(owner.id)) {
       const sig = externalSignature(call.ext, call.args, call.type, call.receiver, call.fixed)
-      const known = found.get(sig.name)
+      const before = found.get(sig.name)
       // Eight digits, and an id without its punctuation: two calls can have one name, and one constant would make them one function.
-      if (known !== undefined && (known.id !== sig.id || known.decl !== sig.decl)) throw new Error(`ts-lean internal error: external name ${sig.name} denotes two different calls: ${known.id}, ${sig.id}`)
-      found.set(sig.name, known ?? sig)
+      if (before !== undefined && (before.id !== sig.id || before.decl !== sig.decl)) throw new Error(`ts-lean internal error: external name ${sig.name} denotes two different calls: ${before.id}, ${sig.id}`)
+      found.set(sig.name, before ?? sig)
     }
-  }
+  })
   return [...found.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 

@@ -1,7 +1,8 @@
-import { isDateMember, isShared, isUnknownType, MEMBER_KINDS, mentionedFirst, namedOnce, ONE_NODE, partsOfType, pushAll, stronglyConnected, typeTable, unaliased, writtenOf } from "@ts-lean/tsir"
+import { idModule, isDateMember, isShared, isUnknownType, MEMBER_KINDS, mentionedFirst, namedOnce, ONE_NODE, partsOfType, pushAll, stronglyConnected, typeTable, unaliased, writtenOf } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirField, TsirModule, TsirType, TsirTypeDecl, Written } from "@ts-lean/tsir"
 import { largeDeclaration } from "./large-types.ts"
+import { blamed, isRefusal } from "./defects.ts"
 import { projName } from "./names.ts"
 import { globalName, isWrittenWithParts, leanType } from "./types.ts"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
@@ -372,6 +373,10 @@ function begin(shapes: ProgramShapes): void {
   shapeAll([...shapes.decls.values()].filter(isShaped), shapes)
 }
 
+/** Work on the shape of `decl`: an error of ours in it is the defect of that type (T-P6-772), whoever asked for the shape. A type of the same
+ * structure is shaped by itself, so it meets the error too. */
+const blamedShape = <T>(decl: ShapedDecl, run: () => T): T => blamed(decl.id, idModule(decl.id)!, run, (error) => error instanceof NotCanonical || isRefusal(error))
+
 /** What a declaration is, without its name: two of one kind with one key are one Lean type. */
 interface Form {
   readonly kind: "Shape" | "Union" | "Sum"
@@ -418,7 +423,7 @@ class Skeletons {
       if (largeDeclaration(decl.id, shapes.decls) !== undefined) continue
       const refs: string[] = []
       try {
-        const { kind, parts, key } = formOf(decl, shapes, this.#leftOut(refs))
+        const { kind, parts, key } = blamedShape(decl, () => formOf(decl, shapes, this.#leftOut(refs)))
         this.of.set(decl.id, { text: `${kind} ${key}`, refs, form: { kind, parts } })
       } catch (error) {
         if (!(error instanceof NotCanonical)) throw error
@@ -497,7 +502,7 @@ function shapeAll(asked: readonly ShapedDecl[], shapes: ProgramShapes): void {
       }
     } else {
       const decl = decls.get(group[0]!)
-      if (decl !== undefined) answer(decl.id, canonicalOf(formOf(decl, shapes, withShapes(shapes)), shapes))
+      if (decl !== undefined) answer(decl.id, blamedShape(decl, () => canonicalOf(formOf(decl, shapes, withShapes(shapes)), shapes)))
     }
   }
   if (recursive.size > 0) shapeRecursive([...recursive], decls, skeletons, shapes, answer)
@@ -525,7 +530,7 @@ function shapeRecursive(ids: readonly string[], decls: ReadonlyMap<string, Shape
       for (const id of members.get(classes.get(first)!)!) answer(id, shape)
     }
     if (all.length === 1 && !mentions(all[0]!).includes(all[0]!)) {
-      if (group.length === 1) known(canonicalOf(formOf(decls.get(group[0]!)!, shapes, withShapes(shapes)), shapes), group[0]!)
+      if (group.length === 1) known(blamedShape(decls.get(group[0]!)!, () => canonicalOf(formOf(decls.get(group[0]!)!, shapes, withShapes(shapes)), shapes)), group[0]!)
       continue
     }
     const inGroup = new Set(all)
@@ -558,10 +563,10 @@ function shapeRecursive(ids: readonly string[], decls: ReadonlyMap<string, Shape
     }
     // By name: the text does not depend on the order of the modules.
     const ordered = [...group].sort((a, b) => (names.get(a)! < names.get(b)! ? -1 : 1))
-    const forms = ordered.map((first) => formOf(decls.get(first)!, shapes, inBlock))
+    const forms = ordered.map((first) => blamedShape(decls.get(first)!, () => formOf(decls.get(first)!, shapes, inBlock)))
     // One alone is a record: a union reaches itself only through the record of a member.
     const alone = forms.length === 1
-    const written = forms.map((form, i) => form.lines(names.get(ordered[i]!)!, alone ? "" : "  "))
+    const written = forms.map((form, i) => blamedShape(decls.get(ordered[i]!)!, () => form.lines(names.get(ordered[i]!)!, alone ? "" : "  ")))
     const lines = alone ? written[0]!.type : ["mutual", ...written.flatMap((w) => w.type), "end", ...written.flatMap((w) => w.helpers)]
     // The first of the group stands for its lines.
     const leader = names.get(ordered[0]!)!

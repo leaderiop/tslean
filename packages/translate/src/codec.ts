@@ -10,6 +10,7 @@ import { projName } from "./names.ts"
 import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
 import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
+import { blamed, endingAt } from "./defects.ts"
 import { typeofCtorName } from "./typeof-unions.ts"
 import { mentionsRegExp } from "./regex-term.ts"
 import { ctorIdent, tagTerm } from "./unions.ts"
@@ -80,6 +81,9 @@ export interface CodecView extends RenderView {
   readonly refused: ReadonlyMap<string, string>
 }
 
+/** Work on the codec of the declaration `id`: an error of ours in it is the defect of that type (T-P6-772). */
+const blamedCodec = <T>(id: string, run: () => T): T => blamed(id, idModule(id) ?? id, run, (error) => error instanceof CodecRefused)
+
 const views = new WeakMap<ProgramIndex, CodecView>()
 
 /** The codec view of a program (memoised per index: one program, one codec, one set of names). */
@@ -98,7 +102,7 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
     const decl = types.get(id)!
     if (!hasCodec(decl) || refused.has(decl.id)) return false
     try {
-      declCodec(decl, { ...view, refused: { get: (ref) => { reads(ref); return refused.get(ref) } } })
+      blamedCodec(decl.id, () => declCodec(decl, { ...view, refused: { get: (ref) => { reads(ref); return refused.get(ref) } } }))
       return false
     } catch (error) {
       if (!(error instanceof CodecRefused)) throw error
@@ -114,13 +118,13 @@ export function codecView(program: ProgramIndex, names: LeanNames): CodecView {
       held.set(decl.id, decl.variants.map((v) => v.record))
       continue
     }
-    const parts = (codec.recordForm(decl.id).fields ?? []).flatMap((f) => formParts(f.form))
+    const parts = blamedCodec(decl.id, () => (codec.recordForm(decl.id).fields ?? []).flatMap((f) => formParts(f.form)))
     held.set(decl.id, parts.flatMap((p) => (p.k === "record" || p.k === "union" ? [p.decl] : [])))
     if (parts.some((p) => p.k === "unknown")) holdUnknown.add(decl.id)
   }
   addReaching(holdUnknown, held.keys(), (id) => held.get(id)!)
   // The structural set: a union, a record with constants, or one with a field that mentions a member (a fixpoint over the references).
-  for (const decl of types.values()) if ((decl.k === "union" || (decl.k === "record" && constantFields(decl, view).length > 0)) && !refused.has(decl.id) && !holdUnknown.has(decl.id)) structural.add(decl.id)
+  for (const decl of types.values()) if ((decl.k === "union" || (decl.k === "record" && blamedCodec(decl.id, () => constantFields(decl, view)).length > 0)) && !refused.has(decl.id) && !holdUnknown.has(decl.id)) structural.add(decl.id)
   const records = [...types.values()].filter((decl) => decl.k === "record" && !refused.has(decl.id) && !holdUnknown.has(decl.id)).map((decl) => decl.id as string)
   for (const id of records) if (codec.recordForm(id as TypeId).fields?.some((f) => holdsPlain(f.form)) === true) structural.add(id)
   addReaching(structural, records, (id) => (codec.recordForm(id as TypeId).fields ?? []).flatMap((f) => [...formDecls(f.form)]))
@@ -449,6 +453,9 @@ function declCodec(decl: CodecDecl, view: RenderView, keyword: "def" | "partial 
  * Lean spelling's. */
 export function declCodecRefusal(decl: TsirTypeDecl, view: RenderView): string | null {
   if (!hasCodec(decl)) return null
+  const lost = largeDeclaration(decl.id, view.decls)
+  // Its form may be where the error of ours is.
+  if (lost !== undefined && lost.code !== "TSL-E500") return `the type is refused (${lost.code})`
   const shape = decl.k === "record" ? view.codec.recordForm(decl.id) : view.codec.unionForm(decl.id)
   if ("refused" in shape) return shape.refused
   return view.refused.get(decl.id) ?? null
@@ -467,7 +474,7 @@ export function codecBlock(mod: TsirModule, view: RenderView): readonly string[]
   const live = new Set<string>()
   const notes: string[] = []
   for (const decl of own) {
-    const why = declCodecRefusal(decl, view)
+    const why = blamedCodec(decl.id, () => declCodecRefusal(decl, view))
     if (why === null) live.add(decl.id)
     else notes.push(`  -- no codec for ${lineCommentText(decl.name)}: ${lineCommentText(why)}`)
   }
@@ -484,10 +491,10 @@ export function codecBlock(mod: TsirModule, view: RenderView): readonly string[]
     const recursive = group.length > 1 || declEdges(decl).some((edge) => edge.id === id)
     if (recursive) {
       body.push("  mutual")
-      for (const member of members) pushAll(body, declCodec(view.decls.get(member) as CodecDecl, view, "partial def").map((l) => `  ${l}`))
+      for (const member of members) pushAll(body, blamedCodec(member, () => declCodec(view.decls.get(member) as CodecDecl, view, "partial def")).map((l) => `  ${l}`))
       body.push("  end")
     } else {
-      pushAll(body, declCodec(decl as CodecDecl, view))
+      pushAll(body, blamedCodec(id, () => declCodec(decl as CodecDecl, view)))
     }
   }
   return [`namespace ${namespace}`, `  -- codecs of ${lineCommentText(mod.path)}'s records and unions (T-VAL-05) — do not edit`, ...notes, ...body, `end ${namespace}`]
@@ -528,20 +535,20 @@ export function codecClashProblems(program: ProgramIndex, view: RenderView, skip
     holders.set(key, m)
   }
   const problems: LayoutProblem[] = []
-  for (const m of live) {
+  for (const m of live) endingAt(`the layout of the module ${m.path}`, () => {
     const suffix = moduleNamespace(m.path as string)
-    if (!suffix.endsWith(".Codec")) continue
+    if (!suffix.endsWith(".Codec")) return
     const holder = holders.get(suffix.slice(0, -".Codec".length))
-    if (holder === undefined) continue
+    if (holder === undefined) return
     const defined = codecDefinitions(holder, view)
     const clash = [...declaredNames(m, view.names)].filter((name) => defined.has(name)).sort()
-    if (clash.length === 0) continue
+    if (clash.length === 0) return
     problems.push({
       code: "TSL-E510",
       module: m.path as string,
       message: `module ${m.path} maps to the Lean module <Root>.${suffix}, the namespace of the codecs of module ${holder.path}, and both define ${clash.join(", ")}: rename the file`,
     })
-  }
+  })
   return problems
 }
 

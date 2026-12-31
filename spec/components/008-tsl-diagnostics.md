@@ -539,7 +539,7 @@ and the DRT oracle has no entry for it.
 | `TSL-E504` | translate | `return`, `break` or `continue` inside a `finally` block: it overrides the completion of the `try` statement, which is not modeled. | `try { … } finally { return 0 }` | Move the exit after the `try` statement. |
 | `TSL-E505` | translate | A `try` statement assigns a local declared outside it that the translator cannot carry through the throw path. Since T-P2-33 a `try` whose blocks assign enclosing locals is emitted: the blocks carry those locals (`TsLean.Carry`, `lean/TsLean/Loop.lean`), so an assignment made before a throw reaches the handler, the `finally` block and the code after the statement; since T-P2-61 this includes an assignment inside a `while`/`for (;;)`/`do … while` loop of the `try` or a `for…of` that a labelled jump turns into one (the `Loop.run` runs at the carrying error type). Still refused: (1) a carrying `try` that calls a function writing back to its arguments (a backward function: its write-back and rethrow are emitted with the call); (2) a carrying `try` in a function that writes back to its own parameters. | `let r = 0; try { r = 1; bump(c) } catch { r = -1 }` where `bump` writes back to `c` | Call the backward function outside the `try`, or declare the local inside the `try`. |
 | `TSL-E506` | translate | A `break` leaves a `switch` case before its end from a position the translator cannot restructure (an early `break` under `if` is restructured: the rest of the case moves into the other branch). | `case 1: try { if (c) break } catch {} …` | End the case with its `break`, or move the early exit into an `if`/`else`. |
-| `TSL-E507` | translate | The declaration uses a function or constant the translator refused, of its own module or of another (the refusal closes over the whole program), or a declaration the translated program does not contain: its Lean text would name a constant that is not emitted. | `user` calls `touch`, refused under `TSL-E501`; `export const USES_BAD = BAD` where `a.ts`'s `BAD = checked(LIMIT)` (a call of a function that throws) is refused under `TSL-E502` | Make the used declaration translatable, or inline what is needed. |
+| `TSL-E507` | translate | The declaration uses a function or constant the translator refused, of its own module or of another (the refusal closes over the whole program), or a type refused under `TSL-E599` (T-P6-772), or a declaration the translated program does not contain: its Lean text would name a constant that is not emitted. | `user` calls `touch`, refused under `TSL-E501`; `export const USES_BAD = BAD` where `a.ts`'s `BAD = checked(LIMIT)` (a call of a function that throws) is refused under `TSL-E502` | Make the used declaration translatable, or inline what is needed. |
 | `TSL-E508` | translate | A local is declared without an initialiser and its type has no `undefined`: the model has no value to start it from. One whose only nil is `null` is such a type: a variable that nothing has written is `undefined`, never `null` (T-P6-732, CCR-EL-732). A local of a number, string, boolean, bigint, literal, array, `null` or `T \| null` type starts from a placeholder when the translator proves, over the statements after it in its block, that every path writes it before any read (T-P2-36, CCR-EL-268: a plain write `x = e` with `e` not naming it, or an `if` whose test does not name it and whose branches each write it or leave; likewise a `switch` with a `default`, over its clauses, and a `try`, over its body and its handler, with a `finally` that does not name it); the refusal remains for any other type (a record, a union, a map, a set) and for a local named before that proof (in a closure, a loop, a compound assignment, a read on a path that skips the write, as in a `switch` without a `default`). | `let a!: number \| null; if (c) a = null; return a === null`; `let p: Point; if (c) p = a; else p = b` | Initialise it at the declaration (`let n = c ? 1 : 2`), write it with an `if`/`else` before any other use, or declare it `number \| undefined`. |
 | `TSL-E509` | translate | A value thrown under the opaque error carrier `TsLean.TslValue` has a type with no `tsl-value/0` form (EL-COMP-009 §7.3): a `bigint`, a function, an alias-only cycle, or a declaration whose own codec is refused; or it holds a `null`, an option whose `none` is `null`, or a `Date`, which have a form only where a type names them (T-P6-632); or its Lean carrier is no `TslValue`, so the wire format has no value for it: a `RegExp` or an Effect value (`Effect`, or the adapter's `Option`, `Result` or `never`), alone or inside an array, a tuple, an option, a set or a map (its keys or its values). A declaration with a field of one of these has no codec, so a value that holds that declaration is refused too. A value that holds an `unknown` is refused too: `unknown` has a form where a type says so (T-P6-412), and a throw under this carrier has none. But for `unknown`, `null` and a `Date`, the detail is the reason the oracle gives for a parameter of the same type (`no oracle for <id>: <reason>`, EL-COMP-009 §7.3). Any other thrown value (a number, string, boolean, `undefined`, a record, a union, a tuple, or an array, option, map or set of them) is thrown as its encoding. | `throw null` | Throw a number, a string or a declared record type of its own. |
 
@@ -665,17 +665,23 @@ Negative tests: `packages/translate/test/convert.test.ts`,
 `TSL-E599` (T-P6-464, CCR-EL-491) is a defect of ts-lean and says nothing of the
 program. `translate()` met an error that is no refusal, a violated invariant or a stack
 overflow, while it emitted one function or constant, or wrote its entry of the
-oracle (T-P6-770, CCR-EL-770). That declaration is refused, its users are refused
-`TSL-E507`, and the rest of the program is what it is when the declaration is refused
+oracle (T-P6-770, CCR-EL-770), or one type, its codec or its canonical shape, or the
+signature of an external call (T-P6-772, CCR-EL-772). That declaration is refused, its
+users are refused `TSL-E507`, and the rest of the program is what it is when the declaration is refused
 for any other reason. For that the program is translated again from its modules with
 the declaration refused, so nothing that the error left half done is read
 (`packages/translate/src/translation.ts`).
 
 - **Limit.** Each such declaration costs a part of a translation. More than 20
   of them in one program end the translation.
-- **No declaration.** An error outside the emission of a function or a constant and
-  outside its entry of the oracle ends the translation too, since nothing says whose
-  it is. So does one that comes again though its declaration is refused.
+- **What depends on it.** On a type depends each type that holds it and each function
+  and constant that mentions one of these, by the references of the TSIR. On a call
+  depends the function that makes it. Another declaration that needs the same work
+  meets the same error and is refused too.
+- **No declaration.** Where nothing says what depends on the text that the error kept
+  from us, the translation ends, and the message names the declaration, the module or
+  the file: `ts-lean internal error: the layout of the module <path>: <error>`. So it
+  does for an error that comes again though its declaration is refused.
 - **Loud.** Every command that reads a translation says each such declaration on
   standard error (`ts-lean internal error: TSL-E599 <id>: <detail>`) and ends
   with exit code 4, also where a refusal lets it pass. The translation step of
@@ -689,8 +695,9 @@ the declaration refused, so nothing that the error left half done is read
 - **Stack.** How deep a declaration can be before the stack runs out depends on
   the machine and on what called ts-lean. The detail then says that it was the stack
   and no gap in the coverage. No committed file and no kept result holds the code.
-- **Not covered.** An error in the types, the codecs, the passes before the emission,
-  the layout, the link, or the oracle outside of its entries ends the run.
+- **Not covered.** An error in the layout, in the link of the declarations, in what a
+  whole file is made of, or in the oracle outside of its entries ends the run by name.
+  One in the passes before the emission ends it without a name.
 
 A message of the translator, a comment of a Lean file and the reason why a declaration
 has no oracle show a lone surrogate in a name of the program as `\u{D800}`: neither a

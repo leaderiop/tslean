@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { defectLog } from "../../translate/test/support/no-defects.ts"
-import { MOST_DEFECTS, plant, plantOutside } from "../../translate/test/support/planted.ts"
+import { MOST_DEFECTS, plant, plantOutside, tableThrowingIn } from "../../translate/test/support/planted.ts"
 import { run as runAnalyzeCommand } from "../src/commands/analyze.ts"
 import type { runAnalyze } from "../src/commands/analyze.ts"
 import { runDrtCommand } from "../src/commands/drt.ts"
@@ -121,6 +121,27 @@ describe("a defect of ts-lean in one declaration (T-P6-464)", () => {
     // Without it the step passes, and the build decides.
     expect(await met(NONE, run("without.json"))).toMatchObject({ code: 1, err: [] })
     expect(JSON.parse(readFileSync(join(root, "without.json"), "utf8")).steps[1]).toMatchObject({ step: "translate", status: "pass", failures: [] })
+  })
+
+  it("a type that meets one is said, refused and counted with what uses it (T-P6-772)", { timeout: 120_000 }, async () => {
+    const typed = join(root, "typed/tsconfig.json")
+    mkdirSync(join(typed, ".."))
+    writeFileSync(typed, readFileSync(TSCONFIG, "utf8"))
+    writeFileSync(join(typed, "../m.ts"), "export interface Part { readonly n: number }\nexport interface Whole { readonly part: Part }\nexport const user = (w: Whole): number => w.part.n\nexport const other = (p: Part): number => p.n\n")
+    const run = (report: string) => () => runVerify(["--root", REPO, "--project", typed, "--workspace", join(root, "typed-ws"), "--report", join(root, report)], { toolchain: () => toolchain })
+    const read = (report: string) => JSON.parse(readFileSync(join(root, report), "utf8"))
+    // The shape of `Whole` asks for `Part`.
+    const stop = tableThrowingIn("formOf", "get", (key) => key === "t:m.ts#Part")
+    const { code, err } = await met(NONE, run("typed.json")).finally(stop)
+    expect({ code, err }).toEqual({ code: 4, err: [said("t:m.ts#Whole").replace("planted", "planted in formOf")] })
+    const { verdict, steps, summary, declarations } = read("typed.json")
+    expect({ verdict, status: steps[1].status, decl: steps[1].failures[0].ts[0].decl }).toEqual({ verdict: "fail", status: "fail", decl: "t:m.ts#Whole" })
+    expect(Object.fromEntries(declarations.map((d: { id: string; translation: { status: string; codes: string[] } }) => [d.id, d.translation.codes[0] ?? d.translation.status]))).toEqual({
+      "t:m.ts#Part": "translated", "t:m.ts#Whole": "TSL-E599", "v:m.ts#other": "translated", "v:m.ts#user": "TSL-E507",
+    })
+    expect(summary).toMatchObject({ declarations: 4, translated: 2, translationRefused: 2 })
+    expect(await met(NONE, run("typed-without.json"))).toMatchObject({ code: 1, err: [] })
+    expect(read("typed-without.json").summary).toMatchObject({ translated: 4, translationRefused: 0 })
   })
 
   it("the corpus fails its translation step for the defect itself, beside the stale files", async () => {

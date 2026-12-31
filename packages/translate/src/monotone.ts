@@ -4,6 +4,8 @@ import type { TsirExpr, TsirFunction, TsirPart, TsirStmt, TsirType } from "@ts-l
 import type { FunctionEmission } from "./funs.ts"
 import { rootOf } from "./dead-functions.ts"
 import type { DeclRefusal, ProgramIndex } from "./program.ts"
+import { blamedOnce } from "./defects.ts"
+import type { Defect } from "./defects.ts"
 
 /** What Lean needs to accept a recursive function that is used as a value (T-P6-358).
  *
@@ -80,7 +82,7 @@ function returnsWithState(lines: readonly string[], at: number): boolean {
 type Emitted = ReadonlyMap<string, Pick<FunctionEmission, "source" | "unread" | "chosenByStep" | "lines">>
 
 /** `emitted`: the emission of each function that has one. */
-export function recursiveUses(program: ProgramIndex, emitted: Emitted): RecursiveUses {
+export function recursiveUses(program: ProgramIndex, emitted: Emitted, defects: ReadonlyMap<string, Defect> = new Map()): RecursiveUses {
   // The source of the lines, whose nodes are the ones the emission notes. A function without lines is refused already.
   const functions = new Map(program.modules.flatMap((m) => m.functions.map((f) => [f.id as string, emitted.get(f.id as string)?.source ?? f] as const)))
   const groups = new Map(program.modules.flatMap((m) => program.emitOrder(m.path).filter((g) => g.recursive).flatMap((g) => g.members.map((id) => [id, new Set(g.members)] as const))))
@@ -100,10 +102,11 @@ export function recursiveUses(program: ProgramIndex, emitted: Emitted): Recursiv
   const refusals = new Map<string, DeclRefusal>()
   const named = new Set<string>()
   const given = new Map<string, Set<number>>()
-  for (const [id, group] of groups) {
+  // What is asked for one of them is asked again for each other that needs it, so an error of ours is that of `id` alone.
+  for (const [id, group] of groups) blamedOnce(id, program.declaration(id)!.module, defects, () => {
     const fn = functions.get(id)
     // A constant on the cycle is refused itself, and with it every member.
-    if (fn === undefined || [...group].some((member) => !functions.has(member))) continue
+    if (fn === undefined || [...group].some((member) => !functions.has(member))) return
     const own = usesIn(fn, group, new Set(), functions, emitted, program)
     let problem = own.problem === null ? null : `it is ${own.problem}`
     // A function cannot be given to one that is defined with it: that one has no lemma yet.
@@ -134,13 +137,13 @@ export function recursiveUses(program: ProgramIndex, emitted: Emitted): Recursiv
     if (problem === null) visit(own.takers)
     if (problem !== null) {
       refusals.set(id, { code: "TSL-E500", detail: `is recursive and is used as a value: ${problem}. Lean defines a recursive function (\`partial_fixpoint\`) only where every use of it ends in a call of it` })
-      continue
+      return
     }
     if (own.named || matchesLocal(emitted.get(id)?.lines ?? [])) named.add(id)
     for (const [taker, positions] of reached) {
       given.set(taker, new Set([...(given.get(taker) ?? []), ...positions]))
     }
-  }
+  })
   const takers = new Map([...given].map(([id, positions]) => [id, functions.get(id)!.params.map((_, i) => positions.has(i))] as const))
   return { refusals, named, takers }
 }

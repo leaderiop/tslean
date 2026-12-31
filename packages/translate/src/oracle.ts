@@ -9,7 +9,7 @@ import type { Linked, ProgramIndex } from "./program.ts"
 import { exportNameOf, idModule, recordOf, typeTable, unaliased } from "@ts-lean/tsir"
 import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
-import { DefectFound, defectOf } from "./defects.ts"
+import { blamed, endingAt } from "./defects.ts"
 import { docCommentText, isWellFormedUtf16, leanStringLiteral, shownLiteral, shownText } from "./print.ts"
 import { projName } from "./names.ts"
 
@@ -632,11 +632,7 @@ function renderEntries(mod: TsirModule, ctx: OracleCtx, view: OracleView): reado
     }
   }
   items.forEach((item, index) => {
-    try {
-      render(item, index)
-    } catch (error) {
-      throw new DefectFound(defectOf(item.kind === "constant" ? item.id : (item.fn.id as string), mod.path, error))
-    }
+    blamed(item.kind === "constant" ? item.id : (item.fn.id as string), mod.path, () => render(item, index))
   })
   return out
 }
@@ -682,13 +678,13 @@ function renderModule(mod: TsirModule, view: OracleView, zone: readonly string[]
   const ns = view.lean.oracleNamespace(mod.path)
   const entries = renderEntries(mod, ctx, view)
   const foreign = new Set<string>()
-  for (const e of entries) {
-    if (e.entry.refused !== null) continue
+  for (const e of entries) blamed(e.entry.key, mod.path, () => {
+    if (e.entry.refused !== null) return
     for (const t of [...e.entry.params, e.entry.result]) foreignCodecOwners(t, ctx, foreign)
     if (e.entry.throws !== null && e.entry.throws !== "opaque") foreignCodecOwners(e.entry.throws, ctx, foreign)
     // An Effect entry also decodes and encodes at its ports' operation types (T-P5-14).
     for (const port of e.entry.effect?.ports ?? []) for (const op of port.ops) for (const t of [...op.params, op.success, op.failure]) foreignCodecOwners(t, ctx, foreign)
-  }
+  })
   const imports = [
     "import TsLean.Oracle",
     ...(entries.some((e) => e.entry.effect !== undefined) ? [`import ${EO}`] : []),
@@ -773,7 +769,7 @@ export function renderProgramOracle(view: OracleView): ProgramOracle {
   // A module gets an oracle when it has something to dispatch.
   for (const mod of ordered) {
     if (mod.functions.length === 0 && mod.constants.length === 0) continue
-    const oracle = renderModule(mod, view, zone)
+    const oracle = endingAt(`the oracle of the module ${mod.path}`, () => renderModule(mod, view, zone))
     oracles.push(oracle)
     paths.push(mod.path)
     files[view.lean.oracleFile(mod.path)] = `${oracle.imports.join("\n")}\n\n${oracle.body}\n`

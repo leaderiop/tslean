@@ -1,4 +1,5 @@
 import type { TsirConst, TsirFunction, TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
+import { endingAt } from "./defects.ts"
 import { RESULT_LOCAL, idModule, idName } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
 import { mentionedIds } from "./program.ts"
@@ -438,7 +439,7 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
   const layoutProblems = (): readonly LayoutProblem[] => {
     const problems: LayoutProblem[] = []
     const owners = new Map<string, string>()
-    for (const path of [...modules.keys()].sort()) {
+    for (const path of [...modules.keys()].sort()) endingAt(`the layout of the module ${path}`, () => {
       const suffix = moduleNamespace(path)
       const segments = suffix.split(".")
       const refuse = (why: string): void => {
@@ -447,26 +448,26 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
       const bad = segments.find((seg) => !/^[A-Za-z][A-Za-z0-9]*_?$/.test(seg) || seg === "Type" || seg === "Prop" || seg === "Sort")
       if (bad !== undefined) {
         refuse(`and ${JSON.stringify(bad)} is not a Lean module name component (a letter, then letters and digits; not a keyword): rename the file`)
-        continue
+        return
       }
       const heading = segments.find((seg) => seg === root || seg === "TsLean")
       if (heading !== undefined) {
         refuse(`whose component ${heading} is spelled like ${heading === root ? "the root namespace" : "the TsLean library"}: a qualified name ${heading}.… (every reference the generated Lean makes) would resolve inside it: rename the file`)
-        continue
+        return
       }
       const lower = segments.map((seg) => seg.toLowerCase())
       if ((lower.length === 1 && (lower[0] === "external" || lower[0] === "shapes")) || lower[0] === "oracle" || lower[lower.length - 1] === "oracle") {
         refuse("which the generated layout reserves (<Root>.External, <Root>.Shapes, <Root>.Oracle, <Root>.<M>.Oracle): rename the file")
-        continue
+        return
       }
       const key = lower.join(".")
       const owner = owners.get(key)
       if (owner !== undefined) {
         refuse(`as does module ${owner} (Lean module and file names are compared without case): rename one of them`)
-        continue
+        return
       }
       owners.set(key, path)
-    }
+    })
     problems.sort((a, b) => (a.module < b.module ? -1 : a.module > b.module ? 1 : 0))
     return problems
   }

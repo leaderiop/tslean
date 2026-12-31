@@ -1,6 +1,9 @@
-import { addReaching, declEdges, deeper, forEachNode, idName, partsOfType, unaliased, walked } from "@ts-lean/tsir"
+import { addReaching, declEdges, deeper, forEachNode, idModule, idName, partsOfType, unaliased, walked } from "@ts-lean/tsir"
 import type { TsirConst, TsirFunction, TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
+import type { DeclRefusal } from "./program.ts"
+import { blamed } from "./defects.ts"
+import type { Defect } from "./defects.ts"
 
 /* The size at which Lean's compiler gives a type up (T-P6-448). It writes the arguments of a type constructor out wherever a
  * compiled declaration has the type: `Prod`, `List`, `Option`, a function type, also behind an `abbrev`. So a chain of pairs, each of the
@@ -52,21 +55,24 @@ class LargeTypes {
   readonly #decls: TypeDecls
   readonly #limit = typeTree.limit
   readonly #sizes = new Map<TsirType, number>()
-  readonly #large = new Map<string, string>()
+  readonly #large = new Map<string, DeclRefusal>()
 
-  constructor(decls: TypeDecls, gaveUp: ReadonlyMap<string, string>) {
+  constructor(decls: TypeDecls, gaveUp: ReadonlyMap<string, string>, defects: ReadonlyMap<string, Defect>) {
     this.#decls = decls
     for (const [id, decl] of decls) {
+      const defect = defects.get(id)
       const said = gaveUp.get(id)
-      const why = said === undefined ? this.#own(decl) : gaveUpOn(said)
-      if (why !== undefined) this.#large.set(id, why)
+      const why = defect !== undefined ? defect.detail : said === undefined ? blamed(id, idModule(id)!, () => this.#own(decl)) : gaveUpOn(said)
+      if (why !== undefined) this.#large.set(id, { code: defect === undefined ? "TSL-E500" : "TSL-E599", detail: why })
     }
     const next = (id: string): readonly string[] => declEdges(decls.get(id)!).map((edge) => edge.id)
     // What holds one of them has no type in Lean either.
     for (const id of addReaching(new Set(this.#large.keys()), decls.keys(), next)) {
       if (this.#large.has(id)) continue
       const held = next(id).find((other) => this.#large.has(other))!
-      this.#large.set(id, `holds \`${decls.get(held)!.name}\`, which ${this.#large.get(held)!}`)
+      const { code, detail } = this.#large.get(held)!
+      const holds = `holds \`${decls.get(held)!.name}\`, which`
+      this.#large.set(id, code === "TSL-E500" ? { code, detail: `${holds} ${detail}` } : { code: "TSL-E507", detail: `${holds} the translator refused (${code})`, because: held })
     }
   }
 
@@ -76,7 +82,7 @@ class LargeTypes {
   }
 
   /** Why the declaration `id` has no Lean type; `undefined` when it has one. */
-  declaration(id: string): string | undefined {
+  declaration(id: string): DeclRefusal | undefined {
     return this.#large.get(id)
   }
 
@@ -157,20 +163,21 @@ const programs = new WeakMap<TypeDecls, LargeTypes>()
 
 function largeTypes(decls: TypeDecls): LargeTypes {
   let known = programs.get(decls)
-  if (known === undefined) programs.set(decls, (known = new LargeTypes(decls, new Map())))
+  if (known === undefined) programs.set(decls, (known = new LargeTypes(decls, new Map(), new Map())))
   return known
 }
 
 /** Why a declaration that Lean gave up on is not emitted; `said` is Lean's own message. */
 export const gaveUpOn = (said: string): string => `is one that Lean gave up on (${said}): it is left out, with what uses it, so that the others keep their answers; make its types smaller`
 
-/** Takes the types of `decls` that `gaveUp` names for types with no Lean emission. Before anything asks about a type of `decls`. */
-export function withoutTypes(decls: TypeDecls, gaveUp: ReadonlyMap<string, string>): void {
-  programs.set(decls, new LargeTypes(decls, gaveUp))
+/** Takes the types of `decls` that `gaveUp` names, and those that met an error of ours (`defects`, T-P6-772), for types with no Lean emission. Before
+ * anything asks about a type of `decls`. */
+export function withoutTypes(decls: TypeDecls, gaveUp: ReadonlyMap<string, string>, defects: ReadonlyMap<string, Defect> = new Map()): void {
+  programs.set(decls, new LargeTypes(decls, gaveUp, defects))
 }
 
-/** Why the type declaration `id` of `decls` has no emission: it holds a type over the limit, itself or in a declaration it mentions. */
-export const largeDeclaration = (id: string, decls: TypeDecls): string | undefined => largeTypes(decls).declaration(id)
+/** Why the type declaration `id` of `decls` has no emission: it holds a type over the limit or one that met an error of ours, itself or in a declaration it mentions. */
+export const largeDeclaration = (id: string, decls: TypeDecls): DeclRefusal | undefined => largeTypes(decls).declaration(id)
 
 /** Why Lean would not build `source`: the first type over the limit that it has, by the place a reader looks at first; a
  * parameter, the result or the constant, then a value in the body. */
@@ -188,7 +195,7 @@ export function largeTypeIn(source: TsirFunction | TsirConst, decls: TypeDecls):
     if (found !== undefined) return
     if (node["k"] === "ref" && typeof node["decl"] === "string") {
       const why = large.declaration(node["decl"])
-      if (why !== undefined) found = `uses \`${decls.get(node["decl"])!.name}\`, which has no Lean type: ${why}`
+      if (why !== undefined) found = `uses \`${decls.get(node["decl"])!.name}\`, which has no Lean type: ${why.detail}`
       return
     }
     const type = node["type"]

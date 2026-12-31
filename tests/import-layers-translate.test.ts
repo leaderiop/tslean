@@ -13,7 +13,7 @@ import { cycles, importsOf, layersOf, sourcesOf, wrongWay, type Import, type Lay
  * `emitters.ts` fills. */
 
 const LAYERS: Layers = {
-  text: { files: ["elaboration.ts", "lean-tokens.ts", "leandoc.ts", "literal-size.ts", "names.ts", "print.ts", "refusal.ts", "regex-term.ts"], below: [] },
+  text: { files: ["defects.ts", "elaboration.ts", "lean-tokens.ts", "leandoc.ts", "literal-size.ts", "names.ts", "print.ts", "refusal.ts", "regex-term.ts"], below: [] },
   types: {
     files: ["adapters/", "builders.ts", "codec.ts", "externals.ts", "facade.ts", "flat-elements.ts", "instance-nils.ts", "large-types.ts", "lean-names.ts", "library-args.ts", "program.ts", "scoped-names.ts", "shapes.ts", "type-decls.ts", "typeof-unions.ts", "types.ts", "unions.ts"],
     below: ["text"],
@@ -28,7 +28,7 @@ const LAYERS: Layers = {
   // It evaluates a constant and asks the expressions what their emission checks; it emits nothing.
   run: { files: ["model-run.ts", "model-run/"], below: ["text", "types", "scope", "conversions", "expressions"] },
   module: {
-    files: ["dead-functions.ts", "defects.ts", "emitters.ts", "funs.ts", "gave-up.ts", "index.ts", "monotone.ts", "oracle.ts", "sourcemap.ts", "translation.ts"],
+    files: ["dead-functions.ts", "emitters.ts", "funs.ts", "gave-up.ts", "index.ts", "monotone.ts", "oracle.ts", "sourcemap.ts", "translation.ts"],
     below: ["text", "types", "scope", "conversions", "expressions", "statements", "run"],
   },
 }

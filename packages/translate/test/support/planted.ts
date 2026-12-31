@@ -96,3 +96,38 @@ export function planting<T>(plants: ReadonlyMap<string, Plant>, run: () => T, co
     stop()
   }
 }
+
+/** Whether the function `name` of the translator is at work. */
+export const inside = (name: string): boolean => {
+  const traced = Error as ErrorConstructor & { stackTraceLimit: number }
+  const { stackTraceLimit } = traced
+  traced.stackTraceLimit = 200
+  const { stack } = new Error()
+  traced.stackTraceLimit = stackTraceLimit
+  return new RegExp(`at (?:[\\w.#]+\\.)?${name} `).test(stack!)
+}
+
+/** Makes each use of a table by the function `at` that `picks` its key throw, at most `times` times, until the answer is called (T-P6-772). */
+export function tableThrowingIn(at: string, method: "get" | "set", picks: (key: unknown, value: unknown) => boolean, times = Infinity): () => void {
+  const own = Map.prototype[method] as Method
+  let left = times
+  const table = Map.prototype as unknown as Record<string, Method>
+  table[method] = function (...args) {
+    if (left > 0 && picks(args[0], args[1]) && inside(at)) {
+      left -= 1
+      throw new Error(`planted in ${at}`)
+    }
+    return own.apply(this, args)
+  }
+  return () => void (table[method] = own)
+}
+
+/** `run()` with {@link tableThrowingIn}. */
+export function throwingIn<T>(at: string, method: "get" | "set", picks: (key: unknown, value: unknown) => boolean, run: () => T, times?: number): T {
+  const stop = tableThrowingIn(at, method, picks, times)
+  try {
+    return run()
+  } finally {
+    stop()
+  }
+}

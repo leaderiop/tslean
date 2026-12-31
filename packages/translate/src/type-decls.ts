@@ -5,6 +5,9 @@ import type { ShapedDecl } from "./shapes.ts"
 import type { TypeDecls } from "./types.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { largeDeclaration } from "./large-types.ts"
+import { blamed } from "./defects.ts"
+import type { DeclRefusal } from "./program.ts"
+import type { TranslatorCode } from "./refusal.ts"
 import { canonicalShape, isShaped, structureFields, typeText } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive, mentionedFirst } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines, unionMemberIdents } from "./unions.ts"
@@ -12,11 +15,11 @@ import { assertNever } from "./refusal.ts"
 import { TYPEOF_UNION_SITE_LINE, typeofUnionHelperLines, typeofUnionInductiveLines, typeofUnionMemberIdents } from "./typeof-unions.ts"
 
 /** What {@link emitTypes} emits for a module: the lines, the 0-based line of each type declaration (the line holding
- * its site name, or its refusal comment), and the declarations it refused (`TSL-E503`, `TSL-E500`) with why. */
+ * its site name, or its refusal comment), and the declarations it refused (`TSL-E503`, `TSL-E500`; `TSL-E599` for an error of ours, and `TSL-E507` for what holds such a type) with why. */
 export interface TypeEmission {
   readonly lines: readonly string[]
   readonly sites: ReadonlyMap<string, number>
-  readonly refused: ReadonlyMap<string, { readonly code: "TSL-E500" | "TSL-E503"; readonly detail: string }>
+  readonly refused: ReadonlyMap<string, DeclRefusal>
 }
 
 /** Type declarations for the module (T-P2-09-F3): function parameters,
@@ -40,11 +43,11 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
   const decls: TypeDecls = new Map(mod.types.map((d) => [d.id as string, d]))
   const lines: string[] = []
   const sites = new Map<string, number>()
-  const refused = new Map<string, { readonly code: "TSL-E500" | "TSL-E503"; readonly detail: string }>()
+  const refused = new Map<string, DeclRefusal>()
   /** A declaration without an emission is a type nothing is known of, so that its name exists; what uses it is refused too. */
-  const refuseType = (decl: TsirTypeDecl, code: "TSL-E500" | "TSL-E503", detail: string): void => {
+  const refuseType = (decl: TsirTypeDecl, code: TranslatorCode, detail: string, because?: string): void => {
     mark(decl.id)
-    refused.set(decl.id, { code, detail })
+    refused.set(decl.id, { code, detail, ...(because === undefined ? {} : { because }) })
     lines.push(`-- ${code}: ${detail}`, `opaque ${names.site(decl.id, decl.k)} : Type`)
   }
   /** The declaration `id` is placed `offset` lines after the next line pushed. */
@@ -128,7 +131,10 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     const decl = byId.get(head)!
     // Lean does not build it (T-P6-448). The members of a group reach each other, so they have one answer.
     if (largeDeclaration(decl.id, program) !== undefined) {
-      for (const member of groupOf(head)) refuseType(byId.get(member)!, "TSL-E500", lineCommentText(`type ${byId.get(member)!.name} ${largeDeclaration(member, program)!}`))
+      for (const member of groupOf(head)) {
+        const { code, detail, because } = largeDeclaration(member, program)!
+        refuseType(byId.get(member)!, code, lineCommentText(`type ${byId.get(member)!.name}${code === "TSL-E599" ? ":" : ""} ${detail}`), because)
+      }
       return
     }
     if (!isRecursive(graph, groups, decl.id)) return emitDecl(decl)
@@ -185,7 +191,7 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
       }
     }
   }
-  mentionedFirst(mod.types.map((decl) => headOf(decl.id)), mentioned).forEach(emitGroupOf)
+  mentionedFirst(mod.types.map((decl) => headOf(decl.id)), mentioned).forEach((head) => blamed(head, mod.path, () => emitGroupOf(head)))
   return { lines, sites, refused }
 }
 

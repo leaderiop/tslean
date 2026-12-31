@@ -4,13 +4,13 @@ import type { ProgramFlowContext, SourceSpan, TsirModule } from "@ts-lean/tsir"
 import { codecBlock, codecClashProblems, codecView } from "./codec.ts"
 import { collectExternalSignatures, renderExternalsFile } from "./externals.ts"
 import { withDepth } from "./elaboration.ts"
-import { DefectFound, MOST_DEFECTS, defectLog, defectOf } from "./defects.ts"
+import { DefectFound, MOST_DEFECTS, blamed, defectLog, defectOf, endingAt } from "./defects.ts"
 import type { Defect } from "./defects.ts"
 import { emitConstant, emitFunction } from "./funs.ts"
 import type { ConstantEmission, ErrorType, FunctionEmission } from "./funs.ts"
 import { atHeldTypes } from "./held-types.ts"
 import { atKnownVoids } from "./void-values.ts"
-import { gaveUpOn, withoutTypes } from "./large-types.ts"
+import { gaveUpOn, largeDeclaration, withoutTypes } from "./large-types.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { renderProgramOracle } from "./oracle.ts"
@@ -19,7 +19,7 @@ import type { SourceOperation } from "./operations.ts"
 import { recursiveUses } from "./monotone.ts"
 import type { RecursiveUses } from "./monotone.ts"
 import { lineCommentText } from "./print.ts"
-import { indexProgram, programReadsLocalTime, ZONE_VARIABLE } from "./program.ts"
+import { displayDecl, indexProgram, programReadsLocalTime, ZONE_VARIABLE } from "./program.ts"
 import type { DeclRefusal, EmitGroup, Linked, ProgramIndex } from "./program.ts"
 import { refusalLine, TranslatorRefusal } from "./refusal.ts"
 import type { TranslatorCode } from "./refusal.ts"
@@ -146,18 +146,31 @@ const withMissingCallees = (context: ProgramFlowContext): ProgramFlowContext => 
 
 type Attempt<T> = { readonly emitted: T } | { readonly refusal: DeclRefusal }
 
+/** The refusal of a function or a constant that mentions a type refused for an error of ours, or one that holds such a type (T-P6-772): by the
+ * references of the TSIR, as the link closes over the functions. */
+function usesLostType(id: string, module: string, program: ProgramIndex): DeclRefusal | undefined {
+  for (const { target } of program.references(id)) {
+    const lost = largeDeclaration(target, program.facts.types)
+    if (lost !== undefined && lost.code !== "TSL-E500") return { code: "TSL-E507", detail: `uses the type ${displayDecl(target, module)}, which the translator refused (${lost.code})`, because: target }
+  }
+  return undefined
+}
+
 /** Tries `emit` for the declaration `id`. `known`: the defects of the runs before; a declaration of one is refused, and its
  * names are handed out, so that the order of the others stands. */
-function attempt<T>(id: string, module: string, emit: () => T, lean: LeanNames, known: ReadonlyMap<string, Defect>): Attempt<T> {
+function attempt<T>(id: string, module: string, emit: () => T, lean: LeanNames, known: ReadonlyMap<string, Defect>, program: ProgramIndex): Attempt<T> {
   const defect = known.get(id)
-  if (defect !== undefined) {
+  const refusal = defect !== undefined ? { code: "TSL-E599", detail: defect.detail } as const : known.size === 0 ? undefined : usesLostType(id, module, program)
+  if (refusal !== undefined) {
     lean.forDeclaration(id)
-    return { refusal: { code: "TSL-E599", detail: defect.detail } }
+    return { refusal }
   }
   try {
     return { emitted: emit() }
   } catch (error) {
     if (error instanceof TranslatorRefusal) return { refusal: { code: error.code, detail: error.detail } }
+    // Of a type that the emission asked for.
+    if (error instanceof DefectFound) throw error
     throw new DefectFound(defectOf(id, module, error))
   }
 }
@@ -174,7 +187,7 @@ interface ModuleEmission {
  * that name no function of the module first in source order (T-OUT-13). The order is observable: the module's fresh
  * counter hands out `add_3`, `loop_12`, … in it, and `LeanNames.forDeclaration` refuses any other. */
 function emitModule(module: TsirModule, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext, known: ReadonlyMap<string, Defect>): ModuleEmission {
-  const tried = <T>(id: string, emit: () => T): Attempt<T> => attempt(id, module.path, emit, lean, known)
+  const tried = <T>(id: string, emit: () => T): Attempt<T> => attempt(id, module.path, emit, lean, known, program)
   const constants = new Map<string, Attempt<ConstantEmission>>()
   const functions = new Map<string, Attempt<FunctionEmission>>()
   const constantById = new Map(module.constants.map((c) => [c.id as string, c]))
@@ -222,13 +235,13 @@ function assembleFunctions(emission: ModuleEmission, linked: Linked, uses: Recur
   const { module } = emission
   const lines: string[] = []
   const sites = new Map<string, number>()
-  const place = (id: string, text: readonly string[], indent = ""): void => {
+  const place = (id: string, text: readonly string[], indent = ""): void => blamed(id, module.path, () => {
     sites.set(id, lines.length)
     // An element may hold a multi-line term (a constant whose initialiser needs a `do` block): every physical line is
     // one line of the file, so `lines.length` stays the 0-based line of the next declaration. The indent keeps going
     // to the first line of an element only (the bytes of the file do not change).
     for (const line of text) pushAll(lines, `${indent}${line}`.split("\n"))
-  }
+  })
   const names = new Map([...module.functions.map((f) => [f.id as string, f.name] as const), ...module.constants.map((c) => [c.id as string, c.name] as const)])
   const kinds = new Map([...module.functions.map((f) => [f.id as string, "function"] as const), ...module.constants.map((c) => [c.id as string, "constant"] as const)])
   for (const group of emission.order) {
@@ -269,9 +282,10 @@ const refusedTranslation = (root: string, projectRefusals: readonly ProjectRefus
 
 /** Translate `modules` as one program.
  *
- * An error that is no refusal, met while a function or a constant is emitted or gets its entry of the oracle, refuses that declaration alone (T-P6-464, T-P6-770). The program
+ * An error that is no refusal, met while a function or a constant is emitted or gets its entry of the oracle, refuses that declaration alone (T-P6-464, T-P6-770).
+ * Met in a type, in its codec or in its shape, it refuses that type, all that holds it and all that mentions it (T-P6-772). The program
  * is then translated again from its modules with the declaration refused, so the result does not depend on where the error came. An
- * error met anywhere else ends the run, and so does one declaration more than {@link MOST_DEFECTS}.
+ * error met anywhere else ends the run, with the name of the module or the file where it was met; and so does one declaration more than {@link MOST_DEFECTS}.
  *
  * Throws for a module that was read from its text and not decoded: a type that is written once would be a declaration of the program
  * (T-P6-382). */
@@ -300,11 +314,12 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
 
 function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known: ReadonlyMap<string, Defect>, gaveUp: ReadonlyMap<string, string>): Translation {
   const program = indexProgram(held.modules)
-  withoutTypes(program.facts.types, gaveUp)
+  endingAt("the types of the program", () => withoutTypes(program.facts.types, gaveUp, known))
   // Throws when `root` cannot be a root namespace.
   const lean = leanNames(program, root)
   const structural = lean.layoutProblems()
-  const clashes = codecClashProblems(program, codecView(program, lean), new Set(structural.map((p) => p.module)))
+  const codecs = endingAt("the codecs of the program", () => codecView(program, lean))
+  const clashes = codecClashProblems(program, codecs, new Set(structural.map((p) => p.module)))
   const layout = [...structural, ...clashes].sort((a, b) => (a.module < b.module ? -1 : a.module > b.module ? 1 : 0))
   if (layout.length > 0) return refusedTranslation(root, layout)
 
@@ -325,9 +340,9 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
     }
   }
   const emitted = new Map([...emissions.values()].flatMap((emission) => [...emission.functions].flatMap(([id, tried]) => ("emitted" in tried ? [[id, tried.emitted] as const] : []))))
-  const uses = recursiveUses(program, emitted)
+  const uses = endingAt("the recursive functions of the program", () => recursiveUses(program, emitted, known))
   for (const [id, refusal] of uses.refusals) if (!local.has(id)) local.set(id, refusal)
-  const linked = withUnprovenReads(program, emissions.values(), local)
+  const linked = endingAt("the link of the program, whose modules import one another", () => withUnprovenReads(program, emissions.values(), local))
   if (linked.typeOnlyCycles.length > 0) {
     return refusedTranslation(root, linked.typeOnlyCycles.flatMap((cycle) => cycle.map((path): ProjectRefusal => ({
       code: "TSL-E511",
@@ -339,7 +354,6 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
   const files: Record<string, string> = {}
   const outcomes = new Map<string, ModuleOutcome>()
   const declarations = new Map<string, DeclarationOutcome>()
-  const codecs = codecView(program, lean)
   // A program that reads local time binds the zone in every function block (realm.8, T-P6-54; `programReadsLocalTime`).
   const zone = programReadsLocalTime(program.modules) ? [ZONE_VARIABLE] : []
   const shapesFile = `${root}/Shapes.lean`
@@ -348,14 +362,17 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
     const codecLines = codecBlock(module, codecs)
     return [...namespaceBlock(lean.module(module.path).lean, [headerLine(`generated from ${module.path} — do not edit`), ...types.lines]), "", ...(codecLines.length === 0 ? [] : [...codecLines, ""])]
   }
-  const typesOf = new Map(program.modules.map((module) => [module.path as string, emitTypes(module, program.facts.types, lean)] as const))
-  const sectionOf = new Map(program.modules.map((module) => [module.path as string, typeSection(module, typesOf.get(module.path)!)] as const))
-  const functionsOf = new Map(program.modules.map((module) => [module.path as string, assembleFunctions(emissions.get(module.path)!, linked, uses, lean)] as const))
-  const oracle = renderProgramOracle({ index: program, linked, lean })
-  const externals = renderExternalsFile(collectExternalSignatures(program.modules), lean)
+  const ofEach = <T>(what: string, make: (module: TsirModule) => T): ReadonlyMap<string, T> =>
+    new Map(program.modules.map((module) => [module.path as string, endingAt(`the ${what} of the module ${module.path}`, () => make(module))] as const))
+  const typesOf = ofEach("types", (module) => emitTypes(module, program.facts.types, lean))
+  const sectionOf = ofEach("codecs", (module) => typeSection(module, typesOf.get(module.path)!))
+  const functionsOf = ofEach("functions", (module) => assembleFunctions(emissions.get(module.path)!, linked, uses, lean))
+  const oracle = endingAt("the oracle of the program", () => renderProgramOracle({ index: program, linked, lean }))
+  const signatures = endingAt("the external calls of the program", () => collectExternalSignatures(program.modules, known))
+  const externals = endingAt(`the file ${root}/External.lean`, () => renderExternalsFile(signatures, lean))
   // Whatever names a shape is made before the shapes: a tuple or a function type has one only where a text names it (T-P6-382).
   const texts = [...sectionOf.values(), ...[...functionsOf.values()].map((functions) => functions.lines)].map((lines) => lines.join("\n"))
-  const shapes = renderShapesFile(collectShapes(program.modules, lean, program.facts.types, [...texts, externals, ...Object.values(oracle.files)]), lean).split("\n").slice(0, -1)
+  const shapes = endingAt(`the file ${shapesFile}, which has the types of every module`, () => renderShapesFile(collectShapes(program.modules, lean, program.facts.types, [...texts, externals, ...Object.values(oracle.files)]), lean).split("\n").slice(0, -1))
   // The 0-based line of `Shapes.lean` where the types of such a module begin.
   const sharedAt = new Map<string, number>()
   for (const path of linked.sharedTypes) {
@@ -363,7 +380,7 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
     sharedAt.set(path, shapes.length)
     pushAll(shapes, sectionOf.get(path)!.slice(0, -1))
   }
-  for (const module of program.modules) {
+  for (const module of program.modules) endingAt(`the file of the module ${module.path}`, () => {
     const emission = emissions.get(module.path)!
     const identity = lean.module(module.path)
     const prefix = identity.lean
@@ -396,7 +413,7 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
       const why = types.refused.get(id)
       declarations.set(id, why === undefined
         ? { ...base, status: "emitted", lean: lean.ref(id, decl.k), invented: [], operations: [] }
-        : { ...base, status: "refused", code: why.code, detail: why.detail })
+        : { ...base, status: "refused", code: why.code, detail: why.detail, ...(why.because === undefined ? {} : { because: why.because }) })
     }
     for (const constant of module.constants) {
       const id = constant.id as string
@@ -418,7 +435,7 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
       const emitted = (emission.functions.get(id) as { readonly emitted: FunctionEmission }).emitted
       declarations.set(id, { ...base, status: "emitted", lean: lean.ref(id), errorType: emitted.errorType, recursive: recursive.get(id)!, ...(emitted.backward === null ? {} : { backward: { mutated: emitted.backward } }), invented: emitted.invented, operations: emitted.operations })
     }
-  }
+  })
 
   files[`${root}/External.lean`] = externals
   // One canonical structure per structural record shape (T-P2-09-F4).
@@ -428,6 +445,6 @@ function translateHeld(held: ReturnType<typeof atHeldTypes>, root: string, known
   const paths = program.modules.map((m) => m.path)
   const rootImports = [`import ${lean.external}`, `import ${lean.shapes}`, ...paths.map((m) => `import ${lean.module(m).lean}`)]
   files[`${root}.lean`] = text(rootImports)
-  for (const [path, content] of Object.entries(files)) files[path] = withDepth(content)
+  for (const [path, content] of Object.entries(files)) files[path] = endingAt(`the file ${path}`, () => withDepth(content))
   return { root, projectRefusals: [], files, modules: outcomes, declarations, oracle: oracle.table, defects: [...known.values()] }
 }

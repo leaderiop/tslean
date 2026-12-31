@@ -144,15 +144,15 @@ theorem rests on is listed, and fails under `--gate` only. A project has no DRT 
 compared, and `verify` says so.
 
 **An error of ts-lean itself (`translate`, `verify`, `drt`, `analyze`).** When
-the translator meets an error of its own in a function or a constant, it refuses
+the translator meets an error of its own in a function, a constant or a type, it refuses
 that declaration with `TSL-E599`, prints `ts-lean internal error: TSL-E599
 <declaration>: <what happened>` on standard error, and goes on. The command then
 exits **4**, also where a refusal would let it pass: `verify` fails its translation step and
 writes its report, `drt` compares nothing. An error of the front end during `verify` ends the
 same way. More than 20 such declarations, or an error
 outside of any declaration, end the translation: the command prints `ts-lean internal
-error: <what happened>` and exits **4** too. This is a defect of ts-lean, so please report
-it. Where the message says that the stack ran out, a larger stack (`node
+error: <where>: <what happened>`, where the place is a declaration, a module or a file,
+and exits **4** too. This is a defect of ts-lean, so please report it. Where the message says that the stack ran out, a larger stack (`node
 --stack-size=<KB>`) can help.
 
 **An annotation that is not read (`verify`).** A `//@` line that `ts-lean` cannot read

@@ -1,3 +1,4 @@
+import { endingAt } from "./defects.ts"
 import type { TsirConst, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType, TsirTypeDecl, ValueCodec } from "@ts-lean/tsir"
 import type { TypeDecls } from "./types.ts"
 import type { TranslatorCode } from "./refusal.ts"
@@ -63,6 +64,8 @@ export interface EmitGroup {
 export interface DeclRefusal {
   readonly code: TranslatorCode
   readonly detail: string
+  /** For a declaration that holds or uses a type that met an error of ours: that type (T-P6-772). */
+  readonly because?: string
 }
 
 /** One `extCall` of a module's functions or constants. */
@@ -111,6 +114,8 @@ export interface ProgramIndex {
   readonly clockReaders: ReadonlySet<string>
   /** Every `extCall` of the module's functions and constants. */
   externalUses(module: string): readonly ExternalUse[]
+  /** Those of one function or constant. */
+  externalUsesOf(id: string): readonly ExternalUse[]
   /** The emitter-facing view (types, constant types, signatures, throwers by id) a `DeclarationScope` reads. */
   readonly facts: ProgramFacts
   /** Close the emission's local refusals: `TSL-E507` over references (a use of a refused or missing declaration) and
@@ -258,7 +263,7 @@ function importCycles(nodes: readonly string[], edges: ReadonlyMap<string, Reado
 
 /** A declaration id as a diagnostic names it: `name` in its own module,
  * `name of <module>` otherwise. */
-const displayDecl = (id: string, from: string): string => {
+export const displayDecl = (id: string, from: string): string => {
   const path = idModule(id)
   const name = idName(id)
   return path === undefined || path === from ? name : `${name} of ${path}`
@@ -522,20 +527,27 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     const cached = usesMemo.get(path)
     if (cached !== undefined) return cached
     const m = moduleOf.get(path)
-    const out: ExternalUse[] = []
-    if (m !== undefined) {
-      // Functions first, then constants; the whole node (specs included), not only the emitted parts.
-      for (const owner of [...m.functions, ...m.constants]) for (const node of [...contentsOfDeclaration(owner, m.path).externalCalls, ...contentsOf(specsOf(owner), m.path).externalCalls]) {
-        if (rebound.has(node)) continue
-        // The program's declaration table, as the emitter's `extCall` reads it: both declare the same calling type (T-FLOW-31).
-        const call = node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>
-        const args = libraryArgTypes(call, table)
-        const fixed = fixedDetails(externalOperands(call, table, initialisersIn(owner, constantValue)))
-        const receiver = node.receiver as { readonly type: TsirType } | undefined
-        out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }), ...(fixed === undefined ? {} : { fixed }) })
-      }
-    }
+    // Functions first, then constants.
+    const out = m === undefined ? [] : [...m.functions, ...m.constants].flatMap((owner) => usesIn(owner, m))
     usesMemo.set(path, out)
+    return out
+  }
+  const externalUsesOf = (id: string): readonly ExternalUse[] => {
+    const owner = declarations.get(id)
+    return owner === undefined || owner.kind === "type" ? [] : usesIn(owner.node, moduleOf.get(owner.module)!)
+  }
+  /** The whole node (specs included), not only the emitted parts. */
+  const usesIn = (owner: Declaration, m: TsirModule): readonly ExternalUse[] => {
+    const out: ExternalUse[] = []
+    for (const node of [...contentsOfDeclaration(owner, m.path).externalCalls, ...contentsOf(specsOf(owner), m.path).externalCalls]) {
+      if (rebound.has(node)) continue
+      // The program's declaration table, as the emitter's `extCall` reads it: both declare the same calling type (T-FLOW-31).
+      const call = node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>
+      const args = libraryArgTypes(call, table)
+      const fixed = fixedDetails(externalOperands(call, table, initialisersIn(owner, constantValue)))
+      const receiver = node.receiver as { readonly type: TsirType } | undefined
+      out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }), ...(fixed === undefined ? {} : { fixed }) })
+    }
     return out
   }
 
@@ -556,6 +568,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
     reachesExternal: (fn) => reach.has(fn),
     clockReaders,
     externalUses,
+    externalUsesOf,
     facts,
     link,
   }
@@ -607,7 +620,7 @@ function linkProgram(
 
   const ids = [...mentions.keys()].sort(byId)
   const closeOverUses = (): void => {
-    settle(ids, (id, reads) => {
+    settle(ids, (id, reads) => endingAt(`the link of ${id}`, () => {
       if (refusals.has(id)) return false
       const from = owner.get(id)!
       const mentioned = mentions.get(id)!
@@ -623,7 +636,7 @@ function linkProgram(
         refusals.set(id, { code: "TSL-E507", detail: `uses ${displayDecl(refused, from)}, which the translator refused (${refusals.get(refused)!.code})`, because: refused })
       } else return false
       return true
-    })
+    }))
   }
   const shared = new Set<string>()
   /** Whether a mention of `id` needs its module: a type that `Shapes.lean` holds does not. */
