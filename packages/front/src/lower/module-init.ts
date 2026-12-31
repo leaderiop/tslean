@@ -3071,7 +3071,7 @@ class ModuleInitAnalysis {
 
   /** The places that visibly call a value out of data. One refuses, and that there is none proves nothing (`visible-calls.ts`). */
   private visibleCalls(): VisibleCalls {
-    const types = new PackageTypes(this.adapter, this.program, this.opened, (name) => {
+    const types = new PackageTypes(this.adapter, this.program, this.repoRoot, this.opened, (name) => {
       const packages = this.packagesOf(name)
       const symbol = packages.length === 0 || packages.includes(undefined) ? undefined : certain(() => this.adapter.symbolAt(name))
       return symbol === undefined ? undefined : certain(() => this.adapter.canonicalSymbol(symbol))

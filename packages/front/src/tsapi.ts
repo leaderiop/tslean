@@ -1145,6 +1145,9 @@ export interface OpenedProject {
   /** What each import of a file means, in the order of the text (`import`, `export … from`, `import()`, an import type);
    * `undefined` when the program does not hold the file. `file` is the file itself, for a caller that has it. */
   importTargets(fileName: string, file?: SourceFile): ReadonlyArray<ImportTarget> | undefined
+  /** For each place in a file of the program the paths of the files that declare what stands there, none where that is unknown. The syntax tree of the
+   * file is not fetched, which is most of the price of a file (T-P6-779). `undefined`: the checker did not answer. */
+  declaringFilesAt(fileName: string, positions: readonly number[]): ReadonlyArray<ReadonlyArray<string>> | undefined
 }
 
 /** One import: its text, its place, and the file (or the ambient declarations) that the checker found; without `target` it found none. */
@@ -1299,6 +1302,7 @@ function openedProject(project: Project): OpenedProject {
     program: project.program,
     adapter: checkerAdapter(project.checker),
     rootFiles: project.rootFiles,
+    declaringFilesAt: (fileName, positions) => (positions.length === 0 ? [] : contain(() => project.checker.getSymbolAtPosition(fileName, positions), undefined, isNone))?.map((symbol) => symbol?.declarations.map(({ path }) => path) ?? []),
     importTargets(fileName, file = project.program.getSourceFile(fileName)) {
       if (file === undefined) return undefined
       const imports = [...file.imports]

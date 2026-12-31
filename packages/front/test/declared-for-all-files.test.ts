@@ -41,7 +41,7 @@ const ASKS = program(`pkg.register(pkg.ref(${F})); f = asked().value(code)`)
 /** Only a method that the package itself declares is called. */
 const ASKS_NOTHING = program(`void pkg.plain().use(at); void [${F}]`)
 
-interface Way { readonly name: string; readonly type: string; readonly files: Readonly<Record<string, string>>; readonly options?: object; readonly linked?: string; readonly named?: readonly string[] }
+interface Way { readonly name: string; readonly type: string; readonly files: Readonly<Record<string, string>>; readonly options?: object; readonly linked?: string; readonly from?: string; readonly named?: readonly string[] }
 const CELL = 'import("pkg").Cell'
 const HELD = `type Held = ${CELL}`
 /** The same type, said by a file that stands beside the project `name`, where the name of the package leads nowhere. */
@@ -52,6 +52,8 @@ const TRUTH = 'export type Held = { readonly value: import("pkg").Fn }\n'
 /** An installed package that says the truth, and others that do not. */
 const DEP = { "node_modules/dep/package.json": '{ "name": "dep", "version": "1.0.0", "types": "./index.d.ts" }', "node_modules/dep/index.d.ts": TRUTH }
 const OTHER = { "node_modules/other/index.d.ts": `export ${HELD}\n` }
+/** It says for `asked` what `pkg` does not. */
+const AS_PKG = `export { register, ref, plain } from "../pkg/index.js"\nexport declare const asked: () => import("../pkg/index.js").Cell\n`
 const BY_CONDITION = { "node_modules/dep/lie.d.ts": `export ${HELD}\n`, "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", exports: { mine: { types: "./lie.d.ts" }, types: "./index.d.ts" } }) }
 
 const WAYS: readonly Way[] = [
@@ -74,12 +76,15 @@ const WAYS: readonly Way[] = [
   { name: "a file under node_modules that the settings name", type: 'import("mine").Held', files: { "node_modules/mine/package.json": '{ "name": "mine", "types": "./index.d.ts" }', "node_modules/mine/index.d.ts": `export ${HELD}\n` }, named: ["node_modules/mine/index.d.ts"] },
   { name: "paths: another package for the one that a package imports", type: 'import("dep").Held', files: { ...DEP, ...OTHER }, options: { paths: { dep: ["./node_modules/other/index.d.ts"] } } },
   { name: "paths: another file of the package that a package imports", type: 'import("dep").Held', files: { ...DEP, "node_modules/dep/lie.d.ts": `export ${HELD}\n` }, options: { paths: { "d*p": ["./node_modules/dep/lie.d.ts"] } } },
-  { name: "paths: another package for the one that the project imports", type: "Fn", files: { "node_modules/other/index.d.ts": `export { register, ref, plain } from "../pkg/index.js"\nexport declare const asked: () => import("../pkg/index.js").Cell\n` }, options: { paths: { pkg: ["./node_modules/other/index.d.ts"] } } },
+  { name: "paths: another package for the one that the project imports", type: "Fn", files: { "node_modules/other/index.d.ts": AS_PKG }, options: { paths: { pkg: ["./node_modules/other/index.d.ts"] } } },
   { name: "moduleSuffixes", type: 'import("./held.js").Held', files: { "node_modules/pkg/held.d.ts": TRUTH, "node_modules/pkg/held.mine.d.ts": `export ${HELD}\n` }, options: { moduleSuffixes: [".mine", ""] } },
   { name: "customConditions", type: 'import("dep").Held', files: { ...DEP, ...BY_CONDITION }, options: { customConditions: ["mine"] } },
   { name: "resolvePackageJsonExports", type: 'import("dep").Held', files: { ...DEP, "node_modules/dep/lie.d.ts": `export ${HELD}\n`, "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", types: "./lie.d.ts", exports: { types: "./index.d.ts" } }) }, options: { resolvePackageJsonExports: false } },
   { name: "rootDirs of two packages", type: 'import("./gone.js").Held', files: { "node_modules/other/gone.d.ts": `export ${HELD}\n` }, options: { rootDirs: ["./node_modules/pkg", "./node_modules/other"] } },
   { name: "typeRoots in a package", type: "Held", files: { "node_modules/pkg/refers.d.ts": '/// <reference types="held" />\nexport {}\n', "conf.ts": 'import type {} from "pkg/refers.js"\n', "node_modules/other/held/index.d.ts": `${HELD}\n` }, options: { typeRoots: ["./node_modules/other"] } },
+  { name: "a name in the manifest of the project", type: "Fn", files: { "package.json": JSON.stringify({ name: "own", type: "module", imports: { "#pkg": { types: "other", default: "pkg" } } }), "node_modules/other/package.json": '{ "name": "other", "types": "./index.d.ts" }', "node_modules/other/index.d.ts": AS_PKG }, from: "#pkg" },
+  { name: "rootDirs: a folder of the project that has a node_modules", type: 'import("./gone.js").Held', files: { "types/node_modules/pkg/gone.d.ts": `export type Held = import("../../../node_modules/pkg/index.js").Cell\n` }, options: { rootDirs: [".", "./types"] } },
+  { name: "paths: a rooted text", type: 'import("/dep").Held', files: OTHER, options: { paths: { "/*": ["./node_modules/other/index.d.ts"] } } },
 ]
 
 /** The same projects without the declaration. */
@@ -92,15 +97,16 @@ const HARMLESS: readonly Way[] = [
   { name: "a package that imports a package, and a name that leads nowhere", type: 'Tool\nexport type { Other } from "other"\nexport type { Gone } from "gone"\nexport type { Own } from "./own.js"', files: { "conf.ts": "export {}\n", "node_modules/other/package.json": '{ "name": "other", "version": "1.0.0", "types": "./index.d.ts" }', "node_modules/other/index.d.ts": "export type Other = 1\n", "node_modules/pkg/own.d.ts": "export type Own = 1\n" } },
   { name: "paths for the files of the project", type: 'import("dep").Held', files: { ...DEP, ...OTHER, "src/own.ts": `export ${HELD}\n`, "conf.ts": 'import type { Held } from "@/own.ts"\nexport type More = Held\n' }, options: { paths: { "@/*": ["./src/*"], "./*": ["./src/*"] } } },
   { name: "settings that choose nothing", type: 'import("dep").Held', files: { ...DEP, ...BY_CONDITION }, options: { moduleSuffixes: [""], customConditions: [], resolvePackageJsonExports: true, libReplacement: false, rootDirs: [".", "./src"], typeRoots: ["./node_modules/@types"] } },
+  { name: "a condition of the package itself, as the module kind reads it", type: 'import("dep").Held', files: { ...DEP, "package.json": '{ "type": "module" }', "node_modules/dep/node.d.ts": "export type Held = 1\n", "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", type: "module", exports: { node: { types: "./node.d.ts" }, types: "./index.d.ts" } }) }, options: { module: "NodeNext", moduleResolution: "NodeNext" } },
 ]
 
 const root = mkdtempSync(join(tmpdir(), "tsl-all-files-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-const project = (name: string, text: string, { type, files, options, linked, named }: Way): string => {
+const project = (name: string, text: string, { type, files, options, linked, named, from = "pkg" }: Way): string => {
   const dir = join(root, folderOf(name))
   const all = {
-    "a.ts": text,
+    "a.ts": text.replaceAll(`from "pkg"`, `from "${from}"`),
     "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, ...options }, include: ["*.ts", "*.js"], ...(named === undefined ? {} : { files: named }) }),
     "node_modules/pkg/package.json": JSON.stringify({ name: "pkg", version: "1.0.0", type: "module", main: "./index.js", types: "./index.d.ts" }),
     "node_modules/pkg/index.js": PACKAGE_JS,
@@ -147,6 +153,17 @@ process.stdout.write(JSON.stringify(out))`
   /** The package says the truth there, or nothing: the setting alone gives the method. Without that of `pkg` itself, TypeScript reports the program. */
   it.each(WAYS.filter(({ options, type }) => options !== undefined && /dep|held\.js|gone/.test(type)))("is refused without the setting: $name", async (way) => {
     expect(await statusOf(project(`plain ${way.name}`, ASKS, { ...way, options: {} }))).toBe("refused")
+  })
+
+  /** The second program has the imports of the project in a short form (`packages-alone.ts`). One that means another file there is no agreement. */
+  it("counts: an import that the short form changes", async () => {
+    const exports = { import: { types: "./index.d.ts" }, require: { types: "./index.d.cts" } }
+    const files = (attributes: string): Way["files"] => ({
+      ...DEP, "node_modules/dep/index.d.cts": TRUTH, "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", type: "module", exports }),
+      "conf.ts": `import type { Held } from "dep"${attributes}\nexport type More = Held\n`,
+    })
+    expect(await statusOf(project("changed", ASKS_NOTHING, { name: "", type: "Tool", files: files(' with { "resolution-mode": "require" }') }))).toBe("refused")
+    expect(await statusOf(project("not changed", ASKS_NOTHING, { name: "", type: "Tool", files: files("") }))).toBe("extracted")
   })
 
   it.each(HARMLESS)("does not count: $name", async (way) => {
