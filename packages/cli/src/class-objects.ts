@@ -232,6 +232,7 @@ async function lookFor(program: ClassProgram, object: HeldObject, depth: number)
       for (const { maker, requires } of search?.unread ?? []) unread.set(maker, requires)
       for (const name of search?.barred ?? []) barred.add(name)
       for (const { maker, ...runs } of search?.inner ?? []) inner.set(maker, runs)
+      notRun ??= search?.notRun
       if ("unknown" in found) continue
       // A call that the author forbids makes no object that a caller has. One whose `requires` cannot be evaluated is not known to be allowed.
       if (refusedBy(fn, found.args) !== undefined) {

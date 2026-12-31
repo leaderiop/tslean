@@ -39,7 +39,7 @@ const constructor = (body: readonly TsirStmt[], requires: TsirExpr[] = []): Tsir
 const reads = (ensures: TsirExpr): TsirFunction => fn("C.value", [["self", OBJ]], NUM, [ret(N)], { ensures: [ensures] })
 
 /** What is asked of the target for a claim about `member`, where the program gives an object only with the arguments that the solver names. */
-async function asked(tsir: TsirModule, member: string, run: (from: readonly unknown[], args: readonly unknown[]) => unknown, refine = 1) {
+async function asked(tsir: TsirModule, member: string, run: (from: readonly unknown[], args: readonly unknown[]) => unknown, refine = 1, canMake?: () => boolean) {
   const requests: ReplayRequest[] = []
   const replay = async (request: ReplayRequest): Promise<ReplayRun> => {
     requests.push(request)
@@ -50,7 +50,7 @@ async function asked(tsir: TsirModule, member: string, run: (from: readonly unkn
   const [spec] = await solveQueries(tsir, member, 1, { timeoutMs: SOLVER_TIMEOUT_MS })
   if (spec?.kind !== "counterexample") throw new Error(`expected a counterexample, got ${JSON.stringify(spec)}`)
   const cex = { model: spec.model, depth: spec.depth, query: "spec" as const, exact: spec.exact }
-  const evidence = await replayCounterexample("a.ts", tsir, member, cex, { target: { replay }, refine, timeoutMs: SOLVER_TIMEOUT_MS })
+  const evidence = await replayCounterexample("a.ts", tsir, member, cex, { target: { replay, ...(canMake === undefined ? {} : { canMake }) }, refine, timeoutMs: SOLVER_TIMEOUT_MS })
   return { evidence, from: requests.flatMap((request) => (request.from === undefined ? [] : [request.from[0] as number])), requests }
 }
 
@@ -61,6 +61,14 @@ describe("the arguments of the constructor (T-P6-782)", () => {
     const { evidence, from } = await asked(tsir, "C.value", ([n]) => Math.abs(n as number))
     expect(evidence.confirmed).toBe(true)
     expect(from.map(Math.abs)).toEqual([7])
+  }, SOLVER_TEST_TIMEOUT_MS)
+
+  it("`Math.abs` of an argument", async () => {
+    const abs = e({ k: "libCall", model: "lib:es/test#Math.abs", form: "Math.abs", receiver: null, args: [v("n")] })
+    const { evidence, from } = await asked(program(constructor([made(abs)]), reads(op("gt", RESULT, lit(0)))), "C.value", ([n]) => Math.abs(n as number))
+    expect(evidence.confirmed).toBe(true)
+    expect(from).toHaveLength(1)
+    expect(Math.abs(from[0]!) > 0).toBe(false)
   }, SOLVER_TEST_TIMEOUT_MS)
 
   it("arguments for which it throws make no object", async () => {
@@ -96,6 +104,14 @@ describe("the arguments of the constructor (T-P6-782)", () => {
     const { evidence, from } = await asked(tsir, "C.value", () => 0)
     expect(from).toEqual([])
     expect(evidence).toMatchObject({ confirmed: false })
+  }, SOLVER_TEST_TIMEOUT_MS)
+
+  it("nothing is asked of a constructor that nobody can call, and the answer is the one of before", async () => {
+    const tsir = program(constructor([made(v("n"))]), reads(op("gt", RESULT, lit(0))))
+    const { evidence, from } = await asked(tsir, "C.value", ([n]) => n, 1, () => false)
+    expect(from).toEqual([])
+    expect(evidence.confirmed).toBe(false)
+    expect((await asked(tsir, "C.value", ([n]) => n, 1, () => true)).evidence.confirmed).toBe(true)
   }, SOLVER_TEST_TIMEOUT_MS)
 
   it("the queries that a verdict stands on do not change: they know nothing of the constructor", () => {

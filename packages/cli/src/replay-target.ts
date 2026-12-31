@@ -159,7 +159,7 @@ function nodeNameOf({ module, fn }: Pick<ReplayRequest, "module" | "fn">, listed
 }
 
 const notMade = ({ param, unknown, tried, notRun, unread, barred, inner }: Search & { readonly param: string; readonly unknown: string }, isCalledOn = false): string =>
-  `${isCalledOn ? "the call is on" : `the parameter \`${param}\` holds`} an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${notRun !== undefined ? ` (Node could not try the ${tried} calls that may make it: ${notRun})` : tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map(({ maker, requires }) => `; \`${maker}\` was not called, since ts-lean did not read its ${requires}`).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs, requires }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose ${requires} such a call can break`).join("")}`
+  `${isCalledOn ? "the call is on" : `the parameter \`${param}\` holds`} an object of the type \`${unknown}\` by its fields, and whether the program can make one is not known${notRun !== undefined ? ` (Node could not try the calls that may make it: ${notRun})` : tried === 0 ? "" : ` (none of the ${tried} calls that were tried gives it)`}${unread.map(({ maker, requires }) => `; \`${maker}\` was not called, since ts-lean did not read its ${requires}`).join("")}${barred.map((name) => `; \`${name}\` was not called, since its \`//@ requires\` allows none of the arguments that ts-lean tried`).join("")}${inner.map(({ maker, runs, requires }) => `; \`${maker}\` was not called, since it can run \`${runs}\`, whose ${requires} such a call can break`).join("")}`
 
 export interface ReplayTargetOptions {
   /** Per module, the declarations that a list or `export default f` exports, with their name in Node (`listedExports` of the front end). Default: none. */
@@ -240,6 +240,11 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
     return probe
   }
   const known: ClassProgram["known"] = new Map()
+  /** The name by which code outside its class calls a member that makes an object; undefined when it cannot. */
+  const makerName = (module: TsirModule, fn: TsirFunction): string | undefined => {
+    const callable = options.callableMembers?.get(module.path)
+    return callable?.has(fn.name) !== true || noValue({ module, fn }, callable) !== undefined ? undefined : nodeNameOf({ module, fn }, options.listedExports)
+  }
   /** How a caller gets the input of the request, when some type of the program is known not to be plain. */
   const inputOf = async (request: ReplayRequest, plain: ReadonlySet<string>, isOnObject: boolean): Promise<Input> => {
     const { module, fn, args } = request
@@ -259,7 +264,7 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
       ...(self?.k === "ref" ? { calledOn: self.decl, ...(request.from === undefined ? {} : { from: request.from }) } : {}),
       declared: options.declared ?? new Map(),
       unreadRequires: options.unreadRequires ?? new Map(),
-      nameOf: (of, maker) => (noValue({ module: of, fn: maker }, options.callableMembers?.get(of.path)) !== undefined || options.callableMembers?.get(of.path)?.has(maker.name) !== true ? undefined : nodeNameOf({ module: of, fn: maker }, options.listedExports)),
+      nameOf: makerName,
       fileOf: (of) => inNode.get(of) ?? sourceOf(of),
       find: (calls, want) => probeOf(request).find({ ...drtFunctionOf(request), modulePath: inNode.get(module) ?? file }, calls, want),
       known,
@@ -272,6 +277,7 @@ export function openReplayTarget(options: ReplayTargetOptions): ReplayTarget & {
   let closed = false
   return {
     unable,
+    canMake: ({ module, fn }) => options.unreadRequires?.has(fn.id) !== true && makerName(module, fn) !== undefined,
     async replay(request: ReplayRequest): Promise<ReplayRun> {
       // A replay after close() starts no worker (the port never rejects).
       if (closed) return { ts: { k: "failed", reason: "the replay target was closed" }, lean: { k: "skipped", reason: "the replay target was closed" }, request: null, faults: [] }

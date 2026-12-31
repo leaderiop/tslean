@@ -229,7 +229,16 @@ describe("Math.floor / ceil / trunc / round of one number (item 4)", () => {
     // Two arguments: no form accepts the call, so the front records `form: null`.
     const two: TsirExpr = { k: "libCall", model: "lib:es/Math#floor", form: null, receiver: null, args: [x, x], type: NUM, span: SP }
     expect(await specOf(moduleOf("floor2", [{ name: "x" }], [ret(two)], [op("le", R, x)]))).toMatchObject({ kind: "unknown" })
-    expect(await specOf(moduleOf("absX", [{ name: "x" }], [ret(math("abs", x))], [op("ge", R, lit(0))]))).toMatchObject({ kind: "unknown" })
+  }, 120_000)
+  it("Math.abs(x) is x or its negation, never negative and never -0, exact on a fraction (T-P6-782)", async () => {
+    const abs = math("abs", x)
+    const neg: TsirExpr = { k: "num", op: "neg", args: [x], type: NUM, span: SP }
+    const same = or(and(op("ge", x, lit(0)), op("eq", R, x)), and(op("lt", x, lit(0)), op("eq", R, neg)))
+    // 1 / r tells the two zeros apart.
+    const above = or(op("gt", R, lit(0)), op("gt", op("div", lit(1), R), lit(0)))
+    for (const claim of [op("ge", R, lit(0)), same, above]) expect(await specOf(moduleOf("absX", [{ name: "x" }], [ret(abs)], [claim], [nonNaN("x")]))).toMatchObject({ kind: "bounded" })
+    // Math.abs(NaN) >= 0 is false.
+    expect(await specOf(moduleOf("absNaN", [{ name: "x" }], [ret(abs)], [op("ge", R, lit(0))]))).toMatchObject({ kind: "counterexample", exact: true })
   }, 120_000)
 })
 

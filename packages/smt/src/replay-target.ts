@@ -106,6 +106,8 @@ export interface ReplayTarget {
   /** Why no input of this declaration can be replayed (T-P6-628): a model has no value for one of its inputs, so there is nothing to run and
    * nothing went wrong. Asked once for each counterexample, before the first attempt. Undefined, or absent: `replay` is asked. */
   unable?(request: Omit<ReplayRequest, "args">): string | undefined
+  /** Whether a call of this constructor can make the object of an input. Its arguments are asked for only then (T-P6-782). Absent: it can. */
+  canMake?(maker: Omit<ReplayRequest, "args">): boolean
   /** Never rejects: every failure is a `TsReplay` / `LeanReplay`. */
   replay(request: ReplayRequest): Promise<ReplayRun>
 }

@@ -792,7 +792,8 @@ export async function replayCounterexample(
   //
   // Where no call is known that makes the object of the model, the arguments of its constructor are asked for first (T-P6-782): a field that the
   // constructor computes does not show them. The first model is of the fields, so there is nothing to block then.
-  const maker = first.unmade === true ? makerOf(tsir, fn) : undefined
+  const constructor = first.unmade === true ? makerOf(tsir, fn) : undefined
+  const maker = constructor === undefined || target.canMake?.({ module: tsir, fn: constructor, modulePath: resolve(modulePath) }) === false ? undefined : constructor
   let rounds = 0
   for (const by of maker === undefined ? [undefined] : [maker, undefined]) {
     const asked = by === undefined ? fn : { ...fn, params: [...askedOf(by).params, ...fn.params.slice(1)] }

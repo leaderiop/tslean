@@ -55,8 +55,8 @@ literal is its exact binary64 value (`0.1` is 3602879701896397 / 2^55, not
 Every numeric operator is a total `define-fun` that implements the matching
 EL-COMP-006 table row by row (`numAdd`, `numMul`, `numDiv`, `numMod`,
 `numFloorDiv`, `numNeg`, `numLt`, `numLe`, `numEq`, and `numFloor`,
-`numCeil`, `numTrunc`, `numRound` for `Math.floor`, `Math.ceil`,
-`Math.trunc` and `Math.round` of one number; `>`/`>=` swap the operands,
+`numCeil`, `numTrunc`, `numRound`, `numAbs` for `Math.floor`, `Math.ceil`,
+`Math.trunc`, `Math.round` and `Math.abs` of one number; `>`/`>=` swap the operands,
 `!==` negates `numEq`). NaN is unordered and unequal to itself, infinities
 are ordered, and `x % 0` is NaN. Exact on fractions:
 
@@ -68,7 +68,8 @@ are ordered, and `x % 0` is NaN. Exact on fractions:
   transitive; NaN and the infinities never reach it (their rows are decided
   by the tables, and `!(a < b)` is not `b <= a` under NaN). `===` on two
   fractions is equality of values;
-- negation: −(k + f) is (−k − 1) + (1 − f);
+- negation: −(k + f) is (−k − 1) + (1 − f), and `Math.abs` negates what is
+  negative, −0 with it;
 - a non-divisible quotient of safe integers is a fraction whose floor is
   the floor of a / b (rounding is monotone, and the quotient's distance to
   an integer, at least 1/|b|, exceeds half its ulp) and whose part is a
@@ -440,6 +441,21 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   A verdict covers what it did before. `BOUNDED` holds for an object with any
   fields, so also for one that no call makes. `REFUTED` needs an object that was
   made. A claim that only such an object breaks stays `unconfirmed`.
+
+  **The arguments of the constructor (T-P6-782).** Where no call is known that makes
+  the object of the model, the solver is asked again. The inputs are now the
+  arguments of the constructor in place of the fields, the object is what the
+  encoding of the constructor returns, and the member runs on it. Its `requires`
+  hold for them, and arguments for which it throws make no object. Those that the
+  solver names are the first call that is tried, before the ones of rule 1 below;
+  an exact model is taken before one of the havoc tier, up to three times. So
+  `this.n = Math.abs(n)` and `this.ok = n > 0` are no limit. This query gives no
+  verdict: only the run in Node confirms, with the same arguments on the Lean side,
+  and that it has no model says nothing (`BOUNDED` is about the fields, as before).
+  A constructor outside the encoded subset (a call, a `try`, a list literal) is
+  not asked for, nor is one that code outside the class cannot call, and the
+  search is the one of rule 1 alone. So it is for an object
+  in a parameter, in another object, or that only a static method makes.
 - **An input that holds an object that is not plain (T-P6-647, T-P6-648).** The
   model gives the fields of an object, for a parameter and inside a record, a
   list or a union. An object literal makes it if its type is plain: declared by
@@ -470,12 +486,13 @@ statuses `ok` and `thrown`) and prints the level `judgeSpec` returns.
   The row of such an input has `made`: per object its place (`at`, as `r.v`),
   the `call` as JavaScript with the module of each class in it (`from`), or
   `literal` with the name of the class. The line on stdout says the same.
-  When none of the three gives the object, nothing is confirmed: the row is
+  When Node ran none of the calls, since the module does not load or the time was
+  up, the row says why. When none of the three gives the object, nothing is confirmed: the row is
   `unconfirmed` with the name of the parameter and of the type, and further
   models are asked for, after an exact one too. What counts is the value: `[]`
   for a list of a class and `null` for `C | null` hold no object. Limits, where
-  a real fault stays unconfirmed: a constructor that computes its fields
-  (`this.n = Math.abs(n)`), of which the solver is not asked; an object in a map or a set; a member of a union by a tag that is itself a class
+  a real fault stays unconfirmed: a constructor that computes its fields,
+  where the solver is not asked for its arguments (T-P6-782, above); an object in a map or a set; a member of a union by a tag that is itself a class
   with a hidden member; what TypeScript derives from such a class
   (`C & { … }`, an interface that extends it).
 - **An input has values of the declared types (T-P6-678).** The TSIR says `num`

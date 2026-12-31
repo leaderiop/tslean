@@ -158,10 +158,10 @@ const shortestOf = (leaf: Extract<DeclaredLeaf, { readonly k: "text" }>): number
 const BOOL = "Bool"
 const MAX_SAFE = "9007199254740991"
 
-type RoundKind = "floor" | "ceil" | "trunc" | "round"
-/** Which one-argument rounding of `Math` a call form is, or `null` when it is none (D-03: a closed table, exhaustive at
+type NumFunction = "numFloor" | "numCeil" | "numTrunc" | "numRound" | "numAbs"
+/** Which function of the prelude a call form of one number is, or `null` when it is none (D-03: a closed table, exhaustive at
  * compile time). A form added to `FORM_IDS` fails `tsc` here until it is decided. */
-const ROUNDING: { readonly [F in FormId]: RoundKind | null } = {
+const NUM_FUNCTIONS: { readonly [F in FormId]: NumFunction | null } = {
   "Array.map": null,
   "Array.map:idx": null,
   "Array.filter": null,
@@ -205,11 +205,11 @@ const ROUNDING: { readonly [F in FormId]: RoundKind | null } = {
   "String.replaceAll:regexp:fn": null,
   "Math.max": null,
   "Math.min": null,
-  "Math.floor": "floor",
-  "Math.ceil": "ceil",
-  "Math.trunc": "trunc",
-  "Math.round": "round",
-  "Math.abs": null,
+  "Math.floor": "numFloor",
+  "Math.ceil": "numCeil",
+  "Math.trunc": "numTrunc",
+  "Math.round": "numRound",
+  "Math.abs": "numAbs",
   "Math.sign": null,
   "Math.pow": null,
   "Number.isInteger": null,
@@ -349,6 +349,8 @@ export const PRELUDE = [
   `(define-fun numCeil ((a ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) (signed (isNeg a) (jsInt (+ (fint a) 1))) a))`,
   `(define-fun numTrunc ((a ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) (signed (isNeg a) (jsInt (ite (>= (fint a) 0) (fint a) (+ (fint a) 1)))) a))`,
   `(define-fun numRound ((a ${JS_NUM})) ${JS_NUM} (ite (is-jsFrac a) (signed (isNeg a) (jsInt (ite (>= (fpart a) 0.5) (+ (fint a) 1) (fint a)))) a))`,
+  // Math.abs: exact on every value, as the negation is. It takes the sign of a zero away.
+  `(define-fun numAbs ((a ${JS_NUM})) ${JS_NUM} (ite (isNeg a) (numNeg a) a))`,
   // Ordering (spec 006 §4): NaN is unordered, infinities are ordered. A
   // fraction against an int or a different fraction (the nonIntegral rows)
   // compares the exact values (ordLt/ordLe): on these rows both operands
@@ -1248,9 +1250,8 @@ class Encoder {
    * the infinities; on a fraction the prelude rounds its exact value
    * (T-PS-17: `Math.floor(0.3) === 0`, `Math.round(-0.25)` is −0). A fraction operand is still a model failure: the
    * solver's real need not be a binary64 value replay can pass. */
-  private numRound(kind: RoundKind, a: string, guard: string): string {
-    this.fail(guard, `(is-jsFrac ${a})`)
-    const fn = kind === "floor" ? "numFloor" : kind === "ceil" ? "numCeil" : kind === "trunc" ? "numTrunc" : "numRound"
+  private numFunction(fn: NumFunction, a: string, guard: string): string {
+    if (fn !== "numAbs") this.fail(guard, `(is-jsFrac ${a})`)
     return `(${fn} ${a})`
   }
 
@@ -1490,11 +1491,11 @@ class Encoder {
         return OPAQUE
       case "libCall": {
         const form = expr.form
-        // `?? null`: a module that skipped the schema may hold an id outside `FormId`, which is no rounding form.
-        const rounding = form === null ? null : ROUNDING[form] ?? null
-        if (rounding !== null && expr.receiver === null && expr.args.length === 1) {
+        // `?? null`: a module that skipped the schema may hold an id outside `FormId`, which is none of them.
+        const known = form === null ? null : NUM_FUNCTIONS[form] ?? null
+        if (known !== null && expr.receiver === null && expr.args.length === 1) {
           const arg = this.expr(expr.args[0]!, path)
-          if (arg.s === JS_NUM) return { t: this.numRound(rounding, arg.t, path.g), s: JS_NUM }
+          if (arg.s === JS_NUM) return { t: this.numFunction(known, arg.t, path.g), s: JS_NUM }
           if (arg.s !== "") this.reportUnsupported(`library call ${String(expr.model)} on a non-number operand`)
           return OPAQUE
         }

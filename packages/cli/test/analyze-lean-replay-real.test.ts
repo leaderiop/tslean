@@ -184,7 +184,7 @@ describe("the real program oracle: --project and --bench replay on the Lean orac
     expect(await again(3)).toMatchObject({ ts: { k: "returned", value: 2 }, lean: { k: "skipped", reason: "not replayed: the call that made the object gives the constructor 2 arguments, and its entry on the Lean side takes 3" } })
     writeFileSync(join(root, module.path), `${calling}\nthrow new Error("no start")\n`)
     const { ts } = await again(2)
-    expect(ts).toMatchObject({ k: "unmade", reason: expect.stringMatching(/Node could not try the \d+ calls? that may make it: .*no start/) })
+    expect(ts).toMatchObject({ k: "unmade", reason: expect.stringMatching(/Node could not try the calls that may make it: .*no start/) })
     expect(JSON.stringify(ts)).not.toContain("none of the")
   })
 

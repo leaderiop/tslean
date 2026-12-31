@@ -26,29 +26,29 @@ function encoded(form: string, args: readonly TsirExpr[] = [A], receiver: TsirEx
   } as unknown as TsirModule
   const { script, unsupported } = encodeFunction(tsir, "f", 1)
   // The body's own applications: a `define-fun` of the prelude names its operand `a`, never the parameter's symbol.
-  const applied = [...script.matchAll(/\((numFloor|numCeil|numTrunc|numRound) (\|[^|]+\||[^\s()]+)\)/g)].filter((m) => m[2] !== "a").map((m) => m[1])
+  const applied = [...script.matchAll(/\((numFloor|numCeil|numTrunc|numRound|numAbs) (\|[^|]+\||[^\s()]+)\)/g)].filter((m) => m[2] !== "a").map((m) => m[1])
   return { applied: [...new Set(applied)], unsupported }
 }
 
 /** What the encoder reports of a call it does not model, returned by the function. */
 const unmodelled = (form: string): readonly string[] => [`library call lib:es/test#${form}`, "return of a value outside the encoded subset"]
 
-const ROUNDS: Readonly<Record<string, string>> = { "Math.floor": "numFloor", "Math.ceil": "numCeil", "Math.trunc": "numTrunc", "Math.round": "numRound" }
+const OF_ONE_NUMBER: Readonly<Record<string, string>> = { "Math.floor": "numFloor", "Math.ceil": "numCeil", "Math.trunc": "numTrunc", "Math.round": "numRound", "Math.abs": "numAbs" }
 
-describe("the rounding forms of the encoder", () => {
-  it.each(Object.entries(ROUNDS))("%s is encoded as %s", (form, fn) => {
+describe("the forms of one number of the encoder", () => {
+  it.each(Object.entries(OF_ONE_NUMBER))("%s is encoded as %s", (form, fn) => {
     expect(encoded(form)).toEqual({ applied: [fn], unsupported: [] })
   })
 
-  it.each(FORM_IDS.filter((form) => !(form in ROUNDS)))("%s is no rounding form: the call stays unsupported", (form) => {
+  it.each(FORM_IDS.filter((form) => !(form in OF_ONE_NUMBER)))("%s is none of them: the call stays unsupported", (form) => {
     expect(encoded(form)).toEqual({ applied: [], unsupported: unmodelled(form) })
   })
 
-  it("an id outside the catalogue is no rounding form either", () => {
+  it("an id outside the catalogue is none of them either", () => {
     expect(encoded("Math.noSuchForm")).toEqual({ applied: [], unsupported: unmodelled("Math.noSuchForm") })
   })
 
-  it("a rounding form with a receiver or a second argument is not a rounding call", () => {
+  it("a form of one number with a receiver or a second argument is no such call", () => {
     const unsupported = unmodelled("Math.floor")
     expect(encoded("Math.floor", [A, ZERO])).toEqual({ applied: [], unsupported })
     expect(encoded("Math.floor", [A], ZERO)).toEqual({ applied: [], unsupported })
