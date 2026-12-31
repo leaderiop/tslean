@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 159 |
-| `claimed` | 21 |
+| `claimed` | 20 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1083 |
+| `done` | 1084 |
 | `dropped` | 37 |
 | **total** | **1318** |
 
@@ -1261,7 +1261,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-788](phases/P6-generality/tasks/T-P6-788-record-literal-of-only-nils.md) | A local that holds a `Record` literal of only `undefined` or `null` is emitted as Lean that does not build | translate | S |  | — |  | `done` | obj-O7-rev-421 |
 | [T-P6-789](phases/P6-generality/tasks/T-P6-789-a-gate-takes-whole-suites.md) | A gate can be told to take whole suites: the cli and drt suites of a wide task no longer wait behind the gate | process | S | ★ | — |  | `done` | obj-landing-1 |
 | [T-P6-790](phases/P6-generality/tasks/T-P6-790-spread-of-a-value-that-may-be-false.md) | A literal that begins with the spread of a value that may be `false` (`{ ...(c && { s: "t" }), n }`) is accepted, and Lean rejects the module | front | S |  | — |  | `claimed` | obj-O5 |
-| [T-P6-791](phases/P6-generality/tasks/T-P6-791-a-file-without-a-record-does-not-hold-the-net-open.md) | A test file without a usable record does not hold the net open, and each run names its worktree | process | S | ★ | — |  | `claimed` | obj-O3 |
+| [T-P6-791](phases/P6-generality/tasks/T-P6-791-a-file-without-a-record-does-not-hold-the-net-open.md) | A test file without a usable record does not hold the net open, and each run names its worktree | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-792](phases/P6-generality/tasks/T-P6-792-element-that-may-be-null.md) | A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused | translate | M |  | T-P6-786, T-P6-788, T-P6-312 |  | `in-progress` | obj-O7-rev-421 |
 | [T-P6-793](phases/P6-generality/tasks/T-P6-793-order-of-the-keys-of-an-assumed-record.md) | The report does not say that the keys of a `Record` from an assumed function must be in the order of JavaScript | evidence | S |  | T-P6-786, T-P6-312 |  | `claimed` | obj-O7 |
 | [T-P6-794](phases/P6-generality/tasks/T-P6-794-the-gate-asks-the-dear-checks-first-and-keeps-what-is-green.md) | The gate takes throw-free and the long generators from the preparation, and an early red of the readers ends nothing | process | M | ★ | — |  | `claimed` | obj-O3 |
