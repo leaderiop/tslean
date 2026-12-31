@@ -1,6 +1,6 @@
 import { memberKindOf, typeTable, typeofTagOfMember } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
-import { canonicalModelId } from "@ts-lean/tsir/builtins"
+import { canonicalModelId, constantBySpelling } from "@ts-lean/tsir/builtins"
 import { checkIdentityEquality } from "../../ownership/identity.ts"
 import { SyntaxKind } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
@@ -12,10 +12,10 @@ import { isTested, testsElementOption, truthOf } from "./absentable.ts"
 import { dateNumberHint } from "./date-operand.ts"
 import { LOOSE_EQUALITY_REFUSAL, sameTypeLooseEquality, typeTestFromComparison } from "./eq.ts"
 import { landedType, landsIf } from "./landing.ts"
-import { libConstUndefined } from "./lib-const.ts"
+import { libConstOf, libConstUndefined } from "./lib-const.ts"
 import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { VALUE_POSITION } from "./syntax.ts"
+import { VALUE_POSITION, qualifiedText } from "./syntax.ts"
 import { refuseImplicitToString } from "./to-string.ts"
 import { isNumType, isStrType, primitiveDeclaration } from "./type-facts.ts"
 import { lowerInOfUnknown, lowerInOfUntagged, lowerInstanceofDate } from "./type-test.ts"
@@ -165,11 +165,14 @@ export function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   return refuseExpr(ctx, "TSL-E214", node, `unsupported binary operator (SyntaxKind ${operator})`)
 }
 
+/** The library constant that the word `undefined` reads. */
+const UNDEFINED = constantBySpelling("undefined")!.id
+
 /** `x == null`, `x == undefined` and their negations (T-P6-766): `null` and `undefined` equal each other and nothing else (ECMA-262 §7.2.14 steps
  * 1 to 3; the one other value, `document.all`, is of a browser). So with one nil in the type of `x` it is the strict comparison with that nil.
  * With both it is the two strict ones, and `x` is read twice: only a local or a field path of one can be. `undefined` for any other `x`. */
 function lowerNilTest(ctx: LowerContext, node: Node, left: Node, right: Node, negate: boolean): Lowered | undefined {
-  if (![left, right].some((side) => side.kind === SyntaxKind.NullKeyword || (side.kind === SyntaxKind.Identifier && (side as unknown as { text: string }).text === "undefined"))) return undefined
+  if (![left, right].some((side) => side.kind === SyntaxKind.NullKeyword || libConstOf(ctx, qualifiedText(side) ?? "", side) === UNDEFINED)) return undefined
   const l = lowerExpr(ctx, left)
   if (isDiagnostic(l)) return l
   const r = lowerExpr(ctx, right)
