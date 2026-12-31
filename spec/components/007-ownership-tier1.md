@@ -1727,8 +1727,8 @@ way is not followed. Each closure that has a function from around it counts as o
 This can name a `try` too many: a recursion that always ends early has an entry too, and so has a local
 that is given itself with more and never calls itself (`l = [...l, h]`): `g = wrap(g)` in a loop looks the same
 and fills the stack. So has a closure that wraps a function once (`const twice = (h) => (k) => h(h(k))`). No entry of its own have
-a recursion or a chain that is given to a declared function whose own `try` catches (`run(n, down)`, also where a built-in calls that
-function back, `[down].map(run)`; T-P6-796), a deep value that a
+a recursion or a chain that is given to a function of the program, declared, local or a callback, whose own `try` catches
+(`run(n, down)`, `[down].map(run)`, `each(down, (h) => { try { … } … })`; T-P6-796), a deep value that a
 built-in walks (`JSON.stringify`), an error that an Effect catches, and a list pattern (`const [a, b] = xs`)
 in a function that a recursion calls: Node calls the iterator there, and the TSIR has reads of the places. The module-wide entry covers them.
 
