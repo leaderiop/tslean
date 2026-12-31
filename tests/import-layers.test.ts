@@ -30,7 +30,7 @@ const LAYERS: Layers = {
   },
   // They read the TSIR program, not the checker's types, so they stand beside the mapper.
   ownership: {
-    files: ["callback-arguments.ts", "effects.ts", "external-reads.ts", "foreign-reach.ts", "foreign-writes.ts", "function-sources.ts", "no-prototype.ts", "object-names.ts", "lower/receiver-mutation.ts", ...["callers", "captures", "exact", "external", "integrate", "local", "params"].map((name) => `ownership/${name}.ts`), "throws.ts"],
+    files: ["callback-arguments.ts", "caught-overflow.ts", "effects.ts", "external-reads.ts", "foreign-reach.ts", "foreign-writes.ts", "function-sources.ts", "no-prototype.ts", "object-names.ts", "lower/receiver-mutation.ts", ...["callers", "captures", "exact", "external", "integrate", "local", "params"].map((name) => `ownership/${name}.ts`), "throws.ts"],
     below: ["values", "source"],
   },
   scope: { files: ["lower/context.ts", "lower/expr/lowered.ts", "lower/lowered-statements.ts"], below: ["values", "source", "types"] },

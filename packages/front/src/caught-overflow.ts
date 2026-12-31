@@ -49,7 +49,7 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
             const isRecursion = name !== undefined && leads.has(name)
             const isCall = e.k === "call" || e.k === "libCall" || e.k === "extCall"
             if (!isRecursion && !(isCall && inside.has(id))) return
-            if (first !== undefined && first.span.start <= e.span.start) return
+            if (first !== undefined) return
             first = { span: e.span, what: isRecursion ? `\`${idName(name as never)}\` ${recursive.has(name) ? "" : "leads to a function that "}can call itself without a bound that the program shows` : "it runs inside a function that calls itself, so any call can be the one too many" }
           },
         })
