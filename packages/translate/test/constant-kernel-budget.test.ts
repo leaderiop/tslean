@@ -444,7 +444,7 @@ describe("the steps a run counts", () => {
     expect(work(made("2", "1", "0"))).toBe(built(3) + (3 + 2 * (3 + 3)) * ENTRY_COST)
     expect(work(made("0", "1", "2"))).toBe(built(3) + (3 + 2 * 3) * ENTRY_COST)
     // The keys and the values are made from the entries: each pair is gone through once more (T-P6-786).
-    for (const form of ["Object.keys:record", "Object.values:record"] as const) expect(work(libCall(form, null, made("a", "b"))), form).toBe(work(libCall("Object.entries:record", null, made("a", "b"))) + 2 * ELEMENT_COST)
+    for (const form of ["Object.keys:record", "Object.values:record"] as const) expect(work(libCall(form, null, made("a", "b"))), form).toBe((work(libCall("Object.entries:record", null, made("a", "b"))) as number) + 2 * ELEMENT_COST)
     expect(work(index(made("a"), lit("b"), option(NUM)))).toBe(2 * N + B + built(1) + ENTRY_COST + TEXT_KEY_COST + 2 * BYTE_COST)
   })
   it("a loop, a call and a statement", () => {
