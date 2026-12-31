@@ -3,9 +3,9 @@ id: T-P6-770
 title: "A field name with a lone surrogate ends the translation of the whole project"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-31T06:47Z
 size: S
 priority: normal
 depends_on: []
@@ -14,6 +14,9 @@ touches:
   - "packages/translate/src/print.ts"
   - "packages/translate/src/refusal.ts"
   - "packages/translate/src/oracle.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/translation.ts"
+  - "packages/translate/src/defects.ts"
   - "packages/translate/test/a-name-that-is-no-text.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-S1]
@@ -47,7 +50,11 @@ The error is `ts-lean internal error: a Lean String literal cannot hold the lone
 2. `leanStringLiteral` goes on throwing: a value of the program must never be changed in silence.
 3. Names in an Effect port (`oracle.ts`, the names of ports, operations and data fields) are asked too: not tried yet.
 
+4. The class (coordinator, 2026-12-31): each place that writes text of the program into a Lean string or comment as a reason goes through one function that holds any text.
+5. Why an error of our own in the reason of one declaration ends the run (coordinator, 2026-12-31): it refuses that declaration (TSL-E599), is said by the run, and never counts as judged. If that is larger or could hide something, it gets a task of its own.
+
 ## Acceptance criteria
+- [ ] A row for each place of scope 4
 - [ ] A row for each program of the table: the declaration has its own result, and `ok` is translated
 - [ ] The row is red on the old code
 - [ ] The Lean files of these programs are accepted by the real Lean compiler
@@ -56,3 +63,6 @@ The error is `ts-lean internal error: a Lean String literal cannot hold the lone
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T06:47Z · obj-O9 · claimed
+- Branch `tsl/T-P6-770`, on 16f1e4004 (T-P6-761). The coordinator allows the overlap with T-P6-766 in `oracle.ts`.
