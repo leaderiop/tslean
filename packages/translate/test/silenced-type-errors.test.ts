@@ -50,7 +50,7 @@ const IN_FRONT: Readonly<Record<string, readonly [status: "external" | "refused"
   elementOfAbsent: ["refused", "TypeError", true],
   spreadOfDictionary: ["refused", "TypeError", "TypeError"],
 }
-const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel", "sortedByOrder", "namedKeys", "boxes"]
+const RUN = ["sameTexts", "twoOptionals", "noSuchText", "noSuchNumber", "cases", "truthCases", "numberCases", "lengthThroughChain", "lengthOfOne", "splitAtWay", "sortedBy", "defaultOfText", "defaultOfTruth", "splitWithLimit", "throughChain", "throughTest", "overMap", "noLabel", "sortedByOrder", "namedKeys", "boxes", "zeroLabel", "zeroTag", "zeroTagLabel"]
 
 const recorded = recordings(import.meta.url)
 const modules = async (): Promise<readonly TsirModule[]> => (await recorded(`${DIR}/tsconfig.json`)).program.modules

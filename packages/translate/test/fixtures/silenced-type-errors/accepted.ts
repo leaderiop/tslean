@@ -102,3 +102,17 @@ export function boxes(n: number): number {
   const k: ReadonlyMap<number, number> = new Map([[n, 5]])
   return (opened(boxed(d))["a"] ?? 0) + opened(boxed(m)).size + (opened(boxed(k)).get(n) ?? 0) + opened(boxed(n)) + opened(boxed("abc")).length
 }
+/** -0 for 0, and 0 for 1. */
+const zeros = (n: number): number => (n > 1 ? n : n > 0 ? 0 : -0)
+export function zeroLabel(n: number): number {
+  switch (zeros(n)) { case 0: return 1; case 2: return 2; default: return 3 }
+}
+export function zeroTag(n: number): number {
+  const e: { readonly tag: 0 | 1 } = { tag: n > 1 ? 1 : n > 0 ? 0 : -0 }
+  if (e.tag === 0) return 1
+  switch (e.tag) { case 1: return 2 }
+}
+export function zeroTagLabel(n: number): number {
+  const e: { readonly tag: 0 | 1 } = { tag: n > 1 ? 1 : n > 0 ? 0 : -0 }
+  switch (e.tag) { case 0: return 1; case 1: return 2 }
+}
