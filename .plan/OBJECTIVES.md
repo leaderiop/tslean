@@ -407,6 +407,7 @@ Cases:
 - T-P6-321 — Module state is doubted for the wrong reason: a method named `add`, a `typeof window`, or one refused write refuses functions in other files (TSL-E244)
 - T-P6-322 — A modelled built-in counts as one that may throw anything: `out.push(x)` beside a `throw`, and `toFixed` inside a `try`, are refused (TSL-E240, TSL-E239)
 - T-P6-323 — A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100)
+- T-P6-787 — A spread of `Box<string | undefined>` loses the `undefined`: the model keeps the value before it
 - T-P6-325 — Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name
 - T-P6-327 — An interface with a string index signature, and a generic function that calls itself are refused
 - T-P6-786 — `Object.keys`, `Object.values` and `Object.hasOwn` of a `Record` are refused
