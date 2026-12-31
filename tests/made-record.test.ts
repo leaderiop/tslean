@@ -255,7 +255,7 @@ describe("a layer that somebody has asked about already (T-P6-718)", { timeout: 
   /** With the real records, queue and `run-generators.mjs`, and what is installed. */
   const real = ({ primary, commit }: World): void => {
     const by = (file: string): string => JSON.stringify(pathToFileURL(path.resolve(file)).href)
-    for (const file of ["scripts/lib/made-record.mjs", "scripts/lib/generators.mjs"]) put(primary, file, `export * from ${by(file)}\n`)
+    for (const file of ["scripts/lib/made-record.mjs", "scripts/lib/generators.mjs", "scripts/lib/step-record.mjs"]) put(primary, file, `export * from ${by(file)}\n`)
     put(primary, "scripts/heavy.mjs", `import ${by("scripts/heavy.mjs")}\n`)
     // It notes each start of a generator, outside the tracer: a note by the generator itself would be one of its files.
     put(primary, "scripts/make-recorded.mjs", `import { appendFileSync } from "node:fs"\nappendFileSync(process.env.GATE_NOTES + "/made.txt", "1")\nawait import(${by("scripts/make-recorded.mjs")})\n`)
