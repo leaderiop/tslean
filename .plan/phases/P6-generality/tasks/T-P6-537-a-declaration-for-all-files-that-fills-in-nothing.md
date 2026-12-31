@@ -13,6 +13,11 @@ human_gate: null
 touches:
   - "packages/front/src/lower/package-types.ts"
   - "packages/front/src/lower/packages-alone.ts"
+  - "packages/front/src/lower/unread-code.ts"
+  - "fixtures/golden/tsir/"
+  - "packages/translate/test/recorded/"
+  - ".reports/tsl/verify/report.json"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/front/src/lower/visible-calls.ts"
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/src/tsapi.ts"
@@ -72,6 +77,8 @@ T-P6-779 opens the packages a second time without the project. So nothing has to
 - [ ] Extracted, as without the declaration: `declare global { var x }` with a name of its own, a `global.d.ts` that only adds a type of its own, and the `routes.d.ts` that Next generates
 - [ ] New rows that stay refused: a package that asks for the declared `var` by `typeof globalThis extends { x: … }`, and one that asks by `keyof typeof globalThis`
 - [ ] The 15 calls of nextjs-newsroom are won back (153 to 138), with both counts in the handoff; ../qadi is only read
+- [ ] Where a declaration of the project decides which type of a package stands there, the method counts only if both programs have the same declaration with the same type; the report of each such row has the entry `a:unread-code`, whose words cover the case, and the row checks them (order of the coordinator)
+- [ ] The recordings with the new words are made by `scripts/gen-tsir-goldens.mjs`, `scripts/record-tsir.mjs --all` and `verify --gate --report`; check-step 72 and `record-tsir --check` are green
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Observation, not part of this task
