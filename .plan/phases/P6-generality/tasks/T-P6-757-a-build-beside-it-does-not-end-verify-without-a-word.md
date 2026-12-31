@@ -3,7 +3,7 @@ id: T-P6-757
 title: "A build beside it does not end verify without a word: a file that goes or changes while it reads the compiled files is said, and no verdict is given from half a folder"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T02:13Z
 size: M
@@ -90,3 +90,19 @@ Both findings of the review were right, and are repaired. Rebased onto main dcc4
 - **The copy of the generated library was held by its `.olean` files only.** With a `.trace`, `.ilean` or `.hash` away while it was copied, the build behind the wall failed and `verify` said `fail`. Now each file that lies there at the end and was not copied is no result. Only the marks `*.nobuild` do not count: a `lake build --no-build` beside the run leaves them.
 - Two rows: the trace away, red on ce1b3ebe4 (exit 1); and a run without a store in which nothing is away, which passes, so nothing that `verify` writes there itself is taken for such a file.
 - **Run, green,** on bd6d0b237, each file alone: `build-beside` 16, `walled-build` 22, `lean-toolchain` 169, `lean-compiled-files` 14: 221. `static-steps`, `source-readers`, test types, seams. **Not run again** since the reading before: `verify-interrupt`, `a-defect-is-loud`, `oracle-is-what-its-build-made`, which do not reach the changed lines by their purpose; the whole suite of `packages/cli`, `affected`.
+
+### 2026-12-31T06:20Z · obj-O1-rev-430 · review → done (head 0eb9f23f4)
+**Did:** Read the whole change in three rounds. Approved at this head. What the first two rounds found is repaired: a compiled file that is away in the listing gave a `fail`; an old report in a closed folder stopped the run; a `.trace` or `.ilean` of the generated library that is away while it is copied gave a `fail`.
+**Acceptance:** all six criteria are met, each by a row or by `docs/cli.md`.
+**Tree:** nothing was changed by me but this file.
+**Probes:** on one small project with a proof library, with names hidden from `fs.readdirSync` in chosen listings, without a store:
+- `TsLean/Array.olean` or `Array.trace` away once: exit 0. Away for good: exit 5, no old report (at ce1b3ebe4).
+- `.trace`, `.ilean`, `.olean.hash` of the generated library away while it is copied: exit 5 at this head, exit 1 at ce1b3ebe4. Nothing away: exit 0.
+- An old report in a folder without write right: written on a green run, emptied without a verdict. When the file cannot be written either: exit 5, the message says that it is still there, and it is unchanged. In `/dev/shm`: removed (at ce1b3ebe4; `removeOld` is the same since).
+- `removeOld` read for what it can delete: only the path that was given, or where its link leads, and only a regular file.
+**Commands:** at this head `build-beside` 16 and `walled-build` 22, green, one file at a time; `static-steps` passed; `check-plan` without an error. At ce1b3ebe4 `build-beside`, `lean-compiled-files` and `lean-toolchain`: 197, green. A first run at this head, both files at once, was ended by my own memory limit of 6 GB and says nothing about the code.
+**By the author, not repeated by me:** `lean-toolchain` and `lean-compiled-files` at bd6d0b237, `source-readers`, the seams, the rows red on the code before, the seven mistakes made on purpose.
+**Not run by me:** the whole suites of `packages/cli`, drt and features: whole suites: in the gate. No mistakes on purpose.
+**Limits:** that `verify` itself adds no file to the generated library after the copy is shown on small projects only. If a larger one does, it ends with exit 5 and names the file. A report that is a mount of its own was not tried.
+**Recordings, regenerated artifacts, flakes, baseline-only:** none.
+**Valid for:** this head, and a move of it that `git range-diff` shows with "=" only.
