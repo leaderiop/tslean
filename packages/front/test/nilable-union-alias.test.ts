@@ -61,7 +61,7 @@ describe("an alias of a tagged union with a nil (T-P6-139)", () => {
     expect(fields("OwnY")).toEqual({ next: "Opt<Own, null>" })
   })
 
-  it("keeps the option in an optional field of the alias itself, and refuses one that also admits `null`", async () => {
+  it("keeps the option in an optional field of the alias itself, with both nils where it also admits `null` (T-P6-766)", async () => {
     const { parameter, module, codes, fields } = await fixture()
     expect(parameter("skip")).toBe("Opt<Skip, undef>")
     const record = module.types.find((t) => t.name === "SkipX")
@@ -71,7 +71,8 @@ describe("an alias of a tagged union with a nil (T-P6-139)", () => {
     expect([fields("PingX"), fields("PongX"), fields("RecordDeep")]).toEqual([{ n: "Opt<Pong, undef>" }, { n: "Opt<Ping, undef>" }, { deep: "Opt<Deep, undef>" }])
     expect(fields("Flat")).toEqual({ num: "num", u: "Opt<U, undef>", must: "Opt<num, undef>" })
     expect(parameter("skipNext")).toBe("Opt<Skip, undef>")
-    for (const id of ["t:SkipNull", "v:skipNull", "t:SkipBoth", "v:skipBoth"]) expect([id, codes(id)]).toEqual([id, ["TSL-E123"]])
+    for (const id of ["t:SkipNull", "v:skipNull", "t:SkipBoth", "v:skipBoth"]) expect([id, codes(id)]).toEqual([id, []])
+    expect([fields("SkipNullX"), fields("SkipBothX")]).toEqual([{ n: "Opt<SkipNull, both>" }, { n: "Opt<SkipBoth, both>" }])
   })
 
   it("maps an optional field at an alias of `undefined` and a named type to that name", async () => {

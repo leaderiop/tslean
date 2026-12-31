@@ -73,6 +73,11 @@ describe("T-P5-21: the oracle answers an Effect computation whose port has data 
     expect(text).toMatch(/script0_0, name := none, flush := none \}/)
   })
 
+  it("an optional field that admits `null` is `undef` in `R`, and no `none` (T-P6-766)", () => {
+    const text = oracleText(probe([GET, { name: "name", type: { k: "option", some: STR, none: "both" } as TsirType, optional: true }]))
+    expect(text).toMatch(/script0_0, name := TsLean\.Nilable\.undef \}/)
+  })
+
   it("a port of data fields only: no operation, the script carries the values", () => {
     const text = oracleText(probe([{ name: "limit", type: NUM }]))
     expect(text).toContain('TsLean.Lib.EffectOracle.decPort services "P" ["limit"]')

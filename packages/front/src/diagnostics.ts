@@ -77,7 +77,7 @@ export const CODES = {
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",
-    hint: "Use strict equality (`===` / `!==`).",
+    hint: "Use strict equality (`===` / `!==`). `x == null` is lowered where the type of `x` has `null` or `undefined`; with both, `x` has to be a local or a field of one.",
   },
   "TSL-E201": {
     block: "expr",

@@ -1,6 +1,6 @@
 import { fieldValueType, pushAll } from "@ts-lean/tsir"
 import type { ObjectSource, TsirExpr, TsirField, TsirTag } from "@ts-lean/tsir"
-import { spreadPresentAt, spreadReadAt } from "../convert.ts"
+import { presentIn, spreadPresentAt, spreadReadAt } from "../convert.ts"
 import { arg, bindMonadic, conditionalBinding, recordTerm, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { ident, leanIf, paren, raw } from "../leandoc.ts"
@@ -8,6 +8,7 @@ import type { LeanDoc, LeanTest } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { absentAt, holdsBothNils } from "../types.ts"
 import { emitTest } from "./conditions.ts"
 import { fieldNames, recordDecl, tupleOf } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
@@ -86,14 +87,15 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
       const refining = suppliers.slice(base + 1).filter((s): s is Extract<Supplier, { readonly k: "spread" }> => s.k === "spread")
       if (flatChains.enabled && refining.length >= FLAT_CHAIN_MIN && (acc !== undefined || slot.optional)) {
         // The last one present is the value, in a list and not one inside the other (T-P6-234).
+        const both = slot.optional && holdsBothNils(slot)
         const items = refining.map((s) => spreadPresentAt(s.read(), s.source, slot, ctx)).reverse()
-        if (slot.optional && acc !== undefined) items.push(acc)
+        if (slot.optional && !both && acc !== undefined) items.push(acc)
         const found = `(_root_.List.findSome? (fun o => o) [${items.join(", ")}])`
-        acc = slot.optional ? found : `(${found}.getD ${acc})`
+        acc = both ? `(match ${found} with | some given => ${presentIn(slot, "given")} | none => ${acc ?? absentAt(slot)})` : slot.optional ? found : `(${found}.getD ${acc})`
       } else for (const s of refining) acc = spreadReadAt(s.read(), s.source, slot, ctx, acc)
       if (acc === undefined) {
         if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal that misses a required property)`)
-        acc = "none"
+        acc = absentAt(slot)
       }
       return { name: projName(slot.name), value: acc }
     })
@@ -256,7 +258,7 @@ function emitConditionals(
     const read = from(item.name)
     if (!source.optional) return { always: true, text: spreadReadAt(read, source, slot, ctx) }
     const present = spreadPresentAt(read, source, slot, ctx)
-    return { always: false, text: slot.optional ? `(_root_.Option.map _root_.Option.some ${present})` : present }
+    return { always: false, text: slot.optional ? `(_root_.Option.map ${holdsBothNils(slot) ? "TsLean.Nilable.ofNullOption" : "_root_.Option.some"} ${present})` : present }
   }
 
   const option = (given: Given | undefined): string => (given === undefined ? "none" : given.always ? `(some ${given.text})` : given.text)
@@ -313,7 +315,7 @@ function emitConditionals(
     const value = given.get(slot)
     if (value?.always === true) return { name: projName(slot.name), value: value.text }
     if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source that always gives it (the checker rejects an object literal that misses a required property)`)
-    return { name: projName(slot.name), value: value === undefined ? "none" : `(_root_.Option.getD ${value.text} none)` }
+    return { name: projName(slot.name), value: value === undefined ? absentAt(slot) : `(_root_.Option.getD ${value.text} ${absentAt(slot)})` }
   })
   return { bindings: [...lines, ...checks], doc: raw(`(${lets.map((l) => `${l}; `).join("")}${recordTerm(assigns, type)})`) }
 }

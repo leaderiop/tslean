@@ -102,3 +102,32 @@ describe("a present optional key holds `undefined` only where its type admits it
     for (const x of samples(ref("Holder"))) expect(codec.inhabits(codec.encode(x, ref("Holder")), ref("Holder"))).toBeNull()
   })
 })
+
+describe("an optional field of `T | null` (T-P6-766)", () => {
+  const both = (some: TsirType): TsirType => ({ k: "option", some, none: "both" })
+  const decls: readonly TsirTypeDecl[] = [
+    record("In", { name: "v", type: NUM, optional: false }),
+    record("Nullable", optional("e", both(NUM), false), optional("eRef", both(ref("In")), false), optional("u", both(NUM), true)),
+    record("Tail", { name: "v", type: NUM, optional: false }, optional("eNext", both(ref("Tail")), false)),
+  ]
+  const nullable = valueCodec(typeTable(decls))
+  const drawn = (name: string): readonly Record<string, unknown>[] => fc.sample(arbitraryFor(ref(name), nullable), { numRuns: RUNS, seed: SEED }) as Record<string, unknown>[]
+
+  it("is drawn without the key, with `null` and with a value, and with `undefined` only where the type admits it", () => {
+    const values = drawn("Nullable")
+    for (const key of ["e", "eRef", "u"]) {
+      expect(values.some((v) => !(key in v)), `${key} absent`).toBe(true)
+      expect(values.some((v) => v[key] === null), `${key} null`).toBe(true)
+      expect(values.some((v) => v[key] !== null && v[key] !== undefined), `${key} a value`).toBe(true)
+      expect(values.some((v) => key in v && v[key] === undefined), `${key} undefined`).toBe(key === "u")
+    }
+    expect(drawn("Tail").some((v) => v["eNext"] === null)).toBe(true)
+  })
+
+  it("is encoded apart: the missing key, `null` and a value", () => {
+    const type = ref("Nullable")
+    const texts = [{}, { e: null }, { e: 1 }].map((value) => JSON.stringify(nullable.encode(value, type)))
+    expect(new Set(texts).size).toBe(3)
+    for (const x of drawn("Nullable")) expect(nullable.inhabits(nullable.encode(x, type), type)).toBeNull()
+  })
+})

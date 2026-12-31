@@ -91,8 +91,8 @@ export const TYPE_CODES = {
   "TSL-E119": { title: "Reserved.", hint: "Do not emit." },
   "TSL-E120": { title: "Reserved.", hint: "Do not emit." },
   "TSL-E123": {
-    title: "A type that admits both null and undefined is outside the verified subset",
-    hint: "Use `T | undefined` or `T | null`: the model has one absent value per type, and null and undefined are different values (`null === undefined` is false).",
+    title: "A type with null or undefined beneath the null or undefined of another type is outside the verified subset",
+    hint: "Use `T | undefined` or `T | null` with a `T` that has neither: the model has no place for a second null or undefined beneath the first.",
   },
 } as const
 

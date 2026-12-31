@@ -49,18 +49,11 @@ describe("T | null | undefined is the option of both nils, never conflated (T-P0
   const outcome = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
 
   for (const [name, position] of BOTH) {
-    // An optional field that also admits `null` keeps TSL-E123 (the key's absence and the two nils); every other
-    // position is the option whose `none` is `both` since T-P6-56 (the translator refuses what it cannot emit, TSL-E500).
-    const stays = name === "bothOptField"
-    it(stays ? `still refuses ${name} (${position}) with TSL-E123` : `extracts ${name} (${position}) at the option of both nils (T-P6-56)`, () => {
-      if (stays) {
-        expect(outcome(name)?.status).toBe("refused")
-        expect(outcome(name)?.codes).toContain("TSL-E123")
-        expect(module?.functions.find((f) => f.name === name)).toBeUndefined()
-      } else {
-        expect(outcome(name)?.status).toBe("extracted")
-        expect(JSON.stringify(module?.functions.find((f) => f.name === name))).toContain('"none":"both"')
-      }
+    // Each position is the option whose `none` is `both` since T-P6-56, an optional field since T-P6-766 (the translator refuses what it cannot
+    // emit, TSL-E500).
+    it(`extracts ${name} (${position}) at the option of both nils (T-P6-56, T-P6-766)`, () => {
+      expect(outcome(name)?.status).toBe("extracted")
+      expect(JSON.stringify(module?.functions.find((f) => f.name === name))).toContain('"none":"both"')
     })
   }
 
@@ -87,11 +80,10 @@ describe("T | null | undefined is the option of both nils, never conflated (T-P0
     for (const name of ["callNestOk", "callNestOkUndef"]) expect(outcome(name)?.status, name).toBe("extracted")
   })
 
-  it("names the optional field in the message, with the hint", () => {
-    const field = program.diagnostics.find((d) => d.code === "TSL-E123" && d.message.includes("optional field `x` also admits null"))
-    expect(field).toBeDefined()
-    expect(field?.hint).toContain("`T | undefined` or `T | null`")
-    expect(field?.span.file).toBe(REL)
+  it("has a hint, and refuses no written `T | null | undefined`", () => {
+    const nested = program.diagnostics.find((d) => d.code === "TSL-E123")
+    expect(nested?.hint).toContain("`T | undefined` or `T | null`")
+    expect(nested?.span.file).toBe(REL)
     // A written `number | null | undefined` is no longer a TSL-E123 (T-P6-56).
     expect(program.diagnostics.some((d) => d.code === "TSL-E123" && d.message.includes("number | null | undefined"))).toBe(false)
   })

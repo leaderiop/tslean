@@ -713,7 +713,7 @@ export function programReadsLocalTime(modules: readonly TsirModule[]): boolean {
 }
 
 const STATEMENTS: ReadonlySet<string> = new Set(["let", "assign", "expr", "if", "switch", "forOf", "loop", "break", "continue", "return", "throw", "try", "genBlock"] satisfies readonly TsirStmt["k"][])
-const isBlock = (list: readonly unknown[]): list is readonly TsirStmt[] => list.length > 0 && STATEMENTS.has((list[0] as { readonly k?: string }).k ?? "")
+const isBlock = (list: readonly unknown[]): list is readonly TsirStmt[] => list.length > 0 && STATEMENTS.has((list[0] as { readonly k?: string } | null)?.k ?? "")
 
 /** A TSIR node with every outermost block of statements in it given to `rewrite` (T-P6-358); the node itself where none changed. */
 export function withBlocks<T>(node: T, rewrite: (block: readonly TsirStmt[]) => readonly TsirStmt[]): T {

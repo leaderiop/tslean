@@ -61,7 +61,11 @@ const ROWS: readonly Row[] = [
   [[`f: undefined`, `f: number | null`], E108],
   // `null` stays, whatever becomes of `undefined`.
   [[`f: 1 | null | undefined`, `f: number | null`], required({ k: "option", some: ONE, none: "null" })],
-  [[`f?: 1 | null`, `f: number | null | undefined`], "TSL-E123"],
+  [[`f?: 1 | null`, `f: number | null | undefined`], required({ k: "option", some: ONE, none: "both" })],
+  [[`f?: 1 | null`, `f: number | null`], required({ k: "option", some: ONE, none: "null" })],
+  [[`f?: 1 | null`, `f?: number | null | undefined`], optional({ k: "option", some: ONE, none: "both" }), orUndefined({ k: "option", some: ONE, none: "both" })],
+  [[`f?: 1 | null | undefined`, `f?: number | null`], optional({ k: "option", some: ONE, none: "both" }), orUndefined({ k: "option", some: ONE, none: "both" })],
+  [[`f?: 1`, `f?: number | null`], optional(ONE), orUndefined(ONE)],
   // Each type is one of the other: nobody can say which is the narrower.
   [[`f: One`, `f: Same`], E108],
   // A reference.

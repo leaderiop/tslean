@@ -366,23 +366,22 @@ export function typeParameterOpen<T>(x: T, n: number): number { return n }
 export class Box<T> { readonly value: T; constructor(value: T) { this.value = value } get(): T { return this.value } }
 ```
 
-### TSL-E123: A type that admits both null and undefined is outside the verified subset
+### TSL-E123: A type with null or undefined beneath the null or undefined of another type is outside the verified subset
 
-Instead: Use `T | undefined` or `T | null`: the model has one absent value per type, and null and undefined are different values (`null === undefined` is false).
+Instead: Use `T | undefined` or `T | null` with a `T` that has neither: the model has no place for a second null or undefined beneath the first.
 
 ```ts
-export function fieldBothNil(o: { readonly a?: number | null }): number { return o.a ?? 0 }
+export function voidOrNull(f: () => void | null): number { return f() === null ? 1 : 0 }
 ```
 
 ## Expressions
 
 ### TSL-E200: Loose equality is outside the verified subset
 
-Instead: Use strict equality (`===` / `!==`).
+Instead: Use strict equality (`===` / `!==`). `x == null` is lowered where the type of `x` has `null` or `undefined`; with both, `x` has to be a local or a field of one.
 
 ```ts
 export function looseEqual(a: number, b: number | string): boolean { return a == b }
-export function looseNull(a: number | null): boolean { return a == null }
 ```
 
 ### TSL-E201: The `in` operator is outside the verified subset

@@ -213,7 +213,7 @@ export function newDateParts(y: number): number { return new Date(y, 1).getTime(
 export function newError(s: string): never { throw new Error(s) }
 // BinaryExpression: modelled
 export function looseSame(a: number, b: number): boolean { return a == b }
-// BinaryExpression: refused TSL-E200
+// BinaryExpression: modelled
 export function looseNull(a: number | null): boolean { return a == null }
 // BinaryExpression: modelled
 export function instanceOfDate(x: number | Date): boolean { return x instanceof Date }

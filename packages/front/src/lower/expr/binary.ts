@@ -1,5 +1,5 @@
 import { memberKindOf, typeTable, typeofTagOfMember } from "@ts-lean/tsir"
-import type { TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { canonicalModelId } from "@ts-lean/tsir/builtins"
 import { checkIdentityEquality } from "../../ownership/identity.ts"
 import { SyntaxKind } from "../../tsapi.ts"
@@ -12,6 +12,7 @@ import { isTested, testsElementOption, truthOf } from "./absentable.ts"
 import { dateNumberHint } from "./date-operand.ts"
 import { LOOSE_EQUALITY_REFUSAL, sameTypeLooseEquality, typeTestFromComparison } from "./eq.ts"
 import { landedType, landsIf } from "./landing.ts"
+import { libConstUndefined } from "./lib-const.ts"
 import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { VALUE_POSITION } from "./syntax.ts"
@@ -54,7 +55,7 @@ export function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   const right = view.right
 
   if (written === SyntaxKind.EqualsEqualsToken || written === SyntaxKind.ExclamationEqualsToken) {
-    if (!sameTypeLooseEquality(ctx, left, right)) return refuseExpr(ctx, "TSL-E200", node, LOOSE_EQUALITY_REFUSAL)
+    if (!sameTypeLooseEquality(ctx, left, right)) return lowerNilTest(ctx, node, left, right, written === SyntaxKind.ExclamationEqualsToken) ?? refuseExpr(ctx, "TSL-E200", node, LOOSE_EQUALITY_REFUSAL)
   }
   // T-P6-68: an admitted loose equality takes the strict path below (one code path, one emission).
   const operator =
@@ -163,6 +164,32 @@ export function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   }
   return refuseExpr(ctx, "TSL-E214", node, `unsupported binary operator (SyntaxKind ${operator})`)
 }
+
+/** `x == null`, `x == undefined` and their negations (T-P6-766): `null` and `undefined` equal each other and nothing else (ECMA-262 §7.2.14 steps
+ * 1 to 3; the one other value, `document.all`, is of a browser). So with one nil in the type of `x` it is the strict comparison with that nil.
+ * With both it is the two strict ones, and `x` is read twice: only a local or a field path of one can be. `undefined` for any other `x`. */
+function lowerNilTest(ctx: LowerContext, node: Node, left: Node, right: Node, negate: boolean): Lowered | undefined {
+  if (![left, right].some((side) => side.kind === SyntaxKind.NullKeyword || (side.kind === SyntaxKind.Identifier && (side as unknown as { text: string }).text === "undefined"))) return undefined
+  const l = lowerExpr(ctx, left)
+  if (isDiagnostic(l)) return l
+  const r = lowerExpr(ctx, right)
+  if (isDiagnostic(r)) return r
+  const x = isNil(r) ? l : isNil(l) ? r : undefined
+  if (x === undefined || x.type.k !== "option") return undefined
+  const span = ctxSpan(ctx, node)
+  const type: TsirType = { k: "bool" }
+  const is = (nil: TsirExpr): TsirExpr => ({ k: "eq", strict: true, negate, l: x, r: nil, type, span })
+  const isNull = is({ k: "lit", value: null, type: { k: "null" }, span })
+  const isUndefined = is(libConstUndefined(span))
+  if (x.type.none !== "both") return x.type.none === "null" ? isNull : isUndefined
+  return readTwice(x) ? { k: "logic", op: negate ? "and" : "or", l: isNull, r: isUndefined, type, span } : undefined
+}
+
+/** Is a value the word `null` or the word `undefined`? */
+const isNil = (x: TsirExpr): boolean => (x.k === "lit" && x.value === null) || (x.k === "libConst" && x.type.k === "undef")
+
+/** May a value be read twice, with one answer and no effect? */
+const readTwice = (x: TsirExpr): boolean => x.k === "var" || (x.k === "field" && readTwice(x.obj))
 
 /** Why the model does not compare an operand of `<`, `<=`, `>`, `>=` whose other operand is not also a number (T-P6-20),
  * or `undefined` when it does: a string (`string`, a string literal, a string enum), a number, or a union of primitive

@@ -139,6 +139,13 @@ describe("default values in destructuring declarations (T-P6-86)", () => {
     expect(lets(on, "bothUndefD").get("l:b")).toMatchObject({ type: { none: "both" }, init: { k: "cond", else: { type: { none: "both" } } } })
   })
 
+  it("a literal whose field takes the optionality of the pattern and admits `null` has both nils, and the default is for `undefined` (T-P6-766)", () => {
+    for (const result of [on, off]) for (const name of ["literalD", "parenD", "condD", "innerD", "itemD", "nestedLiteralD"]) {
+      expect(outcome(result, name), name).toMatchObject({ status: "extracted" })
+      expect(lets(result, name).get("l:v"), name).toMatchObject({ type: { k: "option", some: NUM, none: "null" } })
+    }
+  })
+
   it("a read that is never `undefined` is bound as it is, `null` included; one that only ever is, is the default", () => {
     const dead = lets(on, "deadD")
     expect(dead.get("l:a")).toMatchObject({ init: { k: "index", type: NUM } })
@@ -178,13 +185,6 @@ describe("default values in destructuring declarations (T-P6-86)", () => {
     ["updateD", "TSL-E215", "i++", "whose value is used"],
     // The default is dead (a tuple member), and still refused.
     ["deadRefusedD", "TSL-E215", "i++", "whose value is used"],
-    // The value's own type is refused; the type the checker infers from the pattern does not stand for it.
-    ["literalD", "TSL-E123", "{ v: x }", "also admits null"],
-    ["parenD", "TSL-E123", "({ v: x })", "also admits null"],
-    ["condD", "TSL-E123", "c ? { v: x }", "also admits null"],
-    ["innerD", "TSL-E123", "{ v: x }", "also admits null"],
-    ["itemD", "TSL-E123", "[{ v: x }]", "also admits null"],
-    ["nestedLiteralD", "TSL-E123", "{ a: { v: x } }", "also admits null"],
     ["untypedEmptyD", "TSL-E116", "{ l: [] }", "never"],
     ["voidD", "TSL-E230", "a = 3", "cannot test for `undefined`"],
     ["restD", "TSL-E230", "...r", "copies the remaining elements"],

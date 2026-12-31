@@ -1,5 +1,5 @@
 import type { TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { EFFECT_MODEL, isNeverType, mentionsEffect } from "./types.ts"
+import { EFFECT_MODEL, absentAt, isNeverType, mentionsEffect } from "./types.ts"
 import { codecView, CodecRefused, leanCodec, noCodecReason } from "./codec.ts"
 import type { CodecView } from "./codec.ts"
 import { errorTypeOf } from "./funs.ts"
@@ -332,7 +332,7 @@ function effectEntryLines(name: string, args: readonly { readonly dec: string }[
     // A data field (T-P5-21): a required one is decoded from the port's record of the services script at its own type
     // (the Node stub binds the same value); an optional one is `none` (absent on Node: no stub binds it).
     const dataTerms = port.data.map((d, i) => {
-      if (d.optional) return `${projName(d.name)} := none`
+      if (d.optional) return `${projName(d.name)} := ${absentAt(d)}`
       let dec: string
       try {
         dec = codecOf(d.type, ctx).dec

@@ -860,8 +860,9 @@ export function valueCodec(types: TypeTable): ValueCodec {
       for (const f of decl.fields) {
         let carried = f.type
         if (f.optional && f.type.k === "option") {
-          if (f.type.none !== "undef") return { intrinsic: `field ${f.name} is an option whose none is ${f.type.none}`, deps }
-          carried = f.type.some
+          if (f.type.none === "null") return { intrinsic: `field ${f.name} is an option whose none is ${f.type.none}`, deps }
+          // With both nils (T-P6-766) the option is the type of what the key holds, `null` among it.
+          if (f.type.none === "undef") carried = f.type.some
         }
         const local: DeclDep[] = []
         const out = build(carried, EMPTY_ALIASES, local)

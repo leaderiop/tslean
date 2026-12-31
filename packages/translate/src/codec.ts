@@ -389,8 +389,13 @@ function declCodec(decl: CodecDecl, view: RenderView, keyword: "def" | "partial 
     })
     // Rendered for every record, so that a name no codec can write refuses the declaration where a field's does.
     const constants = constantFields(decl, view).map(({ field, tag }) => `(${leanLit(field)}, ${O}.${typeof tag === "string" ? "encStr" : "encBool"} ${tagTerm(tag)})`)
+    // A field with both nils (T-P6-766) is no `Option`: its `undefined` is the absent key.
+    const optional = (x: (typeof fields)[number], enc: string): string => {
+      const value = `x.${x.proj}`
+      return x.form.k === "nilable" ? `(if TsLean.Nilable.isUndef ${value} then [] else [(${x.name}, ${enc} ${value})])` : `${O}.optEnc ${x.name} ${enc} ${value}`
+    }
     const encOf = (pick: (x: (typeof fields)[number]) => string, first: readonly string[]): string => {
-      const parts = [...(first.length === 0 ? [] : [`[${first.join(", ")}]`]), ...fields.map((x) => (x.f.optional ? `${O}.optEnc ${x.name} ${pick(x)} x.${x.proj}` : `[(${x.name}, ${pick(x)} x.${x.proj})]`))]
+      const parts = [...(first.length === 0 ? [] : [`[${first.join(", ")}]`]), ...fields.map((x) => (x.f.optional ? optional(x, pick(x)) : `[(${x.name}, ${pick(x)} x.${x.proj})]`))]
       return `TsLean.TslValue.recV (${parts.length === 0 ? "[]" : parts.join(" ++ ")})`
     }
     const lines = [
@@ -400,7 +405,7 @@ function declCodec(decl: CodecDecl, view: RenderView, keyword: "def" | "partial 
       `  /-- \`{rec}\` → \`${docCommentText(decl.name)}\`: declared fields only, required fields present. -/`,
       `  ${keyword} ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} := do`,
       `    let ${fields.length === 0 ? "_fields" : "fields"} ← ${O}.recFields [${fields.map((x) => x.name).join(", ")}] v`,
-      ...fields.map(({ f, c, local, name }) => `    let ${local} ← ${f.optional ? `${O}.optField` : `${O}.reqField`} fields ${name} ${c.dec}`),
+      ...fields.map(({ f, form, c, local, name }) => `    let ${local} ← ${f.optional && form.k === "nilable" ? "(fun o => _root_.Option.getD o TsLean.Nilable.undef) <$> " : ""}${f.optional ? `${O}.optField` : `${O}.reqField`} fields ${name} ${c.dec}`),
       `    pure ({ ${fields.map(({ local, proj }) => `${proj} := ${local}`).join(", ")} } : ${lean})`,
     ]
     if (view.structural.has(decl.id)) {

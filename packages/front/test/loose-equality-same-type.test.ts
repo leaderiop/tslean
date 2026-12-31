@@ -8,7 +8,7 @@ import { extractProgram } from "../src/extract.ts"
  * `boolean`, literals of one of them) lower exactly as `a === b` / `a !== b` (ECMA-262 §7.2.14 IsLooselyEqual step 1:
  * same type, IsStrictlyEqual). A literal union of strings and a string enum (the mapper's `enum` declaration) count as
  * `string` (the mapper inlines an alias of a primitive). Every other loose equality (a union of several primitives, an option,
- * `null` / `undefined`, `unknown`, an object, `bigint`, an operand of a refused type) stays `TSL-E200`. Node agreement of the admitted forms, tempo's `diffRound` included:
+ * `unknown`, an object, `bigint`, an operand of a refused type) stays `TSL-E200`. Node agreement of the admitted forms, tempo's `diffRound` included:
  * `packages/translate/test/loose-equality-same-type.test.ts`, whose fixture directories hold both sides. */
 
 function repositoryRoot(): string {
@@ -101,11 +101,19 @@ describe("a loose equality between two operands of one primitive type lowers as 
 })
 
 describe("a loose equality whose operands are not one primitive type stays TSL-E200 (T-P6-68)", () => {
-  const CASES = ["unionNum", "unionStr", "optionNum", "eqNull", "eqUndefined", "unknownNum", "objects", "bigintMix", "bigints", "mixedLiterals", "differentPrimitives", "anyNum", "bigintLiteral", "strTrue", "numTrue", "boolNeStr", "strOne"]
+  const CASES = ["unionNum", "unionStr", "optionNum", "unknownNum", "objects", "bigintMix", "bigints", "mixedLiterals", "differentPrimitives", "anyNum", "bigintLiteral", "strTrue", "numTrue", "boolNeStr", "strOne"]
 
-  it("a union of several primitives, an option, `null` / `undefined`, `unknown`, an object, a `bigint`, two different primitives (a primitive against a literal of another primitive included: `s == true`, `n == true`) or an operand of a refused type is refused", async () => {
+  it("a union of several primitives, an option beside a value, `unknown`, an object, a `bigint`, two different primitives (a primitive against a literal of another primitive included: `s == true`, `n == true`) or an operand of a refused type is refused", async () => {
     const { status } = await extracted(REFUSED)
     for (const name of CASES) expect(status(name), name).toEqual(["refused", ["TSL-E200"]])
+  })
+
+  it("the word `null` or `undefined` against an option is the strict comparison with the option's nil (T-P6-766)", async () => {
+    const { mod, status } = await extracted(REFUSED)
+    for (const name of ["eqNull", "eqUndefined"]) {
+      expect(status(name), name).toEqual(["extracted", []])
+      expect(returned(mod, name), name).toMatchObject({ k: "eq", strict: true, negate: false, l: { type: { k: "option" } } })
+    }
   })
 
   it("the refusal names the narrowed construct and the strict spelling", async () => {

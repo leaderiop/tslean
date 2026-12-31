@@ -32,7 +32,7 @@ boolean discriminant has at most two members (`tsir/0.8`, EL-COMP-005 §3):
 | string-literal unions | map to an enum decl (member-derived name, T-P0-05) |
 | `true \| false` | maps to `bool` |
 | `T \| undefined` / `T \| null` | maps to `option` (one absent value; `none` says which) |
-| `T \| null \| undefined` | refused, `TSL-E123`: `null === undefined` is false, so one option cannot carry both (T-P0-37, CCR-EL-148) |
+| `T \| null \| undefined` | maps to `option` with `none: "both"` (T-P6-56), and so does an optional field `k?: T \| null` (T-P6-766): `null === undefined` is false, so the Lean value (`TsLean.Nilable`) keeps the two apart |
 
 ## Revision 1.1 — identifier members and schema wiring (T-P1-16, CCR-EL-136)
 

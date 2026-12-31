@@ -661,8 +661,9 @@ function recordFieldsOf(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, b
 }
 
 /** The type of an optional field's value when the key is there. A field of a reference type is written as an option, so
- * that its absence is observable (`mapPropertyField`), and that `none` is the absent key, never a value of the field. */
-const presentType = (type: TsirType): TsirType => (type.k === "option" && type.none === "undef" ? type.some : type)
+ * that its absence is observable (`mapPropertyField`), and that `none` is the absent key, never a value of the field. One of `T | null` has
+ * both nils (T-P6-766): a key that is there holds `null` or a `T`. */
+const presentType = (type: TsirType): TsirType => (type.k !== "option" ? type : type.none === "both" ? { ...type, none: "null" } : type.none === "undef" ? type.some : type)
 
 /** The smallest values of a type: what a `{ref}` at the depth bound yields.
  * Collections are empty, options are none, and a declaration is built by

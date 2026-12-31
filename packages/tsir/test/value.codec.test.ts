@@ -54,6 +54,7 @@ const decls: TsirTypeDecl[] = [
   rec("t:m#P", "P", field("q", ref("t:m#Q")), field("bad", { k: "bigint" })),
   rec("t:m#Q", "Q", field("p", ref("t:m#P"), true)),
   rec("t:m#OptNull", "OptNull", field("o", { k: "option", some: num, none: "null" }, true)),
+  rec("t:m#OptBoth", "OptBoth", field("o", { k: "option", some: num, none: "both" }, true)),
   // Alias cycles.
   alias("t:m#X", "X", ref("t:m#Y")),
   alias("t:m#Y", "Y", ref("t:m#X")),
@@ -120,6 +121,7 @@ const FORM_TABLE = {
     ["record with a field that has no form", ref("t:m#BadField"), { refused: "type BadField has no codec: field n: `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" }],
     ["a reference to a refused record", ref("t:m#UsesBad"), { refused: "type UsesBad has no codec: field inner: type BadField has no codec: field n: `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" }],
     ["union with a refused variant", ref("t:m#BadU"), { refused: "type BadU has no codec: variant a of BadU has no codec: field n: `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1)" }],
+    ["optional field of both nils (T-P6-766)", ref("t:m#OptBoth"), { form: { k: "record", decl: "t:m#OptBoth" } }],
     ["optional option-of-null field", ref("t:m#OptNull"), { refused: "type OptNull has no codec: field o is an option whose none is null" }],
   ],
   array: [["list", arr(num), { form: { k: "list", elem: { k: "num" } } }]],

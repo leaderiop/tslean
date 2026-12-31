@@ -1,9 +1,10 @@
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirField, TsirType } from "@ts-lean/tsir"
 import { arg, recordTerm, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { raw } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { absentAt } from "../types.ts"
 import { recordDecl } from "./declared-types.ts"
 import { givenTags } from "./tags.ts"
 
@@ -17,13 +18,13 @@ export function emitObject(expr: Extract<TsirExpr, { readonly k: "object" }>, ct
   }))
   const bindings = emissions.flatMap((f) => f.emitted.bindings)
   const given = new Map(emissions.map((f) => [f.name, f]))
-  const slots: readonly { readonly name: string; readonly optional: boolean }[] =
-    declared ?? emissions.map((f) => ({ name: f.name, optional: false }))
+  const slots: readonly Pick<TsirField, "name" | "type" | "optional">[] =
+    declared ?? expr.fields.map((f) => ({ name: f.name, type: f.value.type, optional: false }))
   const assigns: { name: string; value: string }[] = []
   for (const slot of slots) {
     const f = given.get(slot.name)
     if (f === undefined) {
-      if (slot.optional) assigns.push({ name: projName(slot.name), value: "none" })
+      if (slot.optional) assigns.push({ name: projName(slot.name), value: absentAt(slot) })
       continue
     }
     assigns.push({ name: projName(slot.name), value: arg(f.emitted.doc) })

@@ -1,6 +1,6 @@
 import { canDouble, isUnknownType, someType, unaliased } from "@ts-lean/tsir"
 import { isDateValueType, isRegExpValueType } from "@ts-lean/tsir/builtins"
-import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirExpr, TsirField, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 
 /** TSIR type → Lean type text (T-P2-03 mapping, T-P2-09-F3).
@@ -216,6 +216,12 @@ export function undefinedAt(type: TsirType, decls: TypeDecls): string | undefine
   if (isUnknownType(at)) return "TsLean.Unknown.undef"
   return at.k === "undef" || at.k === "void" ? "()" : undefined
 }
+
+/** Is a field a `TsLean.Nilable`, and not an `Option`? An optional one of `T | null` is (T-P6-766): the missing key and `null` are two values. */
+export const holdsBothNils = ({ type }: Pick<TsirField, "type">): boolean => type.k === "option" && type.none === "both"
+
+/** The Lean value of an optional field that its record does not have: it reads as `undefined`. */
+export const absentAt = (field: Pick<TsirField, "type">): string => (holdsBothNils(field) ? "TsLean.Nilable.undef" : "none")
 
 /** The tuple a type is, looking through aliases (`undefined` when it is not one; an option of a tuple is not). */
 export function tupleOfType(type: TsirType, decls: TypeDecls): Extract<TsirType, { readonly k: "tuple" }> | undefined {

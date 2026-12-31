@@ -1227,8 +1227,8 @@ const holdsUndefined = ({ field, type }: MergedField, adapter: CheckerAdapter): 
 const definedType = (type: TsirType): TsirType =>
   type.k !== "option" || type.none === "null" ? type : type.none === "undef" ? definedType(type.some) : { ...type, none: "null" }
 
-/** (A field that may be absent and may be `null` is refused before, so no `null` comes here.) */
-const withUndefined = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
+/** (Of a type with `null`, the option with both nils.) */
+const withUndefined = (some: TsirType): TsirType => (some.k === "option" ? { ...some, none: "both" } : { k: "option", some, none: "undef" })
 
 /** Is every value of `a` but `undefined` a value of `b`, and is there one? */
 function isWithin(adapter: CheckerAdapter, a: CheckerType, b: CheckerType): boolean {
@@ -1265,7 +1265,7 @@ function fieldOfAll(adapter: CheckerAdapter, all: readonly MergedField[], read: 
   if (field === undefined) return undefined
   const type = definedType(field.type)
   // An optional one is not as it is only where another member forbids the `undefined` that it names; a reference has it all the same.
-  if (optional) return { name: field.name, type: type.k === "ref" ? withUndefined(type) : type, optional }
+  if (optional) return { name: field.name, type: type.k === "ref" || type.k === "option" ? withUndefined(type) : type, optional }
   return { name: field.name, type: isUndefinedToo ? withUndefined(type) : type, optional }
 }
 

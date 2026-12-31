@@ -70,6 +70,8 @@ interface Form {
   /** The statements; `c` is the callee expression, `k` the call, `d` a default callee of the argument kind. */
   /** The refusal the SHAPE of this form gets (loose equality, a callee that is no identifier), whatever the type. */
   readonly refusal?: string
+  /** The refusal of this form where the callee has no nil in its type: `== null` is lowered as a test of the nils (T-P6-766). */
+  readonly refusalOfNonNil?: string
   /** The callee is read as a VALUE (a test of it), not only called. */
   readonly readsValue?: boolean
   readonly body: (c: string, k: string, call: (callee: string) => string, d: string) => string
@@ -79,7 +81,7 @@ const FORMS: readonly Form[] = [
   { name: "=== undefined ternary", removes: "undef", body: (c, k) => `return ${c} === undefined ? -1 : ${k}` },
   { name: "!== undefined ternary", removes: "undef", body: (c, k) => `return ${c} !== undefined ? ${k} : -1` },
   { name: "=== null ternary", removes: "null", body: (c, k) => `return ${c} === null ? -1 : ${k}` },
-  { name: "== null ternary", removes: "both", refusal: "TSL-E200", body: (c, k) => `return ${c} == null ? -1 : ${k}` },
+  { name: "== null ternary", removes: "both", refusalOfNonNil: "TSL-E200", body: (c, k) => `return ${c} == null ? -1 : ${k}` },
   { name: "optional call ?.()", removes: "both", body: (_c, _k, call) => `return ${call("?.")} ?? -1` },
   { name: "?? default", removes: "both", refusal: "TSL-E213", body: (c, _k, call, d) => `return ${call(`(${c} ?? ${d})`)}` },
   { name: "truthiness ternary", removes: "both", readsValue: true, body: (c, k) => `return ${c} ? ${k} : -1` },
@@ -206,7 +208,13 @@ function invalid(kind: Kind, type: CalleeType, form: Form): string | undefined {
 const ADMITTED: ReadonlySet<string> = new Set(["parameter", "local of a property read", "local of an optional property read", "local of a destructuring", "module constant with a conditional initializer"])
 
 /** The refusal a valid cell ends in, or `extracted`. Every row is a located code of spec 008. */
-function formOutcome(kind: Kind, type: CalleeType, form: Form, arg: ArgKind): string {
+function formOutcome(kind: Kind, type: CalleeType, written: Form, arg: ArgKind): string {
+  const plain = narrowed(kind) || !(effectiveUndef(kind, type) || type.undef || effectiveNull(kind, type))
+  // With both nils in its type the callee is read twice, which is done of a local or a field path only.
+  const twice = kind.name === "element read (direct)" && effectiveUndef(kind, type) && effectiveNull(kind, type)
+  const refusal = written.refusal ?? (plain || twice ? written.refusalOfNonNil : undefined)
+  const { refusal: _shape, ...rest } = written
+  const form: Form = refusal === undefined ? rest : { ...rest, refusal }
   // A module constant takes the type of its initializer (the checker narrows the annotation): always a plain `fn`.
   if (narrowed(kind)) return form.refusal === undefined ? "extracted" : `refused:${form.refusal}`
   // The constant itself is refused (the cell is not): a use of a refused declaration is TSL-E217. Its initializer's
@@ -216,9 +224,7 @@ function formOutcome(kind: Kind, type: CalleeType, form: Form, arg: ArgKind): st
   if (kind.optionalInit === true && (type.name.startsWith("union of fns") || (type.undef && type.nul))) return form.refusal === undefined ? "refused:TSL-E217" : `refused:${form.refusal}`
   if (type.name.startsWith("union of fns")) return "refused:TSL-E103" // the callee type is a union of callables
   if (type.name === "generic T extends fn") return "refused:TSL-E122" // a generic declaration
-  // An optional property that also admits `null` (`g?: fn | null`) is refused where the type is declared (TSL-E123: the
-  // key's absence and the two nils). Any other `fn | undefined | null` is the option whose `none` is `both` (T-P6-56).
-  if (kind.declaresUndef === true && type.nul) return "refused:TSL-E123"
+  // A `fn | undefined | null` is the option whose `none` is `both` (T-P6-56), an optional property that also admits `null` too (T-P6-766).
   const bothNils = (type.undef || effectiveUndef(kind, type)) && effectiveNull(kind, type)
   if (kind.declarationRefusal !== undefined) return `refused:${kind.declarationRefusal}`
   if (form.refusal !== undefined) return `refused:${form.refusal}`

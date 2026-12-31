@@ -22,6 +22,8 @@ export function unionUntagged(x: string | { readonly a: number }): number { retu
 // UnionType: refused TSL-E303
 export function unionLiteralObject(x: "a" | { readonly a: number }): number { return x === "a" ? 0 : x.a }
 // UnionType: refused TSL-E123
+export function voidOrNull(f: () => void | null): number { return f() === null ? 1 : 0 }
+// UnionType: modelled
 export function fieldBothNil(o: { readonly a?: number | null }): number { return o.a ?? 0 }
 // IntersectionType: modelled
 export function intersection(x: { readonly a: number } & { readonly b: number }): number { return x.a + x.b }

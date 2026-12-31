@@ -1,6 +1,6 @@
 // T-P6-56: what stays `TSL-E123` after the option of both nils is lowered.
 
-// An optional field that also admits `null`: the field's own absence and the option's nils are three states of a key.
+// An optional field that also admits `null`: refused until T-P6-766, now the option of both nils.
 export interface Opt {
   readonly x?: number | null
 }

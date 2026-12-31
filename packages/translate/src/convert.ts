@@ -10,7 +10,7 @@ import { typeText } from "./shapes.ts"
 import { print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { sameCalls } from "./same-calls.ts"
-import { isNeverType, isNilType, isOptionType, readsCarrierElement, tupleOfType, isUnitType } from "./types.ts"
+import { absentAt, holdsBothNils, isNeverType, isNilType, isOptionType, readsCarrierElement, tupleOfType, isUnitType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { asFnName, constantsOf, ctorName, literalTag, tagOfRecord, tagTerm, unionOf, variantIn } from "./unions.ts"
 import { memberOfTag, memberTagOf, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
@@ -165,7 +165,7 @@ function rebuildRecord(source: RecordDecl, target: RecordDecl, into: string, sco
       }
       // A required slot the source lacks cannot be filled; an optional one is `none`.
       if (wanted.k !== "option") return undefined
-      parts.push(`${projName(slot.name)} := none`)
+      parts.push(`${projName(slot.name)} := ${absentAt(slot)}`)
       absent.push(slot.name)
       continue
     }
@@ -815,19 +815,26 @@ export function spreadReadAt(read: string, source: TsirField, slot: TsirField, s
     throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has only optional sources (the checker rejects a required slot no source always supplies)`)
   }
   // Nothing earlier and nothing to convert: the source's option is the slot's value.
-  if (earlier === undefined && at === null) return read
+  if (earlier === undefined && at === null && holdsBothNils(source) === holdsBothNils(slot)) return read
   const payload = scope.names.fresh("present")
   const value = at === null ? payload : at(payload)
-  return `(match ${read} with | some ${payload} => ${slot.optional ? `some ${value}` : value} | none => ${earlier ?? "none"})`
+  return `(match ${givenOf(read, source)} with | some ${payload} => ${slot.optional ? presentIn(slot, value) : value} | none => ${earlier ?? absentAt(slot)})`
 }
+
+/** An optional field of a spread source as the option of what its key holds: `none` where the key is absent. */
+const givenOf = (read: string, source: TsirField): string => (holdsBothNils(source) ? `(TsLean.Nilable.notUndef? ${read})` : read)
+
+/** What the key of an optional field holds, as the value of the field. */
+export const presentIn = (slot: TsirField, value: string): string => (holdsBothNils(slot) ? `TsLean.Nilable.ofNullOption ${value}` : `some ${value}`)
 
 /** The option an optional key of a spread source gives the slot: its payload at the slot, or `none` when the key is absent. The
  * value of a slot with many such sources is the last one present (T-P6-234). */
 export function spreadPresentAt(read: string, source: TsirField, slot: TsirField, scope: DeclarationScope): string {
   const at = spreadConversion(source, slot, scope)
-  if (at === null) return read
+  const given = givenOf(read, source)
+  if (at === null) return given
   const payload = scope.names.fresh("present")
-  return `(match ${read} with | some ${payload} => some ${at(payload)} | none => none)`
+  return `(match ${given} with | some ${payload} => some ${at(payload)} | none => none)`
 }
 
 /** How the value a spread reads converts to the slot's, or `null` when it is that value. */
@@ -836,7 +843,8 @@ function spreadConversion(source: TsirField, slot: TsirField, scope: Declaration
   // (`some` is added below for an optional slot). A required key's value converts to the slot's value type.
   const payloadOf = (field: TsirField): TsirType => {
     const value = fieldValueType(field)
-    return value.k === "option" ? value.some : value
+    if (value.k !== "option") return value
+    return value.none === "both" ? { ...value, none: "null" } : value.some
   }
   const from = source.optional ? payloadOf(source) : fieldValueType({ type: source.type, optional: false })
   const to = source.optional && slot.optional ? payloadOf(slot) : fieldValueType(slot)

@@ -284,18 +284,15 @@ export function mapPropertyField(
     if (unknownField) return UNKNOWN_TYPE
     return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type, T-P0-46)`)
   }
-  // `x?: T | null` is absent-or-null-or-T: a `null` value and a missing key are
-  // different (`o.x === undefined` is false for `null`), but the field flag
-  // plus the option's single `none` cannot tell them apart (TSL-E123).
-  if (optional && certain(() => ctx.adapter.unionParts(propType)).some((part) => ctx.adapter.typeFacts(part).has("null"))) {
-    return typeDiagnostic(ctx, "TSL-E123", at, `optional field \`${prop.name}\` also admits null`)
-  }
   // An optional field is mapped without its `undefined`. The one exception is an alias that spells its members beside it (`x?: M`
   // with `type M = A | B | undefined`, T-P6-139): stripped, it is bare members with no name, which find no declaration while the
   // union of `M` is in flight (TSL-E118), so `M` is mapped as it stands. When the stripped type has a name of its own (the alias
   // `U` in `Maybe<U>`, or an enum, whose union carries the enum's symbol as its alias), that name is the declaration, and `M`
   // would be a second one. A required field is not stripped, so it never keeps the alias here.
-  const stripped = optional ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
+  // `x?: T | null` (T-P6-766) keeps its `null`, which is no missing key (`o.x === undefined` is false for it): it is not stripped. The checker's type
+  // of the field has the `undefined` of the missing key, so this is the option with both nils, as a required field of `T | null | undefined` (T-P6-56).
+  const nullable = optional && certain(() => ctx.adapter.unionParts(propType)).some((part) => ctx.adapter.typeFacts(part).has("null"))
+  const stripped = optional && !nullable ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
   const keepsAlias = certain(() => ctx.adapter.aliasSymbol(propType)) !== undefined && certain(() => ctx.adapter.aliasSymbol(stripped)) === undefined
   const declared = keepsAlias ? propType : stripped
   const mapped = mapType(ctx, declared, at, depth)

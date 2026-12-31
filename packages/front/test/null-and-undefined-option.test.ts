@@ -58,10 +58,10 @@ describe("`T | null | undefined` is the option whose `none` is `both` (T-P6-56)"
     expect((inc.body[0] as { init: TsirExpr }).init).toMatchObject({ k: "logic", op: "nullish" })
   })
 
-  it("still TSL-E123: an optional field that admits null, and a nil beneath the option's nils", async () => {
+  it("an optional field that admits null is the option too (T-P6-766), and a nil beneath the option's nils is still TSL-E123", async () => {
     const { status, outcomes } = await extracted()
-    expect(outcomes.find((o) => o.decl === `t:${DIR}/still-refused.ts#Opt`)).toMatchObject({ status: "refused", codes: ["TSL-E123"] })
-    expect(status("still-refused.ts", "readOpt")).toMatchObject({ status: "refused", codes: ["TSL-E123"] })
+    expect(outcomes.find((o) => o.decl === `t:${DIR}/still-refused.ts#Opt`)).toMatchObject({ codes: [] })
+    expect(status("still-refused.ts", "readOpt")).toMatchObject({ status: "extracted" })
     expect(status("still-refused.ts", "idU__opt(num,null)")).toMatchObject({ status: "refused", codes: ["TSL-E123"] })
   })
 

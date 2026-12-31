@@ -19,7 +19,6 @@ touches:
   - "lean/TsLeanJudge.lean"
   - "packages/cli/test/merged-values.test.ts"
   - "packages/cli/test/verify.test.ts"
-  - "packages/cli/test/theorem-notes-on-screen.test.ts"
   - "packages/cli/test/cast-assumption-report.test.ts"
   - "packages/cli/test/counted-assumption-owner.test.ts"
   - "packages/cli/test/function-input-register.test.ts"
