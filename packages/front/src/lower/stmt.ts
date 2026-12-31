@@ -168,7 +168,7 @@ function lowerStatement(ctx: LowerContext, node: Node): LoweredStatements {
       return lowerLabeled(ctx, node)
     case SyntaxKind.YieldExpression:
       if ((ctx.genDepth?.value ?? 0) === 0) {
-        return refuseStmt(ctx, "TSL-E238", node, "yield outside a registered generator block — generator bodies are adapter-owned (P5)")
+        return refuseStmt(ctx, "TSL-E238", node, "yield outside a registered generator block — generator bodies are adapter-owned")
       }
       // Inside an owned generator body: fall through to the expression
       // lowering, which maps `yield*` to yieldStar and refuses bare yield
@@ -179,7 +179,7 @@ function lowerStatement(ctx: LowerContext, node: Node): LoweredStatements {
     case SyntaxKind.ForInStatement:
       return refuseStmt(ctx, "TSL-E233", node, "for…in enumerates property names — collect the keys you store explicitly and iterate them with for…of")
     case SyntaxKind.FunctionDeclaration:
-      return refuseStmt(ctx, "TSL-E232", node, "function declarations inside blocks hoist unpredictably — declare at module level (P0-08) or bind an arrow to a const")
+      return refuseStmt(ctx, "TSL-E232", node, "function declarations inside blocks hoist unpredictably — declare at module level or bind an arrow to a const")
     default:
       return refuseStmt(ctx, "TSL-E230", node, "this statement form is outside the verified subset")
   }
@@ -379,7 +379,7 @@ function lowerExpressionStatement(ctx: LowerContext, node: Node): LoweredStateme
  * agree); a comma list runs its operands in order. */
 function lowerExpressionAsStatement(ctx: LowerContext, expression: Node): LoweredStatements {
   if (expression.kind === SyntaxKind.YieldExpression && (ctx.genDepth?.value ?? 0) === 0) {
-    return refuseStmt(ctx, "TSL-E238", expression, "yield outside a registered generator block — generator bodies are adapter-owned (P5)")
+    return refuseStmt(ctx, "TSL-E238", expression, "yield outside a registered generator block — generator bodies are adapter-owned")
   }
   if (expression.kind === SyntaxKind.ParenthesizedExpression) {
     return lowerExpressionAsStatement(ctx, (expression as unknown as { expression: Node }).expression)

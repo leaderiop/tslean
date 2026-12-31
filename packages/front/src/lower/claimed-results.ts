@@ -410,5 +410,5 @@ export function refuseBrokenClaim(ctx: LowerContext, ref: BuiltinRef, call: Omit
     return refuseExpr(ctx, "TSL-E214", call.node, `${name}: its declared type has a type parameter of its own, and nothing says that an argument carries a value of it`)
   }
   const broken = signature === undefined ? undefined : answer({ ...call, ctx, ref, member: ref.member, signature })
-  return broken === undefined ? undefined : refuseExpr(ctx, "TSL-E214", broken.at, `${name}: ${broken.why}. The declared type is a claim, and a test of it would be a constant (T-P6-301)`)
+  return broken === undefined ? undefined : refuseExpr(ctx, "TSL-E214", broken.at, `${name}: ${broken.why}. The declared type is a claim, and a test of it would be a constant`)
 }

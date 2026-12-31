@@ -1224,15 +1224,15 @@ const OTHER_NIL = { null: "the value there may be `null`", undefined: "the value
 
 /** Why `NIL_KEY` is refused, after what names the field. */
 const NIL_KEY_REASON =
-  "the key may be there and hold `undefined` or `null`, where the presence test `in` answers `true`: the record of the union has the key only with a value, so it would say that the key is absent: leave the key out instead, `...(v !== undefined ? { f: v } : {})` (records with no tag, spec 007 §6, T-P6-297)"
+  "the key may be there and hold `undefined` or `null`, where the presence test `in` answers `true`: the record of the union has the key only with a value, so it would say that the key is absent: leave the key out instead, `...(v !== undefined ? { f: v } : {})` (records with no tag, spec 007 §6)"
 
 /** Added to it where the type says that the key has a value, and the program claims so somewhere (`trustedKeys`). */
-const CLAIMED_KEY = " (a cast, a type predicate, the parameter of a method or a literal that spreads a value of a type parameter claims elsewhere in the program that a key of this name has a value, and nothing checks it: T-P6-298)"
+const CLAIMED_KEY = " (a cast, a type predicate, the parameter of a method or a literal that spreads a value of a type parameter claims elsewhere in the program that a key of this name has a value, and nothing checks it)"
 
 /** Why a flow `nonRecordFlow` found is refused, `kind` being what the value is there. */
 export const flowReason = (kind: string): string =>
   kind === UNDECLARED_FIELD
-    ? "a member of the value's union does not declare the field, so the value there may be of any type (records with no tag, spec 007 §6, T-P6-160)"
+    ? "a member of the value's union does not declare the field, so the value there may be of any type (records with no tag, spec 007 §6)"
     : kind === NIL_KEY
     ? NIL_KEY_REASON
     : kind === OTHER_NIL.null || kind === OTHER_NIL.undefined
@@ -2003,13 +2003,13 @@ export function analyzeExactness(
       const found = left && NIL_KINDS.has(from.k) ? undefined : nonRecordFlow(from, site.to, known, originsOf(site.value, known))
       if (found !== undefined) {
         const at = found.path === "" ? "" : ` at \`${found.path}\``
-        report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: ${flowReason(found.kind)}${found.kind === NIL_KEY && claimedKeys.has(found.path.split(".").at(-1)!) ? CLAIMED_KEY : ""} and the translation has no conversion to it (spec 007 R-Exact, T-P3-15)`)
+        report(`structural flow of ${describeValue(site.value)} into ${describeType(site.to, decls)}${at}: ${flowReason(found.kind)}${found.kind === NIL_KEY && claimedKeys.has(found.path.split(".").at(-1)!) ? CLAIMED_KEY : ""} and the translation has no conversion to it (spec 007 R-Exact)`)
       }
       const missing = missingOnWidening(from, site.to, decls)
       if (missing === undefined) continue
       const inherited = inheritedOnWidening(from, site.to, decls)
       if (inherited !== undefined) {
-        report(`widening of ${describeValue(site.value)} to ${describeType(site.to, decls)} reads \`${inherited}\`, which the record of the value's class does not hold: a method or a get accessor of the class supplies it from the prototype (spec 007 R-Exact, T-P6-141)`)
+        report(`widening of ${describeValue(site.value)} to ${describeType(site.to, decls)} reads \`${inherited}\`, which the record of the value's class does not hold: a method or a get accessor of the class supplies it from the prototype (spec 007 R-Exact)`)
         continue
       }
       const open = unexcusedGap(missing, (nested) => flowExact(site.value, undefined, nested ? deepCtx : shallowCtx) || keepsItsKeys(site.value, site.to, nested ? deepCtx : shallowCtx))
@@ -2025,7 +2025,7 @@ export function analyzeExactness(
     visit({
       expr: (expr) => {
         const open = narrowedOpenRecord(expr, locals, decls)
-        if (open !== undefined) report(`${describeValue(expr)} is read as ${describeType(expr.type, decls)}, narrower than the records with no tag it is declared at (${open.name}): the model does not hold which member a value is (spec 007 §6, T-P6-160)`)
+        if (open !== undefined) report(`${describeValue(expr)} is read as ${describeType(expr.type, decls)}, narrower than the records with no tag it is declared at (${open.name}): the model does not hold which member a value is (spec 007 §6)`)
         for (const [from, to] of holdsOpen ? retypedParts(expr, locals, known) : []) {
           const claimed = walked(nonRecordPart(from, to, known, new RelatedPairs(true), [typeOrigin(from, known)], false))
           if (claimed !== undefined) report(`${describeValue(expr)} is read as ${describeType(to, decls)}${claimed.path === "" ? "" : ` at \`${claimed.path}\``}: ${NIL_KEY_REASON}; nothing checks that the value has no such key`)
@@ -2038,7 +2038,7 @@ export function analyzeExactness(
         if (left !== undefined && expr.k === "field") {
           // The presence of the field, and the field where a test, an assignment or a predicate says that it is present
           // (T-P6-178). Of a value built here every key is known; any other may hold what its member does not declare.
-          if (!tests.has(expr) && expr.type.k === "option") report(`${describeValue(expr)} reads \`${expr.name}\`, which a member of the records with no tag ${left.name} may not declare, so the value there may be of any type (spec 007 §6, T-P6-160)`)
+          if (!tests.has(expr) && expr.type.k === "option") report(`${describeValue(expr)} reads \`${expr.name}\`, which a member of the records with no tag ${left.name} may not declare, so the value there may be of any type (spec 007 §6)`)
           else if (!flowExact(expr.obj, undefined, shallowCtx)) {
             direct.push({
               decl,
@@ -2290,7 +2290,7 @@ export function argumentNarrowingRefusals(program: TsirProgram): readonly Argume
           if (found === undefined) continue
           const name = callee?.name ?? String(expr.callee)
           const where = `${found}; it is argument ${narrowing.index + 1} of the call of ${name} at ${narrowing.span.file}:${narrowing.span.line}:${narrowing.span.column}`
-          const message = reason === undefined ? `${where} (T-P6-83)` : `${where}, and ${name} can let the narrowed value out: ${reason} (T-P6-70)`
+          const message = reason === undefined ? where : `${where}, and ${name} can let the narrowed value out: ${reason}`
           out.push({ decl, code: "TSL-E214", message })
         }
       },

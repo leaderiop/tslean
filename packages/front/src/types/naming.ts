@@ -305,7 +305,7 @@ export function mapPropertyField(
   // the field or none spells it (`Error`'s `cause`, a mapped type's property, `passthroughField`): TSL-E101 at the type.
   if (ctx.adapter.typeFacts(propType).has("unknown")) {
     if (unknownField) return UNKNOWN_TYPE
-    return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type, T-P0-46)`)
+    return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type)`)
   }
   // An optional field is mapped without its `undefined`. The one exception is an alias that spells its members beside it (`x?: M`
   // with `type M = A | B | undefined`, T-P6-139): stripped, it is bare members with no name, which find no declaration while the
@@ -327,7 +327,7 @@ export function mapPropertyField(
   if (isDiagnostic(mapped)) return mapped
   // A field that holds an `unknown` value further down (a list of it, a record holding it) is a passthrough too (T-P0-46);
   // the uses pass judges the shapes a binding may hold. Not in a generic instance or a class (`unknownField` false).
-  if (!unknownField && holdsUnknown(mapped, declarations(ctx))) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type, T-P0-46)`)
+  if (!unknownField && holdsUnknown(mapped, declarations(ctx))) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\` of a generic instance, a class, a built-in or a mapped type: a stored \`unknown\` value is passed through only in a field a plain record of the program declares (an interface, an alias or an object type)`)
   // The checker's type of the field mostly has the `undefined` of the missing key. In `const { v = 5 } = c ? { v: x } : { v: 4 }` it has not: the
   // checker makes `v` optional for the pattern alone. With `null` as its one nil, the field could not say that the key is missing.
   if (nullable && mapped.k === "option") return { ...mapped, none: "both" }

@@ -104,9 +104,9 @@ function matchAllCallType(node: Node, ref: BuiltinRef): TypeAt | undefined {
 const FORM_SITES: Readonly<Record<NonNullable<CallForm["site"]>, (callee: string) => string>> = {
   "unknown-own-keys": (callee) => `${callee} of an \`unknown\` value (an own-key read: nothing lands at a record)`,
   "record-object": (callee) =>
-    `${callee} of a string-keyed plain object or its \`[string, V]\` pairs (T-P6-46: the operand lands at the lib's \`{ [s: string]: T }\` or \`Iterable<readonly [PropertyKey, T]>\` with \`T\` the object's own value type, no declared record)`,
+    `${callee} of a string-keyed plain object or its \`[string, V]\` pairs (the operand lands at the lib's \`{ [s: string]: T }\` or \`Iterable<readonly [PropertyKey, T]>\` with \`T\` the object's own value type, no declared record)`,
   "regexp-protocol": (callee) =>
-    `${callee} with a regular expression (T-P6-07: the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\`/\`Symbol.match\`/\`Symbol.search\` protocol type, no declared record; the other operands are primitives)`,
+    `${callee} with a regular expression (the engine value lands at the lib's \`Symbol.replace\`/\`Symbol.split\`/\`Symbol.match\`/\`Symbol.search\` protocol type, no declared record; the other operands are primitives)`,
 }
 
 /** `Object.values(v)` of an `unknown` value `v` (T-P0-45): a list of `unknown` values. The checker types it `any[]` (the
@@ -123,13 +123,13 @@ function unknownValuesType(ref: BuiltinRef, args: readonly TsirExpr[]): TypeAt |
  * over the parametric zone, refused with the form's reason. */
 function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], reason: string): string {
   if (ref.placement === "constructor") {
-    if (arity >= 2) return "`new Date(year, month, …)` reads its fields in the host time zone (LocalTime, realm.8, T-P6-54)"
+    if (arity >= 2) return "`new Date(year, month, …)` reads its fields in the host time zone (LocalTime, realm.8)"
     return `\`new Date(v)\`: ${reason}`
   }
   if (ref.placement === "static") return `\`Date.${ref.member}(v)\`: ${reason}`
   const row = builtinRow(ref)
   if (ref.member.startsWith("to")) return `\`Date#${ref.member}\` builds a string whose format (and, for the local forms, time-zone name) the model does not have`
-  if (row.facts.readsLocalTime && row.forms.length === 0) return `\`Date#${ref.member}\` reads the host time zone and has no model (Annex B §B.2.3; realm.8, T-P6-54)`
+  if (row.facts.readsLocalTime && row.forms.length === 0) return `\`Date#${ref.member}\` reads the host time zone and has no model (Annex B §B.2.3; realm.8)`
   return `\`Date#${ref.member}\`: ${reason}`
 }
 

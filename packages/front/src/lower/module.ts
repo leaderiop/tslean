@@ -1751,7 +1751,7 @@ function lowerFunctionLikeBound(
   // receiver-mutation check and every pass, which then see the `set` it is. The `set` is built by the one constructor
   // of opaque call nodes, at a synthesized site (its arguments are the source's `get` key and a copy of the entry).
   const desugared = desugarMapWriteBacks(lowered, declarations(ctx.types), (fields, span) => {
-    const built = lowerOpaqueCall(ctx, { synthesized: "the write-back of a map entry (T-P2-31)" }, { extCall: fields }, body ?? node, "`Map#set`")
+    const built = lowerOpaqueCall(ctx, { synthesized: "the write-back of a map entry" }, { extCall: fields }, body ?? node, "`Map#set`")
     if ("code" in built) throw new Error(`a synthesized call is never refused: ${built.message}`)
     return { ...built, span }
   })
