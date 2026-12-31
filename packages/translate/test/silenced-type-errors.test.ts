@@ -7,7 +7,7 @@ import { HEADER, REPO, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
-import { numberTerm } from "./support/value-printer.ts"
+import { numberTerm } from "./support/scalar-terms.ts"
 
 /** T-P6-740: under a comment that silences an error of TypeScript, a value can have another type than its place. Lean stops at such a term,
  * and with it every module that needs this one. The declaration is refused before that, and the rest of the program is built. */
@@ -24,6 +24,7 @@ const REFUSED: Readonly<Record<string, readonly [why: RegExp, ...node: readonly 
   twoOptionals: [TWO_TYPES, false, false],
   textCaseOfNumber: [TWO_TYPES, 2, 2],
   numberCaseOfText: [TWO_TYPES, 2, 2],
+  zeroCaseOfText: [TWO_TYPES, 2, 2],
   truthCaseOfOptional: [TWO_TYPES, 2, 2],
   dictionaryAsMap: [NO_CONVERSION, undefined, undefined],
   dictionaryInRecord: [NO_CONVERSION, undefined, undefined],

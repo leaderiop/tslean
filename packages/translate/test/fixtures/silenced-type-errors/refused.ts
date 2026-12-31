@@ -32,6 +32,11 @@ export function numberCaseOfText(n: number): number {
   // @ts-ignore
   switch (e) { case 1: return 1; default: return 2 }
 }
+export function zeroCaseOfText(n: number): number {
+  const e = n > 0 ? "" : "0"
+  // @ts-ignore
+  switch (e) { case 0: return 1; default: return 2 }
+}
 export function truthCaseOfOptional(n: number): number {
   const e: string | undefined = n > 0 ? "1" : undefined
   // @ts-ignore
