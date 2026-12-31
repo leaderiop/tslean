@@ -252,6 +252,8 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode))", target: "mono-inference", read: -2, sticky: false },
   // The symbol of an identifier inside a supplied parameter's type (the same rule, walking the type).
   { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(node))", target: "mono-defaults", read: 1, sticky: false },
+  // T-P6-327: the parameters of a generic that calls itself, asked for a conditional type (`turned` of `mono-faults`, whose result has none). A lost list reads as no parameters, so the self-call with the type arguments exchanged gets an instance, though the checker resolved `Kind<A>` for the calls from outside only.
+  { site: "src/mono.ts|const parameters = certain(() => adapter.signatureShape(declared).parameters)", target: "mono-faults", read: 0, sticky: false },
   // T-CHK-40, the relation's `holdsNoRecord` walk (R8) over an object parameter the mapper rejects (`panic-packages/rest`, the
   // `callTakes*Holder` calls; `RELATION_WALK` below has every wrap of the walk). A lost read answers "no member here", the walk finds no
   // declared record, and R8 relates the record argument vacuously (the call is extracted; refused TSL-E305 unfaulted). The `panic` sweep
@@ -407,7 +409,7 @@ const MONO_EQUIVALENT: readonly MonoEquivalent[] = [
     text: "a lost parameter type: the next line returns the unresolved-tuple result whichever candidates the other arguments gave (so a lost read cannot hide a conflict between candidates: unlike the structure reads of `unifyAgainst`, it ends the whole call). Every read: no violation",
   },
   {
-    site: "src/mono.ts|const resolved = certain(() => adapter.resolvedSignature(call))",
+    site: "src/mono.ts|const resolved = certain(() => adapter.resolvedSignature(call))#2",
     reached: { target: "mono-inference", decl: "input.ts#useAu", outcome: "extracted:" },
     text: "T-CHK-43, the call's resolved signature: a miss is `undefined`, `instantiatedParameterTypes` answers `undefined` and the call is unresolved (`the checker resolved no instantiation`), never inferred from the argument types instead. A lost read only refuses. Every read: no violation",
   },
@@ -470,6 +472,42 @@ const MONO_EQUIVALENT: readonly MonoEquivalent[] = [
     site: "src/mono.ts|return certain(() => adapter.substitutionBase(type))",
     reached: { target: "substitution-base", decl: "input.ts#second__num", outcome: "extracted:" },
     text: `T-P6-65, the base of a substitution type (\`NoInfer<T>\`): a miss is \`undefined\`, and \`unifyAgainst\` answers false at that position (a failed member attempt of a union formal, or an unresolved call), never the constraint: ${LOST_CANDIDATE}. Every read: no violation`,
+  },
+  {
+    site: "src/mono.ts|const parameters = typeParametersOf(generic.node).map((parameter) => certain(() => adapter.symbolAt((parameter as unknown as { name: Node }).name)))",
+    reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
+    also: [{ target: "mono-faults", decl: "input.ts#turned__str_num", outcome: "refused:TSL-E122" }],
+    text: "the symbols of the type parameters of a generic that calls itself: with one lost, `planSelfCalls` plans no self-call (the next line), and the lowering refuses each, as it has no instance. Census (T-P6-327, `certain` removed, every read one-shot and recurring over `mono`, `mono-defaults`, `mono-faults`, `mono-inference`): no violation",
+  },
+  {
+    site: "src/mono.ts|const symbol = certain(() => adapter.typeSymbol(checkerType))",
+    reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
+    also: [{ target: "mono-faults", decl: "input.ts#turned__str_num", outcome: "refused:TSL-E122" }],
+    text: "`isParameter`, whether a self-call passes a type parameter on as it is: a miss answers false. Where the signature has a conditional type, the self-call then gets no instance and is refused; elsewhere the instance is the same and has one more use, which says that more values are passed. Census (as above): no violation",
+  },
+  {
+    site: "src/mono.ts|const resolved = certain(() => adapter.resolvedSignature(call))",
+    reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
+    also: [{ target: "mono-faults", decl: "input.ts#turned__str_num", outcome: "refused:TSL-E122" }],
+    text: "`hasConditional`, the first of the two lines with this text: a miss leaves no declared signature, which answers true, so a self-call that does not pass each type parameter on as it is gets no instance and is refused. Census (as above): no violation",
+  },
+  {
+    site: "src/mono.ts|const declared = resolved === undefined ? undefined : certain(() => adapter.declaredSignature(resolved))",
+    reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
+    also: [{ target: "mono-faults", decl: "input.ts#turned__str_num", outcome: "refused:TSL-E122" }],
+    text: "`hasConditional`: a miss answers true, as for the resolved signature. Census (as above): no violation",
+  },
+  {
+    site: "src/mono.ts|const returnType = certain(() => adapter.signatureShape(declared).returnType)",
+    reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
+    also: [{ target: "mono-faults", decl: "input.ts#turned__str_num", outcome: "refused:TSL-E122" }],
+    text: "`hasConditional`: a lost result type is `undefined`, which answers true, as for the resolved signature. The parameters beside it are a named kill: a lost list is empty, which answers false. Census (as above): no violation",
+  },
+  {
+    site: "src/mono.ts|return [returnType, ...parameters.map((_, i) => certain(() => adapter.parameterType(declared, i)))].some((type) => type === undefined || adapter.typeFacts(type).has(\"conditional\"))",
+    reached: { target: "mono-defaults", decl: "input.ts#useLeak", outcome: "extracted:" },
+    also: [{ target: "mono-faults", decl: "input.ts#turned__str_num", outcome: "refused:TSL-E122" }],
+    text: "`hasConditional`: a lost type of a parameter is `undefined`, which answers true, as for the resolved signature. Census (as above): no violation",
   },
 ]
 

@@ -802,7 +802,9 @@ function hasConditional(adapter: CheckerAdapter, call: Node): boolean {
   const resolved = certain(() => adapter.resolvedSignature(call))
   const declared = resolved === undefined ? undefined : certain(() => adapter.declaredSignature(resolved))
   if (declared === undefined) return true
-  const { parameters, returnType } = certain(() => adapter.signatureShape(declared))
+  // Each part is asked for inside `certain`: the shape reads a part only when it is asked for, so a lost list of parameters would read as none.
+  const parameters = certain(() => adapter.signatureShape(declared).parameters)
+  const returnType = certain(() => adapter.signatureShape(declared).returnType)
   return [returnType, ...parameters.map((_, i) => certain(() => adapter.parameterType(declared, i)))].some((type) => type === undefined || adapter.typeFacts(type).has("conditional"))
 }
 

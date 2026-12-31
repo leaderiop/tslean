@@ -23,3 +23,12 @@ export const useLone = (n: number): number => lone(n)
 
 export const lone2 = <T = string>(n: number): number => n
 export const useLone2 = (n: number): number => lone2(n)
+
+// C. T-P6-327: a self-call with the type arguments exchanged, in a generic with a conditional type in a parameter only. The checker resolves that type
+// for the calls from outside, so the self-call is refused; a lost parameter list hides the conditional type and makes the instance.
+type Kind<T> = T extends string ? "text" : "other"
+export function turned<A, B>(a: A, b: B, kindA: Kind<A>, kindB: Kind<B>, n: number): number {
+  return n <= 0 ? 0 : turned(b, a, kindB, kindA, n - 1)
+}
+export const useTurned = (s: string, n: number): number => turned(s, n, "text", "other", n)
+export const useTurnedBack = (n: number, s: string): number => turned(n, s, "other", "text", n)
