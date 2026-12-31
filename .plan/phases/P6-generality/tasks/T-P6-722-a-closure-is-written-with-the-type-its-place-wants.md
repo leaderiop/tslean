@@ -3,7 +3,7 @@ id: T-P6-722
 title: "A closure that a name or a call gives is written with the type that its place wants, and Lean compiles every recorded program that we call translated"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: "2026-12-30T20:03Z"
 size: M
@@ -95,3 +95,12 @@ Both seem to have one root, which is to be confirmed first: the type of a closur
 - **Probes:** 21 hand mutants on 371d0236e, 21 killed. On 6ca8ecc7c five had survived, because all rows of the fixture reached the same thrower; each place has a thrower of its own now.
 - **Not run:** `pnpm check` (the sentinel, §9.2), all files of `cli`, `front` and `drt` on this head (of `cli` only `drt-closure-at-its-place`), and the long generators.
 - **Next:** T-P6-731, then T-P6-741.
+
+### 2026-12-31T00:57Z · obj-O1-rev-262 · review → done
+- Reviewed: 371d0236e on `tsl/T-P6-722`; 89f0c8a90 adds the handoff only. **Approved.** No code of mine is on the branch.
+- **Tried:** four batches of my own programs in which a function that throws a declared type meets a field of a record (written into it, named, called inside a closure, beside another one, through a constant). Lean builds all of them; of the fourth batch it refused 13 on the base.
+- Each new thrower of the fixture meets a field at one place alone, and nothing else reads it, so the rows hold the five places apart where a mutant had survived. The four constants that left `refused.ts` are built now, and their values and errors are compared with Node; `besideAField` keeps the refusal of two types.
+- **Ran on 371d0236e:** the 14 touched test files, 218 of 218 green; `static-steps`, `guards`, `source-readers` and `source-rows` exit 0.
+- **The case that the handoff had only read, tried:** a thrown record that holds a `null`. Where a field reaches its thrower, the thrower is refused with `TSL-E509` and what calls it with `TSL-E507`; the same record thrown where no field reaches it is built as before. On 0f8bfa635 Lean refused two of those functions, and with them the module.
+- **Taken from the author, not run by me:** the 581 recordings, the 21 mutants, the `translate` suite (5,713 tests), `lean-of-recordings` (818 of 829, the other 11 named), the corpus with the same text, and the 30 declarations that lose their declared error type, all in two test fixtures.
+- Whole suites: in the gate; those of `cli`, `front` and `drt` have not run on this head.
