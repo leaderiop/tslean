@@ -235,7 +235,7 @@ export function ownFolder(log = (line) => console.error(`temporary files: ${line
   if (path.resolve(base).split(path.sep).some((part) => OF_A_RUN.test(part) || OF_A_CHECK.test(part)) || living() === null) return undefined
   for (const folder of new Set([base, "/tmp"])) if (mayClear(folder)) clearRuns(folder, log)
   const before = process.env.TMPDIR
-  const own = realpathSync(mkdtempSync(path.join(base, `${RUN}${process.pid}-`)))
+  const own = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${RUN}${process.pid}-`)))
   process.env.TMPDIR = path.join(own, FILES)
   mkdirSync(process.env.TMPDIR)
   return () => {
