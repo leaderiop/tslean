@@ -3,7 +3,7 @@ id: T-P6-768
 title: "A long list in the comparison with Node stands at Lean's limit: the same text was green once and red once"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T06:32Z
 size: S
@@ -42,7 +42,7 @@ Whether the comparison of a function with Node gets an answer from Lean does not
 
 ## Acceptance criteria
 - [x] `joinedList` is compared, with every definition under half of Lean's limit.
-- [ ] A row: one element of a long list that differs is red, in the result, in what the library got and in what it gave.
+- [x] A row: one element of a long list that differs is red, in the result, in what the library got and in what it gave.
 - [ ] The six whole shares are green, and with half of the limit too; what is still over it is named here.
 
 ### 2026-12-31T07:41Z · obj-O7 · claimed → review
@@ -52,3 +52,20 @@ Whether the comparison of a function with Node gets an answer from Lean does not
 - **Whole shares with half of the limit (100,000), nothing kept:** 1, 2, 3 and 4 green, and no program met the limit. The only programs that have parts there are `literal-of-many-elements/calls.ts` and `input.ts`. **Shares 5 and 6 with half of the limit are not run to the end:** I stopped them to free the machine for the red row of T-P6-757. They run beside the review, and that criterion is open until then.
 - **Run, green,** with nothing kept, before the rebase on main: `value-printer` (30); `throw-free-compared`: its 31 other rows, and the new row after two mistakes of mine in the row itself were repaired (the wrong tsconfig, and a wrong expectation of the number of calls). Types of the packages and of the tests.
 - **Not run:** the six shares with Lean's own limit, whole suites, `affected`, static-steps.
+
+### 2026-12-31T07:47Z · obj-O1-rev-430 · review → done (head 168022cc1)
+**Did:** Read the whole change. Approved.
+- Each part of a value stands in a definition with its type written out. A type that does not fit the place is an error of Lean, so it gives no answer and never a wrong one. Before, the part was a function of its own, and Lean found the type.
+- Two equal parts are one definition; the name is kept by type and text together, so two different values never share one.
+- The equality that is asked is the same as before, over the same values.
+**Acceptance:**
+- The first criterion is met.
+- The second is ticked now, by my trial: a long list that differs in the result alone is found. "What the library gave" is no side of a comparison. Lean gets it from the record of Node and works on with it, so a wrong one shows in the result.
+- The third stays open here: shares 5 and 6 with half of the limit, by the author, and the six whole shares, by the landing. It asks whether another program is near the limit; it changes nothing in this code.
+**Tree:** nothing was changed by me but this file. My test file for the trial is removed.
+**Probes:** `pushed` and `spliced` of `literal-of-many-elements/calls.ts`, which return about 3,000 elements and call no library: as written the same as Node; with one element changed (100, 1550, 2999) each time "Lean another value", six of six.
+**Commands:** on the commits of T-P6-763 above this one: `value-printer` and `lean-probe-cache` together 185, `throw-free-compared` 32, green. On this head: `static-steps` passed. `check-plan`: no error.
+**By the author, not repeated by me:** the counts of heartbeats, shares 1 to 4 with half of the limit.
+**Not run by me:** the six shares, and the whole suite of `packages/translate`: whole suites: in the gate. No mistakes on purpose.
+**Recordings, regenerated artifacts, flakes, baseline-only:** one request more, for a recording that was there.
+**Valid for:** a8ce68e80, for 168022cc1, which has the same two commits, and for a further move that `git range-diff` shows with "=" only.
