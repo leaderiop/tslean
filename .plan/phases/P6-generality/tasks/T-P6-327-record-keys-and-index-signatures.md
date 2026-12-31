@@ -15,6 +15,11 @@ touches:
   - "packages/front/src/types/structural.ts"
   - "packages/front/src/mono.ts"
   - "packages/front/src/lower/expr/call.ts"
+  - "packages/front/test/mono.test.ts"
+  - "packages/front/test/mono-defaults.test.ts"
+  - "packages/front/test/mutation-mono.test.ts"
+  - "packages/front/test/fixtures/mono-defaults/input.ts"
+  - "packages/front/test/fixtures/mutation-mono/input.ts"
   - "packages/front/test/record-keys-and-index-signatures.test.ts"
   - "packages/front/test/fixtures/record-keys-and-index-signatures/**"
   - "packages/translate/test/record-keys-and-index-signatures.test.ts"
@@ -77,3 +82,6 @@ The three forms extract like their accepted twins.
 ### 2026-12-31T15:58Z · obj-O7 · claimed
 - `touches` narrowed to the files of instructions 2 and 3, which nobody holds.
 - Instruction 1 (`keys`, `values`, `hasOwn`) waits: it needs new forms in the hub `forms.ts`, which T-P6-328 and T-P6-766 hold (the cap of PROTOCOL §8.1), and `table.ts` and component 015, which T-P6-328 holds. Its files come in by an amendment when they are free.
+
+### 2026-12-31T16:27Z · obj-O7 · plan amendment
+- `touches` += three test files and two of their programs: they pin that a generic which calls itself at the same type arguments is refused.
