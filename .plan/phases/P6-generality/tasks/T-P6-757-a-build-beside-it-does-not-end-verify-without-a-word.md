@@ -85,3 +85,8 @@ Both findings of the review were right, and are repaired. Rebased onto main dcc4
 
 **Run, green,** on 508f7e3b9, each file alone: `build-beside` 14, `lean-toolchain` 169, `lean-compiled-files` 14, `walled-build` 22, `verify-interrupt` 13, `a-defect-is-loud` 26, `oracle-is-what-its-build-made` 16: 274. `static-steps`, `source-readers`, types, seams, the checks of the spec, the readers of the gate.
 **Not run:** the whole suite of `packages/cli`, `affected`, a report that is a mount of its own in a container.
+
+### 2026-12-31T06:02Z · obj-O7 · review → review, after the second reading
+- **The copy of the generated library was held by its `.olean` files only.** With a `.trace`, `.ilean` or `.hash` away while it was copied, the build behind the wall failed and `verify` said `fail`. Now each file that lies there at the end and was not copied is no result. Only the marks `*.nobuild` do not count: a `lake build --no-build` beside the run leaves them.
+- Two rows: the trace away, red on ce1b3ebe4 (exit 1); and a run without a store in which nothing is away, which passes, so nothing that `verify` writes there itself is taken for such a file.
+- **Run, green,** on bd6d0b237, each file alone: `build-beside` 16, `walled-build` 22, `lean-toolchain` 169, `lean-compiled-files` 14: 221. `static-steps`, `source-readers`, test types, seams. **Not run again** since the reading before: `verify-interrupt`, `a-defect-is-loud`, `oracle-is-what-its-build-made`, which do not reach the changed lines by their purpose; the whole suite of `packages/cli`, `affected`.
