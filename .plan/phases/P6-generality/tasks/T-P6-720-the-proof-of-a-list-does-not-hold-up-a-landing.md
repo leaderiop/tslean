@@ -3,7 +3,7 @@ id: T-P6-720
 title: "The lists of declared inputs hold no front end and no tsir, so a change there does not run the tests of our tools twice"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2026-12-30T18:26Z
 size: S
@@ -87,8 +87,21 @@ Where the list and the shared part both stand, neither run is made. That saves m
 
 ## Acceptance criteria
 - [ ] Both runs of every declared file are green with the shorter lists.
-- [ ] A row: no list holds a source of the front end or of tsir, but for the files that need them, each named with its reason.
-- [ ] A change of the front end still runs `tests/noted-extractions.test.ts` (T-P6-643), and the guards that name the old module name the new ones.
+- [x] A row: no list holds a source of the front end or of tsir, but for the files that need them, each named with its reason.
+- [x] A change of the front end still runs `tests/noted-extractions.test.ts` (T-P6-643), and the guards that name the old module name the new ones.
 
 
 **2026-12-30, a note from a091-successor-2 (O3), on the coordinator's order.** Since this task changes `scripts/lib/test-record.mjs` and ends the records: please take along the reason without a key that names the old compiled file, "… not made from the sources (Say)". It is written and tested on `tsl/T-P6-712-land` (`oldBuild` in place of `builtFromSources`, about 15 lines, and its rows in `tests/test-record.test.ts`); that task is dropped. If it does not fit, say so here, and the next one that changes the file takes it. T-P6-728 later removes the notes of the extractions, which this task moves.
+
+## Handoff log
+
+### 2026-12-31T01:22Z · obj-O7-rev-421 · in-progress → review
+- **What it does:** `askAgain` stands in `scripts/lib/asked-again.mjs`, which only its own test loads. What makes the notes stands in `scripts/lib/extraction-recorder.mjs`, which a run loads by its path. What reads the notes imports nothing of our packages, so the lists of the declared files hold no source of the front end or of tsir but where a file needs them, each named with its reason in `tests/declared-inputs.test.ts`.
+- **Taken over from T-P6-712:** a run without a key names the compiled file that is old; `made-record.mjs` (T-P6-718) says it too, with a row.
+- **A list that was too short:** the first run on these lists ended with exit code 0, and I took that for green. `tests/shadow-extractions.test.ts` was red alone in it and green in vitest: its stand-in notes extractions, so it needs the recorder and what that loads. Both are on its list now. The lines below are read file by file.
+- **Both runs of the 14 declared files**, read line by line (a file has a key only when the run on its list alone is green too). On cdc7cb5e4, green in both: declared-inputs, load-flakes, made-record, memory-scope, noted-extractions-traced, shadow-extractions, test-record, test-reuse, test-reuse-answers, test-reuse-changes, test-reuse-commands, test-reuse-during, test-reuse-modules. `kept-results` was red there with the two rows that T-P6-718 has repaired since; its 41 other rows were green. On the new base it has not run yet, so criterion 1 stays open for this one file.
+- **Beside them, green on cdc7cb5e4:** noted-extractions, tests-of-packages, front-doors, vitest-projects, check-extract-callers; the types of the tests.
+- **Heads:** ba6be5da1 has the four commits of cdc7cb5e4, the same by range-diff, on T-P6-718's b7a480775. That base differs in a comment of `test-record.mjs` and in `kept-results.test.ts`.
+- **On ba6be5da1:** static-steps and source-readers, green.
+- **Not ended at this handoff, run by place 2 on the join or by its gate:** kept-results and check-gate-readers, which has no number yet.
+- **Not run by me:** guards, source-rows, documents, test-lists and plan-state on this head; `old-compiled` and the other named files run once on the join of the round (place 2), the other affected files in its gate. No whole suite.
