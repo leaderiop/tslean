@@ -37,6 +37,7 @@ import { mapType } from "../types/context.ts"
 import type { LowerContext } from "../lower/context.ts"
 import { localOf, refuseExpr, resolveModuleDecl, ownSignature } from "../lower/context.ts"
 import { same } from "../lower/syntax-shape.ts"
+import { letWrittenAt } from "../lower/written-names.ts"
 
 /** The `Promise` statics the adapter admits: `all`, only as the operand of `await` (below). Every other static is a
  * scheduling operation (TSL-E407). */
@@ -172,7 +173,8 @@ function isModuleMutableBinding(ctx: LowerContext, identifier: Node): boolean {
   if (list === undefined || statement === undefined || statement.kind !== SyntaxKind.VariableStatement) return false
   if (statement.parent?.kind !== SyntaxKind.SourceFile) return false
   const declared = bindingKind(list)
-  return declared === "let" || declared === "var"
+  // A `let` that nothing writes is a constant (T-P6-325).
+  return declared === "var" || (declared === "let" && letWrittenAt(ctx, declaration) !== undefined)
 }
 
 // --- functions --------------------------------------------------------------

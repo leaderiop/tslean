@@ -21,7 +21,7 @@ import { beginDeclaration, bindLocal, bug, functionInitializer, freshSynthesized
 import { makeLowerContext } from "./lowerers.ts"
 import { findEmbeddedDiagnostic } from "../types/codes.ts"
 import { retractType } from "../types/context.ts"
-import { writtenAt, writtenDetail } from "./written-names.ts"
+import { letWrittenAt, writtenAt, writtenDetail } from "./written-names.ts"
 import { assertWellScoped, missingTypes, namedTypes, type Lowered } from "../tsir-scope.ts"
 import { SELF_ID, unbuiltFields, widerRecordClassValue, withClassReceiver, withOwnParameters } from "./expr.ts"
 import { lowerDefaultParameter, lowerPatternParameter, prependHeadBindings } from "./default-params.ts"
@@ -1893,13 +1893,17 @@ function lowerModuleDeclarator(
       codes: [refuseStmt(ctx, "TSL-E242", statement, `module-level \`using ${name}\` disposes its value when the module body ends, and the model does not run that`).code as DiagnosticCode],
     }]
   }
-  if (!isConstKeyword || isLet) {
-    const keyword = isLet ? "let" : "var"
-    return [{
-      decl: id,
-      status: "refused",
-      codes: [refuseStmt(ctx, "TSL-E231", statement, `module-level \`${keyword} ${name}\` is mutable state — use a const, or wrap the state in a function`).code as DiagnosticCode],
-    }]
+  if (!isConstKeyword) {
+    // A `let` that nothing in the program writes is a constant for all who read it (T-P6-325). One without a value is not: a write gives it one.
+    const write = isLet && (declaration as unknown as { readonly initializer?: Node }).initializer !== undefined ? letWrittenAt(ctx, declaration) : undefined
+    if (!isLet || write !== undefined || (declaration as unknown as { readonly initializer?: Node }).initializer === undefined) {
+      const keyword = isLet ? "let" : "var"
+      return [{
+        decl: id,
+        status: "refused",
+        codes: [refuseStmt(ctx, "TSL-E231", statement, `module-level \`${keyword} ${name}\` is mutable state${write === undefined ? "" : ` (written at ${write})`} — use a const, or wrap the state in a function`).code as DiagnosticCode],
+      }]
+    }
   }
   const written = refuseWritten(ctx, statement, declaration, name, rel, "constant")
   if (written !== undefined) return written

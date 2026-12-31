@@ -64,7 +64,7 @@ describe("regular-expression constants are not writable state (T-P6-87)", () => 
 
   it("a constant refused before this analysis is state in it: `y`, a `let`, an argument of a user `[Symbol.replace]`", async () => {
     expect(await codesOf("STICKY")).toEqual(["TSL-E247"])
-    expect(await codesOf("rebound")).toEqual(["TSL-E231"])
+    expect(await codesOf("rebound")).toEqual(["TSL-E244"]) // nothing writes it (T-P6-325), and only a `const` is shown to hold no state
     expect(await codesOf("REPLACEMENT")).toEqual(["TSL-E100"])
     // Their outcome holds the earlier refusal only, so the verdict of the analysis is read here directly.
     const { outcomes, program } = await extracted()

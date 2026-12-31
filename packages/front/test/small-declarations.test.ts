@@ -31,6 +31,49 @@ const ofText = async (text: string) => {
   return { module: program.modules[0], messages: program.diagnostics.map((d) => d.message), codes: Object.fromEntries(outcomes.map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), o.status === "refused" ? o.codes.join(",") : o.status])) }
 }
 
+describe("a module `let` that nothing writes (T-P6-325)", () => {
+  it("is a constant; one that something writes is refused, wherever the write stands and whatever form it has", async () => {
+    const found = await outcomesOf(DIR, "lets.ts")
+    const written = ["assigned", "added", "counted", "minus", "listed", "keyed", "shorthand", "looped", "named", "nullish", "cast", "deadCode", "refusedCode", "atLoad", "inClass", "fromOutside"]
+    for (const name of [...written, "empty", "old"]) expect([name, found[name]]).toEqual([name, name === "inClass" ? "TSL-E231,TSL-E244" : "TSL-E231"]) // `Writer` is refused, and code that the model does not run can write what it reads
+    for (const name of ["readAssigned", "readDeadCode", "readFromOutside", "readOld"]) expect([name, found[name]]).toEqual([name, "TSL-E217"])
+    // `own` writes its parameter of the same name.
+    for (const name of ["kept", "readKept", "own"]) expect([name, found[name]]).toEqual([name, "extracted"])
+  })
+
+  it("the refusal names the first write", async () => {
+    const { messages } = await ofText("let n = 1\nexport const read = (): number => n\nexport function add(): void {\n  n += 1\n}\n")
+    expect(messages.filter((message) => message.includes("module-level"))).toEqual([expect.stringContaining("`let n` is mutable state (written at a.ts:4:3)")])
+  })
+
+  it("an `eval` in its file can write it, and it does not matter that no write is seen", async () => {
+    expect(await outcomesOf(`${DIR}/eval`, "by-eval.ts")).toMatchObject({ seen: "TSL-E231", readSeen: "TSL-E217" })
+  })
+
+  it("a function that awaits may read it, and not one that something writes", async () => {
+    expect(await outcomesOf(DIR, "awaits.ts")).toEqual({ steady: "extracted", moved: "TSL-E231", step: "extracted", readSteady: "extracted", readMoved: "TSL-E308", move: "TSL-E215" })
+  })
+
+  it("has the entry of a `const` where a function can read it before its line has run", async () => {
+    // In Node `early` throws: `n` has no value there yet.
+    const text = "export function read(): number { return n }\nexport const early = read()\nexport let n = 1\n"
+    const asLet = await ofText(text)
+    const asConst = await ofText(text.replace("let n", "const n"))
+    expect(asLet.codes).toEqual(asConst.codes)
+    // The column of `n` alone differs: `const` is two letters longer.
+    const said = (module: typeof asLet.module) => module!.assumptions.map(({ id, note }) => [id, note?.replace(/a\.ts:3:\d+/, "a.ts:3")])
+    const entries = said(asLet.module)
+    expect(entries.filter(([id]) => /early/.test(id!)).length).toBeGreaterThan(0)
+    expect(entries).toEqual(said(asConst.module))
+  })
+
+  it("is no freer than a `const`: what it holds is judged in the same way", async () => {
+    const found = await outcomesOf(DIR, "objects.ts")
+    expect([found["list"], found["grow"], found["made"], found["readMade"]]).toEqual([found["same"], found["growSame"], found["madeToo"], found["readMadeToo"]])
+    expect(Object.values(found)).not.toContain("extracted")
+  })
+})
+
 describe("a type declared in a body (T-P6-325)", () => {
   it("has no effect; an enum, a class or a function there has one and is refused", async () => {
     expect(await outcomesOf(DIR, "bodies.ts")).toEqual({

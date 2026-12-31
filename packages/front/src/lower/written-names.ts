@@ -99,13 +99,26 @@ export function inertEvalCall(callee: Node): boolean {
 }
 
 /** Where the program writes the name of `declaration`, which the source declares as constant; in words. */
-export function writtenAt(ctx: { readonly adapter: CheckerAdapter; readonly sourceFiles: readonly SourceFile[]; readonly repoRoot: string }, declaration: Node): string | undefined {
+export function writtenAt(ctx: Program, declaration: Node): string | undefined {
   let list: Node | undefined = declaration
   while (list?.kind === SyntaxKind.VariableDeclaration || list?.kind === SyntaxKind.BindingElement || list?.kind === SyntaxKind.ObjectBindingPattern || list?.kind === SyntaxKind.ArrayBindingPattern) list = list.parent
   if (list === undefined || list.kind === SyntaxKind.Parameter || (list.kind === SyntaxKind.VariableDeclarationList && ["let", "var"].includes(bindingKind(list)))) return undefined
-  const { names, evals } = writesOf(ctx.adapter, ctx.sourceFiles)
   // JavaScript has an error for each write to a `const`, whatever `eval` runs.
-  const write = names.get(placeOf(declaration)) ?? (list === declaration ? evals.get(declaration.getSourceFile().fileName) : undefined)
+  return firstWrite(ctx, declaration, list === declaration)
+}
+
+/** Where the program writes `declaration`, a `let` of a module; in words (T-P6-325). An `eval` in its file can write it. */
+export const letWrittenAt = (ctx: Program, declaration: Node): string | undefined => firstWrite(ctx, declaration, true)
+
+interface Program {
+  readonly adapter: CheckerAdapter
+  readonly sourceFiles: readonly SourceFile[]
+  readonly repoRoot: string
+}
+
+function firstWrite(ctx: Program, declaration: Node, byEval: boolean): string | undefined {
+  const { names, evals } = writesOf(ctx.adapter, ctx.sourceFiles)
+  const write = names.get(placeOf(declaration)) ?? (byEval ? evals.get(declaration.getSourceFile().fileName) : undefined)
   if (write === undefined) return undefined
   const { file, line, column } = spanOf(write, write.getSourceFile() as SourceFile, ctx.repoRoot)
   return `${file}:${line}:${column}`
