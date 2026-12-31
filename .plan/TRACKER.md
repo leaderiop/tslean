@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 165 |
-| `claimed` | 17 |
+| `claimed` | 16 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1070 |
+| `done` | 1071 |
 | `dropped` | 37 |
 | **total** | **1306** |
 
@@ -1249,7 +1249,7 @@ Sizes: S = 623, M = 521, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-776](phases/P6-generality/tasks/T-P6-776-seven-more-test-files-have-limits.md) | Seven more test files start no command without a limit | process | S |  | T-P6-666 |  | `done` | obj-O7-rev-421 |
 | [T-P6-777](phases/P6-generality/tasks/T-P6-777-a-late-fault-is-never-lost-without-a-word.md) | a late fault is not lost without a word when a DRT worker is stopped | drt | S | ★ | T-P6-616 |  | `done` | obj-O1-rev-430 |
 | [T-P6-778](phases/P6-generality/tasks/T-P6-778-a-function-in-the-assignment-of-its-own-local.md) | A function that is made inside the assignment of a local it reads sees the new value: refused, not answered with the old one | front | S | ★ | — |  | `done` | obj-O9 |
-| [T-P6-779](phases/P6-generality/tasks/T-P6-779-every-declaration-for-all-files-is-counted.md) | Every way in which a project declares a name for all files is counted, so a package's type that comes from there is not taken for the package's word | front | S | ★ | — |  | `claimed` | obj-O6 |
+| [T-P6-779](phases/P6-generality/tasks/T-P6-779-every-declaration-for-all-files-is-counted.md) | Every way in which a project declares a name for all files is counted, so a package's type that comes from there is not taken for the package's word | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-780](phases/P6-generality/tasks/T-P6-780-a-reader-of-a-report-does-not-load-the-runner.md) | A reader of a comparison's report does not load the worker that runs programs | process | S |  | — |  | `done` | obj-O7 |
 | [T-P6-781](phases/P6-generality/tasks/T-P6-781-the-setup-of-every-test-loads-the-translator.md) | The setup of every test file loads the whole translator, and a recorded door at translate does not pay | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-782](phases/P6-generality/tasks/T-P6-782-analyze-asks-the-solver-for-the-arguments-of-the-constructor.md) | `ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields | drt | M |  | T-P6-637 |  | `claimed` | obj-O9 |
