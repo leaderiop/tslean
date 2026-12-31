@@ -162,6 +162,17 @@ describe("a caught stack overflow has an entry of its own (T-P6-312)", () => {
     if (node !== undefined) expect(await f(DEEP)).toBe(node)
   })
 
+  // The inner `try` runs inside a closure of the chain, so its first call counts. The outer one does not, and only the later name `r` counts there.
+  it("numbers the entries of a function in source order, also where an outer `try` is met first", async () => {
+    const { refused, entries } = await judged(`type F = (k: number) => number
+export const wrap = (h: F): F => { try { const r: F = (k) => { try { return Math.abs(k) + h(k) } catch { return -5 } }; return r } catch { return h } }`)
+    expect(refused).toEqual([])
+    expect(entries.map(({ id }) => id)).toEqual(["a:realm.5.wrap.1", "a:realm.5.wrap.2"])
+    expect(entries[0]!.note).toContain("it runs inside a function that calls itself")
+    expect(entries[1]!.note).toContain("`r` leads to")
+    expect(entries[0]!.span.start).toBeLessThan(entries[1]!.span.start)
+  })
+
   it.each(Object.entries(NONE))("none: %s", async (_, text) => {
     const { refused, entries } = await judged(text)
     expect(refused).toEqual([])
