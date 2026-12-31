@@ -13,7 +13,10 @@ human_gate: null
 touches:
   - "packages/front/src/lower/package-types.ts"
   - "packages/front/src/lower/module-init.ts"
+  - "packages/front/src/lower/packages-alone.ts"
+  - "packages/front/src/tsapi.ts"
   - "packages/front/test/declared-for-all-files.test.ts"
+  - "tests/import-layers.test.ts"
   - "vitest.config.ts"
   - "spec/components/005-tsir-v0.md"
 kpis: [TSL-S2]
@@ -41,6 +44,8 @@ package. The package hands out `Function` there, Node changes a constant of the 
 1. Count `export as namespace`.
 2. Look once at each other way in which a statement or a setting reaches all files: `declare module "x"` in a script, `/// <reference …>`, `declare global` in a module, `import x = …`, a `var` in a block of a script, JavaScript, `types`, `typeRoots` and `paths`. Count each that gives a wrong result; name here each that does not.
 3. When unsure, it counts.
+4. (Coordinator, 2026-12-31.) No list of settings: TypeScript will add others. The checker opens the packages a second time with nothing of the project but its imports of packages. Each file of a package must be in both programs, and each import must lead to the same files. A project file whose import the short form drops or changes ends in a refusal.
+5. (Coordinator, 2026-12-31.) That a package imports what it does not declare in its manifest does not refuse. Many packages take the types of `node:fs` from an `@types/node` that they do not declare, and every program that uses them would be lost. That the file is the same in both programs is what counts.
 
 ## Acceptance criteria
 - [ ] each way that is counted has a row that changes the state in Node and is refused, red before the change, and its pair without the declaration, which stays extracted: `npx vitest run packages/front/test/declared-for-all-files.test.ts` → exit 0
