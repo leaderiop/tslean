@@ -1,6 +1,6 @@
 // T-P2-29: `sort` call shapes the facade does not model stay the opaque
 // external (never a guessed row), and a sort of a non-fresh receiver is
-// refused (TSL-E313).
+// refused (TSL-E313). A comparator of one parameter has a row (T-P6-261).
 export const sortOneParam = (xs: readonly number[]): number[] => [...xs].sort((a) => a)
 export const sortBools = (xs: readonly boolean[]): boolean[] => [...xs].sort()
 export const sortOptional = (xs: readonly (number | undefined)[]): (number | undefined)[] => [...xs].sort((a, b) => (a ?? 0) - (b ?? 0))

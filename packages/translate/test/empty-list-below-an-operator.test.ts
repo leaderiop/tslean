@@ -18,7 +18,6 @@ const RUN = {
 /** ECMA-262 §23.1.3.13: the elements of a list, and any other value itself; §23.1.2.1. */
 const EXTERNALS: Externals = {
   from_9d2cbee3: "TsLean.Array.mapM p1 p0",
-  map_1434f3b4: "TsLean.Array.mapM (fun _ => p1 ()) p0",
   flatMap_3997ee54: "do let rs ← TsLean.Array.mapM p1 p0; pure rs.flatten",
   flatMap_9d2cbee3: "TsLean.Array.mapM p1 p0",
 }

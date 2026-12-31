@@ -1,4 +1,4 @@
-import { builtinRef, conversionKind, defaultSortKind, ownResultOf, replacerParamKind, NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
+import { builtinRef, conversionKind, defaultSortKind, formById, ownResultOf, replacerParamKind, NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
@@ -133,7 +133,20 @@ const recv = (call: FacadeCall): readonly string[] => (call.receiver === null ? 
 
 /** A callback form: monadic, the callback(s) first and the receiver LAST (structural recursions on the list;
  * `TsLean.Array` proves `partial_fixpoint` monotonicity for each, T-P0-29/T-P0-30). */
-const receiverLast = (fn: string): FacadeRow => ({ names: [fn], emit: (call) => ({ fn, monadic: true, args: [...call.args, ...recv(call)] }) })
+const receiverLast = (fn: string): FacadeRow => ({ names: [fn], emit: (call) => ({ fn, monadic: true, args: [...call.args.map((text, i) => droppingArguments(call, text, i)), ...recv(call)] }) })
+
+/** The argument `text` at `index`, as the row calls it: a function that declares fewer parameters than the form passes is given the first ones,
+ * and the others are dropped (T-P6-261; ECMA-262 §10.2.11). One of no parameter is a function of `Unit` (`types.ts`). The converter of its flow
+ * has given a rest parameter its list already (`convert.ts#etaRestFunction`). */
+function droppingArguments(call: FacadeCall, text: string, index: number): string {
+  const passed = formById(call.form).callback
+  const own = call.argTypes[index]
+  const type = own === undefined ? undefined : call.types?.resolve(own) ?? own
+  if (passed?.arg !== index || type?.k !== "fn" || type.rest === true || type.params.length >= passed.params) return text
+  const taken = type.params.map(() => call.lean?.fresh("p") ?? "p")
+  const dropped = Array.from({ length: passed.params - taken.length }, () => "_")
+  return `(fun ${[...taken, ...dropped].join(" ")} => ${text} ${taken.length === 0 ? "()" : taken.join(" ")})`
+}
 
 /** A fallible member with the receiver first. */
 const receiverFirst = (fn: string): FacadeRow => ({ names: [fn], emit: (call) => ({ fn, monadic: true, args: [...recv(call), ...call.args] }) })

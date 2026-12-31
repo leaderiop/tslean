@@ -4,6 +4,7 @@ import { builtinRow } from "./catalogue.ts"
 import { builtinRef } from "./ref.ts"
 import type { BuiltinRef } from "./ref.ts"
 import { typeTable, unaliased } from "../decls.ts"
+import { restSplit } from "../flows.ts"
 import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirField, TsirTag, TsirType } from "../schema.ts"
 import { deeper, walked } from "../graph.ts"
@@ -171,7 +172,9 @@ export const DATE_FORM_MEMBERS: ReadonlyMap<string, { readonly form: FormId; rea
 export interface CallForm {
   readonly id: FormId
   readonly args: { readonly min: number; readonly max: number }
-  readonly callback?: { readonly arg: number; readonly params: number; readonly indexAt?: number; readonly predicate?: boolean }
+  /** The function the call takes, and how many arguments the form passes it. One that declares fewer parameters takes the first of them, as in
+   * JavaScript (ECMA-262 §10.2.11; T-P6-261). `all`: the form passes every argument that JavaScript does, so a rest parameter has them too. */
+  readonly callback?: { readonly arg: number; readonly params: number; readonly indexAt?: number; readonly predicate?: boolean; readonly all?: true }
   readonly accepts: (call: FormCall, types: TypeResolver) => string | undefined
   readonly throws?: BuiltinError
   /** Where the operand of an opaque call of the form lands when its parameter is no declared record (T-TRK-51; the front
@@ -414,12 +417,13 @@ function sortDefaultForm(id: FormId, member: "sort" | "toSorted"): CallForm {
   }
 }
 
-/** `xs.sort(cmp)` / `xs.toSorted(cmp)`: a comparator of exactly two parameters over elements that cannot be `undefined`. */
+/** `xs.sort(cmp)` / `xs.toSorted(cmp)`: a comparator over elements that cannot be `undefined`. JavaScript calls it with the two compared elements
+ * and nothing else: it takes both, the first, neither (T-P6-261), or a list of them (a rest parameter of elements). */
 function sortComparatorForm(id: FormId, member: "sort" | "toSorted"): CallForm {
   return {
     id,
     args: { min: 1, max: 1 },
-    callback: { arg: 0, params: 2 },
+    callback: { arg: 0, params: 2, all: true },
     accepts: (call, types) => {
       if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
       if (mayHoldUndefined(call.receiver.elem, types)) return `a \`${member}\` over elements that may be \`undefined\``
@@ -428,11 +432,11 @@ function sortComparatorForm(id: FormId, member: "sort" | "toSorted"): CallForm {
       const shapeIssue = callbackShapeRejection(member, cmp, 2, 0, undefined)
       if (shapeIssue !== undefined) return shapeIssue
       if (cmp.k !== "fn") return `a \`${member}\` comparator that is not a function value`
-      // JavaScript calls the comparator with exactly `(x, y)`: the facade form passes both, so a comparator declaring one
-      // (or none) is not this form (the checker-side shape check lets `expected - 1` through for the optional index of the
-      // element-callback forms, which a comparator has none of).
       if (conversionKind(cmp.result, types) !== "num") return `a \`${member}\` comparator whose result is not a number`
-      return cmp.params.length === 2 ? undefined : `the \`${member}\` comparator declares ${cmp.params.length} parameter(s): the facade form passes exactly the two compared elements`
+      const taken = restSplit(cmp)
+      if (taken.fixed.length > 2) return `the \`${member}\` comparator declares ${taken.fixed.length} parameters: JavaScript passes the two compared elements`
+      const elem = call.receiver.elem
+      return taken.elem === undefined || [...taken.fixed, taken.elem].every((type) => sameType(type, elem, types)) ? undefined : `the \`${member}\` comparator has a rest parameter, and does not take the elements as they are`
     },
   }
 }
@@ -492,6 +496,14 @@ function predicateResultRejection(member: string, callback: TsirType | undefined
   return undefined
 }
 
+/** The form without the index takes a function of up to `values` parameters, and its sibling `<member>:idx` one that also declares the index.
+ * A rest parameter would take the array too, which neither passes. */
+function arityRejection(member: string, callback: Extract<TsirType, { readonly k: "fn" }>, idx: boolean, values: number): string | undefined {
+  if (callback.rest === true) return `the \`${member}\` callback declares a rest parameter: JavaScript passes the array too`
+  const count = callback.params.length
+  return (idx ? count === values + 1 : count <= values) ? undefined : `the \`${member}\` callback declares ${count} parameter(s)`
+}
+
 const elementCallbackForm = (id: FormId, member: string, idx: boolean, predicate: boolean, resultFn?: "resultElement"): CallForm => ({
   id,
   args: { min: 1, max: 1 },
@@ -499,10 +511,8 @@ const elementCallbackForm = (id: FormId, member: string, idx: boolean, predicate
   accepts: (call, types) => {
     const callback = call.args[0]
     if (callback === undefined || callback.k !== "fn") return `the \`${member}\` callback is not a function value`
-    // This form's own arity (idx or not) is exactly the TSIR `fn` type's
-    // parameter count; a sibling form (`<member>:idx`) accepts the other
-    // count, so `selectForm` falls through to it instead of rejecting here.
-    if (callback.params.length !== (idx ? 2 : 1)) return `the \`${member}\` callback declares ${callback.params.length} parameter(s)`
+    const arity = arityRejection(member, callback, idx, 1)
+    if (arity !== undefined) return arity
     if (idx) {
       const indexIssue = indexParameterRejection(member, callback, 1)
       if (indexIssue !== undefined) return indexIssue
@@ -524,7 +534,8 @@ const reduceForm = (id: FormId, idx: boolean): CallForm => ({
   accepts: (call) => {
     const callback = call.args[0]
     if (callback === undefined || callback.k !== "fn") return "the `reduce` callback is not a function value"
-    if (callback.params.length !== (idx ? 3 : 2)) return `the \`reduce\` callback declares ${callback.params.length} parameter(s)`
+    const arity = arityRejection("reduce", callback, idx, 2)
+    if (arity !== undefined) return arity
     if (idx) {
       const indexIssue = indexParameterRejection("reduce", callback, 2)
       if (indexIssue !== undefined) return indexIssue
@@ -1640,7 +1651,7 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
           continue
         }
         const expected = form.callback.params
-        if (shape.rest || (shape.params !== expected && shape.params !== expected - 1)) {
+        if (shape.rest ? form.callback.all !== true : shape.params > expected) {
           lastReason = `the callback declares ${shape.rest ? "a rest parameter" : `${shape.params} parameter(s)`}, the form passes ${expected}`
           continue
         }
@@ -1755,6 +1766,12 @@ export function memberResultOf(
       // result: `(acc, x) => (acc === undefined ? x : acc + x)` returns `number` and accumulates `number | undefined`.
       const callback = argTypes[0] === undefined ? undefined : resolve(argTypes[0])
       if (callback !== undefined && callback.k === "fn" && callback.params[0] !== undefined) return callback.params[0]
+      // A callback without parameters says nothing of the accumulator (T-P6-261): it is the start or an answer, and the chain's `undefined` is
+      // its own too where one of these may be `undefined` or `null`.
+      if (callback !== undefined && callback.k === "fn" && argTypes[1] !== undefined) {
+        const own = [callback.result, argTypes[1]].some((type) => ["option", "undef", "void", "null"].includes(resolve(type).k))
+        return own || chain.k !== "option" ? callType : chain.some
+      }
       if (argTypes[1] !== undefined) return argTypes[1]
       break
     }

@@ -165,13 +165,16 @@ export const sortCompareRow: Calling = function* (call) {
   const xs = call.list()
   if (xs.length < 2) return arr(xs)
   const f = call.callback()
+  // A rest parameter takes the list of what is left of the two.
+  const fixed = f.params.at(-1)?.rest === true ? f.params.length - 1 : undefined
+  const handed = (pair: readonly Value[]): readonly Value[] => (fixed === undefined ? pair : [...pair.slice(0, fixed), arr(pair.slice(fixed))])
   const what = `\`${call.form.replace(/^Array\.|:.*$/g, "")}(compare)\` at ${call.where}`
   const listed = call.run.held()
   const signOf = function* (a: Value, b: Value): Walk<number> {
     call.run.spend(SORT_PAIR_COST + xs.length)
     let sign: Value
     try {
-      sign = yield* call.run.call(f, [a, b], call.fr, [listed, listed])
+      sign = yield* call.run.call(f, handed([a, b]), call.fr, [listed, listed])
     } catch (error) {
       if (error instanceof Thrown) return fail("unsupported", `${what}, whose comparator throws`)
       throw error

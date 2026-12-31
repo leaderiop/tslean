@@ -78,7 +78,7 @@ describe("selectForm: the shared steps (T-P2-63)", () => {
     expect(outcome("lib:es/Array#prototype.map", call, identity, facts("no-single-signature"))).toBe("refused: the callback has no single call signature")
     expect(outcome("lib:es/Array#prototype.map", call, identity, facts({ params: 1, rest: true }))).toBe("refused: the callback declares a rest parameter, the form passes 2")
     expect(outcome("lib:es/Array#prototype.map", call, identity, facts({ params: 3, rest: false }))).toBe("refused: the callback declares 3 parameter(s), the form passes 2")
-    // the form passes `params`; one fewer is a callback that ignores the last one
+    // the form passes `params`: a callback that declares fewer ignores the others (T-P6-261)
     expect(outcome("lib:es/Array#prototype.map", call, identity, facts({ params: 1, rest: false }))).toBe("Array.map")
     expect(outcome("lib:es/Array#prototype.map", call, identity, facts({ params: 0, rest: false }))).toBe("Array.map")
     expect(outcome("lib:es/Array#prototype.map", call, identity, facts({ params: 4, rest: false }))).toBe("refused: the callback declares 4 parameter(s), the form passes 2")
@@ -95,8 +95,18 @@ describe("selectForm: the shared steps (T-P2-63)", () => {
 describe("the element-callback forms (map, filter, find, some, every) and reduce (T-P2-63)", () => {
   it("the callback must be a function value of the form's own arity", () => {
     expect(outcome("lib:es/Array#prototype.map", recv(arr(num), [num]))).toBe("refused: the `map` callback is not a function value")
-    expect(outcome("lib:es/Array#prototype.filter", recv(arr(num), [fn([], bool)]))).toBe("refused: the `filter` callback declares 0 parameter(s)")
+    expect(outcome("lib:es/Array#prototype.filter", recv(arr(num), [fn([], bool)]))).toBe("Array.filter")
     expect(outcome("lib:es/Array#prototype.find", recv(arr(num), [fn([num, num, arr(num)], bool)]))).toBe("refused: the `find` callback declares 3 parameter(s)")
+  })
+
+  it("one that declares fewer parameters than are passed is the plain form's, and one with a rest parameter is of none (T-P6-261)", () => {
+    for (const member of ["map", "filter", "find", "some", "every"]) {
+      expect(outcome(`lib:es/Array#prototype.${member}`, recv(arr(num), [fn([], bool)]))).toBe(`Array.${member}`)
+      expect(formById(`Array.${member}:idx` as FormId).accepts(recv(arr(num), [fn([num], bool)]), identity)).toBe(`the \`${member}\` callback declares 1 parameter(s)`)
+      const rest = { ...fn([arr(num)], bool), rest: true } as TsirType
+      expect(outcome(`lib:es/Array#prototype.${member}`, recv(arr(num), [rest]))).toBe(`refused: the \`${member}\` callback declares a rest parameter: JavaScript passes the array too`)
+    }
+    expect(formById("Array.reduce:idx").accepts(recv(arr(num), [fn([num, num], num), num]), identity)).toBe("the `reduce` callback declares 2 parameter(s)")
   })
 
   it("the index parameter must be typed number", () => {
@@ -130,7 +140,7 @@ describe("the element-callback forms (map, filter, find, some, every) and reduce
     expect(formById("Array.every:idx").callback).toEqual({ arg: 0, params: 2, predicate: true, indexAt: 1 })
     expect(formById("Array.reduce").callback).toEqual({ arg: 0, params: 2 })
     expect(formById("Array.reduce:idx").callback).toEqual({ arg: 0, params: 3, indexAt: 2 })
-    expect(formById("Array.sort:cmp").callback).toEqual({ arg: 0, params: 2 })
+    expect(formById("Array.sort:cmp").callback).toEqual({ arg: 0, params: 2, all: true })
     for (const id of FORM_IDS) expect(formById(id).id).toBe(id)
     for (const id of ["Array.map", "Array.filter", "Array.find", "Array.some", "Array.every", "Array.at", "Array.concat", "Array.includes:num", "Array.indexOf:num", "Array.isArray", "String.at", "Math.floor", "Set.has", "JSON.stringify"] as const) {
       expect(formById(id).args, id).toEqual({ min: 1, max: 1 })
@@ -145,7 +155,8 @@ describe("the element-callback forms (map, filter, find, some, every) and reduce
   it("reduce: a function of two (or, :idx, three with a number index) parameters over an array or tuple", () => {
     const seed = num
     expect(outcome("lib:es/Array#prototype.reduce", recv(arr(num), [num, seed]))).toBe("refused: the `reduce` callback is not a function value")
-    expect(outcome("lib:es/Array#prototype.reduce", recv(arr(num), [fn([num], num), seed]))).toBe("refused: the `reduce` callback declares 1 parameter(s)")
+    expect(outcome("lib:es/Array#prototype.reduce", recv(arr(num), [fn([num], num), seed]))).toBe("Array.reduce")
+    expect(outcome("lib:es/Array#prototype.reduce", recv(arr(num), [fn([], num), seed]))).toBe("Array.reduce")
     expect(outcome("lib:es/Array#prototype.reduce", recv(arr(num), [fn([num, num], num), seed]))).toBe("Array.reduce")
     expect(outcome("lib:es/Array#prototype.reduce", recv(tuple(num), [fn([num, num], num), seed]))).toBe("Array.reduce")
     expect(outcome("lib:es/Array#prototype.reduce", recv(arr(num), [fn([num, num, num], num), seed]))).toBe("Array.reduce:idx")
@@ -237,14 +248,21 @@ describe("the array forms (T-P2-63)", () => {
     expect(sort(arr(lit(1)))).toBe("refused: a comparator-less `sort` over an element type that is not string or number")
   })
 
-  it("sort with a comparator: a function of exactly two parameters", () => {
+  it("sort with a comparator: a function of up to two parameters, or with a list of the rest", () => {
     const sort = (receiver: TsirType | null, cmp: TsirType) => outcome("lib:es/Array#prototype.sort", recv(receiver, [cmp]))
     expect(sort(arr(bool), fn([bool, bool], num))).toBe("Array.sort:cmp")
     expect(sort(null, fn([num, num], num))).toBe("refused: the receiver is not an array value")
     expect(sort(tuple(num), fn([num, num], num))).toBe("refused: the receiver is not an array value")
     expect(sort(arr(undef), fn([num, num], num))).toBe("refused: a `sort` over elements that may be `undefined`")
     expect(sort(arr(num), num)).toBe("refused: the `sort` callback is not a function value")
-    expect(sort(arr(num), fn([num], num))).toBe("refused: the `sort` comparator declares 1 parameter(s): the facade form passes exactly the two compared elements")
+    expect(sort(arr(num), fn([num], num))).toBe("Array.sort:cmp")
+    expect(sort(arr(num), fn([], num))).toBe("Array.sort:cmp")
+    expect(sort(arr(num), fn([num, num, num], num))).toBe("refused: the `sort` comparator declares 3 parameters: JavaScript passes the two compared elements")
+    const rest = (fixed: readonly TsirType[], elem: TsirType): TsirType => ({ ...fn([...fixed, arr(elem)], num), rest: true }) as TsirType
+    for (const fixed of [[], [num], [num, num]]) expect(sort(arr(num), rest(fixed, num))).toBe("Array.sort:cmp")
+    expect(sort(arr(num), rest([num, num, num], num))).toContain("declares 3 parameters")
+    expect(sort(arr(num), rest([], str))).toBe("refused: the `sort` comparator has a rest parameter, and does not take the elements as they are")
+    expect(sort(arr(num), rest([str], num))).toContain("has a rest parameter")
     expect(formById("Array.sort:cmp").accepts(recv(arr(num), []), identity)).toBeUndefined()
   })
 
@@ -647,7 +665,11 @@ describe("the row's own result and the derivation from TSIR alone (T-P2-63)", ()
     const mapRow = { ref: { owner: "Array", member: "map", placement: "instance" as const } }
     expect(memberResultOf(at, arr(num), [num], opt(num))).toEqual(opt(num))
     expect(memberResultOf(reduce, arr(num), [fn([opt(num), num], num), num], opt(num))).toEqual(opt(num))
-    expect(memberResultOf(reduce, arr(num), [fn([], num), str], opt(num))).toEqual(str)
+    // a callback without parameters does not name the accumulator (T-P6-261): the chain's type says it, with `undefined` where the start or an answer has it
+    expect(memberResultOf(reduce, arr(num), [fn([], num), lit(0)], opt(num))).toEqual(num)
+    expect(memberResultOf(reduce, arr(num), [fn([], opt(num)), num], opt(num))).toEqual(opt(num))
+    expect(memberResultOf(reduce, arr(num), [fn([], num), undef], opt(num))).toEqual(opt(num))
+    expect(memberResultOf(reduce, arr(num), [fn([], num), num], num)).toEqual(num)
     expect(memberResultOf(reduce, arr(num), [num, str], opt(num))).toEqual(str)
     expect(memberResultOf(reduce, arr(num), [], opt(num))).toEqual(num)
     expect(memberResultOf(reduce, arr(num), [fn([str, num], str)], opt(num))).toEqual(str)

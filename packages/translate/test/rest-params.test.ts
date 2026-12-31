@@ -116,9 +116,7 @@ describe("a rest callback handed to a library call is adapted to the calling typ
     expect([...translation.declarations.values()].filter((d) => d.status !== "emitted").map((d) => d.id)).toEqual([])
     const text = translation.files[translation.modules.get(`${LIB}/input.ts`)!.file]!
     // A lambda is wrapped, never handed over as a function of ONE list where the form calls with TWO arguments.
-    expect(text).toMatch(/External\.compared slice_\d+ \(fun p_\d+ p_\d+ => \(fun \(p : \(List TsLean\.JsNum\)\) => do[\s\S]*?pure sub_\d+\) \[p_\d+, p_\d+\]\)/)
-    expect(text).toMatch(/External\.compared slice_\d+ \(fun p_\d+ p_\d+ => [\w.]*\.descending \[p_\d+, p_\d+\]\)/)
-    // The sort gets the function after its calls (T-P6-293).
-    expect(text.match(/_sort_\w+ slice_\d+ callback_\d+\n/g)).toHaveLength(2)
+    expect(text).toMatch(/TsLean\.Array\.sort \(fun p_\d+ p_\d+ => \(fun \(p : \(List TsLean\.JsNum\)\) => do[\s\S]*?pure sub_\d+\) \[p_\d+, p_\d+\]\) slice_\d+/)
+    expect(text).toMatch(/TsLean\.Array\.sort \(fun p_\d+ p_\d+ => [\w.]*\.descending \[p_\d+, p_\d+\]\) slice_\d+/)
   })
 })

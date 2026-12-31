@@ -522,6 +522,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/constants-of-a-type.test.ts",
   "packages/translate/test/spread-of-a-variant.test.ts",
   "packages/translate/test/spread-behind-a-test.test.ts",
+  "packages/translate/test/callback-without-parameters.test.ts",
   "packages/translate/test/tag-decided-in-order.test.ts",
   "packages/translate/test/field-of-both-sides.test.ts",
   "packages/translate/test/callback-built-list.test.ts",

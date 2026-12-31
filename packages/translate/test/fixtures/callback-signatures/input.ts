@@ -41,4 +41,4 @@ export function filterDefault(n: number): number { const f: (a: number) => boole
 export function reduceDefault(n: number): number { const f: (s: number, a: number) => number = (s: number, a: number, i = 7) => s + a * i; return [n, 5].reduce(f, 0) }
 export function fromRest(n: number): number { const f: N1 = count; return both(Array.from([n, 5], f)) }
 export function fromDefault(n: number): number { const f: N1 = add; return both(Array.from([n, 5], f)) }
-export function sortRest(n: number): number { const f: N1 = (...a: readonly number[]) => a.length - 3; return [n, 5].sort(f).length }
+export function sortRest(n: number): number { const f: N1 = (...a: readonly number[]) => a.length - 2; return [n, 5].sort(f)[0]! }

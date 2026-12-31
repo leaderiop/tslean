@@ -1,5 +1,6 @@
 // T-P2-53: `toSorted` call shapes the facade does not model stay the opaque
-// external (never a guessed row), exactly like `sort`'s (T-P2-29).
+// external (never a guessed row), exactly like `sort`'s (T-P2-29). A comparator of one parameter has a
+// row (T-P6-261).
 export const toSortedOneParam = (xs: readonly number[]): number[] => xs.toSorted((a) => a)
 export const toSortedBools = (xs: readonly boolean[]): boolean[] => xs.toSorted()
 export const toSortedOptional = (xs: readonly (number | undefined)[]): (number | undefined)[] => xs.toSorted((a, b) => (a ?? 0) - (b ?? 0))

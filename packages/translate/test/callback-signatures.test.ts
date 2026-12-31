@@ -22,8 +22,6 @@ const EXTERNALS: Externals = {
   flatMap_9742699d: `do return (← ${ANSWERS}).flatten`,
   filter_3703744c: `do return (← ${eachOf("do return if ← p1 x.1 (.int x.2) then [x.1] else []")}).flatten`,
   reduce_acba0e54: "p0.zipIdx.foldlM (fun s x => p1 s x.1 (.int x.2)) p2",
-  // The callback answers a length: a sort of two elements that asks it once.
-  sort_9cdc0827: "do return if (← p1 (.int 0) (.int 0)) = .int (-1) then p0 else []",
 }
 
 describe("a function that is given more arguments than its type shows (T-P6-303)", () => {

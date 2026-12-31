@@ -170,11 +170,13 @@ describe("Array#sort through the facade (T-P2-29)", () => {
       const fn = mod.functions.find((f) => f.name === name)!
       return (JSON.stringify(fn.body).match(/"(ext|model)":"[^"]*sort[^"]*"/g) ?? []) as string[]
     }
-    // A one-parameter comparator, boolean elements, possibly-undefined
+    // Boolean elements, possibly-undefined
     // elements (sorted last without a comparison), an `undefined` comparator.
-    for (const name of ["sortOneParam", "sortBools", "sortOptional", "sortUndefinedCmp"]) {
+    for (const name of ["sortBools", "sortOptional", "sortUndefinedCmp"]) {
       expect(sortCalls(name), name).toEqual(['"ext":"x:es/Array#prototype.sort"'])
     }
+    // A comparator of one parameter ignores the other element (T-P6-261).
+    expect(sortCalls("sortOneParam")).toEqual(['"model":"lib:es/Array#prototype.sort"'])
     const inPlace = outcomes.find((o) => o.decl === `v:${SHAPES}#sortInPlace`)!
     expect(inPlace.status).toBe("refused")
     expect(JSON.stringify(inPlace)).toContain("TSL-E313")

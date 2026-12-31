@@ -83,7 +83,7 @@ export const absentReplacer = (n: number, f?: (k: string, v: number) => number):
 export const restFrom = (xs: readonly number[]): number[] => Array.from(xs, (...p: number[]) => p.length)
 export const restUnread = (xs: readonly number[]): number[] => Array.from(xs, (...p: number[]) => 1)
 export const restReplacer = (s: string): string => s.replace("a", (...p: (string | number)[]) => String(p.length))
-export const restComparator = (xs: readonly number[]): number[] => xs.toSorted((...p: number[]) => (p[0] ?? 0) - (p[1] ?? 0))
+export const restComparator = (xs: readonly (number | undefined)[]): (number | undefined)[] => xs.toSorted((...p: (number | undefined)[]) => (p[0] ?? 0) - (p[1] ?? 0))
 export const paddedReplacer = (s: string): string => s.replace("a", (m: string, at: number, all: string, more?: number) => (more === undefined ? m : ""))
 export const eachOfPair = (p: readonly [string, number]): string[] => Array.from(p, (x: string | number) => typeof x)
 export const movedObjects = (xs: readonly P[]): readonly P[] => xs.toReversed()

@@ -29,6 +29,10 @@ describe("array callbacks", () => {
     ["every with an index", lib("Array.every:idx", xs, lambda(["x", "i"], num("lt", local("i"), lit(1)), { k: "bool" })), `false`],
     ["every, first fails", lib("Array.every", xs, gt(1)), `false`],
     ["reduce", lib("Array.reduce", xs, lambda(["a", "x"], add(local("a"), local("x"))), lit(0)), `6`],
+    ["map(() => 1)", lib("Array.map", xs, lambda([], lit(1))), `[1, 1, 1]`],
+    ["find(() => true)", lib("Array.find", xs, lambda([], lit(true), { k: "bool" })), `1`],
+    ["reduce(() => 5)", lib("Array.reduce", xs, lambda([], lit(5)), lit(0)), `5`],
+    ["reduce((total) => total + 1)", lib("Array.reduce", xs, lambda(["a"], add(local("a"), lit(1))), lit(0)), `3`],
     ["reduce with an index", lib("Array.reduce:idx", xs, lambda(["a", "x", "i"], add(local("a"), local("i"))), lit(10)), `13`],
   ] as const)("%s", (_name, shown, expected) => {
     expect(shown).toBe(expected)
@@ -89,6 +93,12 @@ describe("array forms without callbacks", () => {
   })
   const by = (k: TsirExpr) => lambda(["a", "b"], k)
   const minus = by(num("sub", local("a"), local("b")))
+  /** A function of `fixed` and of a list of what is left, `rest`: that list folded by `x - total`, from `start`. */
+  const listing = (fixed: readonly string[], start: TsirExpr): TsirExpr => {
+    const fold = libCall("Array.reduce", local("rest", arrayT()), lambda(["total", "x"], num("sub", local("x"), local("total"))), start)
+    const made = lambda([...fixed, "rest"], fold) as Extract<TsirExpr, { readonly k: "lambda" }>
+    return { ...made, params: made.params.map((p) => (p.name === "rest" ? { ...p, type: arrayT(), rest: true as const } : p)) }
+  }
   it.each([
     ["sort() of []", lib("Array.sort:default", nums()), "[]"],
     ["sort() of one non-integral number, which is never written", lib("Array.sort:default", nums(0.5)), "[0.5]"],
@@ -99,6 +109,11 @@ describe("array forms without callbacks", () => {
     ["sort(compare) is stable", lib("Array.sort:cmp", nums(3, 12, 1, 22, 2), by(num("sub", num("mod", local("a"), lit(10)), num("mod", local("b"), lit(10))))), "[1, 12, 22, 2, 3]"],
     ["sort(() => NaN)", lib("Array.sort:cmp", nums(2, 1), by(lit(NaN))), "[2, 1]"],
     ["sort by infinities", lib("Array.sort:cmp", nums(1, 2), by(num("mul", num("sub", local("b"), local("a")), lit(Infinity)))), "[2, 1]"],
+    ["sort(() => 0)", lib("Array.sort:cmp", nums(2, 1), lambda([], lit(0))), "[2, 1]"],
+    ["sort((a) => 0 * a)", lib("Array.sort:cmp", nums(2, 1), lambda(["a"], num("mul", lit(0), local("a")))), "[2, 1]"],
+    ["sort((...pair) => pair[1] - pair[0])", lib("Array.sort:cmp", nums(1, 3, 2), listing([], lit(0))), "[3, 2, 1]"],
+    ["sort((a, ...others) => others[0] - a)", lib("Array.sort:cmp", nums(1, 3, 2), listing(["a"], local("a"))), "[3, 2, 1]"],
+    ["sort((a, b, ...none) => a - b)", lib("Array.sort:cmp", nums(1, 3, 2), listing(["a", "b"], num("sub", local("a"), local("b")))), "[1, 2, 3]"],
     ["sort(compare) of one element does not call it", lib("Array.sort:cmp", nums(1), lit(0)), "[1]"],
   ] as const)("%s", (_name, shown, expected) => {
     expect(shown).toBe(expected)

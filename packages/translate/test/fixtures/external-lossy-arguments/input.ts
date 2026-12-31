@@ -114,8 +114,9 @@ export const folded = (x: number): string => [3].reduceRight((a, y) => (y * x > 
 export const reduced = (x: number): number => [3, 1].reduce((a, y) => (a * x > 1 ? 1 : 0))
 export const reducedRight = (x: number): number => [1, 3].reduceRight((a, y) => (a * x > 1 ? 1 : 0))
 export const mappedPair = (x: number): string[] => { const p: readonly [number, number] = [3, 3]; return Array.from(p, (y) => (y * x > 1 ? "a" : "b")) }
-export const sorted = (x: number): string[] => ["b", "a"].toSorted((a) => (a.length * 3 * x > 1 ? 1 : a === "a" ? -1 : 1))
-export const sortedAlways = (x: number): boolean[] => [true, false].toSorted(() => x)
+// Elements that may be `undefined`: such a sort is in no row.
+export const sorted = (x: number): (string | undefined)[] => { const l: readonly (string | undefined)[] = ["b", "a"]; return l.toSorted((a) => ((a ?? "").length * 3 * x > 1 ? 1 : a === "a" ? -1 : 1)) }
+export const sortedAlways = (x: number): (boolean | undefined)[] => { const l: readonly (boolean | undefined)[] = [true, false]; return l.toSorted(() => x) }
 export const sortedMaybe = (x: number, by: boolean): string[] => { const f = by ? (a: string, b: string): number => (a.length * 3 * x > 1 ? 1 : a < b ? -1 : 1) : undefined; return ["b", "a"].toSorted(f) }
 // What the operands decide: the indexes of an object read by index, the elements of a tuple, the match of a text with its place, one value.
 export const counted = (x: number): number[] => Array.from({ length: x }, (_, i) => i)
@@ -141,7 +142,7 @@ export const replacedPadded = (x: number, s: string): string => s.replace("a", (
 export const replacedRest = (x: number, s: string): string => s.replace("a", (...p: (string | number)[]) => (p.length * x > 1 ? "b" : "c"))
 export const mappedRest = (x: number): string[] => Array.from([3], (...p: number[]) => (p.length === 2 && (p[0] ?? 0) * x > 1 ? "a" : "b"))
 export const mappedRestUnread = (x: number): string[] => Array.from([3], (...p: number[]) => (3 * x > 1 ? "a" : "b"))
-export const sortedRest = (x: number): string[] => ["b", "a"].toSorted((...p: string[]) => (p.length * x > 1 ? 1 : -1))
+export const sortedRest = (x: number): (string | undefined)[] => { const l: readonly (string | undefined)[] = ["b", "a"]; return l.toSorted((...p: (string | undefined)[]) => (p.length * x > 1 ? 1 : -1)) }
 
 /** Two callbacks that differ on a constant of the type of the object are two values. */
 const isA = (y: string | undefined): number => (y === "a" ? 1 : 0)
