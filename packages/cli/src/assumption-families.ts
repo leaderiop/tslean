@@ -12,6 +12,8 @@ export interface AssumptionFamily {
   readonly isModuleWide?: true
   /** The one entry that the program has for all entries with these ids (T-P6-574). */
   readonly entry?: string
+  /** What the screen says of an entry, where the words of its kind are about another family (`ASSUMPTION_WORDS`, T-P6-716). */
+  readonly words?: string
   /** Why no program of a user makes the text false. */
   readonly noProgram?: string
 }
@@ -46,7 +48,9 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "a write whose target is not shown", kinds: ["realm"], id: /^a:realm\.1\.(?:(?<decl>.+)\.)?unshown$/, entry: UNSHOWN_ID },
   { name: "a built-in handed to a package", kinds: ["realm"], id: /^a:realm\.1\.(?!unshown$).+\.(?!unshown$)[^.]+$/ },
   { name: "await", kinds: ["realm"], id: /^a:realm\.4\.(?<decl>.+)$/ },
-  ...([6, 7, 8] as const).map((n): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`) })),
+  ...([[6, "the fields of an object are plain data of its own"], [7, "a value typed `Date` is a real `Date` of this program"], [8, "the time zone of the host does not change during the run"]] as const).map(
+    ([n, words]): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`), words }),
+  ),
   { name: "sequential", kinds: ["realm"], id: /^a:effect\.sequential\.(?<decl>.+)$/ },
   { name: "files", kinds: ["external"], id: /^a:files\.1$/, isModuleWide: true },
   { name: "script-files", kinds: ["external"], id: /^a:script-files\.1$/, isModuleWide: true },
@@ -57,7 +61,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "port", kinds: ["external"], id: /^a:external\.\d+$/ },
   { name: "cast", kinds: ["cast"], id: /^a:cast\.\d+$/ },
   { name: "nonNull", kinds: ["nonNull"], id: /^a:nonNull\.\d+$/ },
-  { name: "predicate", kinds: ["cast"], id: /^a:predicate\.\d+$/ },
+  { name: "predicate", kinds: ["cast"], id: /^a:predicate\.\d+$/, words: "a function with a type predicate (`x is T`) tells the truth about its value" },
   { name: "in a specification", kinds: ["cast", "nonNull"], id: /^a:spec\..+\.(?:requires|ensures)\d+\.(?:cast|nonNull)\.\d+$/ },
   { name: "any", kinds: ["any"], id: /^a:trust-\d+$/, noProgram: "the type is taken as `unknown`, and what would need more of it is refused" },
   { name: "@ts-ignore", kinds: ["tsIgnore"], id: /^a:trust-\d+$/, noProgram: "an error after which a value may have another type refuses what rests on it, and the others change no value" },

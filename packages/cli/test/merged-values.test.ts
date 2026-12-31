@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import { MERGED_VALUES, type MergedValue } from "@ts-lean/tsir"
+import { validateReport } from "../src/commands/verify.ts"
 import { functionInputsText, mergedLines } from "../src/theorem-words.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
@@ -220,6 +221,12 @@ describe("values that the model holds as one", () => {
   })
   it.each(Object.entries(STATED))("%s: whether the statement says that two such values are equal", (name, [, equates]) => {
     expect(theorem(`stated_${name}`)?.equates).toBe(equates)
+  })
+  it("a claim of equal values alone has no line about a function that is given, and a report without the answer is refused", () => {
+    const lines = mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.stated_a_list"))
+    expect(lines).toEqual([expect.stringContaining("1 of 1 theorems speak of equal values"), expect.stringContaining("the model holds as one: ")])
+    const [first, ...rest] = report.theorems
+    expect(validateReport({ ...report, theorems: [{ ...first!, equates: "no" }, ...rest] })).toEqual(["report.theorems[0].equates: not a boolean"])
   })
   it("a claim with no such value and no such function has no line and nothing in its row", () => {
     expect(mergedLines("verify", report.theorems.filter((t) => t.name === "HidProofs.zeros"))).toEqual([])

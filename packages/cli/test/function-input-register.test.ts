@@ -7,6 +7,7 @@ import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { BLIND_SPOTS } from "@ts-lean/drt"
 import { assembleReport, textSummary, validateReport, type ReportStep } from "../src/commands/verify.ts"
+import { ASSUMPTION_FAMILIES } from "../src/assumption-families.ts"
 import { ASSUMPTION_WORDS } from "../src/theorem-words.ts"
 import { realmReliance, reportDeclarations, tslC3 } from "../src/tsl-c3.ts"
 import { leanCorpusTranslation } from "../src/corpus.ts"
@@ -205,7 +206,7 @@ describe("the register and a function a declaration is given (T-P6-91)", () => {
       // What it reads that a wrong value could change (T-P6-560).
       const reads = theorem.reads.length === 0 ? "" : ` · no wrong value changes ${theorem.reads.map((c) => c.split("#")[1]).join(", ")}`
       // Each kind has its words once, after its entries; the boundaries come last (theorem-notes-on-screen.test.ts).
-      const plain = (row: string): string => Object.values(ASSUMPTION_WORDS).reduce((text, words) => text.replace(` (${words})`, ""), row).replaceAll(", ", " ")
+      const plain = (row: string): string => [...Object.values(ASSUMPTION_WORDS), ...ASSUMPTION_FAMILIES.flatMap((family) => family.words ?? [])].reduce((text, words) => text.replace(` (${words})`, ""), row).replaceAll(", ", " ")
       // The ids stand by their kind.
       const sorted = (text: string): string[] => text.split(" · ").flatMap((part, i) => (i === 0 ? part.split(" ").sort() : [part]))
       const own = (theorem.assumptions.length === 0 ? "no assumption" : theorem.assumptions.join(" ")) + (callers + reads).replaceAll(", ", " ")

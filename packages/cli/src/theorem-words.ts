@@ -21,7 +21,7 @@ export const BOUNDARY_WORDS: Readonly<Record<TheoremBoundary, string>> = {
 
 export const ASSUMPTION_WORDS: Readonly<Record<AssumptionKind, string>> = {
   realm: "the program runs as the model takes it to: nobody has changed the built-in objects, and nothing else runs meanwhile",
-  "realm-reliance": "the fields of an object are plain data of its own",
+  "realm-reliance": "an object, a `Date` or the time zone of the host is as described",
   cast: "an `as` tells the truth about its value",
   nonNull: "a value with `!` is neither null nor undefined",
   any: "no assumption: a value of type `any` is taken as `unknown`",
@@ -39,14 +39,17 @@ export const ASSUMPTION_WORDS: Readonly<Record<AssumptionKind, string>> = {
   "proof-build": "the build code of the packages is honest: it ran with your rights and without a wall",
 }
 
-/** `ids` of the register, each kind once with its words, in the order of its first entry. */
+/** What the screen says of an entry: the words of its family where it has some, since the families of one kind can assume different things; else those of its kind. */
+const wordsOf = (id: string, kind: AssumptionKind): string => familyOf(id, kind)?.words ?? ASSUMPTION_WORDS[kind]
+
+/** `ids` of the register by what the screen says of them, each text once, in the order of its first entry. */
 export function assumptionsText(ids: readonly string[], kindOf: ReadonlyMap<string, AssumptionKind>): string {
-  const byKind = new Map<AssumptionKind, string[]>()
+  const byWords = new Map<string, string[]>()
   for (const id of ids) {
-    const kind = kindOf.get(id)!
-    byKind.set(kind, [...(byKind.get(kind) ?? []), id])
+    const words = wordsOf(id, kindOf.get(id)!)
+    byWords.set(words, [...(byWords.get(words) ?? []), id])
   }
-  return [...byKind].map(([kind, own]) => `${own.join(" ")} (${ASSUMPTION_WORDS[kind]})`).join(", ")
+  return [...byWords].map(([words, own]) => `${own.join(" ")} (${words})`).join(", ")
 }
 
 /** The boundaries of one theorem. `stopping`: the functions it reaches in which the model may stop. */

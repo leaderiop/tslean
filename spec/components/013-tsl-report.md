@@ -1246,6 +1246,8 @@ follow to its end. A theorem with the boundary may well hold in Node: it stays P
 model may stop, and beside the ids of its assumptions the words of their kind. With and without `--gate`, one line for each
 boundary counts the theorems that have it, and the ones for `stop-unseen` name them; `ts-lean report` prints these lines too.
 `packages/cli/src/theorem-words.ts` holds the words, with a key for each kind that the report can hold.
+Where the families of one kind assume different things, the family has words of its own (`ASSUMPTION_FAMILIES`): each of the three
+located realms, and a type predicate beside an `as`.
 
 ## 4. The assumption register
 

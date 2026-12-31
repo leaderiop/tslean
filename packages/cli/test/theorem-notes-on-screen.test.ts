@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { textSummary, validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { TheoremBoundary } from "../src/claims.ts"
+import { ASSUMPTION_FAMILIES } from "../src/assumption-families.ts"
 import { ASSUMPTION_WORDS, BOUNDARY_WORDS } from "../src/theorem-words.ts"
 import type { AssumptionKind } from "../src/theorem-words.ts"
 import { realmReliance, tslC3 } from "../src/tsl-c3.ts"
@@ -224,8 +225,28 @@ describe("whatever the report file says of a theorem is on the screen", () => {
     expect(ASSUMPTION_WORDS[kind].length).toBeGreaterThan(20)
     expect(rowWith({ assumptions: ["x:1", "x:2"] }, register)).toContain(`rests on x:1 x:2 (${ASSUMPTION_WORDS[kind]})`)
   })
+  // The three families of `realm-reliance` assume different things, and a type predicate is no `as` (T-P6-716).
+  it.each([
+    ["a:realm.6.f.1", "realm-reliance", "plain data"],
+    ["a:realm.7.f.1", "realm-reliance", "`Date`"],
+    ["a:realm.8.f.1", "realm-reliance", "time zone"],
+    ["a:predicate.1", "cast", "type predicate"],
+  ] as const)("%s has the words of its family, and an entry of another family beside it has its own", (id, kind, words) => {
+    const others = [{ id: "a:realm.6.g.2", kind: "realm-reliance" }, { id: "a:cast.7", kind: "cast" }] as const
+    const row = rowWith({ assumptions: [id, ...others.map((o) => o.id)] }, [{ id, kind }, ...others])
+    const said = new Map([...row.matchAll(/((?:a:\S+ )+)\(([^·]*?)\)(?=,? |$)/g)].flatMap((m) => m[1]!.trim().split(" ").map((a) => [a, m[2]!] as const)))
+    expect(said.get(id)).toContain(words)
+    expect(said.get("a:realm.6.g.2")).toContain("plain data")
+    expect(said.get("a:cast.7")).toBe(ASSUMPTION_WORDS.cast)
+  })
+  it("each family of a kind that several located realms share has words of its own", () => {
+    const shared = ASSUMPTION_FAMILIES.filter((family) => family.kinds.includes("realm-reliance"))
+    expect(shared).toHaveLength(3)
+    expect(new Set(shared.map((family) => family.words ?? "")).size).toBe(3)
+    expect(shared.filter((family) => family.words === undefined)).toEqual([])
+  })
   it("no two kinds have the same words", () => {
-    const words = [...Object.values(BOUNDARY_WORDS), ...Object.entries(ASSUMPTION_WORDS).filter(([k]) => k !== "exact").map(([, w]) => w)]
+    const words = [...ASSUMPTION_FAMILIES.flatMap((family) => family.words ?? []), ...Object.values(BOUNDARY_WORDS), ...Object.entries(ASSUMPTION_WORDS).filter(([k]) => k !== "exact").map(([, w]) => w)]
     expect(new Set(words).size).toBe(words.length)
   })
   it("the kinds of the committed report of the corpus are among them", () => {
