@@ -169,7 +169,7 @@ describe("an external over an operand whose encoding dropped what the member rea
     expect(apart.output.match(/: error: .*mismatch/g)).toHaveLength(ofFractions.length)
     const before = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim(e))], merged), { name: "LossyExternalsMerged" })
     expect(before.output).not.toContain("error")
-    const after = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim(e))]), { name: "LossyExternalsApart" })
+    const after = await lean(probe(e, (sig) => sig.decl, [TWICE, ...PROVABLE.map(claim(e))]), { name: "LossyExternalsApart", limit: true })
     expect(after.output.match(/: error: (?:.*mismatch|\(deterministic\) timeout at `(?:isDefEq|whnf)`)/g)).toHaveLength(PROVABLE.length)
   })
 

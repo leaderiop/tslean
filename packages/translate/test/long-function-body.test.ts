@@ -258,8 +258,8 @@ function ownerOf(text: string): (line: number) => string | undefined {
 }
 
 /** Lean's errors in `text`, by the function (or guard) they are in. */
-async function errorsByOwner(text: string, name: string): Promise<{ readonly output: string; readonly byOwner: ReadonlyMap<string, readonly string[]> }> {
-  const run = await lean(text, { name, runTimeoutMs: 900000 })
+async function errorsByOwner(text: string, name: string, limit = false): Promise<{ readonly output: string; readonly byOwner: ReadonlyMap<string, readonly string[]> }> {
+  const run = await lean(text, { name, limit, runTimeoutMs: 900000 })
   const owner = ownerOf(text)
   const byOwner = new Map<string, string[]>()
   for (const line of run.output.split("\n")) {
@@ -442,7 +442,7 @@ describe("a function body too deep for Lean is a located refusal, and the rest o
 
     // 2. the control: every refused row fails at its own def with `maximum recursion depth`; the margin rows and every
     // emitted row elaborate
-    const unchecked = await errorsByOwner(leanText(mod, control), "LongBodyControl")
+    const unchecked = await errorsByOwner(leanText(mod, control), "LongBodyControl", true)
     for (const [family, n, expected, limit] of ROWS) {
       const name = fnName(family, n)
       const errors = unchecked.byOwner.get(name) ?? []

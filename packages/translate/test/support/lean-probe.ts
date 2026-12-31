@@ -5,7 +5,7 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { boundedToolchain, resolveLake } from "../../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../../cli/src/lean/start.ts"
 import { translate } from "../../src/translation.ts"
-import { asksAgain, isVerdict, markRecorded, printsText, probeCacheDirectory, probeKey, readRecorded, record, refuteRecorded, timeNow } from "./lean-probe-cache.ts"
+import { asksAgain, atLimit, isVerdict, markRecorded, printsText, probeCacheDirectory, probeKey, readRecorded, record, refuteRecorded, timeNow } from "./lean-probe-cache.ts"
 
 /** Shared harness of the tests that type-check emitted Lean with the real
  * compiler and `#guard`-evaluate it (the pattern of `recursive.test.ts`). */
@@ -60,6 +60,8 @@ export interface LeanOptions {
   readonly name?: string
   /** Terms of type `String` over the text: the run prints the value of each, a line for each. A text with `#eval` is never recorded, and this one can be. */
   readonly prints?: readonly string[]
+  /** The test expects that Lean stops at a limit that it counts (heartbeats, the depth of recursion). Only then is such an answer kept, and a kept one used. */
+  readonly limit?: boolean
   readonly workspace?: string
 }
 
@@ -77,7 +79,7 @@ function compilerVersion(workspace: string): string | null {
  * is returned and neither runs (`lean-probe-cache.ts`, T-P6-114; `TSL_LEAN_PROBE_CACHE=off` always runs Lean, and with `again` it
  * runs too, and must give what is recorded). */
 export async function lean(text: string, options: LeanOptions = {}): Promise<LeanOutcome> {
-  const { workspace = REPO, buildTargets = ["TsLean"], buildTimeoutMs = 240000, runTimeoutMs = 200000, name = "Probe", prints = [] } = options
+  const { workspace = REPO, buildTargets = ["TsLean"], buildTimeoutMs = 240000, runTimeoutMs = 200000, name = "Probe", prints = [], limit = false } = options
   skipWhenAsked(`lake build ${buildTargets.join(" ")}`)
   const cache = probeCacheDirectory()
   const keyNow = (): string | null => {
@@ -86,7 +88,9 @@ export async function lean(text: string, options: LeanOptions = {}): Promise<Lea
     return found !== null && "key" in found ? found.key : null
   }
   const key = cache === null ? null : keyNow()
-  const recorded = cache === null || key === null ? null : readRecorded(cache, key)
+  const steady = (output: string): boolean => limit || !atLimit(output)
+  const found = cache === null || key === null ? null : readRecorded(cache, key)
+  const recorded = found !== null && steady(found.output) ? found : null
   const again = asksAgain()
   if (recorded !== null && !again) return recorded
   const startedAt = Math.floor(timeNow())
@@ -96,11 +100,12 @@ export async function lean(text: string, options: LeanOptions = {}): Promise<Lea
   const run = boundedToolchain(resolveLake(), { timeoutMs: runTimeoutMs }).elaborate(workspace, { name, file: `${name}.lean`, text: prints.length === 0 ? text : `${text}\n${printsText(prints)}` })
   const outcome = { status: run.exit, output: renderRun(run) }
   // The key again: a source edited while Lean ran makes the result nobody's.
-  if (cache !== null && key !== null && isVerdict(run, name, workspace) && keyNow() === key) {
-    if (recorded !== null && (recorded.status !== outcome.status || recorded.output !== outcome.output)) throw new Error(`A KEPT ANSWER OF LEAN WAS WRONG: ${refuteRecorded(cache, key, name, recorded, outcome)}`)
+  if (cache !== null && key !== null && isVerdict(run, name, workspace) && steady(outcome.output) && keyNow() === key) {
+    // At a limit two answers do not say that the store is wrong: the count is not quite the same in two runs.
+    if (recorded !== null && !atLimit(recorded.output) && !atLimit(outcome.output) && (recorded.status !== outcome.status || recorded.output !== outcome.output)) throw new Error(`A KEPT ANSWER OF LEAN WAS WRONG: ${refuteRecorded(cache, key, name, recorded, outcome)}`)
     record(cache, key, outcome, startedAt)
     unmark?.()
-  } else if (recorded === null) unmark?.() // No verdict is ever kept, so there is nothing that the mark could end.
+  } else if (recorded === null) unmark?.() // No answer was used, and none is kept: there is nothing that the mark could end.
   return outcome
 }
 

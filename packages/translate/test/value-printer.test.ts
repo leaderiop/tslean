@@ -92,7 +92,7 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
     expect(valuePrinter([MOD], none)(small, one(one(one(NUM, 2), 1), 1))).toBe(term(small, one(one(one(NUM, 2), 1), 1)))
     expect(none.text()).toBe("")
     const text = (written: string): string => [HEADER([MOD]), parts.text(), `def value := ${written}`, ...first.map((x, i) => `#guard value.1.1.${"2.".repeat(i)}1 == ${numberTerm(x)}`), `#guard value.1.1.2.1 != ${numberTerm(5e-324)}`, ""].join("\n")
-    const [good, bad] = [await lean(text(divided), { name: "Divided" }), await lean(text(whole), { name: "Whole" })]
+    const [good, bad] = [await lean(text(divided), { name: "Divided" }), await lean(text(whole), { name: "Whole", limit: true })]
     expect(good.output).toBe("")
     expect(good.status).toBe(0)
     expect(bad.output).toContain("maximum recursion depth")

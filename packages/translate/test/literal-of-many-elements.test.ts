@@ -136,7 +136,7 @@ describe("a list literal of many elements (T-P6-256)", () => {
       const half = mod.constants.find((c) => c.name === "largest")!
       const value = half.value as Extract<TsirExpr, { readonly k: "array" }>
       const far = { ...mod, constants: [{ ...half, value: { ...value, items: [...value.items, ...value.items] } }], functions: [] }
-      const outcome = await lean(probe(far, []), { name: "ManyElementsUnchecked", runTimeoutMs: 800000 })
+      const outcome = await lean(probe(far, []), { name: "ManyElementsUnchecked", limit: true, runTimeoutMs: 800000 })
       expect(outcome.output).toContain("maximum number of heartbeats (200000) has been reached")
     } finally {
       elaboration.enabled = true

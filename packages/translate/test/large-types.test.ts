@@ -105,14 +105,14 @@ const chain = (name: string, of: (t: string, u: string) => string, levels: numbe
   `${Array.from({ length: levels }, (_, i) => `type ${name}${i} = ${of(`${name}${i + 1}`, `${name}${i === 0 ? 1 + cut : i + 1}`)}\n`).join("")}type ${name}${levels} = Point\n`
 
 /** What real Lean says of a translated program: its errors, each with the declarations it is of and what is written there. */
-async function saidOf({ translation }: { readonly translation: Translation }) {
+async function saidOf({ translation }: { readonly translation: Translation }, limit = false) {
   const { root, files, modules } = translation
   const probe = [
     "import TsLean",
     "import TsLean.Value",
     ...[`${root}/Shapes.lean`, `${root}/External.lean`, ...[...modules.values()].map((m) => m.file)].flatMap((file) => files[file]!.split("\n").filter((l) => !l.startsWith("import "))),
   ].join("\n")
-  const { output } = await lean(probe, { name: "LargeTypes" })
+  const { output } = await lean(probe, { name: "LargeTypes", limit })
   return output.split("\n").flatMap((line) => {
     const error = /^[^:]+:(\d+):\d+: error: (.*)$/.exec(line)
     if (error === null) return []
@@ -140,7 +140,7 @@ describe("a type that Lean builds or gives up on, by the place it stands in", ()
     const source = `${POINT}${below}${above}${holding("under", "A0")}${holding("over", "B0")}export function rest(n: number): number { return n + 1 }\n`
     const whole = await translated(source)
     expect(whole.outcomes).toMatchObject({ under: "emitted", over: "emitted", rest: "emitted" })
-    const said = await saidOf(whole)
+    const said = await saidOf(whole, true)
     // One error at the least, and none that is not about `over` or the record it takes.
     expect(said.length).toBeGreaterThan(0)
     expect(said[0]!.said).toMatch(/^\(deterministic\) timeout at .*maximum number of heartbeats/)

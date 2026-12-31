@@ -34,6 +34,8 @@ declare module "node:path" {
  * - a text or an imported file that asks the SAT solver (`bv_decide`, …), whose time limit makes the answer depend on the load;
  * - a workspace whose lakefile is not the plain form read here.
  *
+ * An answer in which Lean stops at a limit that it counts is kept only for a test that says it expects one ({@link atLimit}).
+ *
  * With `TSL_LEAN_PROBE_CACHE=again`, which a run that reuses nothing sets (`scripts/lib/test-reuse.mjs`, T-P6-589), Lean runs, and its answer must be
  * the one that is kept. From before Lean runs until then a mark (`scripts/lib/marks.mjs`) says that what is kept does not count, so it does not
  * either when the run is ended. An answer that was not given again turns the whole store off ({@link refuteRecorded}).
@@ -339,8 +341,13 @@ export function probeKey(request: ProbeRequest, env: Env = process.env, harness:
 }
 
 /** A crash, a failing machine, or a limit of time, stack or memory, which may print this and still exit 0 or 1. Lean's own
- * limits (heartbeats, `maxRecDepth`) are counted, not measured, so what they report is a verdict. */
+ * limits (heartbeats, `maxRecDepth`) are counted, not measured, so what they report is a verdict; but see {@link atLimit}. */
 const NOT_A_VERDICT = /PANIC|uncaught exception|stack overflow|out of memory|no space left|cannot allocate|timed out|deep recursion (?:was )?detected|excessive memory consumption/i
+const LEANS_LIMIT = /maximum number of heartbeats|maximum recursion depth/i
+/** Does Lean stop at one of the limits that it counts? The count of one text is not quite the same in two runs: on 2026-12-31 one that takes 192,806 of 200,000
+ * heartbeats was answered four times and refused once, and the refusal was kept. So only a test that expects the limit, which then is far away, may
+ * have such an answer kept (T-P6-763). */
+export const atLimit = (output: string): boolean => LEANS_LIMIT.test(output)
 /** An error about the build products instead of the text: another process may be writing them. */
 const ABOUT_FILES = /object file|\.olean|unknown module prefix|failed to (?:read|open)/i
 

@@ -300,8 +300,8 @@ function defText(mod: TsirModule, translation: Translation, name: string): strin
 }
 
 /** Lean's errors in `text`, by the function they are in (the last `def` at or above the error). */
-async function errorsByOwner(text: string, name: string): Promise<{ readonly output: string; readonly byOwner: ReadonlyMap<string, readonly string[]> }> {
-  const run = await lean(text, { name, runTimeoutMs: 900000 })
+async function errorsByOwner(text: string, name: string, limit = false): Promise<{ readonly output: string; readonly byOwner: ReadonlyMap<string, readonly string[]> }> {
+  const run = await lean(text, { name, limit, runTimeoutMs: 900000 })
   const lines = text.split("\n")
   const owner = (line: number): string => {
     for (let i = line - 1; i >= 0; i--) {
@@ -576,7 +576,7 @@ describe("long ladders and chains elaborate in Lean with Node's values; what is 
     expect([...whole.byOwner.entries()], whole.output).toEqual([])
 
     // 2. the control: the nested emission (no depth check) fails on depth at exactly the long rows, and elaborates the rest
-    const control = await errorsByOwner([HEADER([mod]), ...fileOf(mod, translated([mod], false, false))].join("\n"), "ChainDepthNested")
+    const control = await errorsByOwner([HEADER([mod]), ...fileOf(mod, translated([mod], false, false))].join("\n"), "ChainDepthNested", true)
     for (const row of ROWS) {
       const errors = control.byOwner.get(row.name) ?? []
       if (row.deepWhenNested) expect(errors.some((m) => m.includes("maximum recursion depth has been reached")), `${row.name}: Lean rejects the nested emission\n${errors.join("\n")}`).toBe(true)
@@ -598,7 +598,7 @@ describe("long ladders and chains elaborate in Lean with Node's values; what is 
     // without the check, the flat emission of the row is still too deep for Lean (the refusal is needed)
     const single: TsirModule = { ...mod, functions: mod.functions.filter((f) => f.name === "deepOperands") }
     const unchecked = translated([single], true, false)
-    const run = await errorsByOwner([HEADER([single]), ...fileOf(single, unchecked)].join("\n"), "ChainDepthDeep")
+    const run = await errorsByOwner([HEADER([single]), ...fileOf(single, unchecked)].join("\n"), "ChainDepthDeep", true)
     expect((run.byOwner.get("deepOperands") ?? []).some((m) => m.includes("maximum recursion depth has been reached")), run.output).toBe(true)
   })
 

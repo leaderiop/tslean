@@ -272,7 +272,7 @@ describe("a form of many parts is a term whose depth does not grow with them (T-
     const translation = translated(false)
     const module = textOf(translation).module
     const source = program(module)
-    const outcome = await lean(source, { name: "ConcatenationNested", runTimeoutMs: 1000000 })
+    const outcome = await lean(source, { name: "ConcatenationNested", limit: true, runTimeoutMs: 1000000 })
     const lines = source.split("\n")
     const rejected = new Set<string>()
     for (const m of outcome.output.matchAll(/:(\d+):\d+: error: maximum recursion depth/g)) {
@@ -298,7 +298,7 @@ describe("a chain of conditionals with more code than Lean compiles", () => {
     elaboration.enabled = false
     try {
       const only = { ...refused, functions: refused.functions.slice(0, 1) }
-      const outcome = await lean([HEADER([only]), ...moduleText(only)].join("\n"), { name: "ManyPartsRefused", runTimeoutMs: 800000 })
+      const outcome = await lean([HEADER([only]), ...moduleText(only)].join("\n"), { name: "ManyPartsRefused", limit: true, runTimeoutMs: 800000 })
       expect(outcome.output).toContain("maximum number of heartbeats (200000) has been reached")
     } finally {
       elaboration.enabled = true

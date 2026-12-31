@@ -394,13 +394,39 @@ describe("only a verdict on the text is recorded", () => {
     })
   }
 
-  it("the limits Lean counts are verdicts: they do not depend on the machine", async () => {
-    for (const message of ["(deterministic) timeout at whnf, maximum number of heartbeats (200000) has been reached", "maximum recursion depth has been reached"]) {
-      elaboration(located(message))
-      const text = `${TEXT}-- ${message}\n`
-      expect(await run(text)).toEqual(await run(text))
-    }
+  // One text was answered four times and refused once, 7,000 heartbeats below the limit (T-P6-763).
+  const LIMITS = ["(deterministic) timeout at whnf, maximum number of heartbeats (200000) has been reached", "maximum recursion depth has been reached"]
+  it.each(LIMITS)("a limit that Lean counts is not, for a test that does not expect it: %s", async (message) => {
+    elaboration(located(message))
+    expect((await run()).output).toContain(message)
+    expect(entries()).toEqual([])
+    elaboration("exit 0\n")
+    expect((await run()).status).toBe(0)
     expect(elaborations()).toBe(2)
+    // The answer is a verdict now, and is kept.
+    expect((await run()).status).toBe(0)
+    expect(elaborations()).toBe(2)
+  })
+
+  it.each(LIMITS)("a limit that the test expects is, and answers no test that does not expect it: %s", async (message) => {
+    elaboration(located(message))
+    expect(await run(TEXT, { limit: true })).toEqual(await run(TEXT, { limit: true }))
+    expect(elaborations()).toBe(1)
+    elaboration("exit 0\n")
+    expect((await run()).status).toBe(0)
+    expect(elaborations()).toBe(2)
+  })
+
+  it.each(LIMITS)("a run that uses no answer does not turn the store off at a limit: %s", async (message) => {
+    elaboration("exit 0\n")
+    await run()
+    setEnv(LEAN_PROBE_CACHE_ENV, "again")
+    elaboration(located(message))
+    expect((await run()).status).toBe(1)
+    setEnv(LEAN_PROBE_CACHE_ENV, undefined)
+    elaboration("exit 0\n")
+    expect((await run()).status).toBe(0)
+    expect(elaborations()).toBe(3)
   })
 
   it("a source edited while Lean runs is not: the result belongs to neither content", async () => {

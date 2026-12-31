@@ -178,7 +178,7 @@ describe("a constant that reads a long text (T-P6-222)", () => {
     const mod = await extracted("refused")
     reference.enabled = false
     try {
-      const outcome = await lean(text({ ...mod, constants: mod.constants.filter((c) => ["RUN", "searchedFourTimes"].includes(c.name)), functions: [] }), { name: "ConstantLongTextUnchecked", runTimeoutMs: 800000 })
+      const outcome = await lean(text({ ...mod, constants: mod.constants.filter((c) => ["RUN", "searchedFourTimes"].includes(c.name)), functions: [] }), { name: "ConstantLongTextUnchecked", limit: true, runTimeoutMs: 800000 })
       expectRejected(outcome, "maximum number of heartbeats (200000) has been reached")
       expect(outcome.output).toContain("maximum number of heartbeats (200000) has been reached")
     } finally {

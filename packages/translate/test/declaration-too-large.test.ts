@@ -67,7 +67,7 @@ describe("a type or a term as large as Lean takes (T-P6-273)", () => {
     const outcome = await lean(inReach("set_option maxRecDepth 1536\n"), { name: "TooLargeNames" })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
-    expectRejected(await lean(inReach(""), { name: "TooLargeNamesFlat" }), /maximum recursion depth/)
+    expectRejected(await lean(inReach(""), { name: "TooLargeNamesFlat", limit: true }), /maximum recursion depth/)
   })
 
   it("a guard of a wrong value is rejected", { timeout: 900_000 }, async () => {
@@ -78,7 +78,7 @@ describe("a type or a term as large as Lean takes (T-P6-273)", () => {
 
   it("a nested term is rejected in a file that allows no depth, and taken in the same file with it", { timeout: 300_000 }, async () => {
     const plain = `import TsLean\n\ndef negated (b : Bool) : Bool := ${"(!".repeat(240)}b${")".repeat(240)}\n`
-    expectRejected(await lean(plain, { name: "TooLargeFlat" }), /maximum recursion depth/)
+    expectRejected(await lean(plain, { name: "TooLargeFlat", limit: true }), /maximum recursion depth/)
     const allowed = await lean(withDepth(plain), { name: "TooLargeAllowed" })
     expect(allowed.output).not.toContain("error")
     expect(allowed.status).toBe(0)
