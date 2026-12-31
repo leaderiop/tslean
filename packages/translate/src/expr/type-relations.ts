@@ -10,7 +10,7 @@ import { shapeOfRecord } from "../shapes.ts"
 import { typeofNarrowing, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType } from "../types.ts"
 import type { TypeDecls } from "../types.ts"
-import { constantsOf, unionOf } from "../unions.ts"
+import { constantsOf, tagsOfRecord, unionOf } from "../unions.ts"
 import { presentType, typeName } from "./declared-types.ts"
 
 /* Whether two types are one Lean type, and what a type says of a value that its Lean type does not: its tags, its kind, its calls. */
@@ -113,18 +113,21 @@ function* claimsTagOf(held: TsirType, claimed: TsirType, ctx: DeclarationScope, 
     // and what claims that it lands is false of it.
     const near = into.filter((y) => !tagsApart(x, y, ctx))
     if (near.length === 0 && into.length > 0 && !takenOut) return true
-    for (const y of near) if (yield* claimsRecordTag(x, y, ctx, met)) return true
+    // A tag typed as several literals is no claim: the conversion into the union goes by its value (`convert.ts`, T-P6-338).
+    const union = unionOf(b, declsOf(ctx))
+    const decided = union !== undefined && tagsOfRecord(recordOf(x, declsOf(ctx))!, union, declsOf(ctx)) !== undefined ? union.tagField : undefined
+    for (const y of near) if (yield* claimsRecordTag(x, y, decided, ctx, met)) return true
   }
   return false
 }
 
-/** {@link claimsTag} of two records: a tag of the record itself, or one inside a field both have. */
-function* claimsRecordTag(held: TsirType, claimed: TsirType, ctx: DeclarationScope, met: Set<string>): Walk<boolean> {
+/** {@link claimsTag} of two records: a tag of the record itself, but not the one `decided` by its value, or one inside a field both have. */
+function* claimsRecordTag(held: TsirType, claimed: TsirType, decided: string | undefined, ctx: DeclarationScope, met: Set<string>): Walk<boolean> {
   const [from, into] = [recordOf(held, declsOf(ctx))!, recordOf(claimed, declsOf(ctx))!]
   const pair = `${from.id} ${into.id}`
   if (from.id === into.id || met.has(pair)) return false
   met.add(pair)
-  if (claimedTags(held, claimed, ctx).size > 0) return true
+  if ([...claimedTags(held, claimed, ctx).keys()].some((name) => name !== decided)) return true
   for (const f of into.fields) {
     const own = from.fields.find((g) => g.name === f.name)
     if (own !== undefined && (yield* deeper(claimsTagOf(fieldValueType(own), fieldValueType(f), ctx, met)))) return true

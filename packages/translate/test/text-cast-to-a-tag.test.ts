@@ -18,7 +18,6 @@ const recorded = recordings(import.meta.url)
 
 const DIR = "packages/translate/test/fixtures/text-cast-to-a-tag"
 const REL = `${DIR}/input.ts`
-const REFUSED = `${DIR}/refused.ts`
 const NO_UNION = `${DIR}/no-union.ts`
 const EFFECTS = `${DIR}/effects.ts`
 const GENERIC = `${DIR}/generic.ts`
@@ -139,12 +138,6 @@ describe("a text or a boolean claimed to be the tag of a record (T-P6-243)", () 
     expect(bodyOf("overwritten")).not.toContain("!=")
     expect(bodyOf("«Data.constructor»")).toContain("failModel")
     expect(bodyOf("conditional").match(/!=/g)).toHaveLength(1)
-  })
-
-  it("a union of literals as the tag of a union has no emission", async () => {
-    const mod = (await modules()).get(REFUSED)!
-    const { declarations } = translate([mod])
-    for (const fn of ["castUnion", "paramUnion"]) expect(declarations.get(`v:${REFUSED}#${fn}`), fn).toMatchObject({ status: "refused", code: "TSL-E512" })
   })
 
   it("is compared where no union has the record: its type says the tag", { timeout: 900000 }, async () => {

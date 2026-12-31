@@ -622,7 +622,10 @@ through a flow site (EL-COMP-005 §6.1, `programFlows`); `emitExpr` converts it
 to the site's target through `packages/translate/src/convert.ts`, the only
 module that emits a conversion: identity, a record rebuilt field by field, a
 variant injected into its union (the variant record of the union itself, or a
-separately declared record rebuilt as the variant its discriminant names), an
+separately declared record rebuilt as the variant its discriminant names; one
+whose tag is typed as several literals, each the tag of a variant, is the variant
+that the value of the tag names, a model failure where a text is none of them, and
+so only where the value lands itself or in an option, CCR-EL-796), an
 option (`some`, `none`, `Option.map`), an array element-wise, a tuple member by
 member into a tuple of the same length (CCR-EL-386), a map value by value into a
 map of the same keys unless a value would gain a field (CCR-EL-388; an object literal

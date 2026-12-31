@@ -12,7 +12,7 @@ import { TranslatorRefusal } from "./refusal.ts"
 import { sameCalls } from "./same-calls.ts"
 import { absentAt, holdsBothNils, isNeverType, isNilType, isOptionType, readsCarrierElement, tupleOfType, isUnitType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
-import { asFnName, constantsOf, ctorName, literalTag, tagOfRecord, tagTerm, unionOf, variantIn } from "./unions.ts"
+import { asFnName, constantsOf, ctorName, literalTag, tagOfRecord, tagsOfRecord, tagTerm, unionOf, variantIn } from "./unions.ts"
 import { memberOfTag, memberTagOf, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import type { TypeofUnionDecl } from "./typeof-unions.ts"
 import type { Emission } from "./emission.ts"
@@ -34,6 +34,7 @@ export { leanKey } from "./lean-key.ts"
  *    `none` (front `missingOnWidening` reports the same first path, so exactness refuses them unless the value is exact);
  *  - record → union: the variant constructor, when the source is the variant's own record; or, for a separately
  *    declared record, the variant its discriminant names, rebuilt into the variant's record, then injected;
+ *    a record whose tag is typed as several literals is the variant that the value of the tag names (T-P6-338);
  *  - union → another union that holds all its variants, each of one Lean record: constructor by constructor (T-P6-164);
  *  - a member kind → a union of primitive members (`string` → `string | number`): the constructor of its `typeof` tag;
  *    one such union → another holding every kind it holds: rebuilt constructor by constructor (T-P6-08);
@@ -120,6 +121,8 @@ export function siteOf(flows: DeclFlows, expr: TsirExpr): FlowSite | undefined {
 
 type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
+
+const refTo = (record: string): TsirType => ({ k: "ref", decl: record }) as TsirType
 
 interface Rebuild {
   readonly apply: (term: string) => string
@@ -332,6 +335,8 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
       if (source.k !== "record") return undefined
       // A record of ANOTHER declaration: the variant its discriminant names, rebuilt into the variant's record.
       const tag = tagOfRecord(source, target.tagField, decls)
+      const chosen = tag === undefined ? variantsByTag(source, target, scope, depth, calling) : undefined
+      if (chosen?.of === "bool") return { apply: (term) => `(let x := ${term}; if x.${projName(target.tagField)} then ${chosen.made(true)} else ${chosen.made(false)})`, absent: [] }
       const variant = tag === undefined ? undefined : target.variants.find((v) => v.tag === tag)
       const into = variant === undefined ? undefined : decls.get(variant.record)
       if (variant === undefined || into === undefined || into.k !== "record") return undefined
@@ -452,7 +457,6 @@ function tupleIntoTuple(src: TupleType, dst: TupleType, scope: DeclarationScope,
  * also where another one tells `from` apart. */
 function unionIntoUnion(from: UnionDecl, into: UnionDecl, scope: DeclarationScope, depth: number, calling: boolean): Planned {
   const decls = scope.program.facts.types
-  const refTo = (record: string): TsirType => ({ k: "ref", decl: record }) as TsirType
   const absent: string[] = []
   const arms: { readonly from: TsirTag; readonly into: TsirTag; readonly record: (v: string) => string }[] = []
   for (const variant of from.variants) {
@@ -471,6 +475,44 @@ function unionIntoUnion(from: UnionDecl, into: UnionDecl, scope: DeclarationScop
     },
     absent,
   }
+}
+
+/** The variants of `target` that a record can be whose tag is typed as several literals (T-P6-338), `{ _tag: k }` with `k: "A" | "B"` or
+ * `{ ok: b }` (`tagsOfRecord`): each literal is the tag of a variant that has its fields, and `made` rebuilds the record `x` as it. The value of the
+ * tag decides. `undefined` for any other record, for one that would fill a field with `none`, which the front end does not look for
+ * here, and for a variant with another constant that the record does not say. */
+function variantsByTag(source: RecordDecl, target: UnionDecl, scope: DeclarationScope, depth: number, calling: boolean): { readonly of: "bool" | "texts"; readonly tags: readonly TsirTag[]; readonly made: (tag: TsirTag) => string } | undefined {
+  const decls = scope.program.facts.types
+  const tags = tagsOfRecord(source, target, decls)
+  if (tags === undefined) return undefined
+  const made = new Map<TsirTag, string>()
+  for (const tag of tags) {
+    const variant = target.variants.find((v) => v.tag === tag)
+    const into = variant === undefined ? undefined : decls.get(variant.record)
+    if (variant === undefined || into?.k !== "record") return undefined
+    const said = [...constantsOf(refTo(variant.record), decls)].every(([name, value]) => name === target.tagField || tagOfRecord(source, name, decls) === value)
+    const rebuilt = said ? rebuildRecord(source, into, tyOf(refTo(variant.record), scope), scope, depth, calling) : undefined
+    if (rebuilt === undefined || (rebuilt !== "identity" && rebuilt.absent.length > 0)) return undefined
+    made.set(tag, `(${ctorName(scope.lean, target, tag)} ${rebuilt === "identity" ? "x" : rebuilt.apply("x")})`)
+  }
+  return { of: typeof tags[0] === "boolean" ? "bool" : "texts", tags, made: (tag) => made.get(tag)! }
+}
+
+/** A record whose tag is typed as several texts, at a tagged union, or at an option of one (T-P6-338). A text may be none of them where a
+ * cast or a type predicate claims it, so the value is bound: a model failure where the tag is the tag of no variant. Only a value
+ * that lands itself is converted so: a term inside a list or a record has no place for the failure. */
+function chosenVariant(from: TsirType, to: TsirType, scope: DeclarationScope, calling: boolean): Conversion | undefined {
+  const decls = scope.program.facts.types
+  const [src, dst] = [unaliased(from, decls), unaliased(to, decls)]
+  const union = dst.k === "option" ? unaliased(dst.some, decls) : dst
+  const source = src.k === "ref" ? decls.get(src.decl) : undefined
+  const target = unionOf(union, decls)
+  if (source?.k !== "record" || target === undefined) return undefined
+  const chosen = variantsByTag(source, target, scope, 0, calling)
+  const lands = plan(union, to, scope, 0, calling)
+  if (chosen === undefined || lands === undefined) return undefined
+  const tests = chosen.tags.map((tag) => `if x.${projName(target.tagField)} == ${tagTerm(tag)} then some ${chosen.made(tag)} else `).join("")
+  return { k: "project", asFn: `(fun (x : ${tyOf(from, scope)}) => ${tests}none)`, then: lands === "identity" ? { k: "identity" } : { k: "term", ...lands }, absent: [] }
 }
 
 /** The success value of an `Effect.gen` block whose returns TypeScript inferred as a union of object literals
@@ -713,6 +755,8 @@ export function conversion(from: TsirType, to: TsirType, site: ConversionSite, s
   if (planned === "identity") return { k: "identity" }
   if (planned !== undefined) return { k: "term", apply: planned.apply, absent: planned.absent }
   const decls = scope.program.facts.types
+  const chosen = chosenVariant(from, to, scope, calling)
+  if (chosen !== undefined) return chosen
   const src = unaliased(from, decls)
   if (site.assumed !== undefined && src.k === "option" && !isNilType(unaliased(to, decls)) && !isOptionType(unaliased(to, decls))) {
     const both = src.none === "both"

@@ -1,5 +1,5 @@
 import type { TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { variantName } from "@ts-lean/tsir"
+import { variantName, unaliased } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 import { isLeanDerivedName, mangleIdent } from "./names.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
@@ -68,6 +68,17 @@ export function tagOfRecord(record: Extract<TsirTypeDecl, { readonly k: "record"
   const own = record.fields.find((f) => f.name === tagField)
   if (own !== undefined) return own.optional ? undefined : literalTag(own.type)
   return constantsOf({ k: "ref", decl: record.id }, decls).get(tagField)
+}
+
+/** The tags of `union` that a record can have whose tag is typed as several literals (T-P6-338), `{ _tag: k }` with `k: "A" | "B"` or
+ * `{ ok: b }`: its value says which. `undefined` where a literal is the tag of no variant, and for any other record. */
+export function tagsOfRecord(record: Extract<TsirTypeDecl, { readonly k: "record" }>, union: UnionDecl, decls: TypeDecls): readonly TsirTag[] | undefined {
+  const own = record.fields.find((f) => f.name === union.tagField)
+  if (own === undefined || own.optional) return undefined
+  const type = unaliased(own.type, decls)
+  const named = type.k === "ref" ? decls.get(type.decl) : undefined
+  const tags: readonly TsirTag[] = type.k === "bool" ? [true, false] : named?.k === "enum" ? named.members : []
+  return tags.length > 0 && tags.every((tag) => union.variants.some((v) => v.tag === tag)) ? tags : undefined
 }
 
 /** The tag a type says: a string or a boolean literal. */

@@ -503,6 +503,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/kept-functions.test.ts",
   "packages/translate/test/unknown-prototype.test.ts",
   "packages/translate/test/text-cast-to-a-tag.test.ts",
+  "packages/translate/test/tag-of-a-union-of-literals.test.ts",
   "packages/translate/test/optional-tag-is-no-variant.test.ts",
   "packages/translate/test/tag-test-of-another-discriminant.test.ts",
   "packages/translate/test/present-index-optional-binding.test.ts",

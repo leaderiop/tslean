@@ -88,6 +88,9 @@ export function landsUnchanged(expr: Conditional, ctx: DeclarationScope): boolea
 export function checkedClaims(expr: TsirExpr, override: ConversionOverride, ctx: DeclarationScope): readonly TsirType[] {
   const { claim, asStored, landing, own, converts, asserted, taken } = landingClaims(expr, siteOf(ctx.flows, expr), override, ctx)
   if (asStored) return []
-  const cast = override.assumed !== undefined && converts?.(own.type) instanceof TranslatorRefusal && taken(own.type) !== undefined
-  return [...(claim === undefined && own.rebuild === undefined ? [] : [expr.type]), ...(asserted === undefined ? [] : [asserted]), ...(cast ? [landing!] : [])]
+  const converted = converts?.(own.type)
+  const cast = override.assumed !== undefined && converted instanceof TranslatorRefusal && taken(own.type) !== undefined
+  // A record whose tag is typed as several texts goes by its value, which may be none of them (`convert.ts#chosenVariant`, T-P6-338).
+  const chosen = converted !== undefined && !(converted instanceof TranslatorRefusal) && converted.k === "project"
+  return [...(claim === undefined && own.rebuild === undefined ? [] : [expr.type]), ...(asserted === undefined ? [] : [asserted]), ...(cast || chosen ? [landing!] : [])]
 }
