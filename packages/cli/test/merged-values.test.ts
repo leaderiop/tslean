@@ -115,6 +115,8 @@ const STATED: Readonly<Record<string, readonly [lean: string, equates: boolean]>
   a_number_beside_an_error: ["(r : Except One JsNum) (_ : r = .ok .nan) : (1 : Nat) = 1 := rfl", false],
   two_lists_that_differ: ["(xs ys : List JsNum) (_ : xs ≠ ys) : (1 : Nat) = 1 := rfl", true],
   two_lists_of_any_type: ["(xs ys : List JsNum) (_ : HEq xs ys) : (1 : Nat) = 1 := rfl", true],
+  in_a_let: ["(xs ys : List JsNum) (_ : let zs := xs; zs = ys) : 0 ≤ 1 := Nat.zero_le _", true],
+  below_a_function: ["(l : List (List JsNum)) (xs : List JsNum) : 0 ≤ (l.filter fun ys => ys == xs).length := Nat.zero_le _", true],
   behind_an_inductive_definition: ["(xs : List JsNum) (_ : SameList xs) : (1 : Nat) = 1 := rfl", true],
   two_lists_unequal_by_test: ["(xs ys : List JsNum) (_ : (xs != ys) = true) : (1 : Nat) = 1 := rfl", true],
   two_numbers_unequal_by_test: ["(x y : JsNum) (_ : x != y) : 0 ≤ 1 := Nat.zero_le _", false],
@@ -123,6 +125,7 @@ const STATED: Readonly<Record<string, readonly [lean: string, equates: boolean]>
   test_handed_on: ["(xs : List JsNum) (l : List (List JsNum)) : 0 ≤ (l.filter (BEq.beq xs)).length := Nat.zero_le _", true],
   unequal_test_handed_on: ["(xs : List JsNum) (l : List (List JsNum)) : 0 ≤ (l.filter (bne xs)).length := Nat.zero_le _", true],
   of_any_type_handed_on: ["(P : (∀ β : Type, β → Prop) → Prop) (xs : List JsNum) (_ : P (@HEq _ xs)) : 0 ≤ 1 := Nat.zero_le _", true],
+  a_list_and_a_number: ["(xs : List JsNum) (n : JsNum) (_ : HEq xs n) : 0 ≤ 1 := Nat.zero_le _", false],
   numbers_handed_on: ["(P : (JsNum → Prop) → Prop) (x : JsNum) (_ : P (Eq x)) : 0 ≤ 1 := Nat.zero_le _", false],
   decided: ["(xs ys : List JsNum) (_ : decide (xs = ys) = true) : 0 ≤ xs.length := Nat.zero_le _", true],
   // EL-COMP-013 §3 names these: a relation of Lean is not looked into.
