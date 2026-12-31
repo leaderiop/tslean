@@ -3,7 +3,7 @@ id: T-P6-763
 title: "A kept answer of Lean has the time of the machine: a record run dates it 1000 days ahead, so it is never dropped and no mark ends it, and the others are gone within hours"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T03:54Z
 size: S
@@ -81,3 +81,14 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 - **Why it matters:** of 20,001 kept answers 330 held a limit. In one whole suite of the translator 20 of 910 did, all of them expected but the one of `joinedList`, which T-P6-768 repairs.
 - **Run, green:** the nine files on fcffa83a9, 216 rows. On 692b4e2eb `lean-probe-cache` and `value-printer` together, 185 rows, then `value-printer` again: 2 s in place of asking Lean, so its answer at the limit was kept and used. Types of the packages and of the tests. On the older code exactly the six new rows of `lean-probe-cache` are red.
 - **Not run:** a second round of all nine files (I stopped it to free the machine), whole suites, `affected`, static-steps and source-readers on this head.
+
+### 2026-12-31T07:52Z · obj-O1-rev-430 · review → done (head 155971a2e)
+- **Did:** second review, on top of T-P6-768. An answer at a limit that Lean counts is kept only for a question that says `limit: true`, and answers no question without it. I read the whole change at 692b4e2eb and the one line of 155971a2e after it.
+- **Acceptance:** all rows but the last. "The age of the oldest answer" can be read only after some gates on main and stays open.
+- **Found and repaired:** `lean-probe-cache.test.ts:425` asked only for status 1, so `82-lean-seam` of the static steps was red. It asks for the message of the limit now.
+- **Commands:** `lean-probe-cache` on 155971a2e: 155 passed, exit 0. On 692b4e2eb 185 rows of `lean-probe-cache` and `value-printer` passed.
+- **By the author, not repeated by me:** `static-steps`, `check-test-types` and `lean-probe-cache` on 155971a2e, green.
+- **Not run by me:** whole suites: in the gate. `affected`, deliberate mistakes.
+- **Limits:** the first round after the landing asks Lean everything anew, since the text of the store is part of each question.
+- **Recordings, regenerated artifacts, flakes, baseline-only:** none.
+- **Valid for:** a move where range-diff shows only "=".
