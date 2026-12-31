@@ -3,7 +3,7 @@ id: T-P6-790
 title: "A literal that begins with the spread of a value that may be `false` (`{ ...(c && { s: \"t\" }), n }`) is accepted, and Lean rejects the module"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T19:31Z
 size: S
@@ -119,3 +119,9 @@ Lean: "`Shapes.Sum_boolean_record_…` is not a structure". The front end gives 
 - **Rows.** `mutation-expr-s06.test.ts`, with 2 ways and with 16: no source has the key, or only an optional key of a plain spread has it (internal error); a conditional spread, or one inside another, may give it (refused). Three mutants of the rule are red. The tests that were red are unchanged.
 - **Whole suites.** `packages/translate` on 5f6abe4d2: 444 files, 5781 of 5781 tests. `packages/front`: green in the gate of landing place 2 on 3a7112ff3, which holds 1c909ba1f; no source of the front end has changed since. That gate had 24 checks green and none red, among them drt, both qadi censuses, the generality census and the Lean scenarios. The cli and drt suites on the new head are left to the gate.
 - **Also on 5f6abe4d2.** The type checks of packages and tests; touches.
+
+### 2026-12-31T21:56Z · obj-O1 · review → done
+- **Verdict.** Accepted: code at 5f6abe4d2, handoff at c17c69a5e. This replaces my `done` of 1c909ba1f, which was wrong: I had run only the two test files of the task, and two tests of the translator were red.
+- **Read.** The diff since 1c909ba1f: the rule at both places of `spread-merge.ts`, and its rows. A key that a conditional spread may give is refused, every other missing key is the internal error.
+- **Own comparison with Node, on 5f6abe4d2.** The 33 programs: 20 equal, 13 refused, the same as before. The 450 functions: 108 equal in 4,320 cases, 0 different, the others not translated.
+- **Not run by me.** The whole suites; the counts of the translator are the author's. The suite of the front end was green at landing place 2 before this repair, which does not touch it.
