@@ -3,7 +3,7 @@ id: T-P6-637
 title: "`ts-lean analyze` replays a method on an object that a call of its class makes"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T09:35Z
 size: M
@@ -102,3 +102,12 @@ export class Low {
 ### 2026-12-31T12:35Z · obj-O9 · narrowed (coordinator's order)
 - The first criterion covers constructors that store their arguments. Computed fields, and the solver asked for the arguments, are T-P6-782.
 - With that the first criterion is met: `Kept.value`, `Kept.read`, `Never.above` in `analyze-lean-replay-real.test.ts`. No code has changed since 63acbdc58.
+
+### 2026-12-31T12:35Z · obj-O1-rev-262 · review → done
+- **Approved:** 45a8d2f94; the code is 63acbdc58, only this file differs.
+- **Kind of change:** wide (PROTOCOL §9.2): `callableMembers` of the front end has more names, and `analyze` and the DRT runner read it. **Open when I write this:** the whole suites of cli, drt and front on the joined head; nobody has run them on this change. The landing merges only when they are green.
+- **Read:** the changes in `class-objects.ts`, `replay-target.ts`, `run.ts`, `tsrunner.ts` and `export-names.ts`, the spec text, the rows and their fixture.
+- **By me, `analyze` on 17 classes of my own at 38bf3104f (same code):** 11 methods REFUTED. I checked each call against the source by hand and each breaks its claim; Lean agrees. None of the 9 methods whose claim holds for every object that can be made is REFUTED: 2 are BOUNDED, 7 `unconfirmed`. Among them are constructors that throw, one with a `requires`, a literal type and one that changes its argument. A static and an instance member of one class are kept apart, and so is a static method with first parameter `self`.
+- **What it does not find:** a false claim about a field that the constructor computes stays `unconfirmed` (`Far.above` for `new Far(0)`, my `Flag.falseOk` for `new Flag(0)`): a missing answer, not a wrong one. T-P6-782 takes it; the first criterion was narrowed on the coordinator's order (780938940).
+- **By the author, read in the output files:** 131 of 131 rows, 591 of 591 front tests, 16 of 16 mutants killed, the gate parts and the recordings check with exit 0, all on 63acbdc58.
+- **Two remarks on wording, for T-P6-782:** where Node cannot load the module, the row says that none of the calls that were tried gives the object. And by reading, not by a run: `calledAs` seems to say that the constructor did not make the object also when only the number of arguments differs.
