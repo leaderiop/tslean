@@ -19,6 +19,7 @@ touches:
   - "tests/import-layers.test.ts"
   - "vitest.config.ts"
   - "spec/components/005-tsir-v0.md"
+  - ".plan/mutation-scope.json"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
