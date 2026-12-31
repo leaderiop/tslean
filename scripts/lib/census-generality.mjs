@@ -128,9 +128,10 @@ export const CONSEQUENCE_CODES = Object.freeze(["TSL-E217", "TSL-E507"])
 export function isConsequence(code, message) {
   if (CONSEQUENCE_CODES.includes(code)) return true
   // A reference to a program declaration that is not collected (it was refused,
-  // or is a class/namespace the front end does not collect): an ambient name is
-  // a built-in gap, and stays a construct.
-  if (code === "TSL-E213") return !/ambient declaration/.test(message)
+  // or is a class/namespace the front end does not collect): an ambient name and
+  // the global object are a built-in gap, and a call that the model has no form
+  // for is one of the front end; they stay constructs.
+  if (code === "TSL-E213") return !/ambient declaration|: a call of |is the global object/.test(message)
   // State written by code the model does not run: the unextracted code is a
   // refused declaration of the program.
   if (code === "TSL-E244") return true

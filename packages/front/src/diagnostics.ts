@@ -193,8 +193,8 @@ export const CODES = {
   },
   "TSL-E231": {
     block: "stmt",
-    title: "`var` hoists across blocks",
-    hint: "Use `let`, or `const` when never reassigned.",
+    title: "A `var`, or a variable of the module that changes",
+    hint: "Use `let` in a function, or `const` when never reassigned; a function takes what changes as a parameter and returns it.",
   },
   "TSL-E232": {
     block: "stmt",

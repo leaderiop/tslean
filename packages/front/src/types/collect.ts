@@ -262,7 +262,7 @@ function collectTypeDeclsOnce(
         cacheId(ctx, entry.declaration, entry.id)
         continue
       }
-      const unlike = notADictionary(indexInfos, certain(() => ctx.adapter.properties(entry.type)).length)
+      const unlike = notADictionary(ctx, indexInfos, certain(() => ctx.adapter.properties(entry.type)).length)
       if (unlike === undefined) {
         dictionaries.push(entry)
         continue

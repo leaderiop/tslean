@@ -901,7 +901,7 @@ function planSelfCalls(
       const passed = new Map(generic.typeParamNames.map((name) => [name, boundWithin(tuple.bindings.get(name)!, under)] as const))
       const instance = instanceFor(generic, { ...tuple, bindings: passed })
       if (!tuples.has(tuple.key)) tuples.set(tuple.key, passed)
-      if (tuples.size > cap) return `polymorphic recursion: its calls of itself lead to more than ${cap} different tuples of type arguments`
+      if (tuples.size > cap) return `polymorphic recursion: its calls of itself lead to more than ${cap} different tuples of type arguments, the last by the call at line ${file.getLineAndCharacterOfPosition(call.getStart(file)).line + 1}`
       if (!within.has(here)) within.set(here, instance)
       const called = within.get(here)
       if (called !== undefined && called.id !== instance?.id && (conditional || instance === undefined)) within.set(here, undefined)

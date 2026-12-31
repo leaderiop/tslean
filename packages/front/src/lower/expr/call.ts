@@ -5,6 +5,7 @@ import { schedulingRefusal } from "../../adapters/async.ts"
 import { calledName } from "../../adapters/effect-types.ts"
 import { lowerEffectCall } from "../../adapters/effect.ts"
 import { instanceOfCall } from "../../mono.ts"
+import { calleeForm } from "../../form-names.ts"
 import { resolveOrigin } from "../../origin.ts"
 import { realmOperationRefusal } from "../../ownership/realm.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
@@ -331,5 +332,8 @@ function lowerProgramCall(ctx: LowerContext, site: CallSite): Lowered {
   // `Struct.get(S, "make")("a")` runs what the function of the library handed out, which may be code of the program (T-P6-801).
   const giver = callee.kind === SyntaxKind.CallExpression ? calledName(ctx.adapter, callee) : undefined
   if (giver !== undefined) return refuseExpr(ctx, "TSL-E213", callee, `what \`${giver.name}\` of effect/${giver.module} gives is called, and what that runs is not known`)
-  return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
+  const member = callee.kind === SyntaxKind.PropertyAccessExpression || callee.kind === SyntaxKind.ElementAccessExpression ? certain(() => ctx.adapter.symbolAt(callee)) : undefined
+  const declared = member === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(member))
+  const method = declared?.kind === SyntaxKind.MethodSignature || declared?.kind === SyntaxKind.MethodDeclaration ? declared : undefined
+  return refuseExpr(ctx, "TSL-E213", callee, calleeForm(ctx.sf, callee, method) ?? "callee does not resolve to a local or a collected declaration")
 }

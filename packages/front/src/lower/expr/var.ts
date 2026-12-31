@@ -1,6 +1,7 @@
 import { isUnknownType } from "@ts-lean/tsir"
 import { crossAwaitStateRefusal } from "../../adapters/async.ts"
 import { lowerTagReference, refuseEffectName } from "../../adapters/effect.ts"
+import { isEsLibraryPath } from "../../origin.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { typeDiagnostic } from "../../types/codes.ts"
@@ -84,16 +85,19 @@ export function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
 }
 
 /** Why a reference resolves to nothing the program holds: an ambient value
- * (declared in a `.d.ts` or with `declare`: the host provides it, its value is
- * not in the program), a local outside its TSIR scope (a binding read from
+ * (declared in a `.d.ts` or with `declare`: the library or the host provides it, its value is
+ * not in the program), the global object, the content of a JSON file, a local outside its TSIR scope (a binding read from
  * another `case`, or in its own initializer), or none of these. */
 export function unresolvedDetail(ctx: LowerContext, node: Node, shorthand: Node | undefined, what: string): string {
   const at = shorthand === undefined ? certain(() => ctx.adapter.symbolAt(node)) : certain(() => ctx.adapter.shorthandValueSymbol(shorthand))
   const symbol = at === undefined ? undefined : certain(() => ctx.adapter.canonicalSymbol(at))
   const paths = symbol === undefined ? [] : ctx.adapter.declarationPaths(symbol)
   if (paths.length > 0 && paths.every((path) => path.endsWith(".d.ts"))) {
+    if (paths.some(isEsLibraryPath)) return `${what} names an ambient declaration of the standard library: the model does not have it`
     return `${what} names an ambient declaration (a .d.ts value the host provides): its value is not in the program`
   }
+  if (symbol !== undefined && paths.length === 0 && ctx.adapter.symbolName(symbol) === "globalThis") return `${what} is the global object: the model has none, so name the value itself`
+  if (paths.some((path) => path.endsWith(".json"))) return `${what} names the content of a JSON file: the model does not read it, so write it as a \`const\` of a module`
   const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
   // Declaration paths are the checker's canonical (case-folded) spelling.
   if (declaration !== undefined && certain(() => ctx.adapter.sourceFileOf(declaration))?.fileName.toLowerCase() === ctx.sf.fileName.toLowerCase()) {

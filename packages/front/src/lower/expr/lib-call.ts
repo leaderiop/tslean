@@ -128,6 +128,7 @@ function dateRefusal(ref: BuiltinRef, arity: number, args: readonly TsirExpr[], 
   }
   if (ref.placement === "static") return `\`Date.${ref.member}(v)\`: ${reason}`
   const row = builtinRow(ref)
+  if (ref.member === "toISOString" || ref.member === "toJSON") return `\`Date#${ref.member}\` writes the date in the format of the standard, and the model has no text of a date: pass on the time (\`getTime()\`)`
   if (ref.member.startsWith("to")) return `\`Date#${ref.member}\` builds a string whose format (and, for the local forms, time-zone name) the model does not have`
   if (row.facts.readsLocalTime && row.forms.length === 0) return `\`Date#${ref.member}\` reads the host time zone and has no model (Annex B §B.2.3; realm.8)`
   return `\`Date#${ref.member}\`: ${reason}`

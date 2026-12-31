@@ -7,6 +7,7 @@ import { fieldValueType, forEachNode, idModule, idName, maxOf, pushAll, typeKey 
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
+import { quoted } from "../form-names.ts"
 import { classFieldsDefined } from "../compiler-options.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
@@ -1301,11 +1302,11 @@ function olderCauseOrNonFinite(
  * its code can write is refused with it (`module-init.ts`, TSL-E244). */
 function refuseModuleStatement(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] {
   const at = span(ctx, statement)
-  const diagnostic = refuseStmt(ctx, "TSL-E242", statement, `${statementForm(statement)} at module level runs when the module loads, and the model does not run it`)
+  const diagnostic = refuseStmt(ctx, "TSL-E242", statement, rel.endsWith(".json") ? "the content of a JSON file: the model does not read it, so write it as a `const` of a module" : `${statementForm(ctx.sf, statement)} at module level runs when the module loads, and the model does not run it`)
   return [{ decl: `v:${rel}#top-level@${at.line}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
 }
 
-function statementForm(statement: Node): string {
+function statementForm(sf: SourceFile, statement: Node): string {
   switch (statement.kind) {
     case SyntaxKind.ExpressionStatement:
       return "an expression statement"
@@ -1328,7 +1329,7 @@ function statementForm(statement: Node): string {
     case SyntaxKind.LabeledStatement:
       return "a labeled statement"
     default:
-      return `a statement (SyntaxKind ${statement.kind})`
+      return `the statement ${quoted(sf, statement)}`
   }
 }
 
@@ -1557,7 +1558,8 @@ function lowerGenericInstances(
   }
   const instances = mono?.instancesByDecl.get(node)
   if (instances === undefined || instances.length === 0) {
-    const why = mono?.unresolvedByDecl.get(node)
+    // The planner finds the calls of a generic by its name.
+    const why = name === DEFAULT_EXPORT ? "it has no name, so no call is known to be of it: give it one" : mono?.unresolvedByDecl.get(node)
     const diagnostic = refuseStmt(ctx, "TSL-E122", node, `${name} is generic — no monomorphic call site resolved a type-argument tuple${why === undefined ? "" : ` (${why})`}`)
     ctx.diagnostics.push(diagnostic)
     return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
@@ -1899,8 +1901,9 @@ function lowerModuleDeclarator(
   }
   if (!isConstKeyword) {
     // A `let` that nothing in the program writes is a constant for all who read it (T-P6-325). One without a value is not: a write gives it one.
-    const write = isLet && (declaration as unknown as { readonly initializer?: Node }).initializer !== undefined ? letWrittenAt(ctx, declaration) : undefined
-    if (!isLet || write !== undefined || (declaration as unknown as { readonly initializer?: Node }).initializer === undefined) {
+    const { initializer } = declaration as unknown as { readonly initializer?: Node }
+    const write = isLet && initializer !== undefined ? letWrittenAt(ctx, declaration) : undefined
+    if (!isLet || write !== undefined || initializer === undefined) {
       const keyword = isLet ? "let" : "var"
       return [{
         decl: id,

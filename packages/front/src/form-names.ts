@@ -57,3 +57,36 @@ export function objectMemberForm(sf: SourceFile, member: Node): string {
       return `the member ${quoted(sf, member)} of an object literal`
   }
 }
+
+/** What the declaration file says `any` for, where the program can write what it means; `at` is the value that has the type. */
+export function anyFrom(sf: SourceFile, at: Node): string {
+  const { expression, typeArguments } = at as { readonly expression?: Node; readonly typeArguments?: readonly Node[] }
+  const named = expression === undefined ? "" : sf.text.slice(expression.getStart(sf), expression.end)
+  if (at.kind === SyntaxKind.NewExpression && typeArguments === undefined && (named === "Map" || named === "WeakMap")) {
+    return `: nothing here says what the \`${named}\` holds, so write its type arguments (\`new ${named}<K, V>()\`)`
+  }
+  if (at.kind === SyntaxKind.CallExpression && (named === "Object.values" || named === "Object.entries")) {
+    return `: \`${named}\` has no type for the values of an object with named fields, so read each field by its name`
+  }
+  return ""
+}
+
+/** A callee that is a method, or the value of an expression; `method` is the declaration of the member that a property access names,
+ * where it is a method. `undefined`: any other callee. */
+export function calleeForm(sf: SourceFile, callee: Node, method: Node | undefined): string | undefined {
+  const text = quoted(sf, callee)
+  const { expression } = callee as { readonly expression?: Node }
+  if (method !== undefined) {
+    if (expression?.kind === SyntaxKind.SuperKeyword) return `a call of a method of the base class: ${text}: write a function that both classes call`
+    if (method.kind === SyntaxKind.MethodSignature) return `a call of a method: ${text} is chosen by the value when the program runs: declare a field that holds a function (\`f: (x: number) => number\`), read it into a local and call that`
+    return `a call of a method: ${text} is chosen by the value when the program runs: write a function that takes the instance`
+  }
+  switch (callee.kind) {
+    case SyntaxKind.PropertyAccessExpression:
+    case SyntaxKind.SuperKeyword:
+    case SyntaxKind.ImportKeyword:
+      return undefined
+    default:
+      return `a call of the value of an expression: ${text}: keep the function in a local first and call that (\`const f = …; f(…)\`)`
+  }
+}

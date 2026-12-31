@@ -219,7 +219,7 @@ export function mapObject(
   if (lib !== undefined) return lib
 
   if (indexInfos.length > 0) {
-    const unlike = notADictionary(indexInfos, properties.length)
+    const unlike = notADictionary(ctx, indexInfos, properties.length)
     if (unlike !== undefined) return typeDiagnostic(ctx, "TSL-E104", at, unlike)
     const info = indexInfos[0]!
     // A non-numeric key is not necessarily `string`: `symbol` (`Record<symbol, V>`, `{ [k: symbol]: V }`) and a string
@@ -567,9 +567,10 @@ function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string |
 }
 
 /** Why a type with these index signatures and as many properties is no dictionary, whichever way it is declared. */
-export function notADictionary(indexInfos: readonly IndexInfo[], properties: number): string | undefined {
-  if (properties > 0 || indexInfos.length > 1) return "index signature mixed with properties"
-  return indexInfos[0]?.key === "string" ? undefined : "numeric index signature"
+export function notADictionary(ctx: TypeMapContext, indexInfos: readonly IndexInfo[], properties: number): string | undefined {
+  if (properties > 0) return "index signature mixed with properties: a record has the fields that its type names and a dictionary has any key, so give each a type of its own"
+  if (indexInfos.length > 1) return `several index signatures: ${indexInfos.map((info) => `\`${ctx.adapter.typeText(info.keyType)}\``).join(", ")}: a dictionary has one type of key`
+  return indexInfos[0]?.key === "string" ? undefined : "numeric index signature: the keys of a dictionary are strings here, so write an array, a `Map<number, V>` or a `Record<string, V>`"
 }
 
 /** Whether an interface with no type parameters declares the type: it has a record of its own, with every field, in each module. */

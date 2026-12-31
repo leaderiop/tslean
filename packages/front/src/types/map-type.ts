@@ -5,6 +5,7 @@ import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } 
 import type { CheckerAdapter, Node, SymbolRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import { refuse } from "../diagnostics.ts"
+import { anyFrom } from "../form-names.ts"
 import { spanOf } from "../span.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from "../adapters/effect-types.ts"
@@ -124,7 +125,10 @@ function mapKind(ctx: TypeMapContext, type: CheckerType, at: Node, depth: number
   }
 
   // The checker gives an error type the `any` bit too: both refuse as `any` (ADR-EL-006 clause (d)), naming the origin.
-  if (facts.has("any") || facts.has("error")) return typeDiagnostic(ctx, "TSL-E100", at, ANY_ORIGIN_TEXT[anyOrigin(ctx, facts, at)])
+  if (facts.has("any") || facts.has("error")) {
+    const origin = anyOrigin(ctx, facts, at)
+    return typeDiagnostic(ctx, "TSL-E100", at, `${ANY_ORIGIN_TEXT[origin]}${origin === "declarationFile" ? anyFrom(certain(() => ctx.adapter.sourceFileOf(at)) ?? ctx.sourceFile, at) : ""}`)
+  }
   // `unknown` is the one carrier `TsLean.Unknown` (T-P0-45, H-14): admitted here, judged at its uses. A declaration whose
   // `unknown` value is used other than by inspection is refused TSL-E101 naming the use (`lower/unknown-uses.ts`), and a
   // type declaration that stores one is refused at collection (a passthrough, T-P0-46).
