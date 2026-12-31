@@ -3,7 +3,7 @@ id: T-P6-323
 title: "A bigint literal, `const m: Map<K, V> = new Map()` and an unannotated `let x;` are refused as `any` (TSL-E100)"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2026-12-31T15:59Z
 size: M
@@ -70,11 +70,11 @@ A type is `any` only where the checker says the value really is.
 3. `let x;` takes the control-flow type of each read.
 
 ## Acceptance criteria
-- [ ] the three forms extract and equal Node
-- [ ] `const m: Map<string, number> = JSON.parse(s)` is still refused
-- [ ] `npx vitest run packages/front/test/false-any.test.ts packages/translate/test/false-any.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] the three forms extract and equal Node
+- [x] `const m: Map<string, number> = JSON.parse(s)` is still refused
+- [x] `npx vitest run packages/front/test/false-any.test.ts packages/translate/test/false-any.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -115,3 +115,15 @@ A type is `any` only where the checker says the value really is.
 
 ### 2026-12-31T19:18Z · obj-O5 · touches
 - The test of invented names read the tail of a hexadecimal numeral (`0xff`, which a bigint literal now gives) as a name; its tokenizer reads the numeral whole.
+
+### 2026-12-31T19:18Z · obj-O5 · claimed → review
+- Branch `tsl/T-P6-323-K`, on main b87e53c69, which has T-P6-265. The source of the packages has not changed since the reviewed cd0a0b482 (here 98e0d0cbd); after it come recordings, the generality census, the panic sweep, the coverage rows with spec 016 and the page for users, and `name-capture.test.ts`.
+- **What holds now.** A bigint literal is a `bigint`. `new Map()` without type arguments is the map that its place takes. `let x;` has the type of its uses, and is `undefined` where it is read before its first assignment. `const m: Map<string, number> = JSON.parse(s)` is still refused.
+- **Compared with Node:** 51 functions with 4 cases each gave the same value in Lean, with a control that differs; the reviewer's own programs gave no different value either. 21 mutants applied by hand are killed.
+- **Still refused:** `let x;` whose one type is a record or a union without `undefined` (TSL-E508: no value to start from), unless a read before the first assignment adds `undefined`; `y ?? 50` before the first assignment (TSL-E512); a closure that runs before a later assignment (TSL-E302, TSL-E100); `-5n`, bigint arithmetic, `<` and `switch`. `new Map()` at a place that has no form is refused for the type of the place (TSL-E102, E103, E113), no longer as `any`.
+- **Recordings changed, five:** 0b7d80fa (`instanceOf` only); 8fd784a0, d11f4466 and ef6eaf55 (TSL-E100 became the reason that remains); efbe1c4d (a condition is read as `array`, not `option`; the value is the same). Generality census: four declarations of std-semver and tempo are no longer refused as `any`; the translate and qadi censuses are unchanged.
+- **Panic sweep:** `bigFee` was the only way to two lines of `async.ts`, by a return type without form. It has a form now, so the async function `noFees`, which returns `new Map()`, takes that part.
+- **`name-capture.test.ts`:** red on the first long run. Its tokenizer read `0xff` as the name `xff`; the emitted Lean was right. It reads the numeral whole now, with a row that also keeps `xff`, `a0xff` and the `g` of `0xffg` as names.
+- **Run on 578d34bb6, T-P6-265 before its landing** (main b87e53c69 differs from it in one line of `spec/CHANGES.md` and the plan, so nothing was run again after the last rebase): types; recordings `--check`; the three censuses `--check`; corpus Lean, goldens, verify, DRT; the static steps, guards, source readers, source rows, test lists and documents; the four panic files with construct coverage (589 tests); lean-scenarios (12 equal). These ran before the change of `name-capture.test.ts`. After it: `name-capture` (33), both `false-any` files and `source-rows-guard` (59), all green.
+- **Run on the old base only** (c5a7ddc82, same package source of this task): the 541 files of the front and of what names these forms, part of them from recorded green runs. One was red, `name-capture`, repaired above. The unsound and the false-theorems suites passed there. `check-gate-readers --any` ran there too.
+- `pnpm check` was not run (PROTOCOL §9.2).
