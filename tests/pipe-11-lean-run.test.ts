@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
@@ -155,7 +155,7 @@ describe("the scripts print lake's failure text through the port (a fake lake th
     expect(r.stderr).toContain("test262-subset: the Lean driver failed:\nerror: <test262-driver>/T262Driver.lean:1:0: unknown module prefix")
   })
 
-  /** extraction-dashboard on a one-file corpus (it reads the corpus and writes its report under the working directory). */
+  /** extraction-dashboard on a one-file corpus (it reads the corpus and, with `--write`, writes its report under the working directory). */
   const dashboard = (env: Readonly<Record<string, string>>) => {
     const root = mkdtempSync(join(dir, "dashboard-"))
     const file = "fixtures/corpus/positive/SUB-R-010-spread-concat.ts"
@@ -164,8 +164,8 @@ describe("the scripts print lake's failure text through the port (a fake lake th
     cpSync(join(REPO, file), join(root, file))
     symlinkSync(join(REPO, "node_modules"), join(root, "node_modules")) // the extractor reads the effect version there
     const seen = join(root, "seen.lean")
-    const r = script("spec/scripts/extraction-dashboard.ts", [], { ...env, FAKE_LEAN_SEEN: seen }, root)
-    return { ...r, elaborated: readFileSync(seen, "utf8"), generated: emitModule(extractModule(join(root, file))), report: JSON.parse(readFileSync(join(root, ".reports/data/extraction-dashboard.json"), "utf8")) as { positive: { extracted: number; compiled: number }; misfires: string[] } }
+    const r = script("spec/scripts/extraction-dashboard.ts", ["--write"], { ...env, FAKE_LEAN_SEEN: seen }, root)
+    return { ...r, root, seen, elaborated: readFileSync(seen, "utf8"), generated: emitModule(extractModule(join(root, file))), report: JSON.parse(readFileSync(join(root, ".reports/data/extraction-dashboard.json"), "utf8")) as { positive: { extracted: number; compiled: number }; misfires: string[] } }
   }
   it("extraction-dashboard: generated Lean that does not compile is a misfire (exit 2) with lean's text", () => {
     const r = dashboard({})
@@ -183,5 +183,26 @@ describe("the scripts print lake's failure text through the port (a fake lake th
     const r = dashboard({ FAKE_LEAN_OK: "1" })
     expect(r.code).toBe(0)
     expect(r.report).toMatchObject({ positive: { extracted: 1, compiled: 1 }, misfires: [] })
+  })
+  it("extraction-dashboard: as a check it leaves its report untouched, twice, and is red when that is another one (T-P6-758)", () => {
+    const { root, seen, code } = dashboard({ FAKE_LEAN_OK: "1" })
+    expect(code).toBe(0)
+    const file = join(root, ".reports/data/extraction-dashboard.json")
+    const state = () => {
+      const { mtimeNs, ctimeNs, ino } = statSync(file, { bigint: true })
+      return [mtimeNs, ctimeNs, ino, readFileSync(file, "utf8")]
+    }
+    const check = () => script("spec/scripts/extraction-dashboard.ts", [], { FAKE_LEAN_OK: "1", FAKE_LEAN_SEEN: seen }, root)
+    const made = state()
+    expect([check().code, check().code]).toEqual([0, 0])
+    expect(state()).toEqual(made)
+    writeFileSync(file, readFileSync(file, "utf8").replace('"files": 1', '"files": 2'))
+    const other = state()
+    const red = check()
+    expect(red.code).toBe(1)
+    expect(red.stderr).toContain("run: node --experimental-strip-types spec/scripts/extraction-dashboard.ts --write")
+    expect(state()).toEqual(other)
+    rmSync(file)
+    expect(check().code, "no report at all").toBe(1)
   })
 })

@@ -120,7 +120,7 @@ export const SCRIPT_STEPS = [
   { command: ["node", "spec/scripts/check-source-maps.mjs"], reads: ["fixtures/golden/*.map.json", ".reports/dpg1/", "proof/Proof/"] },
   { command: ["node", "spec/scripts/check-ir-doc.mjs"], reads: ["spec/components/002-effect-ir-v1.md"] },
   { command: ["node", "--experimental-strip-types", "spec/scripts/verification-report.ts", "--validate"], lean: true, reads: ["Contracts/", "fixtures/golden/*.elir.json", "fixtures/golden/*.lean", "proof/Proof/", "lean/EffectLean/"] },
-  { command: ["node", "--experimental-strip-types", "spec/scripts/extraction-dashboard.ts"], lean: true, reads: ["fixtures/corpus/", "lean/EffectLean/", "packages/cli/src/lean/", "scripts/lib/lean-run.mjs"] },
+  { command: ["node", "--experimental-strip-types", "spec/scripts/extraction-dashboard.ts"], lean: true, reads: ["fixtures/corpus/", ".reports/data/extraction-dashboard.json", "lean/EffectLean/", "packages/cli/src/lean/", "scripts/lib/lean-run.mjs"] },
 ].map(({ command, lean = false, reads }) => ({ command, lean, reads: [...reads, command.find((word) => word.startsWith("spec/scripts/"))] }))
 const scriptSteps = (lean) => {
   const steps = SCRIPT_STEPS.filter((step) => step.lean === lean)
@@ -626,6 +626,7 @@ export const MAKERS = [
 /** What a check compares and no landing makes: the files, the check (`null`: none compares them), and why. */
 export const NOT_MADE = [
   [".reports/tsl/drt/mutation.json", "static-steps", "it takes hours (D-22, D-35), and check-step 86 says which results are old"],
+  [".reports/data/extraction-dashboard.json", "script-steps-lean", "it changes only with the corpus of the first extractor; who changes that runs the command that the red check names"],
   [".reports/", null, "evidence: no check makes it again. Step 80 refuses a rise over drt/pr.json, and does not compare the file"],
 ]
 
