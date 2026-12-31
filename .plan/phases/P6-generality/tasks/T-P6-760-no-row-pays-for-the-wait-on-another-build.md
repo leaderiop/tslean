@@ -99,6 +99,7 @@ touches:
   - "tests/support/shared-lean.mjs"
   - "tests/test-reuse-changes.test.ts"
   - "tests/tsl-census-e2e.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []

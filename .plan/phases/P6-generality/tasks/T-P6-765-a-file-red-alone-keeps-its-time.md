@@ -12,6 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/lib/test-reuse.mjs"
+  - "tests/gates-on-the-repository.test.ts"
   - "tests/test-reuse.test.ts"
 kpis: []
 adrs: []
@@ -46,6 +47,9 @@ The worst single draw was +23 %. Up to 8 changed files end on average after 64 t
 From the logs of the same three gates, no new runs: memory holds the number of files at once down for 78 to 91 % of the computed time, the eight places for 4 to 8 %. With a limit of 24 GiB for 16 the computed time falls by 27 to 34 %. The coordinator's rule for a larger share: at least 16 GiB left after the 24 and all reservations, and under 2 % of the last minute lost to waits for memory. By the lines of the 15 starts of this suite in a landing that are kept (2026-12-30 23:34 to 12-31 05:42), at most 4 would have got it: 15 had 40 GiB available, 4 were under 2 %. What was reserved is not in those lines, so 4 is an upper bound. The coordinator asked for half, so the limit stays at 16 GiB.
 
 The peaks hold no page cache: `memoryOfTree` adds `RssAnon`, `RssShmem` and `VmSwap`. The 6.8 GiB of `verdict` are memory of its processes (its last twelve peaks: 6,727 to 6,941 MiB).
+
+## A command that was cut off
+In a gate of 2026-12-31 a row of `tests/gates-on-the-repository.test.ts` failed with a JSON error: a command was ended at its limit of 60 s and its half output was read as an answer. The same command takes 2 to 4 s at load 94; what it waited for at load 99 to 135 is not known. The rows of this file now wait up to 100 s for a command, and one that is ended says so.
 
 ## Plan
 1. The record gets the time that the run alone took.
