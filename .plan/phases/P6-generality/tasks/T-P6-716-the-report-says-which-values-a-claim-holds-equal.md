@@ -120,3 +120,19 @@ Making any of these values two values in the model (T-P6-683 does it for -0).
 - **Limits:** relations of Lean that compare inside (membership, `Nodup`, `Perm`) are not seen by `equates`. Spec 013 §3 and `docs/getting-started.md` say so, and two rows hold it.
 - **Recordings, regenerated artifacts:** when a branch of the joint landing changes `introspect.ts`, `scripts/gen-judge.mjs` and `scripts/lean-scenarios.mjs --write` run again there, and I read any difference. **Flakes:** none. **Baseline-only:** no.
 - **Valid for:** 104cab99b, and a rebase whose range-diff shows only "=".
+
+### 2026-12-31T19:53Z · obj-O1 · note after done: the comparison of random programs with Node
+- **What it was:** programs with local variables, loops, jumps, `switch`, `try`, closures and spreads, each compared with real Lean on 40 drawn inputs. No code of the task changed, and the status stays `done`. The programs and outputs stand outside the repository (`tsl-O1-programs/`).
+- **Result: no value differs from Node.** Cases per set, the helpers that each module repeats included:
+
+| Set | Commit | Cases | Same value | Same throw | No value in the model | Cut by the time limit |
+| --- | --- | --- | --- | --- | --- | --- |
+| Seed 1 | e5d918460; two parts later | 19,120 | 12,244 | 1,755 | 5,121 | 0 |
+| Seed 2, with closures | d0deb95c2; parts 5, 8, 9 later | 16,760 | 11,635 | 971 | 4,154 | 0 |
+| Seed 3 | 633380192, f9120ec8a | 15,920 | 10,137 | 1,379 | 4,404 | 0 |
+| Spreads of generic records, seeds 1 and 2, `exactOptionalPropertyTypes` on | f9120ec8a | 10,160 | 10,160 | 0 | 0 | 0 |
+| The older lists written by hand | f9120ec8a | 55,828 | 42,143 | 1,159 | 12,510 | 16 |
+
+- **Not counted as equal:** a program that TypeScript or ts-lean refuses is no case at all. "No value in the model" is a fraction or a number past the safe integers, and in the last set also 120 cases of an external without a model. The 16 cut cases are one helper, `range(n)`, twice in each of 8 modules; I suppose a very large `n`, and did not look at the values.
+- **The 38 programs that at first had no comparable case are explained.** The first run gave `none:external` for all 40 inputs in 38 programs, the repeated run in none, on one commit. The generator had changed in between: the test was `m.has("a")` at first, and `Map.has` had no model before T-P6-328. With `m.has("a")` put back, e5d918460 gives the same 76 lines as the first run (38 programs with all 40 cases, 38 with some), and none is different. The edit itself is not recorded: this is a reconstruction whose result fits in every line.
+- **What this search could not see:** T-P6-787 (a spread over a value whose type argument has `undefined`) was wrong on main and none of these programs had such a type. Every program here is one module, no statement stands in a generic function, and the flag was on only for the spreads. A list of the accepted forms that no program makes follows, with new programs for them.
