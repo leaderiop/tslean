@@ -1,6 +1,6 @@
 ---
 id: T-P6-765
-title: "A test file that was red alone and green in vitest keeps its real time, so the longest files go first"
+title: "In a suite the changed test files go first, then the longest, also one that was red alone"
 phase: P6
 lane: process
 status: claimed
@@ -19,15 +19,28 @@ evidence: []
 ccr: null
 ---
 
-# T-P6-765 — A test file that was red alone and green in vitest keeps its real time, so the longest files go first
+# T-P6-765 — In a suite the changed test files go first, then the longest, also one that was red alone
 
 > **Filed 2026-12-31 under PROTOCOL §16** (O3) by a091-successor-2, on the coordinator's order.
 
 ## Goal
-The files that run alone go longest first, also one whose last run alone was red.
+The files that run alone go longest first, also one whose last run alone was red. In a gate, the files that changed themselves go before them, so that a fault of the change is seen after a minute or two.
 
 ## Why
 A file that was red alone and then green in vitest is recorded with 0 ms (`settle` in `scripts/lib/test-reuse.mjs`), so it goes last the next time. `analyze-lean-replay` ran by itself at the end of `cli-suite` in both gates of 2026-12-31, 05:13 CET, for 199 and 195 s. Computed from the logs, the longest first gives 1,878 s for 2,069, 881 s for 1,045, and nothing in the third gate looked at (04:35), where no such file ran last.
+
+## The changed files first (coordinator, 2026-12-31)
+Two recordings that no row asked for any more were found only by `assumption-texts.test.ts`, after 3 minutes of a gate (T-P6-762). So the files whose own text or list of recordings changed go first: at most as many as there are places, the longest of them; the other changed files follow by length with the rest.
+
+Replayed with the logs of three gates, 300 random draws for each number of changed files, 8 places, 16 GiB. The change of the computed time of the suite, mean:
+
+| gate (end, CET) | longest first | 1 changed | 3 | 8 | 20 |
+|---|---|---|---|---|---|
+| place 1, 04:35 | 1,819 s | -3.3 % | -3.4 % | -3.5 % | -3.5 % |
+| place 1, 05:13 | 1,878 s | +3.3 % | +4.6 % | +3.7 % | +3.6 % |
+| place 2, 05:13 | 882 s | -0.8 % | +3.4 % | +6.6 % | +6.2 % |
+
+The worst single draw was +23 %. Up to 8 changed files end on average after 64 to 110 s, without this after 654 to 1,392 s. The coordinator accepts a suite that is a few percent longer for that. One place for the changed files, one after the other, costs less and gives away most of the gain: 8 of them end after 307 to 1,053 s.
 
 ## Looked at and not done: 24 GiB for the cli suite
 From the logs of the same three gates, no new runs: memory holds the number of files at once down for 78 to 91 % of the computed time, the eight places for 4 to 8 %. With a limit of 24 GiB for 16 the computed time falls by 27 to 34 %. The coordinator's rule for a larger share: at least 16 GiB left after the 24 and all reservations, and under 2 % of the last minute lost to waits for memory. By the lines of the 15 starts of this suite in a landing that are kept (2026-12-30 23:34 to 12-31 05:42), at most 4 would have got it: 15 had 40 GiB available, 4 were under 2 %. What was reserved is not in those lines, so 4 is an upper bound. The coordinator asked for half, so the limit stays at 16 GiB.
@@ -35,10 +48,15 @@ From the logs of the same three gates, no new runs: memory holds the number of f
 The peaks hold no page cache: `memoryOfTree` adds `RssAnon`, `RssShmem` and `VmSwap`. The 6.8 GiB of `verdict` are memory of its processes (its last twelve peaks: 6,727 to 6,941 MiB).
 
 ## Plan
-The record gets the time that the run alone took.
+1. The record gets the time that the run alone took.
+2. A file has changed when its text is not that of its newest record, or its list in `packages/translate/test/recorded/requests` is not. In a check of a commit of main nothing counts as changed.
 
 ## Acceptance
 - [ ] A row: a file that was red alone and green in vitest starts by its real time the next time, before a shorter one; red without the change
+- [ ] A row: a short file whose text changed starts before a longer one that did not; one whose list of recordings changed too; red without the change
+- [ ] A row: of more changed files than places only so many go first, the longest of them, and the rest follow by length
+- [ ] A row: in a check of a commit of main the order is the longest first
+- [ ] The first five gates, by obj-O3: the seconds from the start of the suite until the last changed file of the front has its result
 - [ ] `pnpm check` exits 0
 
 ## Handoff log
