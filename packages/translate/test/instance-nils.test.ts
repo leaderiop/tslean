@@ -89,6 +89,8 @@ it("the place of a read is what the local, the callee, the field or the member w
   expect(chained(list(num), (x) => first(x, or("both")))).toContain(one)
   expect(chained(fn(undef), () => call("x", or("undef")))).toContain(only)
   expect(chained(fn(or("null")), () => call("x", or("both")))).toBeUndefined()
+  const maybe = or("undef", fn(undef))
+  expect(lost([{ k: "let", id: "g", name: "g", mutable: false, type: maybe, init: ref("z", maybe) }, read(call("g", or("undef")))])).toContain(only)
   // Converted from the type of the place: a local, a parameter, a field, a member of a tuple, a call, an element that has other values.
   expect(lost([read(ref("x", or("undef")))], { x: undef })).toBeUndefined()
   expect(lost([read(field(ref("x", at("Nil")), or("undef")))], { x: at("Nil") })).toBeUndefined()
