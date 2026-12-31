@@ -656,6 +656,9 @@ export const landingWaits = (dir = defaultSlotDir(), counts = (run) => run.train
 /** A landing waits for this run: one of its gate, or a generator that its place runs before the gate (T-P6-662, PROTOCOL §9.2). */
 const forLanding = (run) => run.train === true || run.generator === true
 
+/** Does a landing, one of its generators or a full check run or wait now? Between two runs of a gate the answer can be no. For work that need not start today (scripts/net.mjs, T-P6-749). */
+export const landingIsHere = (dir = defaultSlotDir()) => [...queue(dir).filter((run) => !ownerProvablyDead(run)), ...liveRuns(dir)].some((run) => forLanding(run) || (run.kind === "full" && run.low !== true))
+
 /**
  * Must a live suite of a task, in the queue since `since`, end for a landing (T-P6-662)? Not when it has been there for `LOW_YIELD_MS`: such a run starts beside
  * landings that follow one another for hours, and would be ended again and again.

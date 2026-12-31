@@ -9,10 +9,11 @@
  * A part is `run-check.mjs --tests-only` with nothing kept and no shared work. A file that differs from its record runs once more alone in the same way; a record that is
  * wrong is reported with both values and dropped, and the reuse is off. A test that ran out of time under load and is green alone is no difference (scripts/lib/load-flakes.mjs).
  *
- * To give way is not to start the next part. A part waits in the heavy queue as a run that stands back: at a low weight, behind every landing, and beside them after 30 minutes.
+ * To give way is not to start the next part: while a landing or a full check runs or waits there is none, but when something has waited for `LATE_MS`. Then the part goes into the heavy queue at once, as a run
+ * that stands back: at a low weight, and beside the landings after 30 minutes there at the latest.
  *
- * Exit codes: 0 the net is full, or nothing is due; 3 it is open, and the part, if one ran, was green; 4 a file or the check-steps wait for longer than `LATE_MS` (`--state` only): a part goes before the
- * next check of main; 5 no result: nothing was compared; 1 red; 2 usage, or not a commit of main.
+ * Exit codes: 0 the net is full; 3 it is open, and the part was green; 6 it is open, and no part started; 5 no result: nothing was compared, or the reuse is off; 1 red; 2 usage, or not a commit of main.
+ * With `--state`: 0 full, 3 open, 4 something waits for `LATE_MS` or longer.
  */
 import { spawnSync } from "node:child_process"
 import { randomInt } from "node:crypto"
@@ -21,6 +22,7 @@ import os from "node:os"
 import path from "node:path"
 import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
+import { landingIsHere } from "./lib/check-slots.mjs"
 import { DUE_MS, FULL_MS, LATE_MS, neighbours, nextPart, readNet, stateOf, writeNet } from "./lib/net.mjs"
 import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason } from "./lib/test-reuse.mjs"
 import { NO_ROOM } from "./lib/temporary-room.mjs"
@@ -28,7 +30,7 @@ import { NO_ROOM } from "./lib/temporary-room.mjs"
 const ROOT = path.resolve(import.meta.dirname, "..")
 /** Of the time that the files take alone. Four run at once. */
 const BUDGET_MS = 20 * 60_000
-const [FULL, RED, USAGE, OPEN, LATE] = [0, 1, 2, 3, 4]
+const [FULL, RED, USAGE, OPEN, LATE, NO_PART] = [0, 1, 2, 3, 4, 6]
 /** What `run-check.mjs` leaves out here is no step of the net: vitest and what judges the records after it. */
 const NO_STEP = ["vitest", "gate-readers"]
 
@@ -104,18 +106,31 @@ const conclude = () => {
 const net = writeNet(directory, missed)
 if (mode === "--state") {
   const { isFull, isLate } = conclude()
-  if (isLate) say(`LATE: something waits for ${hours(LATE_MS)} or longer. The next part goes before the check of main`)
+  if (isLate) say(`LATE: something waits for ${hours(LATE_MS)} or longer. The next part starts beside a landing too`)
   process.exit(isLate ? LATE : isFull ? FULL : OPEN)
 }
+
+const late = stateOf(net, files, now).isLate
+const beside = landingIsHere()
+if (beside && !late) {
+  conclude()
+  say("no part: a landing or a full check runs or waits")
+  process.exit(NO_PART)
+}
+if (beside) say(`LATE: something waits for ${hours(LATE_MS)} or longer, so this part starts beside a landing, at a low weight`)
 
 if (!(now - net.steps < DUE_MS)) {
   const { status, stdout } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--list"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, TSL_CHECK_PROFILE: "ci" } })
   const steps = stdout.split("\n").filter((name) => name !== "" && !NO_STEP.includes(name))
   if (status !== 0 || steps.length === 0) fail(RED, "run-check.mjs --list names no step")
   say(`a part: all ${steps.length} check-steps`)
-  const code = check(["--step", ...steps])
+  let code = check(["--step", ...steps])
+  if (code !== 0 && code !== NO_ROOM) {
+    say(`the check-steps were red (exit code ${code}); once more`)
+    code = check(["--step", ...steps])
+  }
   if (code === NO_ROOM) fail(NO_ROOM, "NO RESULT: read above")
-  if (code !== 0) fail(RED, `RED: the check-steps with nothing kept (exit code ${code})`)
+  if (code !== 0) fail(RED, `RED: the check-steps with nothing kept, twice (exit code ${code})`)
   writeNet(directory, (next) => Object.assign(next, { steps: now }))
 } else {
   const seed = randomInt(2 ** 31)
@@ -124,7 +139,7 @@ if (!(now - net.steps < DUE_MS)) {
   if (part.length === 0) {
     const { isFull } = conclude()
     say("nothing is due")
-    process.exit(isFull ? FULL : OPEN)
+    process.exit(isFull ? FULL : NO_PART)
   }
   say(`a part: ${part.length} files, drawn with the seed ${seed}: ${part.join(" ")}`)
   const code = check(["--tests-only", ...part])

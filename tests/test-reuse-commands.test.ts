@@ -183,9 +183,16 @@ describe.runIf(linux)("the commands", () => {
     const steps = (hours: number) => writeNet(store, (next) => Object.assign(next, { steps: Date.now() - hours * 3_600_000 }))
     steps(1) // the steps of the real repository have nothing to judge here
     const none = net()
-    expect(none, none.text).toMatchObject({ status: 3 })
+    expect(none, none.text).toMatchObject({ status: 6 })
     expect(none.text).toContain("have no record of this tree")
     expect(run().status).toBe(0)
+    // A landing waits: no part, until something waits for 36 hours.
+    const ticket = path.join(dir, "slots", "wait-a")
+    put(path.relative(root, ticket), JSON.stringify({ kind: "suite", train: true, token: "a", pid: process.pid, startedAt: Date.now() }))
+    const waits = net()
+    expect(waits, waits.text).toMatchObject({ status: 6 })
+    expect(waits.text).toContain("net: no part: a landing or a full check runs or waits")
+    rmSync(ticket)
     const part = net()
     expect(part, part.text).toMatchObject({ status: 0 })
     expect(part.text).toMatch(/net: a part: 4 files, drawn with the seed \d+: /)
