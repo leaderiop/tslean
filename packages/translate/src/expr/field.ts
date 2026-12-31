@@ -13,14 +13,14 @@ import { isOptionType, isUnitType } from "../types.ts"
 import { constantsOf, tagTerm, unionOf } from "../unions.ts"
 import { unknownExtractor } from "../unknown-match.ts"
 import { carrierAt } from "./absentable.ts"
-import { bothOption, fieldTypeOf, hasProperty, isOptionFieldOf, lengthRowOf, localType, mapReceiver, plainObjectOf, presentType, tupleOf, typeName } from "./declared-types.ts"
-import { presentStored, storedReceiver } from "./held.ts"
+import { bothOption, fieldTypeOf, isOptionFieldOf, lengthRowOf, localType, mapReceiver, plainObjectOf, presentType, tupleOf } from "./declared-types.ts"
+import { presentStored, requireProperty, storedReceiver } from "./held.ts"
 import { emitIndex } from "./index-read.ts"
 import { memberNarrowed, memberNarrowing, narrowedVariant, refuseMemberWhole, someVariants, variantNarrowing } from "./narrowing.ts"
 import { emitOperand } from "./operand.ts"
 import { chainOption } from "./optional-chain.ts"
 import { emitPlainObjectRead } from "./plain-object.ts"
-import { emitOptionTag, optionTagOf, storedUnionTag, unionConstantFn } from "./tag-reads.ts"
+import { emitOptionTag, libraryTag, optionTagOf, storedUnionTag, unionConstantFn } from "./tag-reads.ts"
 import { sameTypeText } from "./type-relations.ts"
 
 /** The read `o.f` or `o?.f`. */
@@ -48,6 +48,8 @@ export function emitField(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx:
     // The receiver is still evaluated: a call may throw, and a cast to the variant may fail.
     return { bindings: (member ?? ctx.emit.expr(expr.obj, ctx)).bindings, doc: raw(tagTerm(constant)) }
   }
+  const library = libraryTag(expr.obj, expr.name, ctx)
+  if (library !== undefined) return library
   // The tag of an option of a union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`) is the option of
   // the union's tag: absent when `u` is (T-P2-81). A projection on the `Option` itself does not elaborate.
   const optionTagged = optionTagOf(expr, ctx)
@@ -82,9 +84,7 @@ export function emitField(expr: Extract<TsirExpr, { readonly k: "field" }>, ctx:
     return { bindings: present.bindings, doc: raw(`(_root_.Option.map (fun _ => ${render(arity)}) ${arg(present.doc)})`) }
   }
   const held = presentType(expr.obj.type, ctx)
-  if (!hasProperty(held, expr.name, ctx)) {
-    return refuse("TSL-E500", `the field \`.${expr.name}\` has no emission here: the value is a \`${typeName(held, ctx)}\`, which has no such field in the model (a type predicate or an intersection claims it)`)
-  }
+  requireProperty(held, expr.name, ctx)
   // `o?.f` maps the projection over the option. A link after the `?.` one
   // (`o?.a.f`) is the same walk: the checker accepts a plain `.f` on the
   // chain's `T | undefined` only because the chain short-circuits, and the

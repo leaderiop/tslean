@@ -231,6 +231,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/marked-optional-at-open-union.test.ts",
   "packages/translate/test/nilable-operand-of-or.test.ts",
   "packages/translate/test/reads-across-foreign-code.test.ts",
+  "packages/translate/test/tag-of-an-option-or-a-result.test.ts",
   "packages/translate/test/untyped-chain-in-nullish.test.ts",
   "packages/translate/test/operations.test.ts",
   "packages/translate/test/optional-chain-in-union-test.test.ts",

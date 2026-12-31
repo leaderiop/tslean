@@ -5,6 +5,7 @@ import type { Emission } from "../emission.ts"
 import { raw } from "../leandoc.ts"
 import { projName } from "../names.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { taggedConstructors } from "../types.ts"
 import { constantsOf, ctorName, tagFnName, tagTerm, unionOf } from "../unions.ts"
 import { fieldTypeOf } from "./declared-types.ts"
 import { claimedPlace, heldRecord, presentStored } from "./held.ts"
@@ -36,6 +37,21 @@ export function unionConstantFn(union: NonNullable<ReturnType<typeof unionOf>>, 
   return `(fun v => match v with ${union.variants.map((v, i) => `| ${ctorName(ctx.lean, union, v.tag)} _ => ${tagTerm(said[i]!)}`).join(" ")})`
 }
 
+/** The Lean function from a value of the library type `type` to its property `name`, where that is its tag ({@link taggedConstructors}, T-P6-267). */
+export function libraryTagFn(type: TsirType, name: string, ctx: DeclarationScope): string | undefined {
+  const present = declResolver(declsOf(ctx)).resolve(type)
+  const tagged = name === "_tag" ? taggedConstructors(present) : undefined
+  return tagged === undefined ? undefined : `(fun v => match v with ${tagged.map(([made, tag]) => `| ${made} => ${tagTerm(tag)}`).join(" ")})`
+}
+
+/** The read of the tag of `value`, a present value of a library type ({@link libraryTagFn}). */
+export function libraryTag(value: TsirExpr, name: string, ctx: DeclarationScope): Emission | undefined {
+  const read = libraryTagFn(value.type, name, ctx)
+  if (read === undefined) return undefined
+  const subject = ctx.emit.expr(value, ctx)
+  return { bindings: subject.bindings, doc: raw(`(${read} ${arg(subject.doc)})`) }
+}
+
 /** The test `x._tag === "<wanted>"` of a value of a union, or of a variant of one, that a field other than `_tag`
  * discriminates (or of an option of either), as the comparison of the field read `x._tag` it is in the source (T-P6-158):
  * the variant record holds `_tag`, and the read of a value that may be any variant is refused. The union's `tsTag`, or
@@ -57,12 +73,14 @@ export function tagFieldComparison(expr: Extract<TsirExpr, { readonly k: "typeTe
 }
 
 /** How the tag `name` of the present value of `type`, an option of a tagged union (`u?._tag`, `s?.success` on
- * `U | undefined`, T-P2-81) or of one variant of it (T-P6-140: the constructor carries the tag, the variant's record does
+ * `U | undefined`, T-P2-81), of an `Option` or a `Result` of `effect` (T-P6-267), or of one variant of it (T-P6-140: the constructor carries the tag, the variant's record does
  * not), is read: the Lean function from the payload. `undefined` for any other type or name. */
 export function optionTagFn(type: TsirType, name: string, ctx: DeclarationScope): string | undefined {
   if (type.k !== "option") return undefined
   const union = unionOf(type.some, declsOf(ctx))
   if (union !== undefined) return unionConstantFn(union, name, ctx)
+  const library = libraryTagFn(type.some, name, ctx)
+  if (library !== undefined) return library
   const constant = constantsOf(type.some, declsOf(ctx)).get(name)
   return constant === undefined ? undefined : `(fun _ => ${tagTerm(constant)})`
 }

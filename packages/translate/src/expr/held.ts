@@ -7,7 +7,7 @@ import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { typeofNarrowing, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType } from "../types.ts"
-import { fieldNames, fieldTypeOf, localType, ofPresent, presentType, receiverTuple, recordMember } from "./declared-types.ts"
+import { fieldNames, fieldTypeOf, hasProperty, localType, ofPresent, presentType, receiverTuple, recordMember, typeName } from "./declared-types.ts"
 import { claimsAnotherKind, sameHeldType, sameLeanType, sameTypeText } from "./type-relations.ts"
 
 /* What the place an expression reads holds, whatever type the checker gives the read. */
@@ -191,6 +191,12 @@ export function assignedType(id: string, declared: TsirType | undefined, ctx: De
   if (holds === undefined || declared === undefined) return undefined
   const held = presentType(holds, ctx)
   return claimedRecord(held, presentType(declared, ctx), ctx) !== undefined || claimsUnion(held, declared, ctx) ? holds : undefined
+}
+
+/** Refuses the read of the property `name` of a value of the present type `held` that has none in the model ({@link hasProperty}). */
+export function requireProperty(held: TsirType, name: string, ctx: DeclarationScope): void {
+  if (hasProperty(held, name, ctx)) return
+  refuse("TSL-E500", `the field \`.${name}\` has no emission here: the value is a \`${typeName(held, ctx)}\`, which has no such field in the model (a type predicate or an intersection claims it)`)
 }
 
 /** Refuses the read of the field `name`, which the record `held`, or the one that it may be, does not declare. */

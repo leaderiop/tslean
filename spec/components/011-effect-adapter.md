@@ -233,7 +233,9 @@ produces a typed failure (`either_no_typed_failure`,
 `Success` ↦ `right`. It recognizes Effect's `Option.Option<A>` (origin
 `pkg:effect/Option#Option`; `_tag: "Some"` with field `value`, and
 `_tag: "None"`) as Lean's `Option A`. `Either` is defined by the adapter
-module (`TsLean.Lib.Effect.Either`); the core has none.
+module (`TsLean.Lib.Effect.Either`); the core has none. The read of `_tag` of either is the tag of the constructor that the Lean
+value has, compared with a literal or not, and through `?.` too (T-P6-267). A read of the payload (`value`, `success`,
+`failure`) has no emission and is refused (`TSL-E500`), also after a test of the tag.
 
 **Library-internal constructors.** No §4 row introduces a defect or an
 out-of-model failure. `die`, `outOfModel`, `service` and `ofJs` are

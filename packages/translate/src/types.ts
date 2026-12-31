@@ -166,6 +166,15 @@ function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: Typ
   return undefined
 }
 
+/** The constructors of the Lean type of a library type whose values say with `_tag` which member they are, each as a pattern with its tag
+ * (EL-COMP-011 §4, T-P6-267); `undefined` for any other type. */
+export function taggedConstructors(type: TsirType): ReadonlyArray<readonly [pattern: string, tag: string]> | undefined {
+  if (type.k !== "lib") return undefined
+  if (type.model === "pkg:effect/Option#Option") return [["some _", "Some"], ["none", "None"]]
+  if (type.model === "pkg:effect/Result#Result") return [["TsLean.Lib.Effect.Either.right _", "Success"], ["TsLean.Lib.Effect.Either.left _", "Failure"]]
+  return undefined
+}
+
 /** Can the Lean type of `type` double: is it written with the text of several types in it? That of another library type is `TsLean.TslValue`. */
 export const isWrittenWithParts = (type: TsirType): boolean => canDouble(type) && (type.k !== "lib" || EFFECT_ADAPTER_MODELS.has(type.model))
 

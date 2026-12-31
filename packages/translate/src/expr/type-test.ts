@@ -11,9 +11,9 @@ import { hasDateMember, hasRecordMember, typeofAsFnName, typeofFnName, typeofUni
 import { constantsOf, tagFnName, unionOf } from "../unions.ts"
 import { presentType, tupleOf } from "./declared-types.ts"
 import { testedCarrier } from "./fallible.ts"
-import { heldType, refuseField } from "./held.ts"
+import { heldType, refuseField, requireProperty } from "./held.ts"
 import { emitOperand } from "./operand.ts"
-import { emitOptionTag, optionRecordTag, optionTagFn, storedUnionTag, tagFieldComparison } from "./tag-reads.ts"
+import { emitOptionTag, libraryTag, optionRecordTag, optionTagFn, storedUnionTag, tagFieldComparison } from "./tag-reads.ts"
 import { optionTest } from "./truthiness.ts"
 
 /* `typeof`, `instanceof`, `Array.isArray` and the tests of a tag or a nil. */
@@ -48,8 +48,13 @@ export function emitTypeTest(expr: Extract<TsirExpr, { readonly k: "typeTest" }>
     if (constant !== undefined) return { bindings: ctx.emit.expr(expr.arg, ctx).bindings, doc: ident(constant === wanted ? "true" : "false") }
     if (tupleOf(expr.arg.type, ctx) !== undefined) return refuse("TSL-E500", "a `_tag` test of a tuple has no emission (a tuple is a product, not a record)")
     // A plain record with a `_tag` field: an ordinary string comparison. One without it is claimed to have it (T-P6-225).
-    const tagged = recordOf(presentType(expr.arg.type, ctx), declsOf(ctx))
+    const library = libraryTag(expr.arg, "_tag", ctx)
+    if (library !== undefined) return { bindings: library.bindings, doc: paren(binop("==", library.doc, literal)) }
+    const present = presentType(expr.arg.type, ctx)
+    const tagged = recordOf(present, declsOf(ctx))
     if (tagged !== undefined && !tagged.fields.some((f) => f.name === "_tag")) refuseField("_tag", expr.arg.type, ctx)
+    // No other value has one, whatever is claimed of it (T-P6-267).
+    requireProperty(present, "_tag", ctx)
     const subject = ctx.emit.expr(expr.arg, ctx)
     return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
   }
