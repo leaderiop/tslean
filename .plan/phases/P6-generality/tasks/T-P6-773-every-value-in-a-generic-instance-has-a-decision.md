@@ -3,7 +3,7 @@ id: T-P6-773
 title: "Every value that a generic instance uses has a decision in the code: a new kind of node or library form without one does not compile"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O6
 claimed_at: "2026-12-31T07:43Z"
 size: M
@@ -88,3 +88,12 @@ T-P6-767 converts what an instance reads from the type of its place to the type 
 - **Against Node, on 169c1f33a:** the 1,207 generated results are equal again, and 352 of 356 values of the reviewer's functions and of new ones of mine. The other 4 are one function through `join`, which the model does not evaluate; none differs. The 424 probe values of the entry above were not run again.
 - **Recorded programs:** the same 30 texts of 569 programs change as before the repair. The status or code changes for 68 declarations, all in the fixtures of `generic-instance-uses` and `instance-nils/only-nils.ts`.
 - **For the hold (wide):** as above.
+
+### 2026-12-31T10:32Z · obj-O1-rev-262 · review → done
+- **Approved:** 6b118e2df; the code is 42c8c3fc3 and 169c1f33a.
+- **Kind of change:** wide (PROTOCOL §9.2): what every generic instance emits, `??` with an option as result, and a list of nils. **Open when I write this:** the whole suites of translate, cli and drt, `lean-of-recordings`, the throw-free shares, the generators and `record-tsir --check` on the joined head. It stands on T-P6-767 and lands after it. The landing merges only when they are green.
+- **The fault that I found at 0ee48af46, a wrong value:** a field that holds only `null`, read behind `?.` in an instance, answered `undefined`. Twelve functions of mine showed it; the refusal that this task takes out had caught all of them. At 6b118e2df all twelve are refused by name, in `meet`, which every narrowed read goes through.
+- **Read:** `claims.ts`, `facade.ts` and `emit.ts` whole, the other source by its diff, the repair by its diff. `RESULT_FOLLOWS` says for `find`, `at` and `Map.get` one element, for `filter`, `slice` and the sorts a list, and the rest gives a type of its own or what a callback gives.
+- **By me in the real Lean compiler against Node, at 0, 1, 2, 3 and 30:** 80 functions at 0ee48af46 and 16 new ones at 6b118e2df, all equal: nils in lists, records, tuples and maps, `find`, `filter`, `slice`, `at`, loops, casts, `?.` over `undefined`, a number and a text, unions by `typeof` and by tag, a wider `let` and result, lists of lists, `flat`, `concat`, spreads, `reduce`. One more goes through `join`, which has no model and cannot be compared. Many others are refused by name.
+- **By the author on 169c1f33a:** the 5 test files that the branch adds or changes and 100 older ones that a search finds for what changed: 105 files, 2,044 tests, green; I read the counts in the output file. 1,207 generated results equal, 4 of 5 mutants of the repair killed, the four gate parts. The author ran my 80 functions again on the repaired code: equal.
+- **Not shown:** that no place is left. The switch and the table make a new kind or form ask for a decision; a wrong decision is found only by rows and comparisons.
