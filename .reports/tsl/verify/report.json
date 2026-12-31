@@ -14223,6 +14223,49 @@
         "a:unread-code.debugger"
       ],
       "build": "built",
+      "deps": [
+        "t:apps/policy-relationship-signature.ts#Record-2d9b305be449"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/policy-relationship-signature.ts#Record_tagFieldsNameParams-e5d856c31d4d",
+      "kind": "type",
+      "level": {
+        "next": "a type is not run, so Node says nothing of it",
+        "opaque": [],
+        "reached": "L2"
+      },
+      "modelFault": "none",
+      "module": "apps/policy-relationship-signature.ts",
+      "node": null,
+      "opaques": [],
+      "span": null,
+      "stops": [],
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsNameParamsᵤ002De5d856c31d4d",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:declared-types.1",
+        "a:realm.1",
+        "a:realm.10",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:realm.7",
+        "a:realm.8",
+        "a:realm.9",
+        "a:unread-code.debugger"
+      ],
+      "build": "built",
       "deps": [],
       "extraction": {
         "codes": [],
@@ -41697,7 +41740,7 @@
       },
       {
         "path": "apps/policy-relationship-signature.ts",
-        "tsirHash": "0b27f102597c5466fd066ea77eac1fdd02c59110d22d3e574599240a17ab1560"
+        "tsirHash": "01563c6e99b147dd8829df6cf5a54a68800519d5b9317d23c16afaceaca1ace8"
       },
       {
         "path": "apps/policy-trees.ts",
@@ -41795,7 +41838,7 @@
       "step": "extract"
     },
     {
-      "detail": "53 modules (TSIR tsir/0.21, strict decoder), 462 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "53 modules (TSIR tsir/0.21, strict decoder), 463 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -41826,10 +41869,10 @@
     "L3": 134,
     "L4": 37,
     "L5": 58,
-    "built": 462,
-    "declarations": 470,
+    "built": 463,
+    "declarations": 471,
     "declarationsWithProvenTheorems": 267,
-    "extracted": 462,
+    "extracted": 463,
     "extractionRefused": 8,
     "proven": 956,
     "provenNotCompared": 0,
@@ -41837,7 +41880,7 @@
     "theorems": 956,
     "theoremsAboutNoDeclaration": 182,
     "theoremsWithExternalHypotheses": 0,
-    "translated": 462,
+    "translated": 463,
     "translationRefused": 0,
     "unproven": 0
   },
