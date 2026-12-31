@@ -127,7 +127,7 @@ Seconds from the start of a suite until the last changed file at its front had i
 | be857b503 | front | 3 | 58 s | 1,581 s |
 | 37cf10c3e | script tests | 1 | 22 s | 741 s |
 
-- In nine of the ten, the changed files had answered before half of the suite's time was over; in six, within a fifth of it. The tenth is drt, whose front was its longest files.
+- In nine of the ten, the changed files had answered before half of the suite's time was over; in seven, within a fifth of it. The tenth is drt, whose front was its longest files.
 - The front ends with its longest file. That is why the script tests took 746 and 775 s: a long file was among the changed ones.
 - Not known: what the same gates would have taken without the front. No gate was run both ways, and none of the ten had a red file, so no saved time is shown here.
 - Of be857b503 only the suite that had ended by 15:40 is here.
