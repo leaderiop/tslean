@@ -92,3 +92,13 @@ export function namedKeys(n: number): number {
   for (const k of x) if (k !== "") c++
   return c + (y.get("a") ?? 0)
 }
+interface Box<T> { readonly held: T }
+const boxed = <T>(held: T): Box<T> => ({ held })
+const opened = <T>(b: Box<T>): T => b.held
+/** Each call has a box of its own. */
+export function boxes(n: number): number {
+  const d: Readonly<Record<string, number>> = { a: n }
+  const m: ReadonlyMap<string, number> = new Map([["a", n], ["b", 2]])
+  const k: ReadonlyMap<number, number> = new Map([[n, 5]])
+  return (opened(boxed(d))["a"] ?? 0) + opened(boxed(m)).size + (opened(boxed(k)).get(n) ?? 0) + opened(boxed(n)) + opened(boxed("abc")).length
+}

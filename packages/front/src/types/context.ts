@@ -419,9 +419,9 @@ class TypeMapCaches {
   /** The declaration chosen for an instantiation of a generic interface that re-entered itself while it was being
    * expanded (T-P0-31): checker type id → the instantiation's declaration id, registered when the outer expansion ends. */
   readonly recursiveInstances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
-  /** The registered declarations of recursive generic instantiations (T-P0-31): checker type id → declaration id, so a
+  /** The registered declarations of generic instantiations (T-P0-31): {@link instanceHandle} → declaration id, so a
    * later mention of the same instantiation is a `ref`, never a second expansion. */
-  readonly instances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
+  readonly instances: Map<string, TypeId> = new JournaledMap<string, TypeId>(this.#journal)
   /** What the collection chose for each tagged union an alias of the module declares, by the alias's name, before any field maps
    * (T-P6-208): the record of the variant of each tag (`chooseVariants`). */
   readonly chosenVariants: Map<string, ReadonlyMap<TsirTag, { readonly id: TypeId; readonly name: string }>> = new JournaledMap(this.#journal)
@@ -840,6 +840,20 @@ export const declaredSince = (ctx: TypeMapContext, checkpoint: TypeMapCheckpoint
  * repository root and record id: what their own module's collection registered for them ({@link recordClassOf}). A
  * function of the program alone, so it is never rolled back with a module's caches. */
 export const importedRecordClasses = new WeakMap<CheckerAdapter, Map<string, RecordClassMembers>>()
+
+const bindingNumbers = new WeakMap<object, number>()
+let bindingCount = 0
+
+/** What tells an instantiation from another: the checker's type, and the arguments of the function whose instance is being lowered. The
+ * checker has one type for the `Box<T>` that `<T>(held: T): Box<T>` returns, whatever `T` is at a call (T-P6-740). */
+export function instanceHandle(ctx: TypeMapContext, type: CheckerType): string {
+  const id = String(ctx.adapter.typeId(type))
+  const { typeBindings } = ctx
+  if (typeBindings === undefined) return id
+  let bindings = bindingNumbers.get(typeBindings)
+  if (bindings === undefined) bindingNumbers.set(typeBindings, (bindings = bindingCount++))
+  return `${id} ${bindings}`
+}
 
 /** An instantiation of a generic interface (T-P0-31): the generic's symbol id and declared name (`declaredName`), and its type arguments in the
  * checker's order (those of enclosing declarations first, then its own). */

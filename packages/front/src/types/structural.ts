@@ -10,7 +10,7 @@ import { isEsLibraryPath } from "../origin.ts"
 import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { accessorRefusal } from "../ownership/realm.ts"
 import { instanceKey } from "../mono.ts"
-import { caches, checkpointTypeMap, declarations, declareType, isOfAnotherModule, mapType, noteDeclSite, noteRefusedType, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
+import { caches, checkpointTypeMap, declarations, declareType, instanceHandle, isOfAnotherModule, mapType, noteDeclSite, noteRefusedType, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, GenericInstance, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
 import { declaredName, declaredTypeNames, DEFAULT_EXPORT, symbolKeyOf } from "./names.ts"
@@ -265,7 +265,7 @@ export function mapObject(
   const handleId = ctx.adapter.typeId(type)
   const instance = genericInstance(ctx, type)
   if (instance !== undefined) {
-    const registered = caches(ctx).instances.get(handleId)
+    const registered = caches(ctx).instances.get(instanceHandle(ctx, type))
     if (registered !== undefined) {
       const ref: TsirType = { k: "ref", decl: registered }
       noteReusedSites(ctx, ref, at)
@@ -340,7 +340,7 @@ export function mapObject(
     const declared = genericInstanceDeclaration(ctx, recursive, fields, at)
     if (isDiagnostic(declared)) return declared
     noteRecord(ctx.adapter, declared, fields)
-    caches(ctx).instances.set(handleId, recursive)
+    caches(ctx).instances.set(instanceHandle(ctx, type), recursive)
     return { k: "ref", decl: recursive }
   }
   const key = memberKey(ctx, type)
@@ -352,7 +352,7 @@ export function mapObject(
     if (named !== undefined) {
       if (isDiagnostic(named)) return named
       noteRecord(ctx.adapter, named, fields)
-      caches(ctx).instances.set(handleId, named)
+      caches(ctx).instances.set(instanceHandle(ctx, type), named)
       return { k: "ref", decl: named }
     }
   }

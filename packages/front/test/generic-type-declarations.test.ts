@@ -178,3 +178,22 @@ describe("generic type declarations map by named instantiation (T-P6-13)", () =>
     expect(own.filter((d) => d.k === "record" && d.fields.some((f) => f.name === "z"))).toEqual([])
   })
 })
+
+it("each instance of a generic function has the instantiations of its own arguments (T-P6-740)", async () => {
+  const dir = "packages/front/test/fixtures/generic-type-instances"
+  const { program, outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot() })
+  expect(outcomes.filter((o) => o.status === "refused").map((o) => o.decl)).toEqual([])
+  const [module] = program.modules
+  const nameOf = (type: TsirType | undefined): string => (type?.k === "ref" ? type.decl.slice(type.decl.indexOf("#") + 1) : (type?.k ?? "none"))
+  const boxes = (fn: string) => Object.fromEntries((module?.functions ?? []).filter((f) => f.name.startsWith(`${fn}__`)).map((f) => [f.name, nameOf(fn === "open" ? f.params[0]?.type : f.result)]))
+  const each = (fn: string, generic: string, keys: readonly string[]) => Object.fromEntries(keys.map((key) => [`${fn}__${key}`, `${generic}__${key}`]))
+  const all = ["dict(str,num)", "map(num,num)", "map(str,num)", "num", "set(num)"]
+  expect(boxes("box")).toEqual(each("box", "Box", all))
+  expect(boxes("open")).toEqual(each("open", "Box", all))
+  const two = ["dict(str,num)", "map(str,num)"]
+  expect(boxes("twice")).toEqual(each("twice", "Pair", two))
+  expect(boxes("chain")).toEqual(each("chain", "Chain", two))
+  expect(new Set(Object.values(boxes("nest"))).size).toBe(2)
+  const held = new Map(module?.types.map((d) => [nameOf({ k: "ref", decl: d.id }), d.k === "record" ? d.fields[0]?.type : undefined]))
+  expect(two.map((key) => nameOf(held.get(boxes("nest")[`nest__${key}`] ?? "")))).toEqual(two.map((key) => `Box__${key}`))
+})
