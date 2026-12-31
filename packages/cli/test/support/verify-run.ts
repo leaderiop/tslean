@@ -110,9 +110,9 @@ export function removeScratch(): void {
 export type Report = {
   verdict: string
   steps: ReportStep[]
-  theorems: { name: string; status: string; kernelChecked: boolean; axioms: string[]; about: string[]; assumptions: string[]; boundaries: string[]; hypotheses: { kind: string; register: string | null; externals: string[] }[] }[]
+  theorems: { name: string; status: string; kernelChecked: boolean; axioms: string[]; about: string[]; callers: string[]; assumptions: string[]; boundaries: string[]; hypotheses: { kind: string; register: string | null; externals: string[] }[] }[]
   declarations: { id: string; extraction: { status: string }; translation: { status: string }; build: string; assumptions: string[]; theorems: { name: string; status: string }[] }[]
-  assumptions: { id: string; kind: string; level: string; decls: string[]; modules: string[] }[]
+  assumptions: { id: string; kind: string; level: string; statement: string; decls: string[]; modules: string[]; inputs?: { decl: string; takes: string[] }[] }[]
   project: { modules: { path: string; tsirHash: string }[]; claimLevels: Record<string, string> }
 }
 

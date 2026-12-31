@@ -72,7 +72,7 @@ const ROWS: Readonly<Record<string, { readonly lean: string; readonly hides: rea
   mayEnter_iff: { lean: "(u : User) : Access.mayEnter (ε := Empty) u = pure (!u.blocked) := by cases u with | mk b n => cases b <;> rfl", hides: [] },
   add_same: { lean: "(a b : JsNum) : Access.add (ε := Empty) a b = Access.add a b := rfl", hides: [] },
   through_outer: { lean: "(u : User) : Access.outer (ε := Empty) u = Access.outer u := rfl", hides: [] },
-  no_input: { lean: "(v : Unknown) : Access.anything (ε := Empty) v = Access.anything v := rfl", hides: [] },
+  no_input: { lean: ": Access.limit = Access.limit := rfl", hides: [] },
   // Nothing hidden: Lean's own instances, a variable of the statement, a decision, a type of the library, a private name.
   order: { lean: "(u : User) : size (Access.mayEnter u) ≤ 7 := by show size (pure (u.blocked == false)) ≤ 7; exact Nat.zero_le _", hides: [] },
   own_instance: { lean: "{α : Type} [LE α] (x : α) (h : x ≤ x) (u : User) : x ≤ x ∨ Access.mayEnter (ε := Empty) u = pure true := .inl h", hides: [] },
@@ -299,6 +299,7 @@ beforeAll(async () => {
 
 const theorem = (name: string): Theorem => report.theorems.find((t) => t.name === `HidProofs.${name}`)!
 const id = (name: string): string => `v:access.ts#${name}`
+const LISTS_ONLY = "an `unknown`: only that no list in it has an empty place"
 const inNode = (expression: string): unknown =>
   JSON.parse(runCommand(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", `import * as a from ${JSON.stringify(join(project, "access.ts"))}; console.log(JSON.stringify(${expression}))`]).stdout)
 
@@ -341,6 +342,8 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
         { decl: id("WideGate.same"), takes: ["this", "self"] },
         { decl: id("WideGate.shut"), takes: ["this"] },
         { decl: id("add"), takes: ["a", "b"] },
+        // Of an `unknown` one thing alone is assumed (T-P6-764).
+        { decl: id("anything"), takes: [`x (${LISTS_ONLY})`] },
         { decl: id("asked"), takes: ["ask"] },
         { decl: id("handKept"), takes: ["s"] },
         { decl: id("inner"), takes: ["user"] },
@@ -348,19 +351,19 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
         { decl: id("length"), takes: ["s"] },
         { decl: id("mayEnter"), takes: ["user"] },
         { decl: id("outer"), takes: ["user"] },
-        { decl: id("some"), takes: ["n"] },
+        { decl: id("some"), takes: [`x (${LISTS_ONLY})`, "n"] },
         { decl: id("table"), takes: ["the arguments of the functions it gives back"] },
       ])
       expect(entry.decls).toEqual(entry.inputs!.map((x) => x.decl))
     })
 
-    it("a theorem names what its statement reaches, exported or not; one that takes nothing, or an unknown, is not named", () => {
+    it("a theorem names what its statement reaches, exported or not; one that takes nothing is not named", () => {
       expect(theorem("through_outer").callers).toEqual(["inner", "mayEnter", "outer"].map(id))
       expect(theorem("through_outer").assumptions).toContain(CALLERS_ID)
       expect(theorem("no_input").callers).toEqual([])
       expect(theorem("no_input").assumptions).not.toContain(CALLERS_ID)
       const has = (name: string): boolean => report.declarations.find((d) => d.id === id(name))!.assumptions.includes(CALLERS_ID)
-      expect(["inner", "anything", "nothing", "limit"].map(has)).toEqual([true, false, false, false])
+      expect(["inner", "anything", "nothing", "limit"].map(has)).toEqual([true, true, false, false])
     })
 
     // Which declaration leads to which constant is not followed: `put` names no constant, and `run` takes nothing.
@@ -380,7 +383,7 @@ describe("ts-lean verify: what a PROVEN does not cover (T-P6-469)", () => {
 
     it("the printed report says both", () => {
       expect(printed).toMatch(/HidProofs\.through_outer: PROVEN · rests on .* · every caller of inner, mayEnter, outer passes values of the declared types · about a function never compared with Node/)
-      expect(printed).toContain("verify: assumed of 19 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)\n")
+      expect(printed).toContain("verify: assumed of 20 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). No list from a caller has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`\n")
       expect(printed).toMatch(/HidProofs\.kept_is_read: PROVEN · rests on .*c:callers.* · no wrong value changes kept( · |\n)/)
       expect(printed).toMatch(/verify: a wrong value could also change 3 constants that hold an object \(kept, shown, table\)\. It could come through \d+ declarations, and every theorem .*: .*\bput, run\b.*\n/)
     })
@@ -543,8 +546,8 @@ describe("what whoever has a value supplies later (T-P6-469)", () => {
   it.each<[string, TsirType, readonly string[]]>([
     ["a number", num, []],
     ["a function", fn(num), [LATER]],
-    ["a function of an unknown", fn(unknown), []],
-    ["a function that gives back one", fn(unknown, fn(num)), [LATER]],
+    ["a function of an unknown", fn(unknown), [`${LATER} (${LISTS_ONLY})`]],
+    ["a function that gives back one", fn(unknown, fn(num)), [LATER, `${LATER} (${LISTS_ONLY})`]],
     ["in a list", { k: "array", elem: fn(num), readonly: true }, [LATER]],
     ["in a set", { k: "set", elem: fn(num) }, [LATER]],
     ["in a tuple", { k: "tuple", elems: [num, fn(num)], readonly: true }, [LATER]],

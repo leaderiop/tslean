@@ -1217,6 +1217,13 @@ asked, since that answer could be wrong too. `takes` has
 - `the arguments of the functions it gives back`, for a function in its result or,
   of a constant, in its value.
 
+A list with an empty place is wrong too, although TypeScript takes one (T-P6-764):
+`[3, , 2]` for a `readonly (number | undefined)[]`, `new Array<number>(3)` for a
+`readonly number[]`. The model holds `undefined` in that place, and `every`, `some`,
+`filter`, `map` and `reduce` pass over it in Node, so a PROVEN `false` of
+`xs.every((v) => v !== undefined)` stands against `true`. The front end refuses each
+form that makes such a list (EL-COMP-014 §1), so one comes from a caller only.
+
 The entry has `state: { constants, through }` too (T-P6-560), for a wrong value can
 change a constant that holds an object. With `f = (s: null) => JSON.stringify(K, s)`,
 a call of `f` with a function hands `K` to it, and then `read = () => K.v` gives
@@ -1237,8 +1244,12 @@ is one, it lists `c:callers` and needs right values from all of `through`. The
 printed report has one line with the number and the names. Both lists are empty where
 one would be. The row of `read` does not list the entry.
 
-A parameter of the type `unknown` is not there: no value is wrong for it. A
-declaration that takes nothing else has no such row and does not list the entry.
+A parameter of the type `unknown` can be wrong by a list with an empty place alone.
+Its name in `takes` is followed by "(an `unknown`: only that no list in it has an
+empty place)", and so are `the arguments of the functions it gives back` where one of
+them is an `unknown`. For `state` such a value counts as right, since no program
+writes through it. A declaration that takes nothing is not there and does not list the
+entry.
 Only an entry of this kind has `inputs`; its `decls` are the same declarations.
 
 The other ways in which a wrong value can come, and what covers each:

@@ -1019,3 +1019,19 @@ describe("the ranks of declarations (T-P6-530)", () => {
     expect((await steps(800)) / (await steps(200))).toBeLessThan(5)
   })
 })
+
+// TypeScript takes `[3, , 2]` for a list and the model holds `undefined` there, so such an input would be a difference that no program makes.
+describe("a list that is drawn has no empty place (T-P6-764)", () => {
+  const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true })
+  const listsIn = (v: unknown): readonly (readonly unknown[])[] =>
+    Array.isArray(v) ? [v as unknown[], ...Array.from(v as unknown[]).flatMap(listsIn)] : typeof v === "object" && v !== null ? Object.values(v).flatMap(listsIn) : []
+  it.each<[string, TsirType]>([
+    ["of numbers that may be absent", array({ k: "option", some: { k: "num" }, none: "undef" })],
+    ["of lists", array(array({ k: "num" }))],
+    ["in an unknown", UNKNOWN_TYPE],
+  ])("%s", (_name, type) => {
+    const drawn = fc.sample(arbitraryFor(type, codec), { numRuns: RUNS, seed: SEED }).flatMap(listsIn)
+    expect(drawn.some((xs) => xs.length > 1)).toBe(true)
+    expect(drawn.filter((xs) => Object.keys(xs).length !== xs.length)).toEqual([])
+  })
+})

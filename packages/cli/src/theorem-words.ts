@@ -31,7 +31,7 @@ export const ASSUMPTION_WORDS: Readonly<Record<AssumptionKind, string>> = {
   exact: "an argument has no fields but the declared ones (`//@ exact`)",
   "exact-boundary": "an argument has no fields but the declared ones (`//@ exact`)",
   "input-domain": "an argument passes the checks of its schema",
-  "caller-input": "every caller passes values of the declared types",
+  "caller-input": "every caller passes values of the declared types, and no list with an empty place",
   "fixture-deviation": "the file was changed from its origin, and the theorem is about the changed one",
   "external-hypothesis": "the theorem assumes something of code that the model does not define",
   "model-boundary": "the model, or the build of the proofs, has a limit that is described",

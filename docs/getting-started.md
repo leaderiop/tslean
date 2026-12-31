@@ -95,8 +95,8 @@ verify: build: pass — lake build TsLeanProject MyProofs: ok
 verify: audit: pass — check-lean-axioms TsLeanProject MyProofs: clean
 verify: theorems: pass — 1 theorems in MyProofs, 1 PROVEN, 0 UNPROVEN; kernel replay of 28 declarations ok
   v:index.ts#double: extracted · translated · built · 1 PROVEN / 1 theorems · never compared with Node: the project has no DRT report · assumptions a:realm.1 … c:callers
-    double_two: PROVEN · rests on a:realm.1 … (the program runs as the model takes it to: …), c:callers (every caller passes values of the declared types) · every caller of double passes values of the declared types · the model may stop where Node does not, and says nothing of Node there (double) · about a function never compared with Node: …
-verify: assumed of 1 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)
+    double_two: PROVEN · rests on a:realm.1 … (the program runs as the model takes it to: …), c:callers (every caller passes values of the declared types, and no list with an empty place) · every caller of double passes values of the declared types · the model may stop where Node does not, and says nothing of Node there (double) · about a function never compared with Node: …
+verify: assumed of 1 declarations (c:callers): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). No list from a caller has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`
 verify: verdict pass
 ```
 

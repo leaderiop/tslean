@@ -25,7 +25,8 @@ A JavaScript array of modeled elements is a `List α` in `TsLean.Array`. The
 model is **dense**: an array is exactly the sequence of its indexed elements.
 Sparse arrays (the `delete` operator on indices, array literals with elisions,
 `length` writes that add or remove trailing elements) are **refused by the
-front-end**, not modeled. An element of an element type that cannot represent
+front-end**, not modeled. A caller can still hand one in, as a value of a declared
+type or as an `unknown`: `c:callers` assumes that none does (EL-COMP-013 §4). An element of an element type that cannot represent
 `undefined` therefore never observes a hole, and `a[i]` out of range is
 modeled as `none`, matching `noUncheckedIndexedAccess`.
 

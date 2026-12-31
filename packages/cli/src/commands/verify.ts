@@ -1137,7 +1137,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   if ((report.assumptions as readonly RegisterEntry[]).some((a) => a.id === PROOF_BUILD_ID)) lines.push(`verify: every theorem rests on the build of the proof library (${PROOF_BUILD_ID}): it runs code of the library, which can change what this report says; use only one that you trust`)
   const callers = (report.assumptions as readonly RegisterEntry[]).find((a) => a.id === CALLERS_ID)
   if (callers !== undefined) {
-    lines.push(`verify: assumed of ${callers.decls.length} declarations (${CALLERS_ID}): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON)`)
+    lines.push(`verify: assumed of ${callers.decls.length} declarations (${CALLERS_ID}): every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). No list from a caller has an empty place: \`[3, , 2]\` is not the same as \`[3, undefined, 2]\``)
     const { constants, through } = callers.state!
     if (constants.length > 0) lines.push(`verify: a wrong value could also change ${constants.length} constants that hold an object (${constants.map(idName).join(", ")}). It could come through ${through.length} declarations, and every theorem that reads such a constant assumes ${CALLERS_ID} of all of them: ${through.map(idName).join(", ")}`)
   }

@@ -7,7 +7,10 @@
  * A wrong value can also change a constant that holds an object: `JSON.stringify(K, s)` with a function for `s: null` hands `K` to it, and
  * `put(f)` can keep a function that `run()` uses on `K` later. Then the declarations that read `K` give another answer, and they take no
  * value themselves. Which declaration leads to which constant is not followed: a theorem about a reader of any such constant rests on the
- * callers of every declaration through which a wrong value comes into the program (T-P6-560). */
+ * callers of every declaration through which a wrong value comes into the program (T-P6-560).
+ *
+ * TypeScript itself takes `[3, , 2]` for a list, also as an `unknown`. No program that the front end accepts makes a list with an empty place, so one
+ * comes from a caller only, and what takes an `unknown` rests on its callers for that alone (T-P6-764). */
 
 import { servicesOf } from "@ts-lean/translate"
 import { isUnknownType, type TsirFunction, type TsirModule, type TsirType, type TsirTypeDecl, metAgain } from "@ts-lean/tsir"
@@ -15,7 +18,7 @@ import { isUnknownType, type TsirFunction, type TsirModule, type TsirType, type 
 export const CALLERS_ID = "c:callers"
 export const CALLERS_KIND = "caller-input" as const
 export const CALLERS_STATEMENT =
-  "every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). It is assumed of each declaration in `inputs`, for all that it `takes`: a parameter by its name, `this` of a method, a service of an Effect, and what the functions in its result or value are given. The type has to hold for the whole value when the call is made, each field and element of it, and for what a function or a service in it answers. A theorem does not speak about a call that breaks this; its `callers` are the declarations it needs this for. A wrong value can also change a constant that holds an object, for whoever reads it later: a theorem with `reads` needs this for each declaration in `state.through` too. Those are the declarations in `inputs`, but not a function that takes only values that are no objects and reaches no such constant; the exported ones of such constants; and what is refused, since it is not known what it takes"
+  "every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). It is assumed of each declaration in `inputs`, for all that it `takes`: a parameter by its name, `this` of a method, a service of an Effect, and what the functions in its result or value are given. The type has to hold for the whole value when the call is made, each field and element of it, and for what a function or a service in it answers. No list in it, or in what they answer, has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`. TypeScript takes both, the model holds both as the second, and `every`, `some`, `filter`, `map` and `reduce` pass over an empty place in Node. This alone is assumed of a value typed `unknown`. A theorem does not speak about a call that breaks this; its `callers` are the declarations it needs this for. A wrong value can also change a constant that holds an object, for whoever reads it later: a theorem with `reads` needs this for each declaration in `state.through` too. Those are the declarations in `inputs`, but not a function that takes only values that are no objects and reaches no such constant; the exported ones of such constants; and what is refused, since it is not known what it takes"
 
 /** A declaration that takes values, and what it takes. */
 export interface CallerInput {
@@ -64,10 +67,13 @@ function objects(types: ReadonlyMap<string, TsirTypeDecl>): (type: TsirType) => 
 }
 
 const GIVEN_LATER = "the arguments of the functions it gives back"
+const LISTS_ONLY = "an `unknown`: only that no list in it has an empty place"
+const LISTS_LATER = `${GIVEN_LATER} (${LISTS_ONLY})`
 
-/** What whoever has a value of the type `type` supplies later: the arguments of a function in it, the services of an Effect. */
-function suppliedLater(type: TsirType, types: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
+/** What whoever has a value of the type `type` supplies later: the arguments of a function in it, the services of an Effect. `lists`: whether a function in it takes an `unknown`. */
+function suppliedLater(type: TsirType, types: ReadonlyMap<string, TsirTypeDecl>): { readonly found: ReadonlySet<string>; readonly lists: boolean } {
   const found = new Set<string>()
+  let lists = false
   const seen = new Set<string>()
   const met = new Set<object>()
   const walk = (t: TsirType): void => {
@@ -75,6 +81,7 @@ function suppliedLater(type: TsirType, types: ReadonlyMap<string, TsirTypeDecl>)
     switch (t.k) {
       case "fn":
         if (t.params.some((p) => !isUnknownType(p))) found.add(GIVEN_LATER)
+        lists ||= t.params.some(isUnknownType)
         return walk(t.result)
       case "array":
       case "set":
@@ -103,7 +110,7 @@ function suppliedLater(type: TsirType, types: ReadonlyMap<string, TsirTypeDecl>)
     }
   }
   walk(type)
-  return found
+  return { found, lists }
 }
 
 /** The types of the fields and members of a declared type. */
@@ -122,12 +129,11 @@ function typesIn(decl: TsirTypeDecl): readonly TsirType[] {
   }
 }
 
-function taken(fn: TsirFunction, hasReceiver: boolean): readonly string[] {
-  return fn.params.flatMap((p, i) => (isUnknownType(p.type) ? [] : [hasReceiver && i === 0 ? "this" : p.name]))
-}
+const taken = (fn: TsirFunction, hasReceiver: boolean): readonly string[] =>
+  fn.params.map((p, i) => (isUnknownType(p.type) ? `${p.name} (${LISTS_ONLY})` : hasReceiver && i === 0 ? "this" : p.name))
 
-/** Every declaration of `modules` that takes values, and what a wrong one could change. One without parameters, or whose parameters are all
- * `unknown`, takes none: nothing can be wrong there. `receivers`: the functions whose first parameter is the object `this`, as the front end
+/** Every declaration of `modules` that takes values, and what a wrong one could change. An `unknown` is wrong only by a list in it, and that changes
+ * nothing. `receivers`: the functions whose first parameter is the object `this`, as the front end
  * says it. `depsOf`: what a declaration reaches. `refused`: the declarations that are not in `modules`. */
 export function callerInputs(
   modules: readonly TsirModule[],
@@ -144,17 +150,19 @@ export function callerInputs(
   for (const m of modules) {
     for (const f of m.functions) {
       const later = suppliedLater(f.result, types)
-      const takes = [...taken(f, receivers.has(f.id)), ...later]
+      const takes = [...taken(f, receivers.has(f.id)), ...later.found, ...(later.lists ? [LISTS_LATER] : [])]
+      const isTyped = later.found.size > 0 || f.params.some((p) => !isUnknownType(p.type))
       if (takes.length > 0) inputs.push({ decl: f.id, takes })
       // Values that are no objects, in code that is shown and names no such constant: it keeps nothing and changes nothing.
-      const isHarmless = later.size === 0 && !f.params.some((p) => canBeObject(p.type)) && ![f.id, ...depsOf(f.id)].some((id) => constants.has(id))
-      if (takes.length > 0 && !isHarmless) through.add(f.id)
+      const isHarmless = later.found.size === 0 && !f.params.some((p) => canBeObject(p.type)) && ![f.id, ...depsOf(f.id)].some((id) => constants.has(id))
+      if (isTyped && !isHarmless) through.add(f.id)
     }
     for (const c of m.constants) {
-      const takes = [...suppliedLater(c.type, types)]
+      const { found, lists } = suppliedLater(c.type, types)
+      const takes = [...found, ...(lists ? [LISTS_LATER] : [])]
       if (takes.length > 0) inputs.push({ decl: c.id, takes })
       // Whoever has the object can write into it.
-      if (takes.length > 0 || (c.exported && constants.has(c.id))) through.add(c.id)
+      if (found.size > 0 || (c.exported && constants.has(c.id))) through.add(c.id)
     }
   }
   const isChanged = constants.size > 0 && through.size > 0

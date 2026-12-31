@@ -106,6 +106,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/lean-toolchain.test.ts",
   "packages/cli/test/library-takes-no-part-cli.test.ts",
   "packages/cli/test/library-takes-no-part.test.ts",
+  "packages/cli/test/list-with-a-hole.test.ts",
   "packages/cli/test/locate-quoted-name.test.ts",
   "packages/cli/test/missing-lean-import.test.ts",
   "packages/cli/test/main.test.ts",
