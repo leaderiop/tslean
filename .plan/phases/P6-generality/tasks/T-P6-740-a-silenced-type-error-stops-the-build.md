@@ -3,12 +3,12 @@ id: T-P6-740
 title: "One silenced type error stops the Lean build of the whole project"
 phase: P6
 lane: translate
-status: done
+status: review
 owner: obj-O9
 claimed_at: 2026-12-30T23:09Z
 size: M
 priority: normal
-depends_on: [T-P6-732, T-P6-739]
+depends_on: [T-P6-732, T-P6-739, T-P6-762]
 human_gate: null
 touches:
   - "packages/front/src/silenced-errors.ts"
@@ -16,15 +16,8 @@ touches:
   - "packages/translate/src/expr/eq.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/front/src/ownership/external.ts"
-  - "packages/front/src/lower/expr/field.ts"
-  - "packages/front/src/lower/expr/index-read.ts"
-  - "packages/front/src/lower/expr/syntax.ts"
-  - "packages/front/src/lower/expr/call.ts"
-  - "packages/front/src/lower/expr/ext-call.ts"
-  - "packages/front/src/lower/expr/narrowing.ts"
   - "packages/front/test/absent-receivers.test.ts"
-  - "packages/front/test/support/lower-panic-sweep.ts"
-  - "packages/front/test/fixtures/panic-chain-results/**"
+  - "packages/front/src/silenced-errors.ts"
   - "packages/front/test/generic-type-declarations.test.ts"
   - "packages/front/test/fixtures/generic-type-instances/**"
   - "packages/front/src/types/context.ts"
@@ -64,6 +57,9 @@ No theorem about such a program is false, but one line stops the build of every 
 Without a silenced error: `a ?? 9` at a text or a boolean that has no nil (`Type mismatch JsNum.int 9`), found by the census of T-P6-732.
 
 The ten programs are examples. The cause is general: an operand, an argument or a receiver is emitted at the type of its place, and nothing asks whether its own type fits.
+
+## What is left since T-P6-762
+T-P6-762 refuses a declaration with a silenced error, but for a list of harmless kinds. So the reads through an absent value, the wrong arguments and the dictionary as a `Map` are refused there (TSL-E254). Left for this task are the comparisons (TS2367 and TS2678 are on that list), a record for each instance of a generic function, `undefined` in the place of a function, and the refusals of the translator, which judges TSIR and not its source.
 
 ## Instructions
 1. Find the places where the translator emits an expression at a type that is not its own without a conversion. A rule at that step is better than a list of errors.
@@ -160,3 +156,15 @@ The ten programs are examples. The cause is general: an operand, an argument or 
 - **Three old rows were red** in `mutation-expr-s02.test.ts` and `mutation-expr-s08.test.ts`, found by obj-O6 in the whole translate suite of T-P6-731's join. The source stays; the rows had expectations from before this task. Two asked for a term that Lean refuses, tried with each: `g == ()` for a library value of an unknown type, and `==` of a `JsNum` and a `JsString`. The third asked for the reason of a tuple where a tuple meets a number; the refusal now names the two types. Two tuples, one of them optional or not, keep the reason of a tuple, and have a row now.
 - **No program without a silenced error is lost by this:** 23 comparisons by hand, translated by main and by this task. The one that differs is an optional number against a nullable text under a comment.
 - **Open, found by the reviewer:** the refusal of `===` says "no value is of both types", which is false for `twoAbsent(a: number | undefined, b: string | undefined) { return a === b }`. TypeScript accepts it without a comment, and Node gives `true` for two `undefined`. The refusal is right, as Lean has no `==` of the two types and main's term does not build; its reason is not. A small commit after the landing gives a reason that is always true, corrects the comment in `eq.ts`, and adds this program as a row.
+
+### 2026-12-31T05:56Z · obj-O9 · done → review (smaller, on T-P6-762)
+- **Head:** 75be8a3e9 on `tsl/T-P6-740-R11`, on fc498c697 (T-P6-762). This entry is a commit of the task file alone. The approvals above are for the earlier content; the whole difference is read again.
+- **Out,** since TSL-E254 refuses each such program: rule 1 above (`refuseAbsentRead`, `absentAtRead`, `resultMayBeUndefined`, `isChainLink`), the function `mayBeCalled` of rule 7, the fixture `panic-chain-results`, and the rows for accepted reads that guarded rule 1.
+- **Shown by a run,** not by reading alone: both functions noted their hits on 47b17afc6 and refused nothing, over the recorded programs and five corpora (438 answered) and 111 programs that tests write. `refuseAbsentRead`: 6 hits, each in a declaration that TSL-E254 refuses. `mayBeCalled`: 3 hits in accepted ones, `sort(undefined)` and `toSorted(undefined)`. 34 programs ended with a refusal of the project and were not looked at.
+- **Kept of rule 7:** a value of the type `undefined` in the place of a function is called by nobody (`ownership/external.ts`). Main refuses `xs.toSorted(undefined)` over lists, maps, sets or dates with the false reason that the function's body is not in the program. Row `noComparator`; for 14 element types the condition answers as the function did.
+- **Kept:** rules 2 to 6. TypeScript cannot reach the iteration of a dictionary, or a dictionary as a `Map`, without an error that TSL-E254 refuses, so their rows are built by hand (`silenced-type-errors.test.ts`, `convert.test.ts`).
+- **New rows:** `splitUpToAbsent`, a limit of `split` that is `undefined`: TypeScript allows it, and the call is an external, of which nothing is known. `absent-receivers.test.ts` holds the code of each refused read, so a nil read put on the list of harmless errors turns a row red; a sentence at `HARMLESS` says so.
+- **Price** against fc498c697: 10 of 776 programs changed, 2 new. No declaration of the ten has another status. Changed are the word `Record<…>` in refusals, the records of generic instances (constants-of-a-type, unsound-programs) and the row `noComparator`.
+- **Green on 75be8a3e9:** guards, static-steps, source-readers, source-rows; `check-gate-readers.mjs --any --since 0`; `record-tsir --check`; 10 test files with 482 rows, the touched ones with unsound-programs and overloaded-functions; `lower-panic*`, deep-types-cost and construct-coverage, 591 rows.
+- **Not run by me:** the whole suites of front, translate, drt and cli, and throw-free. The mutants above were not run again; those of the removed functions are void.
+- **For others:** T-P6-767 changes `convert.ts` and `type-relations.ts` too, and should stand on this.
