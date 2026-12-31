@@ -1379,12 +1379,37 @@ in extracted code is an entry `a:predicate.<n>` of kind `cast`, with its text
 and its place. It is of the declaration that it stands in, and a theorem lists
 it by reaching that declaration. A predicate has no entry when its body proves
 it: a `return` of, or an assertion whose one statement throws after, a
-condition of `===`, `!==`, `&&`, `||`, `!` over the parameter, its `typeof`
-and one member of it, by which every part of the declared type that the
+condition of `===`, `!==`, `&&`, `||`, `!` over the parameter, its `typeof`,
+one member of it, `Array.isArray` of it and its `every` (below), by which every part of the declared type that the
 condition lets through is one of the parts of the claimed type, the same type. Another object type that TypeScript lets stand for the
 claimed one proves nothing: a `{ k }` can have a `t` that its type does not show,
 and the claim `{ k; t?: number }` says that it is a number. A type whose members
-may all be left out can be a text. For an answer of
+may all be left out can be a text.
+
+What a test finds in an `unknown` is asked further (CCR-EL-797): after
+`typeof x === "string"`, `x === "a" || x === "b"` proves `x is "a" | "b"`, and so
+do the values of a number and of a boolean. `Array.isArray(x)` proves
+`x is unknown[]`, and with `x.every((y) => typeof y === "number")` behind it
+`x is number[]`: the condition of `every` is read by these same rules, for a
+function that is written there and takes the element alone. Both have to be the
+library's own. `every` passes over an empty place, and `c:callers` says that no
+list has one. The value of an `enum` is written with its name, so a text proves
+none.
+
+`typeof x === "object" && x !== null` proves neither of the two claims that stand
+behind it most often. `x is object` is `false` for a function, which is an
+`object` in TypeScript; with `|| typeof x === "function"` it is proved.
+`x is Record<string, unknown>` is `true` for an array, a `Date`, a `Map` and an
+instance of a class. The model gives no wrong value there: it has the own keys of
+an array, and stops where it needs what it does not hold of the others
+(`packages/translate/test/unknown-inspection.test.ts`). The entry stays, for the claim is wrong, and it names what passes:
+"the body may answer `true` for a value that is not of the type
+`Record<string, unknown>` (an array, a `Date`, a `Map`, an instance of a class)".
+An entry names such values where they have a name that says more than the type;
+`!Array.isArray(x)` takes the array out. No test for the prototype is modelled, so
+no body proves this claim today.
+
+For an answer of
 `true` or `false` the other side has to hold too: no value of the claimed type
 makes the condition `false`. TypeScript takes the claimed type away from the
 type that the caller has, which can be narrower than the declared one:

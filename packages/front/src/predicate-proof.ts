@@ -20,6 +20,8 @@ interface Parts {
   readonly questionDotToken?: Node
   readonly body: Node
   readonly parameters: readonly Parameter[]
+  readonly modifiers?: readonly Node[]
+  readonly asteriskToken?: Node
 }
 interface Parameter {
   readonly name: Node
@@ -85,7 +87,7 @@ export class Proof {
 
   /** The names of these values, or nothing where one has no name that says more than its type. */
   named(parts: readonly Possible[], claimed: TypeRef | undefined): readonly string[] {
-    const isDictionary = claimed !== undefined && certain(() => this.#adapter.unionParts(claimed)).some((one) => certain(() => this.#adapter.indexInfos(one)).length > 0)
+    const isDictionary = claimed !== undefined && certain(() => this.#adapter.unionParts(claimed)).some((one) => certain(() => this.#adapter.indexInfos(one)).some(({ key }) => key === "string"))
     const names = parts.map((part): readonly string[] | undefined => {
       if (part instanceof List) return ["an array"]
       if (part instanceof Unit) return [`\`${JSON.stringify(part.value) ?? "undefined"}\``]
@@ -181,11 +183,17 @@ export class Proof {
     return this.#kindOf(part) === undefined ? undefined : false
   }
 
+  /** `T[]`, not `readonly T[]`, of a type that is one of the two. */
+  #isWritable(array: TypeRef): boolean {
+    const symbol = certain(() => this.#adapter.typeSymbol(array))
+    return symbol === undefined || this.#adapter.symbolName(symbol) !== "ReadonlyArray"
+  }
+
   #listOf(part: Possible): List | undefined {
     if (!isType(part)) return part instanceof List ? part : undefined
     if (!this.#adapter.typeFacts(part).has("array")) return undefined
     const [element] = certain(() => this.#adapter.typeArguments(part)) ?? []
-    return element === undefined ? undefined : new List(this.#partsOf(element), this.#adapter.libraryTypeName(part) !== "Array")
+    return element === undefined ? undefined : new List(this.#partsOf(element), !this.#isWritable(part))
   }
 
   /** `x === "a"`, `x.k === "a"`, `x?.k === "a"`, `typeof x === "string"`. */
@@ -262,7 +270,7 @@ export class Proof {
     // A primitive kind that the literal is not of. An object is none of the literals.
     if (part instanceof List || part === "object" || part === "function") return false
     const kind = this.#kindOf(part)
-    return kind === undefined ? !this.#isNoPrimitive(part) : kind === (literal === null ? "object" : typeof literal)
+    return kind === undefined || kind === "object" ? !this.#isNoPrimitive(part) : kind === typeof literal
   }
 
   /** The one value of a literal type, of `undefined` and of `null`. */
@@ -276,13 +284,13 @@ export class Proof {
     return value === undefined || typeof value === "bigint" ? undefined : new Unit(value)
   }
 
-  /** What `typeof` gives, where the type says it. An object can be a function. */
+  /** What `typeof` gives, where the type says it. An object can be a function, and an array is none. */
   #kindOf(part: Possible): string | undefined {
     if (typeof part === "string") return part === "unknown" ? undefined : part
     if (part instanceof List) return "object"
     if (part instanceof Unit) return part.value === null ? "object" : typeof part.value
     const facts = this.#adapter.typeFacts(part)
-    return facts.has("stringLike") ? "string" : facts.has("numberLike") ? "number" : facts.has("booleanLike") ? "boolean" : facts.has("bigintLike") ? "bigint" : facts.has("esSymbolLike") ? "symbol" : facts.has("undefined") ? "undefined" : facts.has("null") ? "object" : undefined
+    return facts.has("stringLike") ? "string" : facts.has("numberLike") ? "number" : facts.has("booleanLike") ? "boolean" : facts.has("bigintLike") ? "bigint" : facts.has("esSymbolLike") ? "symbol" : facts.has("undefined") ? "undefined" : facts.has("null") || facts.has("array") || facts.has("tuple") ? "object" : undefined
   }
 
   /** Whether every value of the type is truthy, or falsy. */
@@ -317,7 +325,7 @@ export class Proof {
       if (!(part instanceof List)) return facts.has(part === "symbol" ? "esSymbol" : (part as "string" | "number" | "bigint"))
       if (this.#isObjectKeyword(one)) return true
       const wanted = facts.has("array") ? certain(() => this.#adapter.typeArguments(one))?.[0] : undefined
-      return wanted !== undefined && (!part.isReadonly || this.#adapter.libraryTypeName(one) !== "Array") && part.elements.every((element) => this.#is(element, wanted))
+      return wanted !== undefined && (!part.isReadonly || !this.#isWritable(one)) && part.elements.every((element) => this.#is(element, wanted))
     })
   }
 
@@ -358,9 +366,11 @@ export function isQuiet(node: Node, adapter: CheckerAdapter): boolean {
   return quiet
 }
 
-/** `(y) => …`, `function (y) { … }`: one name, and what the caller gives stands behind it. */
+/** `(y) => …`, `function (y) { … }`: one name, and what the caller gives stands behind it. An `async` function and a generator answer with an
+ * object, which is truthy whatever the body says. */
 function isPlain(node: Node): boolean {
   if (node.kind !== SyntaxKind.ArrowFunction && node.kind !== SyntaxKind.FunctionExpression) return false
+  if ((view(node).modifiers?.length ?? 0) > 0 || view(node).asteriskToken !== undefined) return false
   const [own, ...more] = view(node).parameters
   return own !== undefined && more.length === 0 && own.name.kind === SyntaxKind.Identifier && own.initializer === undefined && own.dotDotDotToken === undefined
 }
@@ -379,7 +389,12 @@ function arrayCallOf(adapter: CheckerAdapter, call: Node): "isArray" | "every" |
   if (member === "every") return type === "Array" || type === "ReadonlyArray" ? "every" : undefined
   // A program can have a value of this name.
   const global = of.kind === SyntaxKind.Identifier && textOf(of) === "Array" ? certain(() => adapter.symbolAt(of)) : undefined
-  return type === "ArrayConstructor" && global !== undefined && isOfLibrary(adapter, global) ? "isArray" : undefined
+  return type === "ArrayConstructor" && global !== undefined && isValueOfLibrary(adapter, global) ? "isArray" : undefined
+}
+/** The value is the library's. An interface that a package adds to its name (`@types/node`) leaves it so. */
+function isValueOfLibrary(adapter: CheckerAdapter, symbol: SymbolRef): boolean {
+  const values = certain(() => adapter.declarationsOf(symbol)).filter(({ kind }) => kind !== SyntaxKind.InterfaceDeclaration)
+  return values.length > 0 && values.every((at) => isEsLibraryPath((certain(() => adapter.sourceFileOf(at)) as { readonly fileName: string } | undefined)?.fileName ?? ""))
 }
 function isOfLibrary(adapter: CheckerAdapter, symbol: SymbolRef): boolean {
   const paths = adapter.declarationPaths(symbol)

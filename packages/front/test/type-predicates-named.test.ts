@@ -58,6 +58,7 @@ const NAMED: Readonly<Record<string, readonly [line: string, claim: string]>> = 
   "an object, which a function is too": [`export const f = (x: unknown): x is object => typeof x === "object" && x !== null`, "x is object"],
   "an object that is no array": [`export const f = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x)`, "x is Record<string, unknown>"],
   "an array of anything": [`export const f = (x: unknown): x is readonly number[] => Array.isArray(x)`, "x is readonly number[]"],
+  "an array, asked for an object": [`export const f = (x: unknown): x is readonly unknown[] => typeof x === "object" && x !== null`, "x is readonly unknown[]"],
   "an array that is no array": [`export const f = (x: unknown): x is readonly unknown[] => !Array.isArray(x)`, "x is readonly unknown[]"],
   "an array whose elements are of two kinds": [`export const f = (x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y) => typeof y === "number" || typeof y === "string")`, "x is readonly number[]"],
   "an array whose elements are fewer than is claimed": [`export const f = (x: unknown): x is readonly (number | string)[] => Array.isArray(x) && x.every((y) => typeof y === "number")`, "x is readonly (number | string)[]"],
@@ -239,6 +240,9 @@ const PROOF: Readonly<Record<string, readonly [predicate: string, isProved: bool
   "an array of values, asked by a block": [`(x: unknown): x is readonly ("a" | "b")[] => Array.isArray(x) && x.every((y) => { return y === "a" || y === "b" })`, true],
   "an `Array` of the program": [`(x: unknown, Array: ArrayConstructor): x is readonly unknown[] => Array.isArray(x)`, false],
   "an array, asked with a default for what is absent": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y = 1) => typeof y === "number")`, false],
+  "an array, asked by an `async` function": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every(async (y) => typeof y === "number")`, false],
+  "an array, asked by a generator": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every(function* (y) { return typeof y === "number" })`, false],
+  "an array, asked by a function expression": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every(function (y) { return typeof y === "number" })`, true],
   "an array, asked with a value for `this`": [`(x: unknown): x is readonly number[] => Array.isArray(x) && x.every((y) => typeof y === "number", x)`, false],
   "an array of arrays": [`(x: unknown): x is readonly (readonly number[])[] => Array.isArray(x) && x.every((y) => Array.isArray(y) && y.every((z) => typeof z === "number"))`, true],
   "an array that the caller cannot write": [`(x: readonly (string | number)[]): x is string[] => x.every((y) => typeof y === "string")`, false],
@@ -369,6 +373,8 @@ beforeAll(async () => {
   }
   symlinkSync(join(import.meta.dirname, "../../../node_modules/effect"), join(packages, "effect"))
   for (const [name, text] of files) writeFileSync(join(root, name), text)
+  // An interface that is added to the name of the library's value, as `@types/node` does, takes nothing from the proof.
+  writeFileSync(join(random, "added.d.ts"), "interface Array<T> { readonly added?: T }\ninterface ReadonlyArray<T> { readonly added?: T }\n")
   writeFileSync(join(random, "proof.ts"), `// @ts-nocheck\ninterface Own { readonly every: (p: (y: unknown) => boolean) => boolean }\nconst List = { isArray: (x: unknown): boolean => x === null }\n${Object.values(PROOF).map(([text], i) => `export const f${i} = ${text}`).join("\n")}\n`)
   writeFileSync(join(random, "text-or-object.ts"), `${U}${TEXT_OR_OBJECT}\n`)
   writeFileSync(join(random, "two.ts"), `${U}export const f = (p: (x: T) => x is A, q: (y: T) => y is B, x: T): number => { const g = (p: (y: T) => y is B): boolean => p(x); return p(x) || g(q) ? 1 : 0 }\n`)
@@ -444,12 +450,13 @@ describe("a type predicate that a program writes (T-P6-592)", () => {
   it("the entry names the values that pass, where they have a name", () => {
     const at = Object.keys(NAMED)
     const doubts = (name: string): string | undefined => /the body may (.*)$/.exec(own(`n${at.indexOf(name)}.ts`)[0]!.note)?.[1]
-    expect([doubts("an object, which can be one of any class"), doubts("an object that is no array"), doubts("an object, without the question for null"), doubts("an array of anything"), doubts("a kind that is not the claimed one")]).toEqual([
+    expect([doubts("an object, which can be one of any class"), doubts("an object that is no array"), doubts("an object, without the question for null"), doubts("an array of anything"), doubts("a kind that is not the claimed one"), doubts("an array, asked for an object")]).toEqual([
       "answer `true` for a value that is not of the type `Record<string, unknown>` (an array, a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`",
       "answer `true` for a value that is not of the type `Record<string, unknown>` (a `Date`, a `Map`, an instance of a class), or answer `false` for a value of the type `Record<string, unknown>`",
       "answer `true` for a value that is not of the type `object` (`null`), or answer `false` for a value of the type `object` (a function)",
       "answer `true` for a value that is not of the type `readonly number[]` (an array)",
       "answer `true` for a value that is not of the type `string` (a number), or answer `false` for a value of the type `string`",
+      "answer `true` for a value that is not of the type `readonly unknown[]` (an object of another type)",
     ])
   })
   it("a text is no part of an object type, by the walk alone", () => {
