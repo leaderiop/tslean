@@ -3,7 +3,7 @@ id: T-P6-596
 title: "A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-31T19:53Z
 size: S
@@ -49,10 +49,26 @@ T-P6-592 names each predicate whose body is not of a few known forms. In real co
 5. What is not known proves nothing, for both answers, as in T-P6-592.
 
 ## Acceptance criteria
-- [ ] Rows for each form, one beside each that differs by one test and is not proved, and the random predicates against Node widened by these forms.
-- [ ] `Record<string, unknown>`: rows with an array, a `Date`, a `Map` and an instance of a class, run in Node and in the model; the entry stays where one of them passes, and its text names what passes.
-- [ ] The number of entries before and after, for qadi and for our programs.
+- [x] Rows for each form, one beside each that differs by one test and is not proved, and the random predicates against Node widened by these forms.
+- [x] `Record<string, unknown>`: rows with an array, a `Date`, a `Map` and an instance of a class, run in Node and in the model; the entry stays where one of them passes, and its text names what passes.
+- [x] The number of entries before and after, for qadi and for our programs.
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 (append-only)
+
+### 2026-12-31T21:51Z · obj-O1 · claimed → review
+- **What it does.** The body of a type predicate is read further (`packages/front/src/predicate-proof.ts`): a literal after `typeof`, `typeof x === "object"` with `x !== null`, the library's own `Array.isArray` and `every` with a function that is written there. An entry that stays names the values that pass or fail, where they have a name: "(a `Date`, a `Map`, an instance of a class)". No lowering changes: what is accepted and what is refused stays the same.
+- **Deviation from instruction 2.** `typeof x === "object" && x !== null` does not prove `x is object`. A function is an `object` in TypeScript, and the body answers `false` for it. The entry stays and says "(a function)". With `|| typeof x === "function"` it is proved.
+- **`Record<string, unknown>` is never proved.** No test for the prototype is modelled. That an array, a `Date`, a `Map` and an instance of a class pass, in Node and in the model, is shown by the rows of `packages/translate/test/unknown-inspection.test.ts`, which was there before: the model has the keys of an array, and stops for the others. It gives no wrong value.
+- **Entries, before and after, both on 9bc49a4d1.**
+  - Our programs (798 configs, 730 programs): 981 → 962. 19 are gone, none is new. I read the 19 bodies, and each proves its claim. 68 configs are refused as a whole and hold no entry, in both runs.
+  - qadi (`packages/core`): 6 → 6. **None goes away.** Four name now what passes or fails: three `Record<string, unknown>` and `input is object`. Two stay as they were (`AllowingTrace`, `DenyingTrace`): the body is `trace.allowed`, and the claimed type `Trace & { readonly allowed: true }` is not proved by it.
+- **Found on qadi, with a row.** `@types/node` adds an interface to the name `Array`, and `Array.isArray` did not count as the library's then. The interfaces are left out of that question.
+- **Tests.** 222 in `type-predicates-named.test.ts`: a row for each form and one beside it that is not proved; 3000 random predicates, half of them about lists and objects, and none that is said to be proved gives another answer in Node.
+- **Mutants by hand.** 20, all red. Two lived first and have rows now: a callback of two parameters, and an `every` that the program declares again.
+- **Regenerated.** 28 recordings and 5 TSIR goldens: only the content hash and the predicate entries differ, compared by a script. Then the comparison with Node (229 of 229 functions, 44,407 cases, PASS), the verify report and the digest. In the digest one assumption key changes, with the size and the hash. The levels are those of before.
+- **Ran.** Type check and front hygiene: clean. 143 related test files: 5088 passed, 16 failed, all from the new file: it was missing in two lists (`mutation-scope`, `import-layers`), and `lower-panic` found reads that were not marked as certain. After the repair, on the branch rebased on main: these three files, `type-predicates-named` and `assumption-texts`, 457 passed; `record-tsir --all` writes no recording and the TSIR goldens do not change; the spec checks pass.
+- **Not run after the rebase.** The comparison with Node, the verify report and the digest: they are of the tree before it. The other 138 related files ran before the last repair, which wraps reads in `certain` and renames two locals.
+- **Not run.** `pnpm check`, whole suites, `check-gate-readers`.
+- **Limits.** `any` is read as `unknown`. The value of an `enum` is never proved by a literal. A callback that is not written at the call proves nothing.
