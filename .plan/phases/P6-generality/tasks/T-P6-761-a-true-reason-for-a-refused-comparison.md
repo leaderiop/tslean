@@ -1,0 +1,68 @@
+---
+id: T-P6-761
+title: "The reason of a refused comparison is true for every program"
+phase: P6
+lane: translate
+status: claimed
+owner: obj-O9
+claimed_at: 2026-12-31T03:20Z
+size: S
+priority: normal
+depends_on: [T-P6-740, T-P6-751]
+human_gate: null
+touches:
+  - "packages/translate/src/expr/eq.ts"
+  - "packages/translate/test/silenced-type-errors.test.ts"
+  - "packages/translate/test/mutation-expr-s02.test.ts"
+  - "packages/translate/test/mutation-expr-s08.test.ts"
+  - "packages/translate/test/compared-types.test.ts"
+  - "packages/translate/test/fixtures/compared-types/**"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
+kpis: [TSL-S1]
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-761 — The reason of a refused comparison is true for every program
+
+> **Filed 2026-12-31T03:20Z under PROTOCOL §16** (O9) by obj-O9 on the coordinator's order, from the review of T-P6-740. It lands in the round after the one that has T-P6-740.
+
+## Goal
+Whoever reads why `===` is refused reads something true of the program.
+
+## Why
+`emitEq` refuses two operands whose Lean types differ, with "no value is of both types" (T-P6-740). The refusal is right: Lean has no `==` of two types, and the term of before did not build. The reason is false when both sides may be absent in the same way.
+TypeScript accepts `twoAbsent(a: number | undefined, b: string | undefined) { return a === b }` without a comment, and Node gives `true` for two `undefined`. The comment in `eq.ts`, "Of two types TypeScript reports the comparison", is false for it too.
+
+Tried on fb1b02da5 (2026-12-31). The text after "`===` / `!==` of a … has no emission:" is the reason:
+
+| Form | Example | Now | Is the reason true? |
+|---|---|---|---|
+| `undefined` on both sides | `number \| undefined`, `string \| undefined`, with `===` and `!==`; also boolean and text, bigint and number, a string enum and a number, `a?.n === b?.s` | refused, "no value is of both types" | no |
+| `null` on both sides | `number \| null`, `string \| null` | refused, "no value is of both types" | no |
+| Literals, both may be absent | `1 \| undefined`, `"a" \| undefined` | refused, "no value is of both types" | no |
+| Different nils | `number \| undefined`, `string \| null`, reported by TypeScript | refused, "no value is of both types" | yes |
+| `never` | a text after `typeof a === "string"` returned, against a number | refused, "no value is of both types" | yes, and no run gets there |
+| Both nils on one side | `number \| null \| undefined`, `string \| null` | refused, "a `T \| null \| undefined` value with anything but `null` or `undefined` has no emission (test the nils first)" | yes |
+| A shared literal | `1 \| "a"` and `1 \| "b"`; `number \| "a"` and `"a" \| "b"`; `number \| string` and `string \| boolean` | translated, constructor by constructor | no refusal |
+| A library value of an unknown type | against `null` or `undefined`; only in a unit test, no program known | refused, "no value is of both types" | not known |
+
+## Scope
+1. A reason that is always true, for example "Lean compares two values of one type only", and a comment in `eq.ts` that fits it.
+2. The three tests that expect the old text.
+3. No other refusal and no other term: this task changes words.
+
+## Acceptance criteria
+- [ ] One row for each form of the table, with the exact text of the reason, or with the value of Node in the real Lean compiler where the form is translated
+- [ ] `twoAbsent` stands in a fixture without a silencing comment: Node gives `true` for two `undefined`, and we refuse
+- [ ] No text in `packages/*/src` says "no value is of both types"
+- [ ] The recordings and the emitted Lean of every recorded program are the same but for that text
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-31T03:20Z · obj-O9 · filed and claimed
+- Work starts when T-P6-740 and T-P6-751 have landed.
