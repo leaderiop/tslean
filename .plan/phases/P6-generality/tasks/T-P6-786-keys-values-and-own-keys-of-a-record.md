@@ -32,6 +32,7 @@ touches:
   - "packages/translate/test/opaque-entries.test.ts"
   - "packages/translate/test/support/opaque-entry-rows.ts"
   - "packages/translate/test/support/hidden-arguments.ts"
+  - "packages/translate/test/hidden-arguments-end-to-end.test.ts"
   - "packages/translate/test/mutation-model-run-library.test.ts"
   - "packages/translate/test/constant-kernel-budget.test.ts"
   - "packages/front/test/object-entries-records.test.ts"
