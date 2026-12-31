@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "scripts/lib/gate-rules.mjs"
   - "tests/gate-table.test.ts"
+  - "scripts/check-gate-readers.mjs"
+  - "tests/gate-readers.test.ts"
   - "tests/stryker-lean-skip.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
