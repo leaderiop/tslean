@@ -3,7 +3,7 @@ id: T-P6-754
 title: "The gate runs the scenarios of features/ when the code under them changes, and no test waits for the build of another check"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T01:45Z
 size: S
@@ -38,10 +38,10 @@ A change of the code that the end-to-end scenarios run is judged by them before 
 The 15 files of `features/` took 437 s of test time together at their last runs, the longest 42 s: about two minutes with four at a time. Each has a key, so one whose inputs are the same does not run.
 
 ## Acceptance
-- [ ] A change of a package's source, of the Lean library or of the proofs asks for `features`; rows of the table
-- [ ] The test builds its target in a folder of its own, for which nobody else holds a lock
-- [ ] In the logs that this machine keeps, no other test has waited for the build of a worktree
-- [ ] `pnpm check` exits 0
+- [x] A change of a package's source, of the Lean library or of the proofs asks for `features`; rows of the table
+- [x] The test builds its target in a folder of its own, for which nobody else holds a lock
+- [x] In the logs that this machine keeps, no other test has waited for the build of a worktree
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 
@@ -59,3 +59,14 @@ The 15 files of `features/` took 437 s of test time together at their last runs,
 - Deviations: none
 - Open: 1. The price is calculated, not measured in a gate: at most 437 s of test time for the 15 files at their last runs, the longest 42 s, so about two minutes with four at a time. 2. In the gate logs, red outputs and sentinel logs that are still here, no other test waited for a build of a worktree. `build-lock.ts` is as it was, so a new test that builds in the repository what is never built there would wait again.
 - Next: it stands on main alone and can go into the next landing.
+
+### 2026-12-31T01:55Z · obj-O1-rev-262 · review → done
+- **Approved:** the code of 9a0748fac, with the entry of 23c4fddd5.
+- **First reading, on 115e38d9f:** I compared the table with what the kept records of the 15 scenario files say they read, 967 files of the repository. 892 asked for `features`; for 60 goldens another check runs the one scenario that reads each; for 15 nothing ran and nothing said so. A green result of `features` also outlived a change of `tests/support/run-command.mjs`. Both are repaired.
+- **Now:** the same comparison leaves only the eleven scripts that run, record or choose every test file alike. They are named in `RUNS_EVERY_TEST` with that reason. `scenariosLeftOut` makes the comparison from now on, so a new gap is red.
+- **Run by me** on 23c4fddd5: `gate-table`, `gate-readers` and `stryker-lean-skip`, 110 of 110; `check-gate-readers.mjs --any` exit 0, with a record that counts for 1,233 of 1,234 test files.
+- **Run by the author** on 9a0748fac: the four gate parts, and 410 tests in five files. That no other test waits for the build of a worktree is his reading of the logs; I did not repeat it.
+- **Kind of change:** local, a table and tests, so no wide run.
+- **Not run:** the scenarios, whose code did not change. The price in a gate is calculated; the next landing that changes a source shows it.
+- **For the landing:** T-P6-753 changes `scripts/lib/gate-rules.mjs` too. Whoever comes second runs `gate-table` and `gate-readers` on the join.
+- Whole suites: in the gate.
