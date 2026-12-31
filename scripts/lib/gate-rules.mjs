@@ -92,7 +92,7 @@ export const DOCUMENT_READERS = [
   ["fixtures/generality/", [...named("packages/translate/test", "one-lean-type"), ...named("tests", "compare-outputs")]],
   ["Contracts/", named("tests", "contract-command")],
   [".github/", named("tests", "ci-scope nightly-workflow")],
-  [".reports/tsl/census/generality/", named("tests", "census-against-node census-generality")],
+  [".reports/tsl/census/generality/", [...named("tests", "census-against-node census-generality"), ...named("packages/cli/test", "score-definition")]],
   [".reports/tsl/mutation-cost/", named("tests", "test-time-budget")],
   ["spec/README.md", named("tests", "check-step-10-plan-lint")],
   ["spec/process/", named("tests", "check-dod-table")],
@@ -103,7 +103,7 @@ export const DOCUMENT_READERS = [
  * The tests that read the files of `PLAN_PATHS` in this repository as they are (T-P6-601), so a change of a task or of the protocol alone can make them red: `scripts/plan-checks.mjs` runs
  * them. `scripts/check-gate-readers.mjs` is red when the record of another test says that it read one.
  */
-export const PLAN_READERS = named("tests", "check-plan check-step-10-plan-lint lean-canary qadi-figure-guard unsound-programs-open-tasks")
+export const PLAN_READERS = named("tests", "check-plan check-step-10-plan-lint lean-canary open-false-statements qadi-figure-guard unsound-programs-open-tasks")
 
 /**
  * The `script:` steps of the full check: their command, whether it starts Lean, and what they read. No record says what a script reads, so
@@ -431,7 +431,7 @@ export const CHECKS = [
   ...[
     ["drt-pr", "80-drt-pr", 80, [...ON_THE_CORPUS, GOLDENS, ".reports/tsl/drt/pr.json", ".reports/tsl/drt/ceilings.json", "scripts/lib/drt-ceilings.mjs"], `Node and the Lean oracle agree on the exported functions of the corpus. ${THROUGH_THE_CORPUS}`],
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs", LEFT_FILES], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
-    ["generality-census", "88-census-generality-fresh", 170, ["fixtures/generality/", FRONT, TSIR, TRANSLATE, "packages/cli/src/", "packages/drt/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-against-node.mjs", "scripts/lib/census-generality.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", HANDED_OVER, LEFT_FILES], `The committed census of the foreign projects is what the pipeline gives now; a change of what is accepted, of what the command line does with it, of the library that it is built against, or of the comparison with Node moves it (T-P6-613, T-P6-314). ${LEFT_TO_THE_SENTINEL}`],
+    ["generality-census", "88-census-generality-fresh", 170, ["fixtures/generality/", FRONT, TSIR, TRANSLATE, "packages/cli/src/", "packages/drt/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-against-node.mjs", "scripts/lib/census-generality.mjs", "scripts/lib/census-score.mjs", "scripts/lib/open-false-statements.mjs", "packages/translate/test/fixtures/unsound-programs/expected-failures.json", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", HANDED_OVER, LEFT_FILES], `The committed census of the foreign projects is what the pipeline gives now; a change of what is accepted, of what the command line does with it, of the library that it is built against, or of the comparison with Node moves it (T-P6-613, T-P6-314). ${LEFT_TO_THE_SENTINEL}`],
     ["qadi-e2e", "88-qadi-e2e-fresh", 190, [...PIPELINE, ".reports/tsl/census/qadi-e2e.json", "scripts/tsl-census.mjs", "scripts/tsl-census-e2e.mjs", "scripts/lib/qadi-*", "scripts/lib/marks.mjs", "scripts/lib/step-record.mjs", "scripts/lib/worker-result.mjs", HANDED_OVER, "scripts/qadi-pin.json", LEFT_FILES], `The published number of qadi is what the pipeline gives now (T-P6-584); that the documents print it is a guard. ${LEFT_TO_THE_SENTINEL}`],
     ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/", FRONT, TRANSLATE], `The proofs about the foreign projects hold for what the pipeline emits now (T-P6-461 would have landed without the five of tempo). ${LEFT_TO_THE_SENTINEL}`],
     ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, GOLDENS, ...FIRST_GOLDENS, "fixtures/corpus/", "fixtures/ownership/", "fixtures/test262/", "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],

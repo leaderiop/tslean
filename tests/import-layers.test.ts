@@ -50,7 +50,7 @@ const LAYERS: Layers = {
   },
   statements: { files: ["lower/stmt.ts"], below: ["values", "source", "types", "ownership", "scope", "questions", "expressions"] },
   module: {
-    files: ["annotation-places.ts", "declared-types.ts", "extract.ts", "held-early.ts", "index.ts", "keyed-reads.ts", "lower/built-in-source.ts", "lower/built-in-unshown.ts", "lower/built-in-writes.ts", "lower/changed-built-in.ts", "lower/exports-object.ts", "lower/load-order.ts", "lower/lowerers.ts", "lower/module-init.ts", "lower/module.ts", "lower/node-exports.ts", "lower/node-modules.ts", "lower/text-makers.ts", "lower/unread-code.ts", "lower/visited-set.ts", "silenced-errors.ts", "specs.ts", "trust.ts", "write-fs.d.ts", "write.ts"],
+    files: ["annotation-places.ts", "class-members.ts", "declared-types.ts", "extract.ts", "held-early.ts", "index.ts", "keyed-reads.ts", "lower/built-in-source.ts", "lower/built-in-unshown.ts", "lower/built-in-writes.ts", "lower/changed-built-in.ts", "lower/exports-object.ts", "lower/load-order.ts", "lower/lowerers.ts", "lower/module-init.ts", "lower/module.ts", "lower/node-exports.ts", "lower/node-modules.ts", "lower/text-makers.ts", "lower/unread-code.ts", "lower/visited-set.ts", "silenced-errors.ts", "specs.ts", "trust.ts", "write-fs.d.ts", "write.ts"],
     below: ["values", "source", "types", "ownership", "scope", "questions", "expressions", "statements"],
   },
 }

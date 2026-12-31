@@ -188,6 +188,9 @@ describe("tsl-census.mjs --corpus generality", () => {
     write(`fixtures/generality/${LIBRARY}/tsconfig.ts-lean.json`, "{}")
     write(`fixtures/generality/${LIBRARY}/a.ts`, "export type T = 1\n")
     write("node_modules/.bin/tsc", "#!/bin/sh\n", 0o755)
+    // What says whether the score is valid (T-P6-320): the list of the two suites, and the plan with gate 0.
+    write("packages/translate/test/fixtures/unsound-programs/expected-failures.json", "{}")
+    write(".plan/phases/P6/tasks/T-P6-316.md", "---\nid: T-P6-316\nstatus: todo\n---\n")
     write("package.json", '{ "type": "module" }')
     write(
       "packages/cli/src/main.ts",

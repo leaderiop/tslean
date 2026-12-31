@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { extractProgram } from "@ts-lean/front"
+import { extractTypeValid } from "@ts-lean/front"
 import { decodeGoldens } from "@ts-lean/tsir"
 import { tsirGoldenFiles } from "../src/corpus.ts"
 import type { Level } from "../src/levels.ts"
@@ -67,7 +67,7 @@ describe("whether the score is valid", () => {
 /** The rows of a real extraction, and the classes of its manifest as a reader decodes them. */
 async function counted(source: string) {
   const dir = tsProject({ "src/m.ts": source })
-  const result = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const result = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   const { files, manifest } = tsirGoldenFiles(result, { prefix: "", source: "", scope: "" })
   const { classMembers = [] } = decodeGoldens({ list: () => Object.keys(files), read: (name) => files[name]! }).manifest
   expect(classMembers).toEqual(manifest.classMembers ?? [])
