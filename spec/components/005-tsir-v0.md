@@ -396,9 +396,11 @@ name that says its text, a spread and a computed name. A function or an object b
 So is a call of a method (`e.pipe(f)`), whatever it is given, where the packages declare the member as a method. That is asked of what they write,
 from the import on: the type of an imported value, of a member of it, of the result that each signature with a place for the arguments writes, through
 a `const` without regard to its type. The project has no say, by a cast, a type of its own or a type argument: where the result is a type parameter
-(`<A>(v: A) => A`) or a form over one, or the value a parameter or what `yield*` gives, no member is known; none is known at all where a file of the
-project, a declaration file too, has a `declare global` or a `declare module "…"`, or declares something and is no module, since a package can write
-its results by that. A property (`r.value(x)`) holds a value and is no method, nor is one read under a key or taken off its object; `call`, `apply`
+(`<A>(v: A) => A`) or a form over one, or the value a parameter or what `yield*` gives, no member is known; none is known at all where the project
+can say what a name of a package means, since a package can write its results by that (T-P6-779): a file of it, a declaration file too, has a
+`declare global`, a `declare module "…"` or an `export as namespace`, or is no module and holds more than expressions (a `@typedef` of JavaScript is more);
+or a file of an installed package imports one of the project (`paths`, a linked package, a path). A declaration file that is in no installed package
+counts as the project's, wherever it stands (`typeRoots`, `/// <reference …>`). A property (`r.value(x)`) holds a value and is no method, nor is one read under a key or taken off its object; `call`, `apply`
 and `bind` run what they stand on. What `bind` gives is shown where its function is and the `bind` is the library's: the TypeScript library declares it
 for the type, and the program puts nothing under that name. The same question says whose `map` it is: a list or a promise that a package made calls its callback as one of the
 program does (`pkg.list(x).map(f)`).

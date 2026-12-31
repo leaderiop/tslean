@@ -1,17 +1,13 @@
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
-import type { CheckerAdapter, Node, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
+import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { declarationPackage, isEsLibraryPath } from "../origin.ts"
 import { children, strip, textOf } from "./syntax-shape.ts"
 
 /** Forms of a type that say nothing by themselves: what stands for them, the project can choose (`<A>() => A`). */
 const SAYS_NOTHING = ["typeParameter", "conditional", "indexedAccess", "substitution", "mapped"] as const
 
-const DECLARES: ReadonlySet<SyntaxKind> = new Set([
-  SyntaxKind.InterfaceDeclaration, SyntaxKind.TypeAliasDeclaration, SyntaxKind.ClassDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.ModuleDeclaration, SyntaxKind.FunctionDeclaration, SyntaxKind.VariableStatement,
-])
-const makesAModule = (statement: Node): boolean =>
-  statement.kind === SyntaxKind.ImportDeclaration || statement.kind === SyntaxKind.ExportDeclaration || statement.kind === SyntaxKind.ExportAssignment
-  || ((statement as unknown as { readonly modifiers?: readonly Node[] }).modifiers ?? []).some(({ kind }) => kind === SyntaxKind.ExportKeyword)
+/** The statements that give no name to all files, where they stand in a file that is no module. Each other one can: `if (a) { var b: B }`. */
+const NAMES_NOTHING: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ExpressionStatement, SyntaxKind.EmptyStatement, SyntaxKind.EndOfFile])
 
 interface Parts { readonly expression?: Node; readonly name?: Node; readonly initializer?: Node; readonly arguments?: readonly Node[] }
 
@@ -27,12 +23,14 @@ export class PackageTypes {
   private readonly adapter: CheckerAdapter
   /** The files that the program opens, without those of packages (`project.ts`). */
   private readonly opened: readonly SourceFile[]
+  private readonly program: Program
   private filledIn: boolean | undefined
   /** The value that the project imports from a package, if `name` is one. */
   private readonly imported: (name: Node) => SymbolRef | undefined
 
-  constructor(adapter: CheckerAdapter, opened: readonly SourceFile[], imported: (name: Node) => SymbolRef | undefined) {
+  constructor(adapter: CheckerAdapter, program: Program, opened: readonly SourceFile[], imported: (name: Node) => SymbolRef | undefined) {
     this.adapter = adapter
+    this.program = program
     this.opened = opened
     this.imported = imported
   }
@@ -47,16 +45,26 @@ export class PackageTypes {
     }) ? "method" : "other"
   }
 
-  /** The project declares something for all files (`declare global`, `declare module "…"`, a file that is no module), in a declaration file too. A
-   * package can ask what stands there, so what it writes for a result (`Register extends { cell: infer C } ? C : never`) can be the project's to say. */
+  /** Whether the project can say what a name means that a package writes. What the package writes for a result (`Register extends { cell: infer C } ? C : never`,
+   * `Conf.Held`) can then be the project's to say. It declares something for all files, or a package imports a file of it (`paths`, a linked package).
+   * A declaration file that is of no installed package counts as the project's (`typeRoots`, `/// <reference …>`). */
   private fillsIn(): boolean {
-    return this.opened.some((file) => {
-      const statements = children(file)
-      return statements.some((statement) => {
-        const { name } = statement as unknown as Parts
-        return statement.kind === SyntaxKind.ModuleDeclaration && (name?.kind === SyntaxKind.StringLiteral || textOf(name) === "global")
-      }) || (!statements.some(makesAModule) && statements.some(({ kind }) => DECLARES.has(kind)))
+    if (this.opened.some(declaresForAll)) return true
+    // Where the file system does not tell the cases apart, a declaration has its path in lower case.
+    const own = new Set(this.opened.map(({ fileName }) => fileName.toLowerCase()))
+    const others = this.program.getSourceFileNames().filter((path) => !own.has(path.toLowerCase()) && !isEsLibraryPath(path))
+    const isInstalled = (path: string): boolean => !own.has(path.toLowerCase()) && declarationPackage(this.adapter, path) !== undefined
+    return others.some((path) => {
+      const file = this.program.getSourceFile(path)
+      if (file === undefined) return true
+      return isInstalled(path) ? file.imports.some((name) => !this.pathsOfModule(name).every(isInstalled)) : declaresForAll(file)
     })
+  }
+
+  /** The files that declare the module of an import; none, where the import leads nowhere. */
+  private pathsOfModule(name: Node): readonly string[] {
+    const symbol = certain(() => this.adapter.symbolAt(name))
+    return symbol === undefined ? [] : this.adapter.declarationPaths(symbol)
   }
 
   private members(types: readonly TypeRef[] | undefined, name: string): readonly SymbolRef[] | undefined {
@@ -112,4 +120,14 @@ export class PackageTypes {
     const { initializer } = declaration as unknown as Parts
     return initializer === undefined ? undefined : this.typesOf(initializer)
   }
+}
+
+/** A `declare global`, a `declare module "…"`, an `export as namespace N`, and what a file that is no module declares. */
+function declaresForAll(file: SourceFile): boolean {
+  const statements = children(file)
+  return statements.some((statement) => {
+    const { name } = statement as unknown as Parts
+    return statement.kind === SyntaxKind.NamespaceExportDeclaration
+      || (statement.kind === SyntaxKind.ModuleDeclaration && (name?.kind === SyntaxKind.StringLiteral || textOf(name) === "global"))
+  }) || (file.externalModuleIndicator === undefined && statements.some(({ kind }) => !NAMES_NOTHING.has(kind)))
 }

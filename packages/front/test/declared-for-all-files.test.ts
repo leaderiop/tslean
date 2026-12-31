@@ -1,0 +1,134 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { extractTypeValid } from "../src/extract.ts"
+import { programConfig } from "./support/program-config.ts"
+import { runCommand } from "../../../tests/support/run-command.mjs"
+
+/** T-P6-779: each way in which a project says for all files what a name means, for the types of a package too (`lower/package-types.ts`, `fillsIn`). */
+
+const OPTIONS = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, allowImportingTsExtensions: true, skipLibCheck: true, types: [] as string[] }
+
+const PACKAGE_JS = `let kept
+export const register = (v) => { kept = v }
+export const ref = (value) => ({ value })
+export const plain = () => ({ use: (x) => x })
+export const asked = () => kept
+`
+const PACKAGE_TYPES = `export interface Fn { (...args: unknown[]): unknown; new (...args: unknown[]): object }
+export interface Cell { value(x: string): unknown }
+export interface Open {}
+export interface Tool { use(x: string): unknown }
+export declare const register: (v: unknown) => void
+export declare const ref: (v: unknown) => { readonly value: Fn }
+export declare const plain: () => Tool
+`
+const program = (body: string): string => `import * as pkg from "pkg"
+import { asked } from "pkg"
+export const S: { readonly v: number } = { v: 1 }
+export const read = (): number => S.v
+type DD = { [k: string]: { [k: string]: (...args: any[]) => any } }
+class C { readonly v: number; constructor(v: number) { this.v = v } }
+const h = new C(1)
+const c: string = ["con", "structor"].join("")
+export const evil = (at: string): void => { const code = "imp" + "ort(" + JSON.stringify(at) + ").then((m) => { m.S.v = 2 })"; let f: any; void asked; ${body}; void \`\${Object.fromEntries([[["to", "String"].join(""), f]]) as any}\` }
+`
+const F = "(h as unknown as DD)[c]![c]!"
+/** The package hands out Function under the name of what the project says is a method of the package. */
+const ASKS = program(`pkg.register(pkg.ref(${F})); f = asked().value(code)`)
+/** Only a method that the package itself declares is called. */
+const ASKS_NOTHING = program(`void pkg.plain().use(at); void [${F}]`)
+
+interface Way { readonly name: string; readonly type: string; readonly files: Readonly<Record<string, string>>; readonly options?: object; readonly linked?: string; readonly named?: readonly string[] }
+const CELL = 'import("pkg").Cell'
+const HELD = `type Held = ${CELL}`
+/** The same type, said by a file that stands beside the project `name`, where the name of the package leads nowhere. */
+const heldBeside = (name: string, up: string): string => `type Held = import("${up}/${folderOf(name)}/node_modules/pkg/index.js").Cell\n`
+const folderOf = (name: string): string => name.replaceAll(/\W/g, "-")
+
+const WAYS: readonly Way[] = [
+  { name: "export as namespace", type: "Conf.Held", files: { "conf.d.ts": `export ${HELD}\nexport as namespace Conf\n` } },
+  { name: "a module declared in a script", type: 'import("virtual:conf").Held', files: { "conf.d.ts": `declare module "virtual:conf" { export ${HELD} }\n` } },
+  { name: "a global declaration in a module", type: "Held", files: { "conf.ts": `export {}\ndeclare global { ${HELD} }\n` } },
+  { name: "a module that adds to a type of the package", type: 'Open["held"]', files: { "conf.ts": `export {}\ndeclare module "pkg" { interface Open { readonly held: ${CELL} } }\n` } },
+  { name: "a file that a reference by its path takes in", type: "Held", files: { "conf.ts": '/// <reference path="./more/held.d.ts" />\nexport {}\n', "more/held.d.ts": `${HELD}\n` } },
+  { name: "a file beside the project that a reference takes in", type: "Held", files: { "conf.ts": '/// <reference path="../beside/one/held.d.ts" />\nexport {}\n', "../beside/one/held.d.ts": heldBeside("a file beside the project that a reference takes in", "../..") } },
+  { name: "a folder of types of the project", type: "Held", files: { "more/held/index.d.ts": `${HELD}\n` }, options: { typeRoots: ["./more"], types: ["held"] } },
+  { name: "a folder of types beside the project", type: "Held", files: { "../beside/two/held/index.d.ts": heldBeside("a folder of types beside the project", "../../..") }, options: { typeRoots: ["../beside/two"], types: ["held"] } },
+  { name: "a reference to types beside the project", type: "Held", files: { "conf.ts": '/// <reference types="held" />\nexport {}\n', "../beside/three/held/index.d.ts": heldBeside("a reference to types beside the project", "../../..") }, options: { typeRoots: ["../beside/three"] } },
+  { name: "import x = a name of a package's namespace, in a script", type: "Conf.Held", files: { "conf.ts": "import Conf = PkgAll.ByProject\n" } },
+  { name: "a var in a block of a script", type: "typeof conf", files: { "conf.ts": `{ var conf: ${CELL} }\n` } },
+  { name: "a type in a comment of a JavaScript script", type: "Held", files: { "conf.js": `/** @typedef {${CELL}} Held */\n` }, options: { allowJs: true, checkJs: true } },
+  { name: "a callback in a comment of a JavaScript script", type: "ReturnType<Held>", files: { "conf.js": `/** @callback Held\n * @returns {${CELL}} */\n` }, options: { allowJs: true, checkJs: true } },
+  { name: "a path of the settings", type: 'import("virtual").Held', files: { "conf.ts": `export ${HELD}\n` }, options: { paths: { virtual: ["./conf.ts"] } } },
+  { name: "a module that the package imports by a path into the project", type: 'import("../../conf.js").Held', files: { "conf.ts": `export ${HELD}\n` } },
+  { name: "a package of the project that is linked", type: 'import("linked").Held', files: { "linked/package.json": '{ "name": "linked", "types": "./index.ts" }', "linked/index.ts": 'export type { Held } from "../held.ts"\n', "held.ts": `export ${HELD}\n` }, linked: "linked" },
+  { name: "a file under node_modules that the settings name", type: 'import("mine").Held', files: { "node_modules/mine/package.json": '{ "name": "mine", "types": "./index.d.ts" }', "node_modules/mine/index.d.ts": `export ${HELD}\n` }, named: ["node_modules/mine/index.d.ts"] },
+]
+
+/** The same projects without the declaration. */
+const HARMLESS: readonly Way[] = [
+  { name: "a module without export as namespace", type: "Tool", files: { "conf.d.ts": `export ${HELD}\n` } },
+  { name: "a script that declares nothing", type: "Tool", files: { "conf.ts": '"use strict";;\n' } },
+  { name: "a JavaScript module with a type in a comment", type: "Tool", files: { "conf.js": `export {}\n/** @typedef {${CELL}} Held */\n` }, options: { allowJs: true, checkJs: true } },
+  { name: "a module beside the project that a reference takes in", type: "Tool", files: { "conf.ts": '/// <reference path="../beside/four/held.d.ts" />\nexport {}\n', "../beside/four/held.d.ts": "export type Held = 1\n" } },
+  { name: "a path of the settings that no package uses", type: "Tool", files: { "conf.ts": `export ${HELD}\n`, "more.ts": 'import type { Held } from "virtual"\nexport type More = Held\n' }, options: { paths: { virtual: ["./conf.ts"] } } },
+  { name: "a package that imports a package, and a name that leads nowhere", type: 'Tool\nexport type { Other } from "other"\nexport type { Gone } from "gone"\nexport type { Own } from "./own.js"', files: { "conf.ts": "export {}\n", "node_modules/other/package.json": '{ "name": "other", "version": "1.0.0", "types": "./index.d.ts" }', "node_modules/other/index.d.ts": "export type Other = 1\n", "node_modules/pkg/own.d.ts": "export type Own = 1\n" } },
+]
+
+const root = mkdtempSync(join(tmpdir(), "tsl-all-files-"))
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+const project = (name: string, text: string, { type, files, options, linked, named }: Way): string => {
+  const dir = join(root, folderOf(name))
+  const all = {
+    "a.ts": text,
+    "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, ...options }, include: ["*.ts", "*.js"], ...(named === undefined ? {} : { files: named }) }),
+    "node_modules/pkg/package.json": JSON.stringify({ name: "pkg", version: "1.0.0", type: "module", main: "./index.js", types: "./index.d.ts" }),
+    "node_modules/pkg/index.js": PACKAGE_JS,
+    "node_modules/pkg/index.d.ts": `${PACKAGE_TYPES}declare global { namespace PkgAll { namespace ByProject { type Held = ${CELL} } } }\nexport declare const asked: () => ${type}\n`,
+    ...files,
+  }
+  for (const [file, content] of Object.entries(all)) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true })
+    writeFileSync(join(dir, file), content)
+  }
+  if (linked !== undefined) symlinkSync(join(dir, linked), join(dir, "node_modules", linked))
+  return dir
+}
+const statusOf = async (dir: string): Promise<string> => {
+  const { outcomes, program: { diagnostics } } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  const { status } = outcomes.find(({ decl }) => decl.endsWith("#read"))!
+  return status === "refused" && !diagnostics.some(({ code, message }) => code === "TSL-E244" && message.includes("The program calls a value that the source does not show, at ")) ? "refused for another reason" : status
+}
+
+describe("what a project declares for all files", () => {
+  const dirs = new Map<string, string>()
+  beforeAll(() => {
+    for (const way of WAYS) dirs.set(way.name, project(way.name, ASKS, way))
+  })
+
+  it("changes the state in Node, where a package has its type from there", { timeout: 60_000 }, () => {
+    const script = `const out = []
+for (const at of JSON.parse(process.argv[1])) {
+  const m = await import(at)
+  try { m.evil(at) } catch {}
+  for (let turn = 0; turn < 5 && m.read() === 1; turn++) await new Promise((done) => setTimeout(done, 10))
+  out.push(m.read())
+}
+process.stdout.write(JSON.stringify(out))`
+    const { code, stdout, stderr } = runCommand(process.execPath, ["--no-warnings", "--input-type=module", "--eval", script, JSON.stringify([...dirs.values()].map((dir) => pathToFileURL(join(dir, "a.ts")).href))])
+    expect(code, stderr).toBe(0)
+    expect(JSON.parse(stdout)).toEqual(WAYS.map(() => 2))
+  })
+
+  it.each(WAYS)("counts: $name", async ({ name }) => {
+    expect(await statusOf(dirs.get(name)!)).toBe("refused")
+  })
+
+  it.each(HARMLESS)("does not count: $name", async (way) => {
+    expect(await statusOf(project(`harmless ${way.name}`, ASKS_NOTHING, way))).toBe("extracted")
+  })
+})
