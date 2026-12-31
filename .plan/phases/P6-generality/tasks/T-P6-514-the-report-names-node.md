@@ -72,3 +72,12 @@ T-P6-490 finds the writes to built-in objects that the source shows, the global 
 - Probes: none by hand.
 - Shares its regeneration with: T-P6-659 (`tsir/0.21`).
 - Next: onto the last head of T-P6-659, then the recordings of both at once; then the review.
+
+### 2026-12-31T04:57Z · obj-O5 · claimed → claimed (goldens, recordings, DRT pin, verify report, with T-P6-659)
+- On 7e6215b36, a judged head of T-P6-762 that was not the last one. The branch moves again.
+- Goldens: one new entry `a:realm.10` in each of the 53 modules, and `tsir/0.21` in the manifest (T-P6-659). The corpus Lean text is identical, 161 files.
+- Recordings: 559 written, one of them for the changed fixture `accessor.ts`. In the other 558, besides the content hash: `a:realm.10` once in each of 1064 modules, the version, and `noConstruction` on 20 records in 6 programs.
+- DRT pin: 53 hashes and no count; new are the counter `fields-filled` and the sentence about filled objects (T-P6-659). With it `drt --profile pr` passes: 229 functions, 44407 cases, no divergence.
+- Verify report and digest (R3): verdict pass. In the claims part `a:realm.10` is new and one step's text says `tsir/0.21`; without `a:realm.10` all theorems are as before.
+- The six shares of throw-free are green. Share 1 was red first: the list lacked three functions of the fixture of T-P6-659 that no object is made for.
+- Open, on the last head: `record-tsir.mjs --check`, the static parts and the wide run.
