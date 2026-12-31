@@ -12,10 +12,10 @@ import { type Translation, translate } from "../../src/translation.ts"
 import { HEADER, REPO, lean } from "./lean-probe.ts"
 import { exists } from "./recorded-program.ts"
 import { type Given, type Recorded, type Rows, askedOf, callerOf, givenOf, outcomeOf, threwTest } from "./throw-free-given.ts"
-import { type Edit, NotAnswered, RUNS, type Site, edited, kindPrinter, libraryOf } from "./throw-free-library.ts"
+import { type Edit, NotAnswered, RUNS, type Site, edited, kindPrinter, libraryOf, typeTextOf } from "./throw-free-library.ts"
 import { resultsOf } from "./throw-free-results.ts"
 import { NotOfItsType } from "./scalar-terms.ts"
-import { LATER, valuePrinter } from "./value-printer.ts"
+import { partsOf, valuePrinter } from "./value-printer.ts"
 
 /** Each way the model can stop, by its name (T-P6-528): any of them is one here, and Lean refuses the match when there is one more. */
 const STOPS = ["unsafeNumber", "nonIntegral", "unsupported"]
@@ -424,12 +424,13 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
   if (process.env.TZ !== "UTC") throw new Error("compareThrowFree: TZ is not UTC, the zone that Lean is given")
   const translation = translate(modules)
   const codec = valueCodec(programTypeTable(modules))
-  const print = valuePrinter(modules, { later: "tslLater" })
-  const printKind = kindPrinter(modules, "tslLater")
+  const { part, text: partsText } = partsOf(typeTextOf(modules))
+  const print = valuePrinter(modules, { part })
+  const printKind = kindPrinter(modules, part)
   const results = resultsOf(modules)
   const givens = givenOf(modules)
   const emitted = emittedText(translation, modules)
-  const library = libraryOf(modules, translation, results, emitted.definitionOf, emitted.reached)
+  const library = libraryOf(modules, translation, results, part, emitted.definitionOf, emitted.reached)
   /** The definitions that a call of `fn` runs. */
   const namesOf = (fn: TsirFunction, made: MadeBy | undefined): readonly string[] =>
     [fn, ...(made?.maker === undefined ? [] : [made.maker])].flatMap(({ id }) => translation.declarations.get(id) ?? []).flatMap((entry) => (entry.status === "emitted" ? [entry.lean] : []))
@@ -569,7 +570,7 @@ export async function compareThrowFree(modules: readonly TsirModule[], options: 
     }
 
     if (asked.length > 0) {
-      const { output } = await lean(`${programText(translation, modules, library.files)}${library.edits.size === 0 ? "" : RUNS}${results.equalities(compared)}\n${prints.some((term) => term.includes("(tslLater ")) ? LATER("tslLater") : ""}`, { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
+      const { output } = await lean(`${programText(translation, modules, library.files)}${library.edits.size === 0 ? "" : RUNS}${results.equalities(compared)}\n${partsText()}`, { name: "ThrowFree", prints, runTimeoutMs: 300_000 })
       const answers = new Map([...output.matchAll(/^@(\d+) (same|value|model|throws|no object|no end)$/gm)].map(([, i, answer]) => [Number(i), answer!]))
       const errors = output.split("\n").filter((line) => line.includes("error"))
       asked.forEach(({ id, text, node, threw, wants, of, answers: library, unreached }, i) => {

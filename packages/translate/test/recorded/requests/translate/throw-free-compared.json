@@ -1,6 +1,7 @@
 [
   {"tsconfig":"packages/translate/test/fixtures/date-string-parse/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/field-added-by-predicate/tsconfig.json"},
+  {"tsconfig":"packages/translate/test/fixtures/literal-of-many-elements/tsconfig.calls.json"},
   {"tsconfig":"packages/translate/test/fixtures/recursive-function-given-to-another/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/shared-types/cycle/tsconfig.json"},
   {"tsconfig":"packages/translate/test/fixtures/text-cast-to-a-tag/tsconfig.json"},

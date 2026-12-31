@@ -4,9 +4,10 @@ import { UNKNOWN_TYPE, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, derivingInstance, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
+import { typeTextOf } from "./support/throw-free-library.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 import { inWords, NotOfItsType, numberTerm, pairTerm, scalarTerm, stringTerm } from "./support/scalar-terms.ts"
-import { endGuard, ENDS, LATER, PIECE, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
+import { endGuard, ENDS, PIECE, partsOf, thrownTest, valueGuard, valuePrinter } from "./support/value-printer.ts"
 
 /** T-P6-427: the printer of the tests that compare Lean with Node (`support/value-printer.ts`). Two values that the model keeps
  * apart have two terms, which Lean takes for two values; a value that is not of its type has none; and a throw, a failure of
@@ -32,6 +33,12 @@ const TYPES = [
 const use = (name: string, type: TsirType) => functionOf(PATH, `use${name}`, { params: { v: type }, result: type, body: [{ k: "return", value: { k: "var", ref: "l:v", type, span: { file: PATH, start: 0, end: 0, line: 1, column: 1 } } } as never] })
 const MOD = moduleOf(PATH, { types: TYPES, functions: ["R", "U", "T", "E", "L"].map((name) => use(name, ref(name))) })
 const term = valuePrinter([MOD])
+/** `written` with each part, which `parts` defines, in its place. */
+const inPlace = (written: string, parts: string): string => {
+  const said = new Map(parts.trimEnd().split("\n").map((line) => /^def (\S+) : .*? := (.*)$/.exec(line)!.slice(1) as [string, string]))
+  const put = (text: string): string => text.replace(/tslPart_\d+/g, (name) => put(said.get(name)!))
+  return put(written)
+}
 
 const R = { a: 1, n: null }
 /** Values that the model keeps apart, by the type they are of. */
@@ -64,7 +71,7 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
     expect(term(list(2 * PIECE + 1), array(NUM))).toBe(`(TsLean.List.ofPieces [fun _ => ${whole(list(PIECE))}, fun _ => ${whole(list(2 * PIECE).slice(PIECE))}, fun _ => ${whole([2 * PIECE])}])`)
   })
 
-  it("a value of more different numbers than one definition of Lean can hold is divided into functions, where the reader asks for it (T-P6-680)", { timeout: 120000 }, async () => {
+  it("a value of more different numbers than one definition of Lean can hold is divided into definitions, where the reader asks for it (T-P6-680, T-P6-768)", { timeout: 120000 }, async () => {
     const SIDE = 12
     const tuple = (elem: TsirType): TsirType => ({ k: "tuple", elems: Array.from({ length: SIDE }, () => elem), readonly: true })
     const type = tuple(tuple(tuple(NUM)))
@@ -74,18 +81,39 @@ describe("one printer for the values of Node and Lean (T-P6-427)", () => {
     const value = Array.from({ length: SIDE }, (_, a) => Array.from({ length: SIDE }, (_, b) => Array.from({ length: SIDE }, (_, c) => at((a * SIDE + b) * SIDE + c))))
     expect(new Set(value.flat(2)).size).toBe(SIDE ** 3)
     const whole = term(value, type)
-    const divided = valuePrinter([MOD], { later: "later" })(value, type)
-    expect(divided.replaceAll("(later fun _ => ", "").replace(/\)/g, "")).toBe(whole.replace(/\)/g, ""))
-    // No function holds more than PIECE numbers and the parts that its own parts became.
-    expect(Math.max(...divided.split("(later fun _ => ").map((part) => part.match(/JsNum/g)?.length ?? 0))).toBeLessThanOrEqual(PIECE + SIDE)
+    const parts = partsOf(typeTextOf([MOD]))
+    const divided = valuePrinter([MOD], parts)(value, type)
+    expect(inPlace(divided, parts.text())).toBe(whole)
+    // No definition holds more than PIECE numbers and the parts that its own parts became.
+    for (const line of [divided, ...parts.text().trimEnd().split("\n").map((l) => l.replace(/^.*? := /, ""))]) expect(line.match(/JsNum\.|tslPart_/g)!.length).toBeLessThanOrEqual(PIECE + SIDE)
     const small = [[[0.5, 1]]]
     const one = (elem: TsirType, n: number): TsirType => ({ k: "tuple", elems: Array.from({ length: n }, () => elem), readonly: true })
-    expect(valuePrinter([MOD], { later: "later" })(small, one(one(one(NUM, 2), 1), 1))).toBe(term(small, one(one(one(NUM, 2), 1), 1)))
-    const text = (written: string): string => [HEADER([MOD]), LATER("later"), `def value := ${written}`, ...first.map((x, i) => `#guard value.1.1.${"2.".repeat(i)}1 == ${numberTerm(x)}`), `#guard value.1.1.2.1 != ${numberTerm(5e-324)}`, ""].join("\n")
+    const none = partsOf(typeTextOf([MOD]))
+    expect(valuePrinter([MOD], none)(small, one(one(one(NUM, 2), 1), 1))).toBe(term(small, one(one(one(NUM, 2), 1), 1)))
+    expect(none.text()).toBe("")
+    const text = (written: string): string => [HEADER([MOD]), parts.text(), `def value := ${written}`, ...first.map((x, i) => `#guard value.1.1.${"2.".repeat(i)}1 == ${numberTerm(x)}`), `#guard value.1.1.2.1 != ${numberTerm(5e-324)}`, ""].join("\n")
     const [good, bad] = [await lean(text(divided), { name: "Divided" }), await lean(text(whole), { name: "Whole" })]
     expect(good.output).toBe("")
     expect(good.status).toBe(0)
     expect(bad.output).toContain("maximum recursion depth")
+  })
+
+  it("a long list that is divided is equal to itself alone: each element counts, and the end (T-P6-768)", { timeout: 120000 }, async () => {
+    const LENGTH = 3000
+    const list = (change: (i: number) => number = (i) => i): readonly number[] => Array.from({ length: LENGTH }, (_, i) => change(i))
+    const places = [0, PIECE - 1, PIECE, LENGTH / 2, LENGTH - 1]
+    const others = [...places.map((at) => list((i) => (i === at ? -1 : i))), list().slice(0, -1), [...list(), LENGTH], list((i) => (i === 1 ? 2 : i === 2 ? 1 : i))]
+    const parts = partsOf(typeTextOf([MOD]))
+    const print = valuePrinter([MOD], parts)
+    const [own, ...rest] = [list(), ...others].map((value) => print(value, array(NUM)))
+    expect(inPlace(own!, parts.text())).toBe(term(list(), array(NUM)))
+    // A piece that two values share is one definition.
+    const pieces = parts.text().trimEnd().split("\n")
+    expect(new Set(pieces.map((l) => l.replace(/^def \S+/, ""))).size).toBe(pieces.length)
+    expect(pieces.length).toBeLessThan(3 * Math.ceil(LENGTH / PIECE))
+    const { status, output } = await lean([HEADER([MOD]), "set_option maxHeartbeats 25000", parts.text(), `def value : List TsLean.JsNum := ${own!}`, `#guard value == (${own!} : type_of% value)`, `#guard value.length == ${LENGTH}`, ...rest.map((other) => `#guard !(value == (${other} : type_of% value))`), ""].join("\n"), { name: "DividedList" })
+    expect(output).toBe("")
+    expect(status).toBe(0)
   })
 
   it.each(APART)("%s: two values never have one term, nor one word", (_, type, values) => {

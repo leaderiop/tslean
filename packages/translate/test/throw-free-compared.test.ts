@@ -354,6 +354,18 @@ describe("T-P6-705: a function that calls a library function without a body in L
     expect(named(await compareThrowFree(other, OPTIONS)).get("ofMinusZero")!.faults.join("\n")).toMatch(/Lean no end/)
   })
 
+  it("is compared where the library gets and gives thousands of elements, and one of them that differs is found (T-P6-768)", async () => {
+    const program = only((await recorded("packages/translate/test/fixtures/literal-of-many-elements/tsconfig.calls.json")).program.modules.filter((m) => m.path.endsWith("/refused.ts")), "joinedList")
+    const of = async (modules: readonly TsirModule[]) => named(await compareThrowFree(modules, { seed: 573, cases: 2 })).get("joinedList")!
+    expect(await of(program)).toMatchObject({ how: { k: "value" }, same: 2, calls: 2, faults: [] })
+    for (const at of [0, 1500, 2999]) {
+      const other = changed(program, "joinedList", (fn) => JSON.parse(JSON.stringify(fn).replace(`"value":${at},`, '"value":-1,')) as typeof fn)
+      const row = await of(other)
+      expect(row, `${at}`).toMatchObject({ how: { k: "value" }, same: 0 })
+      expect(row.faults.join("\n"), `${at}`).toMatch(/#joinedList\(.*Lean no end/)
+    }
+  })
+
   it("is found when the library throws, which the claim denies", async () => {
     const silent = changed(await modules("library.ts"), "throwing", (fn) => ({ ...fn, throws: null, effects: { ...fn.effects, throws: false } }))
     const row = named(await compareThrowFree(silent, OPTIONS)).get("throwing")!

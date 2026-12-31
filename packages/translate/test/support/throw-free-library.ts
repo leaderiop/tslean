@@ -11,7 +11,7 @@ import { leanType } from "../../src/types.ts"
 import { REPO } from "./lean-probe.ts"
 import type { Results } from "./throw-free-results.ts"
 import { scalarTerm } from "./scalar-terms.ts"
-import { type TermOf, valuePrinter } from "./value-printer.ts"
+import { type PrinterOptions, type TermOf, valuePrinter } from "./value-printer.ts"
 
 /** T-P6-705: a library function without a body in Lean answers from the record of Node.
  *
@@ -114,17 +114,22 @@ const operandsOf = (call: ExtCall): readonly TsirExpr[] => [...(call.receiver ==
 
 /** Also prints another value than the one of a literal type, which is in Lean only the text, the number or the boolean of it: that Node has another one
  * is what is compared. */
-export const kindPrinter = (modules: readonly TsirModule[], later: string): TermOf => valuePrinter(modules, { given: (value, type) => (type.k === "lit" && typeof value === typeof type.value ? scalarTerm(value) : undefined), later })
+export const kindPrinter = (modules: readonly TsirModule[], part: PrinterOptions["part"]): TermOf => valuePrinter(modules, { given: (value, type) => (type.k === "lit" && typeof value === typeof type.value ? scalarTerm(value) : undefined), ...(part === undefined ? {} : { part }) })
 
-export function libraryOf(modules: readonly TsirModule[], translation: Translation, results: Results, definitionOf: (id: string) => { readonly file: string; readonly at: number; readonly end: number } | undefined, reached: (lean: string) => ReadonlySet<string>): Library {
-  const table = programTypeTable(modules)
+/** A type as the emitted text of `modules` writes it, with `ε` for the type of what is thrown. */
+export function typeTextOf(modules: readonly TsirModule[]): (type: TsirType) => string {
   const names = leanNames(indexProgram(modules), DEFAULT_LEAN_ROOT)
   const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types).map((d) => [d.id, d]))
-  const print = kindPrinter(modules, "tslLater")
-  const typeText = (type: TsirType): string => leanType(type, { decls, program: decls, names, err: "ε", refLean: (id) => {
+  return (type) => leanType(type, { decls, program: decls, names, err: "ε", refLean: (id) => {
     const decl = decls.get(id)
     return (decl === undefined || !isShaped(decl) ? undefined : canonicalShape(decl, decls, names)?.qualified) ?? names.ref(id, decl?.k)
   } })
+}
+
+export function libraryOf(modules: readonly TsirModule[], translation: Translation, results: Results, part: PrinterOptions["part"], definitionOf: (id: string) => { readonly file: string; readonly at: number; readonly end: number } | undefined, reached: (lean: string) => ReadonlySet<string>): Library {
+  const table = programTypeTable(modules)
+  const print = kindPrinter(modules, part)
+  const typeText = typeTextOf(modules)
 
   const places = new Map<string, number>()
   const called: string[] = []

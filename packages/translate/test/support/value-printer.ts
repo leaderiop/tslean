@@ -17,12 +17,9 @@ import { inWords, NotOfItsType, numberTerm, stringTerm, unknownTerm } from "./sc
 /** So many elements of a list are written as one Lean list; Lean's elaborator recurses along it, and its code generator too (T-P6-256). */
 export const PIECE = 256
 
-/** The Lean term of a list: one of many elements in pieces, each a function of its own, as the translator writes them. */
-const listTerm = (items: readonly string[]): string => {
-  const whole = (some: readonly string[]): string => `[${some.join(", ")}]`
-  if (items.length <= PIECE) return whole(items)
-  return `(TsLean.List.ofPieces ${whole(Array.from({ length: Math.ceil(items.length / PIECE) }, (_, i) => `fun _ => ${whole(items.slice(i * PIECE, (i + 1) * PIECE))}`))})`
-}
+const listOf = (items: readonly string[]): string => `[${items.join(", ")}]`
+/** The elements of a list of more than {@link PIECE}, in pieces. */
+const piecesOf = (items: readonly string[]): readonly string[] => Array.from({ length: Math.ceil(items.length / PIECE) }, (_, i) => listOf(items.slice(i * PIECE, (i + 1) * PIECE)))
 
 export type TermOf = (value: unknown, type: TsirType) => string
 
@@ -30,21 +27,33 @@ export interface PrinterOptions {
   /** The term of a value that only the test knows, a callback above all; `undefined` leaves the value to the printer. */
   readonly given?: (value: unknown, type: TsirType) => string | undefined
   readonly root?: string
-  /** The name of {@link LATER} in the text, for values of any size: after {@link PIECE} numbers and texts, each further part of the value is
-   * a function of its own. Lean recurses along the different constants of one definition: about 1250 fractions or 1550 integers are its limit, whatever
-   * their size (T-P6-680). One value typed `unknown` is not divided. */
-  readonly later?: string
+  /** For values of any size: gives `term`, a part of the value, a definition of its own, and says its name. After {@link PIECE} numbers and texts each further
+   * part of the value is one, and so is each piece of a long list. Lean recurses along the different constants of one definition: about 1250 fractions or
+   * 1550 integers are its limit, whatever their size (T-P6-680), and its compiler has so many heartbeats for one (T-P6-768). One value typed `unknown` is
+   * not divided. */
+  readonly part?: (term: string, type: TsirType) => string
 }
 
-/** A function that gives what another one holds, which stays a function of its own in the compiled text. */
-export const LATER = (name: string): string => `@[noinline] def ${name} {α : Type} (held : _root_.Unit → α) : α := held ()\n`
+/** The definitions for {@link PrinterOptions.part}: a part that is written twice is one. `typeText` writes a type where the definitions stand. */
+export function partsOf(typeText: (type: TsirType) => string, name = "tslPart"): { readonly part: (term: string, type: TsirType) => string; readonly text: () => string } {
+  const names = new Map<string, string>()
+  return {
+    part: (term, type) => {
+      const says = `${typeText(type)} := ${term}`
+      if (!names.has(says)) names.set(says, `${name}_${names.size}`)
+      return names.get(says)!
+    },
+    // A part of a part is asked for first.
+    text: () => [...names].map(([says, own]) => `def ${own} : ${says}\n`).join(""),
+  }
+}
 
 /** The printer of a program: `modules` hold the declarations its types name. */
 export function valuePrinter(modules: readonly TsirModule[], options: PrinterOptions = {}): TermOf {
   const types = programTypeTable(modules)
   const names = leanNames(indexProgram(modules), options.root ?? DEFAULT_LEAN_ROOT)
 
-  /** The numbers and texts that the function written now holds. */
+  /** The numbers and texts that the definition written now holds. */
   let held = 0
   const print = (v: unknown, type: TsirType, at: string): string => {
     const before = held
@@ -52,9 +61,9 @@ export function valuePrinter(modules: readonly TsirModule[], options: PrinterOpt
     // A value that is printed again at a narrower type (an option, a union) counts once.
     if (typeof v === "number" || typeof v === "string") held = before + 1
     else if (isUnknownType(type)) held += term.match(/TsLean\.Js(?:Num|String)\./g)?.length ?? 0
-    if (options.later === undefined || held <= PIECE || held - before < 2) return term
+    if (options.part === undefined || held <= PIECE || held - before < 2) return term
     held = before + 1
-    return `(${options.later} fun _ => ${term})`
+    return options.part(term, type)
   }
 
   const termOf = (v: unknown, type: TsirType, at: string): string => {
@@ -98,8 +107,14 @@ export function valuePrinter(modules: readonly TsirModule[], options: PrinterOpt
       case "lit":
         holds(Object.is(v, type.value) || (v === 0 && type.value === 0), JSON.stringify(type.value))
         return typeof v === "string" ? stringTerm(v) : typeof v === "number" ? numberTerm(v) : String(v)
-      case "array":
-        return listTerm(list(type.elem))
+      case "array": {
+        const before = held
+        const items = list(type.elem)
+        if (items.length <= PIECE) return listOf(items)
+        const pieces = piecesOf(items).map((piece) => options.part?.(piece, type) ?? piece)
+        if (options.part !== undefined) held = before + pieces.length
+        return `(TsLean.List.ofPieces ${listOf(pieces.map((piece) => `fun _ => ${piece}`))})`
+      }
       case "tuple": {
         holds(Array.isArray(v) && v.length === type.elems.length, `a tuple of ${type.elems.length}`)
         const parts = type.elems.map((elem, i) => print((v as unknown[])[i], elem, `${at}[${i}]`))
