@@ -107,7 +107,8 @@
  *          [--cases n] [--only <substring of a mutant id>]... [--jobs n]
  *          [--out file] [--from report | --all] [--scope all|program] [--list] [--keep]
  *   The default run keeps each result of the committed report whose key is current
- *   and repeats the others, and those that ended in an error. `--all` repeats every
+ *   and repeats the others, those that ended in an error, and each survivor whose claim
+ *   came into the register or left it. `--all` repeats every
  *   one. `--scope program` also keeps, with its old key, a result that is stale only
  *   by an input all results share (the library, the harness, a version). A run with
  *   other options or another `--out` keeps nothing, unless `--from` names a report.
@@ -1201,7 +1202,11 @@ function staleness(mutant, old, keys, node) {
 }
 
 /** Why a run repeats a mutant, for its log. */
-const REASONS = { new: "without an earlier result", mutation: "whose edit or reach changed", program: "whose modules changed", shared: "only because an input of all of them changed", failed: "that ended in an error" }
+const REASONS = { new: "without an earlier result", mutation: "whose edit or reach changed", program: "whose modules changed", shared: "only because an input of all of them changed", failed: "that ended in an error", claim: "that survived and whose claim came into the register or left it" }
+
+/** Is `old` a survivor whose claim has left the register, which something should kill now, or one that has a claim only now, which nothing may accept without a run?
+ * The words of a claim change no result. */
+const claimMoved = (old, claim) => old.status === "survived" && (old.equivalence === null) !== (claim === undefined)
 
 const orderedSets = (inputs) => Object.fromEntries(Object.entries(inputs).map(([part, sets]) => [part, Object.fromEntries(Object.entries(sets).sort(([a], [b]) => (a < b ? -1 : 1)))]))
 
@@ -1337,7 +1342,8 @@ const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 /** The script. `argv`: the arguments after the script name. `deps.program`: the synthetic backward program (default: the
  * shared one of `packages/cli/test/support/drt-post-state-program.ts`), the seam through which a test runs the whole
  * script against a stubbed program (T-RUN-12). `deps.equivalent`: the equivalence claims of the default root (default:
- * {@link EQUIVALENT}), the seam through which a test shows a stale claim fails a run of the repository. `deps.build` and
+ * {@link EQUIVALENT}), the seam through which a test shows a stale claim fails a run of the repository. `deps.register`: the claims
+ * of whatever root is given, for a run on a scratch root. `deps.build` and
  * `deps.drt`: the Lean build of a scratch tree and the DRT run against its oracle (default: the real ones), the seam
  * through which a test sees which sources each run's oracle was built from (T-P4-28). Resolves to the exit code. */
 export async function main(argv, deps = {}) {
@@ -1367,7 +1373,7 @@ export async function main(argv, deps = {}) {
     return 2
   }
   // The equivalence claims are arguments about THIS repository's corpus: another `--root` has none (and none can be stale).
-  const claims = root === repo ? (deps.equivalent ?? EQUIVALENT) : {}
+  const claims = deps.register ?? (root === repo ? (deps.equivalent ?? EQUIVALENT) : {})
   const files = corpusFiles(root, prog)
   const { lean, oracleFiles, post, all } = enumerateMutants(root, files, prog)
   const byFile = new Map([...lean, ...oracleFiles].map((f) => [f.file, f.text]))
@@ -1404,12 +1410,12 @@ export async function main(argv, deps = {}) {
   const kept = new Map()
   /** The kept results that are older than a shared input (`--scope program`), and the inputs that changed. */
   const older = { mutants: [], changed: new Set() }
-  const reasons = { new: 0, mutation: 0, program: 0, shared: 0, failed: 0 }
+  const reasons = { new: 0, mutation: 0, program: 0, shared: 0, failed: 0, claim: 0 }
   const before = new Map((earlier?.mutants ?? []).map((m) => [m.id, m]))
   for (const m of selected) {
     const old = before.get(m.id)
     // An error is not a result: it is always repeated.
-    const stale = old === undefined ? "new" : old.status === "error" ? "failed" : staleness(m, old, keys, process.version)
+    const stale = old === undefined ? "new" : old.status === "error" ? "failed" : claimMoved(old, claims[m.id]) ? "claim" : staleness(m, old, keys, process.version)
     if (stale === null || (stale === "shared" && args.scope === "program")) {
       kept.set(m.id, old)
       if (stale === null) continue

@@ -352,7 +352,7 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
   }
   /** A gate whose answer depends on the text its modules were built from: a run on changed sources diverges, at a case that
    * the text decides. Some mutants of the second module are seen only by the nightly profile. `runs`: the PR runs on a changed tree. `during`: called at each of them. */
-  const gate = (root: string, during: () => void = () => {}) => {
+  const gate = (root: string, during: () => void = () => {}, blind = false) => {
     const plain = (modules: readonly string[]): string => sources(root, modules).join("\0")
     const state = { runs: 0, raw: false, copies: new Set<string>() }
     const drt = async (_repo: string, _root: string, dir: string, modules: readonly string[], args: { profile: string; tsir: string }) => {
@@ -367,7 +367,7 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
       }
       const at = [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7)
       const keys = modules.flatMap((m) => (m === APP_PATH ? MODULE.functions.map((f) => `v:${APP_PATH}#${f.name}`) : [`v:${m}#other`]))
-      const seen = mutated && (args.profile === "nightly" || modules.includes(APP_PATH) || at % 2 === 0)
+      const seen = !blind && mutated && (args.profile === "nightly" || modules.includes(APP_PATH) || at % 2 === 0)
       const divergences = seen ? keys.flatMap((key) => ["ok/ok", "post/ok", "post/throw"].map((kind) => ({ key, kind, status: "confirmed", caseIndex: at, occurrences: 1, input: [], minimal: null, detail: kind }))) : []
       const report = {
         format: "tsl-drt-report/2", modules: [], profile: args.profile, seed: 1592606800, casesPerFunction: 200, timeoutMs: 5000, verdict: seen ? "fail" : "pass",
@@ -380,12 +380,12 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     return { state, deps: { build: async () => ({ ok: true, log: "" }), drt } }
   }
   /** `main(argv)` on `root`: the exit code, how many mutants ran, and what was printed. */
-  const runMain = async (root: string, argv: readonly string[], during?: () => void) => {
-    const { state, deps } = gate(root, during)
+  const runMain = async (root: string, argv: readonly string[], during?: () => void, { blind = false, register }: { readonly blind?: boolean; readonly register?: Readonly<Record<string, string>> } = {}) => {
+    const { state, deps } = gate(root, during, blind)
     const lines: string[] = []
     const spies = (["log", "error"] as const).map((k) => vi.spyOn(console, k).mockImplementation((...a) => void lines.push(a.join(" "))))
     try {
-      return { code: await main(["--root", root, "--jobs", "2", ...argv], deps), runs: state.runs, copies: state.copies, raw: state.raw, text: lines.join("\n") }
+      return { code: await main(["--root", root, "--jobs", "2", ...argv], register === undefined ? deps : { ...deps, register }), runs: state.runs, copies: state.copies, raw: state.raw, text: lines.join("\n") }
     } finally {
       for (const spy of spies) spy.mockRestore()
     }
@@ -584,6 +584,51 @@ describe("a run repeats exactly the stale mutants and writes what a complete run
     expect(checkFresh(root).code).toBe(1)
     expect((await runMain(root, [])).runs).toBe(0)
     expect(checkFresh(root).code).toBe(0)
+  })
+
+  /** A run on a scratch root whose report has a survivor with the claim `had` in place of a killed mutant, where the register has `has`; `older`: under `--scope program`,
+   * after a change of the library. `blind`: the gate sees no mutant. */
+  const withSurvivor = async (had: string | null, has: string | null, { older = true, blind = false } = {}) => {
+    const root = lightRoot()
+    await runMain(root, [])
+    const r = reportOf(root)
+    const { id } = r.mutants.find((m) => m.status === "killed" && m.profile !== "nightly")!
+    save(root, { ...r, mutants: r.mutants.map((m) => (m.id === id ? { ...m, status: "survived", equivalence: had } : m)) })
+    if (older) write(root, "lean/TsLean.lean", "-- the library, changed\n")
+    const run = await runMain(root, older ? ["--scope", "program"] : [], undefined, { blind, register: has === null ? {} : { [id]: has } })
+    const now = reportOf(root)
+    return { code: run.code, runs: run.runs, text: run.text, complete: now.mutants.length === r.mutants.length, now: now.mutants.find((m) => m.id === id)! }
+  }
+  const REPEATED = "1 mutant(s) repeated (1 that survived and whose claim came into the register or left it)"
+
+  it.each([true, false])("a survivor whose claim has left the register is repeated, and the report has its new status; older than the library: %s (T-P6-683)", async (older) => {
+    const { code, runs, text, complete, now } = await withSurvivor("no input tells them apart", null, { older })
+    expect({ code, runs, complete }).toEqual({ code: 0, runs: 1, complete: true })
+    expect(text).toContain(REPEATED)
+    expect(now).toMatchObject({ status: "killed", equivalence: null })
+  })
+
+  it("one whose claim stands, in the same words or in others, is not repeated (T-P6-683)", async () => {
+    for (const has of ["no input tells them apart", "other words"]) {
+      const { code, runs, now } = await withSurvivor("no input tells them apart", has)
+      expect({ code, runs }).toEqual({ code: 0, runs: 0 })
+      expect(now).toMatchObject({ status: "survived", equivalence: has })
+    }
+  })
+
+  it("one that survives again without a claim fails the run, and one that gets a claim only now is repeated before it is accepted (T-P6-683)", async () => {
+    const again = await withSurvivor("no input tells them apart", null, { blind: true })
+    expect({ code: again.code, complete: again.complete }).toEqual({ code: 1, complete: true })
+    expect(again.text).toContain(REPEATED)
+    expect(again.now).toMatchObject({ status: "survived", equivalence: null })
+    const fresh = await withSurvivor(null, "no input tells them apart", { blind: true })
+    expect(fresh.code).toBe(0)
+    expect(fresh.text).toContain(REPEATED)
+    expect(fresh.now).toMatchObject({ status: "survived", equivalence: "no input tells them apart" })
+    // The gate sees this one: the new claim is false, and the run says so.
+    const wrong = await withSurvivor(null, "no input tells them apart")
+    expect(wrong.code).toBe(1)
+    expect(wrong.now).toMatchObject({ status: "killed" })
   })
 
   it("no result is kept from a report without keys", async () => {

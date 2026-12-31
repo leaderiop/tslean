@@ -125,9 +125,9 @@ export interface MutationArgs {
 /** Parses the arguments after the script name (throws on a usage error). */
 export function parseArgs(argv: readonly string[]): MutationArgs
 /** The script: resolves to its exit code (0 all killed, 1 a survivor / an empty post class / an error, 2 usage or build).
- * `deps.program` replaces the synthetic backward program, `deps.equivalent` the equivalence claims of the default root
+ * `deps.program` replaces the synthetic backward program, `deps.equivalent` the equivalence claims of the default root, `deps.register` those of any root
  * (test seams). */
-export function main(argv: readonly string[], deps?: { readonly program?: SyntheticProgram; readonly equivalent?: Readonly<Record<string, string>>; readonly build?: unknown; readonly drt?: unknown }): Promise<number>
+export function main(argv: readonly string[], deps?: { readonly program?: SyntheticProgram; readonly equivalent?: Readonly<Record<string, string>>; readonly register?: Readonly<Record<string, string>>; readonly build?: unknown; readonly drt?: unknown }): Promise<number>
 /** The files the mutants are found in and made from: the generated Lean and the synthetic program (sources and generated Lean). */
 export function corpusFiles(root: string, program?: SyntheticProgram): CorpusFile[]
 /** `corpusFiles` without the synthetic program's entries. */
