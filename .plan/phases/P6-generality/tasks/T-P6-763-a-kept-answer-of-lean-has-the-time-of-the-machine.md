@@ -3,7 +3,7 @@ id: T-P6-763
 title: "A kept answer of Lean has the time of the machine: a record run dates it 1000 days ahead, so it is never dropped and no mark ends it, and the others are gone within hours"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T03:54Z
 size: S
@@ -51,9 +51,26 @@ An answer of Lean that was paid for is there for the next gate, and an answer th
 4. Added on 2026-12-31 by the coordinator: an answer in which Lean stops at a limit that it counts (heartbeats, depth of recursion) is used by the run that got it and is not kept, unless the test says that it expects one. One text of `throw-free` was answered four times and refused once, at 192,806 of 200,000 heartbeats, and the refusal was kept for everybody.
 
 ## Acceptance criteria
-- [ ] A row: an answer that is kept, and one that is used, under the moved date has the time of the machine, for both times.
-- [ ] A row: an answer with a beginning after now does not count, and the next run writes it anew.
-- [ ] A row: when the store is full, files with a last use after now go before all others.
-- [ ] A row: a mark ends an answer that was made under the moved date.
+- [x] A row: an answer that is kept, and one that is used, under the moved date has the time of the machine, for both times.
+- [x] A row: an answer with a beginning after now does not count, and the next run writes it anew.
+- [x] A row: when the store is full, files with a last use after now go before all others.
+- [x] A row: a mark ends an answer that was made under the moved date.
 - [ ] Rows: an answer at a limit is not kept, and Lean is asked again; one that the test expects is kept, and answers no test that does not expect it; in a run that uses nothing kept it does not turn the store off.
 - [ ] After some gates on it: the age of the oldest answer, in the log.
+
+### 2026-12-31T05:38Z · obj-O7 · claimed → review
+- `timeNow` gives the time that the kernel gives to a new file, in the temporary folder of the run. The beginning of an answer and a mark take it. The time of the last use comes from the clock of the process that does not follow `Date`.
+- An answer that says that it began after its own file was made does not count, and is made anew. The order of what is dropped is the earlier one of the two times of a file, so a date in the future gains nothing.
+- **Which run moves the date:** each lone record run, on purpose. It links this store and no other one of `~/.cache/tslean`; no other store there had a date in the future. `step-record`, `suite-record` and `test-record` take the time of the kernel; `output-store` takes `Date`, in scripts that never run under the moved one.
+- **Was an answer used after a mark that should have ended it?** It cannot be told. There was no mark in the store when I looked, and no use is written down. 6,607 answers said that they began in 2029.
+- **The limit stays at 20,000 answers and 256 MB.** The whole suite of the translator, begun with an empty store, left 910 answers of 6.0 MB: about 22 such rounds fit. The shared store had 20,001 answers of 119 MB, since each branch that changes what is asked asks anew.
+- **The gain:** processor time of `throw-free` in the gates before the dates were put right at 04:54: 2,490 s, 1,313 s, 652 s. After it: 564 s (place 1, 05:49:22 to 05:52:26, a head that changes the front end); 255 answers of the store were last used between 05:49 and 05:53, and 2 were made. Again 564 s in place 2, 06:14 to 06:24, on another head. Other runs used the store in these minutes too. Two runs after it are no proof of a gain, and 652 s was before it.
+- **Until it is on main the fault goes on:** 68 answers had a date in the future at 05:27, and 926 at 06:17.
+- The text of the store is part of each question. So the first round after it lands asks Lean everything anew.
+
+**A mistake of mine that the lone run found:** two of the new rows compared with `Date.now()` and were red when the file ran alone, where the date is moved. They take the time of the machine now.
+
+**Open:** the age of the oldest answer after some gates can be read only when this is on main. Before it the oldest was from 02:07 of 2026-12-31.
+
+**Run, green:** on the head of this branch: `lean-probe-cache` 150, alone under the moved clock, `static-steps`, `source-readers`, the types of the packages and of the tests, the readers of the gate. On the first commit, before the two rows were repaired: the whole suite of `packages/translate` (exit 0; `lean-probe-cache` was red alone there and green in vitest). Against the code of main 4 of the 150 rows are red.
+**Not run:** the whole suite again after the repair of the rows and the rebase, `affected`, deliberate mistakes.
