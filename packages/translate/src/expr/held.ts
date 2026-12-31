@@ -193,8 +193,9 @@ export function assignedType(id: string, declared: TsirType | undefined, ctx: De
   return claimedRecord(held, presentType(declared, ctx), ctx) !== undefined || claimsUnion(held, declared, ctx) ? holds : undefined
 }
 
+/** Refuses the read of the field `name`, which the record `held`, or the one that it may be, does not declare. */
 export function refuseField(name: string, held: TsirType, ctx: DeclarationScope): never {
-  return refuse("TSL-E500", `the field \`.${name}\` has no emission here: the value is a \`${recordOf(held, declsOf(ctx))!.name}\` where it is stored, and that record declares no \`${name}\` (a type predicate or an intersection claims it)`)
+  return refuse("TSL-E500", `the field \`.${name}\` has no emission here: the value is a \`${recordOf(presentType(held, ctx), declsOf(ctx))!.name}\` where it is stored, and that record declares no \`${name}\` (a type predicate or an intersection claims it)`)
 }
 
 /** Refuses the read of the field `name` of `obj` when the record `obj` is stored as does not declare it ({@link heldRecord}). */
