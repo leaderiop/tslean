@@ -534,7 +534,7 @@ export const CHECKS = [
     when: [
       "features/", "fixtures/analyze-claims/", ...SOURCES, "lean/", "proof/",
       // What the scenarios are made with. scripts/check-gate-readers.mjs holds their records against this list.
-      "tests/support/run-command.mjs", "packages/translate/test/support/no-defects.ts", "packages/translate/test/support/recorded-program.ts", "packages/cli/test/fixtures/drt-post-state/",
+      "tests/support/run-command.mjs", "tests/support/shared-lean.mjs", "packages/translate/test/support/no-defects.ts", "packages/translate/test/support/recorded-program.ts", "packages/cli/test/fixtures/drt-post-state/",
     ],
     run: [queued(vitest("features/"))], why: "The scenarios run the whole program, from the source to the verdict, so they read nearly every package and the library (T-P6-754). One that was green with every input it has now does not run. What runs every test file alike, such as scripts/lib/test-record-run.mjs, does not ask for them.",
   },
