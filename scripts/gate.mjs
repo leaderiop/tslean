@@ -1,7 +1,7 @@
 /**
  * The gate before a merge, as one command (T-P6-385, PROTOCOL §9.2 rule 3). Run it in the worktree of the branch.
  *
- *   node scripts/gate.mjs [--task <id>]... [--without <landing>:<sum>]... [--whole-front]   run the checks the change waits for
+ *   node scripts/gate.mjs [--task <id>]... [--without <landing>:<sum>]... [--whole-front] [--suite <name>]...   run the checks the change waits for
  *   node scripts/gate.mjs --list                          say which they are, why, and what is known of them; run nothing
  *   node scripts/gate.mjs --merge [--task <id>]... [--without <landing>:<sum>]...   merge into main what the gate has judged
  *   node scripts/gate.mjs --wait                          wait for the check no merge waits for, and say how it ended
@@ -38,7 +38,13 @@
  * the diff then stays inside the touches of all of them together, and each has to be `done`.
  *
  * `--whole-front` runs the front suite whole, whatever `--parts` says (a task about panics,
- * containment, recursion depth or growth). Exit codes: 0 green or merged, 1 a red check, 2 usage, 3 refused, also when the
+ * containment, recursion depth or growth).
+ *
+ * `--suite front|translate|cli|drt`, more than once, adds that whole suite to the checks that the paths ask for (T-P6-789): for a task that its reviewer calls
+ * wide. It takes no check away. It is kept with the results of this worktree for each task, so that a later gate of the task here asks for it again, and
+ * `--merge` refuses without a green result of it; `--merge --suite` asks for it where no gate did.
+ *
+ * Exit codes: 0 green or merged, 1 a red check, 2 usage, 3 refused, also when the
  * folder of temporary files is full: that says nothing about the code; 4 `--only` ran nothing, since the change does not ask for that check.
  */
 import { spawn, spawnSync } from "node:child_process"
@@ -49,7 +55,7 @@ import { setTimeout } from "node:timers/promises"
 import { parseArgs } from "node:util"
 import { timeOfFiles } from "./lib/file-time.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
-import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, pick, runOnce, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, ALWAYS, CHECKS, FRONT_SUITE, isPlan, leftToTheSentinel, notASuite, pick, runOnce, SUITES, unjudged, unknownPaths } from "./lib/gate-rules.mjs"
 import { noteBeside, processStart, QUICK_MEMORY } from "./lib/check-slots.mjs"
 import { landingQuestion, notAnAnswer, notReady, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
@@ -65,13 +71,13 @@ const seconds = (ms) => `${Math.round(ms / 1000)} s`
 function options() {
   const flag = { type: "boolean", default: false }
   try {
-    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, help: flag } })
+    const { values } = parseArgs({ options: { task: { type: "string", multiple: true }, "whole-front": flag, list: flag, merge: flag, wait: flag, stress: flag, only: { type: "string" }, "asked-by": { type: "string" }, front: { type: "string" }, round: { type: "string" }, for: { type: "string" }, without: { type: "string", multiple: true }, suite: { type: "string", multiple: true }, help: flag } })
     if ([values.list, values.merge, values.wait, values.stress].filter(Boolean).length > 1) throw new Error("--list, --merge and --wait are three commands")
     // The merge would leave `--only` aside and land the change.
     if (values.only !== undefined && (values.list || values.merge || values.wait || values.stress)) throw new Error("--only runs one check and lands nothing: not with --merge, --list, --wait or --stress")
     if (values.round !== undefined && !(values.merge && /^[1-5]$/.test(values.round))) throw new Error("--round is what --merge gives its next round")
     if ([values.only, values["asked-by"], values.front].filter((value) => value === undefined).length % 3 !== 0 || !["first", "whole", undefined].includes(values.front)) throw new Error("--only is how scripts/gate-together.mjs asks for one check of --asked-by, with --front first or whole")
-    const wrong = notAnAnswer(values.without ?? [])
+    const wrong = notAnAnswer(values.without ?? []) ?? notASuite(values.suite ?? [])
     if (wrong !== null) throw new Error(wrong)
     return values
   } catch (error) {
@@ -185,12 +191,33 @@ function tasksOf(values) {
   return task === undefined ? refuse("the name of the branch holds no task: give it, or each of a slice, with --task <id>") : [task]
 }
 
+/** The suites that were asked for with `--suite`, by the task: `{ [task]: string[] }`. */
+const ASKED_SUITES = path.join(records, "suites.asked")
+
+/** The suites to run beside what the paths ask for: those of the command, and those that a gate of these tasks was asked for here. */
+function suitesOf(tasks, values) {
+  const kept = readJson(ASKED_SUITES) ?? {}
+  const asked = new Set([...(values.suite ?? []), ...tasks.flatMap((task) => kept[task] ?? [])])
+  return SUITES.filter((name) => asked.has(name))
+}
+
+/** Keeps them, so that no later gate and no merge of these tasks goes without one (T-P6-789). */
+function keepSuites(tasks, values) {
+  if (values.suite === undefined) return
+  const kept = readJson(ASKED_SUITES) ?? {}
+  mkdirSync(records, { recursive: true })
+  const draft = `${ASKED_SUITES}.${process.pid}`
+  writeFileSync(draft, JSON.stringify({ ...kept, ...Object.fromEntries(tasks.map((task) => [task, suitesOf([task], values)])) }))
+  renameSync(draft, ASKED_SUITES)
+}
+
 /** The checks of the change from `base` to `to`, HEAD if not given: `[{ name, check, paths, commands, later }]`. */
 function checksOf(base, tasks, values, to = treeNow()) {
   const paths = changedPaths(root, base, to)
-  const jobs = pick(paths).map(({ check, paths: own, everything }) => ({ name: check.name, check, paths: own, commands: typeof check.run === "function" ? check.run({ paths: own, tasks, everything }) : check.run }))
+  const suites = suitesOf(tasks, values)
+  const jobs = pick(paths, CHECKS, undefined, suites).map(({ check, paths: own, everything }) => ({ name: check.name, check, paths: own, commands: typeof check.run === "function" ? check.run({ paths: own, tasks, everything }) : check.run }))
   const front = jobs.find(({ name }) => name === "front-suite")
-  if (front !== undefined && !values["whole-front"]) {
+  if (front !== undefined && !values["whole-front"] && !suites.includes("front")) {
     const whole = known(front, treeNow()).state === "green"
     const parts = whole ? null : spawnSync("node", ["scripts/heavy.mjs", "--parts", base], { cwd: root, encoding: "utf8" })
     if (parts !== null && parts.status !== 0 && parts.status !== 3) refuse(`heavy.mjs --parts failed: ${parts.stderr}`)
@@ -200,7 +227,7 @@ function checksOf(base, tasks, values, to = treeNow()) {
     }
   }
   const once = runOnce(jobs)
-  return { paths, jobs: once.filter(({ commands }) => commands.length > 0), left: once.flatMap(({ name, left = {} }) => Object.entries(left).map(([other, files]) => `${name} leaves ${files} test file(s) to ${other}`)) }
+  return { paths, suites, jobs: once.filter(({ commands }) => commands.length > 0), left: once.flatMap(({ name, left = {} }) => Object.entries(left).map(([other, files]) => `${name} leaves ${files} test file(s) to ${other}`)) }
 }
 
 // --- running ---------------------------------------------------------------
@@ -507,10 +534,10 @@ async function runAll(jobs) {
   return green(all) && green(await run(last))
 }
 
-function describe(jobs, now) {
+function describe(jobs, now, suites) {
   for (const job of jobs) {
     const { name, check, paths, later } = job
-    const asked = check.when === ALWAYS ? "every change" : paths.length === 0 ? "a path no rule knows, or a check that needs it" : `${paths[0]}${paths.length > 1 ? ` and ${paths.length - 1} more` : ""}`
+    const asked = check.when === ALWAYS ? "every change" : paths.length === 0 ? suites.some((suite) => name === `${suite}-suite`) ? "--suite" : "a path no rule knows, or a check that needs it" : `${paths[0]}${paths.length > 1 ? ` and ${paths.length - 1} more` : ""}`
     const { state, detail } = known(job, now)
     console.log(`${state.padEnd(8)} ${name}${later ? " (no merge waits for it)" : ""}: asked for by ${asked}\n           ${check.why}\n           ${detail}`)
   }
@@ -519,6 +546,7 @@ function describe(jobs, now) {
 async function gate(values) {
   if (!values.list) {
     requireCommitted(root)
+    keepSuites(tasksOf(values), values)
     refuseBehind(git(root, "rev-parse", "main"))
   }
   const ok = await judge(values)
@@ -537,11 +565,11 @@ async function only(values) {
     process.exit(2)
   }
   requireCommitted(root)
-  const { paths, jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
+  const { paths, suites, jobs } = checksOf(git(root, "merge-base", "main", "HEAD"), tasksOf(values), { ...values, "whole-front": true }, git(root, "rev-parse", `${values["asked-by"]}^{tree}`))
   const job = [...jobs, STRESS].find(({ name }) => name === values.only)
   if (job?.name === "front-suite" && values.front === "first") job.commands = FRONT_SUITE.first
   if (job === undefined) {
-    const asks = pick(paths).some(({ check }) => check.name === values.only)
+    const asks = pick(paths, CHECKS, undefined, suites).some(({ check }) => check.name === values.only)
     say(`NOTHING RAN: ${asks ? `${values.only} has no command on this tree` : `none of the ${paths.length} changed path(s) asks for ${values.only}`}. This is no green result (exit code ${NOTHING_RAN})`)
     process.exitCode = NOTHING_RAN
     return
@@ -558,13 +586,14 @@ async function only(values) {
 /** Runs the checks of the change that are not green on the tree of now, or lists them. True when none is red. */
 async function judge(values) {
   const base = git(root, "merge-base", "main", "HEAD")
-  const { paths, jobs, left } = checksOf(base, tasksOf(values), values)
+  const { paths, suites, jobs, left } = checksOf(base, tasksOf(values), values)
   if (paths.length === 0) refuse("no change to main")
   left.forEach(say)
+  if (suites.length > 0) say(`asked for with --suite, now or by an earlier gate of the task here: ${suites.join(", ")}`)
   const unknown = unknownPaths(paths)
   if (unknown.length > 0) say(`no rule knows ${unknown.join(", ")}: every check runs`)
   if (values.list) {
-    describe(jobs, treeNow())
+    describe(jobs, treeNow(), suites)
     leftToTheSentinel(paths, jobs).forEach(say)
     return true
   }
@@ -658,6 +687,7 @@ async function merge(values) {
   const task = tasks.join(", ")
   const primary = primaryCheckout(root)
   if (path.resolve(primary) === path.resolve(root)) refuse("this is the primary checkout: run it in the worktree of the branch")
+  keepSuites(tasks, values)
   const first = Number(values.round ?? 1)
   if (first > 1 && !(await judge(values))) {
     say(`NOT MERGED: red on top of ${git(root, "merge-base", "main", "HEAD").slice(0, 9)}, the branch is rebased onto it`)

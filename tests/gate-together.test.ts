@@ -44,6 +44,18 @@ describe("node scripts/gate-together.mjs (T-P6-443)", { timeout: 180_000 }, () =
     expect(started(made.ran())).toEqual([])
   })
 
+  it("`--suite` reaches the gate, the merge and the question for the branch at fault (T-P6-789)", () => {
+    const bad: Branch = { ...b, commits: [{ "cli-suite/bad": "1", "b/one": "1" }] }
+    const made = joint([a, bad])
+    expect(made.together("--suite", "no", ...all(a, bad))).toEqual({ status: 2, out: expect.stringContaining("--suite takes front, translate, cli, drt, not no") })
+    expect(started(made.ran())).toEqual([])
+    const { status, out } = made.together("--merge", "--suite", "cli", ...all(a, bad))
+    expect(status).toBe(1)
+    expect(out).toMatch(new RegExp(`OUT +${B}[^\\n]*cli-suite is red with it and green on`))
+    expect(out).toContain(`MERGED ${A}`)
+    expect(started(made.ran()).filter((name) => name === "cli-suite").length).toBeGreaterThan(2)
+  })
+
   it("the order: what matters most first, and what stands on another branch behind it; it is printed", () => {
     const urgent: Branch = { ...c, priority: "critical-path" }
     const needs: Branch = { ...b, priority: "critical-path", depends: A }

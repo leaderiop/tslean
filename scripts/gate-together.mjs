@@ -28,7 +28,7 @@
  *
  * The last line that this command prints itself names once more who went out, also when it refuses or is ended by a signal (T-P6-633).
  *
- * `--without <landing>:<sum>` and `--whole-front` are those of scripts/gate.mjs. Exit codes: 0 all are green, or landed; 1 a branch went out, and the others
+ * `--without <landing>:<sum>`, `--whole-front` and `--suite <name>` are those of scripts/gate.mjs. Exit codes: 0 all are green, or landed; 1 a branch went out, and the others
  * are green or landed; 2 usage; 3 refused, nothing landed (or the message says that they have); 128 and its number for a signal.
  */
 import { spawn } from "node:child_process"
@@ -43,7 +43,7 @@ import { leftFiles } from "./lib/left-files.mjs"
 import { asksForInstall, changedPaths, codeOnMain, git as gitIn, readJson, recordsOf, refuse, Refused, requireCommitted, runs } from "./lib/gate-paths.mjs"
 import { landingQuestion, notAnAnswer, notReady, onMain, rebaseOnto } from "./lib/gate-rebase.mjs"
 import { madeAnswers, recorded } from "./lib/made-record.mjs"
-import { affecting, asksFor, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, pick, unknownPaths } from "./lib/gate-rules.mjs"
+import { affecting, asksFor, CHECKS, FRONT_SUITE, isPlan, MAKERS, matchesAny, notASuite, pick, unknownPaths } from "./lib/gate-rules.mjs"
 import { primaryCheckout } from "./lib/main-lock.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { touchesDiff } from "./check-plan.mjs"
@@ -64,8 +64,8 @@ function options() {
   const flag = { type: "boolean", default: false }
   const list = { type: "string", multiple: true, default: [] }
   try {
-    const { values, positionals } = parseArgs({ allowPositionals: true, options: { merge: flag, "whole-front": flag, "go-on": flag, moved: list, without: list, help: flag } })
-    const wrong = notAnAnswer(values.without)
+    const { values, positionals } = parseArgs({ allowPositionals: true, options: { merge: flag, "whole-front": flag, "go-on": flag, moved: list, without: list, suite: list, help: flag } })
+    const wrong = notAnAnswer(values.without) ?? notASuite(values.suite)
     if (wrong !== null) throw new Error(wrong)
     return { ...values, branches: positionals }
   } catch (error) {
@@ -633,13 +633,14 @@ async function askRecords(layers) {
 /** The commits of a range as a rebase leaves them, oldest first. */
 const marksOf = (...range) => git("log", "--reverse", "--topo-order", "--format=%at %s", ...range).split("\n")
 
-const withoutFlags = ({ without }) => without.flatMap((answer) => ["--without", answer])
+/** What scripts/gate.mjs is told as it was told here. It keeps the suites for each task, so the question for one check knows them too. */
+const passedOn = (values) => [...values.without.flatMap((answer) => ["--without", answer]), ...values.suite.flatMap((name) => ["--suite", name]), ...(values["whole-front"] ? ["--whole-front"] : [])]
 
 /** Lands the stack: `[{ name, range }]` as it is on main then, or null when main moved and all begins again. No `range` when they cannot be told apart there. */
 async function land(layers, values) {
   const marks = layers.slice(1).map(({ head }, at) => marksOf(`${layers[at].head}..${head}`))
   const total = marks.flat().length
-  const code = await gate("--merge", "--for", `${me.pid}:${me.started}`, ...taskFlags(layers), ...withoutFlags(values), ...(values["whole-front"] ? ["--whole-front"] : []))
+  const code = await gate("--merge", "--for", `${me.pid}:${me.started}`, ...taskFlags(layers), ...passedOn(values))
   const main = git("rev-parse", "main")
   if (code !== 0) {
     if (git("merge-base", "HEAD", main) === git("rev-parse", "HEAD")) refuse("they are on main, but something after that failed: read above")
@@ -691,7 +692,7 @@ async function together(values) {
     asked = true
     say(`${layers.slice(1).map(({ name }) => name).join(", ")} on main ${layers[0].head.slice(0, 9)}: ${layers.at(-1).head.slice(0, 9)}`)
     await requirePackages()
-    const code = await gate(...taskFlags(layers), ...withoutFlags(values), ...(values["whole-front"] ? ["--whole-front"] : []))
+    const code = await gate(...taskFlags(layers), ...passedOn(values))
     // The stress part of the front suite can be red already behind a green gate, and then nothing lands.
     if (code === 1 || (code === 0 && redChecks().length > 0)) {
       // Behind the branches is another commit now, though no branch has changed.

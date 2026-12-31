@@ -3,7 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
-import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, matchesAny, NOT_MADE, pick, runOnce, runsWhole, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
+import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, matchesAny, NOT_MADE, notASuite, pick, runOnce, runsWhole, SUITES, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 import { MADE_BY_STEP } from "../scripts/lib/generators.mjs"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, figuresIn, OPEN } from "../scripts/lib/qadi-figure.mjs"
 import { TS_LEAN_FILES, TSLEAN_FILES } from "../scripts/lib/step-record.mjs"
@@ -499,6 +499,46 @@ describe("the table (T-P6-385)", () => {
     expect(left("packages/front/src/a.ts", "packages/cli/src/a.ts")).toEqual([])
     expect(left("packages/front/test/a.test.ts", "scripts/gate.mjs", "lean/TsLean/Num.lean")).toEqual([])
     expect(left("packages/translate/src/a.ts", "pnpm-lock.yaml")).toEqual([])
+  })
+
+  describe("suites that a person asks for (T-P6-789)", () => {
+    const withSuites = (suites: readonly string[], ...paths: string[]): string[] => pick(paths, CHECKS, ALWAYS_IS_ENOUGH, suites).map(({ check }) => check.name)
+
+    it("each is a row that runs one whole package, and a name that is none is said", () => {
+      for (const name of SUITES) {
+        const { run } = CHECKS.find((check) => check.name === `${name}-suite`)!
+        expect((run as readonly (readonly string[])[]).map((command) => command.at(-1)), name).toEqual([`packages/${name}`])
+      }
+      expect(notASuite([])).toBe(null)
+      expect(notASuite(SUITES)).toBe(null)
+      expect(notASuite(["cli", "clii", "tests"])).toBe("--suite takes front, translate, cli, drt, not clii, tests")
+    })
+
+    it("they are added to what the paths ask for, with the build of Lean that they need, in the order of the table", () => {
+      expect(withSuites(["drt", "cli"])).toEqual(CHECKS.map(({ name }) => name).filter((name) => [...FIRST, "lean-build", "cli-suite", "drt-suite"].includes(name)))
+      const front = "packages/front/src/a.ts"
+      expect(names(front)).not.toContain("cli-suite")
+      expect(withSuites(["cli", "drt"], front)).toEqual(expect.arrayContaining(["cli-suite", "drt-suite"]))
+    })
+
+    it("none goes away for them but a check that runs within the suite", () => {
+      const samples = ["packages/front/src/a.ts", "packages/translate/src/a.ts", "packages/cli/src/a.ts", "packages/tsir/src/a.ts", "lean/TsLean/Num.lean", "fixtures/expected-failures.json", "scripts/gate.mjs", ".plan/TRACKER.md", "pnpm-lock.yaml"]
+      for (const file of samples) {
+        for (const name of SUITES) {
+          const after = withSuites([name], file)
+          const gone = names(file).filter((check) => !after.includes(check))
+          expect(gone.filter((check) => CHECKS.find((row) => row.name === check)!.within !== `${name}-suite`), `${file}, ${name}`).toEqual([])
+          expect(after, `${file}, ${name}`).toContain(`${name}-suite`)
+        }
+        expect(withSuites([], file), file).toEqual(names(file))
+      }
+    })
+
+    it("one that is asked for is not left to the sentinel", () => {
+      const left = (suites: readonly string[]): string[] => leftToTheSentinel(["packages/translate/src/a.ts"], pick(["packages/translate/src/a.ts"], CHECKS, ALWAYS_IS_ENOUGH, suites).map(({ check }) => check))
+      expect(left(["cli", "drt", "front"])).toEqual([])
+      expect(left(["cli"])).toEqual([expect.stringContaining("the tests of packages/drt, packages/front that use")])
+    })
   })
 
   it("a package that is built on another one has its suite in the gate when that one changes, or the gate names the gap (T-P6-765)", () => {

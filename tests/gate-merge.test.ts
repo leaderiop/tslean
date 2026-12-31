@@ -25,6 +25,30 @@ describe("node scripts/gate.mjs --merge (T-P6-385)", { timeout: 120_000 }, () =>
     expect(existsSync(path.join(primary, ".git/tsl-main.lock"))).toBe(false)
   })
 
+  it("a suite that was asked for has to be green, also when the merge does not name it, and one that only the merge names (T-P6-789)", () => {
+    const { dir, primary, gate, ran } = world({ "a/x": "1", ...DONE })
+    const main = git(primary, "rev-parse", "main")
+    expect(gate().status).toBe(0)
+    expect(gate("--merge", "--suite", "cli")).toEqual({ status: 3, out: expect.stringContaining("missing cli-suite: never run here") })
+    writeFileSync(path.join(dir, "red-cli-suite"), "")
+    expect(gate().status, "the merge has asked for it").toBe(1)
+    expect(gate("--merge")).toEqual({ status: 3, out: expect.stringContaining("red cli-suite") })
+    expect(git(primary, "rev-parse", "main")).toBe(main)
+    rmSync(path.join(dir, "red-cli-suite"))
+    expect(gate().status).toBe(0)
+    ran()
+    expect(gate("--merge").out).toContain("MERGED T-P0-01")
+  })
+
+  it("main gained code: the gate of the merged tree runs the suite that was asked for (T-P6-789)", () => {
+    const { primary, gate, ran, commit } = world({ "a/x": "1", ...DONE })
+    expect(gate("--suite", "cli").status).toBe(0)
+    commit(primary, { "b/x": "2" })
+    ran()
+    expect(gate("--merge").out).toContain("MERGED T-P0-01")
+    expect(started(ran())).toContain("cli-suite")
+  })
+
   /** The change records of T-P6-453, with a table that has no row yet. */
   const table = (() => {
     const old = writeOld([{ doc: "spec/README.md", lines: ["> | Change History | 1.7 (2026-12-01): CCR-EL-001 — T-P0-09 (x): old |"] }])

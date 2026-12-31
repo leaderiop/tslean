@@ -89,7 +89,7 @@ if (process.argv.includes("--stress") && existsSync(process.env.GATE_NOTES + "/s
 const RULES = `
 import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
-export const { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, runOnce } = real
+export const { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, runOnce, SUITES } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
 export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
 export const CHECKS = [
@@ -111,10 +111,11 @@ export const CHECKS = [
   { name: "made", seconds: 1, when: ["in/", "made/"], run: [["node", "make.mjs", "--check"]], why: "w" },
   { name: "late", seconds: 100, when: ["slow/", "late/"], run: [["node", "late.mjs", "--kept"]], why: "w" },
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
+  { name: "cli-suite", seconds: 60, when: ["cli/"], reads: CODE, run: [fake("cli-suite")], why: "w" },
 ]
-const enough = [".plan/", ".tasks/", "spec/", "ran", CONFIG_ROWS]
+const enough = [".plan/", ".tasks/", "spec/", "ran", "cli-suite/", CONFIG_ROWS] // cli-suite/bad turns that suite red and asks for nothing
 export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
-export const pick = (paths) => real.pick(paths, CHECKS, enough)
+export const pick = (paths, _checks, _enough, suites) => real.pick(paths, CHECKS, enough, suites)
 export const affecting = (check, paths) => real.affecting(check, paths, CHECKS, enough)
 export const MAKERS = [{ check: "made", reads: ["in/"], run: ["node", "make.mjs"], writes: [["made/", /^sum /]] }, { check: "late", step: "late", run: ["node", "late.mjs"], writes: [["late/", null]] }]
 export const asksFor = (maker, paths) => real.asksFor(maker, paths, CHECKS, enough)

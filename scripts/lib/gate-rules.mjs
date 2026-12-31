@@ -585,7 +585,7 @@ export function leftToTheSentinel(paths, jobs) {
   const folders = [...new Set(changed.flatMap((name) => USED_BY[name]))].filter((name) => !picked.has(`${name}-suite`))
   if (folders.length === 0) return []
   const tests = folders.sort().map((name) => `packages/${name}`).join(", ")
-  return [`NOT RUN HERE: the tests of ${tests} that use ${changed.map((name) => `packages/${name}/src`).join(", ")}, but for those a check above names. The sentinel runs every test after the merge; what turns red there is a red main (PROTOCOL §9.2 rule 5). When you expect the change to reach them, run them by hand.`]
+  return [`NOT RUN HERE: the tests of ${tests} that use ${changed.map((name) => `packages/${name}/src`).join(", ")}, but for those a check above names. The sentinel runs every test after the merge; what turns red there is a red main (PROTOCOL §9.2 rule 5). When you expect the change to reach them, name their suites with --suite.`]
 }
 
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
@@ -682,15 +682,25 @@ export const matchesAny = (patterns, file) => patterns.some((pattern) => matches
 export const unknownPaths = (paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) =>
   paths.filter((file) => !matchesAny(enough, file) && !checks.some(({ when }) => when !== ALWAYS && matchesAny(when, file)))
 
+/** The suites that a person can ask for by name, beside what the paths ask for (`--suite`, T-P6-789): each is the row `<name>-suite`. */
+export const SUITES = ["front", "translate", "cli", "drt"]
+
+/** What is wrong with these names of suites, or null. */
+export function notASuite(names) {
+  const unknown = names.filter((name) => !SUITES.includes(name))
+  return unknown.length === 0 ? null : `--suite takes ${SUITES.join(", ")}, not ${unknown.join(", ")}`
+}
+
 /**
  * The checks a change asks for: `[{ check, paths, everything }]` in the order of the table, `paths` being those that ask for it (none: it always runs, or a
- * path no row knows asked for `everything`).
+ * path no row knows asked for `everything`, or it is one of `suites`). `suites` only adds: a check that runs within one of them runs there.
  * @param {readonly string[]} paths
+ * @param {readonly string[]} suites of `SUITES`
  * @returns {{ check: Check, paths: string[], everything: boolean }[]} */
-export function pick(paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
+export function pick(paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH, suites = []) {
   const everything = unknownPaths(paths, checks, enough).length > 0
   const asked = checks.map((check) => ({ check, paths: check.when === ALWAYS ? [] : paths.filter((file) => matchesAny(check.when, file)) }))
-  const wanted = asked.filter(({ check, paths: own }) => everything || check.when === ALWAYS || own.length > 0)
+  const wanted = asked.filter(({ check, paths: own }) => everything || check.when === ALWAYS || own.length > 0 || suites.some((name) => check.name === `${name}-suite`))
   const names = new Set(wanted.map(({ check }) => check.name))
   if (wanted.some(({ check }) => check.builds)) names.add("lean-build")
   return asked.filter(({ check }) => names.has(check.name) && !names.has(check.within)).map((entry) => ({ ...entry, everything }))
