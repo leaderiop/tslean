@@ -371,7 +371,8 @@ describe.runIf(linux)("the commands", () => {
     expect(part, part.text).toMatchObject({ status: 0 })
     expect(part.text).toContain("net: FULL: 3 of 3 files compared within 30.0 h, 0 open; 1 have no record of this tree and run in every check that reuses, and 46 may; ")
     expect(part.text).toContain(`\n  no record: ${LEAF}: ${NOTE} changed\n`)
-    const [ofGate, ofMain] = [["scripts/test-record.mjs", "run", "packages/"], ["scripts/run-check.mjs", "--tests-only"]] as const
+    const ofGate = ["scripts/test-record.mjs", "run", "packages/"]
+    const ofMain = ["scripts/run-check.mjs", "--tests-only"]
     for (const command of [ofGate, ofMain, ofGate]) {
       const check = node(command, shell())
       // A run of the tests alone ends with 3 when it is green: it is no whole check.
