@@ -9,7 +9,7 @@ import { readLog, testFiles, worktree, writeRecord } from "../scripts/lib/test-r
 import { chosenFor, leftOut, lastLine, listers, LISTS_ELSEWHERE, LISTS_SOURCES_LATER, NAMES_ONLY, recordFor, recordsHere, rowFor, sourceListers, speaksForTree, unmeasured } from "../scripts/check-gate-readers.mjs"
 import { BROKEN_LOG } from "../scripts/tests-of-packages.mjs"
 import { CHECKS, DATA_READERS, DOCUMENT_READERS, ONLY_IN_THE_FULL_CHECK, pick, RUN_UNDER_ANOTHER_NAME, SCRIPT_STEPS, unknownPaths } from "../scripts/lib/gate-rules.mjs"
-import { planLeftOut } from "../scripts/check-gate-readers.mjs"
+import { planLeftOut, scenariosLeftOut } from "../scripts/check-gate-readers.mjs"
 
 /** T-P6-480: a changed data file asks for the checks that read it, and the records of the tests say when a reader is missing. */
 
@@ -36,6 +36,14 @@ describe("data files in the table of the gate (T-P6-480)", () => {
     expect(names("Contracts/README.md")).toEqual([...names(), "lean-build", "document-readers", "script-steps", "script-steps-lean"])
     expect(names(".github/README.md")).toEqual([...names(), "document-readers"])
     expect(names(".agents/001-alonzo-church.md", ".harness/01-idea/README.md", "PRD.md", "LICENSE")).toEqual(names())
+  })
+
+  it("a scenario reads a helper of a test, and no rule starts it: named; what the rules have, what runs every test alike, and another test's helper are not (T-P6-754)", () => {
+    const scenario = "features/a.steps.test.ts"
+    const helper = "packages/front/test/support/new-helper.ts"
+    const known = ["tests/support/run-command.mjs", "packages/front/src/a.ts", "lean/TsLean/Value.lean", "scripts/lib/test-record-run.mjs"]
+    const records = read({ [scenario]: [helper, ...known], "packages/front/test/b.test.ts": [helper, "packages/front/test/support/other.ts"] })
+    expect(scenariosLeftOut([helper, ...known, "packages/front/test/support/other.ts"], records)).toEqual([{ file: helper, tests: [scenario] }])
   })
 
   it("what decides how everything runs, what most tests read, and what nobody has looked at still asks for every check", () => {

@@ -521,8 +521,13 @@ export const CHECKS = [
     run: [suite("smt")], why: "The suite of a package the change touches.",
   },
   {
-    name: "features", seconds: 360, builds: true, when: ["features/", "fixtures/analyze-claims/", ...SOURCES, "lean/", "proof/"], reads: ["packages/", "fixtures/"],
-    run: [queued(vitest("features/"))], why: "The scenarios run the whole program, from the source to the verdict, so they read nearly every package and the library (T-P6-754). One that was green with every input it has now does not run.",
+    name: "features", seconds: 360, builds: true, reads: CODE,
+    when: [
+      "features/", "fixtures/analyze-claims/", ...SOURCES, "lean/", "proof/",
+      // What the scenarios are made with. scripts/check-gate-readers.mjs holds their records against this list.
+      "tests/support/run-command.mjs", "packages/translate/test/support/no-defects.ts", "packages/translate/test/support/recorded-program.ts", "packages/cli/test/fixtures/drt-post-state/",
+    ],
+    run: [queued(vitest("features/"))], why: "The scenarios run the whole program, from the source to the verdict, so they read nearly every package and the library (T-P6-754). One that was green with every input it has now does not run. What runs every test file alike, such as scripts/lib/test-record-run.mjs, does not ask for them.",
   },
   {
     name: "script-tests", seconds: 1800, builds: true, when: ["scripts/", "tests/", "stryker.config*", ...SOURCES, "packages/*/test/"], reads: CODE,

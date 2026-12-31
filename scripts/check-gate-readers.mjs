@@ -64,15 +64,22 @@ export function chosenFor(file, choose = pick) {
 }
 
 /** The readers that no rule chooses: `[{ file, tests }]`. `records` is `Map<test file, { looks }>`. */
-export function leftOut(tracked, records, { choose = pick, unknown = unknownPaths, ignore = NAMES_ONLY } = {}) {
+export function leftOut(tracked, records, { choose = pick, unknown = unknownPaths, ignore = NAMES_ONLY, judges = (file) => !NO_DATA.test(file) } = {}) {
   const readers = new Map()
   for (const [test, { looks }] of records) if (!ignore.has(test)) for (const file of looks) (readers.get(file) ?? readers.set(file, []).get(file)).push(test)
-  return tracked.filter((file) => !NO_DATA.test(file) && readers.has(file) && unknown([file]).length === 0).flatMap((file) => {
+  return tracked.filter((file) => judges(file) && readers.has(file) && unknown([file]).length === 0).flatMap((file) => {
     const chosen = chosenFor(file, choose)
     const tests = readers.get(file).filter((test) => !chosen(test))
     return tests.length === 0 ? [] : [{ file, tests }]
   })
 }
+
+/** These run, record or choose every test file alike. A change of one asks for the tests of the tools, and not for the scenarios. */
+const RUNS_EVERY_TEST = /^scripts\/(?:lib\/(?:check-profile|marks|noted-extractions|shared-modules-plugin|shared-modules-run|stress-lane|test-record|test-record-clock|test-record-run|test-reuse)|record-tsir)\.mjs$/
+
+/** The files that a scenario of `features/` reads and whose change does not start it, sources and helpers too: the scenarios run the whole program, so nothing of it is left to the sentinel (T-P6-754). */
+export const scenariosLeftOut = (tracked, records, options = {}) =>
+  leftOut(tracked, new Map([...records].filter(([test]) => test.startsWith("features/"))), { judges: (file) => !isPlanDocument(file) && !RUNS_EVERY_TEST.test(file), ...options })
 
 /** The tests that read a task file, a tracker or the protocol and are not among the checks of the plan: `[{ test, file }]`. A push of tasks alone would be green, and the next one of code red. */
 export const planLeftOut = (records, { readers = PLAN_READERS, ignore = NAMES_ONLY } = {}) =>
@@ -278,16 +285,18 @@ async function main(root, directory, args) {
     console.log(`check-gate-readers: NOT JUDGED: in ${record.root} at ${record.commit} ${test} ${said}. The code there is not the code here: see the last line`)
     return false
   }
+  const tracked = git(root, ["ls-files", "-z"]).split("\0").filter(Boolean)
   const byTest = new Map()
-  for (const { file, tests } of leftOut(git(root, ["ls-files", "-z"]).split("\0").filter(Boolean), records)) for (const test of tests) byTest.set(test, [...(byTest.get(test) ?? []), file])
+  for (const { file, tests } of leftOut(tracked, records)) for (const test of tests) byTest.set(test, [...(byTest.get(test) ?? []), file])
+  const scenarios = scenariosLeftOut(tracked, records).filter(({ file, tests }) => tests.some((test) => isRed(test, `reads ${file}, and the gate does not run it when that changes. Name the file in the row \`features\`, or in RUNS_EVERY_TEST here when it runs every test alike`)))
   const readers = [...byTest].filter(([test, read]) => isRed(test, `reads ${read.slice(0, 3).join(", ")}${read.length > 3 ? ` and ${read.length - 3} more` : ""}, and the gate does not run it when they change. Name it in ${[...new Set(read.map(rowFor))].join(" and in ")}`))
   const lists = listers(files, records).filter(({ test, folders }) => isRed(test, `lists the test files of ${folders.join(", ")}, and no first check of the gate runs it when one of them changes. Name its rows that judge them in SOURCE_ROWS`))
   const sources = sourceListers(records).filter(({ test, folders }) => isRed(test, `lists the sources of ${folders.join(", ")}, and no first check of the gate runs it when a file is added there. Name it in the check \`source-readers\`, or its rows in SOURCE_ROWS`))
   const plan = planLeftOut(records).filter(({ test, file }) => isRed(test, `reads the task file ${file}, and scripts/plan-checks.mjs does not run it. Name it in PLAN_READERS`))
   const compared = `${records.size} of ${files.length} test files have a record that counts`
-  const red = readers.length + lists.length + sources.length + plan.length
+  const red = readers.length + scenarios.length + lists.length + sources.length + plan.length
   if (red > 0) {
-    console.error(`check-gate-readers: ${red} test files. The tables are in scripts/lib/gate-rules.mjs. Files without a rule there ask for every check; a test that something else stands for goes into NAMES_ONLY, LISTS_ELSEWHERE or LISTS_SOURCES_LATER of this script, with the reason (${compared}).`)
+    console.error(`check-gate-readers: ${red} findings. The tables are in scripts/lib/gate-rules.mjs. Files without a rule there ask for every check; a test that something else stands for goes into NAMES_ONLY, LISTS_ELSEWHERE or LISTS_SOURCES_LATER of this script, with the reason (${compared}).`)
     process.exitCode = 1
   }
   if (owed.length > 0 || process.exitCode === undefined) console.log(lastLine(owed, compared))

@@ -488,7 +488,7 @@ describe("the table (T-P6-385)", () => {
   })
 
   it("the scenarios run for a change of the code under them: a package, the Lean library, the proofs (T-P6-754)", () => {
-    for (const file of ["packages/cli/src/a.ts", "packages/front/src/a.ts", "packages/translate/src/a.ts", "packages/tsir/src/a.ts", "packages/smt/src/a.ts", "packages/drt/src/a.ts", "lean/TsLean/Num.lean", "proof/Proof/A.lean", "features/a.feature"])
+    for (const file of ["packages/cli/src/a.ts", "packages/front/src/a.ts", "packages/translate/src/a.ts", "packages/tsir/src/a.ts", "packages/smt/src/a.ts", "packages/drt/src/a.ts", "lean/TsLean/Num.lean", "proof/Proof/A.lean", "features/a.feature", "tests/support/run-command.mjs", "packages/translate/test/support/no-defects.ts"])
       expect(names(file), file).toContain("features")
     expect(names("packages/front/test/a.test.ts")).not.toContain("features")
   })
