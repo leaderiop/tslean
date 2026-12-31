@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 177 |
-| `claimed` | 24 |
+| `claimed` | 22 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 1 |
-| `done` | 1034 |
+| `done` | 1036 |
 | `dropped` | 37 |
 | **total** | **1291** |
 
@@ -987,7 +987,7 @@ Sizes: S = 612, M = 517, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-511](phases/P6-generality/tasks/T-P6-511-a-list-handed-to-a-library-function.md) | A list that a constant hands to a library function comes back in qadi: `hydrationDropReasons` and `isHydrationDropReason`, by a change of the program or by a statement about the function | front | S |  | T-P6-467 |  | `todo` | — |
 | [T-P6-512](phases/P6-generality/tasks/T-P6-512-the-qadi-census-counts-small-projects.md) | the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once | evidence | S |  | T-P6-498 |  | `done` | obj-O9 |
 | [T-P6-513](phases/P6-generality/tasks/T-P6-513-compiled-files-that-came-with-a-project.md) | A result rests only on compiled files that this run made: a project that ships them in the folder of the generated workspace proves `double 2 = 6` of `n * 2` | process | M | ★ | — |  | `done` | obj-O1 |
-| [T-P6-514](phases/P6-generality/tasks/T-P6-514-the-report-names-node.md) | the report says that the program is taken to run in Node | evidence | S |  | T-P6-490 |  | `claimed` | obj-O5 |
+| [T-P6-514](phases/P6-generality/tasks/T-P6-514-the-report-names-node.md) | the report says that the program is taken to run in Node | evidence | S |  | T-P6-490 |  | `done` | obj-O5 |
 | [T-P6-515](phases/P6-generality/tasks/T-P6-515-every-package-is-built-from-its-sources.md) | A run with `--lake-root` builds every package from its sources in a folder of its own: compiled files that lie in the folders of the user prove a false statement | process | L | ★ | T-P6-513 |  | `done` | obj-O1 |
 | [T-P6-516](phases/P6-generality/tasks/T-P6-516-the-check-is-green-on-the-runner.md) | CI is red in every run: Lake is started through GNU's `timeout`, the runner is Ubuntu 26.04 with another one, and the tests that came since then were never green there | process | S | ★ | — |  | `done` | obj-O3-a091 |
 | [T-P6-517](phases/P6-generality/tasks/T-P6-517-a-store-of-built-packages.md) | What did not change is not built again, a package at `--lake-root` or the generated workspace of `--project`: a store of our own, one entry for each package, written only behind the wall | process | M | ★ | T-P6-472, T-P6-515, T-P6-588 |  | `done` | obj-O1 |
@@ -1130,7 +1130,7 @@ Sizes: S = 612, M = 517, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-656](phases/P6-generality/tasks/T-P6-656-a-landing-does-not-measure-a-free-machine-again.md) | The queue keeps its last measurement of the processor, and a run of a landing starts at once when it is recent and good | process | S |  | T-P6-447, T-P6-452 |  | `dropped` | obj-O3 |
 | [T-P6-657](phases/P6-generality/tasks/T-P6-657-members-of-a-derived-class-without-a-constructor-are-compared.md) | No comparison runs a member of a class that writes no constructor | drt | M |  | T-P6-610 |  | `done` | obj-O6 |
 | [T-P6-658](phases/P6-generality/tasks/T-P6-658-trusted-keys-in-linear-time.md) | The arguments of a call are checked for optional fields in a time that grows with their number | front | S |  | T-P6-652 |  | `done` | obj-O7 |
-| [T-P6-659](phases/P6-generality/tasks/T-P6-659-the-tsir-says-why-a-class-has-no-constructor-function.md) | The TSIR says why a class has no constructor function | front | M |  | T-P6-657, T-P6-456, T-P6-680, T-P6-694 |  | `claimed` | obj-O5 |
+| [T-P6-659](phases/P6-generality/tasks/T-P6-659-the-tsir-says-why-a-class-has-no-constructor-function.md) | The TSIR says why a class has no constructor function | front | M |  | T-P6-657, T-P6-456, T-P6-680, T-P6-694 |  | `done` | obj-O5 |
 | [T-P6-660](phases/P6-generality/tasks/T-P6-660-two-nodes-of-different-files-are-never-one.md) | Two nodes of different files are never taken for one node | front | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-661](phases/P6-generality/tasks/T-P6-661-a-row-of-lean-compiled-files-takes-no-11-gib.md) | A row of lean-compiled-files makes no module that imports itself, which took Lean 11 GiB | process | S | ★ | T-P6-615 |  | `done` | obj-O2 |
 | [T-P6-662](phases/P6-generality/tasks/T-P6-662-the-queue-makes-a-suite-give-way-to-a-landing.md) | A suite that no gate started gives its place to a landing that is held back, and goes on afterwards; one of them at a time while a gate runs | process | M | ★ | T-P6-447, T-P6-452 |  | `done` | obj-O3 |
