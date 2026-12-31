@@ -496,7 +496,6 @@ describe("a type predicate that a program writes (T-P6-592)", () => {
     expect(stderr).toBe("")
     const isTrue = JSON.parse(stdout) as readonly boolean[]
     expect(accepted.filter(({ isProved }, at) => isProved && !isTrue[at]).map(({ text }) => text)).toEqual([])
-    if (process.env["SHOWP"]) console.log(accepted.filter(({ isProved }) => isProved).length, accepted.filter(({ isProved, i }) => isProved && i >= 1500 && i < RANDOM.length).map(({ text }) => text).filter((_, i) => i % 12 === 0).join("\n"))
     // Not a vacuous pass: many are proved, and many are not.
     expect(accepted.filter(({ isProved }) => isProved).length).toBeGreaterThan(50)
     expect(accepted.filter(({ isProved, i }) => isProved && i >= 1500 && i < RANDOM.length).length).toBeGreaterThan(100)
