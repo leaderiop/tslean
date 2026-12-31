@@ -11,8 +11,8 @@ import { inWords, NotOfItsType, numberTerm, stringTerm, unknownTerm } from "./sc
 /** T-P6-427: the one printer of the tests that compare Lean with Node. It writes a value of Node as the Lean term of a TSIR
  * type, and two values that the model keeps apart never get one term. A value that is not of the type is an error, never a
  * term: `null` at `T | undefined` would else be `none`, which is Lean's word for `undefined` there, and the test would be green
- * although the two differ. What the model itself does not keep apart (EL-COMP-009 §2, §7.4) has one term here too: `-0` and
- * `0`, a missing key and one that holds `undefined`. */
+ * although the two differ. What the model itself does not keep apart (EL-COMP-009 §7.4) has one term here too: a missing key
+ * and one that holds `undefined`. `-0` and `0` have two (T-P6-683). */
 
 /** So many elements of a list are written as one Lean list; Lean's elaborator recurses along it, and its code generator too (T-P6-256). */
 export const PIECE = 256
