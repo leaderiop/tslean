@@ -52,7 +52,8 @@ function compared(files: readonly SourceFile[], program: Program, adapter: Check
   const expected = new Map<string, { readonly positions: readonly number[]; readonly leads: readonly string[] }>()
   for (const file of files) {
     const leads = leadsOf(adapter, file)
-    const imports = file.imports.map((name, index) => ({ text: textOf(name), leadsTo: leads[index]! })).filter(({ leadsTo }) => leadsTo.split("\n").some(isInstalled))
+    // One that leads nowhere has to lead nowhere there too: the checker says the same where it gives no answer.
+    const imports = file.imports.map((name, index) => ({ text: textOf(name), leadsTo: leads[index]! })).filter(({ leadsTo }) => leadsTo === "" || leadsTo.split("\n").some(isInstalled))
     // `#name` stands in the manifest of the project, which says what types it has.
     if (imports.some(({ text }) => text.startsWith("#"))) return false
     const references = file.typeReferenceDirectives.map(({ fileName }) => fileName).filter(isPackageName)

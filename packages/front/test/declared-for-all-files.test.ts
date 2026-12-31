@@ -4,6 +4,7 @@ import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
+import { probeNativeReads } from "../src/tsapi.ts"
 import { programConfig } from "./support/program-config.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 
@@ -114,6 +115,7 @@ const HARMLESS: readonly Way[] = [
   { name: "paths for the files of the project", type: 'import("dep").Held', files: { ...DEP, ...OTHER, "src/own.ts": `export ${HELD}\n`, "conf.ts": 'import type { Held } from "@/own.ts"\nexport type More = Held\n' }, options: { paths: { "@/*": ["./src/*"], "./*": ["./src/*"] } } },
   { name: "settings that choose nothing", type: 'import("dep").Held', files: { ...DEP, ...BY_CONDITION }, options: { moduleSuffixes: [""], customConditions: [], resolvePackageJsonExports: true, libReplacement: false, rootDirs: [".", "./src"], typeRoots: ["./node_modules/@types"] } },
   { name: "a condition of the package itself, as the module kind reads it", type: 'import("dep").Held', files: { ...DEP, "package.json": '{ "type": "module" }', "node_modules/dep/node.d.ts": "export type Held = 1\n", "node_modules/dep/package.json": JSON.stringify({ name: "dep", version: "1.0.0", type: "module", exports: { node: { types: "./node.d.ts" }, types: "./index.d.ts" } }) }, options: { module: "NodeNext", moduleResolution: "NodeNext" } },
+  { name: "an import of the project that leads nowhere", type: "Tool", files: { "conf.ts": '// @ts-ignore\nimport "./style.css"\n// @ts-ignore\nimport "gone/style.css"\nexport {}\n' } },
   { name: "types by their name", type: "Tool", files: NODE_TYPES, options: { types: ["held"] } },
   { name: "a reference to types by their name", type: "Tool", files: { ...NODE_TYPES, "conf.ts": '/// <reference types="held" />\nexport {}\n' } },
   { name: "JSX", type: "Tool", files: { "c.tsx": "export const c = <a />\n", ...jsxOf("react") }, options: { jsx: "react-jsx" }, named: ["c.tsx"] },
@@ -166,6 +168,8 @@ const PASSED_ON: readonly Way[] = [
   { name: "import a = b.c", type: "Fn", files: { ...SHIM, "shim.d.ts": 'import * as all from "pkg"\nexport import asked = all.made\n' }, asked: through("./shim.js") },
   { name: "a default export", type: "Fn", files: { "shim.js": 'export { asked as default } from "pkg"\n', "shim.d.ts": 'export { made as default } from "pkg"\n' }, asked: 'import asked from "./shim.js"' },
   { name: "export =", type: "Fn", files: { "shim.cjs": 'module.exports = require("pkg").asked\n', "shim.d.cts": 'import { made } from "pkg"\nexport = made\n' }, asked: 'import asked from "./shim.cjs"' },
+  { name: "a default export of a name in a namespace, in a source", type: "Fn", files: { ...SHIM, "shim.d.ts": 'export * from "other"\n', "node_modules/other/index.d.ts": AS_PKG, "re.ts": 'import * as all from "./shim.js"\nexport default all.asked\n' }, asked: 'import asked from "./re.ts"' },
+  { name: "a file under node_modules that the settings name", type: "Fn", files: { "node_modules/mine/package.json": '{ "name": "mine", "type": "module", "main": "./index.js", "types": "./index.d.ts" }', "node_modules/mine/index.js": SHIM["shim.js"], "node_modules/mine/index.d.ts": 'export { made as asked } from "pkg"\n' }, named: ["node_modules/mine/index.d.ts"], asked: through("mine") },
   { name: "a namespace", type: "Fn", files: { "shim.js": 'export * as all from "pkg"\n', "shim.d.ts": 'export * as all from "other"\n', "node_modules/other/index.d.ts": AS_PKG }, asked: 'import { all } from "./shim.js"\nconst asked = all.asked' },
   { name: "a type alias", type: "Fn", files: { ...SHIM, "shim.d.ts": `type Made = ${CELL}\nexport declare const asked: () => Made\n` }, asked: through("./shim.js") },
 ]
@@ -173,6 +177,7 @@ const PASSED_ON: readonly Way[] = [
 const PASSED_ON_BY_SOURCES: readonly Way[] = [
   { name: "export { a } from", type: "Tool", files: { "re.ts": 'export { asked } from "pkg"\n' }, asked: through("./re.ts") },
   { name: "export *", type: "Tool", files: { "re.ts": 'export * from "pkg"\n' }, asked: through("./re.ts") },
+  { name: "export *, beside another name of a declaration file", type: "Tool", files: { ...SHIM, "shim.d.ts": 'export { made } from "pkg"\n', "re.ts": 'export * from "pkg"\nexport { made as other } from "./shim.js"\n' }, asked: through("./re.ts") },
   { name: "export * in a circle", type: "Tool", files: { "re.ts": 'export * from "./on.ts"\nexport * from "pkg"\n', "on.ts": 'export * from "./re.ts"\n' }, asked: through("./re.ts") },
   { name: "an import and an export", type: "Tool", files: { "re.ts": 'import { asked as it } from "pkg"\nexport { it as asked }\n' }, asked: through("./re.ts") },
   { name: "a default export", type: "Tool", files: { "re.ts": 'import { asked } from "pkg"\nexport default asked\n' }, asked: 'import asked from "./re.ts"' },
@@ -225,6 +230,26 @@ process.stdout.write(JSON.stringify(out))`
 
   it.each(PASSED_ON)("the project says it, on the way from the package: $name", async ({ name }) => {
     expect(await statusOf(dirs.get(`passed on: ${name}`)!)).toBe("refused")
+  })
+
+  /** What `comesFromPackage` and `packagesStandAlone` ask, lost at each place where it is asked: by a panic, or because the checker says nothing. */
+  it.each(["passed on: export * in a source, of a declaration file", "paths: another package for that of the project, both of them used"])("a lost answer lets nothing through: %s", { timeout: 300_000 }, async (name) => {
+    const asked: string[] = []
+    const losing = async (at: number | undefined, fault: "none" | "panic"): Promise<string> => {
+      let count = 0
+      probeNativeReads(() => {
+        const query = /\b(?:aliasedSymbol|symbolsAt|declaringFilesAt)\b/.exec(new Error().stack ?? "")?.[0]
+        if (query === undefined) return undefined
+        if (at === undefined) asked.push(query)
+        if (count++ !== at) return undefined
+        if (fault === "panic") throw new Error("injected checker panic")
+        return "none"
+      })
+      return statusOf(dirs.get(name)!).finally(() => probeNativeReads(undefined))
+    }
+    expect(await losing(undefined, "none")).toBe("refused")
+    expect(new Set(asked)).toEqual(new Set(["aliasedSymbol", "symbolsAt", "declaringFilesAt"]))
+    for (const [at, query] of asked.entries()) for (const fault of ["none", "panic"] as const) expect(await losing(at, fault), `${query}, ${at} of ${asked.length}, ${fault}`).not.toBe("extracted")
   })
 
   it.each(PASSED_ON_BY_SOURCES)("the package says it, through sources: $name", async (way) => {
