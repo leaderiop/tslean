@@ -3,7 +3,7 @@ id: T-P6-782
 title: "`ts-lean analyze` asks the solver for the arguments of a constructor that computes its fields"
 phase: P6
 lane: drt
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T14:14Z
 size: M
@@ -79,12 +79,12 @@ export class Flag {
 5. BOUNDED keeps its question about every record of fields, or the spec and the row say what it covers.
 
 ## Acceptance criteria
-- [ ] `Far.above` is REFUTED with `new Far(0)` or `new Far(NaN)`, both false in Node, `Far.nonZero` (`__result !== 0`) with a zero, and `Flag.falseOk` with `new Flag(0)`, and Lean agrees: `npx vitest run packages/cli/test/analyze-lean-replay-real.test.ts` → exit 0, red before the change
-- [ ] No REFUTED for an object that the constructor cannot make: `Far.value` (`!(__result < 0)`) and a constructor that throws have a row each.
+- [x] `Far.above` is REFUTED with `new Far(0)` or `new Far(NaN)`, both false in Node, `Far.nonZero` (`__result !== 0`) with a zero, and `Flag.falseOk` with `new Flag(0)`, and Lean agrees: `npx vitest run packages/cli/test/analyze-lean-replay-real.test.ts` → exit 0, red before the change
+- [x] No REFUTED for an object that the constructor cannot make: `Far.value` (`!(__result < 0)`) and a constructor that throws have a row each.
       The claim was `__result >= 0` when the task was filed, which is false: `new Far(NaN).value()` is NaN, and `NaN >= 0` is false in Node. REFUTED is right for it.
-- [ ] `Math.abs` of the encoder gives what Node gives for NaN, both zeros, both infinities, fractions, the safe integers at both ends and beyond them
-- [ ] No answer says more than it covers (instruction 5)
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] `Math.abs` of the encoder gives what Node gives for NaN, both zeros, both infinities, fractions, the safe integers at both ends and beyond them
+- [x] No answer says more than it covers (instruction 5)
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -123,3 +123,11 @@ export class Flag {
 - **The runs that were still open are through.** All exit 0 but one: the gate part `source-readers` was red on `spread-calls.test.ts`, which found `Math.max(...strings)` in `encode.ts`. The list has one or two elements, so no answer was wrong; the call is a `reduce` now. Run again on the new head: type check, the test files of `packages/smt`, `analyze-class-objects`, the gate parts `static-steps` and `source-readers`, `record-tsir --check`. The result follows as a message to the reviewer.
 - `analyze-lean-replay-real` is green with its recordings made again (13 of 13).
 - **One more limit, from the review:** a claim can stay unconfirmed after the three rounds. `this.n = Math.abs(a) + a` with `__result !== 3` is false for `a = 1.5` only, and is not found.
+
+### 2026-12-31T22:32Z · obj-O1 · review → done
+- **Verdict.** Accepted at 86ffeebc4. No wrong answer found. The boxes above are ticked from the author's runs, the rows that I read, and my own comparison.
+- **Read.** The whole diff at 2becb40fb, and the one line of code since (`encode.ts`: the bounds are never negative, so the number is the same).
+- **Own comparison with Node, on 2becb40fb.** Classes made at random, 9 sets: 2,721 REFUTED, each false in Node with the object that is named, and 519 BOUNDED, for which no input in the bound broke the claim. 0 wrong. The judge of these answers was itself tried with swapped verdicts: 292 alarms on the first set.
+- **Against main, first set.** No answer is lost or turned round; 26 that were unconfirmed are REFUTED now.
+- **Limit found.** `Math.abs(a) + a`, false for `a = 1.5` only, stays unconfirmed. It is in the entry above.
+- **Runs of the author on 86ffeebc4.** All 24 test files of `packages/smt`, 443 tests, each file by itself. The suites of cli and drt are left to the gate.
