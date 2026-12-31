@@ -115,7 +115,8 @@ export const FIXTURES: readonly Target[] = [
   // T-CHK-14: type parameter defaults (a default used, a dependent default, inference beating a default), so a faulted mono read that leaves a parameter unconstrained is never filled by a default.
   { fixture: "mono-defaults" },
   // T-CHK-14: counter-fixtures for the mono wraps a lost read could turn into an accepted instance (conflicting candidates, a generic that mentions its parameter nowhere).
-  { fixture: "mono-faults" },
+  // Additive: its self-call with a conditional type (T-P6-327) asks at lines that are swept on `conditional-types` too.
+  { fixture: "mono-faults", additive: true },
   // T-CHK-43: inference from the call's resolved signature (a union-of-records argument, shared union members, widened and kept literals, the occurrence rule on a callback).
   { fixture: "mono-inference" },
   { fixture: "effect-adapter", keepEffects: true },
@@ -687,6 +688,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-function-key": ["symbolAt", "resolveAll", "typeAt", "unionParts", "callSignatures", "constructSignatures"],
   "panic-visible-calls/package": ["shorthandValueSymbol", "resolveAll", "typeAt", "symbolAt", "primaryDeclaration", "canonicalSymbol", "typeOfSymbol", "unionParts", "intersectionParts", "callSignatures", "get returnType [as returnType]", "propertyNamed", "get parameters [as parameters]", "get rest [as rest]", "sourceFileOf", "aliasedSymbol", "symbolsAt", "declaringFilesAt"],
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments", "resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "typeSymbol"],
+  "mono-faults": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText"],
   "adapter-async": ["typeArguments", "typeAt", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "libraryTypeName", "resolveAll"],
