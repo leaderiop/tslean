@@ -3,7 +3,7 @@ id: T-P6-787
 title: "A spread of `Box<string | undefined>` loses the `undefined`: the model keeps the value before it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T17:06Z
 size: S
@@ -84,3 +84,16 @@ Eleven forms give a wrong value where the key holds `undefined`: `Box<string | u
 - Deviations: none
 - Open: the walk over the written type (`typeNodeMayBeUndefined`) may be removable now: without it the reviewer found only TSL-E216 turned into TSL-E246 with the flag off. Not done here.
 - Next: T-P6-265 rebases over this and asks the argument of a type parameter in the same rule.
+
+### 2026-12-31T17:27Z · obj-O1 · review → done
+- **Approved:** 631793f1d; the code is 9dd6d5eba, and only this file differs between them.
+- **The cause and the repair:** the rule asked for the type of the written node, and for `f?: T` that is the type parameter without its argument. The rule now asks the type of the property in the object it is read of. All three uses go through it.
+- **By me, on 9dd6d5eba, Node against the real Lean, `exactOptionalPropertyTypes` on, up to 40 cases each:**
+  - 73 programs: 39 differ from Node on the code of main (016753e4e). All 39 are TSL-E216 now, and the 11 that were equal still are.
+  - 32 attacks on the repair (casts, required fields, `-?` and `?` mappings, `Omit` with another `f`, unions, tagged unions, nested records, `void`, `unknown`, `never`, `null`): 11 equal, 21 refused, none different.
+  - Other readers of a written type (generic functions, casts, aliases, lists, maps, tuples) with an argument that brings `undefined` or `null`: 33 functions equal, none different, 9 without a case that can be compared, the others refused.
+  - 300 random spreads of generic records, front end only: 127 are accepted by main and refused here, and each has an argument with `undefined`. None is accepted here only.
+- **The second caller by a program:** `Object.values<number>(b)` and `Object.entries<number>(b)`, with `type L<T> = { readonly length: number; readonly f?: T }` and `number | undefined`, are refused by the rule of the claims here. On main that rule let them pass, and a later one refused them.
+- **Mutants:** 7, one at a time; 5 killed by the new test. The two that survive are in the entry above, and neither is a reason to wait.
+- **Tests:** 10 files, 208 tests, green: the spreads, the claims and the optional fields of front and translate.
+- **Not run by me:** the whole suites, the goldens, the gates, the censuses and the static checks. The entry above gives them, with what was not finished; I did not read those outputs. The landing merges when they are green.
