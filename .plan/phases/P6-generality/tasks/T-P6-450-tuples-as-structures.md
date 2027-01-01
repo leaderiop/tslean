@@ -57,6 +57,7 @@ touches:
   - "packages/translate/test/support/throw-free-library.ts"
   - "packages/translate/test/support/throw-free-results.ts"
   - "packages/translate/test/support/value-printer.ts"
+  - "packages/translate/test/support/small-structures.ts"
   - "scripts/lean-of-recordings.mjs"
   - "tests/t-p5-08-adapter-boundary.test.ts"
 kpis: []
