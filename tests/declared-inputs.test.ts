@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -507,7 +507,7 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
   it("belongs to its key: with another text in a file of the list nothing is half proved", async () => {
     const runs = noting("  expect(1).toBe(1)")
     await branch(how)
-    put(`${FIXTURES}more.json`, "9\n")
+    put(`${FIXTURES}in.json`, "9\n")
     await branch(how)
     expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([2, 0, 2])
   })
@@ -515,8 +515,18 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
   it("two that want the proof at once each run the test, and one whole record is left; a torn result is none", async () => {
     const runs = noting("  expect(1).toBe(1)")
     await branch(how)
-    const both = await Promise.all([branch(how), branch(how)])
-    expect(both.map((each) => shape(each).alone)).toEqual([[DATA], [DATA]])
+    // Two processes, as two worktrees have them.
+    const program = `
+      import { startReuse } from ${JSON.stringify(pathToFileURL(path.join(REPO, "scripts/lib/test-reuse.mjs")).href)}
+      const { alone } = await startReuse({ root: ${JSON.stringify(root)}, directory: ${JSON.stringify(store)}, jobs: 1, select: (file) => file === ${JSON.stringify(DATA)}, declared: { ${JSON.stringify(DATA)}: ${JSON.stringify(list(FIXTURES))} } })
+      console.log("ALONE", ...alone.keys())`
+    const one = () => new Promise<string>((resolve) => {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", program], { cwd: root, env: environment(), stdio: ["ignore", "pipe", "inherit"] })
+      let text = ""
+      child.stdout.on("data", (chunk) => (text += chunk))
+      child.on("close", () => resolve(text))
+    })
+    for (const text of await Promise.all([one(), one()])) expect(text).toMatch(new RegExp(` green at [^\\n]* a second time with nothing but its declared list[^]*\\nALONE ${DATA}\\n$`))
     expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([3, 1, 0])
     expect(shape(await branch(how)).reused).toEqual([DATA])
 
@@ -527,6 +537,10 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
     writeFileSync(place, text.slice(0, text.length / 2))
     await branch(how)
     expect([runs(), filesOf(PROVED).length], "the first run again").toEqual([5, 1])
+    writeFileSync(place, readFileSync(place, "utf8").replace('"passed":1', '"passed":2'))
+    await branch(how)
+    expect([runs(), filesOf(PROVED).length], "and after another number in it").toEqual([6, 1])
+    expect(out.join("\n")).not.toContain("A LIST BY HAND IS WRONG")
   })
 
   it("whose proof is red: no key for anybody, the log names the run that was green, and vitest judges the file", async () => {
