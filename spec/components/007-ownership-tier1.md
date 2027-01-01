@@ -1289,7 +1289,10 @@ a later one names ten and says which entry names the others.
 
 Where code that is not verified hands the constant to a function of a package by the constant's name, a third sentence names the function and the package (T-P6-467): it is
 assumed not to write the constant, or its code was read, with the version and the SHA-256 of the file. The package can still run code of the
-program on it: a constant that such code could write is refused (EL-COMP-005 §2.1, *Code that nobody shows*). A theorem about a declaration that reads the
+program on it: a constant that such code could write is refused (EL-COMP-005 §2.1, *Code that nobody shows*). Where the constant holds only
+primitives, the refusal names what the program can write instead: a copy at the place that hands it on (`[...K]`, `{ ...K }`, T-P6-511). A copy of a
+constant that holds objects has the same objects in it, so none is named there and the constant stays refused. A literal under `Object.freeze` is
+not refused `TSL-E244`, but its call has no translation (`TSL-E502`), so the message does not name it. Nothing is known of a library function by its name. A theorem about a declaration that reads the
 constant lists the entry, as it reaches the constant. There is no entry for a constant that every use keeps: the program shows every
 write of it, and refuses it. Nor for one that no type-valid code can write: a primitive, a `readonly` array of values that
 cannot be written, a literal under `Object.freeze` all the way down. (A `readonly` tuple has one: the TSIR does not say which tuples

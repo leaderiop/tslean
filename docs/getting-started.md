@@ -166,6 +166,12 @@ claim. If you do not trust a package with that, do not trust those claims.
 Somebody who attaches a debugger from outside is not in the report: that can change
 any program.
 
+A list or an object of a module that you hand to a package can be refused
+(`TSL-E244`), since the package could give it to code of yours that writes it. If it
+holds only texts, numbers and truth values, hand over a copy: `words: [...reasons]` in
+the place of `words: reasons`. Then the package never has your list, and the refusal
+ends. A copy of a list of objects has the same objects in it and does not help.
+
 A theorem says nothing about a call that breaks the types: TypeScript does not
 check them at run time, so plain JavaScript, a cast or `JSON.parse` can pass
 anything. Check such values before they reach a function you rely on.

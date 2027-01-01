@@ -90,6 +90,13 @@ const go = (body: string): string => `export function go(): void { ${REFUSED} ${
 const from = (names: string): string => `import { ${names} } from "p"
 `
 
+/** A list that a program hands to a library, as a list of words (T-P6-511), and a function that writes the list that it gets. */
+const LIST = `const K: readonly number[] = [1, 1]
+export const read = (): number => K[0]!
+`
+const WRITES_LIST = `export function reg(): void { ${REFUSED} on((o) => { try { (o as any)[0] = 2 } catch {} }) }
+`
+
 /** JavaScript of the program itself, which only its declaration file shows. */
 const FAR = {
   "src/far.d.ts": `export class Far { static on(f: (${O}) => void): void; static emit(${O}): void; constructor(${O}) }`,
@@ -156,6 +163,9 @@ const FALSE: readonly (readonly [title: string, source: string, files?: Readonly
   ["a base under declare that returns its argument", K + `declare class Gives { constructor(${O}) }\nclass D extends Gives { x = 2 }\n` + go("new D(K)")],
   ["a static method of a class whose code is JavaScript", `import { Far } from "./far.js"\n` + K + `export function reg(): void { ${REFUSED} Far.on((o) => { o.x = 2 }) }\n` + go("Far.emit(K)"), FAR],
   ["a constructor whose code is JavaScript", `import { Far } from "./far.js"\n` + K + `export function reg(): void { ${REFUSED} Far.on((o) => { o.x = 2 }) }\n` + go("new Far(K)"), FAR],
+  ["a list", from("on, emit") + LIST + WRITES_LIST + go("emit(K as any)")],
+  ["a copy of a list, whose object is the same", from("on, emit") + `const K = [{ x: 1 }]\nexport const read = (): number => K[0]!.x\n` + REG + go("emit([...K][0]!)")],
+  ["a copy of an object, whose inner object is the same", from("on, emit") + `const K = { n: { x: 1 } }\nexport const read = (): number => K.n.x\n` + REG + go("emit({ ...K }.n)")],
   ["an object inside a frozen one", from("on, emit") + `const K = Object.freeze({ n: { x: 1 } })\nexport const read = (): number => K.n.x\n` + REG + go("emit(K.n)")],
 ]
 
@@ -163,6 +173,11 @@ const FALSE: readonly (readonly [title: string, source: string, files?: Readonly
 const TRUE: readonly (readonly [title: string, source: string])[] = [
   ["a package that gets it, and no code that writes", from("keep") + K + go("keep(K)")],
   ["a frozen constant", from("on, emit") + `const K = Object.freeze({ x: 1 })\nexport const read = (): number => K.x\n` + `export function reg(): void { ${REFUSED} on((o) => { try { o.x = 2 } catch {} }) }\n` + go("emit(K)")],
+  ["a copy of it", from("on, emit") + K + REG + go("emit({ ...K })")],
+  ["a copy of a list", from("on, emit") + LIST + WRITES_LIST + go("emit([...K] as any)")],
+  ["a copy of a list, by a constant that is not extracted", from("on, Of") + LIST + WRITES_LIST + `export const made = new Of({ w: [...K] })`],
+  ["a copy of a list that a function makes", from("on, emit") + LIST.replace("[1, 1]", "make()").replace("const K", "const make = (): readonly number[] => [1, 1]\nconst K") + WRITES_LIST + go("emit([...K] as any)")],
+  ["a frozen list", from("on, emit") + LIST.replace("[1, 1]", "Object.freeze([1, 1])") + WRITES_LIST + go("emit(K as any)")],
   ["a frozen constant with a frozen object in it", from("on, emit") + `const K = Object.freeze({ n: Object.freeze({ x: 1 }) })\nexport const read = (): number => K.n.x\n` + `export function reg(): void { ${REFUSED} on((o) => { try { o.x = 2 } catch {} }) }\n` + go("emit(K.n)")],
   ["numbers handed to a package", from("on, count") + `const K = { x: 1, n: { v: 1 } }\nexport const read = (): number => K.x\nconst sum = (o: { x: number }): number => o.x\n` + `export const poke = (${O}): void => { ${REFUSED} o.x = 2 }\n` + go("count(sum(K))")],
   ["numbers handed to a function under declare", K + `declare function emit(n: number): void\n` + go("emit(K.x)")],
@@ -273,9 +288,17 @@ describe("a constant handed to code nobody shows (T-P6-467)", () => {
 
   it("the refusal names the way out where there is one", async () => {
     const said = async (constant: string, handed = "K"): Promise<string | undefined> => message(await extract(write({ "src/a.ts": from("on, put") + `${constant}\nexport const read = (): number => 1 + (K === undefined ? 1 : 0)\n` + `export function reg(): void { ${REFUSED} on((o) => { o.x = 2 }) }\n` + go(`put(${handed})`) })))
-    const WAY = ". A literal under `Object.freeze`, with each object in it under one of its own, cannot be written and is accepted"
-    expect(await said("const K = { x: 1 }")).toMatch(new RegExp(`${WAY.replaceAll(".", "\\.")}$`))
-    expect(await said("const K = [{ x: 1 }]")).toContain(WAY)
+    const copy = (text: string): string => `. Code that gets a copy, \`${text}\`, cannot write K through it`
+    expect(await said("const K = { x: 1 }")).toSatisfy((m: string) => m.endsWith(`does not run that code${copy("{ ...K }")}`))
+    expect(await said("const K = [1, 2]")).toSatisfy((m: string) => m.endsWith(`does not run that code${copy("[...K]")}`))
+    expect(await said('const K: readonly ("a" | "b")[] = ["a", "b"]')).toSatisfy((m: string) => m.endsWith(copy("[...K]")))
+    // A copy of these has the same objects in it.
+    expect(await said("const K = [{ x: 1 }]")).toMatch(/does not run that code$/)
+    // The program writes it itself: a copy for the package changes nothing.
+    expect(await said("const K = [1, 2]\nexport const poke = (): void => { const q: any = 1; void q; K[0] = 3 }")).toMatch(/does not run that code$/)
+    // No literal, and a list of numbers by its type: the scan takes the copy.
+    expect(await said("const make = () => [1, 2]\nconst K = make()")).toSatisfy((m: string) => m.endsWith(copy("[...K]")))
+    expect(await said("const K = { n: { x: 1 } }")).toMatch(/does not run that code$/)
     expect(await said("const K = { x: /a/g }")).toMatch(/does not run that code$/)
     expect(await said("const make = () => ({ x: 1 })\nconst K = make()")).toMatch(/does not run that code$/)
   })
@@ -315,7 +338,7 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
   })
 
   it.each([
-    ["another version", "4.1.99", installed, /`Record\.keys` of effect@4\.1\.99 \(dist\/Record\.js\) is not the code that was read \(it was read in 4\.0\.0-rc\.117 and 4\.1\.2\), so it counts as unknown\. A literal/],
+    ["another version", "4.1.99", installed, /`Record\.keys` of effect@4\.1\.99 \(dist\/Record\.js\) is not the code that was read \(it was read in 4\.0\.0-rc\.117 and 4\.1\.2\), so it counts as unknown\. Code that gets a copy, `\{ \.\.\.K \}`, cannot write K through it$/],
     ["another file of the same version", version, installed.replace("Object.keys(self)", "Object.keys(globalThis.last = self)"), /`Record\.keys` of effect@\S+ \(dist\/Record\.js\) is not the code that was read \(the file has the SHA-256 [0-9a-f]{64}\), so it counts as unknown/],
     ["no file", version, undefined, /`Record\.keys` of effect is not the code that was read \(which file runs cannot be decided\)/],
   ])("is unknown again, and the refusal says so: %s", async (_what, v, code, says) => {

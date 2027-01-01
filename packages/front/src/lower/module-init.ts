@@ -3714,14 +3714,16 @@ class ModuleInitAnalysis {
     return `${unit.name} is a member of the object that holds the exports of ${relPath(this.repoRoot, file.fileName)}, a CommonJS file, and code can write that member (${path}:${line}:${column}): whoever imports it reads what is there then. As an ES module (\`"type": "module"\` and \`"module": "nodenext"\`) the file has no such object`
   }
 
-  /** What the user can do about a refused constant: what stands in the way of a read function, and that a frozen literal is never refused.
-   * Not where the code itself writes: the program wants that write. */
+  /** What the user can do about a refused constant: what stands in the way of a read function, and that a copy can be handed on, where the scan
+   * takes a spread of it for no escape (`inertUse`, T-P6-511). A literal under `Object.freeze` is not refused here either, but the translation
+   * has no such call, so it is not named. Not where the code itself writes: the program wants that write. */
   private wayOut(unit: Unit, handed: boolean): string {
     const read = this.differs.get(unit.key)
     const differs = read === undefined ? "" : `. ${read.what} is not the code that was read (${read.differs}), so it counts as unknown`
-    const held = this.held(unit)
-    const literal = handed && held !== undefined && held !== "frozen" && [...held].every((owner) => owner === "Array")
-    return literal ? `${differs}. A literal under \`Object.freeze\`, with each object in it under one of its own, cannot be written and is accepted` : differs
+    if (!handed) return differs
+    const { name } = unit.node as unknown as { readonly name: Node }
+    const copy = this.holdsPrimitives(name) ? `[...${unit.name}]` : this.flat(name) ? `{ ...${unit.name} }` : undefined
+    return copy === undefined ? differs : `${differs}. Code that gets a copy, \`${copy}\`, cannot write ${unit.name} through it`
   }
 
   /** Some code of `unit` runs code that the project puts on a built-in object: it can get each constant that the unit names. */
