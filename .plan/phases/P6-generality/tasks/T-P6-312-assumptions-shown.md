@@ -123,3 +123,19 @@ The summary of a function names the assumption its result depends on, where the 
 - **Ran on the base before (0b965e30f, exit 0 each):** gate parts `static-steps`, `source-readers`, `guards` and `documents`, `caught-overflow` (68 of 68) and `construct-coverage`.
 - **Still runs on 8c0f7a2c9,** and its result follows as a message to the reviewer: type check, all recordings, `run-generators --long` (with lean-scenarios), the four gate parts, `check-gate-readers --any --since 0`, 19 test files that the change can reach (lower-panic, lower-panic-fixtures and construct-coverage among them), four files of the translator with unsound-programs and false-theorems, and `drt-nothing-compared` with a built oracle.
 - **Not run:** the whole cli, drt, front and translate suites, `pnpm check`. They run at the landing.
+
+### 2027-01-01T01:41Z · obj-O9 · review, closures, a repair and the last runs
+- **Code to review:** 87f7e7b4a, branch `tsl/T-P6-312-on-356`, on T-P6-356 (c34179f7a). This entry changes only the task file.
+- **Closures that come to hold each other count as a recursion** (2c591232a, written by the reviewer a868d9042a7000864, reviewed by a4acaf9379d5cf3d7). `up(n).reduce((acc, _x) => (k) => acc(k) + 1, id)` and chains by `map`, `flatMap`, a list, a field or a wrapping function had no entry, and Node gives -5. Each has one now. The parameter of a callback leads to what its call has beside it.
+- **A fault, repaired in 87f7e7b4a, which the review had missed:** `holdsFunction` walked a type once for each path to it, 2^levels for a type that mentions the next one twice. `deep-types-cost.test.ts` was ended after 30 minutes on 9f7dbf1b5; it takes 22 seconds now, 9 of 9. Each type is looked at once, and "no function" is remembered only after a walk that found none. Two rows with types in a circle, one for each order of asking. No answer was wrong by the fault.
+- **Cost on the recorded programs:** 11 new entries, in two recordings. They are careful ones, for a `try` that may never meet a full stack:
+  - `function-value-in-place`: `fixedLocalHandsOn`, `fixedReduceToFnTry`, `fixedTwiceLambda`, `fixedTwiceTwice`, `lambdaWithTry`, `opRun`, `opRunIn`, `twiceIn`
+  - `open-function-types`: `tryCaptures`, `tryCapturesArgument`, `tryInsideCaptures`
+- **Still only the module-wide entry,** closed by T-P6-796:
+  - a recursion or a chain that is given to a function of the program whose own `try` catches (spec 007 §10 names it);
+  - a `try` in a function that a recursion is given and calls at its end. Spec 007 §10 does not name this one here. `walk(n, (k) => { try { return Math.abs(k) } catch { return -5 } })` with `f(13919)`: Node 26.13.0 gives 13914, the model 13920. `main` has the same today.
+- **Mutants by hand on 87f7e7b4a:** 28 of 28 killed, green before and after. Of the 17 for the closures, six lived at first; each has a row now. One mutant took out the sort of the entries; a row with an outer `try` that is met first kills it.
+- **Ran on 87f7e7b4a, exit 0:** type check; `caught-overflow` (102 of 102), `deep-types-cost`, `construct-coverage`, `lower-panic`; the gate parts `static-steps`, `source-readers`, `guards`, `documents`; `check-gate-readers --any --since 0`; `record-tsir --check`, which ran the front end on every recorded program again and found no difference.
+- **Ran on 9f7dbf1b5, exit 0:** `run-generators --long`, with an unchanged census. In the rebase one row of the generality report (`compare-versions`) was joined by hand; the gate compares it with a fresh run.
+- **Touches:** `check-plan --touches-diff` names files of T-P6-356, which is under this branch. Of this task's own files none is outside.
+- **Whole suites:** front, translate, cli and drt run in the hold of landing place 2 on 265206473, by order of the coordinator. Not run: `pnpm check`.
