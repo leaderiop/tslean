@@ -55,7 +55,7 @@ On 2027-01-01 the full check of main stood first in the queue from 01:54:55 and 
 - [x] A full check starts beside four suites when the memory is there, and the memory is asked first; numbers from the kept logs show that the memory is enough
 - [x] The weight is low only for a stated time, and normal when main's last answer is older than 60 minutes or not known
 - [x] A holder that dies frees the place; an old and a new copy never both hold it, tested with the real old copy and a private queue
-- [ ] Ten rounds before and ten after: the time the front suite waits, and the time from the start of main's full check to its answer
+- [x] Ten rounds before and ten after: the time the front suite waits, and the time from the start of main's full check to its answer
 
 ## Handoff log
 
@@ -125,3 +125,11 @@ The suites were not faster, and the full check beside them ran 66 % longer, a pa
 - **Yes:** a868d9042a7000864, for the same patch on main, 20a3f1a99. He read it and ran both type steps.
 - **Gate of landing place 1 on 20a3f1a99:** 11 checks green; cli 12 files run and 116 reused, 3,128 tests. `helper-ends.test.ts`, which this repair does not change, was red alone once and green in the repeat.
 - **Stays open, by decision:** the row "run from a subdirectory of the repository" can still wait for a build that is writing in the repository, and be ended at 100 s.
+
+### 2027-01-01T13:35Z · a091-successor-2 · the count after ten checks of main: no check waited for a place any more
+- **Wait of main's full check for a place:** before, 6 of 10 waited, 597 to 1,412 s, 6,298 s together. After, none of ten.
+- **Its wait for memory** is a reason of its own, and it is new: 4 of 10 waited, 22, 146, 300 and 728 s, 1,196 s together. The longest wait for memory is 15 minutes; none came to it.
+- **From the order of the check to its answer, the wait included:** before, 308 to 2,095 s, median 1,460 s. After, the eight checks that reuse: 285 to 1,029 s, median 500 s.
+- **The other two after the change are complete checks without reuse** (the net was late): 69c3d4596 took from 09:06 to 12:23 and was red, f2cd8b3ae took 7,218 s and was green. No check before the change was complete, so they are not compared.
+- **Wait of the front suite of a landing:** before, 10 rounds, median 36 s, 3,411 s together, the longest 1,800 s. After, 16 rounds, median 2 s, 907 s together, the longest 355 s.
+- **What these numbers do not say:** the load of the two times was not the same, and the tests that a check had to run were not. The places are the part that the change explains; the shorter length is so only partly.
