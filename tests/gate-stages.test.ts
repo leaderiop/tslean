@@ -256,6 +256,28 @@ describe("a round on the head of the other landing place (T-P6-841)", { timeout:
     expect(read("round")).toMatchObject({ ok: false })
   })
 
+  it("a round that was green stays a base while its place asks again on another commit, as it does before the merge (T-P6-856)", () => {
+    const { other, base, note, recordsOf, above } = standing()
+    note({ ok: true })
+    const read = (): unknown => JSON.parse(readFileSync(path.join(recordsOf(other), "round.json"), "utf8"))
+    git(other, "commit", "-q", "--allow-empty", "-m", "moved")
+    const places = path.join(process.cwd(), "scripts/lib/gate-places.mjs")
+    const noted = (ok: boolean | null): void => void runCommand(process.execPath, ["-e", `import(${JSON.stringify(places)}).then(({ noteRound }) => noteRound(${JSON.stringify(other)}, ["T-P0-07"], ${ok}))`])
+    const moved = git(other, "rev-parse", "HEAD")
+    for (const ok of [null, false]) {
+      noted(ok)
+      expect(read()).toMatchObject({ commit: moved, ok, green: base })
+    }
+    const { status, out } = above(base)
+    expect(status, out).toBe(0)
+    // The next green one takes its place.
+    noted(true)
+    noted(null)
+    expect(read()).toMatchObject({ green: moved })
+    noted(false) // red on that same commit
+    expect(read()).not.toHaveProperty("green")
+  })
+
   it("the merge counts from main: the plan is asked once more when the other round has landed, and nothing else", () => {
     const { primary, base, note, above, gate, ran } = standing()
     note({ ok: true })

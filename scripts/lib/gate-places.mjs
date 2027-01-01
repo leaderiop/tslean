@@ -8,11 +8,15 @@ import { git, readJson, recordsOf, runs } from "./gate-paths.mjs"
 const isPlace = (branch) => /^refs\/heads\/tsl\/together-/.test(branch)
 const fileOf = (root) => path.join(recordsOf(root), "round.json")
 
-/** Writes down that this process judges `tasks` in the worktree `root`, with the commit it stands at. It holds as long as the process lives; `ok` is what came out, for who stands on that commit. */
+/** Writes down that this process judges `tasks` in the worktree `root`, with the commit it stands at. It holds as long as the process lives; `ok` is what came out, for who stands on that commit.
+ * `green` is the last commit before it that was green here: before the merge the round stands on `main` with new hashes, and the other place still on that one (T-P6-856). */
 export function noteRound(root, tasks, ok = null) {
   const file = fileOf(root)
+  const before = readJson(file)
+  const commit = git(root, "rev-parse", "HEAD")
+  const green = before?.ok === true ? before.commit : before?.green
   mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(`${file}.${process.pid}`, JSON.stringify({ tasks, commit: git(root, "rev-parse", "HEAD"), ok, pid: process.pid, started: processStart(process.pid), since: ok === null ? Date.now() : (readJson(file)?.since ?? Date.now()) }))
+  writeFileSync(`${file}.${process.pid}`, JSON.stringify({ tasks, commit, ok, green: ok === false && green === commit ? undefined : green, pid: process.pid, started: processStart(process.pid), since: ok === null ? Date.now() : (before?.since ?? Date.now()) }))
   renameSync(`${file}.${process.pid}`, file)
 }
 
@@ -51,7 +55,7 @@ export function notABase(root, base) {
   if (holds(base, git(root, "rev-parse", "main"))) return null
   const isJudged = (other) => {
     const round = readJson(fileOf(other.root))
-    return round?.commit === base && (round.ok === true || (round.ok === null && runs(round)))
+    return round?.green === base || (round?.commit === base && (round.ok === true || (round.ok === null && runs(round))))
   }
   return worktrees(root).some((other) => other.root !== root && isPlace(other.branch) && isJudged(other)) ? null : "no other landing place judges it now or has found it green, and it is not on main"
 }
