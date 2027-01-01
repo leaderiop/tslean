@@ -79,7 +79,8 @@ describe("own keys that the model does not hold (T-P6-839)", () => {
     expect(theorem?.status, printed).toBe("PROVEN")
     expect([node[functionOf(name)]!(...given), node[functionOf(name)]!(...held)]).toEqual([answer, model])
     expect(theorem!.assumptions).toContain(entry)
-    expect(report.assumptions.some((a) => a.id === entry)).toBe(true)
+    // The words that exclude the value, and not an entry of another reason.
+    expect(report.assumptions.find((a) => a.id === entry)?.statement).toContain(given[0] === hidden ? "no own key of it is hidden (not enumerable)" : given[0] === match ? "no own key but its elements and `length`" : "has a method of its own")
   })
 
   it("the entry of the callers says it of a method, also for an `unknown`", () => {

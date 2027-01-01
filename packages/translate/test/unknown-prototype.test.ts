@@ -96,9 +96,9 @@ describe("the prototype of a value from outside (T-P6-421)", () => {
     expect(notes("both")[0]).toContain(`can get to the \`in\` at ${REL}:2 and to the read by key at ${REL}:16; ${BY_IN}`)
   })
 
-  it("no other declaration has an entry, and each is of its declaration", () => {
+  it("no other declaration has an entry but `helper`, which nobody outside reaches and a theorem can be about (T-P6-839), and each is of its declaration", () => {
     const ids = mod.assumptions.filter((a) => a.id.startsWith(PREFIX))
-    expect(ids.map((a) => a.id).sort()).toEqual(Object.keys(CASES).map((name) => `${PREFIX}${name}.1`).sort())
+    expect(ids.map((a) => a.id).sort()).toEqual([...Object.keys(CASES), "helper"].map((name) => `${PREFIX}${name}.1`).sort())
     expect(new Set(ids.map((a) => a.k))).toEqual(new Set(["external"]))
   })
 
