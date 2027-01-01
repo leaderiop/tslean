@@ -3,7 +3,7 @@ id: T-P6-810
 title: "A schema that is read from a table, whose entries a function of the program makes, is refused with the table (TSL-E217)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-rev-430
 claimed_at: 2027-01-01T06:04Z
 size: S
@@ -125,3 +125,13 @@ The review of the first version (a7fb9eca0ca867727, 2027-01-01) found one cause 
 - Acceptance: `npx vitest run packages/tsir/test/walk-guard.test.ts packages/front/test/program-config.test.ts packages/front/test/schema-load.test.ts` 53 of 53; the gate steps `guards`, `source-rows` and `source-readers` green.
 - The broad front files with the whole sweep of panics, `record-tsir --check` before them, ended on 2262dccd0: exit 0, 33 files, 1336 of 1336. Two source lines changed since, the loop of 1250b63ca and `isResult`.
 - Review: a7fb9eca0ca867727 said yes at 3c735fa4c.
+
+### 2027-01-01T09:53Z · obj-O6 · review → done (code head 3c735fa4c)
+- **Read:** the whole change of both tasks with the spec text, each repair, the rebase to b2c94f04f, and the last lines at 1250b63ca and 3c735fa4c.
+- **One finding, at 209235540, repaired from 322542bb0 on:** a part that is missing from an object or a list that is known was believed by its type. `const o = {} as { readonly p: bigint }` with `S.isLessThanBigInt(o.p)` was `typeOnly`, though it throws on rc.117 and on 4.1.2; the same with another object, `Struct.pick`, an exported constant and a text.
+- **Own programs on 322542bb0, compared with Node on rc.117 and 4.1.2:** 293 in five sets (136, 39, 72, 24, 22). Two throw without a code, and neither is an error of Effect: `l_with_range` (a RangeError of JavaScript; the constant beside it has TSL-E213) and `a_enums` (the type stripping of Node). The set of 24 and five more programs on c9caee793: none without a code.
+- **Own mutants on 322542bb0, by vitest:** 12, of which 10 were killed. `<=` for the length of a list refuses in both cases. The other, a member that Effect declares is always followed, has the row `textOfALiteral` now; that the row is red with the mutant is the author's report.
+- **Own test runs:** 18 front files for Effect and schemas on 322542bb0, 688 of 688; `schema-load` 12 of 12, the panic rows of the schemas 20 of 20 and the types on fa3a31032; `schema-load` with `effect-release` 26 of 26 and the types on 2262dccd0; `schema-load` 13 of 13 on 3c735fa4c.
+- **Gate of landing place 1 on 222685c96 (main 3e4e825bb with T-P6-809, 810, 342 and the sweep slice 9a234aa11), as the place reported it:** 28 checks, no red. Front 401 files run and 4 reused, translate 458 and 4, cli 117 and 11, drt 51 run; `recorded-tsir` green. `schema-load`, `effect-release` and the four files of the panic sweep are among the files that ran.
+- **Not run by me:** the whole suites, the comparison on qadi, the 16,610 wrong arguments and the whole panic sweep; those numbers are the author's or the gate's. The gate leaves some files to the check of main. Nobody ran `pnpm check` or mutation tests by Stryker.
+- **Open:** the five programs that both releases make and that stay refused, and the three that load on 4.1.2 only and are refused (both lists above). The pin of 4.1.2 is T-P6-805.

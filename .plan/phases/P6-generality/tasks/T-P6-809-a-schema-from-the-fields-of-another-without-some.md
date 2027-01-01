@@ -3,7 +3,7 @@ id: T-P6-809
 title: "A schema made from the fields of another without some of them (`mapFields` with `Struct.omit`) is refused TSL-E401"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-rev-430
 claimed_at: 2027-01-01T06:04Z
 size: S
@@ -74,3 +74,10 @@ In qadi five declarations hang on it, measured over the sources of core, http, r
 - Open: none
 - Review: a7fb9eca0ca867727 said yes at 1250b63ca.
 - Next: lands together with T-P6-810. `pnpm check` is deferred to the sentinel.
+
+### 2027-01-01T09:53Z · obj-O6 · review → done (code head 3c735fa4c)
+- **Read:** the whole change, together with T-P6-810, whose branch it shares. The finding, my programs, mutants and test runs, and the numbers of the gate stand in the `done` of T-P6-810.
+- **For this task:** the finding there concerned `Struct.pick` too, and is repaired from 322542bb0 on. The rows `fields-makes` and `fields-throws` are in `schema-load.test.ts`, which I ran on 3c735fa4c: 13 of 13.
+- **Gate of landing place 1 on 222685c96, as the place reported it:** 28 checks, no red.
+- **Not run by me:** the comparison on qadi with its five declarations (the author's numbers), and the whole suites. Nobody ran `pnpm check` or mutation tests by Stryker.
+- **Open:** none beyond those of T-P6-810.
