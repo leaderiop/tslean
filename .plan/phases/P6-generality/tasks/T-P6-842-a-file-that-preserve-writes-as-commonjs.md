@@ -3,7 +3,7 @@ id: T-P6-842
 title: "A file that `module: preserve` writes as CommonJS is taken for an ES module, and a value is wrong"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O5
 claimed_at: 2027-01-01T16:46Z
 size: S
@@ -87,3 +87,12 @@ Who asks it: `lower/exports-object.ts` (whether an export is a member of an obje
 - **`{"type": null}`:** Node refuses such a package.json for `.js` files, `.mjs` and `.cjs` beside it load. Left open, and named in EL-COMP-008.
 - **Count:** eleven projects, qadi with `preserve` among them: the entries and the number of errors are unchanged.
 - **Not run yet:** mutants, the gate checks on this head.
+
+### 2027-01-01T19:51Z · obj-O1-rev-430 (reviewer) · review → done (judged head 7f6bcc7f3)
+- **Judged:** b0633e87c, three commits for T-P6-826, 835 and 842. In the round they are 1320e4780, 5fad1e637 and dd9ca9fb3, equal by `git range-diff`. After them come 766fc96d9 and 4a5d0b1ab, two test files only, each with a yes of its own, and one line of T-P6-836 that ab8aa09ce4c03d8c2 read.
+- **Run by me on 4800c6175:** 12 programs by hand with three values of `type` each, and 569 generated cycles of two files under `preserve`. 61 of the cycles were accepted and compared with Node: no wrong value. Four changed front files: one row of `lower-panic-fixtures` was red in the long run and green alone; the whole file is green in the author's log (373 tests), which I read.
+- **By the author, not by me:** the table of ten settings, and the count over eleven projects, unchanged.
+- **Gate of landing place 1 on 7f6bcc7f3,** 19:57:19 to 20:48:07 local time, green; I read its log and its exit code: 34 checks, 10 kept and 24 run. front 415 files, 24,198 tests; translate 470 files, 5,930 tests; cli 129 files, 3,170 tests and 1 skipped; `outcomes` green (kept). In the test record for that commit no file has a failed test at the end, and `unlinked-names.test.ts` has 51 passed. Not run there, as the log says: the tests of `packages/drt` that use the front end.
+- **Red first and green in the repeat, by their time limit alone:** `changed-built-in-table`, `syntax-against-node` and `another-program` (446 tests). None had a failed expectation.
+- **Open:** JavaScript by hand in CommonJS form in a `.mjs` under `preserve` counts as an ES module, and Node does not load it; `{"type": null}` is named in EL-COMP-008.
+- **Not run:** `pnpm check`; I have no result of the mutants.

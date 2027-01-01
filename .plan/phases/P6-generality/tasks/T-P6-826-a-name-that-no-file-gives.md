@@ -3,7 +3,7 @@ id: T-P6-826
 title: "A name that no file gives: a function beside an import of what only `declare` says is accepted, and Node loads nothing"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O5
 claimed_at: 2027-01-01T12:35Z
 size: M
@@ -99,3 +99,13 @@ TypeScript reports nothing, and `f` is extracted. Node: `SyntaxError: The reques
 - **Repaired in 171a655fb:** an interface or a type that a file exports under its own name is known by the syntax, and nothing is asked. The questions that remain are asked while the project is opened, and a panic ends the extraction, as for declared-twice.ts and script-files.ts (T-P6-679, T-P6-687); the fixture `panic-unlinked-names` and its row reach each of them.
 - **Found by that row:** one question was asked without `certain`, and a panic was caught together with "the alias leads nowhere". Both are apart now (`CheckerPanicError.missing`).
 - **Lands with** T-P6-835 and T-P6-842, which stand on it, as one branch of three commits.
+
+### 2027-01-01T19:51Z · obj-O1-rev-430 (reviewer) · review → done (judged head 7f6bcc7f3)
+- **Judged:** b0633e87c, three commits for T-P6-826, 835 and 842. In the round they are 1320e4780, 5fad1e637 and dd9ca9fb3, equal by `git range-diff`. After them come 766fc96d9 and 4a5d0b1ab, two test files only, each with a yes of its own, and one line of T-P6-836 that ab8aa09ce4c03d8c2 read.
+- **Run by me:** on 742636e7a 915 tests in 11 files and the static steps, green; my own programs against Node 22.23.1 and 26.13.0 on 886229961, 785 in all at up to five sets of options, 660 of them again on 742636e7a: no name that this task is about is wrongly accepted. On 4a5d0b1ab the new way of the generated test.
+- **My yes changed three times:** 886229961 was withdrawn (`source-readers` red), 742636e7a had three red panic rows, and b35097bfb one red row. Each was repaired in the code or in the test before this head.
+- **By the author, not by me:** the count over 670 files of qadi and the five outside projects, no TSL-E016; `lower-panic-fixtures`, 373 tests, whose log I read.
+- **Gate of landing place 1 on 7f6bcc7f3,** 19:57:19 to 20:48:07 local time, green; I read its log and its exit code: 34 checks, 10 kept and 24 run. front 415 files, 24,198 tests; translate 470 files, 5,930 tests; cli 129 files, 3,170 tests and 1 skipped; `outcomes` green (kept). In the test record for that commit no file has a failed test at the end, and `unlinked-names.test.ts` has 51 passed. Not run there, as the log says: the tests of `packages/drt` that use the front end.
+- **Red first and green in the repeat, by their time limit alone:** `changed-built-in-table`, `syntax-against-node` and `another-program` (446 tests). None had a failed expectation.
+- **Open, one mutant survives:** `value kept` in `unlinked-names.ts`, `(keepsConstEnums || !facts.has("constEnum"))` to `!facts.has("constEnum")`. The code is right: under `preserveConstEnums` an `export declare const enum` that another file hands on is refused TSL-E016. Only the row is missing, and the author (obj-O5) adds it after the landing.
+- **Not run:** `pnpm check`.
