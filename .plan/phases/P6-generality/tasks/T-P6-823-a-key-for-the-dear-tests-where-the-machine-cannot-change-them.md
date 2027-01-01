@@ -49,3 +49,7 @@ No row is dropped, and no limit is raised.
 The price and the second count cover the tests of T-P6-822 too.
 
 ## Handoff log
+
+### 2027-01-01T12:49Z · a091-successor-2 · two forms of a faster tracer, tried in a private copy and left
+- **No second stop for a path that was already looked at in the same way:** about 30 s of processor of 340 in kept-library. Left: another process can make and remove the path between the look of the tracer and the call, and then no record says what the program saw.
+- **The tracer asks the question itself and gives the program that answer:** no such moment, but a fault would hand a program a wrong answer, and for 300,000 looks the gain was within the noise. The recorder only watches; that stays a rule (coordinator).
