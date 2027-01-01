@@ -1,4 +1,4 @@
-import type { DeclTable, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { walkStmts, type DeclTable, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { beforeEach, describe, expect, it } from "vitest"
 import { Effect, Option } from "effect"
 import * as effect from "./fixtures/record-kind/effect.ts"
@@ -107,6 +107,11 @@ const assumed: readonly (readonly [name: Name, node: () => unknown, answer: unkn
   ["assumedKindOfMaybeDescribed", () => input.assumedKindOfMaybeDescribed(Object.assign(() => 0, { description: "a" })), "function", "object"],
   ["assumedCast", () => input.assumedCast(Object.assign(() => 0, variant)), "function", "object"],
   ["assumedGivenListOrText", () => input.assumedGivenListOrText(asFunction<readonly string[]>([])), "function", "object"],
+  ["assumedOfSame", () => input.assumedOfSame(fn), "function", "object"],
+  ["assumedOfSameAgain", () => input.assumedOfSameAgain(fn), "function", "object"],
+  ["assumedAwaited", () => input.assumedAwaited(fn), "function", "object"],
+  ["assumedAwaitedHere", () => input.assumedAwaitedHere(fn), "function", "object"],
+  ["assumedPopped", () => input.assumedPopped([fn]), "function", "object"],
   ["assumedParameterWritten", () => input.assumedParameterWritten(list, false), true, false],
   ["assumedLoopWritten", () => input.assumedLoopWritten([list]), 1, 0],
   ["assumedLetLater", () => input.assumedLetLater(list, false), true, false],
@@ -181,14 +186,14 @@ const GIVES: Readonly<Record<TsirExpr["k"], readonly Name[] | string>> = {
   var: ["assumedListOfRecord", "assumedParameterWritten", "assumedLoopWritten", "knownLiteral", "knownConstant"],
   field: ["assumedField", "assumedHeld"],
   index: ["assumedElement"],
-  call: ["assumedCall", "assumedCallOfGiven", "knownResult", "knownAgain", "knownNew"],
-  libCall: ["assumedFilled", "assumedSortedOf", "knownSorted", "knownGivenSplit", "knownFlat"],
-  extCall: ["assumedAt"],
+  call: ["assumedCall", "assumedAwaited", "assumedAwaitedHere", "assumedCallOfGiven", "knownResult", "knownAwaited", "knownAgain", "knownNew"],
+  libCall: ["assumedAt", "assumedFilled", "assumedSortedOf", "knownSorted", "knownGivenSplit", "knownFlat"],
+  extCall: ["assumedPopped"],
   logic: ["assumedAbsentAssigned", "assumedAndAssigned"],
   cond: ["assumedOneWay", "knownBothWays"],
   object: ["knownLiteral"],
   spreadUpdate: ["knownCopy"],
-  spreadMerge: ["knownCopy"],
+  spreadMerge: ["knownMerge"],
   array: ["knownGivenLiteral"],
   assumeCast: ["assumedCast", "knownCast"],
   yieldStar: "`assumedKindOfYielded` of the other file",
@@ -213,8 +218,8 @@ const BINDS: Readonly<Record<TsirStmt["k"], readonly Name[] | string>> = {
 }
 
 describe("the kind of a value that a caller gives (T-P6-843)", () => {
-  it.each(assumed)("%s: Node and the model differ, and the theorem has the entry that excludes the value", (name, node, answer, model) => {
-    expect(node()).toEqual(answer)
+  it.each(assumed)("%s: Node and the model differ, and the theorem has the entry that excludes the value", async (name, node, answer, model) => {
+    expect(await node()).toEqual(answer)
     expect(answer).not.toEqual(model)
     expect(outcome(name)).toEqual(["extracted", []])
     expect(entries(name).length).toBeGreaterThan(0)
@@ -230,13 +235,21 @@ describe("the kind of a value that a caller gives (T-P6-843)", () => {
   it("every function of the fixture that is assumed or refused stands in a row", () => {
     const rows = new Set<string>([...assumed, ...refused].map(([name]) => name))
     // A primitive gets to a type with optional fields alone only through a `{}`, and no function asks what is in the rows.
-    const others = ["assumedHeld", "assumedTruth", "assumedGivenRows", "assumedOrOfRecords", "assumedListOfLetter"]
+    const others = ["assumedHeld", "assumedTruth", "assumedGivenRows", "assumedOrOfRecords", "assumedOfConstant", "assumedListOfLetter"]
     expect(Object.keys(input).filter((name) => /^(?:assumed|refused)/.test(name) && !rows.has(name)).sort()).toEqual([...others].sort())
     for (const name of others) expect(entries(name).length, name).toBeGreaterThan(0)
   })
   it("each way in which the TSIR gives a value has a function that uses it, and each other form of TypeScript is refused", () => {
     const named = [...Object.values(GIVES), ...Object.values(BINDS)].flatMap((of) => (typeof of === "string" ? [] : of))
     for (const name of named) expect([name, entries(name).length > 0]).toEqual([name, name.startsWith("assumed") || name === "knownCopy"])
+    const inside = (name: string): ReadonlySet<string> => {
+      const kinds = new Set<string>()
+      const note = ({ k }: { readonly k: string }): void => void kinds.add(k)
+      walkStmts(program.modules.flatMap((m) => m.functions).find((f) => f.id === `v:${DIR}/input.ts#${name}`)!.body, { expr: note, stmt: note })
+      return kinds
+    }
+    const without = [...Object.entries(GIVES), ...Object.entries(BINDS)].flatMap(([k, of]) => (typeof of === "string" ? [] : of.filter((name) => !inside(name).has(k)).map((name) => `${name} has no ${k}`)))
+    expect(without).toEqual([])
     expect(Object.fromEntries(Object.keys(noWay).map((name) => [name, outcome(name, "no-way.ts")]))).toEqual({
       loopOfName: ["refused", ["TSL-E230"]],
       lambdaParameter: ["refused", ["TSL-E230"]],

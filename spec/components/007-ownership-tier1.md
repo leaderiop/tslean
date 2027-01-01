@@ -848,7 +848,7 @@ union with `string`, `number`, `boolean` or `bigint` itself, each value of that 
 3. Nothing where the program makes the value. Each expression that can give the value has to be one of these; what is none of them comes from outside:
    - a literal of a list or an object, also one with a spread, and `undefined` or `null`;
    - a call of a built-in that makes its value (`s.split(",")`, `xs.map(f)`), or that gives one of these back (`[...xs].sort()`);
-   - a call of a function of the program each of whose `return`s gives one of these, a constructor among them;
+   - a call of a function of the program each of whose `return`s gives one of these, a constructor among them. `await f(x)` is what the async function `f` returns;
    - a constant of the program, and a name that a `let` or a `const` declares, when every value that it is given is one of these. A parameter and the variable of a `for…of` are no such name,
      also where the program assigns to them later, and neither is what a default value or a pattern reads from another object;
    - of a type of Effect, a call that is given no value of such a type but these.

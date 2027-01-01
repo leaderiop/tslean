@@ -83,17 +83,18 @@ export function madeByProgram(functions: readonly TsirFunction[], constants: rea
     if (MADE_KINDS.has(leaf.k) || leaf.type.k === "undef" || leaf.type.k === "null") return []
     if (leaf.k === "var") return [String(leaf.ref).startsWith("l:") ? keyOfLocal(owner, String(leaf.ref)) : String(leaf.ref)]
     if (leaf.k === "call") return [String(leaf.callee)]
-    if (leaf.type.k === "lib" && leaf.k === "libConst") return []
-    if (leaf.type.k === "lib" && leaf.k === "libCall") return all([...(leaf.receiver === null ? [] : [leaf.receiver]), ...leaf.args].map((arg) => needsToGiveBack(owner, arg)))
-    return leaf.k === "libCall" && isFreshStorage(leaf) ? [] : undefined
+    if (leaf.k !== "libCall") return undefined
+    if (leaf.type.k !== "lib") return isFreshStorage(leaf) ? [] : undefined
+    return leaf.receiver === null ? all(leaf.args.map((arg) => needsToGiveBack(owner, arg))) : undefined
   }
   /** A call of a library may give back a value of a library that it is given, or one that a function gives back. */
   const needsToGiveBack = (owner: string, arg: TsirExpr): readonly string[] | undefined => {
     if (arg.k === "lambda") return all(lambdaReturns(arg).map((returned) => needsToGiveBack(owner, returned)))
     if (arg.k === "array") return all(arg.items.map((item) => needsToGiveBack(owner, item.value)))
-    const own = unaliased(arg.type.k === "fn" ? arg.type.result : arg.type, decls)
+    const own = unaliased(arg.type, decls)
     if (!holdsLibrary(own)) return []
-    return arg.type.k === "fn" || own.k !== "lib" || own.args.some(holdsLibrary) ? undefined : needs(owner, arg)
+    // What a value of a library holds was given to the call that made it, which is asked about it as well.
+    return own.k === "lib" ? needs(owner, arg) : undefined
   }
 
   let known: ReadonlySet<string> | undefined
@@ -117,8 +118,8 @@ export function madeByProgram(functions: readonly TsirFunction[], constants: rea
       noteLocals(fn.id, localDefinitions(fn))
       const returns: TsirExpr[] = []
       returnValues(fn.body, returns)
-      // The call of an async function makes a promise.
-      note(fn.id, fn.effects.async ? [] : all(returns.map((value) => needs(fn.id, value))))
+      // The call of an async function stands for what its promise holds: no promise is a value of a program, and each is awaited where it is made.
+      note(fn.id, all(returns.map((value) => needs(fn.id, value))))
     }
     for (const constant of constants) {
       noteLocals(constant.id, definitionsIn((visitor) => walkExpr(constant.value, visitor)))

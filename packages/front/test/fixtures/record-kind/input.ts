@@ -230,8 +230,47 @@ export const knownCopy = (o: HasId): string => {
   const q: HasId = { ...o }
   return typeof q
 }
+export const knownMerge = (i: number, b: boolean): string => {
+  const q: HasId = { id: i, ...(b ? { id: 2 } : {}) }
+  return typeof q
+}
 
 // Each way in which a name or an expression gets a value (`GIVES` in the test): one that is not the program's own is enough.
+const same = (o: HasId): HasId => o
+export const assumedOfSame = (o: HasId): string => {
+  const q = same(o)
+  return typeof q
+}
+/** A second name that has its value from the same function. */
+export const assumedOfSameAgain = (o: HasId): string => {
+  const q = same(o)
+  return typeof q
+}
+const later = async (o: HasId): Promise<HasId> => o
+export const assumedAwaited = async (o: HasId): Promise<string> => {
+  const q = await later(o)
+  return typeof q
+}
+export const assumedAwaitedHere = async (o: HasId): Promise<string> => typeof (await later(o))
+const laterMade = async (n: number): Promise<HasId> => ({ id: n })
+export const knownAwaited = async (n: number): Promise<string> => {
+  const q = await laterMade(n)
+  return typeof q
+}
+/** A name in a function of a constant. */
+export const knownInConstant: readonly boolean[] = [1, 2].map((n) => {
+  const q: HasId = { id: n }
+  return Array.isArray(q)
+})
+const held: readonly HasId[] = [{ id: 1 }]
+const element = held[0]
+/** An element of a list is not followed, in a constant as well. */
+export const assumedOfConstant = (): string => typeof element
+export const assumedPopped = (os: readonly HasId[]): string => {
+  const own = [...os]
+  const q = own.pop()
+  return typeof q
+}
 export const assumedParameterWritten = (o: HasId, b: boolean): boolean => {
   if (b) o = { id: 1 }
   return Array.isArray(o)
@@ -325,6 +364,11 @@ export const knownLetLater = (b: boolean): boolean => {
   if (b) q = { id: 1 }
   else q = { id: 2 }
   return Array.isArray(q)
+}
+export const knownNullFirst = (b: boolean): string => {
+  let q: HasId | null = null
+  if (b) q = { id: 1 }
+  return typeof q
 }
 export const knownAbsentFirst = (b: boolean): string => {
   let q: HasId | undefined = undefined
