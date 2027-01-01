@@ -11,6 +11,7 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/cli/src/commands/drt.ts"
   - "packages/drt/src/compare.ts"
   - "packages/drt/src/effect-gate.ts"
   - "packages/cli/src/lean-comparison.ts"
@@ -69,3 +70,12 @@ Where the memory goes: in drt's encoding of the argument (a value that holds its
   - **The whole core of qadi runs in one go** (200 cases per function, seed 0x5eed4050, on T-P6-825 and T-P6-827): 2 minutes, at Node's own limit of 4 GB. Of 147 values 144 are equal, none differs and 3 cannot be run (two regular expressions and a list of functions). 24,557 cases, 23,014 equal, the others outside.
   - `childrenOf`: 214 cases, all equal; 14 are own calls, with both that have 1.25 million parts. Of the calls that could be copied, 1 holds itself, 2 are not of its type, and the others are equal to another case. 71 more could not be copied.
   - What this shows of qadi's tests: 23,784 calls in all are too deep to be copied and 23,004 hold a function or a symbol, most of them calls of `not`, `permitWhen` and `rules` that build chains. They are counted now and not compared.
+- **Why the real calls were lost (obj-O7, order of the coordinator).** The numbers of the entry before, "too deep" and "a function or a symbol", named the wrong cause.
+  - Of the 46,788 lost calls 36,782 held OUR stand-in for a package: the recorder gave the tests a dummy for `effect`, so an argument made with a schema was no value. 10,000 held a real function, all of one function; 6 were only too deep; no call held a symbol. And what an `it.effect` returns (929 of qadi's tests) was never run.
+  - Repaired here: a test gets the project's own `effect` and `fast-check`; an effect is run under effect's test clock; tests run after their file was read; a constant of a module is recorded inside its own module too. Different calls taken: 1,325 of 62 functions before, **6,264 of 113 functions** now, of 121. Two recordings in a row are the same.
+  - **The whole core again, with these calls:** 144 of 147 equal, none differs; 29,202 cases, 27,638 equal; 5,775 own cases, 5,752 equal, the others outside.
+  - **No real call compared, though tests make some:** `fieldsClause` (it takes a function), `classifyEnforcementError` (12 calls) and `errorCode` (2), which take error objects: Node's structured clone keeps of an error its message and not its fields. This belongs to the first step of T-P6-828.
+  - Seven are called by no test: `isDenyingTrace`, `mergeFirst`, `mergeUnion`, `permissionKey`, `isEqualityLiteral`, `isRequired`, `mayHoldNonFinite`; the last three stand behind `RenderablePredicate.test.ts`, which cannot be loaded to its end. All but `mayHoldNonFinite` are compared on drawn values.
+  - **Too deep is Node's limit:** its structured clone writes some 3,700 levels of a `Not` and reads back 2,500. 31,044 of the calls looked at are deeper, in 9 functions, nearly all in four that walk a tree. A copy without recursion brings none back alone, as the arguments pass the same clone once more on their way to the program's thread (1,200 to 2,400 records). Proposal: a task in which that thread gets them as text and reads them with our decoder, which uses no stack.
+  - Counted and not looked at: 24.9 million calls after the first 200 different or 10,000 calls of a function.
+  - **The three that cannot be run:** `CURSOR` and `SUPPLEMENTARY_PLANE` are regular expressions, `mayHoldNonFinite` gives back a function; none has a written form.
