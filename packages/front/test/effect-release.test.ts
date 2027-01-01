@@ -121,7 +121,7 @@ interface Program {
 function projectOf({ files, packages = {} }: Program): string {
   const dir = folder()
   mkdirSync(join(dir, "node_modules"))
-  const compilerOptions = { target: "ESNext", strict: true, module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, noEmit: true, types: [], skipLibCheck: true }
+  const compilerOptions = { target: "ESNext", strict: true, module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, noEmit: true, types: [] }
   write(dir, { "package.json": '{"type":"module"}', "tsconfig.json": programConfig({ compilerOptions, files: Object.keys(files) }), ...files })
   for (const [name, given] of Object.entries(packages)) {
     if (typeof given === "string") symlinkSync(given, join(dir, "node_modules", name))
