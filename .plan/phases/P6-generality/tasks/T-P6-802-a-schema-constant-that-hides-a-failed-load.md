@@ -3,9 +3,9 @@ id: T-P6-802
 title: "A constant that only carries a schema can hide that its module fails to load: an import cycle, a schema that Effect refuses to make, a getter or an iterator that the type hides"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-01T03:27Z
 size: M
 priority: critical-path
 depends_on: [T-P6-801]
