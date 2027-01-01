@@ -98,3 +98,15 @@ An Effect that wraps itself (open when this was filed): accepted, and no entry i
 - **Ran on 507675cc7, exit 0:** type check of the packages; `caught-overflow` (148 of 148), `deep-types-cost`, `construct-coverage`, `ownership-realm`, `ownership-integration`, `date-local-time`, `assumptions-shown`, `verify-project`, `import-layers`, `census-generality`; the gate parts `static-steps`, `source-readers`, `guards`, `documents`; `record-tsir --check`.
 - **Still only the module-wide entry:** a deep value that a built-in walks (`JSON.stringify`), and a list pattern in a function that a recursion calls. Spec 007 §10 names both.
 - **Not run:** the whole front, translate, cli and drt suites, `run-generators --long`, `pnpm check`. The gate of the landing place has to run the suites on the joined head.
+
+### 2027-01-01T04:08Z · obj-O9 · review, the gap with `reduce` closed
+- **Code to review:** 6b9495d9b, on the same base (87f7e7b4a). This entry changes only the task file. It replaces the numbers of the entry above.
+- **The gap, found by a868d9042a7000864:** what a callback of `reduce` or `reduceRight` gives back is its first parameter the next time, and that was not counted as given. Node gives -5, and no entry was there. 5ef7481f7 gives each callback of a built-in its own answers. A callback that the call does not show (`[1, 2].reduce(step, id)` with `step` a parameter) can be given the answers of each function that is used as a value.
+- **Rows:** eight new ones with an entry, seven of them red before the repair; five that must have none. The eighth shows a callback with two `return`s.
+- **A needless entry by choice:** a callback of `map` that gives back a recursion and has a `try` around its own parameter. The rule asks every built-in, so that a new one cannot slip through.
+- **Price in the recorded programs:** 117 entries before and after. One, in `fixedReduceToFnTry`, stands at an earlier name of the same `try`; its recording is made again (cdc0d7820).
+- **Random programs with such callbacks,** `FOLD=1`: seeds 1 (25 programs), 2 and 3 (60 each) and 6 (40). 729 accepted functions with a fold, in 217 of them a full stack is caught; 606 caught in all, each with its entry. On 507675cc7 seed 1 misses 5. An earlier count of 185 programs was worth nothing: the generator called the result of `reduce` in place, which is refused.
+  - To repeat: `FOLD=1 SEED=2 ROUNDS=60 node .tmp/fuzz.mts` in `tsl-T-P6-782`. Without `FOLD` the generator takes another way through its numbers now, so the seeds of the entry above give other programs.
+- **Mutants by hand:** 23 of 23 killed on 6b9495d9b. In the first round one lived, for which the row with two `return`s was missing.
+- **Ran on 6b9495d9b, exit 0:** the type check and the 15 checks of the entry above; `caught-overflow` has 161 rows now.
+- **Not run:** the whole suites, `run-generators --long`, `pnpm check`.
