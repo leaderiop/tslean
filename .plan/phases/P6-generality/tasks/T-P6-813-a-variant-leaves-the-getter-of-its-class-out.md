@@ -3,7 +3,7 @@ id: T-P6-813
 title: "A class with a getter is refused as a member of a union or of an intersection even where nobody reads the getter, while the class alone is accepted without it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2027-01-01T09:06Z
 size: M
@@ -90,3 +90,11 @@ A class with a getter is accepted as a member of a union with a tag, or of an in
 - Deviations: none
 - Open: none. Not run: the whole front, translate, cli and drt suites, and `pnpm check`; they come from the gate and the sentinel.
 - Next: the gate of landing place 2; its reviewer writes `done`.
+
+### 2027-01-01T12:19Z · obj-O1-rev-430 · review → done (code head 241b9c27c)
+- **Read:** the whole change of the sources against 0382def24, and the repair 241b9c27c. In the joined tree 11c08ca94 the eight commits of this task (8f86b8694 to 4c1b58b9c, and the handoff 8576e61ac) have the same patch-ids as on the branch.
+- **Findings at 6cd56c890, both repaired at 241b9c27c:** a field of a subclass that implements an abstract getter fell out of the record (programs lost, no wrong value); and the spec did not say that a read by a generic function is refused only by the translator.
+- **Run by me:** 97 programs through the front end, and 17 on abstract members and subclasses also through the translator: no wrong value. 14 mutants of the new rule against two test files of the front end (111 tests): 11 killed, 3 alive that change no answer.
+- **Gate of landing place 2 on 11c08ca94 (main f2cd8b3ae with T-P6-813, 814 and 818), ended 12:19Z, as the place reported it:** 26 checks green, one red. The red one is translate, by `minus-zero-census.test.ts` alone, which is of T-P6-818. front: 407 files (379 ran, 28 reused), 23,795 tests, the four lower-panic files among those that ran. cli: 128 files, 3,126 tests; `drt.test.ts` was red once and green in the repeat, by a fault of the test itself (repaired under T-P6-292). drt: 51 files, 1,114 tests and 1 skipped. recorded-tsir green on the joined tree. getter-of-a-variant of translate, 2 tests, is green by reuse: it ran on b3fb2b21f, an earlier join with this task, and none of the files that it reads had changed.
+- **Not run by me:** the types, the guards, the recordings, the lower-panic files and the whole suites; those are the author's and the gate's. The gain on qadi and the five projects (zero) and the generated programs are the author's numbers. Nobody ran `pnpm check` on this head.
+- **Open at the time of this entry:** the checks that come after the red suite did not run in that gate. The place runs them on the head with the repair of T-P6-818, and merges only when that is green.
