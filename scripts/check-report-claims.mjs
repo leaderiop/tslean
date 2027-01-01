@@ -26,7 +26,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { moduleHash } from "../packages/tsir/src/index.ts"
 import { claimInvariants, pushAll, recorded } from "../packages/cli/src/claims.ts"
-import { readTsirGoldens } from "../packages/cli/src/read-goldens.ts"
+import { readTsirGoldens } from "../packages/cli/src/pipeline/read-goldens.ts"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const say = (line) => console.error(`check-report-claims: ${line}`)

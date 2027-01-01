@@ -29,7 +29,7 @@ import type { Translation } from "@ts-lean/translate"
 import { translating } from "./pipeline/defects.ts"
 import { CORPUS } from "./pipeline/layout.ts"
 
-export { readTsirGoldens } from "./read-goldens.ts"
+export { readTsirGoldens } from "./pipeline/read-goldens.ts"
 
 export { GOLDEN_VERSION, PROGRAM_INDEX, goldenFileName }
 export type { GoldenManifest }
