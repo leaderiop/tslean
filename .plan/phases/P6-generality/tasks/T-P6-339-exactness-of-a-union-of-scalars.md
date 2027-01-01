@@ -21,6 +21,8 @@ touches:
   - "packages/translate/src/adapters/json.ts"
   - "packages/translate/test/adapter-json.test.ts"
   - "packages/front/test/adapter-json.test.ts"
+  - "packages/front/test/json-stringify-absent.test.ts"
+  - "packages/translate/test/mutation-convert-json.test.ts"
   - "packages/translate/test/recorded/**"
   - "fixtures/provenance/**"
   - "vitest.config.ts"
