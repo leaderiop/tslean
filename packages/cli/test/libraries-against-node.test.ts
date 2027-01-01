@@ -237,7 +237,7 @@ it("x", () => {
 `).own
     const [one, held] = calls.get("v:src/lib.ts#n")!.map(([x]) => x as { readonly self?: unknown })
     expect([one, held!.self === held, calls.get("v:src/lib.ts#n")!.length]).toEqual([1, true, 2])
-    expect(lost).toEqual(new Map([["v:src/lib.ts#n", { "holds what cannot be copied, as a function or a symbol": 2, "holds a stand-in for a package that the recording does not load": 1, "too deep or too large to be copied": 1 }]]))
+    expect(lost).toEqual(new Map([["v:src/lib.ts#n", { "holds what cannot be copied, as a function or a symbol": 2, "holds a stand-in for a package that the recording does not load": 1, "deeper than 1,000 levels, or too large to be copied": 1 }]]))
   })
 
   it("whose copy is not exactly what the test gave are named, and a call that the copy holds exactly is not (T-P6-831)", { timeout: 120000 }, async () => {
@@ -268,6 +268,16 @@ it("x", () => {
     const named = calls.get("v:src/lib.ts#n")!
     expect(named).toHaveLength(13)
     expect(named.filter((args) => !inexact.has(args)).map((args) => (args[0] as string))).toEqual(["plain", "listed", "both", "again"])
+  })
+
+  it("are taken down to 1,000 levels, wherever Node's own copy ends (T-P6-831)", { timeout: 120000 }, async () => {
+    const { calls, lost } = await ownOf(`import { it } from "vitest"
+import { n } from "./lib"
+const chain = (levels: number): unknown => { let x: unknown = null; for (let i = 0; i < levels; i++) x = { _tag: "Not", of: x }; return x }
+it("x", () => { for (const levels of [999, 1000, 2000]) { n(chain(levels - 1)); n(new Map([[1, chain(levels - 1)]])) } })
+`).own
+    expect(calls.get("v:src/lib.ts#n")).toHaveLength(3)
+    expect(lost.get("v:src/lib.ts#n")).toEqual({ "deeper than 1,000 levels, or too large to be copied": 3 })
   })
 
   it("are told apart by their values, and not by how the engine holds them (T-P6-831)", { timeout: 120000 }, async () => {

@@ -1662,7 +1662,7 @@ read. The run takes them as cases beside the drawn ones (`DrtOptions.given`). A 
 with its reason and counted for its function (`own.left`, T-P6-831), when it does not have the types of the parameters, when a value in
 it holds itself, when it or the calls of its function together are too large to be written out (§7.4; 64,000,000 characters of requests), when the
 run makes a part of the function's inputs itself (a function that is handed in, the replies of a port), and when it could not be copied out
-of the test (a function, a symbol, a stand-in, a value too deep for Node's structured clone: some 2,400 to 4,800 levels), and when it came
+of the test (a function, a symbol, a stand-in, a value of more than 1,000 levels: where Node's own copy ends depends on the code around it and on its release, at some 2,400 to 4,800, and in a worker earlier), and when it came
 after the first 200 different ones or the first 10,000 of its function, two numbers that the reason names. The report has the sum of each reason (`totals.left`), and the last
 lines of a run say it. One that is equal to another case was compared with it and is counted as such (`own.same`). Node's structured clone drops
 without a word the class of an object, a symbol key, a hidden property, an accessor, the fields of an error, and that an object cannot be changed. Both sides

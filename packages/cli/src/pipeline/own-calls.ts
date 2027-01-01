@@ -45,7 +45,10 @@ export interface OwnCalls {
 
 /** The cap is said with its two numbers wherever the calls behind it are counted. */
 const AFTER_FIRST = `not looked at, after the first ${String(MOST)} different or ${LOOKED_AT.toLocaleString("en")} calls`
-const TOO_DEEP = "too deep or too large to be copied"
+/** The most levels of a value that is recorded. Node copies some 2,500 of a small object and a worker takes half of that, but how many exactly depends on the code
+ * around the copy and on the release of Node, and a report must not. */
+const LEVELS = 1000
+const TOO_DEEP = `deeper than ${LEVELS.toLocaleString("en")} levels, or too large to be copied`
 
 const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u
 
@@ -58,7 +61,7 @@ const Module = require("node:module")
 const { join, sep } = require("node:path")
 const TOO_DEEP = ${JSON.stringify(TOO_DEEP)}
 const [, , root, listed, out, project] = process.argv
-const { files, most, lookedAt, afterFirst, now } = JSON.parse(require("node:fs").readFileSync(listed, "utf8"))
+const { files, most, lookedAt, mostLevels, afterFirst, now } = JSON.parse(require("node:fs").readFileSync(listed, "utf8"))
 
 const HostDate = Date
 let clock = now
@@ -113,8 +116,12 @@ const valueOf = (args) => {
   const met = new Map()
   const said = []
   const open = [args]
+  // At what level each value of open stands; the list of the arguments is level 0.
+  const levels = [0]
   while (open.length > 0) {
     const x = open.pop()
+    const level = levels.pop()
+    if (level > mostLevels) throw new RangeError(TOO_DEEP)
     if (typeof x === "string") said.push("s" + x.length + ":" + x)
     else if (typeof x !== "object" || x === null) said.push(Object.is(x, -0) ? "-0" : typeof x + String(x))
     else if (met.has(x)) said.push("#" + met.get(x))
@@ -134,6 +141,7 @@ const valueOf = (args) => {
         said.push(kind + (Array.isArray(x) ? x.length + "," : "") + keys.length)
         for (const key of keys) { said.push("s" + key.length + ":" + key); open.push(x[key]) }
       }
+      while (levels.length < open.length) levels.push(level + 1)
     }
   }
   return sumOf(said.join("|"))
@@ -304,7 +312,7 @@ export async function ownCalls({ tsconfig, sources, repository, work, functions,
   }
   const [recorder, listed, out] = [join(work, "record.cjs"), join(work, "files.json"), join(work, "calls.json")]
   writeFileSync(recorder, RECORDER)
-  writeFileSync(listed, JSON.stringify({ files: tests.map(inCopy), most: MOST, lookedAt: LOOKED_AT, afterFirst: AFTER_FIRST, now: NOW }))
+  writeFileSync(listed, JSON.stringify({ files: tests.map(inCopy), most: MOST, lookedAt: LOOKED_AT, mostLevels: LEVELS, afterFirst: AFTER_FIRST, now: NOW }))
   const { error, text } = await exec(process.execPath, [...WITHOUT_RIGHTS, `--allow-fs-write=${out}`, recorder, root, listed, out, dirname(resolve(tsconfig))], { cwd: root, env: { TZ: "UTC" }, timeout: limitMs })
   const written = textOf(out)
   if (error !== null || written === undefined) throw new Error(`the calls of the tests of ${tsconfig} were not recorded: ${text.split("\n")[0] || error?.message || "no result"}`)
