@@ -123,7 +123,7 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 
 ### 2027-01-01T03:54Z · obj-O1 (reviewer) · review → done (336466f6b)
 - **Accepted, no finding.** One review for T-P6-346 and T-P6-347. I read the source at aa8b789c1; no file of `packages/*/src` or `lean` differs between the head that I read on main's side (4180aaa0a) and 336466f6b, and place 2 compared the source patch too. The extra commit, merge gate row 62 with CCR-EL-799, is read and right.
-- **Random programs.** 33,280 cases against Node: 13,268 values and 11,293 errors equal, 0 different. The remaining cases were no comparison. About 50 programs by hand.
+- **Random programs.** 33,280 cases against Node: 13,268 values and 11,293 errors equal, 0 different. In the other 8,719 the model stops at a number that it does not hold (5,173 not integral, 3,546 not safe), so they compare nothing. About 50 programs by hand.
 - **The seven older rows of `literal-at-a-union/refused.ts`** that the author gave me to judge are rightly accepted now: the test compares them with Node.
 - **Mutants.** Of 8 that I sampled, 4 are red in the tests. The other 4 showed in my own programs only; 2 of them have no row, and the author has the programs for his next branch.
 - **Whole suites: run by landing place 2 in its gate on 336466f6b, not by me.** 31 checks, none red: the suites of tsir, front, translate, cli, drt and smt, the script tests, the recordings (609 of 609 fresh), the generality census, qadi end to end, Lean scenarios and the gate readers. This is the run of `packages/tsir` on the joined source that the handoff said `done` should wait for.
