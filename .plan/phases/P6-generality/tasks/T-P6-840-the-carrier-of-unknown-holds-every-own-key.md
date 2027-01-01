@@ -30,6 +30,7 @@ touches:
   - "lean/TsLean/Lib/Json.lean"
   - "lean/TsLeanCorpus/Apps/**"
   - "packages/cli/src/caller-inputs.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/theorem-words.ts"
   - "packages/cli/test/list-with-a-hole.test.ts"
@@ -84,3 +85,31 @@ T-P6-828 stands on the same carrier and comes after this task.
   - drt: two new wire forms, written only when there is such a key, so the recordings stay.
   - Time of Lean: `Value` 2.9 to 3.1 s, `Oracle` 1.4 to 2.6 s of processor time; four other files the same within 0.1 s.
   - An entry stays for a typed list or dictionary, and for an `unknown` that `Array.isArray` narrowed and that is asked as a typed list afterwards.
+
+### 2027-01-01T23:55Z · obj-O7 · built, for the review at 3fb4d761d on main a1d938680
+Three commits: the change, the generated files, one gate row.
+
+**What is different**
+- `TsLean.Unknown.list items further hidden` and `.record fields hidden`. `.arr` and `.obj` are names for the values without such keys.
+- A match that becomes an `unknown` and leaves a function so, or is thrown, is refused (`TSL-E214`). The comparison with Node found this: the model's `unknown` now says which keys it has, so `f(xs): unknown => xs` said "none" of a match.
+- A typed list or dictionary from outside that is given back as an `unknown` gets `a:own-keys.<name>.<n>`. In our corpus 7 such entries came and 11 of the old ones fell away.
+- `c:callers` says two things more: a `constructor` of its own counts as a method of a list, and no list has a key that is a number and no index. `v[-1]` reads the key `"-1"` in Node. Both were found by the comparison, and both were a gap before this task.
+
+**The conditions**
+| No. | Where |
+|---|---|
+| 1 | `listed`, `firstBindings`, `besideItems`, `tidy` in `Value.lean`; rows in `lean/TsLean/Tests/Unknown.lean` |
+| 2 | `stops_at_a_dictionary` in `packages/cli/test/own-keys.test.ts`: PROVEN with the mark `stop-unseen` |
+| 3 | `NOT_HELD`, `HELD` and `STOPS` in the same file: getter `a:realm.3`, hole `c:callers`, function stops, symbol key right. The author of T-P6-843 says that his words need no change |
+| 4 | `JsonGetByPath.lean` and CCR-EL-849, which names the lemmas that say less |
+| 5 | `giveUnknownKeys` in `packages/drt/src/own-keys.ts`. Corpus: 1,167 cases with further keys, 1,660 with hidden ones, no difference |
+
+**Green:** Lean build of all targets; drt of the corpus, 44,407 cases, no difference; verify of the corpus; 1,159 tests of front and cli, 3,922 of drt and tsir, 219 of translate, all in files near the change; the three censuses equal to the committed ones; quick checks `documents`, `plan-state`, `test-lists`, `source-rows`, `source-readers`, `outcomes`.
+
+**Red, and known:** `static-steps` by step 86 alone, since 284 of the 717 drt mutants are stale. They run once, after the review. `guards` was red for the gate row, which is the third commit; that file is green now, and `guards` as a whole did not run again.
+
+**Still running at this moment:** qadi's core against Node, the gate-0 sets `t23`, `programs`, `programs2`, `programs3`, and `throw-free`.
+
+**Known to be too many entries:** an `unknown` that is narrowed to a list or dictionary and then given back has the entry, although Node gives the same object.
+
+**Not in this task:** a value without its keys that is handed to a function from outside. That function could ask for them. It is so for a typed list today too.
