@@ -12,6 +12,7 @@ import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./i
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { fileKinds, formatWritten, unloadedFiles } from "./lower/file-kind.ts"
 import { hasModifier } from "./lower/syntax-shape.ts"
+import { unreadByNode, type Unread } from "./node-reads.ts"
 import { isErased, unreadSyntax } from "./node-syntax.ts"
 import { scriptFiles, sharedNames, type ScriptFiles, type SharedName } from "./script-files.ts"
 import {
@@ -471,6 +472,19 @@ function unreadSyntaxErrors(file: SourceFile, isEsModule: boolean, program: Prog
   }))
 }
 
+/** TSL-E015 where Node itself says that it does not read the file (T-P6-860). */
+function unreadByNodeError({ file, message, version, line, column }: Unread, source: SourceFile, program: Program, tsconfig: string, repoRoot: string): ProjectError {
+  // The lines that a source map counts, so not those of `getLineStarts`, which also ends one at U+2028.
+  const start = line === undefined ? 0 : source.text.split("\n").slice(0, line).reduce((length, text) => length + text.length + 1, 0) + (column ?? 0)
+  return {
+    code: "TSL-E015",
+    category: "error",
+    message: `Syntax that Node does not read: ${message}, says Node ${version.slice(1)} of the JavaScript that the compiler writes. Node loads nothing of this file.`,
+    span: positionSpan({ fileName: file, pos: start, end: start } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
+    hint: "Correct what Node names. Where a comment silences an error of TypeScript there, take the comment out to read it.",
+  }
+}
+
 /** TSL-E016 at a name that the file asks for and that no JavaScript gives (T-P6-826). */
 function unlinkedNameError({ file, name, node, from }: UnlinkedName, program: Program, tsconfig: string, repoRoot: string): ProjectError {
   const what = from === undefined ? `"${name}" has no value in this file` : `"${from}" gives no value "${name}"`
@@ -511,8 +525,8 @@ function declaredTwiceError({ file, name, first, second }: DeclaredTwice, progra
 }
 
 /** The errors after which JavaScript cannot read the file, whatever the program is: each was run in Node, in several forms (T-P6-685, TypeScript
- * 7.0.2). An error that Node takes in some forms is not here (a modifier, a regular expression), and one that was not run is not either. A
- * label or a key that is there twice is TSL-E012. */
+ * 7.0.2). An error that Node takes in some forms is not here (a modifier, a regular expression), and one that was not run is not either:
+ * then Node itself is asked (`node-reads.ts`). A label or a key that is there twice is TSL-E012. */
 const NOT_READ: ReadonlySet<number> = new Set([
   1014, 1048, 1049, 1053, 1054, 1091, 1101, 1102, 1103, 1106, 1107, 1108, 1113, 1115, 1123, 1155, 1156, 1163, 1172, 1174, 1182, 1186,
   1188, 1189, 1190, 1197, 1200, 1210, 1211, 1213, 1214, 1215, 1232, 1233, 1258, 1262, 1300, 1308, 1312, 1341, 1344, 1346, 1347, 1359, 1368, 1451, 1491, 1492,
@@ -803,27 +817,37 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const unread = partitioned.errors.length > 0 ? [] : sourceFiles.filter((file) => !file.isDeclarationFile).flatMap((file) => unreadSyntaxErrors(file, isEsModule(file), program, tsconfig, repoRoot))
     const { verbatimModuleSyntax: isVerbatim = false, isolatedModules = false, preserveConstEnums = false } = options as { readonly verbatimModuleSyntax?: boolean; readonly isolatedModules?: boolean; readonly preserveConstEnums?: boolean }
     const unlinked = partitioned.errors.length > 0 ? [] : unlinkedNames({ files: sourceFiles.filter((file) => !file.isDeclarationFile), importsOf, isEsModule, isVerbatim, keepsConstEnums: isVerbatim || isolatedModules || preserveConstEnums }, adapter)
+    const refused: ReadonlyArray<ProjectError> = [
+      ...outsideError,
+      ...strictErrors,
+      ...optionErrors(options, tsconfig, repoRoot),
+      ...javaScriptErrors,
+      ...uncheckedSources,
+      ...twoPathErrors(program, tsconfig, repoRoot, realPath),
+      ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
+      ...findings.filter(({ differs }) => differs).map((finding) => finding.attribute === undefined ? otherFileError(finding, shown, program, tsconfig, repoRoot) : attributeError(finding, finding.attribute, program, tsconfig, repoRoot)),
+      ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),
+      // What TypeScript reports is refused with its own words.
+      ...(partitioned.errors.length > 0 ? [] : declaredTwice(sourceFiles.filter((file) => !file.isDeclarationFile), adapter).map((name) => declaredTwiceError(name, program, tsconfig, repoRoot))),
+      ...ranInto,
+      // A file with an error that is silenced says that one alone.
+      ...[...unread, ...unlinked.map((name) => unlinkedNameError(name, program, tsconfig, repoRoot))].filter(({ span }) => !ranInto.some((error) => error.span.file === span.file)),
+      ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
+    ]
+    // A file that is refused already needs no second error, and TypeScript's own errors come alone.
+    const refusedFiles = new Set(refused.map(({ span }) => span.file))
+    const asked = partitioned.errors.length > 0 ? [] : sourceFiles.filter((file) => !file.isDeclarationFile && !file.fileName.endsWith(".json") && !refusedFiles.has(shown(file.fileName)))
+    const unreadable = unreadByNode({
+      tsconfigs: [tsconfig, ...projects.map((project) => project.tsconfig)],
+      files: asked.map((file) => ({ file: file.fileName, isEsModule: isEsModule(file) })),
+      // JsxEmit.Preserve, JsxEmit.ReactNative
+      keepsJsx: [1, 2].includes((options as { readonly jsx?: number }).jsx ?? 0),
+    }).map((found) => unreadByNodeError(found, fetched.get(found.file)!, program, tsconfig, repoRoot))
     const loaded: LoadedProject = {
       program,
       adapter,
       sourceFiles,
-      errors: [
-        ...outsideError,
-        ...strictErrors,
-        ...optionErrors(options, tsconfig, repoRoot),
-        ...javaScriptErrors,
-        ...uncheckedSources,
-        ...twoPathErrors(program, tsconfig, repoRoot, realPath),
-        ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
-        ...findings.filter(({ differs }) => differs).map((finding) => finding.attribute === undefined ? otherFileError(finding, shown, program, tsconfig, repoRoot) : attributeError(finding, finding.attribute, program, tsconfig, repoRoot)),
-        ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),
-        // What TypeScript reports is refused with its own words.
-        ...(partitioned.errors.length > 0 ? [] : declaredTwice(sourceFiles.filter((file) => !file.isDeclarationFile), adapter).map((name) => declaredTwiceError(name, program, tsconfig, repoRoot))),
-        ...ranInto,
-        // A file with an error that is silenced says that one alone.
-        ...[...unread, ...unlinked.map((name) => unlinkedNameError(name, program, tsconfig, repoRoot))].filter(({ span }) => !ranInto.some((error) => error.span.file === span.file)),
-        ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
-      ],
+      errors: [...refused, ...unreadable],
       advisory: partitioned.advisory.map((diagnostic) =>
         advisoryFromTypeScript(diagnostic, program, repoRoot, tsconfig),
       ),

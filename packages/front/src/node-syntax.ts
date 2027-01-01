@@ -554,7 +554,32 @@ function isBadWrite(node: Node): boolean {
   }
 }
 
+/** What Node gives to the function that it makes of a CommonJS file. */
+const OF_WRAPPER: ReadonlySet<string> = new Set(["exports", "require", "module", "__filename", "__dirname"])
+
+/** A declaration that gives one of these names to something in the function of the file itself. The compiler writes an import as a member of what `require` gives, or as
+ * a `const`: then Node itself says that it does not read the file. */
+function takesNameOfWrapper(node: Node): boolean {
+  if (IMPORTS.includes(node.kind) || node.kind === SyntaxKind.ImportEqualsDeclaration || !OF_WRAPPER.has(boundName(node) ?? "")) return false
+  let whole = node
+  while (whole.kind === SyntaxKind.BindingElement) whole = whole.parent.parent
+  if (whole.kind !== SyntaxKind.VariableDeclaration) return whole.parent.kind === SyntaxKind.SourceFile
+  if (whole.parent.kind !== SyntaxKind.VariableDeclarationList) return false
+  if (bindingKind(whole.parent) !== "var") return whole.parent.parent.kind === SyntaxKind.VariableStatement && whole.parent.parent.parent.kind === SyntaxKind.SourceFile
+  let at = whole.parent
+  while (!isFunctionLike(at) && at.kind !== SyntaxKind.ModuleBlock && at.kind !== SyntaxKind.SourceFile) at = at.parent
+  return at.kind === SyntaxKind.SourceFile
+}
+
 const FORMS: readonly Form[] = [
+  {
+    what: "a declaration at the top of a CommonJS file with a name that the wrapper of Node gives to every one: `exports`, `require`, `module`, `__filename` or `__dirname`",
+    hint: "Give it another name. Where the one of Node is meant, write `declare` before it.",
+    text: /\b(?:exports|require|module|__filename|__dirname)\b|\\u/,
+    is: (node, { isEsModule }) => !isEsModule && takesNameOfWrapper(node),
+    stays: always,
+    isOther: true,
+  },
   {
     what: "a deferred import",
     hint: "Leave `defer` out.",

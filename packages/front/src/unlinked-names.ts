@@ -116,14 +116,15 @@ export function unlinkedNames(program: Program, adapter: CheckerAdapter): Readon
   /** Whether the compiler takes `symbol` for a value. */
   const isValue = (symbol: SymbolRef | undefined): boolean => {
     const seen = new Set<number>()
-    for (let at = symbol; at !== undefined && !seen.has(adapter.symbolId(at)); ) {
+    // The compiler takes a name that leads nowhere for a value, and one that leads back to itself; the error is under a comment.
+    for (let at = symbol; at !== undefined; ) {
+      if (seen.has(adapter.symbolId(at))) return true
       const facts = adapter.symbolFacts(at)
       if (!facts.has("alias")) return VALUES.some((fact) => facts.has(fact)) || (facts.has("enum") && (keepsConstEnums || !facts.has("constEnum")))
       if (declarationsOf(at).some(isErasedName)) return false
       seen.add(adapter.symbolId(at))
       const next: SymbolRef = at
       at = targetOf(next)
-      // The compiler takes a name that leads nowhere for a value; its error is under a comment.
       if (at === undefined) return true
     }
     return false
