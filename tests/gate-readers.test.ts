@@ -221,7 +221,8 @@ describe("the guard over the records (T-P6-480)", () => {
   it("the gate hands it the changed test files that are there, and nothing for a change that brings none", () => {
     const command = ["node", "scripts/check-gate-readers.mjs", "--any"]
     expect(commandsOf("gate-readers", ["tests/gate.test.ts", "tests/gone.test.ts", "tests/support/gate-world.ts"])).toEqual([[...command, "tests/gate.test.ts"]])
-    expect(commandsOf("gate-readers", ["scripts/lib/gate-rules.mjs"])).toEqual([command])
+    // It decides with the lists, and with the functions beside them (T-P6-815).
+    for (const file of ["scripts/lib/gate-rules.mjs", "scripts/lib/gate-words.mjs"]) expect(commandsOf("gate-readers", [file]), file).toEqual([command])
   })
 
   it("says which row to change", () => {

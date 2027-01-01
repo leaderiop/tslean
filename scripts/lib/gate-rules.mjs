@@ -446,7 +446,7 @@ export const CHECKS = [
     why: "The proofs about what the first extractor emits, and the library they stand on. No other check runs them; the extractor and the programs have no rule and ask for everything.",
   },
   {
-    name: "gate-readers", last: true, seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,
+    name: "gate-readers", last: true, seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/lib/gate-words.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,
     early: (since) => ["node", "scripts/check-gate-readers.mjs", "--any", "--since", String(since)],
     run: ({ paths }) => [["node", "scripts/check-gate-readers.mjs", "--any", ...paths.filter((file) => file.endsWith(".test.ts") && existsSync(file))]],
     why: "Every recorded reader of a data file is one that this table chooses, and so is every test that lists the test files. The suites before it have just measured the changed tests; what has no record yet it measures itself. The full check asks again, with a record of each.",
