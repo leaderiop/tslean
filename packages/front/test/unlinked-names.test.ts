@@ -78,6 +78,8 @@ function differences(groups: readonly Files[], options: object, isSilenced: bool
   // What TypeScript refuses hides the rest.
   for (let round = 0; round < 3 && [...ours.values()].some((codes) => codes.has("TSL-E001")); round++) {
     asked = asked.filter((index) => ours.get(index)?.has("TSL-E001") !== true)
+    // A way that TypeScript takes for no group leaves nothing to ask.
+    if (asked.length === 0) return { missed: [], refused: [], apart: 0 }
     ours = answers(asked)
   }
   expect([...new Set([...ours.values()].flatMap((codes) => [...codes]))].filter((code) => !["TSL-E012", "TSL-E013", "TSL-E015", "TSL-E016"].includes(code))).toEqual([])
@@ -143,16 +145,20 @@ const ASKS: ReadonlyArray<(name: string, from: string) => string> = [
 ]
 const groupsOf = (ways: typeof PASSES): readonly Files[] =>
   GIVES.flatMap(([name, files]) => ways.flatMap((passes) => ASKS.map((asks): Files => (passes === undefined ? { ...files, "a.ts": asks(name, "./i.ts") } : { ...files, "b.ts": passes(name), "a.ts": asks("w", "./b.ts") }))))
-/** In two parts, each with the time of a test for itself. */
-const HALF = PASSES.length / 2
 
-describe.each([0, HALF])("the files of a project are refused exactly when Node does not join them, from way %i to pass the name on", (from) => {
-  it.each<[object, boolean]>([
-    [{}, false], [{}, true], [{ isolatedModules: true }, true], [{ verbatimModuleSyntax: true }, false], [{ verbatimModuleSyntax: true }, true], [{ preserveConstEnums: true }, false],
-  ])("with %j, and each error under a comment: %s", (options, isSilenced) => {
-    const { missed, refused, apart } = differences(groupsOf(PASSES.slice(from, from + HALF)), options, isSilenced)
-    expect({ missed, refused }).toEqual({ missed: [], refused: [] })
-    expect(apart).toBeGreaterThan(150)
+/** Each way to pass the name on has the time of a test for itself. The last column: how many of its groups Node does not join. */
+describe.each([...PASSES.keys()])("the files of a project are refused exactly when Node does not join them, way %i to pass the name on", (way) => {
+  it.each<[object, boolean, readonly number[]]>([
+    [{}, false, [168, 195, 168, 195, 87, 87]],
+    [{}, true, [238, 290, 242, 290, 160, 160]],
+    [{ isolatedModules: true }, true, [238, 290, 242, 290, 160, 160]],
+    [{ verbatimModuleSyntax: true }, false, [181, 190, 181, 190, 15, 0]],
+    [{ verbatimModuleSyntax: true }, true, [600, 640, 602, 640, 1275, 1390]],
+    [{ preserveConstEnums: true }, false, [168, 195, 168, 195, 87, 87]],
+  ])("with %j, and each error under a comment: %s", (options, isSilenced, apart) => {
+    const groups = groupsOf([PASSES[way]])
+    expect(groups).toHaveLength(1390)
+    expect(differences(groups, options, isSilenced)).toEqual({ missed: [], refused: [], apart: apart[way] })
   })
 })
 
