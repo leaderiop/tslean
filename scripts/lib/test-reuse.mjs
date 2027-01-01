@@ -49,14 +49,11 @@ import { fitsBeside, limitHere, nextOf, roomOf, sizes, workersFor } from "./file
 import { editedSince, loadOfFile, loadsDuring, sampleLoad } from "./load-flakes.mjs"
 import { noteTaken } from "./marks.mjs"
 import { harmSince } from "./memory-scope.mjs"
-import { FRONT, nothingKnown } from "./front-doors.mjs"
-import { sha256 } from "./record-key.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, mustRun, noteCompared, noteFull, noteWrong, stateOf, writeNet } from "./net.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
-import { hasToRunAgain, judgeShadow, noteCheck, noteShadow, runAgain, shadowOf, treesOf } from "./shadow-extractions.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, endingOf, git, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, endingOf, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
 import { clearRuns } from "./temporary-room.mjs"
 
 /** Why a green run can have no key and the next one with the same inputs has one: something was made or built at the moment when it was looked at. */
@@ -494,38 +491,6 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   // The caller ends this process right after the signal: what was green until then stays.
   signal?.addEventListener("abort", keep, { once: true })
   const running = new Map()
-  /** What the shadow mode of T-P6-520 says of the files that ran. It decides nothing, so no fault of it ends a check. */
-  const shadow = []
-  /** How long each file ran alone, green or red. */
-  const times = new Map()
-  const treeOf = treesOf(root)
-  const ofTheTree = nothingKnown()
-  const compare = (file, records, run) => {
-    try {
-      const row = shadowOf({ file, records, run, tree, keyOf, treeOf, known: ofTheTree })
-      if (row !== null) shadow.push(row)
-      return row
-    } catch (error) {
-      log(`test-reuse: the shadow of the extractions says nothing of ${file}: ${error.message}`)
-      return null
-    }
-  }
-  /** `whole`: not broken off. What was seen until then is written down all the same: a miss, and the time of a file whose record the next check will use. */
-  const noted = (whole) => {
-    try {
-      const sources = git(root, ["ls-files", "-z", "--", FRONT]).split("\0").filter((name) => name !== "")
-      const front = sha256(sources.map((name) => `${name}\0${tree.state(name)}`).join("\0"))
-      const which = { front, to: commitOf(root), began: new Date(beganAt).toISOString(), at: new Date().toISOString() }
-      noteShadow(directory, shadow.map((row) => ({ ...row, ...which })))
-      noteCheck(directory, { ...which, files: Object.fromEntries([...files.keys()].map((file) => [file, times.get(file) ?? (reused.has(file) ? 0 : null)]).filter(([, ms]) => whole || ms !== null)) })
-      if (shadow.length === 0) return
-      const [loose, strict] = ["loose", "strict"].map((rule) => judgeShadow(shadow, rule))
-      log(`test-reuse: SHADOW, nothing is skipped by it: only the front end changed for ${shadow.length} files; the extractions would have stood for ${loose.counts}, by the strict rule for ${strict.counts}; ${loose.misses.length} misses, ${loose.underLoad.length} red under load`)
-      for (const row of loose.misses) log(`test-reuse: SHADOW: ${row.file} ${row.red ? "was red" : "had other counts"}, and its extractions ${row.same ? "gave the same" : `do not say: ${row.unknown}`}: this ends T-P6-580, tell its owner`)
-    } catch (error) {
-      log(`test-reuse: the shadow of the extractions is not kept: ${error.message}`)
-    }
-  }
   let views = null
   /** A run without the tracer, in the form that `measureFile` gives. It leaves no record: the one that says why there is no key stays. */
   const runPlain = async (file, none) => {
@@ -534,7 +499,6 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   }
   const run = async ({ file, plain }) => {
     running.set(file, Date.now())
-    const earlier = readRecords(directory, file, now)
     const once = plain !== undefined ? () => runPlain(file, plain).catch((error) => ({ red: error.message })) : () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, limitMs: limitOf(longestOf(file)), declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const record = await once()
     const since = running.get(file)
@@ -542,18 +506,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     running.delete(file)
     if (front.delete(file) && front.size === 0) log(`test-reuse: the changed files at the front had their results ${Math.round((Date.now() - firstAt) / 1000)} s after the first file began`)
     signal?.throwIfAborted()
-    times.set(file, took)
-    const { output = record.red, ...rest } = record
-    const row = plain !== undefined ? null : compare(file, earlier, { ...rest, red: record.red !== undefined })
-    if (row !== null && hasToRunAgain(row)) {
-      row.output = record.red
-      log(`test-reuse: SHADOW: ${file} runs twice again, only to say whether it is a miss for T-P6-580`)
-      await runAgain(row, async () => {
-        const next = await once()
-        signal?.throwIfAborted()
-        return next
-      })
-    }
+    const { output = record.red } = record
     if (record.red !== undefined) {
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
       const loads = loadsDuring(load.samples, [since, since + took])
@@ -608,7 +561,6 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (running.size > 0) log(`test-reuse: running alone: ${[...running].map(([file, since]) => `${file} (${Math.round((Date.now() - since) / 1000)} s)`).join(", ")}`)
   }, sayMs)
   const firstAt = Date.now()
-  let ranAll = false
   try {
     // Also the gherkin files, which vitest.config.ts runs one at a time: each has a process and a temporary folder of its own here.
     await withScratch(root, async () => {
@@ -621,16 +573,13 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         modules = null
       }
     })
-    ranAll = true
   } finally {
-    if (!ranAll) noted(false)
     views?.remove()
     clearInterval(saying)
     load.stop()
   }
   keep()
   sayWhy()
-  noted(true)
   if (proofs.length > 0) log(`test-reuse: ${proofs.length} of the files ran a second time to prove their declared lists, in ${Math.round(proofs.reduce((sum, ms) => sum + ms, 0) / 1000)} s of the places together`)
   log(`test-reuse: ${files.size} test files: ${reused.size} reused, ${alone.size} ran alone, ${vitest.length} run in vitest${red.length + unshared.length === 0 ? "" : `, ${red.length + unshared.length} RED`}`)
   return {

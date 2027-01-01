@@ -91,12 +91,12 @@ describe("the readers of a change under packages/", () => {
     expect(sayLeft(left, ["reuse"])).toEqual([])
   })
 
-  it("of the change that turned main red (T-P6-643) hold tests/noted-extractions.test.ts, by its imports alone", () => {
+  it("of a change like the one that turned main red (T-P6-643) hold tests/recorded-tsir-faults.test.ts, by its imports alone", () => {
     const tree = worktree(ROOT)
     const known = new Map()
-    const [noted, reuse] = ["tests/noted-extractions.test.ts", "tests/test-reuse.test.ts"]
-    const from = { folders: new Set<string>(), tests: [noted, reuse], recordsOf: (file: string) => [record([file, "x"])], importsOf: (file: string) => new Set<string>(staticImports(tree, file, known)) }
-    expect(readersOf(["packages/front/src/extract.ts"], from)).toEqual({ files: [noted], left: [] })
+    const [faults, reuse] = ["tests/recorded-tsir-faults.test.ts", "tests/test-reuse.test.ts"]
+    const from = { folders: new Set<string>(), tests: [faults, reuse], recordsOf: (file: string) => [record([file, "x"])], importsOf: (file: string) => new Set<string>(staticImports(tree, file, known)) }
+    expect(readersOf(["packages/front/src/extract.ts"], from)).toEqual({ files: [faults], left: [] })
     // Until T-P6-720 it read them too, by an import that nothing in it used.
     expect(DECLARED).toHaveProperty([reuse, "reads"])
   })

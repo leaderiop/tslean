@@ -140,26 +140,8 @@ export interface FrontExtractOptions {
   readonly reportOwnershipOnly?: boolean
 }
 
-/** The two doors of this file. */
-type Door = "extractProgram" | "extractTypeValid"
-/** Sees one extraction: runs it, with an observer of the opened project that is called before anything can refuse it. */
-type Noting = <T>(door: Door, tsconfigPath: string, options: FrontExtractOptions, run: (observe: (project: LoadedProject) => void) => Promise<T>) => Promise<T>
-
-/** Who measures what a test reads can note each extraction here (T-P6-520, `scripts/lib/noted-extractions.mjs`): it puts a function in this place
- * before the module is loaded, and is told by the call that it is. Nobody else has one, and then the doors only extract. */
-const noting = (globalThis as { readonly [key: symbol]: (() => Noting) | undefined })[Symbol.for("ts-lean.noted-extractions")]?.()
-const noted: Noting = (door, tsconfigPath, options, run) => (noting === undefined ? run(() => {}) : noting(door, tsconfigPath, options, run))
-
 export async function extractProgram(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult> {
-  return noted("extractProgram", tsconfigPath, options, (observe) =>
-    extract(tsconfigPath, {
-      ...options,
-      onLoaded: (project) => {
-        observe(project)
-        options.onLoaded?.(project)
-      },
-    }),
-  )
+  return extract(tsconfigPath, options)
 }
 
 /** `onBuilt`: called with the project, still open, when the program is final. */
@@ -497,18 +479,6 @@ export function assertTypeValid(project: LoadedProject): void {
   if (project.errors.length > 0) throw new ProjectErrors(project.errors.map((e) => ({ code: e.code, message: e.message, span: e.span })))
 }
 
-/** {@link extractProgram} that refuses an ill-typed project before lowering anything: the type-valid door
- * (T-PIPE-07, C07.11). Type validity is the caller's job on `extractProgram`; every caller outside this package
- * extracts through here (the CLI wraps it in `pipeline/extract.ts#extractTypeValid`, and `check-extract-callers`
- * fails a new caller of the untyped door). Throws {@link ProjectErrors}; `options.onLoaded` still runs, after the
- * check. With `schemaDomains` the result also has the candidate schema input domains, the names in the module's export lists and the types whose objects are plain, read
- * from the same opened project. */
-export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains: true }): Promise<ExtractResult & WithSchemaDomains>
-export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult>
-export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains?: true }): Promise<ExtractResult & Partial<WithSchemaDomains>> {
-  return noted("extractTypeValid", tsconfigPath, options, (observe) => extractValid(tsconfigPath, options, observe))
-}
-
 interface WithSchemaDomains extends TypesByLiteral {
   /** What the declared types have where the TSIR has a wider type (T-P6-678). */
   readonly declaredValues: DeclaredValues
@@ -522,7 +492,15 @@ interface WithSchemaDomains extends TypesByLiteral {
   readonly notEs?: readonly string[]
 }
 
-async function extractValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains?: true }, observe: (project: LoadedProject) => void): Promise<ExtractResult & Partial<WithSchemaDomains>> {
+/** {@link extractProgram} that refuses an ill-typed project before lowering anything: the type-valid door
+ * (T-PIPE-07, C07.11). Type validity is the caller's job on `extractProgram`; every caller outside this package
+ * extracts through here (the CLI wraps it in `pipeline/extract.ts#extractTypeValid`, and `check-extract-callers`
+ * fails a new caller of the untyped door). Throws {@link ProjectErrors}; `options.onLoaded` still runs, after the
+ * check. With `schemaDomains` the result also has the candidate schema input domains, the names in the module's export lists and the types whose objects are plain, read
+ * from the same opened project. */
+export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains: true }): Promise<ExtractResult & WithSchemaDomains>
+export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions): Promise<ExtractResult>
+export async function extractTypeValid(tsconfigPath: string, options: FrontExtractOptions & { readonly schemaDomains?: true }): Promise<ExtractResult & Partial<WithSchemaDomains>> {
   let schemaDomains: readonly SchemaInputDomain[] = []
   let listed: ListedExports = new Map()
   let callable: CallableMembers = new Map()
@@ -533,7 +511,6 @@ async function extractValid(tsconfigPath: string, options: FrontExtractOptions &
   const result = await extract(tsconfigPath, {
     ...options,
     onLoaded: (project) => {
-      observe(project)
       assertTypeValid(project)
       // The recognizer and the list of the exports read syntax only.
       if (options.schemaDomains === true) {

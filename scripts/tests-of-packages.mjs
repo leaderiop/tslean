@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The test files of tests/ that load or read code under packages/, for a change of that code (T-P6-668). Main was red on 2026-12-29: T-P6-643 changed
- * packages/front/src/extract.ts, tests/noted-extractions.test.ts loads it, and no check of the gate ran that file.
+ * packages/front/src/extract.ts, a test file of tests/ loads it, and no check of the gate ran that file.
  *
  *   node scripts/tests-of-packages.mjs <changed path>... --tests-only <test file>...
  *

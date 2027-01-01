@@ -184,7 +184,7 @@ describe("vitest project classification", () => {
 
   it("(h) a test file that starts the tracer is declared with what it reads", () => {
     const tracing = allTestFiles().filter((file) => startsTracer(file))
-    expect(tracing).toEqual(expect.arrayContaining(["tests/noted-extractions-traced.test.ts", "tests/shadow-extractions.test.ts", "tests/test-record.test.ts"]))
+    expect(tracing).toEqual(expect.arrayContaining(["tests/made-record.test.ts", "tests/test-record.test.ts"]))
     const declared = new Set(Object.entries(DECLARED).filter(([, how]) => "reads" in how).map(([file]) => file))
     expect(tracing.filter((file) => !declared.has(file)), "add them to DECLARED").toEqual([])
   })

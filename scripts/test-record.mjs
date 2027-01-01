@@ -17,10 +17,6 @@
  *       The shadow report of one check: what a check of commit <to> after a green one of <from> could have skipped, and
  *       whether each of those files was green in the log of the check. One that was not runs again alone when the worktree is at
  *       <to>, and the report names it with that result. Exit code 1 when a file is red again, or did not run again.
- *   node scripts/test-record.mjs extractions
- *       The shadow mode of T-P6-520: after how many changes of the front end the noted extractions would have stood for a test file, for which files,
- *       and whether one of them was a miss. Exit code 1 when one was. Each check and gate adds its files; nothing is skipped by it. At the first call at which
- *       there is enough (`DECISION` of lib/shadow-extractions.mjs, T-P6-580) it computes once what would be saved, and keeps the answer.
  *   node scripts/test-record.mjs replay <from>..<to> [--log <file>] [--logs <folder>]
  *       The same for each merge of main in the range ("<id>: regenerate both trackers (done)"), with the times of the log. A
  *       folder holds the logs of the sentinel, `<9 digits of the commit>.log`, and its `history`: every red check in it is judged too.
@@ -48,7 +44,6 @@ import { DECLARED, keysOf, measureFile, SPOILED, startViews } from "./lib/declar
 import { endWith } from "./lib/end-of-output.mjs"
 import { loadKnownFailures } from "./lib/known-failures.mjs"
 import "./lib/memory-limit.mjs"
-import { beginning, countedSince, decide, judgeShadow, keepDecision, readChecks, readDecision, readShadow } from "./lib/shadow-extractions.mjs"
 import { freshReason } from "./lib/step-record.mjs"
 import { withoutTools } from "./lib/required-tools.mjs"
 import { buildTracer, commitOf, committed, dropRecord, git, judge, keepRedOutput, readCheckLog, readRecord, recordDirectory, runAlone, settingsOf, sharedPart, testFiles, withScratch, worktree, writeRecord } from "./lib/test-record.mjs"
@@ -355,34 +350,9 @@ function on() {
   console.log("test-record: the reuse is on again, without any record")
 }
 
-function extractions() {
-  const all = readShadow(directory)
-  const begins = beginning(root)
-  const rows = countedSince(begins, all)
-  const result = Object.fromEntries(["loose", "strict"].map((rule) => [rule, judgeShadow(rows, rule)]))
-  console.log(`test-record: ${rows.length} runs of a test file after a change of the front end alone, ${begins === null ? "none counts: T-P6-634 is not on main" : `since ${begins}`}`)
-  for (const [rule, { changes, asked, counts, misses, underLoad }] of Object.entries(result)) {
-    console.log(`  ${rule}: ${changes} changes; the extractions could be asked for ${asked} runs and would have stood for ${counts}; ${misses.length} misses, ${underLoad.length} red under load`)
-  }
-  const show = ({ misses, underLoad }) => {
-    for (const row of [...misses, ...underLoad]) console.log(`  ${row.file}: ${row.red ? "red" : "other counts"}, ${row.same ? "with the same extractions" : `its run does not say: ${row.unknown}`}${underLoad.includes(row) ? ", and green twice alone" : ""}; ${row.from} → ${row.to}`)
-  }
-  show(result.loose)
-  if (all.length > rows.length) {
-    const before = judgeShadow(all.filter((row) => !rows.includes(row)), "loose")
-    console.log(`  and ${all.length - rows.length} runs of checks before that or without its rule, which decide nothing: ${before.misses.length} red or with other counts`)
-    show(before)
-  }
-  const kept = readDecision(directory)
-  const decision = decide(rows, countedSince(begins, readChecks(directory)), kept)
-  if (kept === null && decision.state === "decided") keepDecision(directory, { ...decision, at: new Date().toISOString() })
-  console.log(`  T-P6-580: ${decision.state}: ${decision.why}`)
-  finish({ ...result, decision }, result.loose.misses.length === 0 ? 0 : 1)
-}
-
-const commands = { run, on, extractions, measure: measureAll, keys, shadow, replay, prove, edits }
+const commands = { run, on, measure: measureAll, keys, shadow, replay, prove, edits }
 if (!Object.hasOwn(commands, command)) {
-  console.error("usage: node scripts/test-record.mjs run|on|measure|keys|shadow|extractions|replay|prove|edits … (see the head of the file)")
+  console.error("usage: node scripts/test-record.mjs run|on|measure|keys|shadow|replay|prove|edits … (see the head of the file)")
   await endWith(2)
 }
 await commands[command]()

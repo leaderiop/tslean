@@ -52,19 +52,11 @@ const TOOLS = [
   ...SETUP,
 ]
 
-/**
- * A run with the tracer loads this by its path (`noteInto`). What it imports in turn, `packages/tsir` and the recorder of programs, it loads when an extraction is noted. With `there` the
- * programs of a test note none (T-P6-720), and the second run in a view proves it: there these files are not. A test that notes one has it in `reads`.
- */
-const RECORDER = "scripts/lib/extraction-recorder.mjs"
-
 /** @type {Record<string, { waives: string[], clock?: true } | { reads: string[], there?: string[], clock?: true }>} */
 export const DECLARED = {
   "tests/hand-mutants.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-answers.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-file.test.ts": { waives: ["lists the processes of the machine", LOAD] },
-  // One row kills its own command, and tests/support/run-command.mjs then looks for what that left alive, by a mark of its own.
-  "tests/noted-extractions.test.ts": { waives: ["lists the processes of the machine"] },
   "tests/pipe-12-lean-scripts.test.ts": { waives: [DISK, LOAD] },
   "tests/run-check-known-failures.test.ts": { waives: [DISK, LOAD, SCRATCH_CHANGED] },
   // They ask `ps` when a process has started, and that reads /proc/stat for the time of the last boot. No row reads how busy the machine is.
@@ -72,33 +64,28 @@ export const DECLARED = {
   ...Object.fromEntries(["gate", "gate-landed-before", "gate-main-moved", "gate-merge", "gate-together", "gate-together-made", "check-slots", "with-main-lock"].map((name) => [`tests/${name}.test.ts`, { waives: [DISK, LOAD] }])),
   "tests/heavy-guards.test.ts": { waives: QUEUE },
   "tests/suite-record.test.ts": { waives: QUEUE, clock: true },
-  "tests/load-flakes.test.ts": { reads: TOOLS, there: [RECORDER] },
+  "tests/load-flakes.test.ts": { reads: TOOLS },
   // The tracer stops each of its processes at each start and each file, so that `killTree`, which reads /proc and has 5 s, is not fast enough to be judged (T-P6-622).
-  "tests/memory-scope.test.ts": { reads: [...TOOLS, "scripts/low.mjs"], there: [RECORDER] },
+  "tests/memory-scope.test.ts": { reads: [...TOOLS, "scripts/low.mjs"] },
   "tests/heavy-queue.test.ts": { waives: ["asks git about this repository", ...QUEUE] },
-  "tests/test-record.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
-  "tests/test-reuse.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
-  "tests/test-reuse-answers.test.ts": { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean"], there: [RECORDER], clock: true },
-  "tests/test-reuse-changes.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
+  "tests/test-record.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse-answers.test.ts": { reads: [...TOOLS, "lean/TsLeanCorpus/External.lean"], clock: true },
+  "tests/test-reuse-changes.test.ts": { reads: TOOLS, clock: true },
   // Its row about the check `script-tests` starts that script (T-P6-689), and three rows start the net, which draws with the random numbers of the tests (T-P6-749).
-  "tests/test-reuse-commands.test.ts": { reads: [...TOOLS, "scripts/tests-of-packages.mjs", "scripts/net.mjs", "scripts/lib/leftovers-setup.mjs", "tests/support/random.ts"], there: [RECORDER], clock: true },
-  "tests/kept-results.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
+  "tests/test-reuse-commands.test.ts": { reads: [...TOOLS, "scripts/tests-of-packages.mjs", "scripts/net.mjs", "scripts/lib/leftovers-setup.mjs", "tests/support/random.ts"], clock: true },
+  "tests/kept-results.test.ts": { reads: TOOLS, clock: true },
   // It runs generators under the tracer, in repositories that hold copies of the scripts of the gate (T-P6-718).
   "tests/made-record.test.ts": {
     reads: [...TOOLS, "scripts/run-generators.mjs", "scripts/make-recorded.mjs", "scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/spec-changes.mjs", ...["file-time", "main-lock", "required-tools", "stress-lane", "temporary-room"].map((name) => `scripts/lib/${name}.mjs`)],
-    there: [RECORDER],
     clock: true,
   },
-  "tests/test-reuse-during.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
-  "tests/test-reuse-modules.test.ts": { reads: TOOLS, there: [RECORDER], clock: true },
-  // Its stand-in for `extract.ts` hands each request to the notes, so the recorder runs, and loads packages/tsir.
-  "tests/shadow-extractions.test.ts": { reads: [...TOOLS, RECORDER], clock: true },
-  // It traces a run of that test file, with the program that the file extracts.
-  "tests/noted-extractions-traced.test.ts": { reads: [...TOOLS, "packages/smt/test/exponentiation.test.ts", "packages/translate/test/fixtures/exponentiation/", RECORDER], clock: true },
+  "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
+  "tests/test-reuse-modules.test.ts": { reads: TOOLS, clock: true },
 }
 // It makes the list of each file that has one, so each path of these lists has to be there for it too, and asks of the others whether they are there.
 const LISTED = Object.keys(DECLARED).filter((file) => DECLARED[file].reads !== undefined)
-DECLARED["tests/declared-inputs.test.ts"] = { reads: [...new Set(LISTED.flatMap((file) => [file, ...DECLARED[file].reads]))], there: [RECORDER, ...Object.keys(DECLARED).filter((file) => !LISTED.includes(file))], clock: true }
+DECLARED["tests/declared-inputs.test.ts"] = { reads: [...new Set(LISTED.flatMap((file) => [file, ...DECLARED[file].reads]))], there: Object.keys(DECLARED).filter((file) => !LISTED.includes(file)), clock: true }
 
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
 const outside = (home = os.homedir()) => ["/etc/gitconfig", "/etc/gitattributes", "/etc/npmrc", "/etc/passwd", ...[".gitconfig", ".npmrc", ".config/git/config", ".config/git/ignore", ".config/git/attributes", ".config/pnpm/rc", ".config/pnpm/config.yaml"].map((name) => path.join(home, name))]
