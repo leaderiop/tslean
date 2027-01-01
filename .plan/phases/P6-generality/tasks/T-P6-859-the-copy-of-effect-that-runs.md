@@ -83,3 +83,13 @@ An assumption that reads as checked must be checked for the code that runs.
 - Deviations: none
 - What stays open: a file that is loaded by a computed name is not seen. Whether a package hands on the Effect that it loads is T-P6-861.
 - Next: the review, by a92d7a85af4dcdf1b.
+
+### 2027-01-01T23:46Z · obj-O9 · the finding of the review is repaired
+- The finding, by a92d7a85af4dcdf1b: a package whose declarations lie in another place than its code was not followed (`@types/kit`, a `declare module` of the program, `paths`), so the entry named one copy where two ran.
+- Did: which file declares an import is the answer of the checker. Where that leads to `effect`, the code that Node loads for the import is followed, wherever it lies. The look for a folder of `node_modules` by its name is gone.
+- Rows, each run in Node: these three, `paths` to the declarations of Effect themselves, and own JavaScript beside its declarations. By the entry alone: a program with the name `effect`, an import without an answer of the checker, two files of one package.
+- Tree: b72febbbdb279067d80f9110c23cbcdd590efa0f; head 18a97d10b037120946e2c9da85c5d0b317767385; base 7a2dda207d278d12aed2ba62eb7e2af9c9c8d8ec
+- Runs at this head: the generators, no file changed; 5 near test files, 77 rows green; the quick checks, all green.
+- Probes, on the new code: 11 by hand and three again after the last rows. One lives, the skip of the imports inside Effect's own files: a matter of speed.
+- The cost on qadi core, in two pairs, before the last simplification: 23.9 and 23.3 processor seconds before the repair, 24.0 and 24.2 with it.
+- Next: the review reads the difference.
