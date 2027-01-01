@@ -16,6 +16,7 @@ touches:
   - "packages/cli/src/lean/index.ts"
   - "packages/cli/src/lean/inspect.ts"
   - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/pipeline/corpus-place.ts"
   - "tests/t-p5-08-adapter-boundary.test.ts"
   - "tests/source-rows-guard.test.ts"
   - "tests/test-tree-purity.test.ts"
