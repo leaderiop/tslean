@@ -3,26 +3,35 @@ id: T-P6-861
 title: "A declaration file says that a name is one of ours, and the code beside it is something else"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2027-01-01T22:09Z
 size: M
 priority: critical-path
 depends_on: [T-P6-859]
 human_gate: null
 touches:
-  - "packages/front/src/**"
+  - "packages/front/src/handed-on.ts"
+  - "packages/front/src/lower/shown-exports.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/src/adapters/effect-copies.ts"
   - "packages/front/test/**"
-  - "packages/cli/src/**"
+  - "packages/cli/src/assumption-families.ts"
   - "packages/cli/test/**"
   - "tests/fixtures/gate0/**"
   - "spec/components/011-effect-adapter.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/**"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
+  - ".plan/mutation-scope.json"
+  - "vitest.config.ts"
+  - "docs/getting-started.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-861
 ---
 
 # T-P6-861 — A name that a package hands on

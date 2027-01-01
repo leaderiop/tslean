@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 147 |
-| `claimed` | 15 |
+| `todo` | 146 |
+| `claimed` | 16 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
@@ -1330,7 +1330,7 @@ Sizes: S = 658, M = 556, L = 170 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-858](phases/P6-generality/tasks/T-P6-858-many-programs-share-their-files.md) | The tests of many programs against Node share their files | process | M | ★ | T-P6-851 |  | `done` | obj-O1 |
 | [T-P6-859](phases/P6-generality/tasks/T-P6-859-the-copy-of-effect-that-runs.md) | Which copy of Effect a name belongs to is decided by the file that runs, and not by the name of a folder | front | S | ★ | — |  | `review` | obj-O9 |
 | [T-P6-860](phases/P6-generality/tasks/T-P6-860-every-silenced-error-after-which-node-loads-nothing.md) | Every error that a comment hides and after which Node does not load the file is refused | front | M | ★ | T-P6-858 |  | `claimed` | obj-O1 |
-| [T-P6-861](phases/P6-generality/tasks/T-P6-861-a-name-that-a-package-hands-on.md) | A declaration file says that a name is one of ours, and the code beside it is something else | front | M | ★ | T-P6-859 |  | `todo` | — |
+| [T-P6-861](phases/P6-generality/tasks/T-P6-861-a-name-that-a-package-hands-on.md) | A declaration file says that a name is one of ours, and the code beside it is something else | front | M | ★ | T-P6-859 |  | `claimed` | obj-O9 |
 | [T-P6-862](phases/P6-generality/tasks/T-P6-862-what-a-file-gets-when-it-loads-another.md) | What a file gets when it loads another: the value that an ES module gives to require, and a require that never loads | front | L | ★ | T-P6-847 |  | `claimed` | obj-O5 |
 | [T-P6-863](phases/P6-generality/tasks/T-P6-863-a-load-that-can-fail-at-a-line-nobody-read.md) | A load that can fail at a line that the model does not run: each theorem that rests on it says so, and a list of makers that end normally | front | L | ★ | T-P6-862 |  | `claimed` | obj-O5 |
 | [T-P6-864](phases/P6-generality/tasks/T-P6-864-the-recorder-follows-each-link-to-its-end.md) | The recorder writes down all that is on the way of a link that a run made | process | S | ★ | T-P6-855 |  | `review` | obj-O1 |
