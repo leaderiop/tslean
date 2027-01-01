@@ -11,6 +11,14 @@ priority: critical-path
 depends_on: [T-P6-842]
 human_gate: null
 touches:
+  - "packages/front/test/cycle-outside.test.ts"
+  - "packages/front/src/lower/unread-code.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/lower/loads-the-project.ts"
+  - "packages/front/src/held-early.ts"
+  - "packages/front/src/extract.ts"
+  - "docs/unsupported-features.md"
+  - "docs/getting-started.md"
   - "packages/translate/test/recorded/**"
   - "packages/translate/test/fixtures/unsound-programs/src/h15b.ts"
   - "packages/translate/test/fixtures/constant-initialiser-16/**"
@@ -72,8 +80,12 @@ This fails in one file. The front end accepts all four, the translator refuses `
 2. Too early is, as ES modules: a `const`, `let` or `class` of the same file that stands below, or a value of a file that has not run. `var` and CommonJS give `undefined` and do not fail by the read alone.
 3. In a cycle: refuse only when the load fails from **every** entry. Where it depends on the entry or on a branch, the rule stays as it is.
 4. Ask no more of the checker than the rule needs; a panic refuses nothing less than before.
+5. G0-5, a finding of the Gate 0 study, by order of the coordinator (2027-01-01): a cycle that goes through code which is not of the program. `a.ts` imports a package, whose code does `require("../../b")`, and `b.ts` has `export const S = K + 1` with `K` of `a.ts`. "s() = 6" was PROVEN; Node gives NaN when it starts at `a.ts`. One graph of who loads whom: TypeScript, JavaScript of the project, and packages as far as they are read. The one check for cycles (`TSL-E249`) works on it.
+6. Where code does not show what it loads, a theorem that rests on the order of loading has the entry `a:unread-code`, whose words say that no such code loads a file of the project. Where the look shows that the way leads nowhere into the project, no entry.
 
 ## Acceptance criteria
+- [ ] The programs t20, t25, t27 and t28 of the study are rows that run Node, with the read in a `try` directly and through a function → exit 0
+- [ ] The look into packages costs less than 2 % of an extraction of qadi; the number of recorded declarations with the entry, with and without the look, stands in the handoff
 - [ ] Both programs above are refused as a whole, each with a row that runs Node → exit 0
 - [ ] Generated programs, compared with Node from every entry: no module that loads is refused by this rule
 - [ ] Programs that depend on the entry or a branch keep their answers
