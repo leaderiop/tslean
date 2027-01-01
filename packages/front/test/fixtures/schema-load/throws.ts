@@ -17,6 +17,8 @@ class One extends S.TaggedClass<One>()("One", { a: S.String }) {}
 class Same extends S.TaggedClass<Same>("Same")("One", { b: S.String }) {}
 class Encoded extends S.Class<Encoded>("Encoded")({ a: S.Tuple([maybe, S.Number]) }) {}
 const BIG = 1e999
+const NONE = 3 - 3
+const HUGE = 1e200 * 1e200
 const pair = <X extends S.Top, Y extends S.Top>(x: X, y: Y) => S.Tuple([x, y])
 
 export const tuple = S.Tuple([S.optionalKey(S.String), S.Number])
@@ -83,3 +85,18 @@ export const encodedClass = S.toEncoded(Encoded)
 export const keysOfKeys = (S.Struct({ a: S.String }).pipe(S.encodeKeys({ a: "b" })) as never as S.Struct<{ a: S.String }>).pipe(S.encodeKeys({ a: "b" }))
 export const keysWithRest = (S.StructWithRest(S.Struct({ a: S.String }), [S.Record(S.String, S.String)]) as never as S.Struct<{ a: S.String }>).pipe(S.encodeKeys({ a: "b" }))
 export const fieldsOfABrand = (S.Struct({ a: S.String }).pipe(S.brand("B")) as never as S.Struct<{ a: S.String }>).pipe(S.fieldsAssign({ b: S.String }))
+export const elementsOfABrand = S.Tuple([...(S.Tuple([S.String]).pipe(S.brand("B")) as never as S.Tuple<[S.String]>).elements, S.Number])
+export const literalByCast = S.Literal(BIG as never as "a")
+export const literalOfAProduct = S.Literal(HUGE)
+export const multipleOfNone = S.Number.check(S.isMultipleOf(NONE))
+export const recordTwice = S.Record(S.Literals(["a", "a"]), S.String)
+export const recordTwiceBelow = S.Record(S.Union([S.Literal("a"), S.Literals(["b", "a"])]), S.String)
+export const withRestTwice = S.StructWithRest(S.Struct({}), [S.Record(S.Literal("a"), S.String), S.Record(S.Literal("a"), S.String)])
+export const multipleOfWrittenOut = S.Number.check(S.isMultipleOf(2 - 2))
+export const literalWrittenOut = S.Literal((1 / 0) as 1)
+export const literalOfBigInts = S.Literal(1n / 0n)
+export const literalOfAnIn = S.Literal(("a" in ("b" as never)) as never as "a")
+export const literalByCastOfANumber = S.Literal(Number.POSITIVE_INFINITY as never as "a")
+export const recordTwiceNotKnown = S.Record(S.Union([S.Literal("a"), S.Literal(true ? "a" : "b")]), S.String)
+export const literalOfAnObjectRight = S.Literal(("a" + ({ toString(): string { throw new Error("made while the module loads") } } as never)) as "a")
+export const literalOfAnObjectLeft = S.Literal((({ toString(): string { throw new Error("made while the module loads") } } as never as string) + "a") as "a")

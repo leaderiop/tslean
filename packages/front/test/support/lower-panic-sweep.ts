@@ -703,7 +703,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "mono-defaults": ["typeParameterDefault", "typeAt", "callSignatures", "get returnType [as returnType]", "symbolAt", "nodeText", "aliasTypeArguments", "resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "typeSymbol"],
   "mono-faults": ["resolvedSignature", "declaredSignature", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]"],
   "mono-inference": ["nonNullable"],
-  "effect-adapter": ["sourceFileOf", "typeAt", "typeText", "aliasedSymbol"],
+  "effect-adapter": ["typeAt", "typeText"],
   "adapter-async": ["typeArguments", "typeAt", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "libraryTypeName", "resolveAll"],
   "panic-element-in-a-literal": ["properties", "typeOfSymbol", "admitsUndefined", "typeAt", "isAssignable", "?", "tupleElements"],
   "flag-dependent-types": ["typeAt", "isAssignable", "resolveAll", "unionParts"],
@@ -735,7 +735,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "nonnull-type-parameter": ["typeSymbol", "typeText"],
   "false-any": ["symbolAt", "typeAt", "literalsAsKinds", "isAssignable", "shorthandValueSymbol"],
   "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "typeText", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures", "unionParts"],
-  "panic-schema-load": ["shorthandValueSymbol"],
+  "panic-schema-load": ["resolveAll", "symbolAt", "shorthandValueSymbol"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

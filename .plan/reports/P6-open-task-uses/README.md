@@ -65,3 +65,11 @@ Found with T-P6-792 and counted with `refusals.mjs` on its branch. The number is
 | `o?.f` of a field that may be `null` (TSL-E500) | 0 |
 
 None is a cause three times or more, so none has a task. TSL-E500 and TSL-E123 occur nowhere among the refusals. The TSL-E246 there are about an index read or the keys of an object with a compiler flag off, not about `null`. Not measured: a form that stands behind another first cause.
+
+## Schema constants of qadi that have a code since T-P6-802 (obj-O5, 2027-01-01)
+Measured with the sources of core, http, react and audit: 15 constants were `typeOnly` and are TSL-E217 now, which names the cause. No other outcome changed, and no function is lost.
+
+| Cause | Constants | What brings them back |
+|---|---:|---|
+| http, `QadiHttpError.ts`: the table `ENFORCEMENT_ERROR_WIRE` is refused (TSL-E213) | 12 | T-P6-810: it is enough to know that the schemas in the table are made; the table keeps its code |
+| react, `HydrationEngine.ts`: `AllowEntry` and `DenyEntry` are refused (TSL-E401) | 3 | T-P6-809: these two are refused wrongly, for the name `fields` that is handed to `Struct.omit` |

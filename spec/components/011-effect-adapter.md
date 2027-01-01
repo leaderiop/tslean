@@ -364,15 +364,38 @@ corpus use.
   template of parts that are no text, a literal that is not finite. So the adapter holds a list of
   the functions of `Schema`, `SchemaAST`, `SchemaGetter` and `SchemaTransformation` that are known
   not to throw, each with the conditions on its arguments: which are optional keys, which are
-  encoded in another way, which are a `suspend`, which tags a union has. A constant is followed to
+  encoded in another way, which are a `suspend`, which tags a union has. The list is read from effect
+  4.0.0-rc.117 and was compared with 4.1.2: a condition is the stricter one of the two releases, so
+  `S.Record(S.String, S.optional(X))`, which only the first makes, is refused. A constant is followed to
   its initializer, in another file too, and a function of the program to what it returns. A
   function that is on no list, an argument whose facts are not known and a schema that only its
-  declared type describes are refused with a code. What a `suspend` holds is not read: Effect does
+  declared type describes are refused TSL-E401, and the message names the function or the object that
+  is the reason. What a `suspend` holds is not read: Effect does
   not run it there, except `toTaggedUnion`, whose members may therefore be no `suspend`.
 - **What a constant holds is read at its initializer, not at its type** (T-P6-802), so a getter or
-  an iterator that the type hides is refused. A list or an object whose parts matter must be one
-  that nobody can write: its file only reads it or hands it to Effect, and if the file exports it,
-  it is written `as const`.
+  an iterator that the type hides is refused. So is a schema that reads an object or a list which
+  the code of a file writes: the file that holds it, or the one that reads it. A use that only reads
+  it, or hands it to a function of Effect that writes nothing, is no write; any other use counts as
+  one. If a file exports it, its parts are only known where it is written `as const`. So
+  `S.Literals(names)` is refused where `names` is exported with a type instead. A write in a third
+  file, or through another name (`Object.assign(X.fields, …)`), is not looked for: the schema constant
+  then has no code; in the forms that were tried, the place that writes has one. The members of an enum with two declarations are
+  not known.
+- **A constant that is not quiet by its own form** (T-P6-802), such as `minutes * 60` or a call of a
+  function with a block (`24 * 60`, of literals alone, is quiet), does not refuse the schema that reads it: what becomes of that constant decides. If it
+  is accepted, the schema stays wiring, though a condition on its value still needs the value, which
+  is computed for the operators of numbers and texts. If it is refused, the schema is refused
+  TSL-E217, and the message names that constant and its code.
+- **Known gaps, silent** until their own task: the functions of `String`, `Record`, `Array` and the other
+  modules that only arrange values are listed for running no code of the program, and some throw:
+  `Str.snakeToCamel("a_")`. And effect 4.1.2 refuses a limit that is not finite, as in
+  `S.isMaxLength(Infinity)`, which 4.0.0-rc.117 takes.
+  A value whose type says that it is a schema is believed, where its source does not say what it is or says
+  that it is none (until T-P6-810). Without a type assertion: `{ a: S.String, ...p }` with
+  `const p: { readonly a?: S.Top } = { a: undefined }`, or with an object of a wider type that holds a number.
+  With one that is not true: a method that is called of an object which the program wrote itself,
+  `({ annotate() { throw … } } as unknown as S.String).annotate(…)`, or of `null` or an absent member; such a value
+  in a field of a struct; keys for `Struct.omit` that are no list; and the promise of an `async` function.
 - **An import cycle** (T-P6-802): a schema constant that reads a name of another file before that
   name has a value is refused TSL-E249, and what names it TSL-E217, as any constant is. A function
   that a `Schema` function keeps does not read while the modules load, so a cycle through

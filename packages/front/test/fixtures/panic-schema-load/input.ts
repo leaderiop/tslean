@@ -1,6 +1,7 @@
 // T-P6-802: schema constants, each beside one that Effect refuses to make or whose making runs hidden code. A lost answer of the checker never turns the second into the first.
 import { pipe } from "effect"
 import * as S from "effect/Schema"
+import { away } from "./away.ts"
 
 enum Size { Small = "s", Large = "l" }
 enum Odd { A = 1 / 0 }
@@ -33,3 +34,24 @@ const written: S.Top[] = [S.String]
 written.unshift(key)
 export const fromWritten = S.Tuple(written)
 export const ofSome = <K extends string>(text: K) => S.Literal(text)
+
+// What the file writes, beside a local of the same name; a table that is only read, and the constants that a schema waits for.
+const wide = { a: S.String }
+;(wide as { a: unknown }).a = undefined
+export const fromWide = S.Struct(wide)
+const narrow = { a: S.String }
+export const setLocal = (narrow: { a: number }): void => { narrow.a = 1 }
+export const fromNarrow = S.Struct(narrow)
+const entry = (status: number, schema: S.Top) => ({ status: status + 1, schema })
+const table = { box: entry(1, S.TaggedStruct("Box", {})) }
+export const statusOf = (): number => Math.max(table.box.status, 0)
+export const fromTable = table.box.schema
+const block = (status: number, schema: S.Top) => { const code = status + 1; return { code, schema } }
+const refused = { box: block(1, S.TaggedStruct("Box", {})) }
+export const fromRefused = refused.box.schema
+enum Twice { A = "a" }
+enum Twice { B = 1 / 0 }
+export const ofTwice = S.Enum(Twice)
+const day = 24 * 60
+export const below = S.Number.check(S.isLessThan(day))
+export const fromAway = S.Number.check(S.isLessThan(away))

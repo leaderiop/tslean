@@ -33,7 +33,7 @@ import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { isAmbientStatement, isInstantiatedNamespace, loaderAt, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
-import { dataClassOf, isSchemaWiring, keepsItsArguments, LAYER_TYPE, serviceTable } from "../adapters/effect-types.ts"
+import { dataClassOf, keepsItsArguments, LAYER_TYPE, schemaWiring, serviceTable } from "../adapters/effect-types.ts"
 import { asyncFunctionRefusal, asyncResultType, isAsyncFunction, withAsyncFrame } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -103,6 +103,9 @@ export interface DeclarationOutcome {
   readonly receiver?: true
   /** Of an instance of a generic function, refused or not: the name of that function in the source (T-P6-320). */
   readonly instanceOf?: string
+  /** Of a constant that holds a schema, while the program is lowered (T-P6-802): the constants that it reads and that have to be accepted, and why Effect may
+   * refuse to make it. */
+  readonly wiring?: { readonly waitsFor: readonly string[]; readonly doubt?: string | undefined }
 }
 
 export interface ExtractResult {
@@ -358,6 +361,7 @@ export function buildProgram(
   // refusals, the census, the reports).
   assertUniqueOutcomeIds(outcomes)
   const closed = closeOverRefusedDependencies(modules, outcomes, programDiagnostics, onlyModule === undefined ? "project" : "one module", refusals, named)
+  refuseUnmadeWiring(outcomes, programDiagnostics, onlyModule === undefined)
   // A refused named type re-refuses at every reference site with its own
   // located diagnostic (T-P0-28): one entry per distinct (code, message, span).
   const seen = new Set<string>()
@@ -410,7 +414,8 @@ function oneRowPerDeclaration(rows: readonly DeclarationOutcome[]): DeclarationO
     const spans = parts.flatMap((p) => (p.span === undefined ? [] : [p.span]))
     const first = spans[0]
     const span = first === undefined ? undefined : { ...first, end: maxOf(spans.map((s) => s.end)) }
-    return { decl: parts[0]!.decl, status, codes, ...(span === undefined ? {} : { span }) }
+    const wiring = parts.find((p) => p.wiring !== undefined)?.wiring
+    return { decl: parts[0]!.decl, status, codes, ...(span === undefined ? {} : { span }), ...(wiring === undefined ? {} : { wiring }) }
   })
 }
 
@@ -744,6 +749,32 @@ export function refuseAfterLowering(program: TsirProgram, outcomes: DeclarationO
   // No type leaves after the lowering, whose closure judged them all; the check at the end of the extraction judges them again.
   const closed = closeOverRefusedDependencies(pruned, outcomes, diagnostics, "one module")
   ;(program as { modules: readonly TsirModule[] }).modules = closed
+}
+
+/** A schema constant that reads a constant which is refused goes with it, as any user does: nothing says then that it is made (T-P6-802). That is its reason before
+ * any of its own. `isWhole`: each constant of the program has its row. */
+function refuseUnmadeWiring(outcomes: DeclarationOutcome[], diagnostics: Diagnostic[], isWhole: boolean): void {
+  const rows = new Map(outcomes.map((row, i) => [row.decl, i] as const))
+  // What a constant that left is gone for in the end.
+  const roots = new Map<string, string>()
+  const settle = (index: number): DeclarationOutcome => {
+    const { wiring, ...row } = outcomes[index]!
+    if (wiring === undefined) return row
+    outcomes[index] = row
+    const refuse = (code: DiagnosticCode, message: string): void => {
+      if (row.span !== undefined) diagnostics.push({ code, category: "error", message: `${CODES[code].title}: ${idName(row.decl)} ${message}`, span: row.span, hint: CODES[code].hint } as Diagnostic)
+      outcomes[index] = { ...row, status: "refused", codes: [code] }
+    }
+    const lost = wiring.waitsFor.find((id) => (rows.has(id) ? settle(rows.get(id)!).status === "refused" : isWhole))
+    if (lost !== undefined) {
+      const root = roots.get(lost) ?? lost
+      roots.set(row.decl, root)
+      const codes = outcomes[rows.get(root) ?? -1]?.codes
+      refuse("TSL-E217", `uses ${root}, and it ${codes === undefined ? UNEXPLAINED : `is refused (${codes.join(", ")})`}`)
+    } else if (wiring.doubt !== undefined) refuse("TSL-E401", `holds a schema, and it is not known that Effect makes it while the module loads: ${wiring.doubt} (EL-COMP-011 §6)`)
+    return outcomes[index]!
+  }
+  for (const index of outcomes.keys()) settle(index)
 }
 
 function typeContext(
@@ -1955,7 +1986,11 @@ function lowerConstDeclarator(
   // Schema wiring (T-P1-16): a constant that holds an Effect schema carries TYPE definitions, and the type mapper owns them. It gives no value IR, so
   // it is `typeOnly` and not refused for the library's callee. What it holds decides, never what the program calls the module, and making it must run nothing
   // that the model would have to know (T-P6-288).
-  if (initializer !== undefined && isSchemaWiring(ctx.adapter, initializer)) return [{ decl: id, status: "typeOnly", codes: [] }]
+  const wiring = initializer === undefined ? undefined : schemaWiring(ctx.adapter, initializer)
+  if (wiring !== undefined) {
+    const waitsFor = wiring.waits.map((declared) => `v:${relPath(ctx.repoRoot, declared.getSourceFile() as SourceFile)}#${declarationName(declared)}`)
+    return [{ decl: id, status: "typeOnly", codes: [], ...(waitsFor.length === 0 && wiring.doubt === undefined ? {} : { wiring: { waitsFor, doubt: wiring.doubt } }) }]
+  }
   // Arrow-function consts are FUNCTIONS in the IR (T-P0-08): the const binding is the function's name, not a constant value.
   // So is one declared at a type that admits `undefined` or `null` too: each read of it has the function's type (`expr/var.ts`, T-P6-353).
   if (initializer !== undefined && functionInitializer(declaration) !== undefined) {

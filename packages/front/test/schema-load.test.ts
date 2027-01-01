@@ -8,6 +8,7 @@ import * as Transformation from "effect/SchemaTransformation"
 import { describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { constantOf, KEEPING_RULES, SCHEMA_RULES } from "../src/adapters/effect-schema.ts"
+import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-802: a constant that only carries a schema has no code only where it is known that Effect makes the schema. Each construction is a row that Node makes, and
@@ -56,6 +57,36 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     for (const [name, outcome] of Object.entries(node)) expect([outcome, found[name]], name).toEqual([expect.stringMatching(/^throws/), expect.stringMatching(/^TSL-E(?!241)/)])
   })
 
+  it("what this release makes and a later one refuses has a code too", async () => {
+    const [found, node] = [await rows("stricter"), made("stricter")]
+    expect(Object.keys(node).length).toBe(10)
+    for (const [name, outcome] of Object.entries(node)) expect([outcome, found[name]], name).toEqual(["made", expect.stringMatching(/^TSL-E(?!241)/)])
+  })
+
+  it("the message names the constant that is the cause and its code, or the function of Effect that may throw", async () => {
+    const { program } = await extractCached(`${DIR}/tsconfig.json`, REPO)
+    const said = (file: string, name: string): readonly string[] => {
+      const line = textOf(file).split("\n").findIndex((text) => text.startsWith(`export const ${name} `)) + 1
+      return program.diagnostics.filter(({ span }) => span.file === `${DIR}/${file}.ts` && span.line === line).map(({ code, message }) => `${code} ${message.slice(message.indexOf(": ") + 2)}`)
+    }
+    for (const spelling of ["named", "module"]) {
+      const file = `${spelling}-refused-table`
+      // The one at the root, also where the constants between are only schemas, and in another file.
+      for (const name of ["first", "x"]) expect(said(file, name)).toEqual([`TSL-E217 ${name} uses v:${DIR}/${file}.ts#table, and it is refused (TSL-E214)`])
+      expect(said(file, "near")).toEqual([`TSL-E217 near uses v:${DIR}/parts.ts#tableAway, and it is refused (TSL-E214)`])
+      expect(said(`${spelling}-written-undefined`, "x")).toEqual(["TSL-E401 x holds a schema, and it is not known that Effect makes it while the module loads: it reads `shape`, an object or a list that other code of the file may write (EL-COMP-011 §6)"])
+      expect(said(`${spelling}-unlisted`, "x")[0]).toContain(" is not in the list of functions that are known to throw nothing (EL-COMP-011 §6)")
+      expect(said(`${spelling}-reads-refused`, "x")).toEqual([`TSL-E217 x uses v:${DIR}/${spelling}-reads-refused.ts#bad, and it is refused (TSL-E401)`])
+    }
+    expect(said("throws", "recordTwice")).toEqual(["TSL-E401 recordTwice holds a schema, and it is not known that Effect makes it while the module loads: `Record` of effect/schema throws for some arguments, and that it takes these is not known (EL-COMP-011 §6)"])
+  })
+
+  it("a module that is extracted alone keeps its schemas, though the constants of other files that they wait for have no row", async () => {
+    const { outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO, onlyModule: `${DIR}/named-accepted.ts` })
+    expect(outcomes.find(({ decl }) => decl.endsWith("#DAY"))).toBeUndefined()
+    expect(outcomes.find(({ decl }) => decl.endsWith("#x"))?.status).toBe("typeOnly")
+  })
+
   it("each name that the rule lists is one that Effect has, and stands in a row that is made", () => {
     const text = textOf("makes")
     for (const name of SCHEMA_RULES.keys()) expect(text, name).toMatch(new RegExp(`\\.${name}\\b`))
@@ -80,16 +111,17 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     expect(count).toBeGreaterThan(100)
   })
 
-  it("each program that Node does not load has a code on the constant, in both spellings; a `suspend` in a field stays wiring", async () => {
+  it("each program that Node does not load has a code on the constant, in both spellings; a `suspend` in a field stays wiring, and so does what is only read", async () => {
     const files = readdirSync(join(REPO, DIR)).filter((name) => /^(named|module)-/.test(name) && !name.endsWith("-b.ts")).map((name) => name.slice(0, -3))
     // Of a cycle the second file is loaded first: that is the order in which the early read fails.
     const entryOf = (file: string): string => join(REPO, DIR, `${file}${file.includes("-cycle") ? "-b" : ""}.ts`)
     const code = `for (const file of ${JSON.stringify(files.map(entryOf))}) await import(file).then(() => console.log("loads"), () => console.log("fails"))`
     const node = outputOf(process.execPath, ["--no-warnings", "--input-type=module", "-e", code]).trim().split("\n")
-    expect(files.filter((_, i) => node[i] === "loads")).toEqual(["module-tagged-field", "module-unlisted", "named-tagged-field", "named-unlisted"])
+    expect(files.filter((_, i) => node[i] === "loads")).toEqual(["accepted", "kept", "refused-table", "table", "tagged-field", "unlisted"].flatMap((name) => [`module-${name}`, `named-${name}`]).sort())
     for (const file of files) {
       const found = await rows(file)
-      expect(found["x"], file).toEqual(file.endsWith("-tagged-field") ? "typeOnly" : expect.stringMatching(/^TSL-E(?!241)/))
+      if (file.endsWith("-kept")) expect(found["fromMixed"], file).toBe("typeOnly")
+      expect(found["x"], file).toEqual(/^(?:named|module)-(?:tagged-field|kept|accepted|table)$/.test(file) ? "typeOnly" : expect.stringMatching(/^TSL-E(?!241)/))
     }
   })
 })

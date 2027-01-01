@@ -11,7 +11,7 @@ import type { CheckerType, TypeMapContext } from "../types/context.ts"
 import { mapType } from "../types/context.ts"
 import { registerAnonymousRecord } from "../types/naming.ts"
 import { typeArgumentsOf } from "../types/substitution.ts"
-import { constantInitializer, KEEPING_RULES, mayThrowAtLoad, SCHEMA_RULES, type EffectNames } from "./effect-schema.ts"
+import { constantInitializer, KEEPING_RULES, isOfModule, doubtAtLoad, SCHEMA_RULES, type EffectNames } from "./effect-schema.ts"
 import { hasModifier, memberKey, n, stringLiteral, textOf } from "./effect-syntax.ts"
 
 /* What the Effect adapter says of a type or a declaration, with no lowering of an expression: `effect.ts` lowers by it, and the type
@@ -209,26 +209,44 @@ const MAY_GIVE_SCHEMA: ReadonlySet<SyntaxKind> = new Set([
 
 /** Whether a constant with this initializer only carries type definitions: its value is an Effect schema, and making it runs no code but Effect's and what a
  * function of the program that gives one expression says. A constant whose initializer may do more, as throw while the module loads, is no wiring: it is lowered,
- * and so refused with a code. */
-export const isSchemaWiring = (adapter: CheckerAdapter, initializer: Node): boolean =>
-  MAY_GIVE_SCHEMA.has(initializer.kind) && isSchemaAt(adapter, initializer) && isMadeQuietly(adapter, initializer)
+ * and so refused with a code. `waits`: the constants of the program that it reads and that are quiet only where they are accepted themselves, as
+ * `24 * 60` is: it is wiring if each of them is. `doubt`: why Effect may refuse to make it. `undefined`: it is none. */
+export const schemaWiring = (adapter: CheckerAdapter, initializer: Node): { readonly waits: readonly Node[]; readonly doubt?: string | undefined } | undefined => {
+  if (!MAY_GIVE_SCHEMA.has(initializer.kind) || !isSchemaAt(adapter, initializer)) return undefined
+  const quiet = quietFor(adapter, initializer)
+  return typeof quiet === "object" ? { waits: [...quiet.waits], doubt: quiet.doubt } : undefined
+}
 
 /** What recognises the names of Effect for the rule about what its functions may throw. */
 const NAMES: EffectNames = {
   at: (adapter, node) => effectNameAt(adapter, node),
   called: (adapter, call) => calledName(adapter, call),
+  isSchema: (adapter, node) => isSchemaAt(adapter, node),
 }
-const quietly = new WeakMap<CheckerAdapter, Map<Node, boolean>>()
+interface Quiet {
+  readonly waits: ReadonlySet<Node>
+  readonly doubt?: string | undefined
+}
+const quietly = new WeakMap<CheckerAdapter, Map<Node, Quiet | "may run code" | "is read">>()
 
-/** The initializer of a constant runs no code of the program but such a function, and is known not to throw. One that reads itself is not. */
-function isMadeQuietly(adapter: CheckerAdapter, initializer: Node): boolean {
-  const known = quietly.get(adapter) ?? new Map<Node, boolean>()
+/** What is being read: the initializer, and the functions whose bodies are read from there. `waits`: the constants that have to be accepted. */
+interface Within {
+  readonly nodes: readonly Node[]
+  readonly waits: Set<Node>
+}
+
+/** The initializer of a constant runs no code of the program but such a function, where the constants that `waits` has are accepted. `is read`: the reading of it came
+ * back to it. */
+function quietFor(adapter: CheckerAdapter, initializer: Node): Quiet | "may run code" | "is read" {
+  const known = quietly.get(adapter) ?? new Map<Node, Quiet | "may run code" | "is read">()
   quietly.set(adapter, known)
-  if (!known.has(initializer)) {
-    known.set(initializer, false)
-    known.set(initializer, isQuiet(adapter, initializer, [initializer]) && !mayThrowAtLoad(adapter, NAMES, initializer))
-  }
-  return known.get(initializer) === true
+  const before = known.get(initializer)
+  if (before !== undefined) return before
+  known.set(initializer, "is read")
+  const waits = new Set<Node>()
+  const quiet = isQuiet(adapter, initializer, { nodes: [initializer], waits }) ? { waits, doubt: doubtAtLoad(adapter, NAMES, initializer) } : "may run code"
+  known.set(initializer, quiet)
+  return quiet
 }
 
 /** Whether the value of `node` is an Effect schema: its type and the property {@link SCHEMA_KEY} are both declared in Effect's `Schema` module. No name of the
@@ -279,7 +297,7 @@ const LITERALS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ObjectLiteralExpre
 const arranges = ({ module, name }: EffectName): boolean => ARRANGES.get(module)?.has(name) === true
 
 /** Evaluating `node` runs no code of the program but that of `isQuietFunction`. `within`: the initializer, and the functions whose bodies are being read from there. */
-function isQuiet(adapter: CheckerAdapter, node: Node, within: readonly Node[]): boolean {
+function isQuiet(adapter: CheckerAdapter, node: Node, within: Within): boolean {
   const at = strip(node)
   // A function that is only made runs nothing. A getter, and a method under a computed name as an iterator has, may run where what holds it is read.
   if (isFunctionLike(at)) return at.kind !== SyntaxKind.GetAccessor && at.kind !== SyntaxKind.SetAccessor && (n(at)["name"] as Node | undefined)?.kind !== SyntaxKind.ComputedPropertyName
@@ -288,10 +306,20 @@ function isQuiet(adapter: CheckerAdapter, node: Node, within: readonly Node[]): 
     const { operator, operand } = n(at) as unknown as { readonly operator: SyntaxKind; readonly operand: Node }
     return operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken && (operand.kind === SyntaxKind.NumericLiteral || operand.kind === SyntaxKind.BigIntLiteral)
   }
+  if (at.kind === SyntaxKind.BinaryExpression) return isWrittenOut(at)
   if (!COMBINES.has(at.kind)) return false
-  if (at.kind === SyntaxKind.Identifier && !isNameQuiet(adapter, at)) return false
-  return !runsAMember(adapter, at) && !isReadEarly(adapter, at, within) && children(at).every((child) => isQuiet(adapter, child, within))
+  if (at.kind === SyntaxKind.Identifier && !isNameQuiet(adapter, at, within)) return false
+  return !runsAMember(adapter, at) && !isReadEarly(adapter, at, within.nodes) && children(at).every((child) => isQuiet(adapter, child, within))
 }
+
+/** `60 * 60` or `"a" + "b"` of literals: no operand is an object, whose `valueOf` would run, or a `bigint`, whose division may throw. */
+function isWrittenOut(node: Node): boolean {
+  const at = strip(node)
+  if (at.kind !== SyntaxKind.BinaryExpression) return at.kind === SyntaxKind.NumericLiteral || at.kind === SyntaxKind.StringLiteral || at.kind === SyntaxKind.NoSubstitutionTemplateLiteral
+  const { left, operatorToken, right } = n(at) as unknown as { readonly left: Node; readonly operatorToken: Node; readonly right: Node }
+  return COMPUTES.has(operatorToken.kind) && isWrittenOut(left) && isWrittenOut(right)
+}
+const COMPUTES: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.SlashToken])
 
 const HOLDS_NOTHING_HIDDEN: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.Parameter, SyntaxKind.FunctionDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.EnumMember, SyntaxKind.ModuleDeclaration, SyntaxKind.SourceFile,
@@ -300,20 +328,26 @@ const HOLDS_NOTHING_HIDDEN: ReadonlySet<SyntaxKind> = new Set([
 ])
 
 /** What a name holds is known to be quiet: a getter or an iterator in it, which its type does not show, would run where it is read. A constant of the program is
- * asked for its initializer. */
-function isNameQuiet(adapter: CheckerAdapter, name: Node): boolean {
+ * asked for its initializer. One of a module that is not quiet by that is so where its own row accepts it: what is extracted hides nothing. */
+function isNameQuiet(adapter: CheckerAdapter, name: Node, { waits }: Within): boolean {
   const isValueOfShorthand = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment
   const symbol = certain(() => (isValueOfShorthand ? adapter.shorthandValueSymbol(name.parent!) : adapter.symbolAt(name)))
   if (symbol === undefined) return false
   if (effectNameBehind(adapter, symbol) !== undefined) return true
-  const declaration = certain(() => adapter.primaryDeclaration(certain(() => adapter.canonicalSymbol(symbol))))
+  const target = certain(() => adapter.canonicalSymbol(symbol))
+  const declaration = certain(() => adapter.primaryDeclaration(target))
   // `undefined` is declared nowhere.
   if (declaration === undefined) return adapter.symbolName(symbol) === "undefined"
   if (HOLDS_NOTHING_HIDDEN.has(declaration.kind)) return true
   if (declaration.kind === SyntaxKind.ClassDeclaration) return !(n(declaration)["members"] as readonly Node[]).some((member) => hasModifier(member, SyntaxKind.StaticKeyword))
   const initializer = constantInitializer(declaration)
-  if (initializer !== undefined) return isMadeQuietly(adapter, initializer)
-  return declaration.kind === SyntaxKind.VariableDeclaration && certain(() => adapter.isLibraryType(certain(() => adapter.canonicalSymbol(symbol))))
+  if (initializer !== undefined) {
+    const quiet = quietFor(adapter, initializer)
+    if (typeof quiet === "string" || quiet.doubt !== undefined) return quiet !== "is read" && isOfModule(declaration) && waits.add(declaration) === waits
+    for (const each of quiet.waits) waits.add(each)
+    return true
+  }
+  return declaration.kind === SyntaxKind.VariableDeclaration && adapter.isLibraryType(target)
 }
 
 /** A name in the body of a function that the initializer calls, whose constant or class stands below the initializer: reading it throws. TypeScript says so only of
@@ -381,7 +415,7 @@ function givesKept(adapter: CheckerAdapter, type: CheckerType | undefined): bool
 }
 
 /** `isArranged`: what the call gives goes to a function that only arranges, or to none of Effect. Any other may run the checks of a schema it is given. */
-function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[], isArranged = true): boolean {
+function isQuietCall(adapter: CheckerAdapter, call: Node, within: Within, isArranged = true): boolean {
   const { expression, arguments: given } = n(call) as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
   const callee = strip(expression)
   const name = calledName(adapter, call)
@@ -402,7 +436,7 @@ function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[
 }
 
 /** What stands before the name of a function that is called: the namespace of a module, or a value that the function may run, as the effect in `program.pipe(Effect.runSync)`. */
-function isQuietReceiver(adapter: CheckerAdapter, callee: Node, within: readonly Node[], isArranged: boolean): boolean {
+function isQuietReceiver(adapter: CheckerAdapter, callee: Node, within: Within, isArranged: boolean): boolean {
   if (callee.kind !== SyntaxKind.PropertyAccessExpression && callee.kind !== SyntaxKind.ElementAccessExpression) return true
   return isQuietToRun(adapter, n(callee)["expression"] as Node, within, isArranged)
 }
@@ -416,7 +450,7 @@ export function calledName(adapter: CheckerAdapter, call: Node): EffectName | un
 
 /** What is handed to a function that may run it: what a call of Effect gives, a function of Effect, a function that gives one of these, or a literal that holds
  * nothing else. What the program holds under a name may be an effect, a check or an iterator of its own, so it is none; a schema is one where the function only arranges. */
-function isQuietToRun(adapter: CheckerAdapter, argument: Node, within: readonly Node[], isArranged: boolean): boolean {
+function isQuietToRun(adapter: CheckerAdapter, argument: Node, within: Within, isArranged: boolean): boolean {
   const at = strip(argument)
   const isPartQuiet = (part: Node): boolean => isQuietToRun(adapter, part, within, isArranged)
   switch (at.kind) {
@@ -451,14 +485,14 @@ function isQuietByName(adapter: CheckerAdapter, name: Node): boolean | undefined
 
 /** A function of the program, at its place or by its name, that only gives one quiet expression. `isArranged` is given where a function of Effect calls it, and may
  * then run what it gives. */
-function isQuietFunction(adapter: CheckerAdapter, callee: Node, within: readonly Node[], isArranged?: boolean): boolean {
+function isQuietFunction(adapter: CheckerAdapter, callee: Node, within: Within, isArranged?: boolean): boolean {
   const declared = isFunctionLike(callee) ? callee : declaredFunction(adapter, callee)
-  if (declared === undefined || within.includes(declared)) return false
+  if (declared === undefined || within.nodes.includes(declared)) return false
   const { parameters, body } = n(declared) as unknown as { readonly parameters?: readonly Node[]; readonly body?: Node }
   const isPlain = parameters?.every((parameter) => n(parameter)["initializer"] === undefined && (n(parameter)["name"] as Node).kind === SyntaxKind.Identifier) === true
   const given = body?.kind === SyntaxKind.Block ? firstReturn(body) : body
   if (!isPlain || given === undefined) return false
-  const inside = [...within, declared]
+  const inside = { ...within, nodes: [...within.nodes, declared] }
   return isArranged === undefined ? isQuiet(adapter, given, inside) : isQuietToRun(adapter, given, inside, isArranged)
 }
 

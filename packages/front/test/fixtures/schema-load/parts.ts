@@ -3,3 +3,9 @@ import * as S from "effect/Schema"
 
 export const open: S.Top[] = [S.String, S.optionalKey(S.Number)]
 export const closed = [S.String, S.optionalKey(S.Number)] as const
+export const sharedShape = { a: S.String }
+export const DAY = 24 * 60 * 60
+const wireAway = <Q extends S.Top>(s: Q) => { const n = 1; return { n, schema: s } }
+export const tableAway = { A: wireAway(S.TaggedStruct("A", {})) }
+export const far = S.NullOr(tableAway.A.schema)
+export const away: S.Top[] = [S.String]
