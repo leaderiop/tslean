@@ -135,6 +135,8 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(bareRead("const facts = [...certain(() => walk.adapter.typeFacts(type))]")).toBe(true)
     expect(bareRead("const facts = certain(() => [...walk.adapter.typeFacts(type)])")).toBe(false)
     expect(bareRead("const parts = certain(() => walk.adapter.unionParts(type))")).toBe(false)
+    expect(bareRead("const result = certain(() => ctx.adapter.signatureShape(own(f)!)).returnType")).toBe(true)
+    expect(bareRead("const result = certain(() => ctx.adapter.signatureShape(own(f)!).returnType)")).toBe(false)
   })
 
   it.skipIf(!STATIC)("every contained read of the swept files is certain, or a listed message-only read", () => {

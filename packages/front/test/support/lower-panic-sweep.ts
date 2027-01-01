@@ -213,6 +213,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-no-field" },
   // T-P6-487: callbacks that give back an `any` in each place of a type, so a lost read on the way to it never accepts the call.
   { fixture: "panic-any-given-back" },
+  // T-P6-825: a `Match` of effect by tag and over literals, and three that are refused, so a lost read never gives a value another arm.
+  { fixture: "panic-match" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -517,8 +519,10 @@ const READ = new RegExp(`\\badapter\\.(?:${QUERIES})\\(|${LAZY}`)
 /** Enumerating a fact set settles every lazy fact (a native round trip that can panic), so the spread belongs INSIDE
  * `certain` (`certain(() => [...adapter.typeFacts(t)])`); a spread OF a `certain` result is outside it. */
 const ENUMERATION_OUTSIDE = /\.\.\.\s*certain\(\(\)\s*=>\s*[\w.]*\btypeFacts\(/
+/** A field of a signature's shape is read when it is asked for, so `certain(() => adapter.signatureShape(s)).returnType` reads it outside (T-P6-825). */
+const FIELD_OUTSIDE = /\bsignatureShape\((?:[^()]|\([^()]*\))*\)\)\.(?:parameters|typeParameters|rest|returnType|thisParameter)\b/
 /** A line with a contained read outside `certain`. */
-export const bareRead = (code: string): boolean => READ.test(withoutCertain(code)) || ENUMERATION_OUTSIDE.test(code)
+export const bareRead = (code: string): boolean => READ.test(withoutCertain(code)) || ENUMERATION_OUTSIDE.test(code) || FIELD_OUTSIDE.test(code)
 /** Every source file of the front end that may ask the adapter (all of `packages/front/src` but the adapter itself). */
 function sweptFiles(dir = "packages/front/src"): string[] {
   return readdirSync(`${root}/${dir}`, { withFileTypes: true }).flatMap((entry) => {
@@ -778,6 +782,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-schema-load": ["typeAt", "resolveAll", "symbolAt", "shorthandValueSymbol", "canonicalSymbol", "unionParts", "baseConstraint", "callSignatures", "properties"],
   "panic-no-field": ["resolveAll", "propertyNamed"],
   "panic-any-given-back": ["resolvedSignature", "typeSymbol", "callSignatures", "properties", "typeOfSymbol", "indexInfos", "typeArguments", "unionParts", "typeText", "intersectionParts", "get returnType [as returnType]", "get parameters [as parameters]", "primaryDeclaration"],
+  "panic-match": ["typeAt", "callSignatures", "get returnType [as returnType]", "propertyNamed", "typeOfSymbol", "literalValue", "symbolAt", "primaryDeclaration", "parentOf"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

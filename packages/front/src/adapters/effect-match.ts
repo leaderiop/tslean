@@ -225,9 +225,9 @@ function givesUndefined(ctx: LowerContext, fn: Node): boolean {
   const type = certain(() => ctx.adapter.typeAt(fn))
   const signature = type === undefined ? undefined : certain(() => ctx.adapter.callSignatures(type))[0]
   if (signature === undefined) return true
-  const returnType = certain(() => ctx.adapter.signatureShape(signature)).returnType
+  const returnType = certain(() => ctx.adapter.signatureShape(signature).returnType)
   return returnType === undefined || unionMembers(ctx.adapter, returnType).some((part) => {
-    const facts = certain(() => ctx.adapter.typeFacts(part))
+    const facts = ctx.adapter.typeFacts(part)
     return facts.has("undefined") || facts.has("void") || facts.has("any") || facts.has("unknown")
   })
 }

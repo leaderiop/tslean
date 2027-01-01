@@ -85,6 +85,26 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     }
   }, 300_000)
 
+  // The sweep takes samples; here every read of each question is one run, and each question fails again and again in one more.
+  it.skipIf(NARROWED)("a panic at any question about a `Match` refuses the function, and gives it no other arm (T-P6-825)", async () => {
+    const target = { fixture: "panic-match" }
+    const base = await run(target, undefined, true)
+    const ofMatch = (at: string): boolean => /^src\/adapters\/effect-match(?:-place)?\.ts:/.test(at)
+    const reads = base.keys.flatMap((key, at) => (ofMatch(consumerOf(key)) ? [{ at, line: consumerOf(key) }] : []))
+    const lines = new Set(reads.map(({ line }) => line))
+    expect(lines).toEqual(new Set(sites().map(({ at }) => at).filter(ofMatch)))
+    const failures: string[] = []
+    const refusing = new Set<string>()
+    for (const { at, line, recurs } of [...reads.map((read) => ({ ...read, recurs: false })), ...[...lines].map((line) => ({ ...reads.find((read) => read.line === line)!, recurs: true }))]) {
+      const faulty = await run(target, at, false, recurs)
+      failures.push(...entryFailures(base, faulty).map((text) => `read ${at}, ${base.keys[at]}: ${text}`))
+      if (Object.entries(base.outcomes).some(([decl, outcome]) => outcome === "extracted:" && faulty.outcomes[decl]?.startsWith("refused:"))) refusing.add(line)
+    }
+    expect(failures).toEqual([])
+    // Each question takes at least one function that is read without its panic.
+    expect(refusing).toEqual(lines)
+  }, 300_000)
+
   // A package.json above the temporary directory decided whether the project's file was an ES module, and so what was asked about it.
   it.skipIf(NARROWED)("a project in a temporary directory is read the same wherever that directory lies (T-P6-312)", async () => {
     const modulesUnder = async (type: string): Promise<unknown> => {
