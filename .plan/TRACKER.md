@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 152 |
-| `claimed` | 21 |
+| `claimed` | 19 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1095 |
+| `done` | 1097 |
 | `dropped` | 37 |
 | **total** | **1321** |
 
@@ -785,7 +785,7 @@ Sizes: S = 631, M = 528, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-309](phases/P6-generality/tasks/T-P6-309-unsound-suite.md) | The 27 unsound TypeScript programs with 387 variants, and every S1 to S13 program, are a permanent test | evidence | L | ★ | — |  | `done` | wf194-impl-T-P6-309 |
 | [T-P6-310](phases/P6-generality/tasks/T-P6-310-false-theorems.md) | The false theorems of the study must fail to be proved, on every commit | lean | M | ★ | T-P6-309 |  | `done` | wf196-impl-T-P6-310 |
 | [T-P6-311](phases/P6-generality/tasks/T-P6-311-assumption-texts.md) | Each assumption text has a counterexample test: the text must be false of the program that breaks the claim | evidence | M | ★ | T-P6-302, T-P6-303, T-P6-640 |  | `done` | obj-O9 |
-| [T-P6-312](phases/P6-generality/tasks/T-P6-312-assumptions-shown.md) | The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws | evidence | M |  | T-P6-311 |  | `claimed` | obj-O9 |
+| [T-P6-312](phases/P6-generality/tasks/T-P6-312-assumptions-shown.md) | The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws | evidence | M |  | T-P6-311 |  | `done` | obj-O9 |
 | [T-P6-313](phases/P6-generality/tasks/T-P6-313-drt-blind-spots.md) | The differential test never creates aliases, key orders, fractions, -0, `undefined` keys, class members or callbacks that write | drt | L | ★ | T-P6-277 |  | `done` | obj-O6 |
 | [T-P6-314](phases/P6-generality/tasks/T-P6-314-libraries-against-node.md) | The three scored libraries are compared with Node, and the report says how many declarations were | drt | L | ★ | T-P6-313, T-P6-315 |  | `done` | obj-O7-rev-421 |
 | [T-P6-315](phases/P6-generality/tasks/T-P6-315-lean-fixpoint-issue.md) | Lean issue 16887 (compiled `partial_fixpoint` code returns a value where the function never ends) is tested on our version, and `native_decide` is refused | lean | S |  | — |  | `done` | wf194-impl-T-P6-315 |
@@ -828,7 +828,7 @@ Sizes: S = 631, M = 528, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-352](phases/P6-generality/tasks/T-P6-352-tag-of-an-encoded-variant.md) | The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement | drt | S | ★ | T-P6-340, T-P6-277, T-P6-305 |  | `done` | obj-O1 |
 | [T-P6-353](phases/P6-generality/tasks/T-P6-353-optional-constant-of-an-arrow.md) | A constant of an optional function type whose initialiser is an arrow (`const f: F \| undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value | front | S |  | T-P6-259 |  | `done` | obj-O6 |
 | [T-P6-354](phases/P6-generality/tasks/T-P6-354-compiled-recursion-keeps-its-calls.md) | A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value | translate | M |  | T-P6-315 |  | `done` | obj-O6 |
-| [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `done` | obj-O7-rev-421 |
 | [T-P6-356](phases/P6-generality/tasks/T-P6-356-match-array-as-strings.md) | The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`) | translate | S |  | T-P6-326 |  | `done` | obj-O7 |
 | [T-P6-357](phases/P6-generality/tasks/T-P6-357-specification-text-that-is-no-comment.md) | Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261 | front | S |  | T-P6-326 |  | `done` | obj-O9 |
 | [T-P6-358](phases/P6-generality/tasks/T-P6-358-recursive-function-given-to-another.md) | A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`) | translate | M |  | — |  | `done` | obj-O6 |
