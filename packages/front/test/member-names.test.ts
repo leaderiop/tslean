@@ -48,9 +48,12 @@ const FORMS: readonly (readonly [form: string, source: string, codes: readonly s
   ["an optional member keyed by a symbol", of("Maybe"), ["TSL-E102"]],
 ]
 
+/** A key that the source writes in the checker's form is a name like any other. */
+const WRITTEN = `export const f = (o: { readonly "__#1@#p": number }): number => 1`
+
 const both = memoInTests(async () => {
   const root = mkdtempSync(join(tmpdir(), "tsl-member-names-"))
-  const files = FORMS.map(([, source], i) => {
+  const files = [...FORMS.map(([, source]) => source), WRITTEN].map((source, i) => {
     writeFileSync(join(root, `form-${i}.ts`), `${HEAD}${source}\n`)
     return `form-${i}.ts`
   })
@@ -74,6 +77,11 @@ describe("the name that the checker gives a member that is private or keyed by a
     const [there, back] = await both()
     expect(there[i]!.bytes).not.toMatch(/__[#@]/)
     expect(back[i]!.bytes).toBe(there[i]!.bytes)
+  })
+  it("a key that the source spells so is a field", async () => {
+    const { codes, bytes } = (await both())[0].at(-1)!
+    expect(codes).toEqual([])
+    expect(bytes).toContain(`"name":"__#1@#p"`)
   })
   it("a message has the name that the source gives it", async () => {
     const said = (await both())[0].map(({ bytes }) => bytes)

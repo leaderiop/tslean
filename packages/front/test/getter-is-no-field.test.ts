@@ -56,6 +56,7 @@ const REFUSED: readonly (readonly [type: string, named: string, before?: string]
   ["Required<C>", "Required<C>.x"],
   ["Readonly<Both>", "Readonly<Both>.x"],
   ["Readonly<Auto>", "Readonly<Auto>.x"],
+  ["Readonly<OnlySet>", "Readonly<OnlySet>.x"],
   ["Readonly<G>", "Readonly<G>.x"],
   ["{ readonly [K in keyof C]: C[K] }", ".x"],
   ["{ readonly [K in keyof C as K]: C[K] }", ".x"],
