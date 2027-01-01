@@ -44,6 +44,10 @@ touches:
   - "vitest.config.ts"
   - "packages/front/test/derived-class-constructor.test.ts"
   - "packages/front/test/fixtures/derived-class-constructor/input.ts"
+  - "packages/translate/test/recorded/**"
+  - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/qadi-e2e.json"
+  - ".reports/tsl/census/generality.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
