@@ -472,14 +472,13 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
   const PROVED = /^[0-9a-f]{64}\.[0-9a-f]{64}\.json$/
   const WAITS = /\.unproved\.json$/
   /** The test notes each of its runs beside the repository, where no view lies over it. */
-  const noting = (body: string) => {
+  const noting = (body: string, imports = "") => {
     const notes = path.join(path.dirname(root), "runs")
-    test(DATA, `  fs.appendFileSync(${JSON.stringify(notes)}, "1")\n${body}`)
+    test(DATA, `  fs.appendFileSync(${JSON.stringify(notes)}, "1")\n${body}`, imports)
     return () => (existsSync(notes) ? readFileSync(notes, "utf8").length : 0)
   }
   const how = at(DATA, list(FIXTURES)) as object
   const short = at(DATA, list("packages/p/src/")) as object
-  const ASKS_ONLY = `  expect(fs.existsSync("${FIXTURES}in.json")).toBe(true)`
 
   it("runs once; who wants its result makes the second run alone, and then everybody reuses it", async () => {
     const runs = noting("  expect(1).toBe(1)")
@@ -544,7 +543,7 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
   })
 
   it("whose proof is red: no key for anybody, the log names the run that was green, and vitest judges the file", async () => {
-    test(DATA, ASKS_ONLY)
+    test(DATA, `  expect(fs.existsSync("${FIXTURES}")).toBe(true)`)
     commit("2")
     expect(shape(await branch(short)).alone, "the spoiled file is there").toEqual([DATA])
     const { commit: made } = JSON.parse(readFileSync(path.join(store, DATA.replaceAll("/", "__"), filesOf(WAITS)[0]!), "utf8"))
@@ -552,20 +551,21 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
     commit("3")
     const reuse = await branch(short)
     expect(shape(reuse)).toEqual({ vitest: [DATA], reused: [], alone: [] })
-    expect(out).toContainEqual(`test-reuse: A LIST BY HAND IS WRONG: ${DATA} is red with nothing but its declared list, so no result of it with these inputs is reused; its first run was at ${made} in ${root}`)
+    expect(out).toContainEqual(`test-reuse: A LIST BY HAND IS WRONG: ${DATA} is red with nothing but its declared list: its output names no file that the list does not have. No result of it with these inputs is reused; its first run was at ${made} in ${root}`)
     expect([filesOf(PROVED), filesOf(WAITS)]).toEqual([[], []])
     expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([])
     expect(shape(await branch(short)).vitest, "and not half proved the next time").toEqual([DATA])
   })
 
   it("is proved in the full check of main, which is red when the proof is red twice", async () => {
-    const runs = noting(ASKS_ONLY)
+    // The message names the file that the list lacks, when the test does.
+    const runs = noting(`  if (!fs.existsSync("${FIXTURES}in.json")) throw new Error("no " + path.resolve("${FIXTURES}in.json"))`, 'import path from "node:path"')
     commit("2")
     const main = (options: object) => startAny({ ofMain: true, ...options } as Options)
     const reuse = await main(short)
     expect(shape(reuse).vitest).toEqual([DATA])
     expect(runs(), "the first run, and the second one twice").toBe(3)
-    expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([`${DATA} is red: its declared list in scripts/lib/declared-inputs.mjs is not proved, see above`])
+    expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([`${DATA} is red with nothing but its declared list in scripts/lib/declared-inputs.mjs: its output names ${FIXTURES}in.json, not on the list`])
     const again = await main(short)
     expect(shape(again).vitest, "what was remembered is no answer for main").toEqual([DATA])
     expect(await again.settle(new Map([[DATA, GREEN]]))).toHaveLength(1)

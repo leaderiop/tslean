@@ -389,6 +389,18 @@ export function startViews(root, directory, textOf = () => SPOILED) {
   }
 }
 
+/**
+ * The files of the worktree that `output` names and `list` does not have, as `a and b`, or null when it names none: then the test kept to itself what it missed. Five are enough to find the
+ * line of the declaration.
+ */
+function unlistedIn(root, output, { looks, lists }) {
+  const has = new Set([...looks, ...lists])
+  const tracked = new Set(git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).split("\0"))
+  const names = (output.match(/[\w@.+/[\]-]+/g) ?? []).map((name) => path.relative(root, path.resolve(root, name.replace(/\.$/, ""))))
+  const missing = [...new Set(names)].filter((name) => name !== "" && tracked.has(name) && !has.has(name)).slice(0, 5)
+  return missing.length === 0 ? null : missing.join(" and ")
+}
+
 /** The record that a proof gives: the result of the first run, with its times, so that a mark or an age that ends that run ends the record too. */
 const ofFirst = (made, { key, startedAt, endedAt, root, commit }) => (made.key === key ? { ...made, startedAt, endedAt, root, commit } : { ...made, none: "an input changed after its first run", key: null })
 
@@ -397,7 +409,7 @@ const ofFirst = (made, { key, startedAt, endedAt, root, commit }) => (made.key =
  * run in a view: then there is no key.
  *
  * `prove: false`: only the first run, and the record says that it is `unproved` (./unproved.mjs). `half`: such a result with these inputs, so only the second run is left. `twice`: a second run that is red
- * is made once more, for who turns red by it. Of a red second run, `refutes` says whose first run it was.
+ * is made once more, for who turns red by it. Of a red second run, `refutes` says whose first run it was, and which files its output names that the list does not have.
  */
 async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, table, kills, limitMs, firstRed, prove = true, half = null, twice = false }) {
   const harm = harmSince(kills)
@@ -435,7 +447,9 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   if (twice && gone.spent === null && !isProof(gone)) gone = await inView({ gone: true }, false)
   // That it did not end, or left a process alive, says nothing about its list.
   if (gone.spent !== null) return { file, red: gone.output.slice(-4000), output: gone.output, ending: endingOf(gone), spent: gone.spent, ms: ms + gone.ms, read }
-  if (!isProof(gone)) return { file, refutes: first ?? { root, commit: commitOf(root) }, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ending: endingOf(gone), ms: ms + gone.ms, read }
+  // A view that did not stay as it was made says nothing about the list.
+  const refutes = isProof(gone) || !whole || worktree(root).names("") !== names ? undefined : { ...(first ?? { root, commit: commitOf(root) }), missing: unlistedIn(root, gone.output, list) }
+  if (!isProof(gone)) return { file, refutes, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ending: endingOf(gone), ms: ms + gone.ms, read }
   if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
   // The files beneath showed through, or files of the list were missing: neither run says what the list is worth.
   if (!whole) none.push("its view was changed while it ran")

@@ -518,8 +518,8 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const unshared = []
   /** The results of first runs that this check has proved: records now, or about to be. */
   const proved = []
-  /** Whose second run was red. */
-  const refuted = []
+  /** Whose second run was red, with what its output says about the list. */
+  const refuted = new Map()
   const load = sampleLoad(loadNow)
   // The key of a record names the packages and tools found at the start. Records are kept only after a second look, at most KEEP_MS
   // later, says that these are still the same: `pnpm install` beside a check must leave no record of a mixture.
@@ -581,8 +581,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     const { output = record.red } = record
     if (record.refutes !== undefined) {
       if (half !== null) removeUnproved(directory, half)
-      refuted.push(file)
-      log(`${LIST_IS_WRONG}${file} is red with nothing but its declared list, so no result of it with these inputs is reused; its first run was at ${record.refutes.commit} in ${record.refutes.root}`)
+      const { missing } = record.refutes
+      const says = missing === null ? "its output names no file that the list does not have" : `its output names ${missing}, not on the list`
+      refuted.set(file, says)
+      log(`${LIST_IS_WRONG}${file} is red with nothing but its declared list: ${says}. No result of it with these inputs is reused; its first run was at ${record.refutes.commit} in ${record.refutes.root}`)
     }
     if (record.red !== undefined) {
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
@@ -671,10 +673,10 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       for (const [file, { kept, took, read }] of redAlone) {
         // A file whose worker died is "passed" in the report of vitest, without a test that ran.
         if (read === null || results?.get(file)?.green !== true || !(results.get(file).counts.passed > 0)) continue
-        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, aloneMs: took, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${refuted.includes(file) ? `${REFUTED}: scripts/lib/declared-inputs.mjs` : inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, ...read, ...declaredMark(file, declared) })
+        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, aloneMs: took, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${refuted.has(file) ? `${REFUTED}: scripts/lib/declared-inputs.mjs` : inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, ...read, ...declaredMark(file, declared) })
       }
       if (broken) return ["the shared modules changed during the run, so no result of a file that ran alone counts: run it again"]
-      return [...(ofMain ? refuted.map((file) => `${file} is red: its declared list in scripts/lib/declared-inputs.mjs is not proved, see above`) : []), ...red.map((file) => `${file} is red: it failed alone, see above`), ...unshared.map((file) => `${file} is red: it does not use ${SHARED_LEAN}, see above`)]
+      return [...(ofMain ? [...refuted].map(([file, says]) => `${file} is red with nothing but its declared list in scripts/lib/declared-inputs.mjs: ${says}`) : []), ...red.map((file) => `${file} is red: it failed alone, see above`), ...unshared.map((file) => `${file} is red: it does not use ${SHARED_LEAN}, see above`)]
     },
   }
 }
