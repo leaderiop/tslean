@@ -3,7 +3,7 @@ id: T-P6-355
 title: "`const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2027-01-01T00:27Z
 size: S
@@ -62,10 +62,23 @@ export const viaName = (n: number): number[] => { const o = { length: n }; retur
 3. The rows `viaName` and `viaParameter` of `external-lossy-arguments` follow.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/array-like-by-name.test.ts packages/translate/test/array-like-by-name.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for a whole length, a fraction and a given index
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/array-like-by-name.test.ts packages/translate/test/array-like-by-name.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for a whole length, a fraction and a given index
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T01:30Z · obj-O7-rev-421 · claimed → review (head 678dcf494, on 228fca16a: T-P6-356 and T-P6-792 are below it)
+- **Did:** `Array.from(o, f)` takes an object with a `length` that has a name when it is exact (R-Exact). One that is not is `TSL-E305`, which says what is missing; it was `TSL-E214`. `//@ exact o` opens it, with its entry in the report.
+- **Where:** `judgeRecord` in `external-operands.ts` reads such a record as one that is written at the call: the `length` is checked as a number, the indexes are handed on unchecked. `readByIndex` (same file) names the operand that must be exact; `exact.ts` asks for it. Lists, sets, maps, strings and tuples are not asked.
+- **Look here first:** whether a value can have an index that its type does not declare and still count as exact. Refused by rules that were there before: a later write of an index or of `length` (E314), `Object.assign` (E313), a write in the callback (E302), a getter and `__proto__` (E214), a list at `{ length: number }` (E305). An interface or a class does not pass TypeScript for `Array.from` (no index signature), so neither comes here.
+- **Rows:** front: 15 accepted, 20 refused, each with its code. Translate: 19 functions equal to Node in real Lean for each whole length (0, `-0`, negative and `NaN` among them); a fraction as the `length` ends the run with `nonIntegral`, a fraction at an index does not.
+- **No row:** a `length` of 2^32 or more. Node throws a `RangeError`; the model has no greatest list, which is realm assumption 9, in the report of each program. It is the same for an object written at the call; this task changes nothing there.
+- **An older test follows:** in `container-of-a-claimed-record`, `fromObjectOther` and `fromObjectIgnored` are accepted now. That test only elaborates them, as it does `fromObject`, since an external has no value there.
+- **Hand mutants:** 9, all killed. Three survived at first and have rows now: each field checked and not only the `length`, any use in the place of `iterate`, and a call that has a model. The first is killed by the comparison with Node alone, not by the unit test.
+- **Specs:** 007 §6 (one clause), the row `TSL-E305` of 008, 013 §3; CCR-EL-805.
+- **Runs on 678dcf494:** type check of the packages and of the tests clean; `record-tsir --check` 606 recordings; the corpus 161 files byte-identical; nine translate test files that lower `Array.from`, and the guard of the front end, 74/74; front hygiene, imports, callers and fixture types ok. Of 14 test files about the lists and the gate, `tests/gate.test.ts` had one red row, a race in that test that T-P6-798 repairs; alone it was green four times.
+- **Not run yet:** the whole suites of tsir and front. They are in the queue, behind the landings; their numbers come in an entry of their own, and `done` waits for them. The whole suite of translate is left to the gate.
+- **Neighbour:** T-P6-261 changes other lines of the `external-lossy-arguments` fixtures. Whoever lands second runs both tests of that name and makes the recordings again.
