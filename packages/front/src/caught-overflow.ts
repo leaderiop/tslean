@@ -2,6 +2,7 @@ import { addReaching, idName, partsOfType, programTypeTable, stronglyConnected, 
 import type { SourceSpan, TsirExpr, TsirParam, TsirProgram, TsirStmt, TsirType, TsirTypeDecl, TsirVisitor, TypeTable } from "@ts-lean/tsir"
 import { REALM_ASSUMPTIONS } from "./ownership/realm.ts"
 import type { DateReliance } from "./ownership/realm.ts"
+import { answersOf } from "./function-sources.ts"
 import type { Body, FunctionSources, Source } from "./function-sources.ts"
 import { completesNormally } from "./tsir-completion.ts"
 import { writeCallOf } from "./value-sources.ts"
@@ -60,6 +61,8 @@ type Lambda = Extract<TsirExpr, { readonly k: "lambda" }>
 const CHAIN = "closures that hold each other"
 /** What a function is given by the calls that do not show which function they call. */
 const UNSHOWN = "what a call gives to a function that it does not show"
+/** What the functions give back that a call can call without showing them. */
+const ANSWERED = "what a function gives back that a call does not show"
 
 /** The closures of a body that can come to hold each other, however the program hands them on (a loop, `reduce`, a list, a field, a function that wraps
  * its argument): each that has a function from around it, `(k) => h(k) + 1`. Not one whose every such function is a `const` that is written as a function,
@@ -147,9 +150,21 @@ export function caughtOverflows(program: TsirProgram, sources: FunctionSources):
       }
     }
   }
-  const takesUnshown = (source: Source): void => {
+  /** The function can be one that a call does not show. */
+  const isUnshown = (source: Source): void => {
     const taker = source === "unknown" ? undefined : takers.get(source.body)
-    for (const param of taker?.params ?? []) if (holdsFunction(param.type)) holderOf(keyIn(taker!.owner, param.id)).given.add(UNSHOWN)
+    if (source === "unknown" || taker === undefined) return
+    for (const param of taker.params) if (holdsFunction(param.type)) holderOf(keyIn(taker.owner, param.id)).given.add(UNSHOWN)
+    for (const answer of answersOf(source.body)) if (holdsFunction(answer.type)) add(ANSWERED, taker.owner, inValue(answer), "given")
+  }
+  /** A built-in can give a callback what it gave back the time before: `fs.reduce((acc, h) => …)`. */
+  const giveBack = (callback: TsirExpr, called: readonly Source[]): void => {
+    if (callback.type.k === "fn" && !holdsFunction(callback.type.result)) return
+    for (const source of called) {
+      const taker = source === "unknown" ? undefined : takers.get(source.body)
+      if (source === "unknown" || taker === undefined) holderOf(UNSHOWN).given.add(ANSWERED)
+      else give([source], answersOf(source.body), taker.owner, false)
+    }
   }
   for (const { id, isCode, scope, walk } of decls) {
     if (isCode) add(id, id, walk)
@@ -160,12 +175,16 @@ export function caughtOverflows(program: TsirProgram, sources: FunctionSources):
         else if (s.k === "forOf" && holdsFunction(s.iterable.type)) add(keyIn(id, s.binding), id, inValue(s.iterable))
       },
       expr: (e) => {
-        if (e.k === "lambda" || (e.k === "var" && sources.appliedAs(e.type) === "function")) for (const source of sources.of(e, scope)) takesUnshown(source)
+        if (e.k === "lambda" || (e.k === "var" && sources.appliedAs(e.type) === "function")) for (const source of sources.of(e, scope)) isUnshown(source)
         if (e.k === "call") give(sources.ofName(e.callee, scope), e.args, id, true)
         if (e.k !== "extCall" && e.k !== "libCall") return
         // A built-in calls a function with what the call has beside it: `[down].map((h) => h(n))`.
         const beside = [...(e.receiver === undefined || e.receiver === null ? [] : [e.receiver]), ...e.args]
-        for (const callback of e.args) if (sources.appliedAs(callback.type) === "function") give(sources.of(callback, scope), beside.filter((given) => given !== callback), id, false)
+        for (const callback of e.args) if (sources.appliedAs(callback.type) === "function") {
+          const called = sources.of(callback, scope)
+          give(called, beside.filter((given) => given !== callback), id, false)
+          giveBack(callback, called)
+        }
         const written = writeCallOf(e)?.operand
         if (written === undefined || written === null) return
         const locals = [...namesOf(inValue(written))].filter((name) => name.startsWith("l:"))

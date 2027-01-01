@@ -1716,7 +1716,7 @@ a `catch`, or with a `finally` that always leaves, and
 A local that can hold a function leads to what each value that it is given names: `const g = down`,
 `const g = (k) => down(k)`, a list of functions. So it does to what a call puts into it: `l.push(down)`, also
 `unshift` and `splice`, and `m.set("a", down)`. The parameter of a callback leads to what its call has beside it:
-`[down].map((h) => …)`. A parameter of the function that the `try` stands in leads to what the calls in the program give it
+`[down].map((h) => …)`, and to what the callback itself gives back, since `reduce` hands that to it the next time. A parameter of the function that the `try` stands in leads to what the calls in the program give it
 (`run(n, down)`), by place. Where a call does not show which function it calls (a parameter, a function out of a list), that is what
 each function can be given that the program uses as a value. A parameter of a function that the `try` only calls adds nothing: the call in the
 `try` shows what it gives. What a recursion is given runs inside it, at any depth. A number that a recursion gave leads nowhere.
