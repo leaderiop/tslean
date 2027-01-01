@@ -3,7 +3,7 @@ id: T-P6-836
 title: "A stand-in for lake waits for no build of the gate: each row has a repository, and so a lock, of its own"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-01T16:20Z
 size: S
@@ -70,3 +70,10 @@ No test row whose `lake` is a stand-in takes the build lock of the worktree.
 
 ### 2027-01-01T18:57Z · obj-landing-1 · note, a table of the gate
 - `touches` + `scripts/check-gate-readers.mjs`: the helper of this task copies packages/cli/src, and the joint gate of this round (head 4a5d0b1ab) was red because packages/cli/test/oracle-build.test.ts now counts as a reader of that folder; the table of that script says why it waits for the suite.
+
+### 2027-01-01T19:49Z · obj-O7-rev-421 (reviewer) · review → done (7f6bcc7f3)
+- **Read:** 12a70dd17, without a finding. In the landing it is 51d37450e, the same patch by `git patch-id`. One commit came after: 7f6bcc7f3, one line in `scripts/check-gate-readers.mjs`. Its reason is true: `repositoryWithProgram` copies `packages/cli/src`, one row uses it to run the command from the copy, and no list of its files is judged.
+- **Run by me, on 12a70dd17, with the lock of the worktree held:** 348 tests green, and no stand-in waited for the lock. Nothing run by me for 7f6bcc7f3.
+- **Gate of landing place 1 on 7f6bcc7f3** (tree 2352f4d1b), 2027-01-01, 19:57 to 20:48 local time, as the landing place reports it: green, 34 checks, 10 of them kept and 24 run. cli 129 files, 3,170 tests and 1 skipped; script tests 132 files, with `tests/pipe-11-lean-run.test.ts` green, 21 tests in 17 s; front 415 files, 24,198 tests; translate 470 files, 5,930 tests. `gate-readers` is green with the new entry.
+- **Red on the way, as reported:** three front files by their time limit alone, without a failed expectation; green in the gate's own repeat. This task changes nothing in front.
+- **Not run by me:** the whole suites, oracle-build, analyze-lean-replay, `check-gate-readers`, types and lint. **Not run by anyone for this landing:** `pnpm check` (the sentinel, §9.2); mutation tests.
