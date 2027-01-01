@@ -3,9 +3,9 @@ id: T-P6-846
 title: "A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-01T23:10Z
 size: M
 priority: critical-path
 depends_on: [T-P6-843]
@@ -21,9 +21,14 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/test/library-object-kind.test.ts"
   - "packages/front/test/fixtures/library-object-kind/**"
-  - "packages/cli/src/**"
+  - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/src/caller-inputs.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
   - "packages/cli/test/**"
-  - "packages/drt/src/**"
+  - "packages/drt/src/as-called.ts"
+  - "packages/drt/src/other-kind.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
   - "packages/translate/test/recorded/**"
   - "fixtures/golden/tsir/**"
   - "fixtures/provenance/**"
@@ -34,7 +39,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-866
 ---
 
 # T-P6-846 — A library object of a caller has a method of its own
@@ -100,3 +105,7 @@ The form of T-P6-843: a located entry at every value of a library object type fr
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T23:10Z · obj-O6 · claim
+- By the coordinator's word this begins on the branch of T-P6-843 (b81bef331), before that has landed. T-P6-843 lands first, then this, then T-P6-844 (a868d9042a7000864).
+- CCR-EL-846 was taken by T-P6-816, so this task has CCR-EL-866.
