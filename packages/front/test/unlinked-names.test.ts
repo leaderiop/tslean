@@ -238,7 +238,7 @@ describe("an ES module that asks a CommonJS file of the project", () => {
     texts.flatMap((text, index) =>
       BY.map((by, way): Files => {
         const ownName = (name: string): string => name.replace(".", `${index}_${way}.`)
-        const own = Object.entries(by).map(([name, asks]) => [ownName(name), asks.replace("./i.cjs", `./${ownName("i.cjs")}`).replace("./p.js", `./${ownName("p.js")}`)])
+        const own = Object.entries(by).map(([name, asks]): readonly [string, string] => [ownName(name), asks.replace("./i.cjs", `./${ownName("i.cjs")}`).replace("./p.js", `./${ownName("p.js")}`)])
         return Object.fromEntries([...Object.entries(beside), [ownName(asked), text], ...own].map(([name, content]) => [`${folder}/${name}`, content]))
       }),
     )
