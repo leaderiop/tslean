@@ -3,7 +3,7 @@ id: T-P6-834
 title: "Three dear tests do not read the translator that they never run"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T15:26Z
 size: S
@@ -42,12 +42,19 @@ They never call the translator, and import all of it, 145 files. So each change 
 
 ## Plan
 
-Imports only. An entry `@ts-lean/translate/without-translation` with what readers of source maps and types need, as `@ts-lean/drt/without-runner` has it. The part of `corpusTarget` that names places and builds goes into a module of its own; the two tests give the steps that extract and translate themselves, as they do now.
+Imports only. `servicesOf`, one line about a type of TSIR, goes to packages/tsir. `readTsirGoldens` and the part of `corpusTarget` that names places and builds go into modules of their own. The two tests give the steps that extract and translate themselves, as they do now.
 
 ## Acceptance
 
-- [ ] None of the three tests loads a module of the translation
-- [ ] No row of a test changes but for the name of that function
+- [x] None of the three tests loads a module of the translation
+- [x] No row of a test changes but for the name of that function
 
 
 ## Handoff log
+
+### 2027-01-01T16:09Z · a091-successor-2 (obj-O3) · claimed → review (code fe48f2165, branch `tsl/T-P6-834`)
+- **Measured in the records:** each of the three read 146 files of packages/translate/src; on fe48f2165 each reads one, defect-log.ts, which the set-up of every test loads.
+- **Not as planned:** the first version gave packages/translate an export more. Its package.json is part of the name of every recorded program in that package, so 452 recordings had a new name. `servicesOf` in packages/tsir needs no export.
+- **Green on fe48f2165:** the seven quick checks; the three tests, 119 rows, each run anew; 13 files that use what moved, 1,125 rows.
+- **To be counted after the landing:** by calculation 10,200 s a day less.
+- Not run: whole suites, `pnpm check`.
