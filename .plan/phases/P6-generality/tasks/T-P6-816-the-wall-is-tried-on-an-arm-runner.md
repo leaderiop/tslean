@@ -28,7 +28,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-846
 ---
 
 # T-P6-816 — The wall is tried on an ARM runner
