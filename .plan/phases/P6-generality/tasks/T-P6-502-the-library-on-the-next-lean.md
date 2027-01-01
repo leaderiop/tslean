@@ -3,7 +3,7 @@ id: T-P6-502
 title: "The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings"
 phase: P6
 lane: lean
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01T07:04Z
 size: M
@@ -63,8 +63,8 @@ Besides that `if_pos` and `if_neg` are deprecated, for `ite_eq_left` and `ite_eq
 3. Empty `scripts/lean-canary-known.txt` once the library builds. (That the canary prints the errors of the log is done by T-P6-501.)
 
 ## Acceptance criteria
-- [ ] `sh scripts/lean-canary.sh <the version of the upgrade>` → `canary: build pass`
-- [ ] A build that fails shows its first error in the output of the canary, by a row
+- [x] `sh scripts/lean-canary.sh <the version of the upgrade>` → `canary: build pass`
+- [x] A build that fails shows its first error in the output of the canary, by a row
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -72,3 +72,28 @@ Besides that `if_pos` and `if_neg` are deprecated, for `ite_eq_left` and `ite_eq
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T08:11Z · obj-O6 · claimed → review
+- Order: the coordinator asked for it before the upgrade: one source for both releases, and a canary that is red for each module that does not build. The pin stays 4.34.0 (H-7).
+- Did:
+  - `String.lean`: the bytes of a text are brought to one form first, by `simp only` with the lemmas that both releases have, and rewritten after.
+  - `External.lean`: the parameter `given` of `indices` is `entries`. `given` is a word of the syntax of contracts in 4.38, as are `requires`, `ensures` and `throws`.
+  - `Loop.lean`: three steps of an induction name their hypotheses from the end, since `fixpoint_induct` of 4.38 has one more.
+  - `if_pos` and `if_neg` are `ite_eq_left` and `ite_eq_right` in `Lib/DateZone.lean`, `Fixpoint.lean` and `Examples/While.lean`; 4.34.0 calls the old names deprecated too.
+  - `scripts/lean-canary.sh` builds `TsLean.Tests` too, and `scripts/lean-canary-known.txt` names no failure any more. A row holds what lake is asked for.
+- Nothing that the library says has changed: of all 5782 constants of `TsLean*`, types, definitions and axioms are identical before and after, compared on 4.34.0 from two builds. The axioms are only `propext`, `Quot.sound` and `Classical.choice`. Not in this comparison: `example`s, which have no name, and the names of parameters, of which `given` is the one that changed.
+- Instruction 2, the names that the translator emits: its list of words (`lean-tokens.ts`) is made by `scripts/gen-lean-tokens.mjs` from the pinned toolchain, and one of the places it tries is the name of a parameter of a `def`. So the generator finds these four words when the pin changes. Read in the source, not run on the candidate.
+- Acceptance:
+  - `sh scripts/lean-canary.sh`, which chose 4.38.0-rc2 → exit 0, `canary: build pass`, 80 deprecation warnings
+  - `lake build TsLean TsLean.Examples TsLean.Tests` on 4.34.0 → exit 0, no deprecation warning
+  - `npx vitest run tests/lean-canary.test.ts` → exit 0, 19 passed
+  - `documents`, `static-steps`, `guards`, `source-readers`, `source-rows`, `test-lists` of the gate → green
+- Tree: 1098159e72451058a38c3b8d122e04535dcf4bdc; base 508587047
+- Baseline-only: no
+- Probes: a false `example` in `TsLean/Tests/Clock.lean`, in a copy on 4.38.0-rc2. What the canary built before (`TsLean TsLean.Examples`) → exit 0, so the old one was green with it. What it builds now → the error of that module, and `canary-known.mjs` exits 1 and prints it. My own time limit ended that build (exit 124) after the error and before the end, so the exit code of lake itself was not seen there.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: commit 3dd096147
+- Deviations: none
+- Open: `TsLeanCorpus` and `TsLeanProofs` were not built on the candidate; the canary does not ask for them. The 80 warnings on 4.38 are not looked at.
+- Next: it changes the library, so it ends most records. It goes with T-P6-728 and T-P6-230 + 236.
