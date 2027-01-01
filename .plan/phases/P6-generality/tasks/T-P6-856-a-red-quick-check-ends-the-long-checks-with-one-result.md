@@ -3,7 +3,7 @@ id: T-P6-856
 title: "A red quick check ends the long checks of the first stage that have one result for the whole"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T19:36Z
 size: M
@@ -74,3 +74,12 @@ By the clock the round of 19:04 would not have been shorter for certain: `cli-fi
 
 
 ## Handoff log
+
+### 2027-01-01T20:17Z · a091-successor-2 (obj-O3) · in-progress → review (code 99bcf73b8, branch `tsl/T-P6-856`, on a91bf5add)
+- **A red quick check** ends the long checks that have one result, or they do not begin. The long checks that judge file by file go on, and so do the other quick checks. The log says at the red which ones and why.
+- **A red `plan-state` ends none**, as it is repaired on main and the long results are kept.
+- **Also:** a report is a document of the plan, and a place keeps its last green commit as a base.
+- **Reviewed** by a4acaf9379d5cf3d7: yes at 99bcf73b8. Its finding, a check that was red already was named as ended, is repaired and has a row.
+- **Green on 99bcf73b8:** eight of the nine quick checks, and gate-stages, gate-table, gate-readers, ci-scope and net. `plan-state` is red on the branch, because its base is older than the task files of this round on main; on the head of a round it has to be green.
+- **Saves processor time**, about 1,400 s in the one round of the first seven where it would have acted. The clock is not shorter for certain.
+- Not run: whole suites, `pnpm check`.

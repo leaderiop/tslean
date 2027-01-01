@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 147 |
 | `claimed` | 17 |
-| `in-progress` | 2 |
+| `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 5 |
+| `review` | 6 |
 | `done` | 1158 |
 | `dropped` | 37 |
 | **total** | **1381** |
@@ -1325,7 +1325,7 @@ Sizes: S = 657, M = 556, L = 168 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-853](phases/P6-generality/tasks/T-P6-853-throw-free-by-a-list-held-against-the-records.md) | The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right | process | M | ★ | T-P6-850 |  | `review` | obj-O3 |
 | [T-P6-854](phases/P6-generality/tasks/T-P6-854-other-kernels-check-the-data.md) | A second kernel can check what `verify` checked | process | L |  | T-P6-474 |  | `todo` | — |
 | [T-P6-855](phases/P6-generality/tasks/T-P6-855-the-recorder-stops-a-call-once-where-its-answer-is-sure.md) | The recorder stops a call once where its answer is sure, and writes nothing down of the run's own folder | process | M | ★ | T-P6-850 |  | `in-progress` | obj-O3 |
-| [T-P6-856](phases/P6-generality/tasks/T-P6-856-a-red-quick-check-ends-the-long-checks-with-one-result.md) | A red quick check ends the long checks of the first stage that have one result for the whole | process | M | ★ | T-P6-853 |  | `in-progress` | obj-O3 |
+| [T-P6-856](phases/P6-generality/tasks/T-P6-856-a-red-quick-check-ends-the-long-checks-with-one-result.md) | A red quick check ends the long checks of the first stage that have one result for the whole | process | M | ★ | T-P6-853 |  | `review` | obj-O3 |
 | [T-P6-857](phases/P6-generality/tasks/T-P6-857-the-programs-of-the-study-for-gate-0.md) | The programs and theorems of the study for gate 0 are in the repository, with one command that runs them and the answers that are expected | evidence | S | ★ | — |  | `claimed` | obj-O1-gate0 |
 | [T-P6-858](phases/P6-generality/tasks/T-P6-858-many-programs-share-their-files.md) | The tests of many programs against Node share their files | process | M | ★ | T-P6-851 |  | `claimed` | obj-O1 |
 | [T-P6-859](phases/P6-generality/tasks/T-P6-859-the-copy-of-effect-that-runs.md) | Which copy of Effect a name belongs to is decided by the file that runs, and not by the name of a folder | front | S | ★ | — |  | `claimed` | obj-O9 |
