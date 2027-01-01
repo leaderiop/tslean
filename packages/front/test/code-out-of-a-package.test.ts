@@ -144,7 +144,9 @@ const LOADS: Readonly<Record<string, readonly [source: string, files: Readonly<R
   "a name that is computed": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `const at = "./a"\nexport const h = async () => (await import(at + ".ts")).L.push(3)\n` }, "2 3", "it loads a file under a name that is computed, which can be any file of the project (x.mjs:2:37)"],
   "`createRequire` under another name": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nexport const h = () => load("./a.ts").L.push(3)\n` }, "2 3", "under a name that is computed, which can be any file of the project (x.mjs:2:14)"],
   "a load between a regular expression and a template": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": "const of = 4\nconst q = of / 2, r = /[`'\"]/\nconst t = `${{ q }.q}${`}`}`\nexport const h = async () => (await import(`./a.ts`)).L.push(q)\n" }, "2 3", "it loads a.ts (x.mjs:4:37)"],
-  "a load after a regular expression with a quote, behind `if (…)`, a block and `await`": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": "if (true) /\"/.test(\"\")\n{ } /'/.test(\"\")\nconst o = { a: { b: 1 } / 2, c: (1) / 2 }\nconst w = async () => { await /`/ }\nexport const h = async () => (await import(\"./a.ts\")).L.push(3)\n" }, "2 3", "it loads a.ts (x.mjs:5:37)"],
+  "a load after a regular expression with a quote, behind `if (…)`": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": "if (true) /`/.test(\"\")\nexport const h = async () => (await import(\"./a.ts\")).L.push(3)\n" }, "2 3", "it loads a.ts (x.mjs:2:37)"],
+  "a load after a regular expression with a quote, behind a block": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": "{ } /`/.test(\"\")\nexport const h = async () => (await import(\"./a.ts\")).L.push(3)\n" }, "2 3", "it loads a.ts (x.mjs:2:37)"],
+  "a load after a regular expression with a quote, behind `await`": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": "const o = { a: { b: 1 } / 2, c: (1) / 2 }, w = async () => { await /`/ }\nexport const h = async () => (await import(\"./a.ts\")).L.push(3)\n" }, "2 3", "it loads a.ts (x.mjs:2:37)"],
   "`module[\"require\"]`": [`import { h } from "./x.cjs"\n${L}${F}`, { "x.d.cts": DTS, "x.cjs": `exports.h = () => module["require"]("./a.ts").L.push(3)\n` }, "2 3", "under a name that is computed, which can be any file of the project (x.cjs:1:26)"],
   "`require` taken out of `module`": [`import { h } from "./x.cjs"\n${L}${F}`, { "x.d.cts": DTS, "x.cjs": `const { require: load } = module\nexports.h = () => load.call(module, "./a.ts").L.push(3)\n` }, "2 3", "under a name that is computed, which can be any file of the project (x.cjs:1:27)"],
 }
@@ -205,6 +207,18 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     expect(codes).toMatchObject({ L: "TSL-E244", read: "TSL-E217", K: "extracted" })
     expect(program.diagnostics.find(({ code }) => code === "TSL-E244")?.message).toContain(says)
   })
+  /** What Node alone does not run: a build or an option comes before it. */
+  const BUILT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    "the source of a file that the compiler makes": { "x.mjs": `import { L } from "./a.js"\n${PUSH}` },
+    "a name without its ending, for a bundler": { "x.mjs": `import { L } from "./a"\n${PUSH}` },
+    "a declaration that `paths` names, and the JavaScript beside it": {
+      "a.ts": `import { h } from "alias"\n${L}${F}`, "lib/n.d.mts": DTS, "lib/n.mjs": `import { L } from "../a.ts"\n${PUSH}`,
+      "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, paths: { alias: ["./lib/n.d.mts"] } }, include: ["*.ts", "*.mts"] }),
+    },
+  }
+  it.each(Object.entries(BUILT))("JavaScript that the project declares and that loads %s: the list is refused", async (_, files) => {
+    expect((await answer(directory({ "a.ts": `import { h } from "./x.mjs"\n${L}${F}`, "x.d.mts": DTS, ...files }))).of).toMatchObject({ L: "TSL-E244", read: "TSL-E217", K: "extracted" })
+  })
   it("such JavaScript gets at what the file that it loads imports, and the state of another file keeps the condition", async () => {
     const dir = directory({
       "a.ts": `import { h } from "./x.mjs"\n${L}${F}`, "x.d.mts": DTS, "x.mjs": `import { give } from "./b.ts"\nexport const h = () => give().push(3)\n`,
@@ -224,6 +238,7 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     "`require.main` and `require.resolve`": { "x.mjs": `${REQUIRE}export const h = () => require.main === undefined && require.resolve("./a.ts")\n` },
     "a package that loads what nobody sees": { "x.mjs": `import "dyn"\nexport const h = () => 1\n`, "node_modules/dyn/package.json": '{ "name": "dyn", "version": "1.0.0", "type": "module", "main": "./i.js" }', "node_modules/dyn/i.js": "export const load = (x) => import(x)\n" },
     "no file behind the declaration": {},
+    "JavaScript beside a file of `declare module`, which is not what it declares": { "a.ts": `import { h } from "nowhere"\n${L}${F}`, "n.d.ts": `declare module "nowhere" { export function h(): unknown }\n`, "n.js": `import { L } from "./a.ts"\n${PUSH}` },
   }
   it.each(Object.entries(KEEPS))("%s: the list keeps the condition alone", async (_, files) => {
     expect(await answer(directory({ "a.ts": `import { h } from "./x.mjs"\n${L}${F}`, "x.d.mts": DTS, ...files }))).toMatchObject({ of: { L: "extracted", read: "extracted" }, under: ["L", "read"] })
