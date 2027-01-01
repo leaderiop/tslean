@@ -26,6 +26,8 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
+  - "tests/builtin-facts-guard.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
