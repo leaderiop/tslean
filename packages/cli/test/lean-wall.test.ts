@@ -248,7 +248,25 @@ describe("the wall", () => {
   })
   it.skipIf(arch() !== "x64")("a kernel without the calls of the 32-bit x86 stops the program that makes one, and that is as good", () => {
     const old = FORBIDDEN["x64"]!.findIndex((each) => each.old)
-    expect([answered(old, 139), answered(old, 126)]).toEqual(["a wall", expect.stringContaining("exit code 126")])
+    const { name, program } = FORBIDDEN["x64"]![old]!
+    /** The trial with an instruction that stops the program (`hlt`) in the place of the two bytes at `at` in the program of this call. */
+    const stoppedAt = (at: number): string => {
+      const wall = openWall({ reads: [], run: (each) => {
+        writeFileSync(join(dirname(each.args[3]!), `call-${old}`), Uint8Array.from([...program.slice(0, at), 0xf4, 0x90, ...program.slice(at + 2)]))
+        const { exit, output } = run(each)
+        expect(output).toContain(`\ncall ${old} 139\n`)
+        return { exit, output }
+      } })
+      if (!("start" in wall)) return wall.reason
+      wall.close()
+      return "a wall"
+    }
+    const call = program.findIndex((byte, i) => byte === 0xcd && program[i + 1] === 0x80)
+    expect(call).toBeGreaterThan(120)
+    // One that is stopped before it speaks, at its first instruction or at the write, was stopped for another reason than its call.
+    const other = `it could not be tried whether the calls to the keyrings of the kernel are refused behind it (${name}: exit code 139)`
+    expect([call, 120, 120 + 5 + 5 + 7 + 5].map(stoppedAt)).toEqual(["a wall", other, other])
+    expect(answered(old, 126)).toContain("exit code 126")
   })
 
   /** Runs what is asked where no program of `dir` may be started. */

@@ -105,7 +105,7 @@ function filterBytes(): Uint8Array {
 /** A call that the filter forbids, and a program that makes it. */
 export interface ForbiddenCall {
   readonly name: string
-  /** It goes by the table of the 32-bit x86. A kernel that has none stops the program instead. */
+  /** It goes by the table of the 32-bit x86. A kernel that has none stops the program instead, so this one says {@link AT_THE_CALL} just before. */
   readonly old: boolean
   readonly program: Uint8Array
 }
@@ -115,6 +115,8 @@ export interface ForbiddenCall {
 const [NOT_PERMITTED, ANSWERED] = [42, 43]
 /** What a shell says of a program that the system stopped for an invalid access (SIGSEGV). */
 const STOPPED = 139
+/** The line of a program that came as far as its call: what was stopped without it was stopped for another reason. */
+const AT_THE_CALL = "at the call"
 
 const words = (...values: readonly number[]): readonly number[] => values.flatMap((value) => [value & 255, (value >>> 8) & 255, (value >>> 16) & 255, value >>> 24])
 
@@ -131,14 +133,25 @@ function programOf(machine: number, code: readonly number[]): Uint8Array {
   ])
 }
 
+/** `code`, and before it the line {@link AT_THE_CALL}. */
+function speaking(code: readonly number[]): readonly number[] {
+  const text = [...new TextEncoder().encode(`${AT_THE_CALL}\n`)]
+  return [
+    0xb8, ...words(1), 0xbf, ...words(1), // eax = 1 (write), edi = 1
+    0x48, 0x8d, 0x35, ...words(7 + code.length), // rsi = where the text is, counted from the next instruction
+    0xba, ...words(text.length), 0x0f, 0x05, // edx = its length; syscall
+    ...code, ...text,
+  ]
+}
+
 /** Makes the call `number` with nothing but zeros, which no keyring answers with a change, and ends with what came of it. */
-const onX86 = (number: number, old = false): Uint8Array => programOf(0x3e, [
+const onX86 = (number: number, old = false): Uint8Array => programOf(0x3e, (old ? speaking : (code: readonly number[]) => code)([
   0x31, 0xff, 0x31, 0xf6, 0x31, 0xd2, 0x45, 0x31, 0xd2, 0x45, 0x31, 0xc0, 0x31, 0xdb, 0x31, 0xc9, // edi, esi, edx, r10d, r8d, ebx, ecx = 0
   0xb8, ...words(number), ...(old ? [0xcd, 0x80] : [0x0f, 0x05]), // eax = number; int 0x80, or syscall
   0xbf, ...words(NOT_PERMITTED), 0x83, 0xf8, 0xff, 0x74, 5, // edi = 42; when eax is -1 (EPERM), over the next
   0xbf, ...words(ANSWERED), // edi = 43
   0xb8, ...words(60), 0x0f, 0x05, // exit
-])
+]))
 const onArm = (number: number): Uint8Array => programOf(0xb7, words(
   ...[0, 1, 2, 3, 4].map((register) => 0xd2800000 + register), // x0 to x4 = 0
   0xd2800008 + number * 32, 0xd4000001, // x8 = number; svc
@@ -295,8 +308,9 @@ function probe(wall: Wall, reads: readonly string[], own: string, sh: string, ru
   if (other !== undefined) return `${other.at} was seen behind it`
   // What is tried is what we claim: whose filter refuses a call does not matter, and that there is one more filter says nothing.
   for (const [i, { name: call, old }] of calls.entries()) {
-    const said = lines.find((line) => line.startsWith(`call ${i} `))?.slice(`call ${i} `.length)
-    if (said === `${NOT_PERMITTED}` || (old && said === `${STOPPED}`)) continue
+    const at = lines.findIndex((line) => line.startsWith(`call ${i} `))
+    const said = lines[at]?.slice(`call ${i} `.length)
+    if (said === `${NOT_PERMITTED}` || (old && said === `${STOPPED}` && lines[at - 1] === AT_THE_CALL)) continue
     if (said === `${ANSWERED}`) return `the calls to the keyrings of the kernel are not refused behind it (${call})`
     return `it could not be tried whether the calls to the keyrings of the kernel are refused behind it (${call}: exit code ${said ?? "unknown"})`
   }

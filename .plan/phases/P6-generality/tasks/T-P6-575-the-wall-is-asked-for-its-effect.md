@@ -66,16 +66,16 @@ What is claimed is the effect. When a container around `verify` refuses these ca
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
 ### 2027-01-01T08:58Z · obj-O9 · claimed → review
-- Did: the probe no longer counts filters. `wall.ts` writes one small program for each call that the filter forbids (`add_key`, `request_key`, `keyctl`), and the probe runs them behind the wall. Only "not permitted" (EPERM) holds the wall; "answered" and a program that did not start give no wall, each with its own reason. On x86-64 each call is also made by the x32 numbers and by the 32-bit way (`int 0x80`), which the filter forbids too. On AArch64 there is one way, and there is **no wall there** until somebody has run the trial on such a machine (order of the coordinator). `docs/cli.md` and `docs/getting-started.md` say so. Spec: EL-COMP-013 §1.2 (CCR-EL-828).
+- Did: the probe no longer counts filters. `wall.ts` writes one small program for each call that the filter forbids (`add_key`, `request_key`, `keyctl`), and the probe runs them behind the wall. Only "not permitted" (EPERM) holds the wall; "answered" and a program that did not start give no wall, each with its own reason. On x86-64 each call is also made by the x32 numbers and by the 32-bit way (`int 0x80`), which the filter forbids too. A kernel without the 32-bit calls stops that program (exit 139); this is taken as good only when the program said "at the call" just before, so a crash for another reason gives no wall. On AArch64 there is one way, and there is **no wall there** until somebody has run the trial on such a machine (order of the coordinator). `docs/cli.md` and `docs/getting-started.md` say so. Spec: EL-COMP-013 §1.2 (CCR-EL-828).
 - The count is gone (instruction 3): a container that forbids the calls itself is as good, and the count would have refused it.
 - Acceptance:
   - A `bwrap` that drops our filter and sets one that allows everything gives no wall. With the `wall.ts` of 10ffcdb3b it gives one.
   - Under an outer filter that refuses the calls, and under one that allows them, the right `bwrap` gives a wall.
   - For each call and each way to make it, a filter that lets only this one through gives no wall.
-  - `npx vitest run packages/cli/test/lean-wall.test.ts packages/cli/test/walled-build.test.ts packages/cli/test/kept-library.test.ts tests/spec-changes.test.ts tests/import-layers.test.ts` exit 0, 173 tests; type check of packages and tests green. The rule for AArch64 came after that run: `lean-wall.test.ts -t "the wall"` ran again, 39 tests green.
+  - `npx vitest run packages/cli/test/lean-wall.test.ts packages/cli/test/walled-build.test.ts packages/cli/test/kept-library.test.ts tests/spec-changes.test.ts tests/import-layers.test.ts` exit 0, 173 tests; type check of packages and tests green. The rule for AArch64 came after that run: `lean-wall.test.ts -t "the wall"` ran again, 39 tests green, and once more after the program of the 32-bit call got its line.
 - Tree: 44def98f83b54c9e170c81127a305a9ba623135f; base 10ffcdb3b
 - Baseline-only: no
-- Probes: 20 mutants by hand on the new lines, 19 killed. One lives: without `2>/dev/null` around a program, the words of the shell about a program that died would stand in the output; no answer changes.
+- Probes: 24 mutants by hand on the new lines, 23 killed. One lives: without `2>/dev/null` around a program, the words of the shell about a program that died would stand in the output; no answer changes.
 - Cost: one trial of the wall took about 115 ms, and about 180 ms before, on the loaded machine.
 - Where programs of the folder may not be started: the programs lie in the `/tmp` of the wall, which the wall makes itself, so `noexec` on the folder outside takes the wall from nobody.
 - Regenerated artifacts: none

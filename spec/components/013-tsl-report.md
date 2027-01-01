@@ -250,7 +250,8 @@ mounted outside too. The probe also makes each call to the kernel's keyrings
 program can use: on x86-64 its own, that of x32 and that of the 32-bit x86. Each has to
 be answered with "not permitted" (T-P6-575). Whose filter refuses it does not
 matter, so a container that forbids these calls is as good as our own filter; a
-kernel without the table of the 32-bit x86 stops the program, and that holds too. On
+kernel without the table of the 32-bit x86 stops the program, and that holds too when
+the program said just before that it is at its call. On
 another machine than x86-64 there is no wall. For AArch64 the filter and the
 programs are written, but the programs were never run on such a machine, only read
 with a disassembler; so nothing shows that the trial works there, and it has no wall
