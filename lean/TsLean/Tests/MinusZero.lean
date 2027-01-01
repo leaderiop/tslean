@@ -309,6 +309,15 @@ theorem JsMap.ofEntriesM_zero (es : List (JsKey × α)) : (JsMap.ofEntriesM es :
     | nil => intro _; rfl
     | cons p es ih => intro acc; simp only [Array.reduceM, List.map_cons, entry, ← JsMap.setM_zero, ih]
   exact h es _
+private theorem canonical_num (a : JsNum) : (JsKey.num a).canonical = .num a.fold := by cases a <;> rfl
+/-- A list with -0 is not one of whole numbers alone: the builders below take the way of every other list for it. -/
+theorem DistinctKeys.wholeNumbers_zero (xs : List JsNum) : DistinctKeys.wholeNumbers xs = if .negZero ∈ xs then none else DistinctKeys.wholeNumbers (xs.map JsNum.fold) := by
+  induction xs with
+  | nil => rfl
+  | cons a r ih => by_cases h : .negZero ∈ r <;> cases a <;> simp [TsLean.DistinctKeys.wholeNumbers, JsNum.fold, ih, h]
+theorem JsMap.ofNumbersM_zero (es : List (JsNum × α)) : (JsMap.ofNumbersM es : JsResult ε _) = JsMap.ofNumbersM (es.map fun p => (p.1.fold, p.2)) := by
+  rw [JsMap.ofNumbersM_eq, JsMap.ofNumbersM_eq, JsMap.ofEntriesM_zero]
+  simp only [List.map_map, Function.comp_def, entry, canonical_num]
 theorem JsMap.isIndexEntry_zero (p : JsKey × α) : JsMap.isIndexEntry p = JsMap.isIndexEntry (entry p) := by obtain ⟨k, v⟩ := p; cases k <;> first | rfl | (next a => cases a <;> rfl)
 theorem JsMap.entryIndex_zero (p : JsKey × α) : JsMap.entryIndex p = JsMap.entryIndex (entry p) := by obtain ⟨k, v⟩ := p; cases k <;> first | rfl | (next a => cases a <;> rfl)
 theorem JsMap.indexLe_zero (p q : JsKey × α) : JsMap.indexLe p q = JsMap.indexLe (entry p) (entry q) := by simp only [TsLean.JsMap.indexLe, ← JsMap.entryIndex_zero]
@@ -335,6 +344,9 @@ theorem JsSet.ofValuesM_zero (ks : List JsKey) : (JsSet.ofValuesM ks : JsResult 
     | nil => intro _; rfl
     | cons p es ih => intro acc; simp only [Array.reduceM, List.map_cons, ← JsSet.addM_zero, ih]
   exact h ks _
+theorem JsSet.ofNumbersM_zero (xs : List JsNum) : (JsSet.ofNumbersM xs : JsResult ε _) = JsSet.ofNumbersM (xs.map JsNum.fold) := by
+  rw [JsSet.ofNumbersM_eq, JsSet.ofNumbersM_eq, JsSet.ofValuesM_zero]
+  simp only [List.map_map, Function.comp_def, canonical_num]
 
 /-! ### Values of type `unknown` -/
 
