@@ -63,6 +63,13 @@ The form of T-P6-843: a located entry at every value of a library object type fr
 - The types of Effect (Option, Either, Chunk, HashMap and so on) are looked at: a value from outside can be an object made by hand that type checks. So is a factory from a package.
 - Nothing falls between this task and T-P6-843: dictionaries and records with a function field are named there or here.
 
+**A value that holds itself (coordinator, 2027-01-01).** `last(l: Link)` walks `next` until `null`; "ends for every `l`" is PROVEN, and Node never returns for `ring.next = ring`, which has the declared type without a cast (`gate0/theorems/t15-a-value-that-holds-itself` in `tsl-gate0-study`). A type in Lean is a finite tree, so every theorem about such a value assumes that there is no ring, `last l = pure (f l)` as well. EL-COMP-007 §5a says it for the visited set only.
+- A located entry, "holds itself nowhere: it is a finite tree", at every theorem whose argument from outside has a type that can reach itself: through lists, dictionaries, unions, other records, and what a handed-in function gives back.
+- For an `unknown`, one exact sentence in `c:callers`.
+- Count both before the code. Where the located entry stands at more than about 100 of the 956 recorded theorems, the coordinator is told, and the sentence holds for all.
+- Show that each way in which a program could make a ring itself is refused: a field written later, a closure, a getter, a list put into itself.
+- The same value held twice without a ring, `{ a: x, b: x }`, needs no entry as long as nothing asks `===` of objects. Say how `===` of two such fields is answered.
+
 ## Instructions
 1. Make the table first and send it to the coordinator before the code. One line for each of `Map`, `Set`, `ReadonlyMap`, `ReadonlySet`, `WeakMap`, `Date`, `Error` and its subclasses, `RegExp`, `Promise`, the typed arrays, a list and a `ReadonlyArray` (a class that extends `Array`; an own `map` or `Symbol.iterator`), `URL`, and whatever else has a model. Each with Node beside it, and which entry excludes the value today.
 2. Classes of the program in the same table: `class A { f() { return 1 } }` and `g(a: A) = a.f()` with a caller's `class B extends A` that has another `f`; a getter in the place of a field; a field to which a `Proxy` gives a changing value.
