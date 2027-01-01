@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import { cpSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -7,7 +8,7 @@ import { workspaceMarks } from "../src/lean/judge.ts"
 import { proofBuild } from "../src/lean/package-copy.ts"
 import { importsOf } from "../src/lean/proof-build.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
-import { REPO, removeScratch, verifyInProcess } from "./support/verify-run.ts"
+import { CLI, ENV, REPO, removeScratch, verifyInProcess } from "./support/verify-run.ts"
 import { folder, project, put, shell } from "./support/walled-library.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
@@ -15,6 +16,10 @@ await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-472: the code of a proof library runs behind a wall. Every attempt to do harm here is a mark in a folder that the test made. */
 
+const start = spawn as unknown as (path: string, args: readonly string[], options: { readonly env: Readonly<Record<string, string | undefined>>; readonly stdio: "ignore" }) => {
+  kill(signal: "SIGINT" | "SIGTERM" | "SIGKILL"): void
+  on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+}
 removeScratch()
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -67,6 +72,32 @@ describe("what is built, and in which order", () => {
 })
 
 describe("a real verify", { timeout: 900_000 }, () => {
+  // The library sleeps while it is built: 90 s, and then it ends by itself. The limit is for each call, so the builds before it have to be done in less.
+  it.each([["is interrupted", "SIGINT"], ["is asked to end", "SIGTERM"], ["is killed", "SIGKILL"], ["comes to its limit", null]] as const)("that %s leaves no code of the library behind", async (_, signal) => {
+    const length = `90.${process.pid}${String(signal).length}`
+    const sleeping = (): number => readdirSync("/proc").filter((pid) => /^\d+$/.test(pid)).filter((pid) => {
+      try {
+        return readFileSync(`/proc/${pid}/cmdline`, "utf8") === `sleep\0${length}\0`
+      } catch {
+        return false // It ended meanwhile.
+      }
+    }).length
+    const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
+    const { args } = project(shell(`sleep ${length}`))
+    const child = start(process.execPath, ["--experimental-strip-types", CLI, "verify", ...args, ...(signal === null ? ["--lake-timeout", "60"] : [])], { env: { ...ENV, TSL_BUILD_STORE: "off" }, stdio: "ignore" })
+    let over = false
+    const ended = new Promise<readonly [number | null, string | null]>((done) => child.on("exit", (...how) => {
+      over = true
+      done(how)
+    }))
+    for (let i = 0; i < 6000 && !over && sleeping() === 0; i += 1) await pause(100)
+    expect(sleeping()).toBe(1)
+    if (signal !== null) child.kill(signal)
+    expect(await ended).toEqual(signal === null ? [1, null] : [null, signal])
+    for (let i = 0; i < 20 && sleeping() > 0; i += 1) await pause(100)
+    expect(sleeping()).toBe(0)
+  })
+
   it("`--gate` takes no result that rests on trust", () => {
     expect(parseVerifyArgs(["--gate", "--trust-proof-build"])).toBe("--gate accepts no result that rests on --trust-proof-build")
     expect(parseVerifyArgs(["--trust-proof-build"])).toMatchObject({ gate: false, trustProofBuild: true })

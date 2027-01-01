@@ -1,4 +1,5 @@
-import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { spawn as nodeSpawn } from "node:child_process"
+import { chmodSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
 import { arch, homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -16,6 +17,12 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
+interface Started {
+  readonly pid?: number
+  kill(signal: "SIGKILL"): void
+  on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+}
+const spawn = nodeSpawn as unknown as (path: string, args: readonly string[], options: { readonly env?: Readonly<Record<string, string>>; readonly detached?: true; readonly stdio: "ignore" }) => Started
 const run = ({ path, args, env }: Walled): { readonly exit: number; readonly output: string } => {
   const { code, stdout, stderr } = runCommand(path, args, { env })
   return { exit: code, output: stdout + stderr }
@@ -102,30 +109,148 @@ describe("the wall", () => {
     }
   })
 
-  it("ends with the one who called it, also when that one is killed", async () => {
+  const refusal = (reads: readonly string[] = []): string => (openWall({ reads, run }) as NoWall).reason
+  const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
+  /** Writes a letter each tenth of a second, in a session of its own too, and ends by itself after 15 s, whatever happens. */
+  const BEATS = "for k in 1 2; do setsid sh -c 'i=0; while [ $i -lt 150 ]; do echo x >> beat; sleep 0.1; i=$((i+1)); done' >/dev/null 2>&1 & done; wait"
+  const beats = (dir: string): number => exists(join(dir, "beat")) ? readFileSync(join(dir, "beat"), "utf8").length : 0
+  /** How many of these folders still get letters. */
+  const goOn = async (dirs: readonly string[]): Promise<number> => {
+    await pause(500)
+    const before = dirs.map(beats)
+    await pause(1000)
+    return dirs.filter((dir, i) => beats(dir) > before[i]!).length
+  }
+  /** The folder of a wall itself. */
+  const own = (wall: Wall): string => dirname(wall.start("/bin/true", [], { cwd: "/" }).args.find((arg) => arg.endsWith("/filter"))!)
+  /** The processes, but this one, that have a file below `dir` open, also one without a name any more, as the pipe of a call: what is left of it. */
+  const left = (dir: string): readonly string[] => readdirSync("/proc").filter((pid) => /^\d+$/.test(pid) && Number(pid) !== process.pid).filter((pid) => {
+    try {
+      return readdirSync(`/proc/${pid}/fd`).some((fd) => readlinkSync(`/proc/${pid}/fd/${fd}`).startsWith(`${dir}/`))
+    } catch {
+      return false // It ended meanwhile, or is another user's.
+    }
+  })
+  /** Starts a call and kills it after `ms`: itself, the group that it leads (as `verify` does at its limit), or the one who waits for it. */
+  const killedAfter = async ({ path, args, env }: Walled, ms: number, whom: "call" | "group"): Promise<void> => {
+    const child = spawn(path, args, { env, detached: true, stdio: "ignore" })
+    const ended = new Promise<void>((done) => child.on("exit", () => done()))
+    await pause(ms)
+    process.kill(whom === "group" ? -child.pid! : child.pid!, "SIGKILL")
+    await ended
+  }
+  it.each(["call", "group"] as const)("ends when the %s is killed while it runs, each of ten times", { timeout: 120_000 }, async (whom) => {
+    const wall = open()
+    const dirs = Array.from({ length: 10 }, folder)
+    await Promise.all(dirs.map(async (dir) => {
+      const child = wall.start("/bin/sh", ["-c", BEATS], { cwd: dir, writes: [dir] })
+      const call = spawn(child.path, child.args, { env: child.env, detached: true, stdio: "ignore" })
+      const ended = new Promise<void>((done) => call.on("exit", () => done()))
+      for (let i = 0; i < 600 && beats(dir) === 0; i += 1) await pause(50)
+      process.kill(whom === "group" ? -call.pid! : call.pid!, "SIGKILL")
+      await ended
+    }))
+    expect(dirs.filter((dir) => beats(dir) === 0)).toEqual([])
+    expect(await goOn(dirs)).toBe(0)
+    expect(left(own(wall))).toEqual([])
+    wall.close()
+  })
+
+  it("ends when the call is killed while the wall is made, at 30 moments", { timeout: 120_000 }, async () => {
+    const wall = open()
+    const begin = performance.now()
+    const first = folder()
+    run(wall.start("/bin/sh", ["-c", "echo x > beat"], { cwd: first, writes: [first] }))
+    const whole = performance.now() - begin
+    const dirs: string[] = []
+    for (let i = 1; i <= 30; i += 1) {
+      const dir = folder()
+      dirs.push(dir)
+      await killedAfter(wall.start("/bin/sh", ["-c", BEATS], { cwd: dir, writes: [dir] }), whole * i / 20, i % 2 === 0 ? "call" : "group")
+    }
+    // Some were killed before the program began and some after.
+    expect(dirs.filter((dir) => beats(dir) > 0).length).toBeGreaterThan(0)
+    expect(await goOn(dirs)).toBe(0)
+    expect(left(own(wall))).toEqual([])
+    wall.close()
+  })
+
+  it("ends when the process that waits for the call is killed while the wall is made, at 30 moments", { timeout: 180_000 }, async () => {
+    const source = (name: string): string => JSON.stringify(new URL(`../src/lean/${name}.ts`, import.meta.url).href)
+    /** Starts a call as `verify` does, on the list of its watchdog, and kills itself. */
+    const caller = `const { openWall } = await import(${source("wall")}); const { watchedCommand } = await import(${source("helper-watch")})
+      const { spawn, spawnSync } = await import("node:child_process")
+      const wall = openWall({ reads: [], run: ({ path, args, env }) => { const r = spawnSync(path, args, { env, encoding: "utf8" }); return { exit: r.status, output: r.stdout + r.stderr } } })
+      if (!("start" in wall)) throw new Error(wall.reason)
+      const [dir, script, part] = process.argv.slice(1)
+      const call = (script) => { const { path, args, env } = wall.start("/bin/sh", ["-c", script], { cwd: dir, writes: [dir] }); const on = watchedCommand(path, args); return [on.command, on.args, { env, detached: true, stdio: ["ignore", "ignore", "ignore", on.fd] }] }
+      const begin = performance.now(); spawnSync(...call("exit 0")); const whole = performance.now() - begin
+      spawn(...call(script)); setTimeout(() => process.kill(process.pid, "SIGKILL"), whole * part)`
+    const temporary = folder()
+    const dirs: string[] = []
+    for (let i = 1; i <= 30; i += 1) {
+      const dir = folder()
+      dirs.push(dir)
+      const child = spawn(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", caller, dir, BEATS, String(i / 20)], { env: { ...ENV, TMPDIR: temporary } as Record<string, string>, stdio: "ignore" })
+      expect(await new Promise((done) => child.on("exit", (_, signal) => done(signal)))).toBe("SIGKILL")
+    }
+    expect(dirs.filter((dir) => beats(dir) > 0).length).toBeGreaterThan(0)
+    expect(await goOn(dirs)).toBe(0)
+    expect(left(temporary)).toEqual([])
+  })
+
+  it("a program that wants to go on finds nothing that it could hold: no descriptor, and no process but its own", { timeout: 60_000 }, async () => {
     const dir = folder()
     const wall = open()
-    const { path, args, env } = wall.start("/bin/sh", ["-c", "setsid sh -c 'i=0; while [ $i -lt 600 ]; do echo x >> beat; sleep 0.1; i=$((i+1)); done' >/dev/null 2>&1 & sleep 60"], { cwd: dir, writes: [dir] })
-    // `timeout` kills the first process alone, as nothing else outside the wall can be asked to end those behind it.
-    runCommand("timeout", ["--foreground", "--signal=KILL", "2", path, ...args], { env, limitMs: 30_000 })
+    const { path, args, env } = wall.start("/bin/sh", ["-c", `trap '' HUP INT TERM PIPE
+      ls /proc/1/fd > fds; ls /proc | grep -c '^[0-9]' > seen
+      for f in /proc/[0-9]*/fd/*; do (exec 3<>"$f" 4<"$f" && sleep 15) & done 2>/dev/null
+      kill -KILL -1; nsenter --target 1 --pid true 2>/dev/null; ${BEATS}`], { cwd: dir, writes: [dir] })
+    const call = spawn(path, args, { env, detached: true, stdio: "ignore" })
+    const ended = new Promise<void>((done) => call.on("exit", () => done()))
+    for (let i = 0; i < 400 && beats(dir) === 0; i += 1) await pause(50)
+    expect(beats(dir)).toBeGreaterThan(0)
+    call.kill("SIGKILL")
+    await ended
+    // Without a pipe in the script: the shell, which is the first process, would hold it for a moment.
+    expect(readFileSync(join(dir, "fds"), "utf8")).toBe("0\n1\n2\n")
+    expect(Number(readFileSync(join(dir, "seen"), "utf8"))).toBeLessThan(6)
+    expect(await goOn([dir])).toBe(0)
     wall.close()
-    const size = (): number => readFileSync(join(dir, "beat"), "utf8").length
-    await new Promise((done) => setTimeout(done, 300))
-    const before = size()
-    expect(before).toBeGreaterThan(0)
-    await new Promise((done) => setTimeout(done, 1000))
-    expect(size()).toBe(before)
+  })
+
+  it("is none where nothing would end the program behind it, and says what is missing", () => {
+    const at = folder()
+    const asked = (name: string, script: string): string => {
+      put(at, { [name]: `#!/bin/sh\n${script}\n` })
+      chmodSync(join(at, name), 0o755)
+      vi.stubEnv("PATH", `${at}:${ENV.PATH}`)
+      const said = refusal()
+      rmSync(join(at, name))
+      vi.unstubAllEnvs()
+      return said
+    }
+    expect(asked("nsenter", "echo 'nsenter: reassociate to namespace failed: Operation not permitted' >&2; exit 1")).toBe("the system refused it (exit code 1): nsenter: reassociate to namespace failed: Operation not permitted")
+    // Only the outer namespace is refused.
+    expect(asked("bwrap", 'case "$*" in *" --info-fd 3 "*) echo "bwrap: no outer one" >&2; exit 1;; esac; exec /usr/bin/bwrap "$@"')).toBe("the system refused it (exit code 1): bwrap: no outer one")
+    // It ends before the program behind the wall is started.
+    expect(asked("bwrap", 'case "$*" in *" --info-fd 3 "*) /usr/bin/bwrap "$@" </dev/null;; *) exec /usr/bin/bwrap "$@";; esac')).toMatch(/^the system refused it \(exit code \d+\): /)
+    // Without the program itself: this one is run where a file that is no program lies over it.
+    const code = `const { openWall } = await import(${JSON.stringify(new URL("../src/lean/wall.ts", import.meta.url).href)}); console.log(openWall({ reads: [], run: () => { throw new Error("started") } }).reason)`
+    const hidden = readdirSync("/usr/bin").includes("nsenter") ? "/usr/bin/nsenter" : "/bin/nsenter"
+    const { stdout } = runCommand("/usr/bin/bwrap", ["--dev-bind", "/", "/", "--ro-bind", "/dev/null", hidden, process.execPath, "--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", code], { env: { ...ENV, PATH: "/usr/bin" } })
+    expect(stdout.trim()).toBe("nothing would end the program behind it when the run is stopped: nsenter (packages util-linux and coreutils) not found")
   })
 
   const perl = ["/usr/bin/perl", "/bin/perl"].find((path) => exists(path))
   const machine = runCommand("uname", ["-m"]).stdout.trim()
-  it.skipIf(perl === undefined || !/^(?:x86_64|aarch64)$/.test(machine))("refuses the calls to the keyrings of the kernel, and no other", () => {
+  const noCalls = perl === undefined || !/^(?:x86_64|aarch64)$/.test(machine)
+  it.skipIf(noCalls)("refuses the calls to the keyrings of the kernel, and no other", () => {
     const calls = machine === "x86_64" ? [248, 249, 250, 39] : [217, 218, 219, 172]
     // The last one asks for the number of the process.
     expect(behind(`exec ${perl} -e 'for my $n (${calls.join(",")}) { my $r = syscall($n, 0, 0, 0, 0, 0); print $r > 0 ? "yes " : 0 + $!, " " }'`)).toBe("1 1 1 yes")
   })
 
-  const refusal = (reads: readonly string[] = []): string => (openWall({ reads, run }) as NoWall).reason
   /** A `bwrap` whose arguments, one on a line, `sed` changed before. When that changed nothing, the arguments are somewhere else now, and
    * the row would try the wall as it is: then the refusal says so. */
   const edited = (script: string): string => {
@@ -141,7 +266,7 @@ describe("the wall", () => {
       ['while [ "$1" != -- ]; do shift; done; shift; exec "$@"', "a folder that is only read could be written behind it"],
       [edited("s/^--ro-bind$/--bind/"), "a folder that is only read could be written behind it"],
       [edited("/^--unshare-all$/d"), "--as-pid-1 requires --unshare-pid"],
-      [edited("/^--unshare-all$/d; /^--as-pid-1$/d"), "the program behind it is not in a namespace of its own (pid)"],
+      [edited("/^--unshare-all$/d; /^--as-pid-1$/d"), "the program behind it is not in a namespace of its own (net)"],
       [edited("/^--as-pid-1$/d"), "the program behind it is not the first process there"],
       [`exec ${real} --share-net "$@"`, "is not in a namespace of its own"],
       [edited("/^--seccomp$/,/^9$/d"), "the calls to the keyrings of the kernel are not refused behind it"],
@@ -167,9 +292,12 @@ describe("the wall", () => {
   const ALLOW = [0x06, 0, 0, 0x7fff0000] as const
   /** A `bwrap` that puts this filter in the place of ours. */
   const withFilter = (file: string): string => `exec 9<'${file}'; exec /usr/bin/bwrap "$@"`
-  /** Runs what is asked under a filter of its own, as a container does. */
+  /** Runs what is asked under a filter of its own, as a container does. Not behind another `bwrap`: the AppArmor profile of Ubuntu 26.04 lets
+   * nothing behind a wall make one. The calls are `prctl` with PR_SET_NO_NEW_PRIVS and with PR_SET_SECCOMP. */
   const under = (filter: string) => (each: Walled): ReturnType<typeof run> =>
-    run({ path: "/bin/sh", args: ["-c", 'exec 7<"$1"; shift; exec /usr/bin/bwrap --bind / / --dev-bind /dev /dev --seccomp 7 -- "$@"', "outer", filter, each.path, ...each.args], env: each.env })
+    run({ path: perl!, args: ["-e", `my $prctl = ${machine === "x86_64" ? 157 : 167}; open(my $file, "<:raw", shift) or die; read($file, my $rules, 1 << 16); close($file);
+      my $filter = pack("S x![P] P", length($rules) / 8, $rules);
+      syscall($prctl, 38, 1, 0, 0, 0) == 0 && syscall($prctl, 22, 2, $filter, 0, 0) == 0 or die "no filter: $!"; exec { $ARGV[0] } @ARGV`, filter, each.path, ...each.args], env: each.env })
   /** The filter of the wall itself. */
   const ours = (): string => {
     const file = join(folder(), "filter")
@@ -184,7 +312,7 @@ describe("the wall", () => {
     expect(refusal()).toBe("the calls to the keyrings of the kernel are not refused behind it (add_key)")
   })
 
-  it("under a filter from outside, which refuses the calls or allows them, it is one; and when that one refuses them, ours is not missed", () => {
+  it.skipIf(noCalls)("under a filter from outside, which refuses the calls or allows them, it is one; and when that one refuses them, ours is not missed", () => {
     const wallUnder = (filter: string): string => {
       const wall = openWall({ reads: [folder()], run: under(filter) })
       if (!("start" in wall)) return wall.reason
@@ -244,7 +372,7 @@ describe("the wall", () => {
     /** The trial with an instruction that stops the program (`hlt`) in the place of the two bytes at `at` in the program of this call. */
     const stoppedAt = (at: number): string => {
       const wall = openWall({ reads: [], run: (each) => {
-        writeFileSync(join(dirname(each.args[3]!), `call-${old}`), Uint8Array.from([...program.slice(0, at), 0xf4, 0x90, ...program.slice(at + 2)]))
+        writeFileSync(join(dirname(each.args.find((arg) => arg.endsWith("/filter"))!), `call-${old}`), Uint8Array.from([...program.slice(0, at), 0xf4, 0x90, ...program.slice(at + 2)]))
         const { exit, output } = run(each)
         expect(output).toContain(`\ncall ${old} 139\n`)
         return { exit, output }
@@ -318,7 +446,8 @@ describe("the wall", () => {
       words.push(...each.args)
       return run({ ...each })
     } }) as NoWall
-    expect([reason, readdirSync(outside)]).toEqual(["/tmp was seen behind it", []])
+    // Where the folder of the wall lies in `/tmp`, `bwrap` makes empty folders there to show it.
+    expect([reason, runCommand("find", [outside, "!", "-type", "d"]).stdout]).toEqual(["/tmp was seen behind it", ""])
     // Each place under `/tmp` that the trial names, without the folder of the wall itself.
     expect(words.join("\n").match(/\/tmp\/(?!tsl-)[^ ;"]+/g)).toEqual(["/tmp/$name", "/tmp/$name", "/tmp/$name"])
   })
