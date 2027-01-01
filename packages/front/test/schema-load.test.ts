@@ -65,7 +65,7 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
 
   it("a length, a text and a range are taken where both releases of Effect make the schema and its type is right, and have a code where not (T-P6-806)", async () => {
     for (const [file, count, node, outcome] of [
-      ["arranged-makes", 19, "made", /^typeOnly$/],
+      ["arranged-makes", 21, "made", /^typeOnly$/],
       ["arranged-stricter", 16, "made", /^TSL-E401$/],
       ["arranged-texts", 12, "made", /^TSL-E401$/],
       ["arranged-throws", 19, expect.stringMatching(/^throws/), /^TSL-E401$/],

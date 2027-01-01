@@ -318,6 +318,8 @@ const ofText = (gives: (text: string) => string | undefined): Arranging => ({
 })
 /** TypeScript and Node each have a table of the letters. They differ for letters that are new in Unicode, and the releases for a first letter of two code units. */
 const inLatin = (change: (text: string) => string) => (text: string): string | undefined => (/^[\0-\u017f]*$/.test(text) ? change(text) : undefined)
+/** Only the first letter is changed: all of them copy the rest. */
+const firstInLatin = (change: (letter: string) => string) => (text: string): string | undefined => (/^[^\0-\u017f]/.test(text) ? undefined : change(text.slice(0, 1)) + text.slice(1))
 /** The type of `trim` takes these four away, and the function every white space. */
 const trimmed = (text: string): string | undefined => {
   const typed = text.replace(/^[ \n\t\r]+|[ \n\t\r]+$/g, "")
@@ -342,8 +344,8 @@ const LONGEST = 1_000_000
 
 /** The functions of Effect that arrange values, as far as a condition needs what they give. */
 const ARRANGED: ReadonlyMap<string, Arranging> = new Map([
-  ["string/capitalize", ofText(inLatin((text) => text.slice(0, 1).toUpperCase() + text.slice(1)))],
-  ["string/uncapitalize", ofText(inLatin((text) => text.slice(0, 1).toLowerCase() + text.slice(1)))],
+  ["string/capitalize", ofText(firstInLatin((letter) => letter.toUpperCase()))],
+  ["string/uncapitalize", ofText(firstInLatin((letter) => letter.toLowerCase()))],
   ["string/toUpperCase", ofText(inLatin((text) => text.toUpperCase()))],
   ["string/toLowerCase", ofText(inLatin((text) => text.toLowerCase()))],
   ["string/trim", ofText(trimmed)],

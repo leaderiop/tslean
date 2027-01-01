@@ -15,7 +15,8 @@
 import { existsSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { causePrograms, effectModel, effectProgram, effectRun, hardCalls, numbersOf, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
+import { below } from "../tests/support/random.ts"
+import { causePrograms, effectModel, effectProgram, effectRun, hardCalls, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
 
 const MODULES = ["Array", "Brand", "Cause", "Context", "Effect", "Function", "Option", "Record", "Result", "Schema", "SchemaGetter", "SchemaTransformation", "String", "Struct", "Tuple"]
 
@@ -58,15 +59,15 @@ export function compareReleases(releases, { programs = 1000, seed = 1 } = {}) {
     // Why each of them throws is of no interest.
     if (!answers.every((answer) => answer.startsWith("throws "))) compare(call.name, call.text, answers)
   }
-  const below = numbersOf(seed)
+  const next = below(seed)
   for (let i = 0; i < programs; i++) {
-    const effect = effectProgram(below, 1 + below(4))
+    const effect = effectProgram(next, 1 + next(4))
     const log = []
     const expected = shown([effectModel(effect, log), log])
     const ended = releases.map((release) => effectRun(release, effect))
     counts.effects++
     compare("a random effect", JSON.stringify(effect), [...ended, expected], ended.every((each) => each === expected))
-    const schema = schemaProgram(below, 1 + below(3))
+    const schema = schemaProgram(next, 1 + next(3))
     counts.schemas++
     compare("a random schema", JSON.stringify(schema.node), releases.map((release) => schemaRun(release, schema)))
   }

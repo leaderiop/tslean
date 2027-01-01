@@ -1,4 +1,4 @@
-// T-P6-806: effect 4.0.0-rc.117 makes each of these, and 4.1.2 throws: a length has to be finite.
+// T-P6-806: effect 4.0.0-rc.117 makes each of these, and 4.1.2 throws: a length has to be finite, and the forms between two lengths are not there.
 import { Function as Fn } from "effect"
 import * as S from "effect/Schema"
 

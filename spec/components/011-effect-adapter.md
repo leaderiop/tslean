@@ -387,8 +387,12 @@ corpus use.
   their result by itself, and the schema may then take another text than its type says. The releases
   differ for a first letter of two code units, TypeScript and Node for a letter that only one of them
   has in its table, and the type of `trim` leaves a no-break space where it is. So these need a text
-  that is known: of no letter above U+017F, and for `trim` with nothing else at its ends than what the
-  type takes away. Anything else is refused with a code. It is no assumption: a constant that is only
+  that is known: of no letter above U+017F (for
+  `capitalize` and `uncapitalize`: no such first letter), and for `trim` with nothing else at its ends
+  than what the type takes away. Anything else is refused with a code,
+  also where both releases and the type agree: a text in letters without case or of another script,
+  `Str.capitalize("\u65e5\u672c")` and `Str.toUpperCase("\u03b1")`, and a limit that is finite and not read,
+  `S.isMaxLength(list.length)` and `S.isMaxLength(Number.MAX_SAFE_INTEGER)`. It is no assumption: a constant that is only
   a schema has no node in the TSIR on which one could stand.
   `scripts/effect-releases.mjs` calls each function that is listed here and compares two releases.
 - **What a constant holds is read at its initializer, not at its type** (T-P6-802), so a getter or

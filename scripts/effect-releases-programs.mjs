@@ -4,17 +4,6 @@
  * A release is an object with its modules. Each program is built and run with one release, and gives a text that says what happened.
  */
 
-/** Numbers from 0 up to `below`, the same for the same seed. */
-export function numbersOf(seed) {
-  let state = seed >>> 0
-  return (below) => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
-    return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32) * below)
-  }
-}
-
 /** A value as a text: with its `-0`, its holes, its symbols and the order of its keys. */
 export function shown(value, depth = 0) {
   if (typeof value === "string") return JSON.stringify(value)
@@ -40,7 +29,7 @@ const tried = (run) => {
 // --- each function that the rule for schemas lists, with hard arguments -----
 
 const NUMBERS = [0, -0, 1, -1, 1.5, NaN, Infinity, -Infinity, 1e21]
-const TEXTS = ["", "a", "ab", "_", "__", "a_", "_a", "a__b", "A", "AB", "\u{10428}x", "\u{10400}X", "\ud801", "\udc28a", "\u00df", "\u0130B", "\u01c6", "\u0264b", "\u00a0a\ufeff", "\u180ea", " a\n", "\u2028a", "__proto__"]
+const TEXTS = ["", "a", "ab", "a\u{1f600}", "A\ud801", "_", "__", "a_", "_a", "a__b", "A", "AB", "\u{10428}x", "\u{10400}X", "\ud801", "\udc28a", "\u00df", "\u0130B", "\u01c6", "\u0264b", "\u00a0a\ufeff", "\u180ea", " a\n", "\u2028a", "__proto__"]
 const LITERALS = ["a", "", 0, -0, 1.5, NaN, Infinity, 1n, true]
 /** Schemas as a part of another, each made anew with the release. */
 const PARTS = [
