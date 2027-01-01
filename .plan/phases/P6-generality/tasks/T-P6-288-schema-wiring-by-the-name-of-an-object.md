@@ -21,6 +21,7 @@ touches:
   - "packages/front/test/adapter-effect.test.ts"
   - "packages/front/test/fixtures/schema-wiring-origin/**"
   - "packages/front/src/predicate-uses.ts"
+  - "packages/translate/test/sourcemap.test.ts"
   - "packages/front/test/type-predicates-named.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/fixtures/panic-schema-wiring/**"
