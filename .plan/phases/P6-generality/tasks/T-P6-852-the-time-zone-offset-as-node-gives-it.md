@@ -36,6 +36,9 @@ touches:
   - packages/front/test/ownership-realm.test.ts
   - spec/behaviors/004-tier1-ownership.md
   - fixtures/golden/tsir/**
+  - spec/components/005-tsir-v0.md
+  - .reports/tsl/verify/report.json
+  - packages/cli/test/golden/corpus.report.digest.json
 kpis: [TSL-S2]
 adrs: []
 evidence: []
