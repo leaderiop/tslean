@@ -130,7 +130,7 @@ describe("ts-lean drt --zone (T-P6-77)", { timeout: 1800000 }, () => {
     expect(one.code).toBe(0)
     const report = reportAt(one.out)
     expect(report).toMatchObject({ zone: "America/New_York", verdict: "pass", notRun: [], divergences: [], harness: [] })
-    expect(report.totals).toMatchObject({ functions: 10, divergences: 0, harness: 0 })
+    expect(report.totals).toMatchObject({ functions: 11, divergences: 0, harness: 0 })
     for (const f of report.functions) expect(f.ok, f.key).toBeGreaterThan(0)
     expect(one.stdout).toMatch(/zone America\/New_York \(Node [\d.]+, ICU [\d.]+, tzdata \w+\)/)
     expect(one.stdout).toContain("zone America/New_York)")

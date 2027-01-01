@@ -3,7 +3,7 @@ id: T-P6-852
 title: "`getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node"
 phase: P6
 lane: lean
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01
 size: S
@@ -67,11 +67,35 @@ What is proven about local time is true in Node, also where the offset of a zone
 3. The same question for every other function of local time: at offsets with seconds, at the jumps of daylight saving, and at the ends of the range. Each is measured against Node in every zone that Node knows.
 
 ## Acceptance criteria
-- [ ] The theorem of the study is no longer provable, and its negation is proved in a zone with seconds
-- [ ] The comparison with Node has no divergence of `getTimezoneOffset` in any zone of the matrix, and the matrix has a zone with seconds after 1970
-- [ ] A table of the neighbours, each measured
-- [ ] Hand-applied mutants of the changed lines are killed
+- [x] The theorem of the study is no longer provable, and its negation is proved in a zone with seconds
+- [x] The comparison with Node has no divergence of `getTimezoneOffset` in any zone of the matrix, and the matrix has a zone with seconds after 1970
+- [x] A table of the neighbours, each measured
+- [x] Hand-applied mutants of the changed lines are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T18:55Z · obj-O6 · claimed → review
+- **Which way V8 cuts.** `DateCache::TimezoneOffset` (`deps/v8/src/date/date.h`, read on the branches v22.x and v26.x) divides two integers of C++: toward zero, never `-0`. Measured in Node 22.22.0 and 26.13.0: Africa/Monrovia at 0 gives 44 (exactly 44.5), Asia/Kathmandu at -5e12 gives -341 (exactly -341.27), America/New_York at -3e12 gives 296 (296.03), Europe/Paris -9 (-9.35). The model is now `.int (Int.tdiv (t - localTime t) msPerMinute)`.
+- **The finding.** `secondsStay` of the study is a function of the DRT fixture `date-zones` now, so Node and the model are compared on it in every zone. `seconds_do_not_stay` (`lean/TsLean/Tests/DateZone.lean`) proves that the statement does not hold in every zone.
+- **Zones.** The comparison ran by `TZ` in nine zones already, and knew the difference as a "finding"; those exceptions are gone from the tests. Africa/Monrovia is the tenth: its offset has seconds until 1972, so also at 0 and the small instants that the generator draws. Only the functions of dates run in it.
+- **Theorems.** In `TempoProofs`, `diffDays_addDay_outcome` and `diffDays_addDay` changed: the model answers now where both dates have the same part below a minute, which is every pair with the same offset, and before it stopped. The premise `minutes` is weaker than it was. `verify --gate` of the library: 83 theorems, 83 PROVEN. No other recorded theorem speaks of the offset.
+- **The neighbours**, each against the rule of the model (the offset to the millisecond; the earliest instant where a local time is there twice; the offset before the jump where it is not there), in all 419 zones that Node 26 knows and all that Node 22 knows, at each change of offset between 1800 and 2041, before, in and after it, and at both ends of the range:
+
+| Function | Compared (Node 26) | Differences |
+|---|---|---|
+| `getTimezoneOffset`, cut toward zero | 137,235 | 0 |
+| the eight local getters | 137,235 each | 0 |
+| the seven local setters, set to what they hold | 136,397 each | 0 |
+| `setFullYear` and `setHours` onto a jump | 378,392 and 189,196 | 0 |
+| `new Date(y, m, …)` (refused by us, `TSL-E214`) | 189,196 | 0 |
+| `Date.parse` of local text | 189,196 | 0 |
+| `setHours` across ±8.64e15 | 7,188 | 0 |
+| the zone in `toString` (refused by us) | 137,235 | 0: cut toward zero too |
+
+  That holds where the process has not looked up another offset before. Node 22 has no difference at all.
+- **A new finding, of Node 26 only.** V8 keeps offsets and takes two instants less than 19 days apart with one offset to have it in between too. Where a zone left an offset and came back within that time, the answer depends on earlier calls: in America/Argentina/Tucuman `new Date(1086660000000).getHours()` is 22 in a fresh process and 23 after a read on each side; Asia/Gaza in October 2040 likewise. 14 of the 419 zones have two changes so close. No offset function describes that, so the model cannot follow it: it is outside realm.8, which assumes one function per run, and spec 007 §10 says so now. No zone of the matrix is one.
+- **Mutants by hand:** down, up, the other sign, to the nearest, and the fraction of before: 5 of 5 killed by `lean/TsLean/Tests/DateZone.lean`.
+- **Tests:** `date-local-time`, `date-string-parse`, `date-zones`, `zone-window` (5,000 cases for each function, ten zones, three seeds, no divergence), `drt-zones` and `drt-local-time` green; the Lean grid (6,089 rows) builds; type check clean. Not run: the whole suites and `pnpm check`.
+- **Files that changed beside those of the task's list:** none.
