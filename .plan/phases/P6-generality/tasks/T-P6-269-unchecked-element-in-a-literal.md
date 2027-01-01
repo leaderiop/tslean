@@ -3,9 +3,9 @@ id: T-P6-269
 title: "With `noUncheckedIndexedAccess` off, an element inside a literal or a conditional at a place typed `T | undefined` is refused TSL-E246"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2027-01-01T03:07Z
 size: S
 priority: normal
 depends_on: [T-P6-217, T-P6-361]
@@ -73,3 +73,7 @@ One thing is harder than at `unknown`: a place declared as a union is narrowed b
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/landing.ts`, `expr/absentable.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2027-01-01T03:07Z · obj-O5 · claimed
+- By order of the coordinator, on 4180aaa0a, the landing head of T-P6-346 + 347. First whether each form still is refused.
+- The same branch takes the two rows that T-P6-346 owes, and the two messages of `OBJECTIVES.md` O5 (TSL-E118, TSL-E512) unless they touch too many recordings.
