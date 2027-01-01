@@ -23,7 +23,7 @@ touches:
   - "packages/translate/test/constant-kernel-budget.test.ts"
   - "packages/translate/test/constant-long-text.test.ts"
   - "packages/translate/test/table-of-numbers.test.ts"
-  - "packages/translate/test/longer-than-one-list.test.ts"
+  - "packages/translate/test/literal-of-many-elements.test.ts"
   - "packages/translate/test/mutation-emit-print.test.ts"
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
