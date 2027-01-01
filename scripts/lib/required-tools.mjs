@@ -3,7 +3,7 @@
  *
  * Their versions are part of every key (`toolVersions` in scripts/lib/record-key.mjs), where a missing one is a state like any other. So a command that was
  * started without elan's folder in its PATH found every record changed, said so, and ended with 0: a wrong answer that looked like a right one. A command that
- * asks the records asks this first. GitHub CI keeps no records and installs no z3; it is not asked there.
+ * asks the records asks this first. GitHub CI keeps no records; it is not asked there.
  *
  * Old packages in `node_modules` do the same (T-P6-729), so the same question asks for them, in a process of its own: what it needs reads the whole
  * installation, and a copy of this file alone, as the tests of the gate make it, does without.

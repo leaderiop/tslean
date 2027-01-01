@@ -30,10 +30,10 @@ export function point(n: number): number | undefined { return "abc".codePointAt(
 export function clocked(n: number): number { return Date.now() > n ? 1 : 2 }
 /** An argument that nothing can write down. */
 export function applied(f: (n: number) => number): number { return f(1) }
-/** It takes some tenths of a second in Node. Lean is not asked, since it has no clock. */
+/** It takes a tenth of a second in Node: more than the 30 ms of one row, and below the second of the others on a slow machine too. Lean is not asked, since it has no clock. */
 export function slow(s: string): number {
   let n = 0
-  for (let i = 0; i < 300000000; i++) n = (n + i) % 7
+  for (let i = 0; i < 40000000; i++) n = (n + i) % 7
   return Date.now() > n ? s.length : n
 }
 /** A result without a copy: whether it throws is seen in a second run. */

@@ -28,8 +28,10 @@ const { stripTypeScriptTypes } = nodeModule as unknown as { readonly stripTypeSc
 removeProjects()
 
 /** The answer of `call` in a realm of its own, after the code of the files ran there. */
+/** Node 22 does not read `using`, and the compiler makes this of it for a target below esnext. */
+const withoutUsing = (text: string): string => text.replaceAll(/\{ using (\w+) = ([^;]+); ([^}]*) \}/g, "{ const $1 = $2; try { $3 } finally { $1[Symbol.dispose]() } }")
 function inNode(files: readonly string[], call: string): string {
-  const code = files.map((text) => `{\n${stripTypeScriptTypes(text.replaceAll(/^(import .*|export \{\})$/gm, "").replaceAll(/^export /gm, ""))}\n`).join("")
+  const code = files.map((text) => `{\n${stripTypeScriptTypes(withoutUsing(text).replaceAll(/^(import .*|export \{\})$/gm, "").replaceAll(/^export /gm, ""))}\n`).join("")
   // (In Node the global object has itself under a name that a loop finds.)
   return runInContext(`"use strict"; globalThis.global = globalThis; ${code}\ntry { globalThis.answer = String(${call}) } catch (e) { globalThis.answer = "throws " + e }\n${"}".repeat(files.length)}\nanswer`, createContext({ console })) as string
 }

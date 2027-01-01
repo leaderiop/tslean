@@ -139,8 +139,10 @@ const WIDE_BUDGET_MS = HAS_THREAD_CPU ? 40_000 : 80_000
  * interfaces failed it in all 21 runs. The literals' cpu bound keeps its distance from 11.9 because the quotient rises
  * with the load (at most 9.2 in the 9 runs at 19 to 23, up to 11.9 above 40).
  *
- * `chain` (T-P6-193) is the module of functions that call each other. Its checker pass takes only half a second of CPU time, too little to compare
- * with, so it has no `cpu` bound: {@link CPU_BUDGET_MS} fails a slowdown there. Growth 3.7 to 4.9 at loads of 34 to 101; round trips 19.33 always.
+ * `chain` (T-P6-193) is the module of functions that call each other. One checker pass over it takes only half a second of CPU time, too little to compare
+ * with, so the mean of `passes` of them is taken. (Until T-P6-829 {@link CPU_BUDGET_MS} stood in its place. It is absolute: the extraction takes 30 s here
+ * and 83 s on GitHub.) The quotient was 60 to 75 in four runs at loads of 83 to 95, under Node 22.22.0 and 26;
+ * an extraction twice as slow has 120 or more. Growth 3.7 to 4.9 at loads of 34 to 101; round trips 19.33 always.
  *
  * `cpu` and `roundTrips` hold for uninstrumented code only: Stryker instruments front, not the checker pass. A change of
  * front that asks the checker more on purpose raises `roundTrips` here, with its reason. */
@@ -148,12 +150,14 @@ interface ScaleBounds {
   readonly growth: number
   readonly cpu: number
   readonly roundTrips: number
+  /** How often the checker pass is made, 1 by default. */
+  readonly passes?: number
 }
 const SCALE_BOUNDS = {
-  chain: { growth: 7, cpu: Infinity, roundTrips: 21 },
+  chain: { growth: 7, cpu: 110, roundTrips: 21, passes: 6 },
   interfaces: { growth: 8, cpu: 7.5, roundTrips: 3 },
   literals: { growth: 7, cpu: 15, roundTrips: 4 },
-} as const satisfies Record<string, ScaleBounds>
+} satisfies Record<string, ScaleBounds>
 
 /** The requests `work` sends to the checker processes it opens. They are counted where every request of an API session
  * passes, the channel under `API.client`, which the package does not declare: a version of TypeScript that moves it makes
@@ -263,10 +267,11 @@ async function extractScales(name: string, source: (size: number) => string, n: 
     const growth = full.cpu / quarter.cpu
     const times = `n/4: ${quarter.cpu.toFixed(0)}, n: ${full.cpu.toFixed(0)} (wall ${full.ms}), growth ${growth.toFixed(2)}`
     if (instrumented) return { full, growth, host: 0, asked: undefined, text: `${times}, checker pass not judged (instrumented)` }
-    const pass = await countRoundTrips(() => checkerPass(full.dir))
+    const passes = bounds.passes ?? 1
+    const pass = await countRoundTrips(() => range(passes).reduce((cpu) => cpu + checkerPass(full.dir), 0) / passes)
     const host = full.cpu / pass.value
-    const asked = { extraction: roundTrips, pass: pass.roundTrips }
-    return { full, growth, host: HAS_THREAD_CPU ? host : 0, asked, text: `${times}, checker pass: ${pass.value.toFixed(0)}, host ${host.toFixed(2)}, round trips ${roundTrips} / ${pass.roundTrips}` }
+    const asked = { extraction: roundTrips, pass: pass.roundTrips / passes }
+    return { full, growth, host: HAS_THREAD_CPU ? host : 0, asked, text: `${times}, checker pass: ${pass.value.toFixed(0)}, host ${host.toFixed(2)}, round trips ${asked.extraction} / ${asked.pass}` }
   }
   await run(source(n / 16))
   const first = await measure(firstQuarter)
@@ -297,7 +302,6 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
     expect(r.typeErrors).toEqual([])
     expect(r.counts.get("extracted")).toBe(n)
     expect(r.flows).toBe("ok")
-    expect(r.cpu).toBeLessThan(CPU_BUDGET_MS)
   }
   it("1000 functions, each calling the previous one, are all extracted and walked", async () => {
     checkChain(1_000)(await run(chainOfFunctions(1_000)))

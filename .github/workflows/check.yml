@@ -107,6 +107,13 @@ jobs:
             wall.close()
             console.log("the wall holds")'
 
+      # T-P6-829: a command that asks the records of the tests ends with 2 where z3 is missing (T-P6-520), and the tests of those
+      # commands start them with records of their own. Without z3 they were red in every run since 2026-12-26.
+      - name: z3, which the records of the tests count
+        run: |
+          command -v z3 || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends z3; }
+          z3 --version
+
       # The sibling checkout ../qadi at the committed pin (scripts/qadi-pin.json, T-TRK-29): the 20
       # tests/differential/*.differential.test.ts files import its sources, the front census (check-step 71,
       # tests/tsl-census-readonly.test.ts) replays it. Without it those 20 files failed at module load on every run
