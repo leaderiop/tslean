@@ -51,7 +51,7 @@
     },
     {
       "path": "apps/iterative-json-depth-guard.ts",
-      "tsirHash": "3911255cd401c6576e6c4cf142412a743501dc6cd2d1138f9d174f3f66f548f3"
+      "tsirHash": "55f26bde3772a1dab0f9560c5cf15ad6c8aee8f8e4a141672e8e96145ba50e04"
     },
     {
       "path": "apps/iterative-role-names.ts",
@@ -59,11 +59,11 @@
     },
     {
       "path": "apps/json-depth-guard.ts",
-      "tsirHash": "c039a9f25566ea50c76b8224e2ccf15d1e708987e16517cff13cdb5fc033133e"
+      "tsirHash": "aa230f94cf941ef339ec0a571b619e40fa48f9d1a29a245eaad1b9e62bb299b7"
     },
     {
       "path": "apps/json-get-by-path.ts",
-      "tsirHash": "327879c043f3797f79f44c68a04293af37aa1aed661eeb745848702135d851a1"
+      "tsirHash": "5565dcb866f4d8f788d630f82d9d685cf19b25b92a4d31c6557a1a0ea6a7ae66"
     },
     {
       "path": "apps/json-keys.ts",
@@ -195,7 +195,7 @@
     },
     {
       "path": "apps/unknown-questions.ts",
-      "tsirHash": "8694d49fbe86b04afed57fb13981eeed4b66cd575c0c047e0b03abd0d4acab3b"
+      "tsirHash": "d68d5e6a5af18b5fe09c54dc00a5b23ef38879153201bf17a1896452ef8ea648"
     },
     {
       "path": "apps/visible-fields.ts",
@@ -266,9 +266,17 @@
         "cases": 5490,
         "outside": 2201
       },
+      "hidden-key": {
+        "cases": 1081,
+        "outside": 41
+      },
       "key-order": {
         "cases": 5752,
         "outside": 605
+      },
+      "list-with-keys": {
+        "cases": 2719,
+        "outside": 158
       },
       "negative-zero": {
         "cases": 790,
@@ -316,6 +324,10 @@
         "key-order": {
           "cases": 73,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -362,7 +374,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/combining-algorithms.ts#denyOverrides",
@@ -383,6 +401,10 @@
         },
         "key-order": {
           "cases": 75,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -406,6 +428,10 @@
         },
         "key-order": {
           "cases": 65,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -449,6 +475,10 @@
         "key-order": {
           "cases": 62,
           "outside": 3
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 2
         },
         "negative-zero": {
           "cases": 17,
@@ -544,7 +574,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/evaluator-kernels.ts#anyOf",
@@ -557,7 +593,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/evaluator-kernels.ts#hasActedPolicy",
@@ -632,6 +674,14 @@
           "cases": 56,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 40,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 11,
           "outside": 0
@@ -685,6 +735,10 @@
         "key-order": {
           "cases": 100,
           "outside": 5
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 4
         },
         "negative-zero": {
           "cases": 7,
@@ -741,6 +795,10 @@
       "situations": {
         "aliases": {
           "cases": 35,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -854,6 +912,10 @@
         "key-order": {
           "cases": 69,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -877,6 +939,10 @@
         "key-order": {
           "cases": 97,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -899,6 +965,10 @@
         },
         "key-order": {
           "cases": 97,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -1463,6 +1533,14 @@
           "cases": 61,
           "outside": 8
         },
+        "hidden-key": {
+          "cases": 31,
+          "outside": 8
+        },
+        "list-with-keys": {
+          "cases": 34,
+          "outside": 5
+        },
         "negative-zero": {
           "cases": 7,
           "outside": 0
@@ -1496,6 +1574,14 @@
         },
         "fraction": {
           "cases": 25,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 20,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 14,
           "outside": 0
         },
         "negative-zero": {
@@ -1537,6 +1623,14 @@
           "cases": 28,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 24,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 1,
           "outside": 0
@@ -1570,6 +1664,14 @@
         },
         "fraction": {
           "cases": 24,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 24,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 20,
           "outside": 0
         },
         "negative-zero": {
@@ -1613,6 +1715,10 @@
           "cases": 100,
           "outside": 38
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 15
+        },
         "negative-zero": {
           "cases": 14,
           "outside": 1
@@ -1643,6 +1749,10 @@
         "aliases": {
           "cases": 47,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -1672,6 +1782,10 @@
         "key-order": {
           "cases": 100,
           "outside": 28
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 10
         },
         "negative-zero": {
           "cases": 6,
@@ -1714,6 +1828,10 @@
           "cases": 100,
           "outside": 37
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 12
+        },
         "negative-zero": {
           "cases": 5,
           "outside": 0
@@ -1754,6 +1872,10 @@
         "key-order": {
           "cases": 100,
           "outside": 35
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 15
         },
         "negative-zero": {
           "cases": 7,
@@ -1797,6 +1919,10 @@
           "cases": 72,
           "outside": 13
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 6
+        },
         "negative-zero": {
           "cases": 8,
           "outside": 2
@@ -1834,6 +1960,10 @@
         },
         "key-order": {
           "cases": 76,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         },
         "negative-zero": {
@@ -1878,6 +2008,10 @@
           "cases": 72,
           "outside": 14
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 5
+        },
         "negative-zero": {
           "cases": 10,
           "outside": 0
@@ -1914,6 +2048,10 @@
         "key-order": {
           "cases": 52,
           "outside": 3
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 2
         },
         "negative-zero": {
           "cases": 14,
@@ -2505,6 +2643,10 @@
           "cases": 90,
           "outside": 0
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 7,
           "outside": 0
@@ -2539,6 +2681,10 @@
         "key-order": {
           "cases": 96,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -2561,6 +2707,10 @@
         },
         "key-order": {
           "cases": 99,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -2632,6 +2782,10 @@
         "key-order": {
           "cases": 96,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -2654,6 +2808,10 @@
         },
         "key-order": {
           "cases": 98,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -2716,6 +2874,10 @@
         "key-order": {
           "cases": 96,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -2749,7 +2911,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "list-with-keys": {
+          "cases": 21,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/policy-history-options.ts#hasActed",
@@ -2766,6 +2934,10 @@
       "situations": {
         "key-order": {
           "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 18,
           "outside": 0
         }
       }
@@ -2789,6 +2961,14 @@
         },
         "fraction": {
           "cases": 26,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 21,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 31,
           "outside": 0
         },
         "negative-zero": {
@@ -2830,6 +3010,10 @@
           "cases": 30,
           "outside": 0
         },
+        "list-with-keys": {
+          "cases": 19,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 5,
           "outside": 0
@@ -2859,6 +3043,10 @@
       "situations": {
         "key-order": {
           "cases": 28,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 18,
           "outside": 0
         }
       }
@@ -3438,6 +3626,10 @@
           "cases": 84,
           "outside": 8
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 3
+        },
         "negative-zero": {
           "cases": 26,
           "outside": 3
@@ -3479,6 +3671,10 @@
           "cases": 89,
           "outside": 9
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 1
+        },
         "negative-zero": {
           "cases": 27,
           "outside": 2
@@ -3518,6 +3714,10 @@
           "cases": 90,
           "outside": 0
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 18,
           "outside": 0
@@ -3551,6 +3751,14 @@
         },
         "fraction": {
           "cases": 62,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 40,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 25,
           "outside": 0
         },
         "negative-zero": {
@@ -3592,6 +3800,14 @@
           "cases": 47,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 40,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 26,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 5,
           "outside": 0
@@ -3626,6 +3842,10 @@
         "key-order": {
           "cases": 87,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -3649,6 +3869,10 @@
         "key-order": {
           "cases": 86,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -3671,6 +3895,10 @@
         },
         "key-order": {
           "cases": 72,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -3822,6 +4050,10 @@
         },
         "key-order": {
           "cases": 76,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -3993,6 +4225,14 @@
           "cases": 23,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 16,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 19,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 4,
           "outside": 0
@@ -4112,6 +4352,10 @@
           "cases": 100,
           "outside": 35
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 11
+        },
         "negative-zero": {
           "cases": 7,
           "outside": 0
@@ -4152,6 +4396,10 @@
         "key-order": {
           "cases": 100,
           "outside": 28
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 14
         },
         "negative-zero": {
           "cases": 14,
@@ -4194,6 +4442,10 @@
           "cases": 100,
           "outside": 30
         },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 13
+        },
         "negative-zero": {
           "cases": 6,
           "outside": 0
@@ -4234,6 +4486,10 @@
         "key-order": {
           "cases": 100,
           "outside": 23
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 12
         },
         "negative-zero": {
           "cases": 8,
@@ -4528,6 +4784,14 @@
           "cases": 30,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 23,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 13,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 2,
           "outside": 0
@@ -4565,6 +4829,14 @@
           "cases": 25,
           "outside": 10
         },
+        "hidden-key": {
+          "cases": 21,
+          "outside": 13
+        },
+        "list-with-keys": {
+          "cases": 14,
+          "outside": 4
+        },
         "negative-zero": {
           "cases": 2,
           "outside": 1
@@ -4598,6 +4870,14 @@
         },
         "fraction": {
           "cases": 22,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 20,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 19,
           "outside": 0
         },
         "negative-zero": {
@@ -4639,6 +4919,14 @@
           "cases": 57,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 13,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 13,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 5,
           "outside": 0
@@ -4678,6 +4966,14 @@
           "cases": 30,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 21,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 22,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 1,
           "outside": 0
@@ -4711,6 +5007,14 @@
         },
         "fraction": {
           "cases": 33,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 20,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 14,
           "outside": 0
         },
         "negative-zero": {
@@ -4748,6 +5052,14 @@
           "cases": 36,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 17,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 18,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 5,
           "outside": 0
@@ -4781,6 +5093,10 @@
       "situations": {
         "fraction": {
           "cases": 49,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 40,
           "outside": 0
         },
         "negative-zero": {
@@ -4818,6 +5134,10 @@
           "cases": 36,
           "outside": 0
         },
+        "list-with-keys": {
+          "cases": 17,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 5,
           "outside": 0
@@ -4853,6 +5173,10 @@
           "cases": 23,
           "outside": 0
         },
+        "list-with-keys": {
+          "cases": 18,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 3,
           "outside": 0
@@ -4886,6 +5210,10 @@
         },
         "fraction": {
           "cases": 21,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 18,
           "outside": 0
         },
         "negative-zero": {
@@ -4925,6 +5253,14 @@
         },
         "fraction": {
           "cases": 27,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
           "outside": 0
         },
         "negative-zero": {
@@ -4968,6 +5304,14 @@
           "cases": 100,
           "outside": 61
         },
+        "hidden-key": {
+          "cases": 31,
+          "outside": 14
+        },
+        "list-with-keys": {
+          "cases": 40,
+          "outside": 19
+        },
         "negative-zero": {
           "cases": 15,
           "outside": 10
@@ -5005,6 +5349,14 @@
         },
         "fraction": {
           "cases": 20,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 21,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 18,
           "outside": 0
         },
         "negative-zero": {
@@ -5046,6 +5398,14 @@
           "cases": 26,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 16,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 22,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 2,
           "outside": 0
@@ -5083,6 +5443,14 @@
         },
         "fraction": {
           "cases": 27,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 24,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 14,
           "outside": 0
         },
         "negative-zero": {
@@ -5124,6 +5492,14 @@
           "cases": 31,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 23,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 5,
           "outside": 0
@@ -5163,6 +5539,14 @@
           "cases": 33,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 6,
           "outside": 0
@@ -5199,6 +5583,14 @@
         "fraction": {
           "cases": 54,
           "outside": 6
+        },
+        "hidden-key": {
+          "cases": 17,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 14,
+          "outside": 0
         },
         "negative-zero": {
           "cases": 12,
@@ -5239,6 +5631,14 @@
           "cases": 21,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 23,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 13,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 1,
           "outside": 0
@@ -5274,6 +5674,14 @@
           "cases": 27,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 12,
+          "outside": 0
+        },
         "undefined-key": {
           "cases": 15,
           "outside": 0
@@ -5302,6 +5710,14 @@
           "outside": 0
         },
         "fraction": {
+          "cases": 17,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 9,
+          "outside": 0
+        },
+        "list-with-keys": {
           "cases": 17,
           "outside": 0
         },
@@ -5334,6 +5750,14 @@
         },
         "fraction": {
           "cases": 36,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 23,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
           "outside": 0
         },
         "negative-zero": {
@@ -5369,6 +5793,14 @@
         },
         "fraction": {
           "cases": 15,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 21,
           "outside": 0
         },
         "negative-zero": {
@@ -5445,6 +5877,14 @@
           "cases": 24,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 24,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 22,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 2,
           "outside": 0
@@ -5482,6 +5922,14 @@
         },
         "fraction": {
           "cases": 27,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 13,
           "outside": 0
         },
         "negative-zero": {
@@ -5523,6 +5971,14 @@
           "cases": 24,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 23,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 17,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 4,
           "outside": 0
@@ -5556,6 +6012,14 @@
         },
         "fraction": {
           "cases": 27,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 22,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
           "outside": 0
         },
         "negative-zero": {
@@ -5597,6 +6061,14 @@
           "cases": 22,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 17,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 15,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 2,
           "outside": 0
@@ -5633,6 +6105,14 @@
         "fraction": {
           "cases": 54,
           "outside": 8
+        },
+        "hidden-key": {
+          "cases": 34,
+          "outside": 6
+        },
+        "list-with-keys": {
+          "cases": 35,
+          "outside": 5
         },
         "negative-zero": {
           "cases": 9,
@@ -5671,6 +6151,14 @@
         },
         "fraction": {
           "cases": 28,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 19,
           "outside": 0
         },
         "negative-zero": {
@@ -5712,6 +6200,14 @@
           "cases": 26,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 20,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 15,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 2,
           "outside": 0
@@ -5745,6 +6241,14 @@
         },
         "fraction": {
           "cases": 28,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 20,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
           "outside": 0
         },
         "negative-zero": {
@@ -5786,6 +6290,14 @@
           "cases": 26,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 17,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 23,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 4,
           "outside": 0
@@ -5819,6 +6331,14 @@
         },
         "fraction": {
           "cases": 31,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 14,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 15,
           "outside": 0
         },
         "negative-zero": {
@@ -5858,6 +6378,14 @@
         },
         "fraction": {
           "cases": 30,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 21,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 18,
           "outside": 0
         },
         "negative-zero": {
@@ -5936,6 +6464,14 @@
         },
         "fraction": {
           "cases": 32,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
           "outside": 0
         },
         "negative-zero": {
@@ -6164,6 +6700,14 @@
           "cases": 19,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 12,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 10,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 2,
           "outside": 0
@@ -6197,6 +6741,14 @@
         },
         "fraction": {
           "cases": 55,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 34,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 33,
           "outside": 0
         },
         "negative-zero": {
@@ -6238,6 +6790,14 @@
           "cases": 17,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 21,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 16,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 3,
           "outside": 0
@@ -6271,6 +6831,10 @@
         },
         "fraction": {
           "cases": 21,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 17,
           "outside": 0
         },
         "negative-zero": {
@@ -6308,6 +6872,14 @@
           "cases": 26,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 16,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 15,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 1,
           "outside": 0
@@ -6343,6 +6915,14 @@
           "cases": 18,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 17,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 19,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 3,
           "outside": 0
@@ -6376,6 +6956,14 @@
         },
         "fraction": {
           "cases": 39,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 20,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 19,
           "outside": 0
         },
         "negative-zero": {
@@ -6417,6 +7005,14 @@
           "cases": 28,
           "outside": 0
         },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 11,
+          "outside": 0
+        },
         "negative-zero": {
           "cases": 3,
           "outside": 0
@@ -6454,6 +7050,14 @@
         },
         "fraction": {
           "cases": 26,
+          "outside": 0
+        },
+        "hidden-key": {
+          "cases": 19,
+          "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 19,
           "outside": 0
         },
         "negative-zero": {
@@ -6525,6 +7129,10 @@
         "aliases": {
           "cases": 18,
           "outside": 0
+        },
+        "list-with-keys": {
+          "cases": 36,
+          "outside": 0
         }
       }
     },
@@ -6539,7 +7147,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "list-with-keys": {
+          "cases": 22,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/volume-quote.ts#basePrice",
