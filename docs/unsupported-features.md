@@ -183,9 +183,9 @@ export function g(): number { return v }
 export const v = 1
 ```
 
-### TSL-E015: Syntax that Node does not read
+### TSL-E015: Syntax that Node does not read, or reads as another program
 
-Instead: Leave `defer` out of an import. For a decorator, `accessor` or `using`, set target to es2025 or lower, for which the compiler rewrites it. Otherwise give the thing another name, read the private field by itself, or put braces around the body.
+Instead: Leave `defer` out of an import. For a decorator, `accessor` or `using`, set target to es2025 or lower, for which the compiler rewrites it. Otherwise give the thing another name, read the private field by itself, or put braces around the body. With an assertion, give the value a name first, and put a long comment above the statement.
 
 ```ts
 // tsconfig.json: {"target":"esnext"}

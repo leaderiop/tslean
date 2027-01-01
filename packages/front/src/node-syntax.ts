@@ -3,7 +3,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { fieldsDefined } from "./compiler-options.ts"
 import { hasValue } from "./declared-twice.ts"
 import { exactLiteralText } from "./literal-text.ts"
-import { hasModifier, isFunctionLike, textOf } from "./lower/syntax-shape.ts"
+import { hasModifier, isFunctionLike, isWrapper, same, textOf } from "./lower/syntax-shape.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { SyntaxKind, bindingKind, isTypeNode } from "./tsapi.ts"
 
@@ -20,6 +20,8 @@ export interface UnreadSyntax {
   readonly hint: string
   /** Node 22, which ts-lean supports, does not read it, and Node 26 does. */
   readonly old?: true
+  /** Node reads it, as another program than the source. */
+  readonly isOther?: true
 }
 
 type Options = { readonly target?: number; readonly experimentalDecorators?: boolean }
@@ -81,6 +83,98 @@ const BODIES: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.IfStatement, SyntaxKind.WhileStatement, SyntaxKind.DoStatement, SyntaxKind.ForStatement, SyntaxKind.ForInStatement, SyntaxKind.ForOfStatement,
 ])
 
+type Holder = Node & { readonly expression: Node }
+
+/** The compiler drops the parentheses that stand directly around an assertion with it. */
+function staysInJavaScript(wrapper: Node): boolean {
+  if (wrapper.kind !== SyntaxKind.ParenthesizedExpression) return false
+  let inside = wrapper
+  while (inside.kind === SyntaxKind.ParenthesizedExpression) inside = (inside as Holder).expression
+  return !isWrapper(inside) || inside.kind === SyntaxKind.NonNullExpression
+}
+
+/** What is left of an expression when the types are gone. */
+function withoutTypes(node: Node): { readonly node: Node; readonly isInParentheses: boolean } {
+  let isInParentheses = false
+  for (; isDropped(node); node = (node as Holder).expression) isInParentheses ||= staysInJavaScript(node)
+  return { node, isInParentheses }
+}
+/** What only TypeScript has around an expression, and parentheses. `x<T>` is one such, and the API has it under the kind of a type. */
+const isDropped = (node: Node): boolean => isWrapper(node) || node.kind === SyntaxKind.ExpressionWithTypeArguments
+
+const signOf = (node: Node): SyntaxKind | undefined => (node.kind === SyntaxKind.PrefixUnaryExpression ? (node as Node & { readonly operator: SyntaxKind }).operator : undefined)
+/** `-(-x as T)` is `--x` in the JavaScript. */
+function isSignBeforeSign(node: Node): boolean {
+  const sign = signOf(node)
+  if (sign !== SyntaxKind.MinusToken && sign !== SyntaxKind.PlusToken) return false
+  const { operand } = node as Node & { readonly operand: Node }
+  const { node: signed, isInParentheses } = withoutTypes(operand)
+  if (isInParentheses || same(signed, operand)) return false
+  const inner = signOf(signed)
+  if (commentsBefore(operand)?.includes("/*") !== false) return false
+  return inner === sign || inner === (sign === SyntaxKind.MinusToken ? SyntaxKind.MinusMinusToken : SyntaxKind.PlusPlusToken)
+}
+
+/** The comments that the compiler leaves in place of what it drops before the first token of `node`, `undefined` where it keeps the parentheses for them. */
+function commentsBefore(node: Node): string | undefined {
+  const { text } = node.getSourceFile() as SourceFile
+  let comments = ""
+  for (; isDropped(node) && !staysInJavaScript(node); node = (node as Holder).expression) {
+    const { type, expression } = node as Holder & { readonly type?: Node }
+    if (node.kind !== SyntaxKind.ParenthesizedExpression && node.kind !== SyntaxKind.TypeAssertionExpression) continue
+    const between = text.slice(type?.end ?? node.getStart() + 1, expression.getStart())
+    if (between.replace(/\/\*[^]*?\*\//g, "").includes("//")) return undefined
+    comments += between
+  }
+  return comments
+}
+
+/** A comment of several lines that stands first in parentheses which the compiler drops. `return`, `yield` and `throw` take nothing from the line after it. */
+function startsOnNextLine(expression: Node): boolean {
+  for (let at = expression; ; ) {
+    const comments = commentsBefore(at)
+    if (comments === undefined) return false
+    if (/\/\*(?:(?!\*\/)[^\n\r\u2028\u2029])*[\n\r\u2028\u2029]/.test(comments)) return true
+    const { node, isInParentheses } = withoutTypes(at)
+    const first: Node | undefined = isInParentheses ? undefined : node.forEachChild((child) => child)
+    if (first === undefined || first.getStart() !== node.getStart()) return false
+    // Before a `.` or a call the compiler gives most of them parentheses of its own, and a chain with `?.` where the next link has none.
+    const inner = withoutTypes(first)
+    const endsChain = isDropped(first) && isInOptionalChain(inner.node) && (node as Node & { readonly questionDotToken?: Node }).questionDotToken === undefined
+    if (HOLDS_FIRST.has(node.kind) && !inner.isInParentheses && (endsChain || !STANDS_FIRST.has(inner.node.kind))) return false
+    at = first
+  }
+}
+const HOLDS_FIRST: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PropertyAccessExpression, SyntaxKind.ElementAccessExpression, SyntaxKind.CallExpression, SyntaxKind.TaggedTemplateExpression])
+const STANDS_FIRST: ReadonlySet<SyntaxKind> = new Set([
+  ...HOLDS_FIRST, SyntaxKind.Identifier, SyntaxKind.ThisKeyword, SyntaxKind.SuperKeyword, SyntaxKind.NullKeyword, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NumericLiteral,
+  SyntaxKind.BigIntLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateExpression, SyntaxKind.RegularExpressionLiteral, SyntaxKind.ArrayLiteralExpression,
+  SyntaxKind.ObjectLiteralExpression, SyntaxKind.FunctionExpression, SyntaxKind.ClassExpression, SyntaxKind.NewExpression, SyntaxKind.MetaProperty, SyntaxKind.NonNullExpression,
+])
+const TAKES_NO_NEXT_LINE: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ReturnStatement, SyntaxKind.YieldExpression, SyntaxKind.ThrowStatement])
+
+/** A class that is no declaration in the source and stands first in a statement of the JavaScript, where the compiler sets no parentheses. */
+function isClassFirst(node: Node): boolean {
+  if (node.kind !== SyntaxKind.ClassExpression) return false
+  let at = node
+  let isAlone = true
+  for (; at.parent.kind !== SyntaxKind.ExpressionStatement; at = at.parent) {
+    if (isWrapper(at.parent)) {
+      if (staysInJavaScript(at.parent)) return false
+    } else if (at.parent.getStart() === at.getStart()) isAlone = false
+    else return false
+  }
+  // With a name and nothing behind it, it is a declaration there.
+  const holder = at.parent.parent
+  return !(isAlone && (node as Node & { readonly name?: Node }).name !== undefined && !BODIES.has(holder.kind) && holder.kind !== SyntaxKind.LabeledStatement)
+}
+
+function isInOptionalChain(link: Node): boolean {
+  for (let at = link; CHAIN.has(at.kind); at = (at as Holder).expression) if ((at as Node & { readonly questionDotToken?: Node }).questionDotToken !== undefined) return true
+  return false
+}
+const CHAIN: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PropertyAccessExpression, SyntaxKind.ElementAccessExpression, SyntaxKind.CallExpression, SyntaxKind.NonNullExpression])
+
 const FORMS: readonly Form[] = [
   {
     what: "a deferred import",
@@ -117,6 +211,33 @@ const FORMS: readonly Form[] = [
     text: /\b(?:eval|arguments)\b|\\u/,
     is: (node) => OBJECTS.includes(node.kind) && OF_STRICT_CODE.has(boundName(node)!),
     stays: always,
+  },
+  {
+    what: "a second sign under an assertion, which becomes `--` or `++`",
+    hint: "Leave the assertion out, or give the value a name first.",
+    text: /[-+]\s*[(<]/,
+    is: isSignBeforeSign,
+    stays: always,
+    isOther: true,
+  },
+  {
+    what: "a comment of several lines under an assertion behind `return`, `yield` or `throw`, which then end before the value",
+    hint: "Put the comment above the statement, or write it with `//`.",
+    text: /\b(?:return|yield|throw)\b/,
+    is: (node) => {
+      const { expression } = node as Node & { readonly expression?: Node }
+      return TAKES_NO_NEXT_LINE.has(node.kind) && expression !== undefined && startsOnNextLine(expression)
+    },
+    stays: always,
+    isOther: true,
+  },
+  {
+    what: "a class under an assertion at the start of a statement",
+    hint: "Give the class a name in a statement of its own.",
+    text: /\bclass\b/,
+    is: isClassFirst,
+    stays: always,
+    isOther: true,
   },
   {
     what: "a name of an export with half a pair of units",

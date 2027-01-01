@@ -76,8 +76,8 @@ export const CODES = {
   },
   "TSL-E015": {
     block: "loader",
-    title: "Syntax that Node does not read",
-    hint: "Leave `defer` out of an import. For a decorator, `accessor` or `using`, set target to es2025 or lower, for which the compiler rewrites it. Otherwise give the thing another name, read the private field by itself, or put braces around the body.",
+    title: "Syntax that Node does not read, or reads as another program",
+    hint: "Leave `defer` out of an import. For a decorator, `accessor` or `using`, set target to es2025 or lower, for which the compiler rewrites it. Otherwise give the thing another name, read the private field by itself, or put braces around the body. With an assertion, give the value a name first, and put a long comment above the statement.",
   },
   "TSL-E200": {
     block: "expr",

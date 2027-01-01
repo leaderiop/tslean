@@ -444,10 +444,12 @@ function esModules(program: Program): (file: SourceFile) => boolean {
 
 /** TSL-E015 at the first use of each form that the compiler leaves in the JavaScript and Node does not read (T-P6-821). */
 function unreadSyntaxErrors(file: SourceFile, isEsModule: boolean, program: Program, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
-  return unreadSyntax(file, program.getCompilerOptions(), isEsModule).map(({ node, what, hint, old }) => ({
+  return unreadSyntax(file, program.getCompilerOptions(), isEsModule).map(({ node, what, hint, old, isOther }) => ({
     code: "TSL-E015",
     category: "error",
-    message: `Syntax that Node does not read: ${what}. Node${old === true ? " 22" : ""} loads nothing of this file.`,
+    message: isOther === true
+      ? `Syntax that the compiler turns into another program: ${what}. Node runs that one, or loads nothing of this file.`
+      : `Syntax that Node does not read: ${what}. Node${old === true ? " 22" : ""} loads nothing of this file.`,
     span: positionSpan({ fileName: file.fileName, pos: node.getStart(file), end: node.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
     hint,
   }))
