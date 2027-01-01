@@ -3,7 +3,7 @@ id: T-P6-575
 title: 'The probe of the wall tries the calls that the filter forbids, instead of counting filters'
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2027-01-01T07:35Z
 size: S
@@ -56,11 +56,35 @@ What is claimed is the effect. When a container around `verify` refuses these ca
 3. Whether the count stays beside it is to be decided: it may not refuse a container that forbids the calls itself.
 
 ## Acceptance criteria
-- [ ] A row: a `bwrap` that drops our filter and sets one that allows everything gives no wall; it gives one today
-- [ ] A row: under an outer filter that refuses the calls, and under one that allows them, the right `bwrap` gives a wall
-- [ ] A row for each call: a filter that lets this one through gives no wall
-- [ ] Hand-applied mutants of each new branch are killed
+- [x] A row: a `bwrap` that drops our filter and sets one that allows everything gives no wall; it gives one today
+- [x] A row: under an outer filter that refuses the calls, and under one that allows them, the right `bwrap` gives a wall
+- [x] A row for each call: a filter that lets this one through gives no wall
+- [x] Hand-applied mutants of each new branch are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T08:58Z · obj-O9 · claimed → review
+- Did: the probe no longer counts filters. `wall.ts` writes one small program for each call that the filter forbids (`add_key`, `request_key`, `keyctl`), and the probe runs them behind the wall. Only "not permitted" (EPERM) holds the wall; "answered" and a program that did not start give no wall, each with its own reason. On x86-64 each call is also made by the x32 numbers and by the 32-bit way (`int 0x80`), which the filter forbids too. On AArch64 there is one way, and there is **no wall there** until somebody has run the trial on such a machine (order of the coordinator). Spec: EL-COMP-013 §1.2 (CCR-EL-828).
+- The count is gone (instruction 3): a container that forbids the calls itself is as good, and the count would have refused it.
+- Acceptance:
+  - A `bwrap` that drops our filter and sets one that allows everything gives no wall. With the `wall.ts` of 10ffcdb3b it gives one.
+  - Under an outer filter that refuses the calls, and under one that allows them, the right `bwrap` gives a wall.
+  - For each call and each way to make it, a filter that lets only this one through gives no wall.
+  - `npx vitest run packages/cli/test/lean-wall.test.ts packages/cli/test/walled-build.test.ts packages/cli/test/kept-library.test.ts tests/spec-changes.test.ts tests/import-layers.test.ts` exit 0, 173 tests; type check of packages and tests green. The rule for AArch64 came after that run: `lean-wall.test.ts -t "the wall"` ran again, 39 tests green.
+- Tree: 44def98f83b54c9e170c81127a305a9ba623135f; base 10ffcdb3b
+- Baseline-only: no
+- Probes: 20 mutants by hand on the new lines, 19 killed. One lives: without `2>/dev/null` around a program, the words of the shell about a program that died would stand in the output; no answer changes.
+- Cost: one trial of the wall took about 115 ms, and about 180 ms before, on the loaded machine.
+- Where programs of the folder may not be started: the programs lie in the `/tmp` of the wall, which the wall makes itself, so `noexec` on the folder outside takes the wall from nobody.
+- Regenerated artifacts: none
+- Not run: the AArch64 programs. They were never run on such a machine, only read with a disassembler; a row holds the bytes. The whole cli suite and `pnpm check` come from the gate.
+- Flakes: none
+- Evidence: b822a58f8
+- Deviations: none
+- Open:
+  - An outer container whose filter kills the program instead of refusing the call gives no wall now: "killed" is taken as good only for the 32-bit way, where a kernel without it does the same. It errs on the safe side.
+  - AArch64 had a wall before this change and has none now: `verify` fails there in the build step with this reason, unless it gets `--trust-proof-build`. Who has such a machine runs `lean-wall.test.ts` with `arm64` added to `SHOWN_ON`. The calls of a 32-bit ARM program are not tried there.
+  - On a processor that is neither of the two there is no wall, as the filter knows no numbers for it.
+- Next: review, then the gate.
