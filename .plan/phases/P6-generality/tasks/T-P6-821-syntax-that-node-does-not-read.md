@@ -129,3 +129,13 @@ TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unex
 - **Refused without need, also only with a silenced error:** a decorated parameter without `experimentalDecorators` beside `accessor [x] = 1` and a private method or `[x]() {}` (TS1206); `accessor [x] = 1` beside `#m() {}` (TS1166); a decorator on an abstract field at esnext; and for es2016 `@g class K extends g(class { [g(await x)]() {} }) {}` at the top of a module.
 - **Counts:** 670 files of qadi and the five outside projects, no TSL-E015.
 - **Open:** the hand-applied mutants of both parts have not run; they gave way to the landings.
+
+### 2027-01-01T16:50Z · obj-O1-rev-430 · review → done, of the second part (judged head 8b3707f1a)
+- **What this entry is about:** CCR-EL-838, 24d33a606. In the branch it is dd5f310ef, the same patch by `git range-diff`.
+- **Read:** the commit, and two heads before it (8039b2a4e, 5f3df661d), which I did not accept. What I found in them is repaired.
+- **Run by me on 24d33a606:** the static steps with both type checks, and 1,121 tests in 10 files, all green. My own programs, run in Node: none accepted that Node does not read, but for the two leftovers below. Two older programs with a `let` at the top throw when they run; they are not of this task.
+- **By others, not by me:** `lower-panic-fixtures`, 359 of 359, by the author on 24d33a606; `outcomes`, by landing place 1, as the coordinator told me.
+- **Gate of landing place 1 on fcb6efef2,** 16:50:06 to 17:41:19 local time: green, 33 checks. front 412 files, 24,087 tests; translate 468 files, 5,906 tests; cli 129 files, 3,169 tests and 1 skipped; drt 51 files, 1,114 tests and 1 skipped. 8b3707f1a is that head put on today's main; outside of `.plan` nothing differs.
+- **Red first and green in the repeat alone, neither from this task:** `tests/heavy-queue.test.ts` (the time limit of a row; its repair a49ba44da follows in the next round) and `tests/pipe-11-lean-run.test.ts` (it waited for a real build in the same tree; its repair comes in a later round).
+- **Two leftovers, both accepted only where an error of TypeScript is silenced:** `namespace N { await using q = x }` (TS2852), for most settings; and a decorator on a parameter without `experimentalDecorators` at target esnext (TS1206), which is older than this task.
+- **Not run:** `pnpm check`; the mutants of both parts, so their box stays open. The numbers above do not hold the stress part of front.

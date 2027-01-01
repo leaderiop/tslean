@@ -3,7 +3,7 @@ id: T-P6-830
 title: "A built-in that Node 22 does not have is accepted: `Math.f16round`, which we say throws nothing, and `RegExp.escape`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T14:30Z
 size: M
@@ -116,3 +116,13 @@ Measured: 22.12.0 and 22.22.0 have the same 2,178 members with the same kind and
 - Uses that the types hide (`any`, an interface of the program that a `Map` fits) are refused by other rules. The spec says by which, with 12 rows.
 
 **Known gap, not of this task (T-P6-640).** `const half = Math.f16round(1)` at the top of a module is refused, but a function beside it is accepted, although Node 22 throws while it loads that module.
+
+### 2027-01-01T16:50Z · obj-O1-rev-430 (reviewer) · review → done (judged head 8b3707f1a)
+- **Judged:** 4e371c931. In the branch its seven commits are e511daf29 to 584271d7e, the same changes by `git range-diff`; only the lines around two of them, in `tests/mutation-scope.test.ts` and `vitest.config.ts`, are those of newer commits.
+- **My first yes did not hold.** It was for 00f1a7a79, before the quick checks, and four of nine were red: a comparison of places by hand, a missing provenance, two guards about the script, and a test that extracted at its top level. All are repaired; the yes for 4e371c931 is a new one.
+- **Run by me on 00f1a7a79:** the list made again with the code of the script from 22.23.1 and 26.13.0, the same 40 entries and 709 members; 1,488 tests in 7 files under Node 26, green. On 7e5e5c288, after which only one line of a test list changed: `node-lacks.test.ts`, 80 tests under Node 26, and my own programs with about 60 uses, none wrongly accepted.
+- **By the author, not by me:** `lower-panic-fixtures` with `node-lacks.test.ts` on 4e371c931, 442 tests, and the nine quick checks there, green; `--running` and the tests under Node 22.
+- **Gate of landing place 1 on fcb6efef2,** 16:50:06 to 17:41:19 local time: green, 33 checks. front 412 files, 24,087 tests; translate 468 files, 5,906 tests; cli 129 files, 3,169 tests and 1 skipped; drt 51 files, 1,114 tests and 1 skipped. 8b3707f1a is that head put on today's main; outside of `.plan` nothing differs.
+- **Red first and green in the repeat alone, neither from this task:** `tests/heavy-queue.test.ts` (the time limit of a row; its repair a49ba44da follows in the next round) and `tests/pipe-11-lean-run.test.ts` (it waited for a real build in the same tree; its repair comes in a later round).
+- **Known gap, of T-P6-640:** a function beside `const half = Math.f16round(1)` at the top of a module is accepted, though Node 22 throws while it loads that module.
+- **Not run:** `pnpm check`, mutants. The numbers above do not hold the stress part of front.
