@@ -8,6 +8,7 @@ owner: obj-O1
 claimed_at: 2027-01-01T08:38Z
 size: L
 priority: normal
+ccr: CCR-EL-833
 depends_on: [T-P6-382, T-P6-412, T-P6-413, T-P6-426, T-P6-448]
 human_gate: null
 touches:
