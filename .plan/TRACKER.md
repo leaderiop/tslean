@@ -11,8 +11,8 @@
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 4 |
-| `done` | 1163 |
+| `review` | 1 |
+| `done` | 1166 |
 | `dropped` | 37 |
 | **total** | **1384** |
 
@@ -1320,14 +1320,14 @@ Sizes: S = 658, M = 556, L = 170 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
 | [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `done` | obj-O3 |
-| [T-P6-851](phases/P6-generality/tasks/T-P6-851-a-test-of-the-compiler-writes-few-files.md) | The tests that ask the compiler about many programs write few files | process | M | ★ | — |  | `review` | obj-O1 |
+| [T-P6-851](phases/P6-generality/tasks/T-P6-851-a-test-of-the-compiler-writes-few-files.md) | The tests that ask the compiler about many programs write few files | process | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-852](phases/P6-generality/tasks/T-P6-852-the-time-zone-offset-as-node-gives-it.md) | `getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node | lean | S | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-853](phases/P6-generality/tasks/T-P6-853-throw-free-by-a-list-held-against-the-records.md) | The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right | process | M | ★ | T-P6-850 |  | `done` | obj-O3 |
 | [T-P6-854](phases/P6-generality/tasks/T-P6-854-other-kernels-check-the-data.md) | A second kernel can check what `verify` checked | process | L |  | T-P6-474 |  | `todo` | — |
 | [T-P6-855](phases/P6-generality/tasks/T-P6-855-the-recorder-stops-a-call-once-where-its-answer-is-sure.md) | The recorder stops a call once where its answer is sure, and writes nothing down of the run's own folder | process | M | ★ | T-P6-850 |  | `in-progress` | obj-O3 |
-| [T-P6-856](phases/P6-generality/tasks/T-P6-856-a-red-quick-check-ends-the-long-checks-with-one-result.md) | A red quick check ends the long checks of the first stage that have one result for the whole | process | M | ★ | T-P6-853 |  | `review` | obj-O3 |
+| [T-P6-856](phases/P6-generality/tasks/T-P6-856-a-red-quick-check-ends-the-long-checks-with-one-result.md) | A red quick check ends the long checks of the first stage that have one result for the whole | process | M | ★ | T-P6-853 |  | `done` | obj-O3 |
 | [T-P6-857](phases/P6-generality/tasks/T-P6-857-the-programs-of-the-study-for-gate-0.md) | The programs and theorems of the study for gate 0 are in the repository, with one command that runs them and the answers that are expected | evidence | S | ★ | — |  | `claimed` | obj-O1-gate0 |
-| [T-P6-858](phases/P6-generality/tasks/T-P6-858-many-programs-share-their-files.md) | The tests of many programs against Node share their files | process | M | ★ | T-P6-851 |  | `review` | obj-O1 |
+| [T-P6-858](phases/P6-generality/tasks/T-P6-858-many-programs-share-their-files.md) | The tests of many programs against Node share their files | process | M | ★ | T-P6-851 |  | `done` | obj-O1 |
 | [T-P6-859](phases/P6-generality/tasks/T-P6-859-the-copy-of-effect-that-runs.md) | Which copy of Effect a name belongs to is decided by the file that runs, and not by the name of a folder | front | S | ★ | — |  | `claimed` | obj-O9 |
 | [T-P6-860](phases/P6-generality/tasks/T-P6-860-every-silenced-error-after-which-node-loads-nothing.md) | Every error that a comment hides and after which Node does not load the file is refused | front | M | ★ | T-P6-858 |  | `claimed` | obj-O1 |
 | [T-P6-861](phases/P6-generality/tasks/T-P6-861-a-name-that-a-package-hands-on.md) | A declaration file says that a name is one of ours, and the code beside it is something else | front | M | ★ | T-P6-859 |  | `todo` | — |
