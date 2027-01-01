@@ -323,8 +323,8 @@
       "source": "Decision.ts",
       "declared": 33,
       "extracted": 4,
-      "typeOnly": 15,
-      "refused": 14,
+      "typeOnly": 13,
+      "refused": 16,
       "advisory": 0,
       "loc": 589,
       "refusals": [
@@ -344,6 +344,18 @@
           "decl": "v:packages/core/src/Decision.ts#makeDecision",
           "codes": [
             "TSL-E205"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Decision.ts#sameFields",
+          "codes": [
+            "TSL-E401"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Decision.ts#sameObligations",
+          "codes": [
+            "TSL-E213"
           ]
         },
         {
@@ -1638,41 +1650,11 @@
       "source": "Policy.ts",
       "declared": 104,
       "extracted": 18,
-      "typeOnly": 52,
-      "refused": 34,
+      "typeOnly": 55,
+      "refused": 31,
       "advisory": 0,
       "loc": 1372,
       "refusals": [
-        {
-          "decl": "v:packages/core/src/Policy.ts#RoleName",
-          "codes": [
-            "TSL-E305"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#ActionName",
-          "codes": [
-            "TSL-E305"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#EventName",
-          "codes": [
-            "TSL-E305"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#RelationName",
-          "codes": [
-            "TSL-E305"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#LabelName",
-          "codes": [
-            "TSL-E305"
-          ]
-        },
         {
           "decl": "v:packages/core/src/Policy.ts#makeRoleName",
           "codes": [
@@ -1701,12 +1683,6 @@
           "decl": "v:packages/core/src/Policy.ts#makeLabelName",
           "codes": [
             "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#Policy",
-          "codes": [
-            "TSL-E107"
           ]
         },
         {
@@ -1764,15 +1740,33 @@
           ]
         },
         {
+          "decl": "v:packages/core/src/Policy.ts#toJson",
+          "codes": [
+            "TSL-E107"
+          ]
+        },
+        {
           "decl": "v:packages/core/src/Policy.ts#UNTRUSTED_DECODE_OPTIONS",
           "codes": [
             "TSL-E244"
           ]
         },
         {
+          "decl": "v:packages/core/src/Policy.ts#decodePolicyUnknown",
+          "codes": [
+            "TSL-E107"
+          ]
+        },
+        {
           "decl": "v:packages/core/src/Policy.ts#fromJson",
           "codes": [
             "TSL-E401"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/Policy.ts#toJsonValue",
+          "codes": [
+            "TSL-E107"
           ]
         },
         {
@@ -2181,8 +2175,8 @@
       "source": "PortRemote.ts",
       "declared": 9,
       "extracted": 0,
-      "typeOnly": 1,
-      "refused": 8,
+      "typeOnly": 0,
+      "refused": 9,
       "advisory": 0,
       "loc": 238,
       "refusals": [
@@ -2202,6 +2196,12 @@
           "decl": "v:packages/core/src/PortRemote.ts#remoteFailure",
           "codes": [
             "TSL-E122"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/PortRemote.ts#decodeReply",
+          "codes": [
+            "TSL-E213"
           ]
         },
         {
@@ -3071,11 +3071,18 @@
       "source": "SecurityLabel.ts",
       "declared": 9,
       "extracted": 5,
-      "typeOnly": 4,
-      "refused": 0,
+      "typeOnly": 3,
+      "refused": 1,
       "advisory": 0,
       "loc": 166,
-      "refusals": []
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/SecurityLabel.ts#isSecurityLabel",
+          "codes": [
+            "TSL-E107"
+          ]
+        }
+      ]
     },
     {
       "source": "ShortCircuit.ts",
@@ -3266,8 +3273,8 @@
       "source": "SinkCodec.ts",
       "declared": 40,
       "extracted": 2,
-      "typeOnly": 8,
-      "refused": 30,
+      "typeOnly": 6,
+      "refused": 32,
       "advisory": 0,
       "loc": 624,
       "refusals": [
@@ -3350,6 +3357,12 @@
           ]
         },
         {
+          "decl": "v:packages/core/src/SinkCodec.ts#encodeWire",
+          "codes": [
+            "TSL-E107"
+          ]
+        },
+        {
           "decl": "v:packages/core/src/SinkCodec.ts#describeThrown",
           "codes": [
             "TSL-E401"
@@ -3371,6 +3384,12 @@
           "decl": "v:packages/core/src/SinkCodec.ts#encodeSinkRecordString",
           "codes": [
             "TSL-E101"
+          ]
+        },
+        {
+          "decl": "v:packages/core/src/SinkCodec.ts#decodeWire",
+          "codes": [
+            "TSL-E213"
           ]
         },
         {
@@ -3826,19 +3845,19 @@
     "modules": 73,
     "declaredTotal": 986,
     "extractedTotal": 112,
-    "typeOnlyTotal": 371,
-    "refusedTotal": 503,
+    "typeOnlyTotal": 368,
+    "refusedTotal": 506,
     "advisoryTotal": 0,
     "panicTotal": 0,
     "extractionRate": 0.1136,
     "codeRanking": [
       {
         "code": "TSL-E401",
-        "count": 113
+        "count": 114
       },
       {
         "code": "TSL-E213",
-        "count": 89
+        "count": 92
       },
       {
         "code": "TSL-E101",
@@ -3869,8 +3888,8 @@
         "count": 10
       },
       {
-        "code": "TSL-E305",
-        "count": 9
+        "code": "TSL-E107",
+        "count": 8
       },
       {
         "code": "TSL-E403",
@@ -3897,10 +3916,6 @@
         "count": 5
       },
       {
-        "code": "TSL-E107",
-        "count": 4
-      },
-      {
         "code": "TSL-E111",
         "count": 4
       },
@@ -3910,6 +3925,10 @@
       },
       {
         "code": "TSL-E303",
+        "count": 4
+      },
+      {
+        "code": "TSL-E305",
         "count": 4
       },
       {
@@ -4295,7 +4314,6 @@
           "TSL-E213",
           "TSL-E217",
           "TSL-E244",
-          "TSL-E305",
           "TSL-E313",
           "TSL-E401"
         ]
@@ -4371,6 +4389,7 @@
           "TSL-E102",
           "TSL-E104",
           "TSL-E122",
+          "TSL-E213",
           "TSL-E401"
         ]
       },
@@ -4533,7 +4552,9 @@
         "source": "SecurityLabel.ts",
         "legacyExtracted": 7,
         "newExtracted": 5,
-        "newRefusedCodes": []
+        "newRefusedCodes": [
+          "TSL-E107"
+        ]
       },
       {
         "source": "ShortCircuit.ts",
@@ -4589,6 +4610,7 @@
           "TSL-E100",
           "TSL-E101",
           "TSL-E104",
+          "TSL-E107",
           "TSL-E213",
           "TSL-E214",
           "TSL-E303",

@@ -172,8 +172,8 @@ Of a larger program, an authorization library written with Effect:
 qadi at commit `e0365e0d`, its core opened as one project
 (`packages/core/tsconfig.src.json`): of 995 declarations, 115 functions and
 values are extracted, 115 of them translated to Lean and 115 accepted by Lean,
-and nothing is proven about them, because no proof was written. 509 declarations
-are refused. The others are 312 types, 111 of them accepted by Lean, and 59
+and nothing is proven about them, because no proof was written. 512 declarations
+are refused. The others are 309 types, 111 of them accepted by Lean, and 59
 re-exports.
 <!-- /qadi-figure -->
 

@@ -25,7 +25,7 @@
       {
         "step": "extract",
         "status": "pass",
-        "detail": "tsconfig.src.json: 73 modules, 995 declaration outcomes (509 refused); TSIR and manifest written to tsir/ in the workspace"
+        "detail": "tsconfig.src.json: 73 modules, 995 declaration outcomes (512 refused); TSIR and manifest written to tsir/ in the workspace"
       },
       {
         "step": "translate",
@@ -52,9 +52,9 @@
   "summary": {
     "declarations": 995,
     "extracted": 115,
-    "typeOnly": 312,
+    "typeOnly": 309,
     "reexport": 59,
-    "refused": 509,
+    "refused": 512,
     "values": {
       "total": 115,
       "translated": 115,
@@ -65,10 +65,10 @@
       "leanBlocked": 0
     },
     "types": {
-      "total": 312,
+      "total": 309,
       "translated": 111,
       "translationRefused": 0,
-      "translationAbsent": 201,
+      "translationAbsent": 198,
       "leanChecked": 111,
       "leanFailed": 0,
       "leanBlocked": 0
@@ -95,7 +95,7 @@
     "frontCodeRanking": [
       {
         "code": "TSL-E401",
-        "count": 125
+        "count": 126
       },
       {
         "code": "TSL-E101",
@@ -111,7 +111,7 @@
       },
       {
         "code": "TSL-E107",
-        "count": 22
+        "count": 28
       },
       {
         "code": "TSL-E402",
@@ -138,10 +138,6 @@
         "count": 10
       },
       {
-        "code": "TSL-E305",
-        "count": 10
-      },
-      {
         "code": "TSL-E313",
         "count": 9
       },
@@ -152,6 +148,10 @@
       {
         "code": "TSL-E403",
         "count": 7
+      },
+      {
+        "code": "TSL-E305",
+        "count": 6
       },
       {
         "code": "TSL-E104",
@@ -3322,14 +3322,20 @@
     },
     {
       "decl": "v:src/Decision.ts#sameFields",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E401"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
       "decl": "v:src/Decision.ts#sameObligations",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E305"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
@@ -5068,11 +5074,8 @@
     },
     {
       "decl": "v:src/Policy.ts#ActionName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E305"
-      ],
-      "translation": "not-reached",
+      "extraction": "typeOnly",
+      "translation": "absent",
       "lean": "not-reached"
     },
     {
@@ -5101,11 +5104,8 @@
     },
     {
       "decl": "v:src/Policy.ts#EventName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E305"
-      ],
-      "translation": "not-reached",
+      "extraction": "typeOnly",
+      "translation": "absent",
       "lean": "not-reached"
     },
     {
@@ -5188,11 +5188,8 @@
     },
     {
       "decl": "v:src/Policy.ts#LabelName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E305"
-      ],
-      "translation": "not-reached",
+      "extraction": "typeOnly",
+      "translation": "absent",
       "lean": "not-reached"
     },
     {
@@ -5230,11 +5227,8 @@
     },
     {
       "decl": "v:src/Policy.ts#Policy",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E107"
-      ],
-      "translation": "not-reached",
+      "extraction": "typeOnly",
+      "translation": "absent",
       "lean": "not-reached"
     },
     {
@@ -5257,11 +5251,8 @@
     },
     {
       "decl": "v:src/Policy.ts#RelationName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E305"
-      ],
-      "translation": "not-reached",
+      "extraction": "typeOnly",
+      "translation": "absent",
       "lean": "not-reached"
     },
     {
@@ -5272,11 +5263,8 @@
     },
     {
       "decl": "v:src/Policy.ts#RoleName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E305"
-      ],
-      "translation": "not-reached",
+      "extraction": "typeOnly",
+      "translation": "absent",
       "lean": "not-reached"
     },
     {
@@ -5347,8 +5335,11 @@
     },
     {
       "decl": "v:src/Policy.ts#decodePolicyUnknown",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E107"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
@@ -5668,14 +5659,20 @@
     },
     {
       "decl": "v:src/Policy.ts#toJson",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E107"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
       "decl": "v:src/Policy.ts#toJsonValue",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E107"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
@@ -6094,8 +6091,11 @@
     },
     {
       "decl": "v:src/PortRemote.ts#decodeReply",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E107"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
@@ -7129,8 +7129,11 @@
     },
     {
       "decl": "v:src/SecurityLabel.ts#isSecurityLabel",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E107"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
@@ -7465,8 +7468,11 @@
     },
     {
       "decl": "v:src/SinkCodec.ts#decodeWire",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E107"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
@@ -7534,8 +7540,11 @@
     },
     {
       "decl": "v:src/SinkCodec.ts#encodeWire",
-      "extraction": "typeOnly",
-      "translation": "absent",
+      "extraction": "refused",
+      "extractionCodes": [
+        "TSL-E107"
+      ],
+      "translation": "not-reached",
       "lean": "not-reached"
     },
     {
