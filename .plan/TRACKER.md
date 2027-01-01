@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 142 |
-| `claimed` | 19 |
+| `claimed` | 14 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 2 |
-| `done` | 1125 |
+| `done` | 1130 |
 | `dropped` | 37 |
 | **total** | **1341** |
 
@@ -703,13 +703,13 @@ Sizes: S = 642, M = 537, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-227](phases/P6-generality/tasks/T-P6-227-kernel-budget-of-a-constant.md) | The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel | translate | M |  | T-P6-222, T-P6-232 |  | `done` | wf185-impl-T-P6-227 |
 | [T-P6-228](phases/P6-generality/tasks/T-P6-228-index-of-a-literal-text.md) | An index read of a text whose type is a literal is emitted as an array read and rejected by Lean | translate | S |  | T-P6-222, T-P6-223, T-P6-227, T-P6-234 |  | `done` | wf189-impl-T-P6-228 |
 | [T-P6-229](phases/P6-generality/tasks/T-P6-229-index-by-or-of-a-union-of-literals.md) | An index read of a text typed as a union of literals, and a plain object read at such a key, are refused TSL-E214 | front | S |  | T-P6-228, T-P11-14, T-P6-361 |  | `todo` | — |
-| [T-P6-230](phases/P6-generality/tasks/T-P6-230-constant-loops-over-a-text.md) | A module constant whose run loops over a text with `for…of` is refused as undecided | translate | S |  | T-P6-228, T-P6-362 |  | `claimed` | obj-O7 |
+| [T-P6-230](phases/P6-generality/tasks/T-P6-230-constant-loops-over-a-text.md) | A module constant whose run loops over a text with `for…of` is refused as undecided | translate | S |  | T-P6-228, T-P6-362 |  | `done` | obj-O7 |
 | [T-P6-231](phases/P6-generality/tasks/T-P6-231-spread-of-a-text.md) | `[...s]` over a text is refused TSL-E512, where `for…of` over it is emitted | translate | S |  | T-P6-230, T-P11-10, T-P6-360, T-P6-362 |  | `todo` | — |
 | [T-P6-232](phases/P6-generality/tasks/T-P6-232-false-tag-cast-in-a-constant.md) | A cast in a module constant that asserts a false tag is emitted and Lean rejects the module | translate | S |  | T-P6-222, T-P6-223 |  | `done` | wf182-impl-T-P6-232 |
 | [T-P6-233](phases/P6-generality/tasks/T-P6-233-record-literal-keys-alias.md) | An alias of a `Record` keyed by literals or a string enum is refused TSL-E113, while every use of the alias is extracted | front | S |  | T-P6-205, T-P6-206, T-P6-212, T-P11-14 |  | `todo` | — |
 | [T-P6-234](phases/P6-generality/tasks/T-P6-234-concatenation-of-many-parts.md) | A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-222 |  | `done` | wf182-impl-T-P6-234 |
 | [T-P6-235](phases/P6-generality/tasks/T-P6-235-library-member-by-key.md) | `xs["length"]`, `s["length"]` and `set["size"]` are extracted as index reads at a string: the emitted Lean does not elaborate | front | S |  | T-P6-206, T-P6-214 |  | `done` | wf190-impl-T-P6-235 |
-| [T-P6-236](phases/P6-generality/tasks/T-P6-236-constant-text-limit.md) | A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it | translate | S |  | T-P6-222, T-P6-227, T-P6-234, T-P6-362 |  | `claimed` | obj-O7 |
+| [T-P6-236](phases/P6-generality/tasks/T-P6-236-constant-text-limit.md) | A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it | translate | S |  | T-P6-222, T-P6-227, T-P6-234, T-P6-362 |  | `done` | obj-O7 |
 | [T-P6-237](phases/P6-generality/tasks/T-P6-237-alias-of-an-effect-type.md) | An alias of an Effect type (`type ES = Effect.Effect<string>`) is mapped to an Effect of the alias: `Effect<Effect<string>>` | front | S |  | — |  | `done` | wf185-impl-T-P6-237 |
 | [T-P6-238](phases/P6-generality/tasks/T-P6-238-members-of-a-list-of-unknown.md) | `slice`, `at`, `find`, `concat`, `reduce` and the callbacks with an index are refused over a list of `unknown` values | front | M |  | T-P6-215, T-P13-03, T-P6-361 |  | `todo` | — |
 | [T-P6-239](phases/P6-generality/tasks/T-P6-239-off-kind-reads-of-the-carrier-in-the-translator.md) | The translator re-types reads of an `unknown` element that the front end now types itself | translate | S |  | T-P6-215, T-P13-03, T-P6-360, T-P6-362 |  | `todo` | — |
@@ -960,7 +960,7 @@ Sizes: S = 642, M = 537, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-484](phases/P6-generality/tasks/T-P6-484-the-parts-of-a-large-union.md) | Each read of a value of a large union fetches all members of the union again, and the generator of test values needs a stack as deep as a chain of records | front | S |  | T-P6-476 |  | `done` | obj-O7 |
 | [T-P6-485](phases/P6-generality/tasks/T-P6-485-questions-asked-again.md) | Half of the questions to the checker are asked again within one extraction | front | M | ★ | T-P6-481, T-P6-484 |  | `dropped` | obj-O3-rev-409 |
 | [T-P6-486](phases/P6-generality/tasks/T-P6-486-no-call-without-a-limit-is-left.md) | The calls without a limit in the 27 test files that no open branch changes | process | M |  | T-P6-483 |  | `done` | obj-O7-rev-421 |
-| [T-P6-487](phases/P6-generality/tasks/T-P6-487-an-any-inside-a-callbacks-result.md) | An `any` inside the result of a callback is refused with a reason about a record | front | S |  | T-P6-334 |  | `claimed` | obj-O7 |
+| [T-P6-487](phases/P6-generality/tasks/T-P6-487-an-any-inside-a-callbacks-result.md) | An `any` inside the result of a callback is refused with a reason about a record | front | S |  | T-P6-334 |  | `done` | obj-O7 |
 | [T-P6-488](phases/P6-generality/tasks/T-P6-488-a-refused-type-takes-its-users.md) | A refused generic type on a ring leaves the other types of the ring in the program, which name it (`Unknown identifier Record_A__num`): Lean rejects the whole module | front | S | ★ | — |  | `done` | obj-O1-rev-262 |
 | [T-P6-489](phases/P6-generality/tasks/T-P6-489-what-a-template-hands-on.md) | A member read by a key nobody knows is handed on in a tagged template and on the left of `\|\|=` and `??=`, and the state it changes stays proven | front | S | ★ | — |  | `done` | obj-O6 |
 | [T-P6-490](phases/P6-generality/tasks/T-P6-490-a-changed-built-in.md) | A file of the project writes to a built-in (`Math.abs = f`), and what uses the built-in keeps a theorem about the original | front | M | ★ | — |  | `done` | obj-O5 |
@@ -975,7 +975,7 @@ Sizes: S = 642, M = 537, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-499](phases/P6-generality/tasks/T-P6-499-a-build-that-has-nothing-to-build-waits-for-nobody.md) | Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom | process | S | ★ | T-P6-422 |  | `done` | obj-O2 |
 | [T-P6-500](phases/P6-generality/tasks/T-P6-500-the-typescript-canary-measures-nothing.md) | The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist | process | S |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-501](phases/P6-generality/tasks/T-P6-501-the-nightly-report-comes-back.md) | Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases | process | M |  | T-P6-500 |  | `done` | obj-O1-rev-401 |
-| [T-P6-502](phases/P6-generality/tasks/T-P6-502-the-library-on-the-next-lean.md) | The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings | lean | M |  | — |  | `claimed` | obj-O6 |
+| [T-P6-502](phases/P6-generality/tasks/T-P6-502-the-library-on-the-next-lean.md) | The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings | lean | M |  | — |  | `done` | obj-O6 |
 | [T-P6-503](phases/P6-generality/tasks/T-P6-503-the-last-printers-of-their-own.md) | 11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none | translate | M | ★ | T-P6-427 |  | `done` | obj-O2 |
 | [T-P6-504](phases/P6-generality/tasks/T-P6-504-the-order-is-ours-not-the-checkers.md) | The order of the fields and variants of a type comes from the TypeScript checker, and changes with its version | front | M |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-505](phases/P6-generality/tasks/T-P6-505-the-move-to-typescript-7-1.md) | The move to TypeScript 7.1.2: the paths and three calls of its API have changed | front | M |  | T-P6-504 |  | `claimed` | obj-O5 |
@@ -1199,7 +1199,7 @@ Sizes: S = 642, M = 537, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-725](phases/P6-generality/tasks/T-P6-725-a-record-holds-the-answer-of-git.md) | Ten test files leave no record only because they ask git about this repository: a record can hold the question and its answer | process | M |  | — |  | `dropped` | — |
 | [T-P6-726](phases/P6-generality/tasks/T-P6-726-a-stale-list-of-the-program-index-is-seen.md) | A kept list of the program index is compared with a fresh one | translate | S |  | T-P6-711 |  | `done` | obj-O7 |
 | [T-P6-727](phases/P6-generality/tasks/T-P6-727-an-earlier-landing-is-asked-about-before-the-gate.md) | Whether an earlier landing is still whole is asked before the gate runs, and what the round itself takes away stands apart from what main has lost | process | S | ★ | T-P6-723 |  | `done` | obj-O7-rev-421 |
-| [T-P6-728](phases/P6-generality/tasks/T-P6-728-the-notes-of-extractions-go.md) | The notes of extractions, their shadow mode and their door are removed: no test is skipped by them, and every check pays for them | process | S |  | T-P6-720 |  | `claimed` | obj-O6 |
+| [T-P6-728](phases/P6-generality/tasks/T-P6-728-the-notes-of-extractions-go.md) | The notes of extractions, their shadow mode and their door are removed: no test is skipped by them, and every check pays for them | process | S |  | T-P6-720 |  | `done` | obj-O6 |
 | [T-P6-729](phases/P6-generality/tasks/T-P6-729-old-packages-are-said-before-a-check.md) | A check says before it runs anything that its installed packages are not those of a fresh installation; a gate and main's check stop there | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-730](phases/P6-generality/tasks/T-P6-730-a-gate-says-why-a-check-runs-again.md) | A gate keeps the logs of the runs before, and says of each check that runs again what is different | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-731](phases/P6-generality/tasks/T-P6-731-three-programs-that-lean-refuses.md) | A module that Lean refuses for its name (nul.ts) gets another one, and the nightly Lean run names such modules | translate | M | ★ | T-P6-722, T-P6-742 |  | `done` | obj-O6 |
