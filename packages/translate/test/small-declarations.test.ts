@@ -1,9 +1,9 @@
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { REPO } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 import { answers } from "./support/union-answers.ts"
 
 /** T-P6-325: five declarations that were refused although they do no harm. Each function without parameters of the fixture runs in Node and, translated, in
@@ -11,6 +11,7 @@ import { answers } from "./support/union-answers.ts"
  * stays refused is in packages/front/test/small-declarations.test.ts. */
 
 const ROOT = join(REPO, "packages/translate/test/fixtures/small-declarations")
+const recorded = recordings(import.meta.url)
 /** Of a module that another imports the text comes first. */
 const FILES = [
   "constructors.ts", "anonymous.ts", "lib/anonymous.ts", "anonymous-beside.ts", "anonymous-overloads.ts", "calls-anonymous.ts", "local-types.ts", "lets.ts", "reads-lets.ts",
@@ -23,7 +24,7 @@ const asked = (module: TsirModule): readonly string[] => module.functions.filter
 
 describe("five harmless declarations (T-P6-325)", () => {
   it("each extracts, and Lean gives Node's value", { timeout: 900000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(join(ROOT, "tsconfig.json"), { repoRoot: ROOT })
+    const { program, outcomes } = await recorded("tsconfig.json", { root: ROOT })
     expect(outcomes.filter((o) => o.status === "refused").map((o) => o.decl)).toEqual(REFUSED)
     expect(program.modules.map((m) => m.path).sort()).toEqual([...FILES].sort())
     const modules = FILES.map((file) => program.modules.find((m) => m.path === file)!)
@@ -34,7 +35,7 @@ describe("five harmless declarations (T-P6-325)", () => {
   })
 
   it("no file has the name of another, nor of one that the translator makes", async () => {
-    const { program } = await extractTypeValid(join(ROOT, "tsconfig.json"), { repoRoot: ROOT })
+    const { program } = await recorded("tsconfig.json", { root: ROOT })
     const { files, modules, projectRefusals, root } = translate(program.modules)
     expect(projectRefusals).toEqual([])
     const lean = (path: string): string => modules.get(path)!.lean.slice(root.length + 1)
