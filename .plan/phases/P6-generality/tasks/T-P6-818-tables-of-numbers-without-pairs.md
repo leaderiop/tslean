@@ -29,6 +29,7 @@ touches:
   - "packages/translate/test/table-of-numbers.test.ts"
   - "packages/translate/test/table-of-texts.test.ts"
   - "vitest.config.ts"
+  - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/015-jscollections-semantics.md"
   - "spec/changes/CCR-EL-817.md"
   - "spec/changes/CCR-EL-830.md"
