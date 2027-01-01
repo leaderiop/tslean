@@ -751,7 +751,7 @@
       ],
       "scope": "module",
       "source": null,
-      "statement": "the installed effect@4.0.0-rc.117 has the files of the published release that our rows were written for; we assume that it behaves as they say"
+      "statement": "the installed effect@4.0.0-rc.117 has the code of the published release that our rows were written for, in every module that they reach; we assume that it behaves as they say"
     },
     {
       "decls": [

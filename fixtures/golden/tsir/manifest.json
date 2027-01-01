@@ -1683,7 +1683,7 @@
   "installedEffect": [
     {
       "version": "4.0.0-rc.117",
-      "says": "has the files of the published release that our rows were written for"
+      "says": "has the code of the published release that our rows were written for, in every module that they reach"
     }
   ],
   "classMembers": [
