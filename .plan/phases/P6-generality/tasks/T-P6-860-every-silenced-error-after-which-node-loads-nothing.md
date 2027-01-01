@@ -19,6 +19,7 @@ touches:
   - "packages/front/src/project.ts"
   - "packages/front/src/unlinked-names.ts"
   - "packages/front/src/tsapi.ts"
+  - "packages/front/test/a-node-without-an-answer.test.ts"
   - "packages/front/test/front-hygiene.test.ts"
   - "packages/front/test/import-cycles.test.ts"
   - "packages/front/test/node-reads-once.test.ts"
