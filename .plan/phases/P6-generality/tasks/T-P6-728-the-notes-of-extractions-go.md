@@ -99,3 +99,6 @@ A run of a test notes no extraction, and the code for it is gone. Which test run
 - Deviations: none
 - Open: the suites were not run whole; they come from the gate. It may land only after the coordinator has answered the proposal of a92d7a85af4dcdf1b about the reuse of tests, one form of which would need the notes.
 - Next: it ends all records, so it goes with T-P6-502 and T-P6-230 + 236.
+
+### 2027-01-01T08:21Z · obj-O6 · review → review
+- The open point above is answered: the coordinator has dropped the form of test reuse that would have needed the notes. The task may land when it is accepted, in the round with T-P6-502 and T-P6-230 + 236.
