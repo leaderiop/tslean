@@ -3,7 +3,7 @@ id: T-P6-832
 title: "A round in two stages: the dear tests begin when the cheap ones are green"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T14:56Z
 size: M
@@ -55,8 +55,18 @@ In the 24 hours to 2027-01-01 15:10 the landing places used 1,317,600 s of tests
 
 ## Acceptance
 
-- [ ] Rows for: a red of stage 1, stage 2 begun ahead and ended, nothing run twice, totals of the whole suite, the refusal of a task at two places
-- [ ] PROTOCOL §9.2
+- [x] Rows for: a red of stage 1, stage 2 begun ahead and ended, nothing run twice, totals of the whole suite, the refusal of a task at two places
+- [x] PROTOCOL §9.2
 - [ ] Clock and seconds of the next three rounds, beside the old order
 
 ## Handoff log
+
+### 2027-01-01T15:43Z · a091-successor-2 (obj-O3) · claimed → review (code e7f955757, branch `tsl/T-P6-832`)
+- **The gate:** `Stages` in `scripts/gate.mjs`. The first stage holds every check under 100 s and the long ones of `FIRST_STAGE` in `gate-rules.mjs`; a red one lets it run to its end. The suites of front, translate, cli and drt have two rows each, `<name>-first` and `<name>-suite`. A gate refuses to end green when a check has no result.
+- **The suites:** `test-record.mjs run --stage first|second`, which `heavy.mjs` passes on. What the first stage ran green holds for the same tree, packages, tools, machine and environment, in this worktree only (`scripts/lib/first-stage.mjs`). Without records, or with `--fresh`, the second stage runs every file.
+- **Ahead of its time:** the second stage begins when all of the first has begun and a quarter of the processor had nothing to do for 20 s. A red check of the first stage ends it then.
+- **Two places:** the later one is refused the second stage for a task that the earlier one judges (`scripts/lib/gate-places.mjs`). A worktree of an author is no place.
+- **Changed on purpose:** a red quick check no longer ends the cheap checks beside it (coordinator). To be counted: how often that costs more than five minutes.
+- **Review by a4acaf9379d5cf3d7:** two false greens and one wrong answer in the search for the branch at fault, found by trials and repaired in e7f955757; yes for that head, on condition that the tests of the author end green.
+- **Measured later:** clock and seconds of the next three rounds, beside a calculation of the old order.
+- Not run: whole suites, `pnpm check`.
