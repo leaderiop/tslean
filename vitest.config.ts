@@ -526,6 +526,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/callback-without-parameters.test.ts",
   "packages/translate/test/tag-decided-in-order.test.ts",
   "packages/translate/test/field-of-both-sides.test.ts",
+  "packages/translate/test/stringify-union-of-scalars.test.ts",
   "packages/translate/test/callback-built-list.test.ts",
   "packages/translate/test/restricted-on-return.test.ts",
   "packages/translate/test/rows-with-an-unused-model.test.ts",

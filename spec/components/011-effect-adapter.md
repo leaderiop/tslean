@@ -713,13 +713,14 @@ Lean meaning `TsLean.Json` (`lean/TsLean/Lib/Json.lean`).
 **Admission.** `JSON.stringify(v)` with one argument (no replacer, no indent)
 is the modelled form when the static type of `v` is built from `number`,
 `string`, `boolean`, their literals, string enums, `null`, arrays, tuples,
-`T | null` and records built by object literals (below);
+`T | null`, a union of such values that `typeof` tells apart (`string | number`,
+T-P6-339: each kind has its own encoder) and records built by object literals (below);
 inside an array or tuple an element may also be `undefined` or
 `T | undefined`. R-Exact (EL-COMP-007 §6) refuses a value that is not exact
 (`TSL-E305`, deep), whether or not the call is the form. Every other call whose
 result is never `undefined` stays the opaque external `x:es/JSON#stringify`
 (never a different program): a replacer or an indent, a `bigint` (a `TypeError`), a `Map` or `Set`,
-and a union. Aliases are followed, and a string enum (a string-literal union or
+and a union told apart by a tag. Aliases are followed, and a string enum (a string-literal union or
 a string `enum`, carried as `JsString`) serializes as a string.
 
 **A result that may be `undefined` (T-P6-94).** SerializeJSONProperty

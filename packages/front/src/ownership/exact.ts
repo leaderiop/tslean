@@ -283,6 +283,16 @@ interface Exactness {
 const classRecords = (functions: readonly TsirFunction[]): ReadonlySet<string> =>
   new Set(functions.flatMap((fn) => (fn.id.endsWith(".constructor") && fn.result.k === "ref" ? [fn.result.decl] : [])))
 
+/** Every value of the type is primitive, so it has no key that the type does not show: also of a union of texts (an `enum`) and of a union of
+ * primitive types (T-P6-339). */
+function hasNoKeys(type: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>): boolean {
+  if (type === undefined) return false
+  const own = unaliased(type, decls)
+  if (own.k === "option") return hasNoKeys(own.some, decls)
+  const decl = own.k === "ref" ? decls.get(own.decl) : undefined
+  return isPrimitiveType(own) || decl?.k === "enum" || (decl?.k === "typeofUnion" && decl.members.every((member) => hasNoKeys(member, decls)))
+}
+
 /** Whether a value whose own keys are those of `from` (exact at `from`) has no
  * key `to` does not declare, nested values included for the deep reading: every
  * field of the record `from` names is a field of the record `to` names (under
@@ -293,7 +303,7 @@ const classRecords = (functions: readonly TsirFunction[]): ReadonlySet<string> =
  * { ...noted }` keeps `note`; review of T-P3-14). */
 function keysWithin(from: TsirType | undefined, to: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>, deep: boolean, depth = 0): boolean {
   if (from === undefined || to === undefined) return false
-  if (typeKey(from) === typeKey(to) || (isPrimitiveType(from, { throughOption: true }) && isPrimitiveType(to, { throughOption: true }))) return true
+  if (typeKey(from) === typeKey(to) || (hasNoKeys(from, decls) && hasNoKeys(to, decls))) return true
   if (depth > 16) return false
   if (to.k === "option") return keysWithin(from.k === "option" ? from.some : from, to.some, decls, deep, depth + 1)
   if (from.k === "array" && to.k === "array") return !deep || keysWithin(from.elem, to.elem, decls, deep, depth + 1)
@@ -356,7 +366,7 @@ function fieldsExact(fields: readonly { readonly name: string; readonly value: T
 function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness): boolean {
   const target = given === undefined ? undefined : recordMemberType(given, ctx.decls) ?? given
   if (target !== given && ((kind) => kind !== undefined && kind !== "record")(memberKindOf(typeOf(expr)!, (id) => ctx.decls.get(id)?.k))) return true
-  if (ctx.deep && isPrimitiveType(typeOf(expr), { throughOption: true })) return true
+  if (ctx.deep && hasNoKeys(typeOf(expr), ctx.decls)) return true
   // Which operands this value IS (a conditional's arms, a logical expression's operands) is the value-sources
   // module's answer; the exactness policy below is this function's.
   //   - R-Exact stops at a retyped source (`assumeCast`): `identitySources` with `acrossRetyping: false` returns the
@@ -464,7 +474,7 @@ function spreadInto(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness
 /** A nested value (a field or element of a literal) flowing into its slot's
  * declared type `slot` (undefined: unknown, only its own type is safe). */
 function nestedExact(expr: TsirExpr, slot: TsirType | undefined, ctx: Exactness): boolean {
-  if (isPrimitiveType(typeOf(expr), { throughOption: true })) return true
+  if (hasNoKeys(typeOf(expr), ctx.decls)) return true
   if (expr.k === "var" || expr.k === "call") return false
   return flowExact(expr, slot ?? typeOf(expr), ctx)
 }

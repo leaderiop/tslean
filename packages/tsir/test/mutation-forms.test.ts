@@ -518,8 +518,21 @@ describe("JSON.stringify: the modelled values (T-P2-63)", () => {
   it("a string enum is a string; another named type that is not a record is not modelled", () => {
     const en = ref("t:a.ts#E")
     expect(stringify(en, undefined, { ...types, enumerates: (t) => t === en })).toBe("JSON.stringify")
-    expect(stringify(ref("t:a.ts#U"))).toBe("refused: a value of a named type that is not a record (a union, or a type the model does not resolve)")
-    expect(stringify(ref("t:a.ts#U"), undefined, identity)).toBe("refused: a value of a named type that is not a record (a union, or a type the model does not resolve)")
+    expect(stringify(ref("t:a.ts#U"))).toBe("refused: a value of a named type that is not a record (a union told apart by a tag, or a type the model does not resolve)")
+    expect(stringify(ref("t:a.ts#U"), undefined, identity)).toBe("refused: a value of a named type that is not a record (a union told apart by a tag, or a type the model does not resolve)")
+  })
+
+  it("a union that `typeof` tells apart has an encoder for each kind, when each kind has one (T-P6-339)", async () => {
+    const { jsonStringifyShape } = await import("../src/builtins/forms.ts")
+    const decls = new Map<string, TsirTypeDecl>([
+      ["t:a.ts#E", { k: "enum", id: "t:a.ts#E", name: "E", members: ["a", "b"] } as unknown as TsirTypeDecl],
+      ...Object.entries({ M: [ref("t:a.ts#E"), num], B: [str, { k: "bigint" } as TsirType], L: [str, arr(opt(num))] }).map(([name, members]) => [`t:a.ts#${name}`, { k: "typeofUnion", id: `t:a.ts#${name}`, name, members } as unknown as TsirTypeDecl] as const),
+    ])
+    const shapeOf = (name: string, element = false) => jsonStringifyShape(ref(`t:a.ts#${name}`), element, "unknown", declResolver(decls))
+    expect(shapeOf("M")).toEqual({ k: "union", union: ref("t:a.ts#M"), members: [{ k: "str" }, { k: "num" }] })
+    expect(shapeOf("B")).toMatch(/^a `bigint` value/)
+    expect(shapeOf("L")).toEqual({ k: "union", union: ref("t:a.ts#L"), members: [{ k: "str" }, { k: "array", elem: { k: "nullable", some: { k: "num" } } }] })
+    expect(declResolver(decls).members?.(ref("t:a.ts#E"))).toBeUndefined()
   })
 
   it("a record only as an object literal of that record, in its runtime key order", () => {
@@ -641,7 +654,7 @@ describe("JSON.stringify: the modelled values (T-P2-63)", () => {
     expect(jsonStringifyShape(tuple(lit("a"), lit(1), lit(false), lit(null)), false, "unknown", identity)).toEqual({ k: "tuple", elems: [{ k: "str" }, { k: "num" }, { k: "bool" }, { k: "nil" }] })
     expect(jsonStringifyShape(nul, false, "unknown", identity)).toEqual({ k: "nil" })
     expect(jsonStringifyRejection(num, false)).toBeUndefined()
-    expect(jsonStringifyRejection(recordType, false)).toBe("a value of a named type that is not a record (a union, or a type the model does not resolve)")
+    expect(jsonStringifyRejection(recordType, false)).toBe("a value of a named type that is not a record (a union told apart by a tag, or a type the model does not resolve)")
     expect(jsonStringifyRejection(undef, true)).toBeUndefined()
     // an alias is followed
     const alias = ref("t:a.ts#A")

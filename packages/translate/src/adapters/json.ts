@@ -1,4 +1,5 @@
 import { isUnknownType } from "@ts-lean/tsir"
+import type { MemberKind } from "@ts-lean/tsir"
 import { jsonParseShape, jsonStringifyShape } from "@ts-lean/tsir/builtins"
 import type { JsonParseShape, JsonShape } from "@ts-lean/tsir/builtins"
 import type { FacadeCall, FacadeEmission, FacadeLean, FacadeRow } from "../facade.ts"
@@ -18,6 +19,9 @@ const J = "TsLean.Json"
 
 /** Every Lean name `encoderOf` and the row may emit (`facade.test.ts` checks each one exists). */
 export const JSON_NAMES: readonly string[] = ["stringify", "num", "str", "bool", "nil", "nullable", "array", "tuple", "tupleCons", "tupleLast", "tupleEmpty", "object", "member", "optMember"].map((n) => `${J}.${n}`)
+
+/** The constructor of a union of kinds that holds a value of this shape (`typeof-unions.ts#typeofCtorName`). */
+const KIND_OF_SHAPE: Readonly<Record<Exclude<JsonShape["k"], "nil" | "nullable" | "tuple" | "union">, MemberKind>> = { str: "string", num: "number", bool: "boolean", array: "object", object: "record" }
 
 /** The encoder term of a JSON shape (`α → JsResult ε JsString`). A record's members are listed in the shape's order (the
  * runtime key order), each reading its field through a typed projection. */
@@ -41,7 +45,7 @@ export function encoderOf(shape: JsonShape, lean: FacadeLean, binder?: string): 
     }
     case "union": {
       const [x, v] = [lean.fresh("x"), lean.fresh("v")]
-      const arms = shape.members.map((m) => `| .${m.tag} ${v} => ${encoderOf(m.value, lean, binder)} ${v}`)
+      const arms = shape.members.map((m) => `| .${KIND_OF_SHAPE[m.k as keyof typeof KIND_OF_SHAPE]} ${v} => ${encoderOf(m, lean, binder)} ${v}`)
       return `(fun (${x} : ${lean.type(shape.union)}) => match ${x} with ${arms.join(" ")})`
     }
     case "object": {

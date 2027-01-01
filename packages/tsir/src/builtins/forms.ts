@@ -6,8 +6,7 @@ import type { BuiltinRef } from "./ref.ts"
 import { typeTable, unaliased } from "../decls.ts"
 import { restSplit } from "../flows.ts"
 import type { DeclTable } from "../decls.ts"
-import { memberKindOf } from "../schema.ts"
-import type { MemberKind, TsirExpr, TsirField, TsirTag, TsirType } from "../schema.ts"
+import type { TsirExpr, TsirField, TsirTag, TsirType } from "../schema.ts"
 import { deeper, walked } from "../graph.ts"
 import type { Walk } from "../graph.ts"
 import { isUnknownType } from "../unknown.ts"
@@ -240,9 +239,9 @@ export interface TypeResolver {
   /** The declared fields, in declaration order, of the record a type names (aliases followed); `undefined` for every
    * other type. Absent: no type is taken to name a record, conservatively (T-P5-10). */
   readonly fields?: (type: TsirType) => readonly TsirField[] | undefined
-  /** The members of the union of values told apart by `typeof` (`string | number`, EL-COMP-005) that a type names, each with the name of its
-   * constructor; `undefined` for every other type. Absent: no type is taken to name one (T-P6-339). */
-  readonly members?: (type: TsirType) => readonly { readonly tag: MemberKind; readonly type: TsirType }[] | undefined
+  /** The members of the union of values told apart by `typeof` (`string | number`, EL-COMP-005) that a type names;
+   * `undefined` for every other type. Absent: no type is taken to name one (T-P6-339). */
+  readonly members?: (type: TsirType) => readonly TsirType[] | undefined
   /** The constants of the record a type names, which its declaration leaves out, by field name (EL-COMP-018). Absent: not known. */
   readonly constants?: (type: TsirType) => ReadonlyMap<string, TsirTag>
   /** The tags a reader of the record a type names takes from the type and not from the value, by field name (T-P6-340). The
@@ -701,8 +700,8 @@ export type JsonShape =
   | { readonly k: "nullable"; readonly some: JsonShape }
   | { readonly k: "array"; readonly elem: JsonShape }
   | { readonly k: "tuple"; readonly elems: readonly JsonShape[] }
-  /** A value of one of several kinds, each with its own encoder (T-P6-339). */
-  | { readonly k: "union"; readonly union: TsirType; readonly members: readonly { readonly tag: MemberKind; readonly value: JsonShape }[] }
+  /** A value of one of several kinds that `typeof` tells apart, each with its own encoder (T-P6-339). */
+  | { readonly k: "union"; readonly union: TsirType; readonly members: readonly JsonShape[] }
   | { readonly k: "object"; readonly record: TsirType; readonly members: readonly JsonMember[] }
 
 /** One property of a serialized record: `"key":value`, or nothing when `omitNone` and the field's Lean value is `none`
@@ -803,11 +802,11 @@ export function jsonStringifyShape(type: TsirType, element: boolean, witness: Js
     case "ref": {
       const kinds = types.members?.(resolved)
       if (kinds !== undefined) {
-        const members: { readonly tag: MemberKind; readonly value: JsonShape }[] = []
-        for (const { tag, type: member } of kinds) {
-          const value = jsonStringifyShape(member, element, witness, types, seen)
-          if (typeof value === "string") return value
-          members.push({ tag, value })
+        const members: JsonShape[] = []
+        for (const kind of kinds) {
+          const member = jsonStringifyShape(kind, element, witness, types, seen)
+          if (typeof member === "string") return member
+          members.push(member)
         }
         return { k: "union", union: resolved, members }
       }
@@ -1721,7 +1720,7 @@ export function declResolver(decls: DeclTable): TypeResolver {
     members: (type) => {
       const resolved = unaliased(type, decls)
       const decl = resolved.k === "ref" ? declOf(resolved.decl) : undefined
-      return decl?.k === "typeofUnion" ? decl.members.map((member) => ({ tag: memberKindOf(member, (id) => declOf(id)?.k)!, type: member })) : undefined
+      return decl?.k === "typeofUnion" ? decl.members : undefined
     },
     constants: (type) => {
       const resolved = unaliased(type, decls)

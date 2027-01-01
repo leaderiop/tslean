@@ -511,7 +511,8 @@ local. The reflective reads are the built-in catalogue's rows whose `facts.refle
 the value), the SOURCES of `Object.assign` (its own keys are
 copied), object spread (every spread value), and `JSON.stringify`, which serializes every nested
 own key: its argument must be exact and every nested value primitive or a literal-built exact
-value.
+value. A value of a union of texts or of primitive types (`"a" | "b"`, `string | number`, also with
+`null` or `undefined`) is primitive here, wherever it comes from (T-P6-339).
 
 *Exact module constants (T-P6-24).* A module-level `const` is an exact origin when its initializer
 is an object literal (a TSIR `object`: a literal with a spread lowers to a spread construction,

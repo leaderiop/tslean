@@ -166,7 +166,7 @@ describe("a call that always answers a string is unchanged", () => {
     ["textIndent", EXTERNAL, [on.textIndent(), on.textIndent(1)]],
     ["textNullableIndent", EXTERNAL, [on.textNullableIndent(null), on.textNullableIndent(1)]],
     ["textPlain", EXTERNAL, [on.textPlain(1)]],
-    ["textUnion", EXTERNAL, [on.textUnion(true), on.textUnion(false)]],
+    ["textUnion", FORM, [on.textUnion(true), on.textUnion(false)]],
     ["textKeys", EXTERNAL, [on.textKeys(1)]],
     ["textMaybeKeys", EXTERNAL, [on.textMaybeKeys(1, null), on.textMaybeKeys(1, ["a"])]],
     ["textReplacer", EXTERNAL, [on.textReplacer(1)]],
