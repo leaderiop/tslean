@@ -3,15 +3,19 @@ id: T-P6-474
 title: 'The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved'
 phase: P6
 lane: process
-status: needs-human
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2027-01-01T16:24Z
 size: L
 priority: critical-path
 depends_on: [T-P6-472]
 human_gate: H-22
 touches:
-  - "packages/cli/src/lean/**"
+  - "packages/cli/src/lean/audit.ts"
+  - "packages/cli/src/lean/compiled.ts"
+  - "packages/cli/src/lean/index.ts"
+  - "packages/cli/src/lean/inspect.ts"
+  - "packages/cli/src/lean/introspect.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/report.ts"
@@ -61,3 +65,14 @@ Study first, as in T-P6-472, and send the result before anything is built.
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
 Paused by the coordinator on 2026-12-29; not to be claimed before the user decides (H-22).
+
+### 2027-01-01T16:24Z · obj-O9 · needs-human → claimed
+- H-22 is resolved: the task goes on in its full form.
+- The design that the study has to prove or refute, from the coordinator:
+  1. No process that has opened a compiled file of a library, or of a proof that imports one, says anything that the report believes. It runs behind the wall, writes only into one pipe, and gives out the declarations as plain data of a fixed form.
+  2. A program of ours that never opens such a file reads that data with a strict reader (limits for size and depth; everything unknown is a failure) and gives every declaration to Lean's kernel anew, on top of only what we ship. The statement, the axioms and the verdict come from that environment.
+  3. A crash, a hang or another form is a failed step with its reason, never "nothing found".
+  4. The library is built from its sources in a fresh folder behind the wall; compiled files of before are left out. That alone is not enough, since the library's own code makes the files during the build.
+- The study comes first and is sent before anything is built. It says what this costs, what the plain form cannot carry, what `lean4export` and the comparator do better, and what is still trusted at the end.
+- `touches`: the folder of the Lean adapter is now named file by file (D-19 V11), for the study only. What the build needs besides, `wall.ts` above all, comes after the study.
+- Protective only: the rows use changed words and small readers of our own.
