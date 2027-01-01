@@ -23,6 +23,7 @@ touches:
   - "vitest.config.ts"
   - "scripts/lib/gate-rules.mjs"
   - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-846.md"
   - "docs/cli.md"
   - "docs/getting-started.md"
 kpis: [TSL-S2]
