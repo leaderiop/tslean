@@ -3,7 +3,7 @@ id: T-P6-865
 title: "The accounts of the corpus read the committed TSIR instead of extracting the corpus again"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T22:20Z
 size: S
@@ -63,3 +63,11 @@ The rows that account for fixtures/apps are far below their limit of 30 s on Git
 - **Shown red by hand, in the files of the goldens:** a field out of a record, a record out of a module, no error in the manifest.
 - **What a reader must know:** a change of the front end that loses a declaration is no longer seen by these rows alone. It makes `72-tsir-goldens` and the row of type-order.test.ts red first, and these rows when somebody writes the goldens anew with the loss in them.
 - **Green on 29f80c419:** the nine quick checks, outcomes (its four steps), 11 near test files with 511 rows. Yes of a4acaf9379d5cf3d7 for that head. Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T23:53Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head c2371bc6a)
+- **Reviewed:** 29f80c419 and the line in gate-rules.mjs (9dbf8fe5a); both are on this head with the same patches. I ran the seven test files: 409 tests green.
+- **What the rows no longer see alone,** a lost declaration, is compared byte by byte with a fresh extraction by `72-tsir-goldens` and by type-order.test.ts. With new goldens that have the loss, these rows are red.
+- **The row of the goldens in `DATA_READERS`** names the seven files that read them now; place 1's gate was red without it.
+- **The gate of place 1 is green:** 41 checks on a71272443, the same patches above T-P6-474 before that one was on main, and then on c2371bc6a, where the checks that main had changed ran again. Outside of `.plan/` the two differ only in spec/CHANGES.md. Its records: front 416 files, 24,266 tests; translate 470 files, 5,930; drt 52 files, 1,144; cli 133 files, 3,256. Many files were reused by their records from runs just before.
+- **Not proven yet:** that the row keeps its limit on GitHub's machine. The first run of main after the merge shows it.
+- Not run: `pnpm check` (the sentinel's, §9.2); mutation tests.

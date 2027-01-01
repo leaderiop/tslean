@@ -3,7 +3,7 @@ id: T-P6-829
 title: "GitHub's complete check of main has been red since 2026-12-26: 22 test files that hold only on the machine of the owner"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T14:25Z
 size: M
@@ -120,3 +120,11 @@ No value that Lean gives was found to differ between Node 22.22.0 and 26.13.0. T
 - An answer of the checker for fewer nodes than were asked: a value of type `any` that got no place in it was taken for one with a harmless type. That was so since the scan asks for many nodes at once; the same hole stood in `symbolsAt` before this task, where an assumption about an early call vanished. Nobody has seen the checker answer so. The adapter now compares the two numbers in `typesAt` and `symbolsAt` (`oneForEach`, `tsapi.ts`) and asks each node alone where they differ. One row, seen red for the types before the repair, and red without the rule for the symbols.
 - `check-test-types.mjs` had not run on 9b520ed04, and `spec-readers` is none of the nine quick checks. All nine and `outcomes` run on this head.
 - The run on GitHub is 53182499458, on 9b520ed04 (branch `tsl/T-P6-829-run2`).
+
+### 2027-01-01T23:53Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head c2371bc6a)
+- **Reviewed:** the whole branch at 8d6889e8b, with cb3611363. Its 8 commits are on this head with the same patches.
+- **An answer of the checker for fewer nodes than were asked** hides no value of type `any` and no early call: another length is asked again node by node, and a hole at one place counts as a panic at every caller. I cut the answers to their first entry in four more programs (6 to 10 cuts each), and codes, assumptions and outcomes stayed the same.
+- **One older hole beside it:** `importTargets` and `symbolsAtPlaces` compare no numbers either. They are repaired on T-P6-860 with the function of this task.
+- **The gate of place 1 is green:** 41 checks on a71272443, the same patches above T-P6-474 before that one was on main, and then on c2371bc6a, where the checks that main had changed ran again. Outside of `.plan/` the two differ only in spec/CHANGES.md. Its records: front 416 files, 24,266 tests; translate 470 files, 5,930; drt 52 files, 1,144; cli 133 files, 3,256. Many files were reused by their records from runs just before.
+- **Not proven yet:** a complete run on GitHub with the last two repairs (8d6889e8b, and T-P6-865 for the row that passed its limit). The first run of main after the merge shows it; the box stays open until then.
+- Not run: `pnpm check` (the sentinel's, §9.2); mutation tests.

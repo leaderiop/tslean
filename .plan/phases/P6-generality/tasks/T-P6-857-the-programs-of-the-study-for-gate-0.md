@@ -3,7 +3,7 @@ id: T-P6-857
 title: "The programs and theorems of the study for gate 0 are in the repository, with one command that runs them and the answers that are expected"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O1-gate0
 claimed_at: 2027-01-01T19:40Z
 size: S
@@ -74,3 +74,11 @@ The study found eight ways (G0-1 to G0-8) in which a PROVEN theorem is false in 
 - Baseline-only: no
 - Regenerated artifacts: unchanged
 - Next: a yes for the new head, then place 1.
+
+### 2027-01-01T23:53Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head c2371bc6a)
+- **Reviewed:** faf78f76e; its 33 commits are on this head with the same patches. What I asked for at 5287857e8 is repaired: an error of ts-lean itself is red, a project that is refused for the row's own file counts, and a proof file that is turned down has to fail at its step and for its reason.
+- **The judge, tried:** the 40 saved reports, each damaged in eight ways. No project turned green because something broke. With an internal error everywhere, without a build, or without declarations all 40 are red; without identities all 31 rows of `NAMED`; with everything accepted all 7 rows of `REFUSED`.
+- **Foreign files:** the 40 files and their 7 licences are identical to their sources.
+- **The gate of place 1 is green:** 41 checks on a71272443, the same patches above T-P6-474 before that one was on main, and then on c2371bc6a, where the checks that main had changed ran again. Outside of `.plan/` the two differ only in spec/CHANGES.md. Its records: front 416 files, 24,266 tests; translate 470 files, 5,930; drt 52 files, 1,144; cli 133 files, 3,256. Many files were reused by their records from runs just before.
+- **In the gate:** only tests/gate0-rows.test.ts (46 tests). The whole study did not run on this head; no landing runs it. 24 rows of `OPEN` wait for their repairs.
+- Not run: `pnpm check` (the sentinel's, §9.2); mutation tests.
