@@ -1,0 +1,78 @@
+---
+id: T-P6-846
+title: "A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: critical-path
+depends_on: [T-P6-843]
+human_gate: null
+touches:
+  - "packages/front/src/ownership/**"
+  - "packages/front/src/extract.ts"
+  - "packages/front/test/library-object-kind.test.ts"
+  - "packages/front/test/fixtures/library-object-kind/**"
+  - "packages/cli/src/**"
+  - "packages/cli/test/**"
+  - "packages/drt/src/**"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/golden/tsir/**"
+  - "fixtures/provenance/**"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/changes/**"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+---
+
+# T-P6-846 — A library object of a caller has a method of its own
+
+> **Filed 2027-01-01** by obj-O1 on the order of the coordinator: finding G0-2 of the study of gate 0 (`gate0/theorems/t06-library-objects-from-a-caller` in `tsl-gate0-study`). An edge of T-P6-316.
+
+## Goal
+No theorem about a library object or an object of a class that is false in Node for a caller's subclass stays PROVEN without a located entry that excludes the object.
+
+## Why
+```ts
+export const absent = (m: ReadonlyMap<string, number>, k: string): boolean => m.has(k) || m.get(k) === undefined   // PROVEN true for all m and k
+export const steady = (d: Date): boolean => d.getTime() === d.getTime()                                              // PROVEN true for all d
+```
+
+TypeScript accepts these values without a cast, and Node gives `false` for each:
+
+```ts
+class Counts extends Map<string, number> { override get(k: string) { return super.get(k) ?? 0 } }
+class Ticking extends Date { #n = 0; override getTime() { return this.#n++ } }
+```
+
+On the main branch no entry excludes them: `a:realm.1` holds, `c:callers` asks for the declared type only, and `Ticking` is what the text of `a:realm.7` asks for. T-P6-839 adds to `c:callers` that no list, `Map` or `Set` of a caller has a method of its own; that is not located, and it does not speak of a `Date` or a class.
+
+## Decision (coordinator, 2027-01-01)
+The form of T-P6-843: a located entry at every value of a library object type from outside on which a member is used or a question is asked. Its words say in substance: it is made by `Map` itself, so its prototype is `Map.prototype` and it has no own member of that name. The short and the located text of `a:realm.7` for a `Date` are made equal to it. For an interface (`ReadonlyMap`, `ReadonlySet`, `Iterable`, `PromiseLike`, `ArrayLike`) the words say which real object the model takes it for.
+
+## Instructions
+1. Make the table first and send it to the coordinator before the code. One line for each of `Map`, `Set`, `ReadonlyMap`, `ReadonlySet`, `WeakMap`, `Date`, `Error` and its subclasses, `RegExp`, `Promise`, the typed arrays, a list and a `ReadonlyArray` (a class that extends `Array`; an own `map` or `Symbol.iterator`), `URL`, and whatever else has a model. Each with Node beside it, and which entry excludes the value today.
+2. Classes of the program in the same table: `class A { f() { return 1 } }` and `g(a: A) = a.f()` with a caller's `class B extends A` that has another `f`; a getter in the place of a field; a field to which a `Proxy` gives a changing value.
+3. Inside the program `TSL-E205` refuses the subclass. Show in a test that no other flow gets through: a class expression, `Object.setPrototypeOf`, a factory from a package.
+4. No entry where the program makes the value.
+5. Settle with the sentence of T-P6-839 in `c:callers` what each of the two says, so that no value is excluded by words in one place and allowed in the other.
+6. Count the recorded theorems, the accepted declarations of qadi and those of the outside projects that get the entry.
+
+## Acceptance criteria
+- [ ] Both theorems above carry the entry, in rows that run Node → exit 0
+- [ ] The table stands in a test
+- [ ] `node scripts/record-tsir.mjs --check`: unchanged, or each difference with its reason
+- [ ] Hand-applied mutants of the changed lines are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- The kind of a value, such as `Array.isArray(m)` of a `ReadonlyMap`: T-P6-843. A hidden `then`: T-P6-844, which comes after this task.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
