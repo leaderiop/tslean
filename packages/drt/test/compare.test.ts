@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import * as fc from "fast-check"
-import { fractionText, fromJson, resolveShared, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
+import { fractionText, fromJson, resolveShared, toJson, typeTable, UNKNOWN_TYPE, valueCodec } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
-import { classify, compareValues, parseLeanLine, undeclaredFields, verdictLabel } from "../src/compare.ts"
+import { classify, compareValues, holdsUndeclared, parseLeanLine, undeclaredFields, verdictLabel } from "../src/compare.ts"
 import type { CompareSignature, LeanAnswer, NodeCapture } from "../src/compare.ts"
 import { caseArbitrary, functionSeed, generateCases } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
@@ -516,6 +516,30 @@ describe("the canonical wire: sentinel-spelled strings and the sentinel numbers 
       expect(compareValues(num, lean, null, types)).not.toBeNull()
       expect(compareValues({ k: "str", value: s }, lean, null, types)).toBeNull()
     }), { seed: 4012, numRuns: 50 })
+  })
+})
+
+describe("holdsUndeclared: what the encoding at the type leaves out (T-P6-831)", () => {
+  const num = { k: "num" } as TsirType
+  const list = { k: "array", elem: { k: "option", some: num, none: "undef" }, readonly: true } as TsirType
+  const loses = (x: unknown, ty: TsirType): boolean => holdsUndeclared(x, ty, types)
+
+  it("a list with a key that is no place, or a hole, in a list, a tuple, a record, a map, or a value typed unknown", () => {
+    const more = Object.assign([1], { extra: 1 })
+    const both = Object.assign(new Array<number>(1), { extra: 1 })
+    // eslint-disable-next-line no-sparse-arrays
+    for (const xs of [more, both, "a".match(/a/), [1, , 2]]) {
+      expect(loses(xs, list)).toBe(true)
+      expect(loses([0, xs], UNKNOWN_TYPE)).toBe(true)
+      expect(loses({ a: xs }, UNKNOWN_TYPE)).toBe(true)
+      expect(loses(new Map([["k", xs]]), { k: "map", key: { k: "str" }, value: list } as TsirType)).toBe(true)
+    }
+    expect(loses(more, { k: "tuple", elems: [num], readonly: true } as TsirType)).toBe(true)
+  })
+
+  it("not where every key is read", () => {
+    const shared = [1, undefined, 2]
+    for (const [x, ty] of [[shared, list], [[], list], [[shared, shared], UNKNOWN_TYPE], [new Set([1]), { k: "set", elem: num } as TsirType], [{ a: 1, u: undefined }, R]] as const) expect(loses(x, ty)).toBe(false)
   })
 })
 

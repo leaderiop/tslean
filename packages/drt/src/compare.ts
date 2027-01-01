@@ -616,9 +616,24 @@ function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: st
   return out
 }
 
-/** Whether a record-typed part of `x`, at any depth, holds an own field that its type does not declare: what is read of `x` at `ty` is then less than `x` (T-P6-831).
- * `x` has an encoding at `ty`; any other may have no end. */
+/** Whether the own keys of `xs` are its places and nothing else: a result of `match` has `index` too, and a list with a hole has a place less. */
+const onlyPlaces = (xs: readonly unknown[]): boolean => {
+  const keys = Object.keys(xs)
+  return keys.length === xs.length && keys.every((key, i) => key === String(i))
+}
+
+/** Whether what is read of `x` at `ty` is less than `x` (T-P6-831): a record-typed part, at any depth, holds an own field that its type does not declare, or a list,
+ * typed or not, has a key that is no place, or a hole. `x` has an encoding at `ty`; any other may have no end. */
 export function holdsUndeclared(x: unknown, ty: TsirType, types: TypeTable): boolean {
+  const met = new Set<unknown>()
+  const open = [x]
+  while (open.length > 0) {
+    const v = open.pop()
+    if (typeof v !== "object" || v === null || met.has(v)) continue
+    met.add(v)
+    if (Array.isArray(v) && !onlyPlaces(v)) return true
+    for (const part of v instanceof Map ? [...v.keys(), ...v.values()] : v instanceof Set ? v : Object.values(v)) open.push(part)
+  }
   let found = false
   walkRecords(x, ty, types, { start: "", levels: Number.POSITIVE_INFINITY, step: () => "", onPart: ({ value, allowed }) => { found ||= Object.keys(value).some((key) => !allowed.has(key)) } })
   return found

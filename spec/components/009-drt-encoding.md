@@ -1668,7 +1668,8 @@ of the test (a function, a symbol, a stand-in, a value of more than 1,000 levels
 after the first 200 different ones or the first 10,000 of its function, two numbers that the reason names. The report has the sum of each reason (`totals.left`), and the last
 lines of a run say it. One that is equal to another case was compared with it and is counted as such (`own.same`). Node's structured clone drops
 without a word the class of an object, a symbol key, a hidden property, an accessor, the fields of an error, that an object or a property cannot be changed,
-and the rest of the memory that a view shows a part of. The encoding at the parameter's type leaves out a field that the type does not declare. Both sides
+and the rest of the memory that a view shows a part of. The encoding at the parameter's type leaves out a field that the type does not declare, a key of a list that is no place of it
+(a result of `match` has `index`), and that a place of a list is empty. Both sides
 get the same rest, so the comparison holds, for the copy: such a call is counted as **compared on a copy that is not exactly the input**
 (`own.inexact`, `totals.inexact`), unless the tests make the same call exactly too. A function of whose own calls none was compared
 is equal **on drawn values only**, and the report names it with that. The modules that got the stand-in are named too, with how many functions that
