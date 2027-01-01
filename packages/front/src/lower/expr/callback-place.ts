@@ -1,3 +1,4 @@
+import { pushAll } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { isEsLibraryPath } from "../../origin.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
@@ -214,9 +215,9 @@ function holdsAny(ctx: LowerContext, type: CheckerType): boolean {
     seen.add(adapter.typeId(own))
     const facts = adapter.typeFacts(own)
     if (facts.has("any")) return true
-    if (facts.has("union")) open.push(...certain(() => adapter.unionParts(own)))
-    else if (facts.has("intersection")) open.push(...certain(() => adapter.intersectionParts(own)))
-    else if (facts.has("object")) open.push(...partsOf(ctx, own))
+    if (facts.has("union")) pushAll(open, certain(() => adapter.unionParts(own)))
+    else if (facts.has("intersection")) pushAll(open, certain(() => adapter.intersectionParts(own)))
+    else if (facts.has("object")) pushAll(open, partsOf(ctx, own))
   }
   return false
 }

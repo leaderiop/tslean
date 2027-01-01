@@ -3,7 +3,7 @@ id: T-P6-487
 title: "An `any` inside the result of a callback is refused with a reason about a record"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2027-01-01T06:06Z
 size: S
@@ -57,8 +57,22 @@ A wrong text, no wrong result: each is refused before and after. Where the `any`
 2. The forms T-P6-334 accepts stay accepted, `{ ...q, kids: [] }` in all its places, also where another field of the record is refused for a reason of its own.
 
 ## Acceptance criteria
-- [ ] A row for each form of the table, and for an `any` in a union and in a type argument, red before
-- [ ] No status of a fixture program changes, and the list of the codes and texts that change is in the handoff
-- [ ] No recording changes
+- [x] A row for each form of the table, and for an `any` in a union and in a type argument, red before
+- [x] No status of a fixture program changes, and the list of the codes and texts that change is in the handoff
+- [x] No recording changes
 
 ## Handoff notes
+2027-01-01, obj-O7. `libraryCallFlowRefusal` asks first whether the callback gives back a type with an `any` in it (`callback-place.ts#anyGivenBack`, `holdsAny`), and then the code is `TSL-E100` with the type: "the callback gives back `any[]`, which has an `any` in it". The search goes through unions, intersections, type arguments, members, index types and the parameters and results of functions. It knows each type it saw and ends after 500 types: for a type that grows without end and has no `any` up to there, the old reason stays. Of a type of the library it reads the type arguments alone, since its own members have an `any` somewhere.
+
+**What changes.** Only refusals, and only their reason. For a callback whose result holds an `any` inside of something:
+
+| callback | demanded | before | now |
+| --- | --- | --- | --- |
+| `(x) => [x]` | `readonly unknown[]` or a list of lists | `TSL-E305` | `TSL-E100`, `any[]` |
+| `(x) => ({ x })` | `unknown[]`, `{ x: unknown }[]` | `TSL-E305` | `TSL-E100`, `{ x: any; }` |
+| `(x) => ({ x, k: [] })` | a list of `unknown` | `TSL-E305` | `TSL-E100`, `{ x: any; k: never[]; }` |
+| the same in a tuple, a nested record, a union, an intersection, a type argument, an index type, a mapped type, a function's parameter or result, with `flatMap`, or as an argument | | `TSL-E305` | `TSL-E100` with the type |
+
+Unchanged: an `any` alone (`TSL-E100` before too), a result without an `any` that goes to another type (`TSL-E305`), and the accepted forms of T-P6-334 with `{ ...q, kids: [] }`. No code, status or text of a program in `fixtures/` changes: all 616 recordings, the 161 files of the corpus and the 54 goldens are what the front end gives. So the list for the fixture programs is empty.
+
+Ran: the 25 rows of `any-given-back-by-a-callback.test.ts` (17 are for the new reason); with the callers of the changed functions and the guards 562 green; before the rebase 86 files of the front end (4,471 tests) and 11 of 11 hand mutants killed. Not run: the whole suites of front, translate, cli and drt. `source-readers` was red once, because the search spread a list of types into `push`; it uses `pushAll` now.
