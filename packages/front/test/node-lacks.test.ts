@@ -69,6 +69,13 @@ describe("each way to use one", () => {
     expect([codesOf("held.ts", "round"), codesOf("held.ts", "table")]).toEqual([["TSL-E213", "TSL-E255"], ["TSL-E255"]])
   })
 
+  it.each([
+    ["inAny", "TSL-E213"], ["inHeld", "TSL-E213"], ["inParameter", "TSL-E100"], ["inGlobal", "TSL-E213"], ["inOwnType", "TSL-E213"], ["inText", "TSL-E213"], ["inTypeof", "TSL-E213"], ["inMap", "TSL-E213"],
+    ["inInterface", "TSL-E217"], ["inAssigned", "TSL-E213"], ["inReturned", "TSL-E305"], ["inArgument", "TSL-E213"],
+  ])("%s, where the type does not say which built-in it is, is refused by another rule (%s)", (name, code) => {
+    expect(codesOf("hidden.ts", name)).toEqual([code])
+  })
+
   it("a name of the program, a type alone and a built-in beside it are none", () => {
     for (const name of ["own", "typeAlone", "escape", "ownFunction", "float"]) expect(codesOf("ways.ts", name), name).not.toContain("TSL-E255")
     expect(["escape", "ownFunction", "float"].map((name) => codesOf("ways.ts", name))).toEqual([[], [], []])
