@@ -354,7 +354,7 @@ describe("a callee that can let the narrowed value out keeps the argument refuse
       expect(refusal?.span?.column, name).toBe(site.column + before.length)
       expect(refusal?.span && refusal.span.end - refusal.span.start, name).toBe(value.length)
       expect(refusal?.message, name).toContain(text)
-      expect(refusal?.message, name).not.toContain("T-P6-70")
+      expect(refusal?.message, name).not.toContain("can let the narrowed value out")
     }
     // A generic callee (`id(o)`, a monomorphized instance) stays refused at the argument: record-class-wider-value.test.ts.
   })

@@ -101,7 +101,7 @@ describe("Date objects under realm.7 (T-P6-52)", () => {
       eqNum: ["TSL-E200", "loose equality"],
       same: ["TSL-E303", "identity comparison"],
       toStr: ["TSL-E214", "`Date#toString` builds a string"],
-      iso: ["TSL-E214", "`Date#toISOString` builds a string"],
+      iso: ["TSL-E214", "`Date#toISOString` writes the date in the format of the standard"],
     }
     for (const [name, [code, text]] of Object.entries(refused)) {
       expect(outcome(name), name).toMatchObject({ status: "refused", codes: [code] })

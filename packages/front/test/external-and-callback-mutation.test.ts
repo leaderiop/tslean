@@ -69,7 +69,7 @@ function extracted(applied = false, contracted = false): Promise<ExtractResult> 
 /** name -> the fragments the one finding of the declaration contains, or `null` for no finding. */
 const EXPECTED: Readonly<Record<string, readonly string[] | null>> = {
   // 1. package externals
-  refusedPkgLocal: ["the local `box`", "the external `tsl-probe#sink`", "no `modifies` clause"],
+  refusedPkgLocal: ["the local `box`", "the external `tsl-probe#sink`", "nothing says that it leaves the value unchanged"],
   refusedPkgParam: ["the parameter `b`", "the external `tsl-probe#sink`"],
   refusedPkgArrayLocal: ["the local `xs`", "`tsl-probe#sinkArr`"],
   refusedPkgReadonly: ["the parameter `xs`", "`tsl-probe#sinkRo`"],
@@ -118,16 +118,16 @@ const EXPECTED: Readonly<Record<string, readonly string[] | null>> = {
   keptCbGroupBy: null,
   refusedCbGroupByRecords: ["`MapConstructor.groupBy`", "the elements of the parameter `xs`"],
   // 4. the contracted externals, under the default registry: uncontracted, so judged like section 1
-  contractPeekParam: ["the parameter `b`", "the external `tsl-probe#peek`", "no `modifies` clause"],
-  contractPeekLocal: ["the local `box`", "the external `tsl-probe#peek`", "no `modifies` clause"],
-  contractFillParam: ["the parameter `b`", "the external `tsl-probe#fill`", "no `modifies` clause"],
+  contractPeekParam: ["the parameter `b`", "the external `tsl-probe#peek`", "nothing says that it leaves the value unchanged"],
+  contractPeekLocal: ["the local `box`", "the external `tsl-probe#peek`", "nothing says that it leaves the value unchanged"],
+  contractFillParam: ["the parameter `b`", "the external `tsl-probe#fill`", "nothing says that it leaves the value unchanged"],
   contractFillFresh: null,
-  contractKeepParam: ["the parameter `b`", "the external `tsl-probe#keep`", "no `modifies` clause"],
+  contractKeepParam: ["the parameter `b`", "the external `tsl-probe#keep`", "nothing says that it leaves the value unchanged"],
   contractKeepFresh: null,
-  contractCopyIntoReadPlace: ["the parameter `b`", "the external `tsl-probe#copyInto`", "no `modifies` clause"],
-  contractCopyIntoWrittenPlace: ["the parameter `b`", "the external `tsl-probe#copyInto`", "no `modifies` clause"],
-  contractReadReceiver: ["the parameter `g`", "the external `tsl-probe#read`", "no `modifies` clause"],
-  contractResetReceiver: ["the parameter `g`", "the external `tsl-probe#reset`", "no `modifies` clause"],
+  contractCopyIntoReadPlace: ["the parameter `b`", "the external `tsl-probe#copyInto`", "nothing says that it leaves the value unchanged"],
+  contractCopyIntoWrittenPlace: ["the parameter `b`", "the external `tsl-probe#copyInto`", "nothing says that it leaves the value unchanged"],
+  contractReadReceiver: ["the parameter `g`", "the external `tsl-probe#read`", "nothing says that it leaves the value unchanged"],
+  contractResetReceiver: ["the parameter `g`", "the external `tsl-probe#reset`", "nothing says that it leaves the value unchanged"],
 }
 
 /** The `contract*` declarations under the registry that adds `CONTRACTS` (T-P3-17); every other declaration keeps its

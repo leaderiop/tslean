@@ -34,8 +34,8 @@ const OTHER: readonly (readonly [name: string, code: string, says: string])[] = 
   ["laterByAssign", "TSL-E313", "`ObjectConstructor.assign` mutates its first argument, the local `o`"],
   ["laterLength", "TSL-E314", "`o.length` is assigned in place"],
   ["whileRead", "TSL-E302", 'the lambda writes through the captured local "o"'],
-  ["lengthGetter", "TSL-E214", "unsupported object literal member"],
-  ["indexGetter", "TSL-E214", "unsupported object literal member"],
+  ["lengthGetter", "TSL-E214", "a `get` accessor in an object literal: write a field that holds the value, or a function"],
+  ["indexGetter", "TSL-E214", "a `get` accessor in an object literal: write a field that holds the value, or a function"],
   ["prototype", "TSL-E214", "sets the prototype, it defines no property"],
 ]
 
