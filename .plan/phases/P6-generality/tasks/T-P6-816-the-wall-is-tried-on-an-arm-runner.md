@@ -17,6 +17,7 @@ touches:
   - "packages/cli/test/lean-wall.test.ts"
   - "packages/cli/test/lean-wall-trial.test.ts"
   - "vitest.config.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "spec/components/013-tsl-report.md"
   - "docs/cli.md"
   - "docs/getting-started.md"
