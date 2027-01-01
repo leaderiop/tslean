@@ -103,7 +103,7 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
       mkdirSync(join(root, "node_modules"))
       symlinkSync(join(REPO, "node_modules/effect"), join(root, "node_modules/effect"))
       writeFileSync(join(root, "package.json"), `{ "type": "module" }`)
-      const compilerOptions = { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2024", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] }
+      const compilerOptions = { strict: true, noUncheckedIndexedAccess: true, noEmit: true, target: "es2024", module: "nodenext", moduleResolution: "nodenext", types: [] }
       writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, include: ["*.ts"] }))
       for (const [name, text] of Object.entries(PROGRAMS)) writeFileSync(join(root, `${name}.ts`), `${text}\n`)
       const code = `for (const name of ${JSON.stringify(names)}) await import(${JSON.stringify(root)} + "/" + name + ".ts").then(({ x }) => console.log(x?.ast === undefined ? "no schema" : "made"), () => console.log("throws"))`
@@ -135,7 +135,7 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
       expect(without.length - types.length).toBe(taken.length * "other_".length)
       writeFileSync(join(to, "dist/Schema.d.ts"), without)
       writeFileSync(join(root, "package.json"), `{ "type": "module" }`)
-      const compilerOptions = { strict: true, noEmit: true, target: "es2024", module: "nodenext", moduleResolution: "nodenext", skipLibCheck: true, types: [] }
+      const compilerOptions = { strict: true, noEmit: true, target: "es2024", module: "nodenext", moduleResolution: "nodenext", types: [] }
       writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, include: ["*.ts"] }))
       const lines = [...taken.map((name) => `export const ${name} = S.String.check(S.${name}(${name.endsWith("Between") ? "1, 2" : `"a"`}))`), "export const Port = S.NullOr(S.Port)"]
       const names = [...taken, "Port"]

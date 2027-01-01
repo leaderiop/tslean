@@ -433,7 +433,7 @@ const ARRANGED: ReadonlyMap<string, Arranging> = new Map([
   ["record/values", { arity: 1, make: ([a]) => (entriesOf(a) === undefined ? THROWS : { k: "list", items: [...entriesOf(a)!.values()] }) }],
   ["record/map", { arity: 2, make: ([a, f], making) => ofObject(a, (own) => new Map([...own].map(([key, value]) => [key, making.apply(f, [value, { k: "literal", value: key }])]))) }],
 ])
-const isResult = (value: Arguments | ReadonlyMap<string, Known | undefined> | Result): value is Result => value === THROWS || value === undefined || "k" in value
+const isResult = (value: Arguments | ReadonlyMap<string, Known | undefined> | Result): value is Result => !Array.isArray(value) && !(value instanceof Map)
 /** What a function makes of a list, or of an object, that it has to be given. */
 const ofList = (list: Known | undefined, make: (items: Arguments) => Arguments | Result): Result => {
   const items = itemsOf(list)
