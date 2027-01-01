@@ -3,7 +3,7 @@ id: T-P6-728
 title: "The notes of extractions, their shadow mode and their door are removed: no test is skipped by them, and every check pays for them"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T07:20Z
 size: S
@@ -102,3 +102,12 @@ A run of a test notes no extraction, and the code for it is gone. Which test run
 
 ### 2027-01-01T08:21Z · obj-O6 · review → review
 - The open point above is answered: the coordinator has dropped the form of test reuse that would have needed the notes. The task may land when it is accepted, in the round with T-P6-502 and T-P6-230 + 236.
+
+### 2027-01-01T10:59Z · obj-O1 (reviewer) · review → done (2aef30b34)
+- **Read:** every edit outside the deleted modules and tests. No condition on which test runs or is used again changes. The removed names are gone outside `.plan`, `spec/CHANGES.md`, `spec/changes` and `reports`. The last commit, 2aef30b34, I have only read: a comment, and `resolveImport` is exported no longer.
+- **Run by me on 7064cbb41:** `tests-of-packages`, `vitest-projects`, `declared-inputs` and `check-extract-callers`, green; `test-record`, 260 of 260.
+- **Not checked by me:** the table of processor times (115.1 to 110.7 s) and the lists of the ten records.
+- **Suites: run by landing place 2, not by me,** on 039dde16b (main ee4b98b33 with T-P6-487, 502, 728, 230 and 236), as the place reported it at 11:58 local time: front 406 files, 23,666 tests, cli 128 files, 3,125 tests, drt 51 files, 1,114 tests and 1 skipped, all green. translate 464 files with one red test, which is of T-P6-236. `changed-built-in-table` and `cli/drt.test.ts` were red on time limits at a load of 99 to 126 and green when repeated alone. `tests/heavy-queue.test.ts` was red on a count of the idle processor and was being repeated.
+- **Not ended when I wrote this:** the script tests and some script checks of that gate. The place merges only when they are green. They matter here, since this task changes scripts.
+- **A flake, older than this task, as the place reported it:** `tests/test-record.test.ts:541`, "the program that it runs is read", was red once on 3fdca77b4 at a load of about 105: the row starts `sleep 1`, and `/proc/<pid>/exe` was gone when it was read. Green twice when repeated.
+- **Nobody ran** a whole `pnpm check` or mutation tests for this task.
