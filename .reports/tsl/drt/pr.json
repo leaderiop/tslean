@@ -3,11 +3,11 @@
   "modules": [
     {
       "path": "apps/authorization-service.ts",
-      "tsirHash": "1d109b1e225db51225c9aefef4cf4cc4a9a5db7de78602b2ce23e590e1ed934e"
+      "tsirHash": "30675a0797c2e486e7bc0e9322359c22d1969cbac8ac95428726877b8a03824b"
     },
     {
       "path": "apps/class-service-port.ts",
-      "tsirHash": "6a6e08971954ca271b3cd8046d656a5c58b2c37d057f01cd25f783ff85505a52"
+      "tsirHash": "44b0cab0240cb36338a10e04afaab1c97306395e0e6b378cde96eabf009c6d03"
     },
     {
       "path": "apps/combining-algorithms.ts",
@@ -23,7 +23,7 @@
     },
     {
       "path": "apps/decisions-fail-closed.ts",
-      "tsirHash": "16393bafb539eab08414523d7eee4334f71401bc61f5352de9e33e2263a5b570"
+      "tsirHash": "96e3276b7d2acc32327e3ead280eba4211ba66706cbf769fdc834488548d9433"
     },
     {
       "path": "apps/evaluator-kernels.ts",
@@ -43,7 +43,7 @@
     },
     {
       "path": "apps/identity-schema.ts",
-      "tsirHash": "5da0547af1de934ae26d99841be0a03f3c8198bfb8a4905ed29e187ea250d0d8"
+      "tsirHash": "8792faa6649ec4d48c3b8f55d32421bcf6b50bce9af2c2d5c62a248a69d45aa9"
     },
     {
       "path": "apps/inline-object-param.ts",
@@ -83,7 +83,7 @@
     },
     {
       "path": "apps/ledger-service.ts",
-      "tsirHash": "f970ef34cd729676e083f7b930c952f2bab88652c9bdb20b1115dce144330f56"
+      "tsirHash": "02ce33762a6b57a446366b19724a661d28abc6550c4be74bb71955d757f8a351"
     },
     {
       "path": "apps/matcher-eval.ts",
@@ -95,7 +95,7 @@
     },
     {
       "path": "apps/matcher-union.ts",
-      "tsirHash": "7eb3fd5f17f242bf2a534924717288606aab6e35c5335a2abefa536c4fa284ab"
+      "tsirHash": "2dbef3bea1b79e7eefeefc2247de8f513664d1d048d821c6cbccdc6af0b929ae"
     },
     {
       "path": "apps/number-guard-erasure.ts",
@@ -103,11 +103,11 @@
     },
     {
       "path": "apps/payment-port.ts",
-      "tsirHash": "f3c04d47081516d2e179e14ecd11db631e4daf3796dafdbf53e2403b77e564e4"
+      "tsirHash": "1f99476edbfc7cd1d11f36306c0c4ebabac54ff774025c6d0d5a1ae184226479"
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "492daa5783a349da04565dd90630dde4f93e31c5dbfcdeb45aaead4ee9fe00b9"
+      "tsirHash": "afef42fb42f89afaf76849097d94bc57ffbf5e7d2f3fee6e1eadf11bc52e20dc"
     },
     {
       "path": "apps/permission-key.ts",
@@ -159,15 +159,15 @@
     },
     {
       "path": "apps/schema-alias-widening.ts",
-      "tsirHash": "f1486440c9def02d7d24231fdea43618a071a8debdbb49c90372287fef587859"
+      "tsirHash": "664a2b4f235653d3bac914dc1e53b50543ccbf187317e5586af1884319db204c"
     },
     {
       "path": "apps/schema-struct-widening.ts",
-      "tsirHash": "1f735129fdd5f8e4d24812a0ee25b32f4eccd0cd3526e64ed4c3afe1a24be597"
+      "tsirHash": "421afcb247bd5658d99ec8e6a9f8c4673ddc9223f019a4aee652a4bd4dcc32ab"
     },
     {
       "path": "apps/schema-union-widening.ts",
-      "tsirHash": "7abd34317a5758aa261a4ae6aed62dca397720f865349203809e3a4bd9730b20"
+      "tsirHash": "3a9f52cf328bc1db1c6dbd0fa26433458ee09bd5c36940ddd4e55f9758283be2"
     },
     {
       "path": "apps/security-label.ts",
@@ -175,11 +175,11 @@
     },
     {
       "path": "apps/service-port.ts",
-      "tsirHash": "140dbea4bd90c57302eca2f587bb1c1fff4b11783f82d854530687f46223452f"
+      "tsirHash": "ceed70b38291c409ba0080ae87f0e92f8d565e543c9b6b33279c34f90a606176"
     },
     {
       "path": "apps/signature-history.ts",
-      "tsirHash": "dc3f6b316e3bb5de040d2ad3efe80c6d32be6e3ef0ea31dc162206767c647d2f"
+      "tsirHash": "94afeab74afe4212c37efd8ab46f30d79934cdf034a6f32847aea15f2589cdcd"
     },
     {
       "path": "apps/simplify-policy.ts",
@@ -191,7 +191,7 @@
     },
     {
       "path": "apps/tagged-data-union.ts",
-      "tsirHash": "1345130d0beb584e3297f11d1b6d1b2136ca32c65fe45d86b9a3526d7d572ec8"
+      "tsirHash": "b8f298f14eef240e87fbdbe56d674e1431af876b58cf43de407f4d16c7ea3106"
     },
     {
       "path": "apps/unknown-questions.ts",
@@ -211,7 +211,7 @@
     },
     {
       "path": "apps/workflow-effect-rows.ts",
-      "tsirHash": "8ede733546537c8cdef43ef6b2bc95e7264b956bae7aab0d39755829551cac39"
+      "tsirHash": "ffa535c41601fef61b5574afb07c479b138992cc08c19528d768b8e5b74797b4"
     }
   ],
   "profile": "pr",

@@ -38,6 +38,7 @@
     "a:function-input.activate.1": "external",
     "a:function-input.activate.2": "external",
     "a:function-input.checkout.1": "external",
+    "a:installed-effect.1": "external",
     "a:keyed-reads.Directory.findUser.1": "external",
     "a:keyed-reads.ERROR_CODES.1": "external",
     "a:keyed-reads.SAMPLE_TEXTS.1": "external",
@@ -186,9 +187,9 @@
     "s:apps/schema-union-widening.ts#refText.ref": "input-domain"
   },
   "report": {
-    "bytes": 2531859,
+    "bytes": 2543531,
     "format": "tsl-report/1",
-    "sha256": "36817654ea5def5b75620ac9b82aa5752c5e2de948b73f270ad596b6cb6c286f"
+    "sha256": "9687c8ca19108c30b79a097633cce770363c4a2fb128a9cd78f3500e3647fb8a"
   },
   "steps": {
     "audit": "pass",
