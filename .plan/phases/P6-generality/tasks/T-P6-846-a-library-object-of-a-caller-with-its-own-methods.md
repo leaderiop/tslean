@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-843]
 human_gate: null
 touches:
+  - docs/getting-started.md
   - "packages/front/src/ownership/**"
   - "packages/front/src/extract.ts"
   - "packages/front/test/library-object-kind.test.ts"
@@ -69,6 +70,8 @@ The form of T-P6-843: a located entry at every value of a library object type fr
 - Count both before the code. Where the located entry stands at more than about 100 of the 956 recorded theorems, the coordinator is told, and the sentence holds for all.
 - Show that each way in which a program could make a ring itself is refused: a field written later, a closure, a getter, a list put into itself.
 - The same value held twice without a ring, `{ a: x, b: x }`, needs no entry as long as nothing asks `===` of objects. Say how `===` of two such fields is answered.
+
+**Counted and decided (coordinator, 2027-01-01).** The located entry would stand at 283 of the 956 theorems. So there is no located entry: one exact sentence in `c:callers` holds for all values, `unknown` included. A reader must find their own case in it: "no value handed in contains itself, directly or through its fields, lists or dictionaries; a ring of linked objects, or a child that holds its parent, is not covered", and that a statement that a call ends depends on it. The short form on the screen names it too. `docs/getting-started.md` gets the same example, `last(l: Link)`.
 
 ## Instructions
 1. Make the table first and send it to the coordinator before the code. One line for each of `Map`, `Set`, `ReadonlyMap`, `ReadonlySet`, `WeakMap`, `Date`, `Error` and its subclasses, `RegExp`, `Promise`, the typed arrays, a list and a `ReadonlyArray` (a class that extends `Array`; an own `map` or `Symbol.iterator`), `URL`, and whatever else has a model. Each with Node beside it, and which entry excludes the value today.
