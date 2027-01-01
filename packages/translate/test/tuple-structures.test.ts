@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
 import { PRODUCT_LIMIT, isStructure, products, structureNames, tupleForms } from "../src/tuple-forms.ts"
+import * as values from "./fixtures/tuple-structures/values.ts"
+import { HEADER, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
@@ -64,7 +67,7 @@ describe("which tuples are structures", () => {
 })
 
 const textOf = async (): Promise<{ readonly modules: readonly TsirModule[]; readonly shapes: string; readonly input: string; readonly oracle: string }> => {
-  const { modules } = (await recorded(`${DIR}/tsconfig.json`)).program
+  const modules = (await recorded(`${DIR}/tsconfig.json`)).program.modules.filter((m) => m.path === `${DIR}/input.ts`)
   const { files, root } = translate(modules)
   const file = (end: string): string => files[Object.keys(files).find((path) => path.endsWith(end))!]!
   return { modules, shapes: files[`${root}/Shapes.lean`]!, input: file("/Input.lean"), oracle: file("/Input/Oracle.lean") }
@@ -117,6 +120,45 @@ describe("the text of a program with structures", () => {
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
+  })
+})
+
+describe("a structure in the oracle", () => {
+  /** A tree of pairs of points, counted from `from`. */
+  const cells = (levels: number, from: number): unknown => (levels === 0 ? { x: from, y: -from } : [cells(levels - 1, 2 * from), cells(levels - 1, 2 * from + 1)])
+  const sixteen = (from: number): values.Sixteen => cells(4, from) as values.Sixteen
+  const eights = [1, 2, 3].map((from) => cells(3, from))
+  const leaf = { cells: sixteen(3), under: [] }
+  const CALLS: readonly (readonly [name: "turned" | "rolled" | "counted" | "moved" | "grown" | "first", value: unknown])[] = [
+    ["turned", sixteen(1)], ["rolled", eights], ["counted", [eights[0], eights[1], 7]],
+    ["moved", { name: "b", cells: sixteen(1) }], ["moved", { name: "b", cells: sixteen(1), before: sixteen(2) }],
+    ["grown", leaf], ["grown", { cells: sixteen(5), under: [leaf, { cells: sixteen(6), under: [leaf] }] }],
+    ["first", [sixteen(1), sixteen(2)]], ["first", []],
+  ]
+
+  it("reads what drt sends and answers what Node answers; a value with a member too few is refused", { timeout: 600_000 }, async () => {
+    const mod = (await recorded(`${DIR}/tsconfig.json`)).program.modules.find((m) => m.path === `${DIR}/values.ts`)!
+    const { files, modules, declarations } = translate([mod])
+    expect([...declarations].filter(([, d]) => d.status === "refused")).toEqual([])
+    const file = modules.get(mod.path)!.file
+    const texts = [files[file]!, files[file.replace(/\.lean$/, "/Oracle.lean")]!]
+    expect(texts[0]).toMatch(/^ *set_option maxHeartbeats 1000000 in\n *mutual\n/m)
+    const table = `${/^namespace (TsLeanCorpus\.Oracle\S+)/m.exec(texts[1]!)![1]}.table`
+    const codec = valueCodec(typeTable(mod.types))
+    const ask = (name: string, args: readonly unknown[]): string => `(TsLean.Oracle.Outcome.toJson (TsLean.Oracle.handle (fun fn => List.lookup fn ${table}) ${JSON.stringify(JSON.stringify({ fn: `v:${mod.path}#${name}`, args }))})).compress`
+    const functionOf = (name: string) => mod.functions.find((f) => f.name === name)!
+    const sorted = (json: unknown): string => JSON.stringify(json, (_, v: unknown) => (typeof v === "object" && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v))
+    const prints = CALLS.map(([name, value]) => ask(name, [toJson(codec.encode(value, functionOf(name).params[0]!.type))]))
+    const short = toJson(codec.encode(sixteen(1), functionOf("turned").params[0]!.type)) as { readonly arr: readonly unknown[] }
+    prints.push(ask("turned", [Object.fromEntries(Object.entries(short).map(([key, items]) => [key, (items as readonly unknown[]).slice(1)]))]))
+    const oracle = texts.map((text) => text.split("\n").filter((line) => !line.startsWith("import ")).join("\n")).join("\n")
+    const { status, output } = await lean(`import TsLean.Oracle\n${HEADER([mod])}\n${oracle}\n`, { name: "TupleStructuresOracle", prints })
+    expect(output).not.toContain("error:")
+    expect(status).toBe(0)
+    const answers = output.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line) as unknown)
+    const node = CALLS.map(([name, value]) => ({ ok: toJson(codec.encode((values[name] as (value: unknown) => unknown)(value), functionOf(name).result)) }))
+    expect(answers.slice(0, -1).map(sorted)).toEqual(node.map(sorted))
+    expect(answers.at(-1)).toEqual({ error: expect.stringContaining("malformed argument") as unknown })
   })
 })
 
