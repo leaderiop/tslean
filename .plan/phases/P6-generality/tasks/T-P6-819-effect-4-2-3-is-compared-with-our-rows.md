@@ -3,7 +3,7 @@ id: T-P6-819
 title: "effect 4.2.3 is pinned as a release that was compared with our rows"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T11:28Z
 size: S
@@ -108,3 +108,13 @@ These are new against 4.1.2. In 9,000 random schemas no other was found:
 - Deviations: no test runs on a copy of 4.2.3, because this repository does not install one. What the real copy says was seen by hand.
 - Open: none
 - Next: review (a7fb9eca0ca867727), then a round of place 1.
+
+### 2027-01-01T13:22Z · obj-O6 · review → done (code head 6e147cff0)
+- **Read:** the whole change; its four commits here are the same as those I accepted (range-diff against 295ef6bc8).
+- **The copy, with tools of my own:** the archive of npm has the sha512 that npm names. My own digest (382 files in 17 folders and `package.json`) and my own walk over the files that are reached (282 in 16 folders) give the recorded values. The hashes of `Record.js` and `index.js` are right, and `keys` and `size` did not change.
+- **Programs:** 24 on the three releases: no use of a field of the prototype is accepted. The 74 programs of T-P6-805 on 4.2.3: none that throws is without a code.
+- **The script:** seeds 41, 42, 51 to 53, 71 and 72 leave nothing unknown.
+- **One finding, repaired:** `causesOf` called every difference that needs a `-0` known (b480c4a65). After the repair (c00759d60 here), a `Number` that refuses `-0` gives 105 differences that are not known, and 15 in schemas that have both words.
+- **Gate of landing place 1 on 078552285, as the place reported it:** 26 checks green, front-suite red. Front 405 files green and 3 red, cli 129, translate 467 and drt 51 files green; `recorded-tsir`, script-tests and the library green. One of the red files is of this task: a row of `module-state-package.test.ts` had the old list of releases. 6e147cff0 repairs it; by its author's run 136 of 136 are green. The other two are of T-P6-821. The place holds the repaired head once more before it merges; this entry was written before that.
+- **Not run by me:** the test files, the whole suites, `record-tsir` and the comparison over the fixtures. Nobody ran `pnpm check`.
+- **Open:** the script cannot tell a second difference apart that is there only for an inherited `constructor`, in a schema with such a field. The handoff names it too.
