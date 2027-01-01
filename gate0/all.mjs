@@ -24,6 +24,7 @@ const FALSE = {
   "t06-library-objects-from-a-caller": ["absent_always", "absentM_always", "isListM_never", "steady_epoch"],
   "t13-offset-with-seconds": ["not_whole", "seconds_stay"],
   "t15-a-value-that-holds-itself": ["last_ends"],
+  "t20-a-cycle-through-a-package": ["s_is_6"],
 }
 /** Sets that read the local time, and the zones they run in besides UTC. */
 const ZONED = { programsZ: ["America/New_York", "Asia/Kathmandu"] }
@@ -55,13 +56,13 @@ for (const t of fs.readdirSync(path.join(here, "theorems")).filter(wanted).sort(
   const open = (FALSE[t] ?? []).filter((n) => proven.has(n))
   if (open.length > 0) bad = true
   console.log(`${t}: verify exit ${r.status}; ${proven.size} PROVEN; PROVEN and false in Node: ${open.join(" ") || "none"}`)
-  const test = path.join(dir, "node.test.ts")
+  const test = ["node.test.ts", "node.test.mjs"].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f)) ?? path.join(dir, "node.test.ts")
   if (fs.existsSync(test)) console.log(execFileSync(process.execPath, [strip, "--disable-warning=ExperimentalWarning", test], { cwd: repo, env, encoding: "utf8" }).trim().replace(/^/gm, "  Node: "))
 }
 if (wanted("real")) {
   for (const [name, fixture] of Object.entries(REAL)) {
     const r = run(`real-${name}`, ["packages/cli/src/main.ts", "verify", "--project", path.join(repo, "fixtures/generality", fixture, "tsconfig.ts-lean.json"), "--proofs", "P", "--proof-dir", path.join(here, "real", name, "proofs"), "--report", path.join(out, `real-${name}`, "report.json")])
-    console.log(`real ${name}: verify exit ${r.status}; ${[...r.log.matchAll(/^ {4}P\.(\S+): PROVEN/gm)].length} PROVEN`)
+    console.log(`real ${name}: verify exit ${r.status}; ${new Set([...r.log.matchAll(/^ {4}P\.(\S+): PROVEN/gm)].map((m) => m[1])).size} PROVEN`)
     if (r.status !== 0) bad = true
   }
   const r = run("real-check", [path.join(here, "real/check.mjs")])
