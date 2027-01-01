@@ -72,6 +72,7 @@ describe("front src memos are scoped to one extraction (T-P2-144)", () => {
    * Under Stryker the scanned files are its instrumented copies, which Babel reprints with a `;` after each statement:
    * the patterns accept one. */
   const ALLOWED: Readonly<Record<string, string>> = {
+    "adapters/effect-release.ts found": "what the files of an installed package are, by its folder: they are read once in a process (T-P6-804), and no extraction changes them",
     "trust.ts assumptionCounter": "reset at the start of every extraction (resetTrustAssumptionIds); no branch reads its history",
     "specs.ts liveSpecDirs": "filled and emptied within one spec pass (createSpecDir / removeSpecDir)",
     "specs.ts signalHolds": "a hold count released at the end of every spec pass",

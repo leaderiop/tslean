@@ -139,6 +139,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/verify.test.ts",
   "packages/cli/test/verdict.test.ts",
   "packages/cli/test/build-store.test.ts",
+  "packages/cli/test/effect-release-report.test.ts",
   "packages/cli/test/walled-build.test.ts",
   "packages/cli/test/walled-build-twice.test.ts",
   "packages/cli/test/walled-build-without.test.ts",
