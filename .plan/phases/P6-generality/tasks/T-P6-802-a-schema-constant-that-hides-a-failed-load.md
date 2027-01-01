@@ -3,7 +3,7 @@ id: T-P6-802
 title: "A constant that only carries a schema can hide that its module fails to load: an import cycle, a schema that Effect refuses to make, a getter or an iterator that the type hides"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2027-01-01T03:27Z
 size: M
@@ -140,13 +140,13 @@ T-P6-640 (done) has the general question: a module whose loading throws or has n
 
 ## Acceptance criteria
 
-- [ ] `npx vitest run packages/front/test/schema-wiring-origin.test.ts` → exit 0, red before the fix: each of the four programs, with `import { Schema }` and with `import * as S`, has a code or an entry on the constant that fails
-- [ ] Each construction of step 3 is a row, once in a form that Node loads and once in a form that it does not, compared with Node
-- [ ] Each form of case 5 has a code in both spellings, and a `suspend` inside a field of a member stays wiring
-- [ ] A function of Effect that is on no list has a code: a row with one that the list does not name
-- [ ] An import cycle that Node loads (the early read stands in a function or in `Schema.suspend`) keeps its wiring
-- [ ] No wiring that loads in Node is lost: qadi before and after, each moved declaration with its reason
-- [ ] The limits sentence of EL-COMP-011 §6 names only what is left, and says for each whether it is silent
+- [x] `npx vitest run packages/front/test/schema-wiring-origin.test.ts` → exit 0, red before the fix: each of the four programs, with `import { Schema }` and with `import * as S`, has a code or an entry on the constant that fails
+- [x] Each construction of step 3 is a row, once in a form that Node loads and once in a form that it does not, compared with Node
+- [x] Each form of case 5 has a code in both spellings, and a `suspend` inside a field of a member stays wiring
+- [x] A function of Effect that is on no list has a code: a row with one that the list does not name
+- [x] An import cycle that Node loads (the early read stands in a function or in `Schema.suspend`) keeps its wiring
+- [x] No wiring that loads in Node is lost: qadi before and after, each moved declaration with its reason
+- [x] The limits sentence of EL-COMP-011 §6 names only what is left, and says for each whether it is silent
 - [ ] Hand-applied mutants of the new rules are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -155,3 +155,27 @@ T-P6-640 (done) has the general question: a module whose loading throws or has n
 
 ### 2027-01-01T03:45Z · obj-O5 · taken over from obj-O6
 - By order of the coordinator: obj-O6 is held by the repair of T-P6-288. The cycle part was begun by obj-O6 (b6e35ed47, branch tsl/T-P6-802).
+
+### 2027-01-01T07:02Z · obj-O5 · handoff
+- **Head:** 7b076542d, seven commits on 934308527 (T-P6-803): the cycle part of obj-O6, the rule (c34bf8a63 before the move), what the review found, F7, the repair for a guard (aef9c58f4, the last with source), the list of the sweep (ae9063c22), and rows. Frozen by the coordinator.
+- **The rule:** a constant that only carries a schema is `typeOnly` only where it is known that Effect makes the schema. `adapters/effect-schema.ts` lists the functions that throw nothing and their conditions; what a name holds is read at its initializer.
+- **Found by a4acaf9379d5cf3d7 and repaired:** an object or a list that the code of a file writes (F1), an enum with two declarations (F2), a record whose value is encoded to an optional one (F4), a schema that reads an accepted constant such as `24 * 60 * 60` (F5), a record with one literal key twice, messages that did not name the cause, and a constant that is refused after the lowering (F7).
+- **Also:** a sum or product of literals in the call (`"M" + "1"`) is quiet. In `schema-tagged-struct` of `translate`, `MA` was refused before this task, and `MU`, which reads it, had become TSL-E217. Both are `typeOnly` now, so its recording changes; the landing place makes it.
+- **qadi (core, http, react, audit), measured:** 15 constants were `typeOnly` and are TSL-E217 now, nothing else changed.
+  - `QadiHttpError.ts`, 12, for the table `ENFORCEMENT_ERROR_WIRE`: AccessDeniedRefused, UndischargedObligationRefused, SubjectExtractionRefused, AttributeResolveErrorResponse, RelationshipResolveErrorResponse, DecisionHistoryUnavailableResponse, CustomPredicateErrorResponse, SignatureHistoryUnavailableResponse, MissingActionResponse, MissingResourceResponse, MissingResourceIdResponse, PolicyTooDeepResponse. They come back with T-P6-810.
+  - `HydrationEngine.ts`, 3, for `AllowEntry` and `DenyEntry`: DehydratedEntryWire, DehydratedDecisionsWire, Envelope. They come back with T-P6-809.
+- **Random schemas,** before F7, which does not touch the rule: 32,500 constructions compared with Node on effect 4.0.0-rc.117 and 4.1.2, on the states after the move to T-P6-803. None throws without a code. About 3 % of the constructions that Node makes lose `typeOnly`.
+- **Silent on main and still silent, named in EL-COMP-011 §6:** functions that only arrange values and throw, and limits that are not finite (T-P6-806); a value whose type wrongly says that it is a schema (T-P6-810). Of 136 programs of a7fb9eca0ca867727, none has a code on the base and loses it here.
+- **The sweep of panics:** `effect-adapter` makes the same reads as before; an earlier fixture reaches two of the lines first now, so these two pairs left its list.
+- **Hand mutants,** run against `schema-load`, `schema-cycles` and `schema-wiring-origin`: 68 on 0bb849500, where 16 lived. On e3b9b9e57 eight still lived. For these eight I looked for programs in Node, and ran them again with the rows of 7b076542d, against `schema-load` alone:
+  - Hid a failed load, and have a row now: `name that reads itself taken` (`reads-itself`), `static class quiet` (`static-member`), `record: no optional` (`recordOfDefault`; the pinned release throws).
+  - Only changed the code or refused more, and have a row now: `name not quiet: local taken` (`in-a-namespace`), `missing row is always lost` (`TITLE` in `parts.ts`).
+  - Lives, and only refuses more: `computed method quiet`. 13 programs in which such a method throws while the module loads keep a code under the mutant. The one that it lets through is a schema whose method nobody calls, and Node loads it. So the condition costs a little and hides nothing.
+  - Lives, and no program tells it apart: `missing row is accepted`. A schema waits only for constants of a module, and in a whole extraction each of them has a row.
+  - Lives, and I found no program among ten: `reads itself has no doubt`. What reads itself outside a function is refused before, in `isNameQuiet`, and inside a `suspend` it is no early read.
+- **After the reading of e3b9b9e57 (aef9c58f4):** `tests/builtin-facts-guard.test.ts` was red. The field `form` of a schema is `shape` now, and the list of methods that only read a list is gone: `onlyReadsList` reads the row of the method in the catalogue. It takes the seven methods of the list and `flat`, `toReversed`, `toSpliced`, `with`, `toString` and `toLocaleString`. The reviewer removed each of its three conditions and no test noticed; 7b076542d has a row for each (`written-taken`, `written-in-a-callback`, `written-value-of`), and each mutant is red now.
+- **Panic sweep:** on ae9063c22 the four `lower-panic` files, `scale-sweep` and `recurring-panic-reads` are green, 699 of 699. Before it one pair was missing from `SWEEP`: `panic-schema-load` reaches `canonicalSymbol` since it has a second file.
+- **Reviewed:** a4acaf9379d5cf3d7 said yes to the source of e3b9b9e57 and of aef9c58f4, without a finding.
+- **Also run:** on aef9c58f4 every guard file, `schema-cycles`, `schema-wiring-origin`, `panic-survivors`, `import-layers`, the adapter boundary and `mutation-scope`, 647 of 647, and the front hygiene step. `schema-tagged-struct` and `name-capture` of `translate` are green with the new recording.
+- **The box of the mutants stays open,** since three live. The reviewer decides whether the reasons are enough.
+- **Not run by me:** the whole suites, `pnpm check`. Place 2's gate is the run that counts (PROTOCOL §9.2).
