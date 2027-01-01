@@ -7,7 +7,7 @@ import { largeDeclaration } from "./large-types.ts"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
 import { typeText } from "./shapes.ts"
-import { isStructure, structureNames } from "./tuple-forms.ts"
+import { structureNames } from "./tuple-forms.ts"
 import { projName } from "./names.ts"
 import { TEXT_WHOLE, docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
 import type { ProgramIndex } from "./program.ts"
@@ -220,9 +220,7 @@ export const leanEncoder = (form: ValueForm, view: RenderView, mode: "typed" | "
 function termOnce(form: ValueForm, prefix: "enc" | "dec", view: RenderView, term: (form: ValueForm, inner: (part: ValueForm) => string) => string): string {
   const known = new Map<ValueForm, { readonly text: string; readonly written: Written }>()
   const named = new Map<string, string>()
-  const bound: string[] = []
-  const isTyped = formParts(form).some((part) => part.k === "tuple" && isStructure(part.type, view.decls))
-  const typed = (type: TsirType): string => (!isTyped ? "" : prefix === "enc" ? ` : ${typeIn(type, view)} → TsLean.TslValue` : ` : ${O}.Dec ${typeIn(type, view)}`)
+  const bound: { readonly name: string; readonly type: TsirType; readonly text: string }[] = []
   const of = (part: ValueForm): { readonly text: string; readonly written: Written } => {
     const before = known.get(part)
     if (before !== undefined) return before
@@ -238,7 +236,7 @@ function termOnce(form: ValueForm, prefix: "enc" | "dec", view: RenderView, term
       let name = named.get(text)
       if (name === undefined) {
         named.set(text, (name = `${prefix}_${named.size + 1}`))
-        bound.push(`let ${name}${typed(part.type)} := ${text}; `)
+        bound.push({ name, type: part.type, text })
       }
       made = { text: name, written: namedOnce(name) }
     }
@@ -246,7 +244,10 @@ function termOnce(form: ValueForm, prefix: "enc" | "dec", view: RenderView, term
     return made
   }
   const { text } = of(form)
-  return bound.length === 0 ? text : `(${bound.join("")}${text})`
+  if (bound.length === 0) return text
+  const isTyped = takesStructure(text) || bound.some((part) => takesStructure(part.text))
+  const typed = (type: TsirType): string => (!isTyped ? "" : prefix === "enc" ? ` : ${typeIn(type, view)} → TsLean.TslValue` : ` : ${O}.Dec ${typeIn(type, view)}`)
+  return `(${bound.map((part) => `let ${part.name}${typed(part.type)} := ${part.text}; `).join("")}${text})`
 }
 
 function encoderTerm(form: ValueForm, view: RenderView, mode: "typed" | "structural", inner: (part: ValueForm) => string): string {
@@ -351,6 +352,9 @@ function refuseIfNoCodec(decl: string, view: RenderView): void {
 
 const typeIn = (type: TsirType, view: RenderView): string => typeText(type, { program: view.decls, names: view.names })
 
+/** Does this text of a codec take a tuple that is a structure apart, or build one? */
+const takesStructure = (text: string): boolean => text.includes(`${O}.encTupFields `) || text.includes(`${O}.decTupFields `)
+
 /** How much of Lean's work a definition of ours may take that has the codec of a structure: five times what Lean gives one. Each product just below
  * the first structure is in it twice, once for each of its two uses, and one of them alone can take all that Lean gives. */
 const CODEC_HEARTBEATS = 1_000_000
@@ -358,7 +362,7 @@ const CODEC_HEARTBEATS = 1_000_000
 /** `lines`, a definition of ours or a `mutual` block of them, with {@link CODEC_HEARTBEATS} where a codec in it takes a structure apart. Never around
  * a definition of the program: what Lean gives up on there is left out by name (`gave-up.ts`). */
 export const withWork = (lines: readonly string[], indent = ""): readonly string[] =>
-  lines.some((line) => line.includes(`${O}.encTupFields `) || line.includes(`${O}.decTupFields `)) ? [`${indent}set_option maxHeartbeats ${CODEC_HEARTBEATS} in`, ...lines] : lines
+  lines.some(takesStructure) ? [`${indent}set_option maxHeartbeats ${CODEC_HEARTBEATS} in`, ...lines] : lines
 
 /** A tuple is an array on the JS side and a right-nested product in Lean (a one-element tuple is the element): the
  * item codecs are chained with `encTupCons`/`decTupCons` and closed by `encTuple`/`decTuple n`, so no term needs

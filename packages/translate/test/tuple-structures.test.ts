@@ -179,6 +179,12 @@ describe("at the bound that users have", () => {
     const structures = (levels: number): number => program(levels).match(/^structure Tuple_/gm)?.length ?? 0
     expect([17, 18, 19, 20, 30].map(structures)).toEqual([0, 0, 1, 2, 12])
     expect(program(18)).not.toContain("maxHeartbeats")
+    // The bound parts say their types where a structure is, and only there: without them Lean takes more than twice the time and the memory.
+    const bound = (levels: number): readonly string[] => program(levels).match(/let (?:enc|dec)_\d+ .{12}/g) ?? []
+    expect(bound(20).length).toBeGreaterThan(0)
+    for (const text of bound(20)) expect(text).toMatch(/_\d+ : Ts/)
+    expect(bound(18).length).toBeGreaterThan(0)
+    for (const text of bound(18)) expect(text).toMatch(/_\d+ := /)
     expect(program(19)).toContain("set_option maxHeartbeats 1000000 in\n")
     // The text grows by a constant for each level.
     expect(program(30).length).toBeLessThan(2 * program(20).length)
