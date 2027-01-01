@@ -50,29 +50,32 @@ function without(name, prototype) {
   return rest
 }
 
-/** `value` with `change` made to each part, and with a prototype of `prototypes` where that is given. */
-function rebuilt(value, change, prototypes) {
-  if (typeof value !== "object" || value === null) return change(value)
+/** `value` with these prototypes: no part of it has a `constructor` but one of its own. */
+function withoutInherited(value) {
+  if (typeof value !== "object" || value === null) return value
   const copy = Array.isArray(value) ? [] : {}
-  for (const key of Object.keys(value)) Object.defineProperty(copy, key, { value: rebuilt(value[key], change, prototypes), enumerable: true, configurable: true, writable: true })
-  return prototypes === undefined ? copy : Object.setPrototypeOf(copy, Array.isArray(value) ? prototypes.list : prototypes.object)
+  for (const key of Object.keys(value)) Object.defineProperty(copy, key, { value: withoutInherited(value[key]), enumerable: true, configurable: true, writable: true })
+  return Object.setPrototypeOf(copy, Array.isArray(value) ? LIST : OBJECT)
 }
 
-/** Differences between random schemas that were read. `remove` takes the cause out of the values, and nothing else: a program is known only when the releases then do the same. */
+/** Differences between random schemas that were read. `names` has to stand in the schema. `values` takes the cause out of the values, `answer` takes what it does out of an
+ * answer, and neither anything else: a program is known only when the releases then say the same. */
 export const KNOWN_OF_SCHEMAS = [
-  { remove: (value) => rebuilt(value, (part) => part, { object: OBJECT, list: LIST }), why: "4.2.3 takes no `constructor` of a prototype for a field that an object lacks: the front end accepts no such field" },
-  { remove: (value) => rebuilt(value, (part) => (Object.is(part, -0) ? 0 : part)), why: "4.2.3 encodes -0 with `NumberFromString` to \"-0\", the others to \"0\": the front end accepts no such encoding" },
+  { names: "constructor", values: withoutInherited, answer: (text) => text, why: "4.2.3 takes no `constructor` of a prototype for a field that an object lacks: the front end accepts no such field" },
+  { names: "NumberFromString", values: (value) => value, answer: (text) => text.replaceAll('"-0"', '"0"'), why: "4.2.3 encodes -0 with `NumberFromString` to \"-0\", the others to \"0\": the front end accepts no such encoding" },
 ]
 
 /** What of `KNOWN_OF_SCHEMAS` makes `releases` differ for `schema`: null when something else does too. */
 function causesOf(releases, schema) {
+  const text = JSON.stringify(schema.node)
+  const there = KNOWN_OF_SCHEMAS.filter(({ names }) => text.includes(`"name":"${names}"`))
   const differs = (removed) => {
-    const values = schema.values.map((value) => removed.reduceRight((left, { remove }) => remove(left), value))
-    const [a, b] = releases.map((release) => schemaRun(release, { ...schema, values }))
+    const values = schema.values.map((value) => removed.reduce((left, cause) => cause.values(left), value))
+    const [a, b] = releases.map((release) => removed.reduce((left, { answer }) => answer(left), schemaRun(release, { ...schema, values })))
     return a !== b
   }
-  if (differs(KNOWN_OF_SCHEMAS)) return null
-  const causes = KNOWN_OF_SCHEMAS.filter((cause) => differs(KNOWN_OF_SCHEMAS.filter((other) => other !== cause)))
+  if (differs(there)) return null
+  const causes = there.filter((cause) => differs(there.filter((other) => other !== cause)))
   return causes.length === 0 ? null : causes
 }
 

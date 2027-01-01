@@ -55,23 +55,37 @@ describe("effect-releases", () => {
   })
 
   it("knows a difference of schemas by its cause, and not one that is there without it (T-P6-819)", () => {
-    const { Schema: S } = installed as { readonly Schema: any }
-    // `answer` of a schema's `is`, where `holds` is true of the value or of a part of it.
-    const other = (holds: (value: unknown) => boolean): Release =>
-      changed("Schema", { is: (schema: unknown) => (value: unknown) => (anywhere(holds, value) ? "another answer" : S.is(schema)(value)) })
+    const { Result, Schema: S } = installed as { readonly Result: any; readonly Schema: any }
     const anywhere = (holds: (value: unknown) => boolean, value: unknown): boolean =>
       holds(value) || (typeof value === "object" && value !== null && Object.values(value).some((part) => anywhere(holds, part)))
+    /** A release whose `is` has another answer where `holds` is true of the value or of a part of it. */
+    const other = (holds: (value: unknown) => boolean): Release =>
+      changed("Schema", { is: (schema: unknown) => (value: unknown) => (anywhere(holds, value) ? "another answer" : S.is(schema)(value)) })
     const found = (release: Release) => {
-      const { known, unknown } = compareReleases([installed, release], { programs: 200 })
-      return [known.map(({ why }) => why.split(" the ")[0]?.slice(0, 40)), names(unknown)]
+      const { known, unknown } = compareReleases([installed, release], { programs: 1000 })
+      return [known.map(({ why }) => why.slice(0, 40)), names(unknown)]
     }
-    const inherited = (value: unknown): boolean => typeof value === "object" && value !== null && !Object.hasOwn(value, "constructor") && "constructor" in value
-    expect(found(other(inherited))).toEqual([["4.2.3 takes no `constructor` of a protot"], []])
-    expect(found(other((value) => Object.is(value, -0)))).toEqual([["4.2.3 encodes -0 with `NumberFromString`"], []])
-    expect(found(other((value) => Object.is(value, -0) || inherited(value)))).toEqual([["4.2.3 takes no `constructor` of a protot", "4.2.3 encodes -0 with `NumberFromString`"], []])
-    // A field of its own, and a zero, are no such cause.
-    expect(found(other((value) => typeof value === "object" && value !== null && Object.hasOwn(value, "constructor")))).toEqual([[], ["a random schema"]])
+    const [FIELD, ZERO] = ["4.2.3 takes no `constructor` of a protot", "4.2.3 encodes -0 with `NumberFromString`"]
+    const isObject = (value: unknown): value is object => typeof value === "object" && value !== null
+    // What 4.2.3 does: the field `constructor` is missing in an object that only inherits it, and "-0" is the text of -0.
+    const encodes = changed("Schema", {
+      encodeUnknownResult: (schema: unknown) => (value: unknown) => {
+        const result = S.encodeUnknownResult(schema)(value)
+        return Object.is(value, -0) && Result.isSuccess(result) && result.success === "0" ? Result.succeed("-0") : result
+      },
+    })
+    expect(found(encodes)).toEqual([[ZERO], []])
+    const fields = changed("Schema", {
+      Struct: (given: object) => S.Struct(given),
+      is: (schema: any) => (value: unknown) => S.is(schema)(value) && !(Object.hasOwn(schema.fields ?? {}, "constructor") && isObject(value) && !Object.hasOwn(value, "constructor") && "constructor" in value),
+    })
+    expect(found(fields)).toEqual([[FIELD], []])
+    // No such cause: a field of its own; a zero; -0 where it is no text, in a schema of numbers and in any.
+    expect(found(other((value) => isObject(value) && Object.hasOwn(value, "constructor")))).toEqual([[], ["a random schema"]])
     expect(found(other((value) => value === 0))).toEqual([[], ["a random schema"]])
+    expect(found(other((value) => Object.is(value, -0)))).toEqual([[], ["a random schema"]])
+    const strict = changed("Schema", { Number: S.Number.check(S.makeFilter((value: number) => !Object.is(value, -0))) })
+    expect(found(strict)).toEqual([[], ["a random schema"]])
   })
 
   it("finds a row that both releases contradict", () => {

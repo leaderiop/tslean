@@ -89,7 +89,7 @@ These are new against 4.1.2. In 9,000 random schemas no other was found:
 | a field that an object lacks is no longer taken from its prototype | not accepted: ten names, `constructor`, `toString`, `__proto__` and others, as a needed and as an optional field, are refused TSL-E213 or TSL-E310, with rc.117 and with 4.2.3 |
 | `-0` is encoded with `NumberFromString` to `"-0"`, before to `"0"` | no such encoding is accepted |
 
-- How the script knows the last two: it takes the cause out of the values (the inherited `constructor`, or `-0`) and runs both releases again. Only when they then agree is the difference known. A row of the test changes a release in five ways; the two that are not of this cause stay unknown.
+- How the script knows the last two: the word, `constructor` or `NumberFromString`, has to stand in the schema. For the first it takes the inherited `constructor` out of the values and runs both releases again; for the second it reads the text `"-0"` as `"0"` in the answers. Only when the releases then say the same is the difference known. The reviewer found that the first form (e0ebb3e8f) called every difference that needs a `-0` known, whatever the schema: repaired, with his case (a `Number` that refuses `-0`) as a part of the row. What it still cannot do: tell a second difference apart that is there only for an inherited `constructor`, in a schema with such a field.
 
 #### What was compared
 
