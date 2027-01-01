@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/project.ts"
   - "packages/front/test/another-program.test.ts"
   - "packages/front/test/changed-built-in-table.test.ts"
+  - "packages/front/test/linked-files.test.ts"
   - "packages/front/test/support/written-files.ts"
 kpis: []
 adrs: []
