@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "es2022", "module": "nodenext", "moduleResolution": "nodenext", "rewriteRelativeImportExtensions": true, "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true, "types": [], "noEmit": true, "skipLibCheck": true }, "files": ["state.ts", "main.ts"] }
