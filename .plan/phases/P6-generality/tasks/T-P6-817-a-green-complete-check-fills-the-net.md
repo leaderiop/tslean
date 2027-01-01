@@ -12,6 +12,7 @@ depends_on: []
 human_gate: null
 touches:
   - "scripts/lib/net.mjs"
+  - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/test-reuse.mjs"
   - "scripts/net.mjs"
   - "scripts/run-check.mjs"
