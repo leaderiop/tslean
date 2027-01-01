@@ -1,7 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
 import type { TsirProgram } from "@ts-lean/tsir"
 import { builtInAssumptions, builtInWrites, runsOneOf, usersOf, type BuiltInChange, type ChangeInputs } from "../src/lower/changed-built-in.ts"
 import { withProject } from "../src/project.ts"
@@ -9,25 +7,23 @@ import { children } from "../src/lower/syntax-shape.ts"
 import { probeNativeReads, type Node } from "../src/tsapi.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+import { WrittenFiles } from "./support/written-files.ts"
 
 shareChecker()
 
 /** T-P6-490 (EL-COMP-007 §10): exactly which members a piece of code writes to, and exactly who uses a member. `changed-built-in.test.ts`
  * compares the answers with Node; here a row that finds too much fails too. */
-const folders: string[] = []
-afterAll(() => {
-  for (const folder of folders) rmSync(folder, { recursive: true, force: true })
-})
+const folders = new WrittenFiles("tslean-changed-built-in-table-")
+const folderOf = new Map<string, string>()
 
-/** What `ask` answers of a project with these files. */
+/** What `ask` answers of a project with these files. Projects whose files have the same names share a folder, in which a file with the same text stays as it is. */
 function asked<T>(files: Readonly<Record<string, string>>, ask: (inputs: ChangeInputs) => T, lib = ["ESNext", "DOM"]): T {
-  const root = mkdtempSync(join(tmpdir(), "tslean-changed-built-in-table-"))
-  folders.push(root)
+  const names = Object.keys(files).sort().join("\n")
+  const folder = folderOf.get(names) ?? `p${folderOf.size}`
+  folderOf.set(names, folder)
   const compilerOptions = { target: "ESNext", lib, strict: true, module: "ESNext", moduleResolution: "bundler", noEmit: true, types: [] }
-  for (const [name, text] of Object.entries({ ...files, "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts"] }) })) {
-    mkdirSync(dirname(join(root, name)), { recursive: true })
-    writeFileSync(join(root, name), text)
-  }
+  for (const [name, text] of Object.entries({ ...files, "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts"] }) })) folders.write(`${folder}/${name}`, text)
+  const root = join(folders.root, folder)
   return withProject({ tsconfig: "tsconfig.json", repoRoot: root }, ({ adapter, program, sourceFiles }) => ask({ adapter, program, sourceFiles, repoRoot: root }))
 }
 

@@ -1,8 +1,8 @@
 import { pushAll } from "@ts-lean/tsir"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { existsSync, realpathSync } from "node:fs"
+import { existsSync, lstatSync, realpathSync } from "node:fs"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { basename, dirname, relative, resolve } from "node:path"
+import { basename, dirname, join, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
 import { withoutSuppressions } from "./comments.ts"
@@ -306,12 +306,26 @@ function optionErrors(options: CompilerOptions, tsconfig: string, repoRoot: stri
 
 const DECLARATION_FILE = /\.d\.([^/]+\.)?[cm]?ts$/
 
-function realPath(path: string): string {
-  try {
-    return slash(realpathSync(path))
-  } catch {
-    // A file that is only in memory, or gone since it was read, has no other name.
-    return slash(path)
+/** The real path of a file, asked while one project is opened. `realpathSync` asks about each folder above it, for every file again; here a folder is asked about once, and a
+ * file once, whether it is a link itself (T-P6-851). */
+function realPaths(): (path: string) => string {
+  const [files, folders] = [new Map<string, string>(), new Map<string, string>()]
+  const ask = (path: string): string => {
+    try {
+      const folder = dirname(path)
+      if (folder === path || lstatSync(path).isSymbolicLink()) return slash(realpathSync(path))
+      const real = folders.get(folder) ?? realpathSync(folder)
+      folders.set(folder, real)
+      return slash(join(real, basename(path)))
+    } catch {
+      // A file that is only in memory, or gone since it was read, has no other name.
+      return slash(path)
+    }
+  }
+  return (path) => {
+    const real = files.get(path) ?? ask(path)
+    files.set(path, real)
+    return real
   }
 }
 
@@ -322,7 +336,7 @@ function realPath(path: string): string {
  * (`isFromExternalLibrary`) must not be asked: it loads files side by side, and a file reached by a package name and by a path is
  * external or not by which came first. A declaration file outside the root is a package's, linked or built next to the project: it only
  * says types. */
-function ownFiles(program: Program, rootFiles: ReadonlyArray<string>, repoRoot: string): (file: string) => boolean {
+function ownFiles(program: Program, rootFiles: ReadonlyArray<string>, repoRoot: string, realPath: (path: string) => string): (file: string) => boolean {
   const named = new Set(rootFiles.map(slash))
   const [root, realRoot] = [slash(repoRoot), realPath(repoRoot)]
   const installed = (path: string): boolean => (relativeToRoot(path, root) ?? relativeToRoot(path, realRoot) ?? path).split("/").includes("node_modules")
@@ -394,7 +408,7 @@ function noCheckErrors(sourceFiles: ReadonlyArray<SourceFile>, repoRoot: string)
  * (`instanceof`). The checker reads two, so a write through one path is missed where the other is read. The project is refused
  * and not read as one module: every declaration would stand under two names, and nothing in the checker's types says that they
  * are the same. A hard link is two modules for Node as well, and a declaration file has no state. */
-function twoPathErrors(program: Program, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+function twoPathErrors(program: Program, tsconfig: string, repoRoot: string, realPath: (path: string) => string): ReadonlyArray<ProjectError> {
   const names = new Map<string, string[]>()
   for (const name of program.getSourceFileNames()) {
     if (DECLARATION_FILE.test(name)) continue
@@ -728,7 +742,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const { program, adapter } = opened
     const options = program.getCompilerOptions()
     // Asked by name, before the file is fetched: a file comes with its whole syntax tree, and the library's are megabytes that nobody reads.
-    const isOwn = ownFiles(program, opened.rootFiles, repoRoot)
+    const realPath = realPaths()
+    const isOwn = ownFiles(program, opened.rootFiles, repoRoot, realPath)
     const sourceFiles = program.getSourceFileNames().filter(isOwn)
       .map((fileName) => program.getSourceFile(fileName))
       .filter((file): file is SourceFile => file !== undefined)
@@ -797,7 +812,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...optionErrors(options, tsconfig, repoRoot),
         ...javaScriptErrors,
         ...uncheckedSources,
-        ...twoPathErrors(program, tsconfig, repoRoot),
+        ...twoPathErrors(program, tsconfig, repoRoot, realPath),
         ...problems.map((problem) => referenceError(problem, program, tsconfig, repoRoot)),
         ...findings.filter(({ differs }) => differs).map((finding) => finding.attribute === undefined ? otherFileError(finding, shown, program, tsconfig, repoRoot) : attributeError(finding, finding.attribute, program, tsconfig, repoRoot)),
         ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),

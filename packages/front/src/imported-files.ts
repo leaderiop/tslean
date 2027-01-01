@@ -115,14 +115,8 @@ function wrongAttribute({ attributes, text }: ImportTarget, found: () => NodeFil
   return undefined
 }
 
-export function importFindings({ importsOf, own, running, isScript, realPath: readRealPath, inRoot, toCommonJs, mapped, keepsImport }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
+export function importFindings({ importsOf, own, running, isScript, realPath, inRoot, toCommonJs, mapped, keepsImport }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
   const nodeFile = filesOfNode()
-  const realPaths = new Map<string, string>()
-  const realPath = (path: string): string => {
-    const known = realPaths.get(path) ?? readRealPath(path)
-    realPaths.set(path, known)
-    return known
-  }
   const inProgram = new Set(running.map(realPath))
   const ownFiles = new Set(own.map(realPath))
 
