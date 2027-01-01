@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 152 |
-| `claimed` | 13 |
+| `todo` | 150 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -703,13 +703,13 @@ Sizes: S = 633, M = 531, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-227](phases/P6-generality/tasks/T-P6-227-kernel-budget-of-a-constant.md) | The depth budget and the `sort()` rows of the reference run describe Lean's elaborator, not the kernel | translate | M |  | T-P6-222, T-P6-232 |  | `done` | wf185-impl-T-P6-227 |
 | [T-P6-228](phases/P6-generality/tasks/T-P6-228-index-of-a-literal-text.md) | An index read of a text whose type is a literal is emitted as an array read and rejected by Lean | translate | S |  | T-P6-222, T-P6-223, T-P6-227, T-P6-234 |  | `done` | wf189-impl-T-P6-228 |
 | [T-P6-229](phases/P6-generality/tasks/T-P6-229-index-by-or-of-a-union-of-literals.md) | An index read of a text typed as a union of literals, and a plain object read at such a key, are refused TSL-E214 | front | S |  | T-P6-228, T-P11-14, T-P6-361 |  | `todo` | — |
-| [T-P6-230](phases/P6-generality/tasks/T-P6-230-constant-loops-over-a-text.md) | A module constant whose run loops over a text with `for…of` is refused as undecided | translate | S |  | T-P6-228, T-P6-362 |  | `todo` | — |
+| [T-P6-230](phases/P6-generality/tasks/T-P6-230-constant-loops-over-a-text.md) | A module constant whose run loops over a text with `for…of` is refused as undecided | translate | S |  | T-P6-228, T-P6-362 |  | `claimed` | obj-O7 |
 | [T-P6-231](phases/P6-generality/tasks/T-P6-231-spread-of-a-text.md) | `[...s]` over a text is refused TSL-E512, where `for…of` over it is emitted | translate | S |  | T-P6-230, T-P11-10, T-P6-360, T-P6-362 |  | `todo` | — |
 | [T-P6-232](phases/P6-generality/tasks/T-P6-232-false-tag-cast-in-a-constant.md) | A cast in a module constant that asserts a false tag is emitted and Lean rejects the module | translate | S |  | T-P6-222, T-P6-223 |  | `done` | wf182-impl-T-P6-232 |
 | [T-P6-233](phases/P6-generality/tasks/T-P6-233-record-literal-keys-alias.md) | An alias of a `Record` keyed by literals or a string enum is refused TSL-E113, while every use of the alias is extracted | front | S |  | T-P6-205, T-P6-206, T-P6-212, T-P11-14 |  | `todo` | — |
 | [T-P6-234](phases/P6-generality/tasks/T-P6-234-concatenation-of-many-parts.md) | A concatenation of 300 parts is emitted and rejected by Lean (`maximum recursion depth`) | translate | S |  | T-P6-222 |  | `done` | wf182-impl-T-P6-234 |
 | [T-P6-235](phases/P6-generality/tasks/T-P6-235-library-member-by-key.md) | `xs["length"]`, `s["length"]` and `set["size"]` are extracted as index reads at a string: the emitted Lean does not elaborate | front | S |  | T-P6-206, T-P6-214 |  | `done` | wf190-impl-T-P6-235 |
-| [T-P6-236](phases/P6-generality/tasks/T-P6-236-constant-text-limit.md) | A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it | translate | S |  | T-P6-222, T-P6-227, T-P6-234, T-P6-362 |  | `todo` | — |
+| [T-P6-236](phases/P6-generality/tasks/T-P6-236-constant-text-limit.md) | A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it | translate | S |  | T-P6-222, T-P6-227, T-P6-234, T-P6-362 |  | `claimed` | obj-O7 |
 | [T-P6-237](phases/P6-generality/tasks/T-P6-237-alias-of-an-effect-type.md) | An alias of an Effect type (`type ES = Effect.Effect<string>`) is mapped to an Effect of the alias: `Effect<Effect<string>>` | front | S |  | — |  | `done` | wf185-impl-T-P6-237 |
 | [T-P6-238](phases/P6-generality/tasks/T-P6-238-members-of-a-list-of-unknown.md) | `slice`, `at`, `find`, `concat`, `reduce` and the callbacks with an index are refused over a list of `unknown` values | front | M |  | T-P6-215, T-P13-03, T-P6-361 |  | `todo` | — |
 | [T-P6-239](phases/P6-generality/tasks/T-P6-239-off-kind-reads-of-the-carrier-in-the-translator.md) | The translator re-types reads of an `unknown` element that the front end now types itself | translate | S |  | T-P6-215, T-P13-03, T-P6-360, T-P6-362 |  | `todo` | — |

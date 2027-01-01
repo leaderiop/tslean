@@ -3,9 +3,9 @@ id: T-P6-236
 title: "A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-01T05:05Z
 size: S
 priority: normal
 depends_on: [T-P6-222, T-P6-227, T-P6-234, T-P6-362]
@@ -23,11 +23,12 @@ touches:
   - "packages/translate/test/fixtures/constant-from-plain-object/**"
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
-  - "fixtures/README.md"
+  - "fixtures/provenance/**"
+  - "spec/changes/CCR-EL-817.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit (PROTOCOL §8)
+ccr: CCR-EL-817
 ---
 
 # T-P6-236 — the length limit of a text is the one of an equality only

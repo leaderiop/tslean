@@ -3,9 +3,9 @@ id: T-P6-230
 title: "A module constant whose run loops over a text with `for…of` is refused as undecided"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-01T05:05Z
 size: S
 priority: normal
 depends_on: [T-P6-228, T-P6-362]
@@ -16,11 +16,12 @@ touches:
   - "packages/translate/test/constant-loops-over-a-text.test.ts"
   - "packages/translate/test/mutation-model-run-stmts.test.ts"
   - "packages/translate/test/fixtures/constant-loops-over-a-text/**"
-  - "fixtures/README.md"
+  - "fixtures/provenance/**"
+  - "spec/changes/CCR-EL-816.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-816
 ---
 
 # T-P6-230 — the reference run iterates a text
