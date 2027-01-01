@@ -1,0 +1,47 @@
+# The tests of the wall on a machine with an ARM processor (T-P6-816).
+#
+# `verify` builds the proofs of others behind a wall, and its trial of the wall runs programs of its own, written for each
+# processor. Nobody here has such a machine, so they are run on a runner of GitHub. This job runs the tests of the wall and
+# nothing else: no mutation tests (owner decision 2026-12-13), no secrets, and it may only read.
+name: wall-arm
+
+on:
+  # By hand: gh workflow run wall-arm.yml --ref <branch>
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/wall-arm.yml
+      - packages/cli/src/lean/wall.ts
+      - packages/cli/test/wall.test.ts
+
+permissions:
+  contents: read
+
+jobs:
+  wall:
+    # The image by its name, as in check.yml: on ubuntu-24.04 no wall can be made.
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: bwrap
+        run: command -v bwrap || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends bubblewrap; }
+      # `wall.ts` gives AArch64 no wall until a run of this job was green. So the trial lets it in here, in this checkout only,
+      # and leaves out the row that says that it is not let in.
+      - name: Let AArch64 in for this trial
+        run: |
+          sed -i 's/new Set(\["x64"\])/new Set(["x64", "arm64"])/' packages/cli/src/lean/wall.ts
+          test "$(git diff --numstat | cut -f1,2)" = "$(printf '1\t1')"
+      - name: The tests of the wall
+        run: |
+          uname -srm
+          pnpm exec vitest run packages/cli/test/wall.test.ts -t '^(?!.*the programs of the trial were never run)'

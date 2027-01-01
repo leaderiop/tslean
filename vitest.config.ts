@@ -147,6 +147,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/lake-hash.test.ts",
   "packages/cli/test/lean-wall-reach.test.ts",
   "packages/cli/test/lean-wall.test.ts",
+  "packages/cli/test/wall.test.ts",
   "packages/cli/test/theorem-notes-on-screen.test.ts",
   "packages/cli/test/theorems-of-the-proofs.test.ts",
   "packages/cli/test/two-numbers.test.ts",
