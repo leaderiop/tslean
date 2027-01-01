@@ -1,0 +1,59 @@
+---
+id: T-P6-848
+title: "`verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven"
+phase: P6
+lane: front
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-01
+size: S
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - "packages/cli/src/lean/introspect.ts"
+  - "packages/cli/src/lean/never.ts"
+  - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/src/theorem-words.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/premises-on-the-screen.test.ts"
+  - "packages/cli/test/fixtures/lean/**"
+  - "docs/cli.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/changes/CCR-EL-854.md"
+  - "vitest.config.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: CCR-EL-854
+---
+
+# T-P6-848 — The premises of a theorem on the screen
+
+> **Filed 2027-01-01** by obj-O6 on the order of the coordinator: two findings of the study of gate 0 (`tsl-gate0-study`). Objective O9. Reviewer: obj-O1.
+
+## Goal
+`verify` gives its report whatever the form in which Lean prints a hypothesis, and who reads only the screen sees under which premises a theorem is proven.
+
+## Why
+1. `theorem same (f : Unit → JsResult Empty JsVoid) (h : ∀ u, f u = pure ()) : …` can end with `internal error: invalid tsl-report/1 … no family of assumptions has h:…`. The id of the entry is the printed text of the hypothesis. Lean breaks a long one into lines, and the family of these ids was asked with a pattern that stops at the end of a line.
+2. `three = pure 5 → three = pure 4` is PROVEN, and the screen says no more than that. The report has the premise. A premise that never holds makes a theorem that says nothing.
+
+## Instructions
+1. The id of a hypothesis is one line, whatever Lean prints. Two different propositions still never share an entry.
+2. The row of a theorem says under how many premises it holds, and writes the short ones out.
+3. Where Lean can prove that an input or a premise never is there (it is closed and decidable, or of an empty type such as `Fin 0`), a line says so, in gate mode too. Where it cannot prove it, no word.
+
+## Acceptance criteria
+- [ ] A hypothesis over several lines, with a definition and without one, is in the register under an id of one line, in a row with real Lean → exit 0
+- [ ] Rows for a closed premise that is false, for `Fin 0`, for one that Lean cannot decide, and for one that only an axiom refutes
+- [ ] Hand-applied mutants of the changed lines are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- Premises inside a definition that the statement names (`theorem t : Claim`): the report does not list them either.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
