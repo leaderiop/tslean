@@ -153,7 +153,7 @@ const onX86 = (number: number, old = false): Uint8Array => programOf(0x3e, (old 
   0xb8, ...words(60), 0x0f, 0x05, // exit
 ]))
 const onArm = (number: number): Uint8Array => programOf(0xb7, words(
-  ...[0, 1, 2, 3, 4].map((register) => 0xd2800000 + register), // x0 to x4 = 0
+  0xd2800000, 0xd2800001, 0xd2800002, 0xd2800003, 0xd2800004, // x0 to x4 = 0
   0xd2800008 + number * 32, 0xd4000001, // x8 = number; svc
   0x3100041f, 0x1a9f07e0, // w0 = whether w0 is not -1 (EPERM)
   0x11000000 + NOT_PERMITTED * 1024, // w0 = w0 + 42
