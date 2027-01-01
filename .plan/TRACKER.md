@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 146 |
-| `claimed` | 18 |
+| `claimed` | 17 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 7 |
+| `review` | 8 |
 | `done` | 1151 |
 | `dropped` | 37 |
 | **total** | **1374** |
@@ -1320,7 +1320,7 @@ Sizes: S = 655, M = 551, L = 168 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `review` | obj-O3 |
 | [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `review` | obj-O3 |
-| [T-P6-851](phases/P6-generality/tasks/T-P6-851-a-test-of-the-compiler-writes-few-files.md) | The tests that ask the compiler about many programs write few files | process | M | ★ | — |  | `claimed` | obj-O1 |
+| [T-P6-851](phases/P6-generality/tasks/T-P6-851-a-test-of-the-compiler-writes-few-files.md) | The tests that ask the compiler about many programs write few files | process | M | ★ | — |  | `review` | obj-O1 |
 | [T-P6-852](phases/P6-generality/tasks/T-P6-852-the-time-zone-offset-as-node-gives-it.md) | `getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node | lean | S | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-853](phases/P6-generality/tasks/T-P6-853-throw-free-by-a-list-held-against-the-records.md) | The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right | process | M | ★ | T-P6-850 |  | `review` | obj-O3 |
 | [T-P6-854](phases/P6-generality/tasks/T-P6-854-other-kernels-check-the-data.md) | A second kernel can check what `verify` checked | process | L |  | T-P6-474 |  | `todo` | — |

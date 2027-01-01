@@ -3,7 +3,7 @@ id: T-P6-851
 title: "The tests that ask the compiler about many programs write few files"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2027-01-01T18:45Z
 size: M
@@ -44,11 +44,24 @@ another-program.test.ts took 1,182 s in the gate of place 2 and 472 s at place 1
 
 ## Acceptance
 
-- [ ] The same rows and the same programs; the files written, before and after
+- [x] The same rows and the same programs; the files written, before and after
 - [ ] Clock and processor seconds before and after, with the recorder and without, three pairs at a load under 40
-- [ ] Where the time goes under the recorder
+- [x] Where the time goes under the recorder
 - [ ] The ten test files of the front end with the most file writes
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T18:57Z · a4acaf9379d5cf3d7 (obj-O1) · claimed → review (code c59712de0, branch `tsl/T-P6-851`)
+- **another-program.test.ts:** one folder for the programs of many rows. A file is written only when its text has changed, and the folder goes once, at the end (`support/written-files.ts`). Node gets the programs from memory.
+- **changed-built-in-table.test.ts:** projects whose files have the same names share a folder. Calls that open a file to write it: 6,981 before, 461 after.
+- **Not in the plan: the front end itself.** `project.ts` asked `realpathSync` for each file, which asks about every folder above it. It asks now once for a file and once for its folder, while a project is open. Each test that opens many projects gains.
+- **Same answers:** every answer of the 47 rows was equal between old and new (39 records, 3.3 MB). That comparison is older than two commits' last edits: two renamed variables, and `resolve` at the start of the real path.
+- **Where the time goes under the recorder**, in calls at which it stops another-program.test.ts: 2,144,270 before, 1,629,934 with the new test alone, 608,911 with the front end too. Of these tsc and the checker make 293,370, and Node 315,541. Most is the programs and their JavaScript, read and written.
+- **Not split:** the longest row takes 5.5 s without the recorder.
+- **Review by a92d7a85af4dcdf1b:** yes for d6b178f88, on condition that a real path begins with `resolve`, with a row. Done in c59712de0; he compared 60,000 paths with `realpathSync`.
+- **Shown red:** a link to a file not asked about, 8 rows; a linked folder not followed, 5 rows; without `resolve`, 1 row.
+- **Green on c59712de0:** the nine quick checks, `outcomes` (653 s), and 783 tests, lower-panic-fixtures among them.
+- **Still running:** the three pairs of measurements and the list of the ten files with the most writes. They are added here. The load was above 40 in every run so far.
+- Not run: whole suites, `pnpm check`.
