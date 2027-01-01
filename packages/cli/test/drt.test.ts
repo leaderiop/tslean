@@ -441,6 +441,8 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
   const savedLake = ENV.TSL_LAKE
   const savedBound = ENV.TSL_ORACLE_BUILD_TIMEOUT
   afterEach(() => {
+    // Here and not at the end of a row: one that ended at its limit has not come to its end, and the next row would start its programs with this environment.
+    vi.unstubAllEnvs()
     if (savedLake === undefined) delete ENV.TSL_LAKE
     else ENV.TSL_LAKE = savedLake
     if (savedBound === undefined) delete ENV.TSL_ORACLE_BUILD_TIMEOUT
@@ -617,7 +619,6 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
       expect(err.mock.calls.join("\n")).toContain(words)
       expect(existsSync(join(dir, "reports"))).toBe(false)
     } finally {
-      vi.unstubAllEnvs()
       log.mockRestore()
       err.mockRestore()
     }
@@ -629,15 +630,17 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     symlinkSync(join(REPO, "fixtures", "golden"), join(dir, "fixtures", "golden"))
     for (const name of readdirSync(join(REPO, "fixtures", "apps"))) if (name !== "predicate-tree.ts") symlinkSync(join(REPO, "fixtures", "apps", name), join(dir, "fixtures", "apps", name))
     writeFileSync(join(dir, "fixtures", "apps", "predicate-tree.ts"), "export function evalTree(): boolean { for (;;) { /* for ever */ } }\n")
-    // In the shards no thread stops, and the 60 s that the runner waits for one are short. The first line says that a shard ended itself.
+    // In the shards no thread stops, and the 60 s that the runner waits for one are short. Only that wait:
+    // a worker that is given up while it still loads has no loop after that, and the shard waits the whole 60 s for it. The first line says that a shard ended itself.
     const first = join(dir, "first.cjs")
     writeFileSync(first, `if (process.argv.includes("--shard") && require("node:worker_threads").isMainThread) {
   const kill = process.kill
   process.kill = (pid, signal) => { if (pid === process.pid) require("node:fs").appendFileSync(${JSON.stringify(join(dir, "ended"))}, signal + "\\n"); return kill.call(process, pid, signal) }
   delete process.execve
-  require("node:worker_threads").Worker.prototype.terminate = () => new Promise(() => {})
+  let told = false
+  require("node:worker_threads").Worker.prototype.terminate = () => { told = true; return new Promise(() => {}) }
   const wait = globalThis.setTimeout
-  globalThis.setTimeout = (f, ms, ...rest) => wait(f, ms > 50000 ? 200 : ms, ...rest)
+  globalThis.setTimeout = (f, ms, ...rest) => wait(f, told && ms > 50000 ? 200 : ms, ...rest)
 }
 `)
     const oracle = join(dir, "oracle.sh")
@@ -653,7 +656,6 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
       const report = JSON.parse(readFileSync(join(dir, "reports", "pr.json"), "utf8")) as { verdict: string; totals: { cases: number; harness: number } }
       expect([report.verdict, report.totals.cases, report.totals.harness]).toEqual(["fail", 2, 2])
     } finally {
-      vi.unstubAllEnvs()
       log.mockRestore()
       err.mockRestore()
     }
