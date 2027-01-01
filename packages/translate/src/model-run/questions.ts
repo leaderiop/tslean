@@ -39,7 +39,7 @@ export function flowsOf(home: TsirFunction | TsirConst, program: ProgramIndex): 
 const noTerm = (): never => {
   throw new Error("the reference run of a constant asked the emission for a term")
 }
-const NO_EMISSION: Emitters = { expr: noTerm, stmts: noTerm }
+const NO_EMISSION: Emitters = { expr: noTerm, stmts: noTerm, text: noTerm }
 
 /** The scope the run asks the emission a question in (`convert.ts#conversion`, `expr/landing.ts#checkedClaims`, `expr/claims.ts#checksResult`): no term is made of the answer,
  * so the names it hands out are never read. `locals`: the type each local is held at. */

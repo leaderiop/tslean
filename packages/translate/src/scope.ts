@@ -22,6 +22,8 @@ export interface Emitters {
   readonly expr: (expr: TsirExpr, ctx: DeclarationScope, override?: ConversionOverride) => Emission
   /** The body of a function, a lambda or a generator block: a frame of its own. */
   readonly stmts: (stmts: readonly TsirStmt[], ctx: DeclarationScope) => StmtEmission
+  /** A text of the program (`model-run.ts#literalTerm`): how it is written depends on the runs of all constants, and a run imports emission modules. */
+  readonly text: (text: string, program: ProgramIndex) => string
 }
 
 /** Everything the emission of ONE declaration (a function or a module constant) reads (D-05 Decision 6).

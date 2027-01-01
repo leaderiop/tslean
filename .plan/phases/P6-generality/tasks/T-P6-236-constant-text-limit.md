@@ -128,3 +128,4 @@ Added 2026-12-26 by wf182-impl-T-P6-234: a concatenation is refused without need
 - **Not of this task:** a text of 9000 units with a lone surrogate (`ofUnits`) fails in Lean on main too.
 - **Known limit:** the name of a field, a tag, and the pattern of a regular expression are printed without a look at the program, so one of them over 64 bytes is always in pieces of 8. The count is right there; one of near 30000 bytes would fail in Lean.
 - **Review:** yes by a7fb9eca0ca867727 at 713126aef, for the part from 2b842d945 on; the part before it by ab8aa09ce4c03d8c2.
+- **After the review:** `source-readers` was red on 713126aef: `expr/lit.ts` imported `model-run.ts`, a cycle of value imports, and the new test was not in `SPAWNING_TESTS`. The literal asks `ctx.emit.text` now (`scope.ts#Emitters`), and nothing that is printed changes.

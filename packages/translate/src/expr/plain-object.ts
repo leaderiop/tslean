@@ -6,7 +6,6 @@ import { arg, bindMonadic, declsOf, indentBlock, render } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import type { LeanDoc } from "../leandoc.ts"
-import { literalTerm } from "../model-run.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { withNilsOf } from "./absentable.ts"
@@ -33,7 +32,7 @@ export function emitPlainObjectRead(receiver: TsirExpr, map: MapType, key: { rea
   }
   const types = declResolver(decls)
   const obj = chainOption(ctx.emit.expr(receiver, ctx), receiver.type, types)
-  const k: Emission = "name" in key ? { bindings: [], doc: raw(literalTerm(key.name, ctx.program)) } : ctx.emit.expr(key.expr, ctx)
+  const k: Emission = "name" in key ? { bindings: [], doc: raw(ctx.emit.text(key.name, ctx.program)) } : ctx.emit.expr(key.expr, ctx)
   const lookup = (o: LeanDoc): string => `TsLean.JsMap.ownGetM ${arg(o)} ${arg(k.doc)}`
   let bindings: readonly string[]
   let found: string
