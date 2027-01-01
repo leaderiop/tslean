@@ -3,7 +3,7 @@ id: T-P6-816
 title: "The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2027-01-01T10:01Z
 size: S
@@ -57,9 +57,9 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 
 ## Acceptance criteria
 
-- [ ] The job has read permission only and names no secret; a test reads that from the file
-- [ ] A run on the ARM runner is named, with what it said
-- [ ] `SHOWN_ON` and the documents say what that run showed
+- [x] The job has read permission only and names no secret; a test reads that from the file
+- [x] A run on the ARM runner is named, with what it said
+- [x] `SHOWN_ON` and the documents say what that run showed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -80,6 +80,20 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 
 ### 2027-01-01T15:03Z · obj-O9 · note, two more files
 - `touches` + `packages/cli/src/lean/adapter.ts` and `packages/cli/src/lean/node-lean.d.ts`: a further safeguard of the wall, in a commit of its own on the same branch. It lands together with the rest.
+
+### 2027-01-01T15:43Z · obj-O9 · claimed → review
+- Did, the end of a call: `wall.ts` makes the wall in an outer user, process and network namespace. Its first process waits for the end of a pipe that only the call holds. `--die-with-parent` is gone: with the AppArmor profile of Ubuntu 26.04 for `bwrap` the program behind the wall has no death signal any more (run 53150424689). It needs `setpriv` and `nsenter`; where one is missing, or the system refuses the outer namespace, there is no wall, and the reason is named. There is no way back to the weaker form.
+- Did, what is open (the further safeguard): descriptors that the one who starts `verify` had left open under some numbers above 15 were open behind the wall. With the real `verify` and made-up files, the code of a library read and changed such a file, and reached another one through an open folder. Now `adapter.ts` puts `/dev/null` in their place for every call, `bwrap` closes it, `START` refuses anything else, and `ALONE` looks once more just before the program starts.
+- Did, AArch64: it has a wall. The list `SHOWN_ON` is gone, since it now said the same as the table `FORBIDDEN`. `wall-arm.yml` runs the whole file without its step for the trial. CCR-EL-846; `docs/cli.md`, `docs/getting-started.md` and component 013 say what is true now.
+- **The run on ARM: 53159914708** (a70f4f6f1: 5c2c694c0 and the job), Ubuntu 26.04, kernel 7.0.0-1024-azure, bubblewrap 0.11.1, util-linux 2.41.3. `lean-wall-trial.test.ts`: 49 passed, 3 skipped on AArch64; 56 passed, 2 skipped on x86-64. The rows that end programs and those on what is open five times more, green on both. The real `verify` on both: nothing is left after SIGINT, SIGTERM, SIGKILL and the expired limit, and nothing of the caller is open.
+- After that run, 6f3ac8247: `handedOn` is sorted and its last number taken, in the place of `Math.max(...)`, which fails for very many descriptors; the test file calls `spawnSync` under its own name; the change record. The run does not cover these.
+- No test fails without: descriptor 4 of `HOLD` (without it a child of `bwrap` with nothing foreign in it can wait for good when the call dies at the very start; seen once), and `--unshare-user` by its name (from the source of `bwrap`: `--unshare-all` alone goes on without one).
+- Cost: about 55 ms for a call, 51 before the safeguard on what is open and 28 to 38 before the outer namespace, on a busy machine. An ordinary `verify` with one proof package makes 3.
+- Earlier runs, red, each for a reason that was found: 53147660900 (the job on ARM: the lost signal, a wall inside a wall, a folder in `/tmp`), 53154989482 and 53158176109 (rows that did not expect what the runner hands on, or that the last look speaks first). The standing row "the rows hold as well where the runner of the tests hands on what it has open" shows this on our machine now.
+- Review: ab8aa09ce4c03d8c2 killed 420 calls on the first part and 210 with the second; none went on.
+- Regenerated artifacts: none
+- Open: none for this task. `wall-arm.yml` on main is red until this lands.
+- Next: the gate. The `done` is written after its numbers.
 
 ### 2027-01-01T16:10Z · obj-landing-1 · note, a row of the queue
 - `touches` + `tests/heavy-queue.test.ts`: a task about the wall repairs a row of the queue because that row went red in the joint gate of this round (head fcb6efef2, line 346) and no open task has the file; the coordinator gave it to this task, whose author found the cause.
