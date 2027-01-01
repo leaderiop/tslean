@@ -3,7 +3,7 @@ id: T-P6-857
 title: "The programs and theorems of the study for gate 0 are in the repository, with one command that runs them and the answers that are expected"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O1-gate0
 claimed_at: 2027-01-01T19:40Z
 size: S
@@ -42,9 +42,9 @@ The study found eight ways (G0-1 to G0-8) in which a PROVEN theorem is false in 
 3. One test keeps it loadable: `--list` works, and every row names a project, a theorem, a declaration and a set that exist.
 
 ## Acceptance criteria
-- [ ] `tests/gate0-rows.test.ts` is green, and red when a row names what is not there
-- [ ] a landing that changes only `tests/fixtures/gate0/**` starts that test and no run of the study
-- [ ] on the head of this branch the study has no red line but those of `OPEN`
+- [x] `tests/gate0-rows.test.ts` is green, and red when a row names what is not there
+- [x] a landing that changes only `tests/fixtures/gate0/**` starts that test and no run of the study
+- [x] on the head of this branch the study has no red line but those of `OPEN`
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, §9.2)
 
 ## Out of scope
@@ -52,3 +52,16 @@ The study found eight ways (G0-1 to G0-8) in which a PROVEN theorem is false in 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T21:29Z · obj-O1-gate0 · claimed → review
+- Did: the study stands in `tests/fixtures/gate0/`: 19 sets of programs, 40 projects with theorems, and the theorems of four groups of foreign packages. `all.mjs` runs it, `rows.mjs` says what is expected. New since the task was filed: G0-9 to G0-14 (`t37` to `t43`), `programsS` and `programsC` (order, holes, getters, `-0` and `NaN` in keys, dates, by the text of ECMA-262), and `programsP`, files of seven repositories byte for byte with 25 theorems about them. `tests/gate0-rows.test.ts` is new; `vitest.config.ts` has its name in `SPAWNING_TESTS`.
+- Acceptance: `pnpm vitest run tests/gate0-rows.test.ts` exit 0, 11 tests, 7 of them show a wrong row red. The gate's own table, asked about three paths in `tests/fixtures/gate0/`: no unknown path, that test and the three that stand for every path, no run of the study. `all.mjs` with Node 22.22.0, `TZ=UTC`: 68 units, 2,145 s, 26 red: 23 statements of `OPEN`, `programsT` (G0-7), `programsZ` in two zones (G0-3). That run was on a95ce13d0; `t43` was added after it and run alone: red, as `OPEN` says. `pnpm check` is left to the sentinel (§9.2).
+- Tree: b6dcd79fe4f8e8da110359f68564a881b9f81bbe before this entry; base 8b2670dba
+- Baseline-only: no
+- Probes: 13 changes of `rows.mjs`, `rows-exist.mjs` and `all.mjs` by hand, 13 found by the test, no survivor; they ran before the rows from `t37` on were added
+- Regenerated artifacts: unchanged
+- Flakes: none in the tests of this task
+- Evidence: `.tmp/all-857c.log` in the worktree, not committed
+- Deviations: (1) the folder is `tests/fixtures/gate0/` and not `gate0/`: the gate knows that place, a new folder at the top would start every check. (2) The files with calls end in `.spec.ts`, since vitest takes `tests/**/*.test.ts`.
+- Open: each row of `OPEN` until its repair lands. T-P6-839 turned three rows of `t06` green; they may leave `OPEN` for `NAMED`. `tests/test-record.test.ts` has 23 red tests, 17 of them about mounts, in this worktree; the one that I ran on main's head, in this same worktree, is red there too.
+- Next: a repair runs `all.mjs --part <unit>` and changes the `words` of its rows in its own branch.
