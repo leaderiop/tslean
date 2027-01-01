@@ -236,6 +236,12 @@ const COMBINES: ReadonlySet<SyntaxKind> = new Set([
 /** The functions of Effect's `Schema` modules that run a function they are given at once. The others keep it for the decoding (`suspend`, `makeFilter`). */
 const RUNS_ITS_ARGUMENT: ReadonlySet<string> = new Set(["mapFields", "mapElements", "mapMembers"])
 
+/** Whether a call in the initializer of schema wiring only keeps what it is given: a function among it runs when somebody decodes, not while the module loads. */
+export const keepsItsArguments = (adapter: CheckerAdapter, call: Node): boolean => {
+  const name = calledName(adapter, call)
+  return name !== undefined && name.module.startsWith("schema") && !RUNS_ITS_ARGUMENT.has(name.name)
+}
+
 /** The functions of Effect that only arrange the values they are given: each runs no more than a function that stands among its arguments, which is read, and
  * hands out no part of a value. `Struct.get` is none: it may hand out the `make` of a schema, which runs its checks. Nor is `Function.apply`, which runs a value. */
 export const ARRANGES: ReadonlyMap<string, ReadonlySet<string>> = new Map([

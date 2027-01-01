@@ -42,6 +42,8 @@ export interface LoadedProgram<U extends LoadedUnit> {
   readonly files: ReadonlyMap<string, SourceFile>
   readonly unitsOf: (file: SourceFile) => readonly U[]
   readonly unitOf: (file: SourceFile, declaration: Node) => U | undefined
+  /** Of a unit whose value is made without running what it holds: the calls that only keep what they are given (T-P6-802). */
+  readonly keepsIn?: (unit: U) => ((call: Node) => boolean) | undefined
 }
 
 /** Which kind of modules the files are, as far as the options and the names of the files show it. A program can have both. */
@@ -659,6 +661,7 @@ class Loading<U extends LoadedUnit> {
   private readonly handedOn: ReadonlySet<string>
   private readonly unit: U
   private readonly home: string
+  private readonly keeps: ((call: Node) => boolean) | undefined
   /** The units that are called, all of whose code can run, and whether the way to one left the file. */
   private readonly open: { readonly unit: U; readonly isAway: boolean }[] = []
   private readonly seen = new Set<string>()
@@ -672,6 +675,7 @@ class Loading<U extends LoadedUnit> {
     this.handedOn = handedOn
     this.unit = unit
     this.home = keyOf(unit.file)
+    this.keeps = program.keepsIn?.(unit)
   }
 
   /** The first value the unit reads too early. */
@@ -705,7 +709,8 @@ class Loading<U extends LoadedUnit> {
         continue
       }
       const isCall = node.kind === SyntaxKind.CallExpression || node.kind === SyntaxKind.NewExpression || node.kind === SyntaxKind.TaggedTemplateExpression || node.kind === SyntaxKind.Decorator
-      pushAll(queue, children(node).reverse().map((child) => ({ node: child, runsAll: at.runsAll || isCall })))
+      const kept = this.keeps !== undefined && node.kind === SyntaxKind.CallExpression && this.keeps(node) ? (node as unknown as { readonly arguments: readonly Node[] }).arguments : []
+      pushAll(queue, children(node).reverse().map((child) => ({ node: child, runsAll: !kept.includes(child) && (at.runsAll || isCall) })))
     }
     return undefined
   }

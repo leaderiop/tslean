@@ -33,7 +33,7 @@ import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { isAmbientStatement, isInstantiatedNamespace, loaderAt, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
-import { dataClassOf, isSchemaWiring, LAYER_TYPE, serviceTable } from "../adapters/effect-types.ts"
+import { dataClassOf, isSchemaWiring, keepsItsArguments, LAYER_TYPE, serviceTable } from "../adapters/effect-types.ts"
 import { asyncFunctionRefusal, asyncResultType, isAsyncFunction, withAsyncFrame } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -675,8 +675,10 @@ function moduleInitInputs(program: TsirProgram, project: LoadedProject, outcomes
   // by its members' rows: with its own row too, the body of each extracted member would be code the model does not run. A
   // statement left without a row (a class refused whole, an enum) is such code.
   const ofCode = outcomes.filter((outcome) => outcome.status !== "refused" || !outcome.decl.startsWith("t:"))
-  return { adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode, absent: namesThatCanBeAbsent(program) }
+  return { adapter: project.adapter, program: project.program, sourceFiles: project.sourceFiles, repoRoot, lowered, outcomes: ofCode, wiring: { decls: wiringOf(outcomes), keeps: (call) => keepsItsArguments(project.adapter, call) }, absent: namesThatCanBeAbsent(program) }
 }
+
+const wiringOf = (outcomes: readonly DeclarationOutcome[]): ReadonlySet<string> => new Set(outcomes.filter(({ decl, status }) => status === "typeOnly" && decl.startsWith("v:")).map(({ decl }) => decl))
 
 /** The names a record type of the program can leave out. An instance used at such a type is read under a name that its class does not
  * declare: `const p: { n?: number } = new C()` finds a `C.prototype.n` (T-P6-468).

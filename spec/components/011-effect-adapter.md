@@ -360,17 +360,14 @@ corpus use.
   of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`. The
   modules under `effect/unstable` are not read, so a constant that calls one is refused.
 - **Limits: `typeOnly` does not promise that the module loads.** No code is given for a
-  schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), for
-  a getter or an iterator that the declared type of a value does not show, for a constant of
-  another file that an import cycle reads before it has its value.
-- **Known gap, SILENT, until T-P6-802:** `Schema.toTaggedUnion` runs the function of a `suspend`
-  that is a member of the union while the module loads.
-  `S.Union([S.TaggedStruct("A", {}), S.suspend(() => B)]).pipe(S.toTaggedUnion("_tag"))` with `B`
-  below it fails to load in Node, and the constant has no code. Before T-P6-288 it was refused
-  TSL-E214 with `import * as S`. A `suspend` inside a field of a member is not run.
-- **Known gap, SILENT: an import cycle among schema constants.** The modules fail to load in Node,
-  and no constant has a code, while the same cycle among plain constants is refused TSL-E249.
-  Before T-P6-288 some spellings had a code: with `import * as S` every such constant.
+  schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), nor
+  for a getter or an iterator that the declared type of a value does not show.
+- **An import cycle** (T-P6-802): a schema constant that reads a name of another file before that
+  name has a value is refused TSL-E249, and what names it TSL-E217, as any constant is. A function
+  that a `Schema` function keeps does not read while the modules load, so a cycle through
+  `S.suspend(() => X)` or a filter stays wiring. The function of `mapFields`, `mapElements` and
+  `mapMembers` runs at once. In a file whose loading always throws, a schema constant is refused
+  TSL-E242 too.
 - **`Schema.Defect`** types a defect payload: the value flows to the defect
   channel (§2), never the typed `E` channel.
 - **`Schema.isPattern`** is an opaque predicate: it lowers to a boolean-

@@ -325,6 +325,13 @@ interface Builder extends KeyedRead {
   readonly visible?: { readonly calls: readonly Node[]; readonly reads: number; readonly makers: readonly Node[] }
 }
 
+/** The constants that only carry a schema, and the calls in them that only keep what they are given. */
+export interface Wiring {
+  readonly decls: ReadonlySet<string>
+  readonly keeps: (call: Node) => boolean
+}
+const NO_WIRING: Wiring = { decls: new Set(), keeps: () => false }
+
 export interface ModuleInitInputs {
   readonly adapter: CheckerAdapter
   readonly program: Program
@@ -335,6 +342,8 @@ export interface ModuleInitInputs {
   /** The outcomes when the unmodelled code was fixed (after lowering, the
    * thrown-type and ownership refusals). */
   readonly outcomes: readonly OutcomeView[]
+  /** The constants that only carry a schema (`typeOnly`). The program does not hold them, and one of them can still end the loading (T-P6-802). */
+  readonly wiring?: Wiring
   /** The names that a record type of the program can leave out. */
   readonly absent: ReadonlySet<string>
   /** Where the project puts code on a built-in object, if it does. */
@@ -399,11 +408,11 @@ export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlyS
 export const loaderAt = (inputs: ModuleInitInputs): Node | undefined => new ModuleInitAnalysis(inputs).loaderAt()
 
 /** The declarations of the files whose loading surely throws (T-P6-640): none of them has a value in Node, or can be called when it is over. */
-function neverLoaded({ adapter, program, sourceFiles, repoRoot }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
+function neverLoaded({ adapter, program, sourceFiles, repoRoot, wiring = NO_WIRING }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
   const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
   const never = new Map([...filesThatNeverLoad({ adapter, options: program.getCompilerOptions(), files, unitsOf: () => [], unitOf: () => undefined })].map(([key, at]) => [relPath(repoRoot, files.get(key)!.fileName), at] as const))
   if (never.size === 0) return []
-  return [...present].flatMap((decl): readonly ModuleInitRefusal[] => {
+  return [...present, ...wiring.decls].flatMap((decl): readonly ModuleInitRefusal[] => {
     const at = never.get(idModule(decl) ?? "")
     if (at === undefined) return []
     const place = spanOf(at, at.getSourceFile() as SourceFile, repoRoot)
@@ -480,7 +489,10 @@ class ModuleInitAnalysis {
   /** What the source shows about a value. Every rule that keeps a constant because of what a value is asks this, or {@link believe}. */
   readonly values: ShownValues
 
+  private readonly wiring: Wiring
+
   constructor(inputs: ModuleInitInputs, without?: Without, first?: ModuleInitAnalysis) {
+    this.wiring = inputs.wiring ?? NO_WIRING
     this.opened = inputs.sourceFiles
     this.values = first?.values ?? new ShownValues(inputs.adapter, inputs.program, inputs.sourceFiles)
     this.exports = first?.exports
@@ -3052,7 +3064,7 @@ class ModuleInitAnalysis {
   private earlyUnits: ReturnType<typeof earlyReads<Unit>> | undefined
   /** What the code that runs at load reads of a file that has not run yet. No other rule changes it, so it is asked once. */
   private early(): ReturnType<typeof earlyReads<Unit>> {
-    this.earlyUnits ??= earlyReads<Unit>({ adapter: this.adapter, options: this.program.getCompilerOptions(), ...this.ofFiles() })
+    this.earlyUnits ??= earlyReads<Unit>({ adapter: this.adapter, options: this.program.getCompilerOptions(), ...this.ofFiles(), keepsIn: (unit) => (this.wiring.decls.has(`v:${unit.rel}#${unit.name}`) ? this.wiring.keeps : undefined) })
     return this.earlyUnits
   }
 
@@ -3667,11 +3679,13 @@ class ModuleInitAnalysis {
       return `v:${unit.rel}#${unit.name}`
     }
     const readRoots = new Set<string>()
+    // What is read before it has a value ends the loading, whatever the reader holds.
+    const loading = new Set([...present, ...this.wiring.decls])
     for (const [key, { via, root }] of [...readers].sort(([a], [b]) => a.localeCompare(b))) {
       const unit = this.unitByKey.get(key) as Unit
-      const decls = this.declsOf(unit, present)
-      if (decls.length > 0) readRoots.add(root)
       const code = early.has(root) ? "TSL-E249" : "TSL-E244"
+      const decls = this.declsOf(unit, code === "TSL-E249" ? loading : present)
+      if (decls.length > 0) readRoots.add(root)
       const reason = via === root ? `it is refused (${code})` : `it reads ${idOf(root)}, which is refused (${code})`
       for (const decl of decls) {
         refusals.push({ decl, code: "TSL-E217", message: `${idName(decl)} uses ${idOf(via)}, and ${reason}`, span: spanOf(unit.statement, unit.file, this.repoRoot) })
@@ -3686,7 +3700,7 @@ class ModuleInitAnalysis {
       const place = blanket.has(key) ? undefined : throughExports.get(key)
       const message = read !== undefined ? tooEarly(unit, read, this.repoRoot) : place !== undefined ? this.writtenAsExport(unit, place) : `${unit.name} holds module state that ${this.describe(cause, this.declsOf(cause, present).length > 0)} (${where(cause)}) can write, and the model does not run that code${how}${this.wayOut(unit, handed.has(key))}`
       const span = spanOf(unit.statement, unit.file, this.repoRoot)
-      const decls = this.declsOf(unit, present)
+      const decls = this.declsOf(unit, read === undefined ? present : loading)
       for (const decl of decls) refusals.push({ decl, code, message, span })
       // Not in the program (already refused, an enum, a class type) but read
       // by a declaration that is: the refusal its readers name, located.
