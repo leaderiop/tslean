@@ -3,7 +3,7 @@ id: T-P6-450
 title: "A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2027-01-01T08:38Z
 size: L
@@ -33,10 +33,10 @@ touches:
   - "packages/translate/src/tuple-forms.ts"
   - "tests/import-layers-translate.test.ts"
   - "vitest.config.ts"
-  - "fixtures/provenance/packages_translate_test_fixtures_tuple-structures.md"
+  - "fixtures/provenance/packages_translate_test_fixtures_tuple-structures_tsconfig.json_input.ts_values.ts_externals.ts.md"
   - "packages/translate/src/externals.ts"
   - "packages/translate/src/expr/ext-call.ts"
-  - "packages/translate/test/recorded/"
+  - "packages/translate/test/recorded/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/changes/CCR-EL-833.md"
@@ -44,7 +44,7 @@ touches:
   - "packages/translate/src/expr/lib-call.ts"
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/translate/test/tuple-structures.test.ts"
-  - "packages/translate/test/fixtures/tuple-structures/"
+  - "packages/translate/test/fixtures/tuple-structures/**"
   - "packages/translate/test/mutation-convert-codec.test.ts"
   - "packages/tsir/test/value.codec.test.ts"
   - "packages/tsir/test/mutation-forms.test.ts"
