@@ -159,6 +159,12 @@ describe.runIf(linux)("the commands", () => {
     expect(third.text).toContain("4 reused, 1 ran alone, 0 run in vitest")
     expect(third.text).not.toContain("every check-step runs")
     expect(readFileSync(path.join(dir, "fresh"), "utf8"), "the daily run, then two alone: its file can have no key").toBe("1,undefined,undefined,")
+    writeNet(store, (state: { tried?: number }) => delete state.tried)
+    const again = check()
+    expect(again, again.text).toMatchObject({ status: 0 })
+    expect(again.text).toContain("4 files compared with their records")
+    expect(again.text, "the check-steps did not run (T-P6-817)").not.toContain("the net is FULL")
+    expect(readNet(store)).not.toHaveProperty("full")
     put("tests/known-failures.json", JSON.stringify([{ id: `${LEAF} > t` }]))
     commit("one known failure")
     const fourth = check()
@@ -175,6 +181,16 @@ describe.runIf(linux)("the commands", () => {
     expect(check().text).toContain("THE REUSE IS OFF")
   })
 
+  it("the whole check alone tells the reuse that it ended green, and only when nothing has made its code another one (T-P6-817)", () => {
+    const text = readFileSync(path.join(import.meta.dirname, "../scripts/run-check.mjs"), "utf8")
+    expect(text.trimEnd().endsWith("\nisWholeCheck = true\nfinish(0)"), "after the last step").toBe(true)
+    expect(text.split("isWholeCheck = true")).toHaveLength(2)
+    const end = text.slice(text.indexOf("\nfunction finish(code) {"), text.indexOf("\n}\n", text.indexOf("\nfunction finish(code) {")))
+    const at = end.indexOf("if (isWholeCheck && code === 0) checkEndsGreen()")
+    expect(at).toBeGreaterThan(0)
+    expect(end.slice(at), "its code is final there").not.toMatch(/\bcode = /)
+  })
+
   /** The check that makes the records has the variables of the net, as with the sentinel: they are in every key. */
   const shell = () => ({ TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "1000000", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_NO_SCOPE: "1", TSL_MIN_FREE_GB: "0" })
   const net = (...args: string[]) => node(["scripts/net.mjs", ...args], shell())
@@ -189,7 +205,7 @@ describe.runIf(linux)("the commands", () => {
     put("tests/known-failures.json", "[]\n")
     put("vitest.config.ts", `export default { test: { isolate: false, pool: "forks", maxWorkers: ${workers}, projects: [{ test: { name: "unit", include: ["packages/*/test/*.test.ts"], exclude: [], setupFiles: ["scripts/lib/leftovers-setup.mjs"], testTimeout: 30000, hookTimeout: 30000 } }] } }\n`)
     commit("known")
-    writeNet(store, (next) => Object.assign(next, { steps: Date.now() - 3_600_000 }))
+    writeNet(store, (next) => Object.assign(next, { steps: Date.now() - 3_600_000, full: Date.now() - 3_600_000 }))
   }
 
   /** A commit of main that changes one file, made by a shell while a part waits or runs. */
@@ -230,12 +246,13 @@ describe.runIf(linux)("the commands", () => {
     expect(part.text).not.toContain("main has a new commit")
   })
 
-  it.each([[37, "keeps its place, and runs"], [1, "ends"]])("a part whose file waits for %d h and that is in the queue when main gets a commit %s (T-P6-749)", (age) => {
+  it.each([[37, 1, "keeps its place, and runs"], [1, 1, "ends"], [1, 31, "keeps its place, and runs"]])("a part whose file waits for %d h, %d h after the net was full, and that is in the queue when main gets a commit %s (T-P6-749, T-P6-817)", (age, full) => {
+    const isLate = age > 36 || full > 30
     for (const file of [GIT, LEAN, PACKAGE, DATA]) rmSync(path.join(root, file))
     installNet()
     commit("one file")
     makeRecords()
-    writeNet(store, (next) => (next.files[LEAF] = { since: Date.now() - age * 3_600_000 }))
+    writeNet(store, (next) => Object.assign(next, { files: { [LEAF]: { since: Date.now() - age * 3_600_000 } }, full: Date.now() - full * 3_600_000 }))
     // Every place is taken, until some seconds after the commit.
     const slots = path.join(dir, "slots")
     for (const name of [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => [`slot-${n}`, `slot-suite-${n}`, `slot-low-${n}`, `slot-low-suite-${n}`])) {
@@ -244,9 +261,9 @@ describe.runIf(linux)("the commands", () => {
     const other = spawn("sh", ["-c", `until ls ${slots} | grep -q '^wait-'; do sleep 0.2; done; ${changing("notes/new.txt")}; sleep 6; rm -rf ${slots}/slot-*`], { cwd: root, stdio: "ignore" })
     try {
       const part = net()
-      expect(part.text).toContain(`net: main has a new commit: the part ${age > 36 ? "is late, and keeps its place in the queue" : "has not begun, and ends"}\n`)
-      expect(part.text).toContain(`net: ${age > 36 ? 1 : 0} of the 1 files compared`)
-      expect(part, part.text).toMatchObject({ status: age > 36 ? 0 : 3 })
+      expect(part.text).toContain(`net: main has a new commit: the part ${isLate ? "is late, and keeps its place in the queue" : "has not begun, and ends"}\n`)
+      expect(part.text).toContain(`net: ${isLate ? 1 : 0} of the 1 files compared`)
+      expect(part, part.text).toMatchObject({ status: isLate ? 0 : 3 })
     } finally {
       other.kill()
     }

@@ -301,6 +301,9 @@ let fresh = null
 const cleanups = []
 /** Test files whose failure was a load flake. A green run that has any never prints "all steps passed". */
 let loadFlakes = 0
+/** What the reuse notes when the whole check has ended with 0: a complete one fills the net of the day (T-P6-817). A part of a check has no such end. */
+let checkEndsGreen = () => {}
+let isWholeCheck = false
 let finished = false
 /** The scope of this check with its limit on memory (T-P6-444), or null: heavy.mjs has made one around it, or the user has no systemd. */
 let memoryScope = null
@@ -342,6 +345,11 @@ function finish(code) {
   // Counted where they are taken: that a forced check reuses nothing is no promise only. It is the count of this process. What a program that it starts takes from
   // a record (a step that opens one of its own, `heavy.mjs`, an answer of Lean in a test) is not in it; these say so themselves.
   if ((code === 0 || code === PARTIAL_EXIT) && fresh !== null && Object.values(takenResults()).some((count) => count > 0)) code = 1
+  try {
+    if (isWholeCheck && code === 0) checkEndsGreen()
+  } catch (error) {
+    console.error(`run-check: the net could not be noted as full, so the next check of main may reuse nothing: ${error instanceof Error ? error.message : String(error)}`)
+  }
   printSummary()
   endRunning() // before the cleanups, which remove its folder and give the slot back
   for (const cleanup of cleanups.splice(0).reverse()) {
@@ -737,6 +745,7 @@ async function runTests(runTmp, named = []) {
   const results = report === null ? new Map() : resultsOf(report, ROOT)
   green = greenFiles({ reused: reuse.reused, alone: reuse.alone, results, flakes: loadFlakes > 0 })
   const problems = await reuse.settle(report === null ? null : resultsOf(report, ROOT), { excused: loadFlakes > 0, red: status !== 0 })
+  checkEndsGreen = reuse.endsGreen ?? checkEndsGreen
   for (const problem of problems) console.error(`run-check: ${problem}`)
   return status !== 0 ? status : problems.length > 0 ? 1 : 0
 }
@@ -1020,4 +1029,5 @@ for (const step of judged) await judgeCheckStep(step)
 // The tests have just written what they read: does the gate before a merge choose each reader of a data file? (T-P6-480)
 await mustPass("gate-readers", () => run("node", ["scripts/check-gate-readers.mjs"]))
 
+isWholeCheck = true
 finish(0)

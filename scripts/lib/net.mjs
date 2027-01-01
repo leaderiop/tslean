@@ -4,7 +4,9 @@
  * count: the run that made it may have used what was kept. The time belongs to the file and not to its record: when a file changes, its new record keeps the time
  * of the last comparison, and is compared itself when the file is due again.
  *
- * `scripts/net.mjs` runs the net in parts. When it has not been full for `LATE_MS`, the next check of a commit of main is the complete one.
+ * `scripts/net.mjs` runs the net in parts. When it has not been full for `LATE_MS`, the next check of a commit of main is the complete one. THAT ONE FILLS THE NET WHEN IT IS GREEN (T-P6-817):
+ * each test file ran in it with nothing kept, so the files without a usable record hold nothing open, however many they are, up to `mayBeListed`. Three such checks in a row had missed the limit of the
+ * parts, one of them by a single file, and each time the next one came 6 hours later, for 34,000 s of processor time.
  */
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -23,6 +25,10 @@ export const AGAIN_MS = 6 * HOUR
  * would see why. The number is the most that the net counted on 2026-12-31 (T-P6-791): raise it only with the reason that the net gives for each file.
  */
 export const MAX_WITHOUT_RECORD = 46
+/** Who has been on the list of `mustRun` for so long is named with the reason: a complete check has passed since, and had nothing of it to compare. */
+export const LONG_ON_THE_LIST_MS = 48 * HOUR
+/** So many of `all` files may be on that list while the net is full, or the net would grow empty without a word. */
+export const mayBeListed = (all) => Math.max(MAX_WITHOUT_RECORD, Math.floor(all / 10))
 const KEPT_MIXES = 100
 
 const place = (directory) => path.join(directory, "net.json")
@@ -74,10 +80,11 @@ export const noteWrong = (directory, file, now) =>
  */
 export function noteFull(net, without, now) {
   net.full = now
-  for (const file of without) net.files[file] = { ...net.files[file], runs: now }
+  for (const file of without) net.files[file] = { ...net.files[file], runs: net.files[file]?.runs ?? now }
 }
-/** The files that every check has to run, whatever is on record. When net.json cannot be read there are none, and the net is open. */
-export const mustRun = (directory) => new Set(Object.entries(readNet(directory).files).filter(([, { runs }]) => runs !== undefined).map(([file]) => file))
+/** The list: the files that every check has to run, whatever is on record, each with the time since when. When net.json cannot be read there are none, and the net is open. */
+export const listOf = (directory) => new Map(Object.entries(readNet(directory).files).filter(([, { runs }]) => runs !== undefined).map(([file, { runs }]) => [file, runs]))
+export const mustRun = (directory) => new Set(listOf(directory).keys())
 
 const age = (at, now) => (at !== undefined && now >= at ? now - at : Infinity)
 
@@ -86,9 +93,14 @@ const age = (at, now) => (at !== undefined && now >= at ? now - at : Infinity)
  * ./test-reuse.mjs). They run in every check, since the note that the net is full names them (`noteFull`), so they do not keep it open (T-P6-791), unless something is wrong with the record that they had: `holds`, or a note of `noteWrong`.
  * More than `MAX_WITHOUT_RECORD` of the others, `without`, keep it open too. `open` has the files and "the check-steps" that nobody compared within `FULL_MS`; `oldest` is the longest wait, of a file that was never compared since it was first missed.
  *
- * @param {any} net @param {{ inUse: string[], unknown?: { file: string, why: string, holds: boolean }[] }} files @param {number} now
+ * With `complete` it is asked at the end of a green check in which every test file ran with nothing kept: then that number has no limit of its own. `listed` counts those that every check runs or will run, and no
+ * more than `mayBeListed` of `all` files may be there.
+ *
+ * It is late, and a part starts beside a landing, when something has waited for `LATE_MS`; or when something is open `FULL_MS` after the net was full, since at `LATE_MS` the complete check is due (T-P6-817).
+ *
+ * @param {any} net @param {{ inUse: string[], unknown?: { file: string, why: string, holds: boolean }[], all?: number, complete?: boolean }} files @param {number} now
  */
-export function stateOf(net, { inUse, unknown = [] }, now) {
+export function stateOf(net, { inUse, unknown = [], all = inUse.length + unknown.length, complete = false }, now) {
   const ageOf = (file) => age(net.files[file]?.at, now)
   const waits = (file) => Math.min(ageOf(file), age(net.files[file]?.since, now))
   const steps = age(net.steps, now)
@@ -96,14 +108,17 @@ export function stateOf(net, { inUse, unknown = [] }, now) {
   const without = unknown.filter((each) => !held.includes(each))
   const open = [...inUse.filter((file) => ageOf(file) > FULL_MS), ...held.map(({ file }) => file)]
   const waiting = inUse.map(waits).filter(Number.isFinite)
+  const listed = new Set([...without.map(({ file }) => file), ...inUse.filter((file) => net.files[file]?.runs !== undefined)]).size
+  const isOpen = steps > FULL_MS || inUse.some((file) => ageOf(file) > FULL_MS)
   return {
     compared: inUse.filter((file) => ageOf(file) <= FULL_MS).length,
     open,
     without,
+    listed,
     steps,
     oldest: Math.max(0, ...waiting),
-    isFull: inUse.length > 0 && open.length === 0 && without.length <= MAX_WITHOUT_RECORD && steps <= FULL_MS,
-    isLate: waiting.some((ms) => ms >= LATE_MS) || (Number.isFinite(steps) && steps >= LATE_MS),
+    isFull: inUse.length > 0 && open.length === 0 && (complete || without.length <= MAX_WITHOUT_RECORD) && listed <= mayBeListed(all) && steps <= FULL_MS,
+    isLate: waiting.some((ms) => ms >= LATE_MS) || (Number.isFinite(steps) && steps >= LATE_MS) || (isOpen && age(net.full, now) >= FULL_MS),
   }
 }
 
@@ -127,8 +142,7 @@ export function nextPart(net, inUse, { now, draw, budgetMs, msOf, atOnce = 0 }) 
   const due = inUse.filter((file) => (ageOf(file) >= DUE_MS || runs(file) === 0) && ageOf(file) <= FULL_MS).sort((a, b) => runs(a) - runs(b) || drawn.get(a) - drawn.get(b))
   if (atOnce > 0) {
     const isAlone = (file) => file.startsWith("features/")
-    const longest = late.filter((file) => waits(file) >= LATE_MS)
-    if (longest.length > 0) return isAlone(longest[0]) ? [longest[0]] : longest.filter((file) => !isAlone(file)).slice(0, atOnce)
+    if (late.length > 0) return isAlone(late[0]) ? [late[0]] : late.filter((file) => !isAlone(file)).slice(0, atOnce)
   }
   const part = []
   let ms = 0

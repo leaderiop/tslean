@@ -50,7 +50,7 @@ import { editedSince, loadOfFile, loadsDuring, sampleLoad } from "./load-flakes.
 import { noteTaken } from "./marks.mjs"
 import { harmSince } from "./memory-scope.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
-import { isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, mustRun, noteCompared, noteFull, noteWrong, stateOf, writeNet } from "./net.mjs"
+import { isOverdue, keepMix, LATE_MS, listOf, LONG_ON_THE_LIST_MS, mayBeListed, noteCompared, noteFull, noteWrong, stateOf, writeNet } from "./net.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
 import { buildTracer, changedParts, commitOf, dropRecord, endingOf, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
@@ -234,6 +234,7 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  * - `reused`, `alone`: `Map<file, counts>` of the green files that vitest does not have to run;
  * - `settle(results, { excused, red })`: to call with what vitest did (`resultsOf`, or null when it left no report). `red` says that the caller
  *   calls that run red, for whatever reason; `excused` that every failure was a load flake, and each of these files was green again alone. Resolves to the reasons why the check is red although its tests may be green.
+ * - `endsGreen()`: of a run without reuse, to call when the whole check ends with 0. Only then does a complete check of main fill the net (T-P6-817).
  *
  * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `memoryLimit`: the GiB this run may take, or null. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
  *
@@ -246,14 +247,16 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  * @returns {Promise<{
  *   vitest: string[] | null, env: Record<string, string>, reused: Map<string, Counts>, alone: Map<string, Counts>,
  *   settle: (results: Map<string, { green: boolean, counts: Counts }> | null, how?: { excused?: boolean, red?: boolean }) => Promise<string[]>,
+ *   endsGreen?: () => void,
  * }>}
  */
 export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere(), stop = null }) {
   const beganAt = Date.now() // before the keys: an edit after them is an edit
   const harm = harmSince(kills)
+  let whole = () => {}
   const everything = (reason, more = {}, settle = async () => [], gaveWay = () => false) => {
     log(`${NOTHING_REUSED}${reason}`)
-    return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle, gaveWay }
+    return { vitest: null, env: more, reused: new Map(), alone: new Map(), settle, gaveWay, endsGreen: () => whole() }
   }
   if (directory === null) return everything("there are no records on GitHub Actions and under TSL_CHECK_PROFILE=local")
   if (env.TSL_VITEST_SERIAL === "1") return everything("TSL_VITEST_SERIAL=1 asks for their order")
@@ -310,6 +313,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   if (fresh !== null || daily) {
     const load = sampleLoad(loadNow)
     const suites = suiteDirectory(env)
+    const commit = commitOf(root)
     const marks = marksFor({
       root,
       files: [...files.keys()],
@@ -346,10 +350,11 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       const differences = answers === null ? [] : [answers]
       const sharing = []
       const held = []
-      const isRight = (file) => {
+      /** What is green only in the repeat has no fault in its record. It is not noted as compared: the time of its last comparison stays (T-P6-817). */
+      const isRight = (file, onlyAgain = false) => {
         if (unexplained) return
         marks.clear(file)
-        held.push(file)
+        if (!onlyAgain) held.push(file)
       }
       for (const [file, { record }] of known) {
         if (gaveWay && !ran.has(file)) continue
@@ -362,7 +367,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         const what = `${file}: recorded ${describe(record.counts)} at ${record.commit}, now ${is}`
         if (result !== undefined && !result.green && excused) {
           log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${what}`)
-          isRight(file)
+          isRight(file, true)
           continue
         }
         marks.markAgain([file])
@@ -377,7 +382,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         const lowest = result === undefined || result.green ? null : loadOfFile(load.samples, result.during)
         if (lowest !== null && lowest > MAX_START_LOAD && edited === null && again.green && again.retried === 0 && sameCounts(again.counts, record.counts)) {
           log(`test-reuse: NO DIFFERENCE, red under load and green when it ran again alone: ${both}; the load was ${lowest.toFixed(1)} or more while it ran, the guard is ${MAX_START_LOAD}`)
-          isRight(file)
+          isRight(file, true)
           continue
         }
         if (shared !== null && shared.green && shared.retried === 0 && sameCounts(shared.counts, record.counts) && edited === null) {
@@ -404,26 +409,37 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       if (sharing.length > 0) return sharing
       if (daily && harmed !== null) log(`test-reuse: ${harmed}: the next check of main compares again`)
       else if (daily) {
-        // This check has made all the check-steps again.
-        const { isFull, open, without } = stateOf({ ...net, steps: now }, { inUse: known.map(([file]) => file), unknown }, now)
+        // This check makes all the check-steps again, and has done so when it ends green. Until then nobody knows: `whole` is for that end.
         const missing = [...found].filter(([file, { record }]) => record === undefined && !always.has(file)).map(([file]) => file)
-        writeNet(directory, (next) => {
-          Object.assign(next, { steps: now, tried: now })
-          if (isFull) noteFull(next, missing, now)
-        })
-        if (!isFull) log(`test-reuse: the net is NOT FULL: ${open.length} files were not compared, or something was wrong with their record; ${without.length} have none of this tree, and ${MAX_WITHOUT_RECORD} may. The next checks of main reuse, and write the records`)
+        const left = [...files.keys()].filter((file) => !results.has(file))
+        const moved = commitOf(root) !== commit
+        const state = stateOf({ ...net, steps: now }, { inUse: known.map(([file]) => file), unknown, all: files.size, complete: true }, now)
+        writeNet(directory, (next) => Object.assign(next, { tried: now }))
+        const isFull = state.isFull && !red && !moved && left.length === 0
+        if (isFull)
+          whole = () => {
+            writeNet(directory, (next) => {
+              next.steps = now
+              noteFull(next, missing, now)
+            })
+            log(`test-reuse: the net is FULL: ${held.length} files were compared, and ${missing.length} without a usable record run in every check until a comparison held`)
+          }
+        else log(`test-reuse: the net is NOT FULL: ${[...(red ? ["the run is red"] : []), ...(moved ? ["the commit changed while it ran"] : []), ...(left.length > 0 ? [`${left.length} files did not run`] : []), `${state.open.length} files were not compared, or something was wrong with their record`, `${state.listed} have none that was compared, and ${mayBeListed(files.size)} may`].join("; ")}. The next checks of main reuse, and write the records`)
       }
       return []
     }, marks.gaveWay)
   }
 
   // The net had no record of these to compare, here or in another worktree.
-  for (const file of mustRun(directory)) {
-    const record = found.get(file)?.record
+  const listed = [...listOf(directory)].filter(([file]) => found.has(file) && found.get(file).none === undefined)
+  for (const [file] of listed) {
+    const record = found.get(file).record
     if (record === undefined) continue
     found.set(file, { known: record })
     why.set(file, NOT_COMPARED)
   }
+  if (listed.length > 0) log(`test-reuse: ${listed.length} of these files are on the list of the net: they run in every check until a comparison held`)
+  for (const [file, since] of listed) if (now - since > LONG_ON_THE_LIST_MS) log(`test-reuse: ON THE LIST FOR ${Math.floor((now - since) / 3_600_000)} h: ${file}: ${why.get(file)}`)
 
   const reused = new Map()
   const alone = new Map()

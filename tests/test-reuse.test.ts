@@ -9,7 +9,7 @@ import { startOf } from "../scripts/lib/memory-scope.mjs"
 import { fitsBeside, LEAST_WORKERS, limitHere, MOST_PASSED, roomOf, sizes, workersFor } from "../scripts/lib/file-memory.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
 import { dailyReason, eachOf, isOfMain, FRESH_TESTS, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
-import { AGAIN_MS, LATE_MS, readNet } from "../scripts/lib/net.mjs"
+import { AGAIN_MS, LATE_MS, readNet, writeNet } from "../scripts/lib/net.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 import { outputOf } from "./support/run-command.mjs"
 import { useUserSystemd } from "./support/user-systemd.ts"
@@ -750,10 +750,71 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(whole.env, "the tests share no work").toEqual({ TSL_TEST_FRESH: "1", TSL_LEAN_PROBE_CACHE: "again", TSL_TEST_MARKS: expect.any(String) })
     expect(await whole.settle(green())).toEqual([])
     expect(out).toContain("test-reuse: 4 records would have been used, 0 of them wrong")
+    expect(readNet(store), "the check has not ended yet").not.toHaveProperty("full")
+    whole.endsGreen!()
+    expect(out.at(-1)).toBe("test-reuse: the net is FULL: 4 files were compared, and 1 without a usable record run in every check until a comparison held")
     expect((await start({ ofMain: true, now: now + LATE_MS - 1 })).vitest).toEqual([])
     expect((await start({ ofMain: true, now: now + LATE_MS })).vitest).toBeNull()
     writeFileSync(path.join(store, "net.json"), "damaged")
     expect((await start({ ofMain: true, now })).vitest).toBeNull()
+  })
+
+  /** A complete check of main whose steps are all green. */
+  const complete = async (now: number, results = green(), how = {}) => {
+    const run = await start({ ofMain: true, now })
+    expect(run.vitest).toBeNull()
+    expect(await run.settle(results, how)).toEqual([])
+    run.endsGreen!()
+  }
+
+  it("only a green and complete check fills the net: not one that is red, that left a file out, or whose commit changed (T-P6-817)", async () => {
+    await recorded()
+    dropRecord(store, LEAF)
+    const now = Date.now()
+    const isFull = async (results = green(), how = {}, during = () => {}) => {
+      rmSync(path.join(store, "net.json"), { force: true })
+      const run = await start({ ofMain: true, now })
+      during()
+      await run.settle(results, how)
+      run.endsGreen!()
+      return readNet(store).full !== undefined
+    }
+    expect(await isFull()).toBe(true)
+    const without = green()
+    without.delete(LEAF)
+    expect(await isFull(without), "a file did not run").toBe(false)
+    expect(out.at(-1)).toContain("the net is NOT FULL: 1 files did not run; ")
+    expect(await isFull(green(), { red: true }), "red for no file's sake").toBe(false)
+    await recorded()
+    dropRecord(store, LEAF)
+    expect(await isFull(green(), {}, () => commit("another")), "on two commits").toBe(false)
+    expect(out.at(-1)).toContain("the net is NOT FULL: the commit changed while it ran; ")
+  })
+
+  it("a file that was green only in the repeat keeps the time of its last comparison: the net is full while that is within 30 hours (T-P6-817)", async () => {
+    await recorded()
+    const now = Date.now()
+    const flaky = () => new Map([...green(), [DATA, { green: false, counts: { passed: 0, failed: 1, skipped: 0 } }]])
+    const before = (hours: number) => writeNet(store, (net: { files: object; full?: number; tried?: number }) => Object.assign(net, { files: { [DATA]: { at: now - hours * 3_600_000 } }, full: undefined, tried: undefined }))
+    before(29)
+    await complete(now, flaky(), { excused: true })
+    expect(readNet(store)).toMatchObject({ full: now, files: { [DATA]: { at: now - 29 * 3_600_000 }, [LEAF]: { at: now } } })
+    before(31)
+    await complete(now, flaky(), { excused: true })
+    expect(readNet(store).full).toBeUndefined()
+    expect(out.at(-1)).toContain("the net is NOT FULL: 1 files were not compared")
+    expect((await start({ now })).reused.has(DATA), "its record is right").toBe(true)
+  })
+
+  it("each check says how many files are on the list, and names with the reason who is there for more than 48 hours (T-P6-817)", async () => {
+    await recorded()
+    const now = Date.now()
+    const since = (hours: number) => now - hours * 3_600_000
+    writeNet(store, (net: { files: object }) => Object.assign(net, { files: { [DATA]: { runs: since(49) }, [LEAF]: { runs: since(48) }, "tests/gone.test.ts": { runs: since(99) } }, full: now }))
+    dropRecord(store, DATA)
+    await start({ now })
+    expect(out).toContain("test-reuse: 2 of these files are on the list of the net: they run in every check until a comparison held")
+    expect(out.filter((line) => line.includes("ON THE LIST"))).toEqual([`test-reuse: ON THE LIST FOR 49 h: ${DATA}: it has no record`])
   })
 
   it("a complete check without records to compare fills no net: the checks after it reuse, and write them (T-P6-749)", async () => {
@@ -775,7 +836,8 @@ describe.runIf(linux)("a run without reuse", () => {
     change("one")
     const whole = await start({ ofMain: true, now })
     expect(await whole.settle(green())).toEqual([])
-    expect(readNet(store)).toMatchObject({ full: now })
+    whole.endsGreen!()
+    expect(readNet(store)).toMatchObject({ full: now, steps: now })
     expect(readNet(store).files[LEAF]).toEqual({ runs: now })
     // The same tree each time: from the second check on it has a record that counts, which nobody has compared.
     for (const ofMain of [true, false, true]) {
@@ -795,12 +857,12 @@ describe.runIf(linux)("a run without reuse", () => {
     const record = readRecord(store, DATA)
     dropRecord(store, DATA)
     writeRecord(store, { ...record, startedAt: now - 4 * 24 * 3_600_000, endedAt: now - 4 * 24 * 3_600_000 })
-    expect(await (await start({ ofMain: true, now })).settle(green())).toEqual([])
+    await complete(now)
     expect(readNet(store).full, "the record of DATA is too old").toBeUndefined()
     expect(readNet(store).files).not.toHaveProperty([LEAF])
     dropRecord(store, DATA)
     const later = now + AGAIN_MS
-    expect(await (await start({ ofMain: true, now: later })).settle(green())).toEqual([])
+    await complete(later)
     expect(readNet(store)).toMatchObject({ full: later, files: { [LEAF]: { runs: later }, [DATA]: { runs: later } } })
   })
 
@@ -809,7 +871,7 @@ describe.runIf(linux)("a run without reuse", () => {
     const now = Date.now()
     const isFull = async () => {
       rmSync(path.join(store, "net.json"), { force: true })
-      expect(await (await start({ ofMain: true, now })).settle(green())).toEqual([])
+      await complete(now)
       return readNet(store).full !== undefined
     }
     expect(await isFull()).toBe(true)
@@ -1069,10 +1131,12 @@ describe.runIf(linux)("a test file that was live when the kernel ended a process
     const run = await start({ ofMain: true, kills })
     died = true
     expect(await run.settle(green())).toEqual([])
+    run.endsGreen!()
     expect(readNet(store)).toEqual({ files: {} })
     const next = await start({ ofMain: true, kills })
     expect(next.vitest).toBeNull()
     await next.settle(green())
+    next.endsGreen!()
     expect(readNet(store).full).toBeGreaterThan(0)
   })
 })

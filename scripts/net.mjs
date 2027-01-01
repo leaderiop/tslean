@@ -11,7 +11,7 @@
  *
  * A landing that waits longer than 60 s ends a part in the same way (`yieldToLandings` in scripts/heavy.mjs), unless the part has been there for 30 minutes.
  *
- * To give way is not to start the next part: while a landing or a full check runs or waits there is none, but when something has waited for `LATE_MS`. Then the part goes into the heavy queue at once, as a run
+ * To give way is not to start the next part: while a landing or a full check runs or waits there is none, but when something has waited for `LATE_MS`, or is open `FULL_MS` after the net was full (T-P6-817). Then the part goes into the heavy queue at once, as a run
  * that stands back: at a low weight, and beside the landings after 30 minutes there at the latest.
  *
  * It runs in a worktree of its own, beside the watcher of main, so no commit waits for it. When main gets a commit that needs a full check, the test files that run then end, no other begins, and what
@@ -20,7 +20,7 @@
  * When the check-steps were red and main then gets a commit, the second try can end before the red step runs again: the part ends with 3, the step stays open, and the next part reports it.
  *
  * Exit codes: 0 the net is full; 3 it is open, and the part was green, or gave way; 6 it is open, and no part started; 5 no result: nothing was compared, no record counts here, or the reuse is off; 1 red; 2 usage, or not a commit of main.
- * With `--state`: 0 full, 3 open, 4 something waits for `LATE_MS` or longer.
+ * With `--state`: 0 full, 3 open, 4 it is late, and the next part starts beside a landing too.
  */
 import { spawn, spawnSync } from "node:child_process"
 import { randomInt } from "node:crypto"
@@ -30,7 +30,7 @@ import path from "node:path"
 import { readRecords, recordDirectory, settingsOf, sharedPart, testFiles, worktree } from "./lib/test-record.mjs"
 import { keysOf } from "./lib/declared-inputs.mjs"
 import { landingIsHere } from "./lib/check-slots.mjs"
-import { DUE_MS, FULL_MS, LATE_MS, MAX_WITHOUT_RECORD, neighbours, nextPart, noteFull, readNet, stateOf, writeNet } from "./lib/net.mjs"
+import { DUE_MS, FULL_MS, LATE_MS, MAX_WITHOUT_RECORD, mayBeListed, neighbours, nextPart, noteFull, readNet, stateOf, writeNet } from "./lib/net.mjs"
 import { FRESH_TESTS, findRecord, isOfMain, listedFiles, offReason, withoutRecord } from "./lib/test-reuse.mjs"
 import { isPlanDocument } from "./lib/plan-paths.mjs"
 import { begunOf, doneOf, STOP } from "./lib/run-marks.mjs"
@@ -67,11 +67,12 @@ async function filesNow(directory, now) {
     /** The variables of this shell are in every key: with others than those of the check, no record counts. */
     unknown: found.filter(([, { record, none }]) => record === undefined && none === undefined).map(([file, { known }]) => withoutRecord(directory, file, known, keyOf)),
     never: found.filter(([, { none }]) => none !== undefined).map(([file]) => file),
+    all: found.length,
   }
 }
 
-const describe = ({ compared, open, without, steps, oldest }, { inUse, never }) =>
-  `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${open.length > 0 ? ` (${first(open)})` : ""}; ${without.length} have no record of this tree and run in every check, and ${MAX_WITHOUT_RECORD} may; ` +
+const describe = ({ compared, open, without, listed, steps, oldest }, { inUse, never, all }) =>
+  `${compared} of ${inUse.length} files compared within ${hours(FULL_MS)}, ${open.length} open${open.length > 0 ? ` (${first(open)})` : ""}; ${without.length} have no record of this tree and run in every check, and ${MAX_WITHOUT_RECORD} may; ${listed} run in every check until a comparison held, and ${mayBeListed(all)} may; ` +
   `the longest wait is ${hours(oldest)}; ${never.length} files can have no key, and run in every check; the check-steps ran ${Number.isFinite(steps) ? `${hours(steps)} ago` : "never"}`
 
 const commitOf = (name) => spawnSync("git", ["rev-parse", name], { cwd: ROOT, encoding: "utf8" }).stdout.trim()
@@ -168,7 +169,7 @@ const conclude = () => {
 const net = writeNet(directory, missed)
 if (mode === "--state") {
   const { isFull, isLate } = conclude()
-  if (isLate) say(`LATE: something waits for ${hours(LATE_MS)} or longer. The next part starts beside a landing too`)
+  if (isLate) say(`LATE: something waits for ${hours(LATE_MS)}, or is open ${hours(FULL_MS)} after the net was full. The next part starts beside a landing too`)
   process.exit(isLate ? LATE : isFull ? FULL : OPEN)
 }
 
@@ -188,7 +189,7 @@ if (beside && !late) {
   say("no part: a landing or a full check runs or waits")
   process.exit(NO_PART)
 }
-if (beside) say(`LATE: something waits for ${hours(LATE_MS)} or longer, so this part starts beside a landing, at a low weight`)
+if (beside) say(`LATE: something waits for ${hours(LATE_MS)}, or is open ${hours(FULL_MS)} after the net was full, so this part starts beside a landing, at a low weight`)
 
 if (!(now - net.steps < DUE_MS)) {
   const { status, stdout } = spawnSync(process.execPath, ["scripts/run-check.mjs", "--list"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, TSL_CHECK_PROFILE: "ci" } })

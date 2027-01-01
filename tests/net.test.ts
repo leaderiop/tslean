@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { AGAIN_MS, DUE_MS, FULL_MS, isOverdue, keepMix, LATE_MS, MAX_WITHOUT_RECORD, mustRun, neighbours, nextPart, noteCompared, noteFull, noteWrong, readNet, stateOf, writeNet } from "../scripts/lib/net.mjs"
+import { AGAIN_MS, DUE_MS, FULL_MS, isOverdue, keepMix, LATE_MS, listOf, MAX_WITHOUT_RECORD, mayBeListed, mustRun, neighbours, nextPart, noteCompared, noteFull, noteWrong, readNet, stateOf, writeNet } from "../scripts/lib/net.mjs"
 import { fractions } from "./support/random.ts"
 
 /** T-P6-749: what the net under the records has compared, and what its next part is. The commands: tests/test-reuse-commands.test.ts. */
@@ -16,7 +16,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 it("the net is full when every file in use and the check-steps were compared within 30 hours", () => {
   const net = { files: { a: ago(FULL_MS), b: ago(1) }, steps: NOW - FULL_MS }
   const inUse = ["a", "b"]
-  expect(stateOf(net, { inUse }, NOW)).toEqual({ compared: 2, open: [], without: [], steps: FULL_MS, oldest: FULL_MS, isFull: true, isLate: false })
+  expect(stateOf(net, { inUse }, NOW)).toEqual({ compared: 2, open: [], without: [], listed: 0, steps: FULL_MS, oldest: FULL_MS, isFull: true, isLate: false })
   expect(stateOf(net, { inUse }, NOW + 1)).toMatchObject({ compared: 1, open: ["a"], isFull: false })
   expect(stateOf({ ...net, steps: NOW - FULL_MS - 1 }, { inUse }, NOW).isFull, "the check-steps").toBe(false)
   expect(stateOf({ files: net.files }, { inUse }, NOW).isFull, "no check-steps").toBe(false)
@@ -44,12 +44,37 @@ it("a file without a usable record holds nothing open, for it runs in every chec
 })
 
 it("a file is late 36 hours after its last comparison, or after it was first missed; a new one is only open", () => {
-  const late = (file: object) => stateOf({ files: { a: file } }, { inUse: ["a"] }, NOW)
+  const late = (file: object) => stateOf({ files: { a: file }, full: NOW }, { inUse: ["a"] }, NOW)
   expect(late(ago(LATE_MS))).toMatchObject({ isLate: true, oldest: LATE_MS })
   expect(late(ago(LATE_MS - 1)).isLate).toBe(false)
   expect(late({ since: NOW - LATE_MS }).isLate).toBe(true)
   expect(late({ since: NOW })).toMatchObject({ isLate: false, open: ["a"] })
   expect(stateOf({ files: {}, steps: NOW - LATE_MS }, { inUse: [] }, NOW).isLate, "the check-steps").toBe(true)
+})
+
+it("30 hours after the net was full a part is late for what is open, for at 36 the complete check is due; while nothing is open it is not (T-P6-817)", () => {
+  const late = (full: number | undefined, file: object, steps = NOW) => stateOf({ files: { a: file }, steps, ...(full === undefined ? {} : { full }) }, { inUse: ["a"] }, NOW).isLate
+  const missed = { since: NOW }
+  expect([late(NOW - FULL_MS, missed), late(NOW - FULL_MS + 1, missed)]).toEqual([true, false])
+  expect(late(undefined, missed), "never full").toBe(true)
+  expect(late(NOW - FULL_MS, ago(1)), "nothing is open").toBe(false)
+  expect(late(NOW - FULL_MS, ago(1), NOW - FULL_MS - 1), "the check-steps").toBe(true)
+  // And it has something to take.
+  expect(nextPart({ files: { a: missed } }, ["a"], { now: NOW, draw: fractions(1), budgetMs: 1, msOf: () => 1, atOnce: 4 })).toEqual(["a"])
+})
+
+it("at the end of a complete check any number of files may be without a record, up to a tenth of all with those that are on the list; for a part it is 46 (T-P6-817)", () => {
+  const many = (count: number) => Array.from({ length: count }, (_, at) => ({ file: `f${at}`, why: "an input changed", holds: false }))
+  const net = { files: { a: ago(1) }, steps: NOW }
+  const full = (count: number, more: object = {}, state: object = net) => stateOf(state, { inUse: ["a"], unknown: many(count), all: 1290, ...more }, NOW).isFull
+  expect([mayBeListed(1290), mayBeListed(100)]).toEqual([129, MAX_WITHOUT_RECORD])
+  expect([full(47), full(47, { complete: true }), full(129, { complete: true }), full(130, { complete: true })]).toEqual([false, true, true, false])
+  const listed = { files: { a: { ...ago(1), runs: NOW } }, steps: NOW }
+  expect([full(128, { complete: true }, listed), full(129, { complete: true }, listed)], "a file with a record that is on the list counts too").toEqual([true, false])
+  const unknown = [{ file: "b", why: "its record is too old", holds: true }]
+  expect(full(0, { complete: true, unknown }), "an old record that did not hold").toBe(false)
+  expect(full(0, { complete: true }, { ...net, files: { ...net.files, f0: { since: NOW, wrong: NOW } } }), "gone from the tree").toBe(true)
+  expect(full(1, { complete: true }, { ...net, files: { ...net.files, f0: { since: NOW, wrong: NOW } } }), "a wrong record").toBe(false)
 })
 
 it("a time that lies ahead is no comparison: the clock was put back", () => {
@@ -80,8 +105,12 @@ it("a file that the net had no record of has to run until a comparison held, and
     noteFull(net, ["b", "c"], NOW)
   })
   expect(mustRun(dir)).toEqual(new Set(["b", "c"]))
+  expect(listOf(dir)).toEqual(new Map([["b", NOW], ["c", NOW]]))
   expect(readNet(dir).files, "when it was compared stays").toEqual({ a: ago(1), b: { ...ago(1), runs: NOW }, c: { runs: NOW } })
   expect(nextPart(readNet(dir), ["a", "b"], { now: NOW, draw: fractions(1), budgetMs: 1000, msOf: () => 1 })).toEqual(["b"])
+  const again = readNet(dir)
+  noteFull(again, ["c"], NOW + 5)
+  expect(again.files.c, "since when it is on the list stays").toEqual({ runs: NOW })
   noteWrong(dir, "c", NOW)
   noteCompared(dir, ["b"], NOW)
   expect([...mustRun(dir)], "wrong is no comparison that held").toEqual(["c"])
