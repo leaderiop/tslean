@@ -455,8 +455,9 @@ corpus use.
   encoded in another way, which are a `suspend`, which tags a union has. The list is read from effect
   4.0.0-rc.117 and was compared with 4.1.2: a condition is the stricter one of the two releases, so
   `S.Record(S.String, S.optional(X))`, which only the first makes, is refused. Two literals of the key of
-  `S.Record` may not name one property, also where one is a number: `1` and `"1"`, `-0` and `"0"`, `1e21` and
-  `"1e+21"`. `4.2.3` throws for these, which both others make (T-P6-805). A constant is followed to
+  `S.Record` may not name one property, also where one is a number, `1` and `"1"`, `-0` and `"0"`, `1e21` and
+  `"1e+21"`, or where a template or `S.String` stands beside them. `4.0.0-rc.117` throws for one literal twice, and
+  `4.2.3` for two that name one property, which both others make (T-P6-805). A constant is followed to
   its initializer, in another file too, and a function of the program to what it returns. A
   function that is on no list, an argument whose facts are not known and a schema that only its
   declared type describes are refused TSL-E401, and the message names the function or the object that

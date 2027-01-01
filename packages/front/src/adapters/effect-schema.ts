@@ -332,9 +332,13 @@ export const KEEPING_RULES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 const merged = (a: ReadonlyMap<string, Known | undefined> | undefined, b: ReadonlyMap<string, Known | undefined> | undefined): ReadonlyMap<string, Known | undefined> | undefined =>
   a === undefined || b === undefined ? undefined : new Map([...a, ...b])
 
-/** The literals of a key are known, and no two name one property: `1` and `"1"` do, and 4.2.3 takes them no more than rc.117 takes `"a"` twice (T-P6-805). */
+/** The literals of a key are known, and no two name one property: `1` and `"1"` do, and 4.2.3 takes them no more than rc.117 takes `"a"` twice (T-P6-805).
+ * A part that is a pattern names none, and Effect looks at the literals beside it all the same. */
 function areDistinct(key: Made): boolean {
-  const literalsOf = (from: Made): readonly Made["literal"][] => (from.shape === "union" ? (from.members ?? [undefined]).flatMap((each) => (isMade(each) ? literalsOf(each) : [undefined])) : [from.literal])
+  const literalsOf = (from: Made): readonly Made["literal"][] => {
+    if (from.shape === "union") return (from.members ?? [undefined]).flatMap((each) => (isMade(each) ? literalsOf(each) : [undefined]))
+    return from.pattern === true ? [] : [from.literal]
+  }
   const given = literalsOf(key)
   return given.length < 2 || (!given.includes(undefined) && new Set(given.map(String)).size === given.length)
 }
@@ -342,8 +346,8 @@ function areDistinct(key: Made): boolean {
 /** A record with a property for each literal takes any value. Any other key takes nothing that is optional, or is encoded to what is. */
 function record(key: Known | undefined, value: Known | undefined): Result {
   if (!isMade(key) || !isMade(value)) return THROWS
-  const isTaken = key.isLiterals === true ? areDistinct(key) : !value.optional && !value.wireOptional
-  return when(key.key === true && !key.encoded && isTaken, made({ shape: "objects", flips: value.flips, isIndex: key.pattern === true }))
+  const isTaken = key.isLiterals === true || (!value.optional && !value.wireOptional)
+  return when(key.key === true && !key.encoded && areDistinct(key) && isTaken, made({ shape: "objects", flips: value.flips, isIndex: key.pattern === true }))
 }
 
 /** A record whose key is a literal has a property of that name, which the struct may have too. */

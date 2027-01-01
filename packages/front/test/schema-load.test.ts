@@ -71,7 +71,7 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
 
   it("two literals of a key that name one property have a code, though only 4.2.3 refuses them (T-P6-805)", async () => {
     const [found, node] = [await rows("same-name"), made("same-name")]
-    expect(Object.keys(node).length).toBe(14)
+    expect(Object.keys(node).length).toBe(20)
     for (const [name, outcome] of Object.entries(node)) expect([outcome, found[name]], name).toEqual(["made", "TSL-E401"])
   })
 
