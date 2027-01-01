@@ -42,6 +42,7 @@ touches:
   - "packages/translate/src/model-run/expr/str-concat.ts"
   - "packages/translate/test/fixtures/long-tags/**"
   - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
 kpis: []
 adrs: []
 evidence: []

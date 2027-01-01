@@ -35,6 +35,7 @@ touches:
   - "spec/components/009-discriminated-unions.md"
   - "packages/translate/test/fixtures/effect-match/**"
   - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
