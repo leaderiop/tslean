@@ -211,6 +211,8 @@ export const FIXTURES: readonly Target[] = [
   // T-P6-811: members that are no field of a record (a getter, a private one, one keyed by a symbol), so a lost read of a member's declarations or of the
   // text of its type never makes a field of one.
   { fixture: "panic-no-field" },
+  // T-P6-487: callbacks that give back an `any` in each place of a type, so a lost read on the way to it never accepts the call.
+  { fixture: "panic-any-given-back" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -775,6 +777,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "typeText", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures"],
   "panic-schema-load": ["typeAt", "resolveAll", "symbolAt", "shorthandValueSymbol", "canonicalSymbol", "unionParts", "baseConstraint", "callSignatures", "properties"],
   "panic-no-field": ["resolveAll"],
+  "panic-any-given-back": ["resolvedSignature", "typeSymbol", "callSignatures", "properties", "typeOfSymbol", "indexInfos", "typeArguments", "unionParts", "typeText", "intersectionParts", "get returnType [as returnType]", "get parameters [as parameters]", "primaryDeclaration"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
