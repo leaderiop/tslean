@@ -2,7 +2,7 @@ import { NATIVE_ERROR_CONSTRUCTORS } from "@ts-lean/tsir/builtins"
 import { staticPropertyKey } from "../literal-text.ts"
 import { writtenAt, writtenDetail } from "../lower/written-names.ts"
 import { isEsGlobalAt } from "../origin.ts"
-import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, SymbolRef, TypeRef } from "../tsapi.ts"
 import { certain, SyntaxKind } from "../tsapi.ts"
 import { declarationNames, memberText, symbolKeyOf } from "./names.ts"
 
@@ -378,4 +378,13 @@ export function isRecordClassRefusal(shape: RecordClassShape | ErrorClassShape |
 /** Whether a class shape is an error class (T-P6-06). */
 export function isErrorClassShape(shape: RecordClassShape | ErrorClassShape | RecordClassRefusal): shape is ErrorClassShape {
   return "error" in shape
+}
+
+/** The keys of the get accessors, own and inherited, of the class that `type` is an instance of, when the class lowering admits it (T-P6-813): its
+ * record holds its fields and none of these. `undefined` for any other type: one that is no class of the program, or a refused class. */
+export function gettersOfClass(env: ClassShapeEnv, type: TypeRef): ReadonlySet<string> | undefined {
+  const symbol = certain(() => env.adapter.typeSymbol(type))
+  const program = symbol === undefined || !env.adapter.symbolFacts(symbol).has("class") ? undefined : programClassOf(env, symbol)
+  const shape = program === undefined ? undefined : recordClassShape(program.file, program.declaration, env)
+  return shape === undefined || isErrorClassShape(shape) || isRecordClassRefusal(shape) || shape.getters.length === 0 ? undefined : new Set(shape.getters.map(({ key }) => key))
 }

@@ -27,13 +27,12 @@ export const literal = { get x(): number { return Math.random() }, w: 1 }
 `
 /** The type of the parameter of `f`, what stands before it, and the type that the message names. */
 const REFUSED: readonly (readonly [type: string, named: string, before?: string])[] = [
-  ["C & Z", "C.x"],
-  ["Z & C", "C.x"],
   ["Plain & C", "C.x"],
+  ["C & Wider", "C.x", "export interface Wider { readonly x?: number; readonly z: number }"],
+  ["Sub & Plain", "Sub.x", "export class Sub extends C { readonly s: number = 1 }"],
   ["Both & Z", "Both.x"],
   ["OnlySet & Z", "OnlySet.x"],
   ["Auto & Z", "Auto.x"],
-  ["Beside & Z", "Beside.x"],
   ["Of<number> & Z", "Of<number>.x"],
   ["ValueOf & Z", "ValueOf.valueOf"],
   ["ToString & Z", "ToString.toString"],
@@ -42,14 +41,6 @@ const REFUSED: readonly (readonly [type: string, named: string, before?: string]
   ["G & Z", "G.x"],
   ["{ get x(): number } & Z", "{ readonly x: number; }.x"],
   ["typeof literal & Z", "{ readonly x: number; w: number; }.x"],
-  ["readonly (C & Z)[]", "C.x"],
-  ["Map<string, C & Z>", "C.x"],
-  ["Box<C & Z>", "C.x"],
-  ["{ readonly p: C & Z }", "C.x"],
-  ["(C & Z) | undefined", "C.x"],
-  ["() => C & Z", "C.x"],
-  ["InstanceType<typeof C> & Z", "C.x"],
-  ["J", "C.x", "export type J = C & Z"],
   [`Pick<C, "x">`, `Pick<C, "x">.x`],
   [`Omit<Beside, "w">`, `Omit<Beside, "w">.x`],
   ["Partial<C>", "Partial<C>.x"],
@@ -68,21 +59,62 @@ const REFUSED: readonly (readonly [type: string, named: string, before?: string]
   [`{ readonly kind: "p"; get x(): number } | { readonly kind: "q"; readonly x: number }`, ".x"],
   [`{ get kind(): "p"; readonly x: number } | { readonly kind: "q"; readonly x: number }`, ".kind"],
   [`{ readonly kind: "p"; valueOf(): number } | { readonly kind: "q"; readonly x: number }`, ".valueOf"],
+  ["Kind | { readonly kind: \"q\" }", "Kind.kind", `export class Kind { get kind(): "p" { return "p" } }`],
+  ["Kind | { readonly kind: \"q\" }", "Kind.x", `export class Kind { readonly kind = "p"; get x(): number { return 1 } set x(v: number) { Math.abs(v) } }`],
+  ["Kind | { readonly kind: \"q\" }", "Kind.valueOf", `export class Kind { readonly kind = "p"; valueOf(): number { return 1 } }`],
   ["{ get x(): number; readonly a: string } | { readonly x: number; readonly b: string }", ".x"],
+]
+/** A class that the lowering admits has the record of its fields, as where it stands alone (T-P6-813): the fields of all the records that the type leads to, without a tag, and what is written before `f`. */
+const OF_CLASSES: readonly (readonly [type: string, fields: string, before?: string])[] = [
+  ["C & Z", "z"],
+  ["Z & C", "z"],
+  ["Beside & Z", "w z"],
+  ["readonly (C & Z)[]", "z"],
+  ["Map<string, C & Z>", "z"],
+  ["Box<C & Z>", "v z"],
+  ["{ readonly p: C & Z }", "p z"],
+  ["(C & Z) | undefined", "z"],
+  ["() => C & Z", "z"],
+  ["InstanceType<typeof C> & Z", "z"],
+  ["J", "z", "export type J = C & Z"],
+  ["C & Beside", "w"],
+  ["Sub & Z", "s z", "export class Sub extends C { readonly s: number = 1 }"],
+  [`Kind | { readonly kind: "q"; readonly w: number }`, "w", `export class Kind { readonly kind = "p"; get x(): number { return Math.random() } }`],
+  [`Sub | { readonly kind: "q" }`, "s", `export class Kind { readonly kind = "p"; get x(): number { return Math.random() } }\nexport class Sub extends Kind { readonly s: number = 1 }`],
 ]
 /** Types that leave the getter out, or that say of the member no more than that it is a number. */
 const ACCEPTED = [`Pick<Beside, "w">`, `Omit<Beside, "x">`, `{ readonly [K in "x"]: C[K] }`, "Record<keyof C, number>", `C["x"]`, `Pick<Map<string, number>, "size">`] as const
 
 const said = memoInTests(async () => {
   const root = mkdtempSync(join(tmpdir(), "tsl-getters-"))
-  const files = [...REFUSED, ...ACCEPTED.map((type) => [type, "", ""] as const)].map(([type, , before = ""], i) => {
+  const files = [...REFUSED, ...ACCEPTED.map((type) => [type, "", ""] as const), ...OF_CLASSES.map(([type, , before = ""]) => [type, "", before] as const)].map(([type, , before = ""], i) => {
     writeFileSync(join(root, `form-${i}.ts`), `${HEAD}${before}\nexport const f = (o: ${type}): number => 1\n`)
     return `form-${i}.ts`
   })
   writeFileSync(join(root, "package.json"), `{"type":"module"}`)
   writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "ESNext", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, files }))
   const { program, outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
+  const types = new Map(program.modules.flatMap((module) => module.types).map((type) => [type.id as string, type]))
+  /** The names of the fields of every record that the parameter of `f` leads to. */
+  const fieldsOf = (file: string): readonly string[] => {
+    const [met, names] = [new Set<string>(), new Set<string>()]
+    const walk = (value: unknown): void => {
+      if (typeof value !== "object" || value === null) return
+      const { k, decl } = value as { readonly k?: string; readonly decl?: string }
+      const type = k === "ref" && decl !== undefined && !met.has(decl) ? types.get(decl) : undefined
+      if (type !== undefined) {
+        met.add(decl!)
+        if (type.k === "record") for (const field of type.fields) names.add(field.name)
+        for (const variant of type.k === "union" ? type.variants : []) walk({ k: "ref", decl: variant.record })
+        walk(type)
+      }
+      for (const inner of Object.values(value)) walk(inner)
+    }
+    walk(program.modules.find(({ path }) => path === file)?.functions.find(({ id }) => id === `v:${file}#f`)?.params)
+    return [...names].sort()
+  }
   return files.map((file) => ({
+    fields: fieldsOf(file),
     codes: outcomes.find(({ decl }) => decl === `v:${file}#f`)?.codes,
     says: program.diagnostics.filter(({ span, code }) => span.file === file && code === "TSL-E310" && span.line > 15).map(({ message }) => message).join("\n"),
   }))
@@ -96,5 +128,10 @@ describe("a getter is no field of a record (T-P6-811)", { timeout: 120_000 }, ()
   })
   it.each(ACCEPTED.map((type, i) => [type, i] as const))("`%s` is accepted", async (_, i) => {
     expect((await said())[REFUSED.length + i]!.codes).toEqual([])
+  })
+  it.each(OF_CLASSES.map(([type, fields, before = ""], i) => [type, fields, before, i] as const))("`%s` is accepted with the fields %s %s", async (_, expected, __, i) => {
+    const { codes, fields } = (await said())[REFUSED.length + ACCEPTED.length + i]!
+    expect(codes).toEqual([])
+    expect(fields.filter((name) => name !== "kind").join(" ")).toBe(expected)
   })
 })

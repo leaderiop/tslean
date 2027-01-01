@@ -11,7 +11,7 @@ import { lowerAccessorRead } from "./class-members.ts"
 import { LIBRARY_KEY, libConst, libConstOf } from "./lib-const.ts"
 import { ctxSpan, deferredType, isDiagnostic, typeAt } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
-import { declaresField, refuseAddedMember } from "./member-sources.ts"
+import { declaresField, refuseAddedMember, refuseGetterRead } from "./member-sources.ts"
 import { builtinRead, memberRead } from "./member-symbols.ts"
 import { declaredFieldType, placeReadType, unknownReadType } from "./narrowing.ts"
 import { atOpenRecord, wholeAtOpenRecord } from "./open-record.ts"
@@ -84,6 +84,8 @@ export function lowerFieldRead(ctx: LowerContext, node: Node, receiver: Node, ob
     const read = unknownReadType(ctx, node, typeAt(ctx, node))
     return "code" in read ? read : { k: "field", obj, name, optionalChain, type: read, span: ctxSpan(ctx, node) }
   }
+  const getter = refuseGetterRead(ctx, node, obj, name)
+  if (getter !== undefined) return getter
   const type = placeReadType(ctx, node, typeAt(ctx, node), declaredFieldType(ctx, obj, name, optionalChain))
   return { k: "field", obj: atOpenRecord(ctx, receiver, obj, name, type), name, optionalChain, type: wholeAtOpenRecord(ctx, node, type), span: ctxSpan(ctx, node) }
 }

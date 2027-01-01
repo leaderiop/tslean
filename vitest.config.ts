@@ -335,6 +335,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/effect-row-flows.test.ts",
   "packages/translate/test/effect-callback-body.test.ts",
   "packages/translate/test/exact-prototype-keys.test.ts",
+  "packages/translate/test/getter-of-a-variant.test.ts",
   "packages/translate/test/effect-gen-emission.test.ts",
   "packages/translate/test/effect-type-alias.test.ts",
   "packages/translate/test/gen-type-arguments.test.ts",

@@ -9,6 +9,7 @@ import { spanOf } from "../span.ts"
 import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion, refuseUngovernedMember } from "../adapters/effect-types.ts"
 import { caches, checkpointTypeMap, declaredSince, declareType, isOfAnotherModule, mapType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import { mappedOnce } from "./mapped-once.ts"
+import { gettersOfClass } from "./class-shape.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
@@ -1060,8 +1061,12 @@ function mapDiscriminatedUnion(
       // only (EL-COMP-011 §6; the Error/Pipeable members are not data).
       const data = dataClassOfType(ctx.adapter, member)
       const props = orderedProperties(ctx.adapter, member, data)
+      const getters = gettersOfClass(ctx, member)
       for (const prop of props) {
         if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
+        // As in the record of the class alone, a get accessor is no field (T-P6-813). The tag is one of the fields.
+        const key = ctx.adapter.symbolName(prop)
+        if (getters?.has(key) === true && key !== tagField) continue
         const fieldName = fieldNameOf(ctx, prop, at, member, `union ${name}: `)
         if (typeof fieldName !== "string") {
           memberFailure = fieldName
@@ -1303,8 +1308,12 @@ export function mapIntersection(
   // The checker refuses synthesized intersection handles ("empty type
   // handle"), so members are merged field-by-field (`fieldOfAll`).
   const merged = new Map<string, MergedField[]>()
-  for (const member of members) {
+  const gettersOf = members.map((member) => gettersOfClass(ctx, member))
+  for (const [index, member] of members.entries()) {
     for (const prop of orderedProperties(ctx.adapter, member)) {
+      const key = ctx.adapter.symbolName(prop)
+      // A get accessor of a class is no field (T-P6-813), unless another member says that the value has one of its name: then it is refused below.
+      if (gettersOf[index]?.has(key) === true && members.every((other, i) => gettersOf[i]?.has(key) === true || certain(() => ctx.adapter.propertyNamed(other, key)) === undefined)) continue
       const fieldName = fieldNameOf(ctx, prop, at, member)
       if (typeof fieldName !== "string") return fieldName
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))

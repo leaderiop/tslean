@@ -120,8 +120,8 @@ export interface STA { readonly k: "a"; readonly x: number }
 export function aliased(o: { readonly h: WTA }): { readonly h: Shape } { return o }
 export function aliasedSafe(o: { readonly h: STA }): { readonly h: Shape } { return o }
 `,
-  // `Calls` and `Acts` have one variant record, of \`x\` and \`y\`: the instance of `Acts` has no own \`y\`. A getter is no field of a variant (T-P6-811), so
-  // `Reads` has none.
+  // `Calls` and `Acts` have one variant record, of \`x\` and \`y\`: the instance of `Acts` has no own \`y\`. A getter is no field of a variant (T-P6-813), so
+  // that of `Reads` has `x` alone.
   "shared.ts": `${CLASSES}export class Holds { readonly k: "a" = "a"; readonly x: number = 0; readonly y: number = 0 }
 export class Reads { readonly k: "a" = "a"; readonly x: number = 0; get y(): number { return this.x } }
 export interface XY { readonly k: "a"; readonly x: number; readonly y: number }
@@ -287,7 +287,7 @@ describe("a union of record classes below the value", () => {
   it("is judged at every class its variant stands for", T, async () => {
     await refusedIn("shared.ts")("acts", ".h", "Acts")
     await extractedIn("shared.ts")("calls")
-    expect(await judged("shared.ts", "reads")).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
+    await refusedIn("shared.ts")("reads", ".h", "Reads")
   })
 })
 

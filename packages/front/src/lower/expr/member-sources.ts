@@ -111,6 +111,21 @@ export function declaresField(ctx: LowerContext, type: TsirType, name: string): 
   return records.length > 0 && records.every((record) => allFields(record).some((field) => field.name === name))
 }
 
+/** A read of a get accessor that the value's record leaves out (T-P6-813), of a class that is a member of a union or of an intersection, refused,
+ * located: the accessor is code, and the record has no field for it. Where the class stands alone the read is refused before
+ * (`lowerAccessorRead`). `obj` is the lowered receiver. */
+export function refuseGetterRead(ctx: LowerContext, node: Node, obj: TsirExpr, name: string): Diagnostic | undefined {
+  if ("code" in obj.type) return undefined
+  const decls = declarations(ctx.types)
+  const receiver = unaliased(obj.type, decls)
+  const held = receiver.k === "option" ? receiver.some : receiver
+  // The common read, of a field the record has: no query.
+  if (recordsOf(held, decls).length === 0 || declaresField(ctx, held, name)) return undefined
+  const member = memberRead(ctx, node, name)
+  if (member === undefined || !certain(() => ctx.adapter.declarationsOf(member)).some(({ kind }) => kind === SyntaxKind.GetAccessor)) return undefined
+  return refuseExpr(ctx, "TSL-E310", node, `the get accessor ${name} read through a union or an intersection with its class: it runs code, and the record of the value holds only the fields`)
+}
+
 /** A read of a member that the program, or a package, adds to a type of the ES library or of another package (`xs.isEmpty` after
  * `interface Array<T> { isEmpty: boolean }` merges with the library's, T-P6-206), refused, located: the value is made without such a
  * member, so the read has no meaning to emit (the projection `xs.isEmpty` would be Lean's own). On an object of the program it is a

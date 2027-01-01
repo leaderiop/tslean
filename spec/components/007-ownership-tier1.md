@@ -1400,10 +1400,15 @@ reads after an `await` has a located entry (§9, *A value read after code outsid
 
 **By whatever way a type reaches the member (T-P6-811).** The question is asked where a member becomes a field of a record (`types/naming.ts#fieldNameOf`), so it
 holds for an interface, an instance of a generic type, each member of an intersection and of a union, and an interface that extends a class. A mapped type
-(`Pick<C, "x">`, `Readonly<C>`) makes a new property of a getter, whose declaration is still the getter: it is refused too. A class with a getter is a record of its fields where it stands alone, and a read of the getter
-is refused; as a member of a union with a tag, or of an intersection, it is refused even where nobody reads the getter. A mapped type that leaves the getter out
+(`Pick<C, "x">`, `Readonly<C>`) makes a new property of a getter, whose declaration is still the getter: it is refused too. A mapped type that leaves the getter out
 (`Omit<C, "x">`) is accepted. One that only names the key (`Record<keyof C, number>`) says no more than `{ readonly x: number }`: for a value of it the realm
 assumption stands, and a value of the type `C` is not taken for one (`TSL-E512`). A `#` member of a class is no field either (`TSL-E107`).
+
+**A class with a getter (T-P6-813).** A class of the program that the lowering admits is the record of its fields, and its getters are none of them: where it stands alone,
+as a member of a union with a tag, and as a member of an intersection. So the record does not say all that JavaScript finds at the value: a read of the getter by its name is refused
+`TSL-E310` through each of them, a pattern and a fixed key that name it `TSL-E214`, and a conversion to a type with an optional field of its name `TSL-E305` (§6). A
+getter that is the tag of the union is refused, and so is one whose name another member of the intersection declares (`C & { readonly x: number }`): that member says that the
+value has a field `x`. An interface or an object type with a getter has no class that says what its value holds, and stays refused.
 
 **Built-ins that the project changes (T-P6-490).** The first assumption, "builtins unmodified", is for what the source of the project
 does not show. Where a file of the project shows a write to a built-in, each declaration that uses it is refused `TSL-E244`, and every

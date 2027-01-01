@@ -291,9 +291,7 @@ describe("a literal of a record class type with an own member that is not a fiel
 
   it("a literal with exactly the record's fields, a literal of another union part and an interface literal are admitted", { timeout: 120000 }, async () => {
     const { outcome, fn } = await fixture()
-    for (const name of ["exact", "eitherTagged", "iface", "take"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
-    // A getter of the other part of the union is no field of its variant (T-P6-811).
-    expect(outcome("eitherTag")).toMatchObject({ status: "refused", codes: ["TSL-E310"] })
+    for (const name of ["exact", "eitherTag", "eitherTagged", "iface", "take"]) expect(outcome(name), name).toMatchObject({ status: "extracted" })
     expect(fn("exact")?.body).toMatchObject([{ k: "return", value: { k: "object", fields: [{ name: "x" }, { name: "y" }] } }])
   })
 
