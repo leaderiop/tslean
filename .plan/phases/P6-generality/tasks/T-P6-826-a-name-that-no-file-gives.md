@@ -81,3 +81,10 @@ TypeScript reports nothing, and `f` is extracted. Node: `SyntaxError: The reques
 - **Refused without need, besides the `declare const enum`:** after `export =` or `module.exports =`, a name that Node finds and that does not stand alone at the begin of an object literal (`export = { v() {} }`); and by hand `Object.defineProperty(exports, …)` and `module.exports = require(…)`.
 - **Found beside it and open, accepted today:** with `module: esnext` and `moduleResolution: bundler` the compiler writes `export` into a file of a folder whose package.json says `"type": "commonjs"`. Node does not load that file ("Unexpected token 'export'"), not even by itself; a bundler does. TypeScript and ts-lean say nothing. Without a `type` Node loads it.
 - **Head under review:** 886229961. Counts unchanged: 670 files, no TSL-E016.
+
+### 2027-01-01T16:00Z · obj-O5 · a new head after a red gate check, and the open point is decided
+- **Head:** 742636e7a, one commit on fcb6efef2 (place 1's round with the second part of T-P6-821, T-P6-830 and T-P6-816), takes the place of 886229961. On that one the gate check `source-readers` was red: an array as long as the input was spread into a call. It is a loop now.
+- **Decided (coordinator):** a file with `export` in a folder of `"type": "commonjs"` under `bundler` is accepted with an entry in the report, as `paths`: T-P6-835.
+- **Refused without need, one more:** a name in quotes with an escape on `exports` in a JavaScript file (`exports["\\u0076"] = 1`).
+- **`plan-state` is red in the worktree** for the files of the three tasks underneath alone, which are not on main yet.
+- **Review:** yes of a868d9042a7000864 for exactly this head, if its checks are green.

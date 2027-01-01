@@ -14,8 +14,10 @@ touches:
   - "packages/front/src/imported-files.ts"
   - "packages/front/src/project.ts"
   - "packages/front/test/imported-files.test.ts"
+  - "packages/translate/test/recorded/**"
   - "spec/changes/CCR-EL-847.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/013-tsl-report.md"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
