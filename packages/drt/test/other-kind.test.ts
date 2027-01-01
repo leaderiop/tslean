@@ -1,9 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { TsirType, TypeTable } from "@ts-lean/tsir"
+import { type TsirType, type TsirTypeDecl, type TypeTable, typeTable, valueCodec } from "@ts-lean/tsir"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { calledWith } from "../src/as-called.ts"
 import { dictionariesIn, disguises } from "../src/other-kind.ts"
+import type { DrtCase } from "../src/run.ts"
 import { openTsRunner } from "../src/tsrunner.ts"
 import type { TsOutcome, TsRunner } from "../src/tsrunner.ts"
 
@@ -34,6 +36,15 @@ describe("which records are handed in as another kind of value (T-P6-843)", () =
     const found = dictionariesIn([a, [a, b], c, undefined, new Map(), d, 1], [dict, { k: "array", elem: dict, readonly: true }, { k: "option", none: "undef", some: { k: "ref", decl: "t:a.ts#D" } as TsirType }, { k: "option", none: "undef", some: dict }, { k: "map", key: { k: "str" }, value: NUM }, { k: "opaque", reason: "unknown" } as unknown as TsirType, dict], types)
     expect(new Set(found)).toEqual(new Set([a, b, c]))
     expect(found).toHaveLength(3)
+  })
+  it("a case hands in none where the record would not come back as it was, or an entry excludes it", () => {
+    const record = { k: "ref", decl: "t:a.ts#R" } as TsirType
+    const codec = valueCodec(typeTable([{ k: "record", id: "t:a.ts#R", name: "R", typeParams: [], fields: [{ name: "id", type: NUM, optional: false, readonly: true }], span: { file: "a.ts", start: 0, end: 0, line: 1, column: 1 } } as unknown as TsirTypeDecl]))
+    const args = [codec.encode({ id: 1 }, record)]
+    const asked = (more: object, index = 2) => calledWith({ name: "f", params: [record], mutatesParams: [], result: NUM, ...more }, { index, args } as unknown as DrtCase, codec)
+    expect(asked({})).toMatchObject({ disguised: [{ of: { id: 1 }, as: "function" }], situations: expect.arrayContaining(["other-kind"]) })
+    for (const more of [{ kindAssumed: true }, { onObject: true }, { schemaDomains: [{}] }, { effect: {} }, { made: { args: 1 } }, { mutatesParams: [0] }, { callbacks: [{ param: 1, optional: true }] }]) expect(asked(more).disguised, JSON.stringify(more)).toBeUndefined()
+    for (const index of [0, 1, 3, 4]) expect(asked({}, index).disguised, String(index)).toBeUndefined()
   })
 })
 

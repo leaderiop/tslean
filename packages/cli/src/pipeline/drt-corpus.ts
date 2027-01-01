@@ -88,7 +88,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       result: e.result,
       throws: e.throws,
       ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions([key, ...(maker === undefined ? [] : [maker.id])], byId, assumed) }),
-      ...(assumedKeys.has(`realm.6 ${key}`) || (maker !== undefined && assumedKeys.has(`realm.6 ${maker.id}`)) ? { kindAssumed: true as const } : {}),
+      ...(assumedKeys.has(`realm.6 ${key}`) ? { kindAssumed: true as const } : {}),
       // The worker of an Effect program defines no hidden key.
       ...ownKeysOf([key, ...(maker === undefined ? [] : [maker.id])], assumedKeys, e.effect === undefined && holdsOpenObject(e.params, codec.types) ? (literals.get(e.module)?.strings ?? []) : undefined),
       refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),

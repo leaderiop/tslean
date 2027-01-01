@@ -51,7 +51,7 @@ const said = (names: string, text: string): readonly (readonly [string, string])
 const REFUSALS = new Map<string, string>([
   ...said("length returned passed named unusedName path pathReturned chain optional optionPresent coalesced element elementRead member loop closure", taken("Len", "str")),
   ...said("compared template concat unit method inList inRecord either orElse andThen assigned iterated spreadText thrown switched asserted asserts fieldClaim", taken("Len", "str")),
-  ...said("typeofNarrowed typeofNarrowedText asUnion asUnionLength constant constantText", taken("Len", "str")),
+  ...said("asUnion asUnionLength constant constantText", taken("Len", "str")),
   ...said("asLiteral", taken("Len", "EnumAB")),
   ...said("asOneLiteral asOneLiteralLength", taken("Len", "lit")),
   ...said("asList", taken("Len", "array")),

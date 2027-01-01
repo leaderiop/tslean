@@ -64,8 +64,6 @@ export function kindsLength(x: boolean | Len): number { const q = (y: boolean | 
 export function kindsRest(x: boolean | Len): string { return typeof x !== "boolean" && isText(x) ? x : "" }
 export function kindsRestLength(x: boolean | Len): number { return typeof x !== "boolean" && isText(x) ? x.length : 0 }
 export function kindsToKinds(x: boolean | Len): string { const q = (y: boolean | Len): y is boolean | string => true; return q(x) ? (typeof x === "string" ? x : "b") : "" }
-export function typeofNarrowed(x: Len): number { return typeof x === "string" ? x.length : 0 }
-export function typeofNarrowedText(x: Len): string { return typeof x === "string" ? x : "" }
 export function asFnNoArg(x: Len): number { const q = (y: Len): y is () => number => true; return q(x) ? x() : 0 }
 export function asFnPassed(xs: readonly number[], x: Len): readonly number[] { const q = (y: Len): y is (n: number) => number => true; return q(x) ? xs.map(x) : [] }
 export function asserts(x: Len): number { const q: (y: Len) => asserts y is string = () => {}; q(x); return x.length }
