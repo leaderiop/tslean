@@ -1,0 +1,62 @@
+# The fourth trial for T-P6-816, on a branch of its own. It is not for main. It runs the tests of the wall on Ubuntu 26.04 as it is, on both
+# processors, and the real `verify` on both. No setting of the system is changed. No secrets, and it may only read.
+name: wall-trial
+on:
+  push:
+    branches: [tsl/T-P6-816-trial4]
+permissions:
+  contents: read
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: command -v bwrap || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends bubblewrap; }
+      - name: The tests of the wall
+        run: |
+          uname -srm; bwrap --version; nsenter --version; cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          pnpm exec vitest run packages/cli/test/lean-wall-trial.test.ts
+      - name: What descriptor 10 of this system's sh is, in a file of this step
+        run: |
+          readlink -f /bin/sh
+          sh -c 'ls -l /proc/$$/fd > "$1"; exit 0' x "$RUNNER_TEMP/list" > "$RUNNER_TEMP/one"; grep -o '[0-9]* -> .*' "$RUNNER_TEMP/list"
+          sh -c 'cat /proc/$$/fdinfo/10 > "$1"; exit 0' x "$RUNNER_TEMP/list"; cat "$RUNNER_TEMP/list"
+      - name: The rows that end the program and those on what is open, five times more
+        run: for i in 1 2 3 4 5; do pnpm exec vitest run packages/cli/test/lean-wall-trial.test.ts -t 'ends when|wants to go on|caller has open' || exit 1; done
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install elan (Lean version manager)
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile
+      - run: command -v bwrap || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends bubblewrap; }
+      - name: A real verify that is stopped
+        run: pnpm exec vitest run packages/cli/test/lean-wall.test.ts -t 'leaves no code of the library behind|nothing that its caller has open'
