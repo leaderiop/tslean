@@ -1,5 +1,5 @@
 import { resolve } from "node:path"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import type { TsirFunction, TsirProgram } from "@ts-lean/tsir"
 import { extractCached } from "./support/extract-cache.ts"
 
@@ -11,11 +11,11 @@ const REPO = resolve(import.meta.dirname, "../../..")
 describe("a callback that declares fewer parameters than the call passes (T-P6-261)", () => {
   let program: TsirProgram
   let codes: ReadonlyMap<string, readonly string[]>
-  beforeAll(async () => {
+  beforeEach(async () => {
     const extracted = await extractCached(`${DIR}/tsconfig.json`, REPO)
     program = extracted.program
     codes = new Map(extracted.outcomes.filter((o) => o.status === "refused").map((o) => [o.decl.split("#")[1]!, o.codes]))
-  }, 600000)
+  })
   const text = (name: string): string => JSON.stringify(program.modules.flatMap((m) => m.functions as readonly TsirFunction[]).find((f) => f.name === name)!.body)
   const forms = (name: string): readonly string[] => [...text(name).matchAll(/"form":"([^"]+)"/g)].map((m) => m[1]!)
 
