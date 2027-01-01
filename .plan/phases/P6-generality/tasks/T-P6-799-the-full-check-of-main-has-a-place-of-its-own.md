@@ -74,3 +74,14 @@ On 2027-01-01 the full check of main stood first in the queue from 01:54:55 and 
 - **Run on 1d67bb17b:** main's old copy against the new one in a private queue: one holder at any time both ways, and the new full check passes an old one that waits for suites. Six test files (`heavy-guards`, `heavy-queue`, `heavy-killed`, `memory-scope`, `suite-record`, `test-reuse-commands`): 368 of 368. Nothing of it was in the real queue.
 - **Not run again by me on 6ff10e45a:** `test-variables`, the row of `memory-scope` and the quick checks are the author's result.
 - **Open:** the ten rounds after the merge. They can only be measured on main, so they do not hold `done` back; whoever measures them adds them here.
+
+### 2027-01-01T06:31Z · a091-successor-2 (obj-O3) · measure 2 of the study, more weight for the suites of a landing, is dropped
+One round, with weight 300 for the suites of the landing, 2027-01-01 06:17 to 06:46, beside the round of 05:25 without it:
+
+| | Without | With weight 300 |
+|---|---|---|
+| cli suite | 1,719 s, 115 files, 8,005 s of processor time, load 92 | 1,748 s, 116 files, 8,365 s, load 101 |
+| front suite | 1,242 s | about 1,260 s, without the repeat of five red files |
+| `main`'s full check | 439 s (04cdd845d), 2,003 s of processor time, load 57 | 728 s (da15da2e9), 1,984 s, load 94 |
+
+The suites were not faster, and the full check beside them ran 66 % longer, a part of it from the higher load. One round shows no small effect. By decision of the coordinator the weight stays off.
