@@ -75,7 +75,7 @@ let report: Report
 const UNSHOWN = "a:realm.1.unshown"
 /** One entry of every module (T-P6-521). The one of a package, `a:unread-code.<package>.1`, would stay. */
 const DEBUGGER = "a:unread-code.debugger"
-const located = (r: Report, decl: string): string[] => r.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => !/^(a:(realm\.|trust-|declared-types\.)\d+|c:callers)$/.test(a) && a !== UNSHOWN && a !== DEBUGGER)
+const located = (r: Report, decl: string): string[] => r.declarations.find((d) => d.id === decl)!.assumptions.filter((a) => !/^(a:(realm\.|trust-|declared-types\.|installed-effect\.)\d+|c:callers)$/.test(a) && a !== UNSHOWN && a !== DEBUGGER)
 const entry = (r: Report, id: string): Entry | undefined => r.assumptions.find((a) => a.id === id)
 
 beforeAll(async () => {
