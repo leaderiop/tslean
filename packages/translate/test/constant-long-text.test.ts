@@ -290,6 +290,8 @@ describe("the text a run goes through", () => {
     // 33 parts are two terms, of 17 and of 16 parts, and the first is copied before the second.
     ["a concatenation of 32 parts", field(concat(...Array.from({ length: 32 }, () => x(1))), "length"), b(32, (31 * 32) / 2)],
     ["a concatenation of 33 parts", field(concat(...Array.from({ length: 33 }, () => x(1))), "length"), b(33, (16 * 17) / 2 + (15 * 16) / 2 + 17)],
+    // One that starts with a concatenation has the same term.
+    ["a concatenation of 16 parts and 17 more", field(concat(concat(...Array.from({ length: 16 }, () => x(1))), ...Array.from({ length: 17 }, () => x(1))), "length"), b(33, (16 * 17) / 2 + (15 * 16) / 2 + 17)],
     ["a concatenation of none", field(concat(), "length"), 0],
     ["a concatenation of one part", field(concat(x(5)), "length"), b(5)],
     ["a concatenation of a number and nils", field(concat(lit(10), lit(true), undef(), { k: "lit", type: { k: "null" }, value: null } as unknown as TsirExpr), "length"), b(19, 2 + 6 + 15)],
