@@ -104,9 +104,10 @@ async function measureAll() {
   console.log(`test-record: ${todo.length} of ${files.size} test files to measure, ${jobs} at a time`)
   const red = []
   let views = null
+  const firstRed = (run) => console.log(`  first try of ${run.file} red after ${seconds(run.ms)} with the date moved ahead, ${keepRedOutput(directory, { ...run, commit: commitOf(root), loads: [os.loadavg()[0]] })}; a second try follows`)
   const measuring = withScratch(root, () => eachOf(todo, jobs, async (file) => {
     const since = Date.now()
-    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, views: () => (views ??= startViews(root, directory)) })
+    const record = await measureFile({ root, file, settings: files.get(file), shared, texts, tracer, firstRed, views: () => (views ??= startViews(root, directory)) })
     if (record.red !== undefined) {
       dropRecord(directory, file)
       red.push(record)

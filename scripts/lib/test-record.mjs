@@ -797,21 +797,24 @@ function bothEnds(text, limit) {
 
 /**
  * Keeps the output of a run alone that was red, in a file of its own, and says where (T-P6-603): the log of the check is written again by the next one.
- * `loads`: those of the machine during the run. `ending`: how it ended (`endingOf`), null when it did not begin. Only its owner can read it: a test may print anything. Nothing fails when it cannot be kept.
+ * `loads`: those of the machine during the run. `ending`: how it ended (`endingOf`), null when it did not begin. `how`: what was not usual in it. Only its owner can read it: a test may print anything. Nothing fails when it cannot be kept.
  */
-export function keepRedOutput(dir, { file, commit, startedAt, ms, loads, output, ending = null, limit = MAX_RED_OUTPUT_BYTES }) {
+export function keepRedOutput(dir, { file, commit, startedAt, ms, loads, output, ending = null, how = null, limit = MAX_RED_OUTPUT_BYTES }) {
   try {
     const folder = redOutputsOf(dir)
     mkdirSync(folder, { recursive: true, mode: 0o700 })
-    const place = path.join(folder, `${file.replaceAll("/", "__")}.${commit?.slice(0, 12) ?? "no-commit"}.${new Date(startedAt).toISOString().replaceAll(":", "-")}.${process.pid}.txt`)
+    const place = path.join(folder, `${file.replaceAll("/", "__")}.${commit?.slice(0, 12) ?? "no-commit"}.${new Date(startedAt).toISOString().replaceAll(":", "-")}.${process.pid}${how === null ? "" : ".first-try"}.txt`)
     const load = loads.length === 0 ? "not known" : `${Math.min(...loads).toFixed(1)} to ${Math.max(...loads).toFixed(1)}`
-    const head = `${file}, red alone after ${ms} ms\ncommit: ${commit ?? "none"}\nload of the machine during the run: ${load}\nend of the run: ${ending ?? "not known"}\n\n`
+    const head = `${file}, red alone after ${ms} ms\ncommit: ${commit ?? "none"}\nload of the machine during the run: ${load}\nend of the run: ${ending ?? "not known"}\n${how === null ? "" : `how it ran: ${how}\n`}\n`
     writeFileSync(place, Buffer.concat([Buffer.from(head), bothEnds(output, limit)]), { flag: "wx", mode: 0o600 })
     return `its output is in ${place}`
   } catch (error) {
     return `its output is not kept (${error.message})`
   }
 }
+
+/** What `keepRedOutput` needs of a run with the date moved ahead that was red. */
+export const firstRedOf = (file, run) => ({ file, startedAt: run.startedAt, ms: run.ms, output: run.output, ending: endingOf(run), how: "with the date moved ahead; a second try with the right date came after it" })
 
 /** Removes what is too old to be used, and of the outputs of red runs the oldest above their number and their `bytes` too. */
 export function pruneRecords(dir, now = timeOfFiles(dir), bytes = MAX_RED_FOLDER_BYTES) {
@@ -1111,25 +1114,29 @@ export function changedDuring(root, tree, { looks, lists, installed, seen }, sta
   )
 }
 
+/** Why a file has no key that was red with the date moved ahead and green after that. Whether the date is the cause, two runs do not say. */
+export const FIRST_RED = "red first, with the date moved ahead, and green at a second try with the right date: it may depend on the date"
+
 /**
  * Measures `file` and returns its record, or `{ file, red, output, read }` with the end of the output, the whole, and what the run read (T-P6-638), where that is known. The run is made under another date;
- * when only that makes it red, it is made again under the right one, and the record says that there is no key. Without `again` it is made once, and
+ * when it is red, it is made again under the right one, `firstRed` is given what the red run said before that (T-P6-575), and a green record says that there is no key. Without `again` it is made once, and
  * without `clock` under the right date alone. With `harmed`, a reason, it is no record at
  * all, and `writeRecord` keeps none: the file runs again.
  *
  * @param {{
  *   root: string, file: string, settings: object, shared: string, texts?: ReturnType<typeof settingsOf>, tracer: string | null, env?: NodeJS.ProcessEnv, signal?: AbortSignal,
  *   again?: boolean, clock?: boolean, ignores?: (name: string) => boolean, kills?: () => { group: string, count: number } | null, limitMs?: number,
- *   modules?: Awaited<ReturnType<typeof import("./shared-modules.mjs").prepareModules>> | null,
+ *   modules?: Awaited<ReturnType<typeof import("./shared-modules.mjs").prepareModules>> | null, firstRed?: (run: ReturnType<typeof firstRedOf>) => void,
  * }} options
  */
-export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, clock = true, ignores = () => false, kills, limitMs, modules = null }) {
+export async function measure({ root, file, settings, shared, texts, tracer, env = process.env, signal, again = true, clock = true, ignores = () => false, kills, limitMs, modules = null, firstRed }) {
   const harm = harmSince(kills)
   const folder = modules?.folder ?? null
   let run = await runAlone({ root, file, settings, env, tracer, clock, signal, limitMs, modules: folder })
   let dated = null
   if (!run.green && again && clock && run.spent === null) {
-    dated = "depends on the date"
+    dated = FIRST_RED
+    firstRed?.(firstRedOf(file, run))
     run = await runAlone({ root, file, settings, env, tracer, clock: false, signal, limitMs, modules: folder })
   }
   const log = readLog(run.log, { root, own: [run.own, ...(folder === null ? [] : [folder])], gitFolders: gitFoldersOf(root), tools: toolFolders(env) })
@@ -1137,7 +1144,7 @@ export async function measure({ root, file, settings, shared, texts, tracer, env
   const took = modules !== null && log.looks.some((name) => modules.files.has(name))
   // An entry can be made of a text or a settings file that was there for a moment. The run read what is there now, and has the wrong code: it is
   // made again without them. A red run only for such a change, else a test would get a second try. A log that is not whole says of no run what it took.
-  if (modules !== null && ((run.green && log.none === NOT_WHOLE) || (took && modules.changed(tree, log.looks) !== undefined))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, clock, ignores, kills, limitMs })
+  if (modules !== null && ((run.green && log.none === NOT_WHOLE) || (took && modules.changed(tree, log.looks) !== undefined))) return measure({ root, file, settings, shared, texts, tracer, env, signal, again, clock, ignores, kills, limitMs, firstRed })
   // What the translation of the shared modules looked at, in place of this run. Which of them the run loaded, only its own log tells: it opens the text of each to
   // find the translation.
   const listed = () => completeList(root, tree, file, took ? { looks: [...log.looks, ...modules.looks], lists: [...log.lists, ...modules.lists], opened: log.opened } : log)

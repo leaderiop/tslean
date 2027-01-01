@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
-import { dropRecord, endingOf, finished, marksOf, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
+import { dropRecord, endingOf, FIRST_RED, finished, marksOf, readRecord, readRecords, redOutputsOf, runAlone, testFiles, worktree, writeRecord } from "../scripts/lib/test-record.mjs"
 import { mark, newRun } from "../scripts/lib/marks.mjs"
 import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
@@ -343,7 +343,7 @@ export const deep = 7
     expect(shape(await start(only)).alone).toEqual([LEAF])
     expect(shape(await start(only)).alone).toEqual([LEAF])
     // Green only in another way than a run alone is made here.
-    for (const none of ["depends on the date", "a test was green only at a later try; connects (family:2)"]) {
+    for (const none of [FIRST_RED, "depends on the date", "a test was green only at a later try; connects (family:2)"]) {
       leaves(none)
       expect(shape(await start(only)), none).toEqual({ vitest: [LEAF], reused: [], alone: [] })
     }

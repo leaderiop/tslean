@@ -4,7 +4,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 import { canSpoil, DECLARED, declaredList, startViews } from "../scripts/lib/declared-inputs.mjs"
-import { readRecord, redOutputsOf, SKIPPED, worktree } from "../scripts/lib/test-record.mjs"
+import { FIRST_RED, readRecord, redOutputsOf, SKIPPED, worktree } from "../scripts/lib/test-record.mjs"
 import { commit, DATA, environment, GIT, LEAF, linux, out, pathWithTools, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /**
@@ -365,7 +365,9 @@ describe.runIf(linux && canSpoil())("a list written by hand", () => {
   it("a test that is red under another date has no key, but where the declaration says that this is no reason", async () => {
     test(DATA, `  expect(new Date().getFullYear()).toBe(${new Date().getFullYear()})`)
     expect(shape(await start(at(DATA, list(FIXTURES)))).alone).toEqual([DATA])
-    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: "depends on the date" })
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: FIRST_RED })
+    expect([kept().includes("\nhow it ran: with the date moved ahead; "), readdirSync(redOutputsOf(store)).length]).toEqual([true, 1])
+    expect(out).toContainEqual(expect.stringMatching(new RegExp(`^ > \\|unit\\| ${DATA} was red after \\d+ms with the date moved ahead, its output is in .*; a second try follows$`)))
     test(DATA, `  expect(new Date().getFullYear()).toBe(${new Date().getFullYear()}) // changed`)
     expect(shape(await start(at(DATA, { ...list(FIXTURES), clock: true }))).alone).toEqual([DATA])
     expect(readRecord(store, DATA)).toMatchObject({ none: null })

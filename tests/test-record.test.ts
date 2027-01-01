@@ -5,7 +5,7 @@ import path from "node:path"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { present } from "./support/present.ts"
 import {
-  buildTracer, changedParts, committed, completeList, differences, dropRecord, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
+  buildTracer, changedParts, committed, completeList, differences, dropRecord, FIRST_RED, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, whyNoRecord, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 import { wronglyLeftOut } from "./support/settings-left-out.ts"
@@ -1340,7 +1340,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
   })
 
   /** The test file has just been written: later than one clock tick before the run is a change during it. */
-  const measured = async (file: string, by = tracer, more: { limitMs?: number } = {}) => {
+  const measured = async (file: string, by = tracer, more: Partial<Parameters<typeof measure>[0]> = {}) => {
     await new Promise((resolve) => setTimeout(resolve, 40))
     return measure({ root, file, settings, shared: "tools", tracer: by, ...more })
   }
@@ -1647,8 +1647,8 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
   })
 
   it.each([
-    ["the date", "  expect(new Date().getTime()).toBeLessThan(Date.UTC(2028, 0, 1))", "depends on the date"],
-    ["the date, in a program it starts", '  expect(Number(execFileSync(process.execPath, ["-p", "Date.now()"], { encoding: "utf8" }))).toBeLessThan(Date.UTC(2028, 0, 1))', "depends on the date"],
+    ["the date", "  expect(new Date().getTime()).toBeLessThan(Date.UTC(2028, 0, 1))", FIRST_RED],
+    ["the date, in a program it starts", '  expect(Number(execFileSync(process.execPath, ["-p", "Date.now()"], { encoding: "utf8" }))).toBeLessThan(Date.UTC(2028, 0, 1))', FIRST_RED],
     ["git", '  expect(execFileSync("git", ["log", "--oneline"], { encoding: "utf8" })).not.toBe("")', "asks git about this repository"],
     ["the load", '  expect(fs.readFileSync("/proc/loadavg", "utf8")).not.toBe("")', "reads how busy the machine is (/proc/loadavg)"],
     ["luck: it is green at the second try", '  expect(1).toBe(1)\n})\nit("luck", { retry: 1 }, () => {\n  fs.appendFileSync(`${process.env.TMPDIR}/n`, "x")\n  expect(fs.readFileSync(`${process.env.TMPDIR}/n`, "utf8")).toHaveLength(2)', "a test was green only at a later try"],
@@ -1657,6 +1657,25 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
   ])("no key for a test that depends on %s", async (_, body, reason) => {
     test("no-key", body)
     expect(await measured("tests/no-key.test.ts")).toMatchObject({ none: reason, key: null })
+  })
+
+  it("a red first try is told before the second one, with what it said, and never counts as green (T-P6-575)", async () => {
+    const told: { output: string; file: string }[] = []
+    const firstRed = (run: { output: string; file: string }) => void told.push(run)
+    // Red by luck, and not by the date: nothing says that the date is the cause.
+    const marker = path.join(dir, "tried")
+    test("luck", `  const again = fs.existsSync(${JSON.stringify(marker)})\n  fs.writeFileSync(${JSON.stringify(marker)}, "")\n  expect(again, "the first try says this").toBe(true)`)
+    const record = green(await measured("tests/luck.test.ts", tracer, { firstRed }))
+    expect(record).toMatchObject({ key: null, none: expect.stringContaining(FIRST_RED) })
+    expect(JSON.stringify(record)).not.toContain("the first try says this")
+    expect(told).toEqual([expect.objectContaining({ file: "tests/luck.test.ts", ending: "exit code 1", output: expect.stringContaining("the first try says this") })])
+    // Red both times is red, and the first is told too.
+    test("luck", '  expect(1, "both tries").toBe(2)')
+    expect(await measured("tests/luck.test.ts", tracer, { firstRed })).toMatchObject({ red: expect.stringContaining("both tries") })
+    expect(told).toHaveLength(2)
+    test("luck", "  expect(1).toBe(1)")
+    expect(green(await measured("tests/luck.test.ts", tracer, { firstRed })).key).not.toBeNull()
+    expect(told).toHaveLength(2)
   })
 
   it("no key for a green file with a test that was skipped", async () => {
@@ -1818,6 +1837,20 @@ afterAll(() => fs.writeFileSync("data/ended", ""))\n`)
     const outputs = redOutputsOf(path.join(dir, "store"))
     expect(readdirSync(outputs).length).toBeGreaterThan(0)
     for (const name of readdirSync(outputs)) expect(readFileSync(path.join(outputs, name), "utf8"), name).toContain("\nend of the run: exit code 1\n")
+  }, 120_000)
+
+  it("measure keeps the output of a red first try, with its commit and the load, and says where (T-P6-575)", () => {
+    install()
+    test("dated", '  expect(new Date().getTime(), "what the first try said").toBeLessThan(Date.UTC(2028, 0, 1))')
+    const run = cli("measure", "tests/dated.test.ts")
+    expect(run, run.text).toMatchObject({ status: 0 })
+    const outputs = redOutputsOf(path.join(dir, "store"))
+    const [name, ...more] = readdirSync(outputs)
+    expect([name, more]).toEqual([expect.stringMatching(/^tests__dated\.test\.ts\..*\.first-try\.txt$/), []])
+    expect(run.text).toMatch(/first try of tests\/dated\.test\.ts red after .* with the date moved ahead, its output is in .*; a second try follows/)
+    expect(run.text).toContain(`: ${FIRST_RED}`)
+    expect(run.text).toContain("1 measured, 0 red")
+    expect(readFileSync(path.join(outputs, name!), "utf8")).toMatch(/^tests\/dated\.test\.ts, red alone after \d+ ms\ncommit: [0-9a-f]{40}[^\n]*\nload of the machine during the run: \d[^\n]*\nend of the run: exit code 1\nhow it ran: with the date moved ahead; [^\n]*\n\n[^]*what the first try said/)
   }, 120_000)
 
   it.runIf(overlays)("prove: a complete list is the same with everything else spoiled", () => {

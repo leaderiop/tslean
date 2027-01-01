@@ -53,13 +53,13 @@ import { prepareModules, sharedBy } from "./shared-modules.mjs"
 import { isOverdue, keepMix, LATE_MS, listOf, LONG_ON_THE_LIST_MS, mayBeListed, noteCompared, noteFull, noteWrong, readNet, stateOf, writeNet } from "./net.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
-import { buildTracer, changedParts, commitOf, dropRecord, endingOf, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
+import { buildTracer, changedParts, commitOf, dropRecord, endingOf, FIRST_RED, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
 import { clearRuns } from "./temporary-room.mjs"
 
 /** Why a green run can have no key and the next one with the same inputs has one: something was made or built at the moment when it was looked at. */
 const CHANCE = /^(?:looks behind mounts at a file whose place here is not known \(.*\)|read a build of Lean that is not made from the sources(?: \(.*\))?|.* changed while it ran)$/
-/** Not of a run alone as it is made here: it was green only with another date, or at a later try. */
-const NOT_ALONE = ["depends on the date", "a test was green only at a later try"]
+/** Not of a run alone as it is made here: it was green only with another date, or at a later try. Older records say the first in other words. */
+const NOT_ALONE = [FIRST_RED, "depends on the date", "a test was green only at a later try"]
 const isChance = (none) => none.split("; ").every((reason) => CHANCE.test(reason))
 
 /** The state of the list of recordings that the test `file` asks for (`requestsFile` of `packages/translate/test/support/recorded-program.ts`). */
@@ -520,9 +520,13 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     const { green, output, spent, ms, counts, retried, memory, ended } = await runAlone({ root, file, settings: files.get(file), env, signal, clock: declared[file]?.clock !== true, limitMs: limitOf(longestOf(file)) })
     return { file, ms, counts, memory, none: retried > 0 ? `${none}; a test was green only at a later try` : none, ...(green ? {} : { red: output.slice(-4000), output, spent, ending: endingOf({ ended, counts }) }) }
   }
+  const firstRed = (red) => {
+    const kept = keepRedOutput(directory, { ...red, commit: commitOf(root), loads: loadsDuring(load.samples, [red.startedAt, red.startedAt + red.ms]) })
+    log(` > |${files.get(red.file).project}| ${red.file} was red after ${red.ms}ms with the date moved ahead, ${kept}; a second try follows`)
+  }
   const run = async ({ file, plain }) => {
     running.set(file, Date.now())
-    const once = plain !== undefined ? () => runPlain(file, plain).catch((error) => ({ red: error.message })) : () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, limitMs: limitOf(longestOf(file)), declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const once = plain !== undefined ? () => runPlain(file, plain).catch((error) => ({ red: error.message })) : () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, firstRed, limitMs: limitOf(longestOf(file)), declared, modules, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const record = await once()
     const since = running.get(file)
     const took = Date.now() - since

@@ -29,7 +29,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { harmSince } from "./memory-scope.mjs"
 import { git, sha256 } from "./record-key.mjs"
-import { ABSENT, changedDuring, changedSince, commitOf, endingOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
+import { ABSENT, changedDuring, changedSince, commitOf, endingOf, FIRST_RED, firstRedOf, keyMaker, measure, runAlone, runEnvironment, settingsText, staticImports, worktree } from "./test-record.mjs"
 
 const VERSION = sha256(readFileSync(fileURLToPath(import.meta.url)))
 
@@ -339,7 +339,7 @@ export function startViews(root, directory, textOf = () => SPOILED) {
  * Runs a file that is declared with `reads` in its view, and returns its record as `measure` does. A skipped test may be one that cannot
  * run in a view: then there is no key.
  */
-async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, kills, limitMs }) {
+async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, kills, limitMs, firstRed }) {
   const harm = harmSince(kills)
   // Before the view is made: it holds the texts of now, and a change after this moment ends the key.
   const startedAt = Date.now()
@@ -360,7 +360,8 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   const none = []
   let run = await inView({}, declared.clock !== true)
   if (!run.green && declared.clock !== true && run.spent === null) {
-    none.push("depends on the date")
+    none.push(FIRST_RED)
+    firstRed?.(firstRedOf(file, run))
     run = await inView({}, false)
   }
   const read = { ...list, installed: [], seen: new Map(), startedAt }
