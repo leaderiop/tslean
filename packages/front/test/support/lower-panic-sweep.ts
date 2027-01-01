@@ -366,6 +366,38 @@ export function differences(a: Run, b: Run): string[] {
   return parts.filter((part) => text(a[part]) !== text(b[part]))
 }
 
+/** The name of an anonymous record ends in the digest of its fields; no declaration can have such a name. */
+const ANONYMOUS = /-[0-9a-f]{12}$/
+
+/** An anonymous object type with the fields of one record that the program names is given that record. When the panic refuses the record, the
+ * type is a record of its own with the same fields: no value changes. Says so of a name of the unfaulted run and one of the faulted run,
+ * and of nothing else: the named record was accepted and is refused now, the other one is anonymous and new, and the two are written the
+ * same but for their names, so with the same fields, in the same order, each as optional as it was. */
+function movedToAnonymous(base: Run, faulty: Run): (named: unknown, anonymous: unknown) => boolean {
+  const content = (text: string): string => {
+    const { id: _id, name: _name, ...rest } = JSON.parse(text) as Record<string, unknown>
+    return JSON.stringify(rest)
+  }
+  return (named, anonymous) => {
+    if (typeof named !== "string" || typeof anonymous !== "string") return false
+    const was = base.items.get(named)
+    const now = faulty.items.get(anonymous)
+    if (was === undefined || now === undefined || base.items.has(anonymous) || !ANONYMOUS.test(anonymous)) return false
+    return (faulty.outcomes[named] ?? "").startsWith("refused:") && (JSON.parse(was) as { k?: unknown }).k === "record" && content(was) === content(now)
+  }
+}
+
+/** Two items are the same but for references (`{ k: "ref", decl }`) that `moved` explains. */
+function sameButFor(moved: (was: unknown, now: unknown) => boolean, was: unknown, now: unknown): boolean {
+  if (typeof was !== "object" || typeof now !== "object" || was === null || now === null) return was === now
+  const [before, after] = [Object.entries(was), Object.entries(now)]
+  const reference = !Array.isArray(was) && (was as { k?: unknown }).k === "ref" && (now as { k?: unknown }).k === "ref"
+  return Array.isArray(was) === Array.isArray(now) && before.length === after.length && before.every(([key, value], at) => {
+    const [other, held] = after[at]!
+    return key === other && (sameButFor(moved, value, held) || (reference && moved(value, held)))
+  })
+}
+
 /** What a panic may not do: leave a declaration accepted with a lowered fragment
  * other than the unfaulted one, or accept what was refused. Refusing is loud. */
 function violations(base: Run, faulty: Run): string[] {
@@ -386,9 +418,11 @@ function violations(base: Run, faulty: Run): string[] {
     if (now === undefined && !faulty.items.has(decl) && newlyRefused) continue
     out.push(`${decl.split("#")[1]}: ${outcome} -> ${now}`)
   }
+  const moved = movedToAnonymous(base, faulty)
   for (const [id, text] of faulty.items) {
     const was = base.items.get(id)
     if (was === text) continue
+    if (was === undefined ? [...base.items.keys()].some((named) => moved(named, id)) : sameButFor(moved, JSON.parse(was), JSON.parse(text))) continue
     // An item the unfaulted run did not have, that no item the unfaulted run had names (transitively), is an orphan: the anonymous
     // records and unions a refused declaration's reference or alias were mapped as before it was refused. It changes no accepted
     // fragment (a reader that named it would differ, and is reported on its own) and nothing refers to it.

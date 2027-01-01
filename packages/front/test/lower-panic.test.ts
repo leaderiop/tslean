@@ -88,6 +88,45 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(entryFailures(fine, { ...fine, items: new Map([["v:m#f", '{"uses":"t:m#New"}'], ["t:m#New", "{}"]]) })).toEqual([expect.stringContaining("lowered fragment differs"), expect.stringContaining("lowered fragment differs")])
   })
 
+  describe("an anonymous type that had the name of a record that the panic refuses", () => {
+    const [USER, NAMED, ANONYMOUS] = ["t:m#User", "t:m#Named", "t:m#RecordV-0123456789ab"]
+    const V = { name: "v", type: { k: "str" }, optional: false }
+    const W = { name: "w", type: { k: "num" }, optional: false }
+    const record = (id: string, fields: readonly object[], more: object = {}): [string, string] => [id, JSON.stringify({ k: "record", id, name: id.split("#")[1], fields, exact: true, ...more })]
+    const user = (decl: string, more: object = {}): [string, string] => record(USER, [{ name: "held", type: { k: "ref", decl }, optional: false, ...more }])
+    const union = (id: string): [string, string] => [id, JSON.stringify({ k: "union", id, name: id.split("#")[1], tagField: "kind", variants: [] })]
+    const ran = (outcomes: Run["outcomes"], ...items: [string, string][]): Run => ({ outcomes, items: new Map(items), externals: new Map(), program: "", calls: 0, keys: [], threw: false })
+    const accepted = { [USER]: "typeOnly:", [NAMED]: "typeOnly:" }
+    const refusing = { ...accepted, [NAMED]: "refused:TSL-E241" }
+    const base = ran(accepted, user(NAMED), record(NAMED, [V, W]))
+
+    it("is a record of its own with the same fields", () => {
+      expect(entryFailures(base, ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, W])))).toEqual([])
+    })
+
+    it.each<[string, Run, Run?]>([
+      ["a field of another type", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, { ...W, type: { k: "str" } }]))],
+      ["a field of another name", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, { ...W, name: "x" }]))],
+      ["a field less", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V]))],
+      ["a field more", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, W, { ...W, name: "x" }]))],
+      ["another order of the fields", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [W, V]))],
+      ["a field that is optional", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, { ...W, optional: true }]))],
+      ["a field that admits undefined", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, { ...W, admitsUndefined: true }]))],
+      ["a constant", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, W], { constants: [{ name: "kind", value: "a" }] }))],
+      ["a named record that is not refused", ran(accepted, user(ANONYMOUS), record(NAMED, [V, W]), record(ANONYMOUS, [V, W]))],
+      ["a named record that was no item", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, W])), ran(accepted, user(NAMED))],
+      ["another declared record", ran({ ...refusing, "t:m#Other": "typeOnly:" }, user("t:m#Other"), record("t:m#Other", [V, W]))],
+      ["an anonymous record that was there before", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, W])), ran(accepted, user(NAMED), record(NAMED, [V, W]), record(ANONYMOUS, [V, W]))],
+      ["no such record", ran(refusing, user(ANONYMOUS))],
+      ["a change beside the reference", ran(refusing, user(ANONYMOUS, { optional: true }), record(ANONYMOUS, [V, W]))],
+      ["a part of another name", ran(refusing, [USER, JSON.stringify({ k: "record", other: { k: "ref", decl: ANONYMOUS } })], record(ANONYMOUS, [V, W])), ran(accepted, [USER, JSON.stringify({ k: "record", held: { k: "ref", decl: NAMED } })], record(NAMED, [V, W]))],
+      ["a union", ran(refusing, user(ANONYMOUS), union(ANONYMOUS)), ran(accepted, user(NAMED), union(NAMED))],
+      ["a name that is no reference", ran(refusing, [USER, JSON.stringify({ k: "union", record: ANONYMOUS })], record(ANONYMOUS, [V, W])), ran(accepted, [USER, JSON.stringify({ k: "union", record: NAMED })], record(NAMED, [V, W]))],
+    ])("and is reported with %s", (_what, faulty, unfaulted = base) => {
+      expect(entryFailures(unfaulted, faulty)).toContainEqual(expect.stringMatching(/^User: lowered fragment differs/))
+    })
+  })
+
   it("the scan flags the enumeration of a lazy fact set outside certain, not inside it", () => {
     expect(bareRead("const facts = [...certain(() => walk.adapter.typeFacts(type))]")).toBe(true)
     expect(bareRead("const facts = certain(() => [...walk.adapter.typeFacts(type)])")).toBe(false)

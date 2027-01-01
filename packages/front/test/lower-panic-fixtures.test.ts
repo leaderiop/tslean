@@ -23,6 +23,24 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     expect(failures).toEqual([])
   }, 300_000)
 
+  // The anonymous type of this project has the name of the interface beside it. A panic at the interface leaves it a record of its own.
+  it.skipIf(NARROWED)("a read that refuses a record leaves the anonymous types that had its name their fields", async () => {
+    const target = { fixture: "panic-named-record" }
+    const id = `t:packages/front/test/fixtures/${target.fixture}/input.ts#`
+    const holders = [`${id}AroundTrue`, `${id}AroundFalse`]
+    const base = await run(target, undefined, true)
+    expect(holders.map((holder) => base.items.get(holder)?.includes(JSON.stringify(`${id}Named`)))).toEqual([true, true])
+    const failures: string[] = []
+    let moved = 0
+    for (let at = 0; at < base.keys.length; at++) {
+      const faulty = await run(target, at, false)
+      failures.push(...entryFailures(base, faulty).map((text) => `read ${at}, ${base.keys[at]}: ${text}`))
+      if (holders.every((holder) => faulty.items.get(holder)?.includes(`${id}RecordVW-`))) moved++
+    }
+    expect(failures).toEqual([])
+    expect(moved).toBeGreaterThan(0)
+  }, 300_000)
+
   // One signature of the package says that any function can stand there, the other that its method does: each question about the two is asked here.
   it.skipIf(NARROWED)("no question about a package's type loses the signature that lets nothing through (T-P6-327)", async () => {
     const target = { fixture: "panic-visible-calls", package: "overloads" }
