@@ -30,10 +30,14 @@ touches:
   - "packages/drt/src/tsrunner.ts"
   - "packages/drt/src/without-runner.ts"
   - "packages/drt/test/other-kind.test.ts"
+  - "packages/front/src/no-prototype.ts"
   - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/ownership/made-by-program.ts"
   - "packages/front/src/ownership/value-kind.ts"
   - "packages/front/test/fixtures/primitive-or-record-union/input.ts"
+  - "packages/front/test/fixtures/keys-of-a-record/refused.ts"
   - "packages/front/test/fixtures/record-kind/**"
+  - "packages/front/test/keys-of-a-record.test.ts"
   - "packages/front/test/ownership-integration.test.ts"
   - "packages/front/test/primitive-or-record-union.test.ts"
   - "packages/front/test/record-kind.test.ts"
@@ -41,6 +45,8 @@ touches:
   - "packages/translate/test/fixtures/unknown-element-nil-test/input.ts"
   - "packages/translate/test/record-claimed-as-text.test.ts"
   - "packages/translate/test/recorded/**"
+  - "packages/tsir/src/index.ts"
+  - "packages/tsir/src/kind-entries.ts"
   - "spec/changes/CCR-EL-851.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
@@ -77,6 +83,33 @@ TypeScript accepts both calls without a cast: `isList(Object.assign([1], { id: 1
 The same way as for unions. Every question about the KIND of a value with a record type whose answer the model takes from the type gets the located entry at the theorem, in words that exclude a list, a function and a boxed primitive ("is an ordinary object"). Where the value can only come from the program itself there is no entry, if the front end refuses every flow of such a value into the record (`TSL-E305`), and that is shown for all flows.
 
 **The rows of gate 0 (T-P6-857, 2027-01-01).** The study moves from `gate0/` to `tests/fixtures/gate0/`, so each path `gate0/…` in this file is there now. The rows of this task in `rows.mjs`: `t01` `isList_never`, `kind_always` (G0-1). Each is red until the declaration is refused or the theorem names why. `TZ=UTC node scripts/low.mjs -- node --experimental-strip-types tests/fixtures/gate0/all.mjs --part t01`, with Node 22.22.0. Where the entry says it in other words, `words` of the row is changed, and the reviewer reads the words against the value in `node.spec`.
+
+## Where a value comes from (coordinator, 2027-01-01, after the review of 7c0aab33e)
+"Made by the program" is a closed list (`ownership/made-by-program.ts`): every source of the value has to be on it, and what is not on it comes from outside. The list follows the TSIR grammar (`schema.ts`), and the test
+`packages/front/test/record-kind.test.ts` has two tables that are total over `TsirExpr["k"]` and `TsirStmt["k"]` (`GIVES`, `BINDS`), so a new kind of node does not compile until somebody has looked at it.
+
+| What gives a value | Made by the program | Row |
+|---|---|---|
+| parameter, also assigned again | never | `assumedListOfRecord`, `assumedParameterWritten`, `ofParameterWritten` |
+| variable of a `for…of`, also assigned again | never | `assumedLoopWritten`, `ofLoopWritten` |
+| `let` / `const`, with or without a first value | each value it is given is | `assumedLetLater`, `knownLetLater`, `knownAbsentFirst` |
+| assignment: in `if`, a loop, `switch`, `catch`, `finally`, chained, `??=`, `&&=` | as the name | `assumedWritten`, `assumedForInit`, `assumedForUpdate`, `assumedCase`, `assumedCatch`, `assumedFinally`, `assumedChain`, `assumedAbsentAssigned`, `assumedAndAssigned` |
+| default of a parameter, of a field or of an element | no: the other side is from outside | `assumedDefault`, `assumedFieldDefault`, `assumedItemDefault` |
+| field, element, `yield*` | never | `assumedField`, `assumedHeld`, `assumedElement`, `assumedKindOfYielded` |
+| `?:`, `&&`, `||`, `??`, a cast | each side is | `assumedOneWay`, `knownBothWays`, `assumedCast`, `knownCast` |
+| literal of a list or an object, spread | yes | `knownLiteral`, `knownCopy`, `knownGivenLiteral` |
+| call of a function of the program, constructor | each `return` is | `assumedCall`, `knownResult`, `knownAgain`, `knownNew` |
+| call of a function that is given, external | never | `assumedCallOfGiven`, `assumedAt` |
+| built-in | it makes the value, or gives one back that is | `knownGivenSplit`, `knownSorted` |
+| elements that `flat` asks for | of a literal and of `map` only; not after `fill`, and not of a name | `assumedFilled`, `knownFlat` |
+| what a `catch` binds | it is an `unknown`, which holds its kind | |
+| assignment by a pattern, `for (q of …)`, assignment in a closure or to a parameter of a lambda, variable of a module, rest of a pattern, call of a function at its place, `Object.freeze`, `Object.assign` | refused | `no-way.ts`, 13 rows |
+
+What has happened to the value since does not matter for its kind: nothing makes an array, a function or a primitive of an object that is there (`knownHandedOut`, whose caller sets another prototype). For the keys it does:
+`Object.hasOwn` is accepted only for a name that is never used but to read it (`givenAway`, T-P6-786), so one that was handed out is refused (`ofHandedOut`, `ofPassed`, `ofReturned`, `ofKept`).
+
+**On main before this task:** `own = (o: Dict, k: string, b: boolean) => { if (b) o = { a: 1 }; return Object.hasOwn(o, k) }` was accepted, and `own {a: 1} "k" false = false` PROVEN with no located entry; Node gives `true` for
+`Object.defineProperty({ a: 1 }, "k", { value: 1 })` (run on 8e4e6977f).
 
 ## Instructions
 1. **The table, before the code.** Every question (`typeof`, `Array.isArray`, `instanceof`, what narrowing makes of them, `in`, spread, `Object.keys` and its like, `JSON.stringify`, template text, `==` with a primitive) against every type whose value can be of another kind (a record, a class, a dictionary, a tuple, a function type with fields), with Node beside it. What is PROVEN and false beyond the two goes to the coordinator first.
