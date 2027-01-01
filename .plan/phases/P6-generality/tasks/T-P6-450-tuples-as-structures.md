@@ -208,3 +208,40 @@ The coordinator chose (b). The prototype is the translator itself: one function 
 - Two more places than in the note build a tuple: `Effect.all` (`effect.ts`), and the answers of a callback in the oracle (`oracle.ts`), which the library takes as a product.
 
 No trial needs another form below the limit. Not shown yet: values against Node, `JSON.stringify` of a structure (the front end refused my program), the equality of the recordings and the goldens, 4.38.0-rc2 with the prototype.
+
+### 2027-01-01T12:07Z · obj-O1 · claimed → review
+- Did: a tuple of more than 589,823 parts, with two members at the least that have parts, is a structure `Tuple_<n>_<hash>` with `fst` and `snd`. `packages/translate/src/tuple-forms.ts` is the one place that decides, and literals, patterns, conversions, narrowing, `Effect.all`, codecs, the oracle, JSON and the signatures of external calls ask it. The bound is an argument there; the package exports `index.ts` alone, so no user can change it. `TSL-E500` stays for function types and library types. Text: EL-COMP-008, EL-COMP-016, CCR-EL-833.
+- Before our own definitions that take a structure apart stands `set_option maxHeartbeats 1000000 in`, a finite number, and never before a function of the program. A test holds that.
+
+**Lean 4.34.0 at the real bound**, final form of the codecs, processor seconds and the most memory. Programs of eleven functions, a record, lists, an optional parameter and the whole oracle; no error in any:
+
+| Program | Definitions | Oracle |
+| --- | --- | --- |
+| pairs, 19 levels | 49 s, 3.7 GB | 134 s, 5.8 GB |
+| pairs, 20 levels | 41 s, 3.4 GB | 93 s, 4.7 GB |
+| pairs, 30 levels | 50 s, 3.4 GB | 133 s, 4.8 GB |
+| triples, 20 levels | 35 s, 2.4 GB | 103 s, 3.6 GB |
+| five-tuples, 14 levels | 17 s, 2.1 GB | 73 s, 3.5 GB |
+
+On 4.38.0-rc2: triples of 20 levels 23 / 69 s, pairs of 30 levels 44 / 80 s, and the program of the low bound, no error. These builds came before the last two changes, of the signatures of external calls. The large programs have no external call.
+
+- **Values against Node**, under a bound of 20 parts: 20 functions of a number (`#guard` of Node's answer, four arguments each), and nine requests in the protocol of `drt`, among them a recursive record. At the real bound nothing is compared with Node: `drt` draws no value of that size. The functions of `externals.ts` are type-checked by Lean and not run, as an external has no value there.
+- **Nothing smaller changes:** of 622 recordings 19 have no program, and 600 of the other 603 give the same bytes as the base 086dffbbb. The three: `shared-types` with 30 levels has structures now, and two programs of refused functions have a message without the hint at this task. The golden program (53 modules, 108 files) and the 161 files of the corpus are byte-identical. The 24 `fixtures/golden/*.lean` are of the old `effect-lean emit` and say nothing here. My earlier count of 607 had the 19 in it.
+- **Found on the way:**
+  - The front end took twice the time for each further level in `JSON.stringify` of a deep tuple, on main too (5.6 s at 21 levels). It keeps the shapes now: 0.8 s at 30 levels, refused as before (`TSL-E305`).
+  - The codecs as functions of our library cost 2.4 times the time and the memory (triples, oracle: 265 s and 8.7 GB against 103 s and 3.6 GB). They are written inline. Commit "the bound parts of a codec ... say their types" came from a wrong guess of mine about that cost; the types are as in the trials and stay.
+  - A pair of two different large tuples in an external call was a product in the signature and a structure in the value, which Lean refuses. It is a type variable now, with the digest of what it hides.
+- Tests: `tuple-structures.test.ts` is new. In `large-types.test.ts` the rows about refused pairs are about functions now, or gone, since pairs are not refused; one row builds the largest product. In `shared-types.test.ts` the pattern of a signature allows a third variable.
+- Acceptance:
+  - on 4ce7f51b2: `vitest run` of `shared-types`, `tuple-structures`, `externals`, `mutation-emit-shapes`, `large-types` → 130 passed; `guards` 538, `source-readers` 381, `source-rows` 91, `test-lists` 14 passed
+  - after it, only names in the plan and of the provenance file changed: `spec-changes --check`, `check-fixture-provenance` and the 16 static steps → green
+  - on 78ed87d2d, before the digest: the whole of `packages/tsir` → 2,753 passed; `record-tsir --check` → 622 as the front end gives them; the other near tests → 337 of 338, the red one is the signature that the digest repairs
+- Tree: 5696433fe1290f133b8e503eafca5fcbf9297241 before this entry; base 086dffbbb
+- Baseline-only: no
+- Probes: none; no mutation run (D-21)
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: the commits of `tsl/T-P6-450`
+- Deviations: none
+- Open: the whole suites of front, translate, cli and drt were not run by me; they come from the gate. JSON of a structure at the real bound cannot be reached: the value would have to be written out as one literal. A record that holds a structure derives no `Repr` and `BEq`.
+- Next: `lean/TsLean/Lib/Json.lean` has one definition more, so the records of Lean runs end.
