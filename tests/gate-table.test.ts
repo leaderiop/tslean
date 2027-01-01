@@ -9,6 +9,7 @@ import { recorded } from "../scripts/lib/made-record.mjs"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, figuresIn, OPEN } from "../scripts/lib/qadi-figure.mjs"
 import { TS_LEAN_FILES, TSLEAN_FILES } from "../scripts/lib/step-record.mjs"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
+import { staticImports, worktree } from "../scripts/lib/test-record.mjs"
 import { outputOf } from "./support/run-command.mjs"
 
 /** The table of the gate before a merge (T-P6-385). It asks this repository which files there are; the runner is tested in the other files of the gate. */
@@ -571,6 +572,18 @@ describe("the table (T-P6-385)", () => {
     expect(old("guards", ".plan/TRACKER.md")).toBe(false)
     expect(old("guards", "docs/a.md")).toBe(true)
     expect(old("plan-state", ".plan/TRACKER.md")).toBe(true)
+  })
+
+  it("no test that runs a gate in a small repository loads the lists of this table: a new name in one would run them all, for minutes (T-P6-815)", () => {
+    const tree = worktree(".")
+    const loaded = (file: string): string[] => [...staticImports(tree, file)]
+    const worlds = globSync("tests/*.test.ts").filter((file) => loaded(file).includes("tests/support/gate-world.ts"))
+    expect(worlds.length).toBeGreaterThan(5)
+    // The repositories get what the helper names with the root of this one.
+    const given = [...readFileSync("tests/support/gate-world.ts", "utf8").matchAll(/path\.join\(ROOT, "([^"]+)"\)/g)].map(([, file]) => file!)
+    expect(given).toContain("scripts/lib/gate-words.mjs")
+    for (const file of [...worlds, ...given]) expect(loaded(file), file).not.toContain("scripts/lib/gate-rules.mjs")
+    expect(loaded("scripts/gate.mjs"), "what does load them").toContain("scripts/lib/gate-rules.mjs")
   })
 
   it("every maker names a check of the table (T-P6-443)", () => {
