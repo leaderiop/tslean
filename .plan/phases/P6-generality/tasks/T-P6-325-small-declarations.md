@@ -47,7 +47,7 @@ touches:
   - "packages/translate/test/recorded/**"
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/census/qadi-e2e.json"
-  - ".reports/tsl/census/generality.json"
+  - ".reports/tsl/census/generality/census.json"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
