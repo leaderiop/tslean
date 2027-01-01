@@ -169,3 +169,8 @@ A wrong record can let something through to GitHub for up to 30 hours and the le
 - Four rows, in throwaway repositories: ended just after git has moved main and before the commit of the trackers, each with the first gate signalled and with the whole group of the second one, as the end of a scope does it. All four are red with `scripts/gate.mjs` of 50065582e: the log says REFUSED.
 - `tests/gate-together.test.ts`, "main gains a commit of a branch while the merge waits for its lock", asked that no revert command is printed at all, and was red for the new one. It now asks for exactly that one command, whose range begins at the commit that main had by then: nothing of somebody else is in it.
 - Not covered: SIGKILL of git itself in the middle of the merge. And a limit that was there before: when git is ended after it has written files and before it has moved main, main stays, the log rightly says REFUSED, and the primary checkout can be left with changed files.
+
+### 2027-01-01T10:10Z · a091-successor-2 · note, amended by T-P6-817
+- **The net was never full.** Three green complete checks of main in a row did not fill it (7a4aca026, f9120ec8a, 24a358019), since files without a usable record held it open, the last time 47 where 46 may. So main compared everything again after each pause of 6 hours, and not once in 36.
+- **From the merge of T-P6-817 on:** a green complete check fills the net; the files without a usable record go on the list of T-P6-791, whose length is said in every check and is bounded by a tenth of all files; and a part may start beside a landing 30 hours after the net was last full. "It cannot starve" stays true, with 30 hours in that case.
+- The rules and their rows are in the file of T-P6-817.
