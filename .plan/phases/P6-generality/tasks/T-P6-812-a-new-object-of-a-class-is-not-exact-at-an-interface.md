@@ -3,7 +3,7 @@ id: T-P6-812
 title: "A new object of a class counts as one without further keys: a method or a getter that the class has is read through an interface, and Lean gives the value of an absent field"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T07:48Z
 size: S
@@ -57,10 +57,10 @@ Accepted, and Lean does not give Node's 8. A getter `z` read as `x.z ?? 7` gives
 
 ## Acceptance criteria
 
-- [ ] Each form of the plan is shown against Node: the value of Lean is that of Node, or the program is refused
-- [ ] Rows for the plain forms, red before the repair; a harmless conversion of an instance stays accepted
-- [ ] What is newly refused in qadi and in `fixtures/generality` is counted
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] Each form of the plan is shown against Node: the value of Lean is that of Node, or the program is refused
+- [x] Rows for the plain forms, red before the repair; a harmless conversion of an instance stays accepted
+- [x] What is newly refused in qadi and in `fixtures/generality` is counted
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -88,3 +88,14 @@ Accepted, and Lean does not give Node's 8. A getter `z` read as `x.z ?? 7` gives
 - Deviations: none
 - Open: T-P6-342 lets the same through the rows of `Effect`; it goes on top of this task and asks the same question there.
 - Next: review, then the gate of landing place 1.
+
+### 2027-01-01T09:00Z · obj-O5 (reviewer) · review → done (b80fbb95b)
+- **Read:** the whole difference of source, tests, fixture and specification on 0b5c0a3b2, the added rows on 8e1420dda, and that b80fbb95b differs from it in this file only. No finding is left.
+- **The false result:** in real Lean, before the repair, `plainMethod` (`const k: N = new G(); return ask(k)`) gave 7 where Node gives 8, on the sources of T-P6-342, whose base accepts that program too. The repair is narrower than the one that I had tried (each instance of a class with any method): an instance without the asked name stays accepted.
+- **Own programs:** about 50, each in Node beside the verdict of the front and of the translator. None is accepted with a wrong value. Beyond the forms of the handoff: a predicate (TSL-E500 in the translator), a static method that returns an instance, a field that holds one, `map` with a written result type, `??`, a default of a parameter, a function inside an option, a pattern with a default, a loop, `try`.
+- **Own mutants:** nine. Six are killed by the two test files of the front (five at once, among them each step of the follower; `toJSON is any key` by `instance-with-to-json`). `only the first class` and `only the last class` lived on 0b5c0a3b2 and are killed by the rows added since. One is equivalent: the lambda branch without `open !== undefined`, since no rule calls a lambda exact.
+- **Run here on 8e1420dda:** both files named `exact-prototype-keys`, real Lean included: 4 tests green.
+- **Taken from the handoff, not repeated:** the generated programs, the panic sweep, and the count on qadi and `fixtures/generality`.
+- **Recordings:** `record-tsir --check` on 8e1420dda, the same sources: all 617 are what the front end gives.
+- **Suites: run by landing place 1, not by me,** on b2c94f04f (main 69c3d4596 with T-P6-806, 511, 804, 811 and this task): 28 checks, none red. Front 378 files run and 26 taken over from green runs; translate 36 and 425; cli 98 and 30; drt 3 and 48; `recorded-tsir` green. The commits of this task are there as f8cf9180d and b2c94f04f, unchanged in source, tests and this file.
+- **Not run:** `pnpm check` and the files that the gate leaves to the check of main (the sentinel, §9.2); mutation tests.
