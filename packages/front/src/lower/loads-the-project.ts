@@ -40,28 +40,49 @@ interface Load {
 const isText = (word: Word | undefined): boolean => word?.kind === SyntaxKind.StringLiteral || word?.kind === SyntaxKind.NoSubstitutionTemplateLiteral
 const ENDS_A_VALUE: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateTail, SyntaxKind.RegularExpressionLiteral,
-  SyntaxKind.CloseParenToken, SyntaxKind.CloseBracketToken, SyntaxKind.CloseBraceToken, SyntaxKind.ThisKeyword, SyntaxKind.SuperKeyword, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NullKeyword,
+  SyntaxKind.CloseBracketToken, SyntaxKind.ThisKeyword, SyntaxKind.SuperKeyword, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NullKeyword,
   SyntaxKind.PlusPlusToken, SyntaxKind.MinusMinusToken,
 ])
-/** After a value a `/` divides, and elsewhere it begins a regular expression. After a `)` or a `}` it can do both; it is read as the first. The words after
- * `with` in the list of TypeScript (`type`, `of`) are names in JavaScript. */
-const dividesAfter = (word: Word | undefined): boolean => word !== undefined && (word.kind === SyntaxKind.Identifier || word.kind > SyntaxKind.WithKeyword || ENDS_A_VALUE.has(word.kind))
+/** After a word of these in `(…)` stands a statement. */
+const HEADS: ReadonlySet<string> = new Set(["if", "while", "for", "with"])
+/** A `{` after one of these begins a block or the body of something. */
+const BEFORE_A_BLOCK: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.SemicolonToken, SyntaxKind.CloseParenToken, SyntaxKind.CloseBraceToken, SyntaxKind.EqualsGreaterThanToken, SyntaxKind.ElseKeyword, SyntaxKind.DoKeyword, SyntaxKind.TryKeyword,
+  SyntaxKind.FinallyKeyword, SyntaxKind.CatchKeyword, SyntaxKind.StaticKeyword, SyntaxKind.Identifier,
+])
+const isMemberName = (words: readonly Word[], at: number): boolean => words[at - 1]?.kind === SyntaxKind.DotToken || words[at - 1]?.kind === SyntaxKind.QuestionDotToken
 
+/** The words of a file. A `/` after a value divides, and elsewhere it begins a regular expression, in which a quote begins no text. So each bracket is kept with what
+ * it is: after `if (x)` and after a block comes a statement, and after `(x)` and an object a `/` divides. */
 function wordsOf(text: string): readonly Word[] {
-  const scanner = createScanner(true, undefined, text)
+  const scanner = createScanner(true, undefined, text.replace(/^#!.*/, (line) => " ".repeat(line.length)))
   const words: Word[] = []
-  /** For each `{` that is open, whether it stands in a template. */
-  const open: boolean[] = []
+  const open: ("template" | "block" | "value")[] = []
+  /** Whether a statement comes after the last word, a `)` or a `}`. */
+  let ends = false
+  const opened = (kind: SyntaxKind): "block" | "value" => {
+    const [before, second] = [words.at(-1), words.at(-2)]
+    if (kind === SyntaxKind.OpenParenToken) return before !== undefined && !isMemberName(words, words.length - 1) && (HEADS.has(before.text) || (before.text === "await" && second?.text === "for")) ? "block" : "value"
+    if (before === undefined || BEFORE_A_BLOCK.has(before.kind)) return "block"
+    // `{ {`, and the `:` of a label or a `case`, in a block; `a: {` in an object.
+    return (before.kind === SyntaxKind.OpenBraceToken || before.kind === SyntaxKind.ColonToken) && open.at(-1) !== "value" ? "block" : "value"
+  }
+  const divides = (): boolean => {
+    const word = words.at(-1)
+    if (word === undefined) return false
+    if (word.kind === SyntaxKind.CloseParenToken || word.kind === SyntaxKind.CloseBraceToken) return !ends
+    if (isMemberName(words, words.length - 1) || word.kind === SyntaxKind.Identifier || ENDS_A_VALUE.has(word.kind)) return true
+    if (word.text === "await" || word.text === "yield") return false
+    // `for (const x of /a/…)`, and a name `of`. The other words after `with` in the list of TypeScript (`type`, `from`) are names in JavaScript.
+    if (word.text === "of") return !(words.at(-2)?.kind === SyntaxKind.Identifier || words.at(-2)?.kind === SyntaxKind.CloseBracketToken || words.at(-2)?.kind === SyntaxKind.CloseBraceToken)
+    return word.kind > SyntaxKind.WithKeyword
+  }
   for (let kind = scanner.scan(); kind !== SyntaxKind.EndOfFile; kind = scanner.scan()) {
-    if (kind === SyntaxKind.SlashToken || kind === SyntaxKind.SlashEqualsToken) {
-      if (!dividesAfter(words.at(-1))) kind = scanner.reScanSlashToken()
-    }
-    if (kind === SyntaxKind.OpenBraceToken) open.push(false)
-    if (kind === SyntaxKind.TemplateHead) open.push(true)
-    if (kind === SyntaxKind.CloseBraceToken) {
-      if (open.at(-1) === true) kind = scanner.reScanTemplateToken(false)
-      if (kind !== SyntaxKind.TemplateMiddle) open.pop()
-    }
+    if ((kind === SyntaxKind.SlashToken || kind === SyntaxKind.SlashEqualsToken) && !divides()) kind = scanner.reScanSlashToken()
+    if (kind === SyntaxKind.OpenBraceToken || kind === SyntaxKind.OpenParenToken) open.push(opened(kind))
+    if (kind === SyntaxKind.TemplateHead) open.push("template")
+    if (kind === SyntaxKind.CloseBraceToken && open.at(-1) === "template") kind = scanner.reScanTemplateToken(false)
+    if (kind === SyntaxKind.CloseBraceToken || kind === SyntaxKind.CloseParenToken || kind === SyntaxKind.TemplateTail) ends = open.pop() === "block"
     words.push({ kind, text: scanner.getTokenValue(), start: scanner.getTokenStart() })
   }
   return words
@@ -88,6 +109,10 @@ export function loadsOf(text: string): readonly Load[] {
       const from = isMember ? i - 3 : i - 1
       return words[from]?.kind === SyntaxKind.EqualsToken && words[from - 1]?.text === "require" ? [] : [{ name: undefined, start: word.start }]
     }
+    // `module["require"](…)`, and the word alone in a place where it can be a key of `module`.
+    if (isText(word) && word.text === "require" && before?.kind === SyntaxKind.OpenBracketToken && next?.kind === SyntaxKind.CloseBracketToken) return [{ name: undefined, start: word.start }]
+    // `const { require: load } = module` and `const m = module`: it has the loader under a name that nobody follows.
+    if (word.text === "module" && word.kind !== SyntaxKind.StringLiteral && before?.kind === SyntaxKind.EqualsToken && next?.kind !== SyntaxKind.DotToken) return [{ name: undefined, start: word.start }]
     if (word.text !== "require" || word.kind !== SyntaxKind.RequireKeyword || (isMember && words[i - 2]?.text !== "module")) return []
     if (next?.kind === SyntaxKind.OpenParenToken) return called()
     // `require.main === module` asks who was started, and `require.resolve` gives a path. Its `cache` has every module.

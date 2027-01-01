@@ -144,6 +144,9 @@ const LOADS: Readonly<Record<string, readonly [source: string, files: Readonly<R
   "a name that is computed": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `const at = "./a"\nexport const h = async () => (await import(at + ".ts")).L.push(3)\n` }, "2 3", "it loads a file under a name that is computed, which can be any file of the project (x.mjs:2:37)"],
   "`createRequire` under another name": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nexport const h = () => load("./a.ts").L.push(3)\n` }, "2 3", "under a name that is computed, which can be any file of the project (x.mjs:2:14)"],
   "a load between a regular expression and a template": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": "const of = 4\nconst q = of / 2, r = /[`'\"]/\nconst t = `${{ q }.q}${`}`}`\nexport const h = async () => (await import(`./a.ts`)).L.push(q)\n" }, "2 3", "it loads a.ts (x.mjs:4:37)"],
+  "a load after a regular expression with a quote, behind `if (…)`, a block and `await`": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": "if (true) /\"/.test(\"\")\n{ } /'/.test(\"\")\nconst o = { a: { b: 1 } / 2, c: (1) / 2 }\nconst w = async () => { await /`/ }\nexport const h = async () => (await import(\"./a.ts\")).L.push(3)\n" }, "2 3", "it loads a.ts (x.mjs:5:37)"],
+  "`module[\"require\"]`": [`import { h } from "./x.cjs"\n${L}${F}`, { "x.d.cts": DTS, "x.cjs": `exports.h = () => module["require"]("./a.ts").L.push(3)\n` }, "2 3", "under a name that is computed, which can be any file of the project (x.cjs:1:26)"],
+  "`require` taken out of `module`": [`import { h } from "./x.cjs"\n${L}${F}`, { "x.d.cts": DTS, "x.cjs": `const { require: load } = module\nexports.h = () => load.call(module, "./a.ts").L.push(3)\n` }, "2 3", "under a name that is computed, which can be any file of the project (x.cjs:1:27)"],
 }
 
 describe("code that nobody read", { timeout: 120_000 }, () => {
@@ -217,6 +220,7 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
   const KEEPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     "JavaScript that loads nothing of the project": { "x.mjs": `import { one } from "./y.mjs"\nimport { basename } from "node:path"\nexport const h = () => one\n`, "y.mjs": "export const one = 1\n" },
     "names in comments, in texts and of members": { "x.mjs": `// import "./a.ts"\n/* require("./a.ts") */\nconst o = { require: (x) => x, import: (x) => x, from: 1 }\nexport const h = () => o.require("./a.ts") + o.import("./a.ts") + 'import "./a.ts"' + \`require("./a.ts")\` + import.meta.url + typeof require\n` },
+    "`module.exports`": { "x.mjs": `import "./z.cjs"\nexport const h = () => 1\n`, "z.cjs": "const e = module.exports\nif (require.main === module) e.a = typeof module\nmodule.exports = { e }\n" },
     "`require.main` and `require.resolve`": { "x.mjs": `${REQUIRE}export const h = () => require.main === undefined && require.resolve("./a.ts")\n` },
     "a package that loads what nobody sees": { "x.mjs": `import "dyn"\nexport const h = () => 1\n`, "node_modules/dyn/package.json": '{ "name": "dyn", "version": "1.0.0", "type": "module", "main": "./i.js" }', "node_modules/dyn/i.js": "export const load = (x) => import(x)\n" },
     "no file behind the declaration": {},
