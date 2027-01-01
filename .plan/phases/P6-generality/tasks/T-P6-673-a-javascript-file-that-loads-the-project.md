@@ -22,6 +22,8 @@ touches:
   - "packages/front/test/code-out-of-a-package.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/CCR-EL-823.md"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/test/tsapi.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
