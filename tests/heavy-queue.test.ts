@@ -717,7 +717,11 @@ describe("the idle guard (T-P6-136)", () => {
     writeFileSync(path.join(slice, "low.scope", "cpu.weight"), "5\n")
     // More than any machine does: the group used every processor all the time, so 100/105 of what it used and of what was idle is there for a run.
     let used = 0
-    const use = () => writeFileSync(path.join(slice, "low.scope", "cpu.stat"), `usage_usec ${(used += 1e12)}\n`)
+    // In one step, as the kernel does: a reader between the emptying and the writing of a file would see a group that uses nothing (red under load, 2027-01-01).
+    const use = () => {
+      writeFileSync(path.join(dir, "cpu.stat.next"), `usage_usec ${(used += 1e12)}\n`)
+      renameSync(path.join(dir, "cpu.stat.next"), path.join(slice, "low.scope", "cpu.stat"))
+    }
     use()
     const timer = setInterval(use, 20)
     try {
