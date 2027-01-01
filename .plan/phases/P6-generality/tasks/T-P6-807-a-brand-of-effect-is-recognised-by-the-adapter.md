@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types/brand.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/adapters/effect-types.ts"
+  - "packages/front/src/types/class-shape.ts"
   - "packages/front/test/brand-of-effect.test.ts"
   - "packages/front/test/branded-string-intersection.test.ts"
   - "packages/front/test/fixtures/branded-string-intersection/**"
@@ -79,4 +80,18 @@ ccr: CCR-EL-820
 - Evidence: this branch
 - Deviations: 1. `spec/traceability.md` and the branded-string fixtures needed no change. 2. Not run here: the whole suites of front and translate (the gate's run counts, §9.2).
 - Open: none
+- Next: lands after T-P6-803.
+
+### 2027-01-01T06:29Z · obj-O7-rev-421 · review → review
+- Did: repair of the reviewer's finding. The TSL-E408 text held the checker's number of a member keyed by a symbol (`__@TypeId@403`), which differs between programs. `refuseUngovernedMember` names it by `memberPhrase` now, the one rule for it, exported from `types/class-shape.ts` (allowed by the coordinator; in `touches`).
+- Acceptance: `npx vitest run` over the new file, guards, import layers, the boundary test and the class files → exit 0, 39 files, 829 tests. Static steps → all ok.
+- Behaviour that the first entry does not name: `string & Pick<Brand<"Id">, keyof Brand<"Id">>` and `string & Partial<Brand<"Id">>` of a supported release are a text now and were TSL-E108: the members decide, and they are the same.
+- Tree: 5ca4f4771865289b72f3a7baf97468540d6b2f18 (sources, before this entry); base 0821b7742 (T-P6-803)
+- Baseline-only: no
+- Probes: with the old text the new row is red. It extracts two files in the whole program, and again in a program of those two in the other order, and asks for the same text.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this branch
+- Deviations: none
+- Open: a search for such numbers elsewhere. No recording and no golden holds one. A probe of 22 programs with members keyed by a symbol or private (`#p`) found one place, older than this task and in no message: an intersection of a class that has a private member with a record makes a record with a field `__#7@#p`, and the number goes into its name. Told to the coordinator.
 - Next: lands after T-P6-803.
