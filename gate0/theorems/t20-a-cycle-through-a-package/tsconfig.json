@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "es2022", "module": "commonjs", "moduleResolution": "bundler", "ignoreDeprecations": "6.0", "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true, "types": [], "noEmit": true, "skipLibCheck": true }, "files": ["a.ts", "b.ts"] }
