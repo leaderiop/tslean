@@ -57,7 +57,8 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
   it.skipIf(NARROWED).each([
     ["declared-twice", "sum"],
     ["script-files", "both"],
-  ])("no question of %s.ts lets a declaration through (T-P6-679, T-P6-687)", async (file, extracted) => {
+    ["unlinked-names", "same"],
+  ])("no question of %s.ts lets a declaration through (T-P6-679, T-P6-687, T-P6-826)", async (file, extracted) => {
     const target = { fixture: `panic-${file}` }
     const input = `v:packages/front/test/fixtures/${target.fixture}/input.ts`
     const base = await run(target, undefined, true)

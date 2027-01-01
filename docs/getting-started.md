@@ -67,6 +67,12 @@ change a function of another. When code of the project itself could do that, the
 report has the assumption `a:script-files.1`. Code outside the project is not
 seen, so add `export {}` to the file and load it with `type="module"`.
 
+What a declaration file says is believed, in the project (`price.d.ts` beside
+`price.js`) and in a package: ts-lean does not read the JavaScript there. When
+the file promises a name that the script does not export, Node does not load
+your file, and ts-lean does not notice. A name that only a `declare` in a
+source file gives is noticed, and the project is refused (`TSL-E016`).
+
 ## 2. State a theorem
 
 ts-lean translates `index.ts` to a Lean module, `TsLeanProject.Index`. In it,

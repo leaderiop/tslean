@@ -32,6 +32,7 @@ export const REFUSAL_PROJECTS: Readonly<Record<string, RefusalProject>> = {
   "TSL-E013": { files: { "a.ts": 'import type { v } from "./b.ts"\nexport const f = (): string =>\n  // @ts-ignore TypeScript reports the use of v, which is not there when the program runs.\n  typeof v\n', "b.ts": "export const v = 1\n" } },
   "TSL-E014": { files: { "a.ts": 'import { v } from "./b.ts" with { type: "json" }\nexport function g(): number { return v }\n', "b.ts": "export const v = 1\n" } },
   "TSL-E015": { files: { "a.ts": "class Price {\n  accessor net = 1\n}\nexport const f = (): number => new Price().net\n" }, options: { target: "esnext" } },
+  "TSL-E016": { files: { "a.ts": 'import { rate } from "./b.ts"\nexport const now = rate\nexport const f = (n: number): number => n + 1\n', "b.ts": "export declare const rate: number\n" } },
   "TSL-E234": { files: { "a.ts": "export function f(o: { readonly a: number }): number { with (o) { return 1 } }\n" }, untyped: true },
   "TSL-E246": { files: { "a.ts": "export function f(xs: readonly number[]): number { return xs[0] }\n" }, options: { noUncheckedIndexedAccess: false } },
   "TSL-E255": { files: { "a.ts": "export function f(text: string): string { return RegExp.escape(text) }\n" }, options: { lib: ["esnext"] } },

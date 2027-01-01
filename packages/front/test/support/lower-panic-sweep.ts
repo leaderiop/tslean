@@ -621,7 +621,7 @@ export const BARE: Readonly<Record<string, string>> = {
   "src/types/naming.ts|const name = typeof owner === \"string\" ? owner : ctx.adapter.typeText(owner)": MESSAGE_ONLY,
 }
 
-const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, which is the safe side, and the sweep holds that a project survives. The rows \"no question of … lets a declaration through\" of `lower-panic-fixtures.test.ts` cover each place of the two files, and they fail for a new question that `panic-declared-twice` or `panic-script-files` does not reach (T-P6-679, T-P6-687)"
+const PROJECT_OPENS = "asked while the project is opened, before there is a declaration that one panic could refuse: the panic ends the extraction, which is the safe side, and the sweep holds that a project survives. The rows \"no question of … lets a declaration through\" of `lower-panic-fixtures.test.ts` cover each place of the three files, and they fail for a new question that `panic-declared-twice`, `panic-script-files` or `panic-unlinked-names` does not reach (T-P6-679, T-P6-687, T-P6-826)"
 /** Sites no input of the sweep's fixtures reaches through a contained read. */
 export const UNREACHED: Readonly<Record<string, string>> = {
   "src/lower/expr/member-sources.ts|if (constraint === undefined && certain(() => adapter.declaresConstraint(type)) === true) throw new CheckerPanicError(\"baseConstraint\", true)": "asked only when the checker gives no constraint of a type parameter whose value is read by its iterator: such a value has one. `missing-answers.test.ts` loses the constraint there",
@@ -652,6 +652,14 @@ export const UNREACHED: Readonly<Record<string, string>> = {
   "src/declared-twice.ts|const type = module === undefined ? undefined : certain(() => this.#adapter.typeOfSymbol(module))": PROJECT_OPENS,
   "src/declared-twice.ts|for (const property of type === undefined ? [] : certain(() => this.#adapter.properties(type))) {": PROJECT_OPENS,
   "src/declared-twice.ts|const id = this.#adapter.symbolId(certain(() => this.#adapter.canonicalSymbol(property)))": PROJECT_OPENS,
+  "src/unlinked-names.ts|return certain(() => adapter.aliasedSymbol(alias))": PROJECT_OPENS,
+  "src/unlinked-names.ts|const declarationsOf = (symbol: SymbolRef): readonly Node[] => certain(() => adapter.declarationsOf(symbol))": PROJECT_OPENS,
+  "src/unlinked-names.ts|if (!isVerbatim && expression!.kind === SyntaxKind.Identifier && !isValue(certain(() => adapter.symbolAt(expression!)))) continue": PROJECT_OPENS,
+  "src/unlinked-names.ts|return isVerbatim || isValue(certain(() => adapter.symbolAt(statement.name!)))": PROJECT_OPENS,
+  "src/unlinked-names.ts|const used = kind === SyntaxKind.ShorthandPropertyAssignment ? certain(() => adapter.shorthandValueSymbol(at.parent)) : kind === SyntaxKind.ExportSpecifier ? symbol : isDeclaredName(at) ? undefined : certain(() => adapter.symbolAt(at))": PROJECT_OPENS,
+  "src/unlinked-names.ts|const symbol = certain(() => adapter.symbolAt(name!))": PROJECT_OPENS,
+  "src/unlinked-names.ts|const symbol = certain(() => adapter.symbolAt(asked.node.name!))": PROJECT_OPENS,
+  "src/unlinked-names.ts|else if (!names.has(exported.local) && !imports.has(exported.local) && (isVerbatim || isValue(certain(() => adapter.symbolAt(exported.node.name!))))) missing.push({ file, name: exported.local, node: exported.node })": PROJECT_OPENS,
   "src/lower/module-init.ts|const symbol = value.kind === SyntaxKind.Identifier ? certain(() => this.adapter.symbolAt(value)) : undefined": "only a listener that `process.on` gets by its name comes here, and no sweep fixture has the types of Node; a panic is contained in `summarise`, which makes the unit unreadable, and then all module state counts as written (T-P6-522)",
   "src/lower/module-init.ts|const declarations = symbol === undefined ? [] : certain(() => this.adapter.declarationsOf(this.adapter.canonicalSymbol(symbol)))": "only a listener that `process.on` gets by its name comes here, and no sweep fixture has the types of Node; a panic is contained in `summarise`, which makes the unit unreadable, and then all module state counts as written (T-P6-522)",
   "src/lower/module-init.ts|const symbol = certain(() => this.adapter.symbolAt(specifier))#2": "only a `declare module \"#name\"` written by hand gets here, and no sweep fixture has a package file with `imports`; a panic is contained in `importsLoader`, where it counts as a loader, and in `summarise`, which makes the unit unreadable (T-P6-522)",

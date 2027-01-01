@@ -24,6 +24,7 @@ import {
   type ReferenceProblem,
 } from "./project-references.ts"
 import { relativeToRoot } from "./span.ts"
+import { unlinkedNames, type UnlinkedName } from "./unlinked-names.ts"
 import {
   DiagnosticCategory,
   SyntaxKind,
@@ -46,7 +47,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012" | "TSL-E013" | "TSL-E014" | "TSL-E015"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012" | "TSL-E013" | "TSL-E014" | "TSL-E015" | "TSL-E016"
   readonly typescriptCode?: number
 }
 
@@ -455,6 +456,18 @@ function unreadSyntaxErrors(file: SourceFile, isEsModule: boolean, program: Prog
   }))
 }
 
+/** TSL-E016 at a name that the file asks for and that no JavaScript gives (T-P6-826). */
+function unlinkedNameError({ file, name, node, from }: UnlinkedName, program: Program, tsconfig: string, repoRoot: string): ProjectError {
+  const what = from === undefined ? `"${name}" has no value in this file` : `"${from}" gives no value "${name}"`
+  return {
+    code: "TSL-E016",
+    category: "error",
+    message: `Name that the JavaScript does not have: ${what}. Node loads nothing of this file.`,
+    span: positionSpan({ fileName: file.fileName, pos: node.getStart(file), end: node.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
+    hint: "`declare` gives no value: export one, or write `type` where only the type is meant.",
+  }
+}
+
 /** TSL-E011 at a name that a file without import and export declares and another file shares (T-P6-563). */
 function sharedNameError({ file, name, pos, end, declaredIn, also }: SharedName, shown: (path: string) => string, program: Program, tsconfig: string, repoRoot: string): ProjectError {
   const what = also === undefined
@@ -770,6 +783,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const ranInto = ranIntoErrors(silenced, program, tsconfig, repoRoot)
     const isEsModule = esModules(program)
     const unread = partitioned.errors.length > 0 ? [] : sourceFiles.filter((file) => !file.isDeclarationFile).flatMap((file) => unreadSyntaxErrors(file, isEsModule(file), program, tsconfig, repoRoot))
+    const { verbatimModuleSyntax: isVerbatim = false, isolatedModules = false, preserveConstEnums = false } = options as { readonly verbatimModuleSyntax?: boolean; readonly isolatedModules?: boolean; readonly preserveConstEnums?: boolean }
+    const unlinked = partitioned.errors.length > 0 ? [] : unlinkedNames({ files: sourceFiles.filter((file) => !file.isDeclarationFile), importsOf, isEsModule, isVerbatim, keepsConstEnums: isVerbatim || isolatedModules || preserveConstEnums }, adapter)
     const loaded: LoadedProject = {
       program,
       adapter,
@@ -788,7 +803,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...(partitioned.errors.length > 0 ? [] : declaredTwice(sourceFiles.filter((file) => !file.isDeclarationFile), adapter).map((name) => declaredTwiceError(name, program, tsconfig, repoRoot))),
         ...ranInto,
         // A file with an error that is silenced says that one alone.
-        ...unread.filter(({ span }) => !ranInto.some((error) => error.span.file === span.file)),
+        ...[...unread, ...unlinked.map((name) => unlinkedNameError(name, program, tsconfig, repoRoot))].filter(({ span }) => !ranInto.some((error) => error.span.file === span.file)),
         ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>

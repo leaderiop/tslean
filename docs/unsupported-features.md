@@ -196,6 +196,19 @@ class Price {
 export const f = (): number => new Price().net
 ```
 
+### TSL-E016: Name that the JavaScript does not have
+
+Instead: `declare` gives no value: export one, or write `type` where only the type is meant.
+
+```ts
+// a.ts
+import { rate } from "./b.ts"
+export const now = rate
+export const f = (n: number): number => n + 1
+// b.ts
+export declare const rate: number
+```
+
 ## Types
 
 ### TSL-E100: A value typed `any` cannot be verified

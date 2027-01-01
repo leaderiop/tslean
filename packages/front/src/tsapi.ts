@@ -185,7 +185,7 @@ export type TypeFact =
 export type TypeFacts = ReadonlySet<TypeFact>
 export type SymbolFact =
   | "alias" | "function" | "method" | "property" | "variable" | "class" | "interface" | "typeAlias"
-  | "enum" | "enumMember" | "module" | "valueModule" | "getAccessor" | "setAccessor" | "optional"
+  | "enum" | "constEnum" | "enumMember" | "module" | "valueModule" | "getAccessor" | "setAccessor" | "optional"
 export type SymbolFacts = ReadonlySet<SymbolFact>
 /** The binding keyword of a variable declaration list, decoded from AST `NodeFlags`. */
 export type BindingKind = "var" | "let" | "const" | "using" | "awaitUsing"
@@ -516,9 +516,12 @@ function emptyTupleNode(node: Node): Node | undefined {
  * catches THIS class, never a bare `Error`, so a defect in the lowering is not swallowed with it (T-CHK-13, C09.37). */
 export class CheckerPanicError extends Error {
   readonly query: string
+  /** The checker did not panic: it gave no answer to a question that has one. */
+  readonly missing: boolean
   constructor(query: string = "a checker query", missing = false) {
     super(missing ? `the checker gave no answer to \`${query}\`, a query that has one here (none would read as 'nothing there')` : `the checker panicked on \`${query}\`, a query whose answer the lowering needs (a contained panic would read as 'nothing there')`)
     this.query = query
+    this.missing = missing
     this.name = "CheckerPanicError"
   }
 }
@@ -662,6 +665,7 @@ function decodeSymbolFacts(symbol: TsSymbol): SymbolFacts {
   if (has(f, SymbolFlags.Interface)) out.add("interface")
   if (has(f, SymbolFlags.TypeAlias)) out.add("typeAlias")
   if (has(f, SymbolFlags.Enum)) out.add("enum")
+  if (has(f, SymbolFlags.ConstEnum)) out.add("constEnum")
   if (has(f, SymbolFlags.EnumMember)) out.add("enumMember")
   if (has(f, SymbolFlags.Module)) out.add("module")
   if (has(f, SymbolFlags.ValueModule)) out.add("valueModule")

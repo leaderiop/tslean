@@ -79,6 +79,11 @@ export const CODES = {
     title: "Syntax that Node does not read, or reads as another program",
     hint: "Leave `defer` out of an import. For a decorator, `accessor` or `using`, set target to es2025 or lower, for which the compiler rewrites it. Otherwise give the thing another name, read the private field by itself, write to a variable or to a member without `?.`, or put braces around the body. With an assertion, give the value a name first, and put a long comment above the statement.",
   },
+  "TSL-E016": {
+    block: "loader",
+    title: "Name that the JavaScript does not have",
+    hint: "`declare` gives no value: export one, or write `type` where only the type is meant.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",
