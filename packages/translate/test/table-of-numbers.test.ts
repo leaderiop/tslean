@@ -7,6 +7,7 @@ import { NUM, PATH, add, arrayOf, arrayT, call, constOf, field, fnOf, libCall, l
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
 import { scalarTerm } from "./support/scalar-terms.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { ENDS, endGuard } from "./support/value-printer.ts"
 
 /** T-P6-818: a table whose keys are whole numbers is sorted once instead of comparing every pair, and stays the table that Node makes. A table with another
  * number in it, -0 included, is made as before, and fails as before where it compares two fractions. */
@@ -39,10 +40,7 @@ describe("a table of numbers (T-P6-818)", () => {
     const guards = TABLES.flatMap((keys) => {
       const pairs = pairsOf(keys)
       const fractions = keys.filter((k) => Number.isFinite(k) && !Number.isInteger(k))
-      const made = (form: string, entries: string): string => {
-        if (fractions.length > 1) return `#guard match (${form}).run with | some (.ok _) => false | _ => true`
-        return `#guard match (${form}).run with | some (.ok t) => t.entries == ${entries} | _ => false`
-      }
+      const made = (form: string, entries: string): string => endGuard(form, fractions.length > 1 ? ENDS.modelFails("nonIntegral") : ENDS.value(`v.entries == ${entries}`))
       return [
         made(`JsSet.ofNumbersM (ε := Empty) ${listOf(keys.map(scalarTerm))}`, listOf([...new Set(keys)].map((k) => `.num ${scalarTerm(k)}`))),
         made(`JsMap.ofNumbersM (ε := Empty) (α := JsNum) ${pairsTerm(pairs)}`, pairsTerm([...new Map(pairs)], ".num ")),
