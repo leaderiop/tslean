@@ -19,7 +19,7 @@ const outcome = (name: string): readonly [string | undefined, readonly string[] 
 }
 
 const asked = [
-  "ofMatch", "ofExec", "ofValues", "ofHasOwn", "ofIn", "ofMatchAll", "ofSpreadMatchAll", "ofConst", "ofAssignment", "ofField", "ofTuple", "ofElement", "ofMap", "ofSet", "ofGeneric",
+  "ofMatch", "ofExec", "ofValues", "ofHasOwn", "ofMatchAll", "ofSpreadMatchAll", "ofConst", "ofAssignment", "ofField", "ofTuple", "ofElement", "ofMap", "ofSet", "ofGeneric",
   "ofGenericQuestion", "ofClosure", "ofCallback", "ofBranch", "ofDictionary", "toModule", "ofConditional",
 ] as const
 
@@ -38,13 +38,13 @@ describe("a match of the program that a question about its keys can get (T-P6-83
   it("each says its own reason, where the question is and what to write", () => {
     const messages = program.diagnostics.map((d) => d.message).filter((m) => m.includes("the match that `"))
     expect(messages).toHaveLength(asked.length + 2)
-    expect(messages.filter((m) => m.includes(`it can get to the \`Object.keys\` at ${DIR}/input.ts:4:`))).toHaveLength(asked.length + 2 - 4)
-    for (const [name, line] of [["Object.values", 5], ["Object.hasOwn", 6], ["in", 7]] as const) {
+    expect(messages.filter((m) => m.includes(`it can get to the \`Object.keys\` at ${DIR}/input.ts:4:`))).toHaveLength(asked.length + 2 - 3)
+    for (const [name, line] of [["Object.values", 5], ["Object.hasOwn", 6]] as const) {
       expect(messages.filter((m) => m.includes(`it can get to the \`${name}\` at ${DIR}/input.ts:${line}:`))).toHaveLength(1)
     }
     expect(messages.every((m) => m.includes("`[...m]`"))).toBe(true)
   })
-  it.each([["read", "aba3"], ["answered", ["a"]], ["asUnknown", ["a"]], ["copied", 1], ["itsText", 0], ["everyMatch", 2], ["split", 2], ["anotherValue", 0]] as const)("%s: extracted, and Node agrees with the model", (name, answer) => {
+  it.each([["read", "aba3"], ["answered", ["a"]], ["asUnknown", ["a"]], ["copied", 1], ["itsText", 0], ["everyMatch", 2], ["split", 2], ["anotherValue", 0], ["ofIn", 4]] as const)("%s: extracted, and what Node answers", (name, answer) => {
     expect(outcome(name)).toEqual(["extracted", []])
     const given = (input[name] as (...args: unknown[]) => unknown)("ab", "ab")
     expect(name === "read" ? given : Array.isArray(given) ? [...given] : given).toEqual(name === "read" ? "aba3" : answer)
@@ -74,8 +74,8 @@ describe("the own keys of a value from outside", () => {
   const LISTS = "every list in it, however deep, is assumed to have no own key but its elements and `length`"
   const HIDDEN = "no own key of it is hidden (not enumerable)"
 
-  it("one entry for each value that gets to a question, and none for a copy, a length or a text", () => {
-    expect([...notes().keys()].filter((id) => !id.startsWith("askedBy")).sort()).toEqual(["anotherValue.1", "hasIndex.1", "keyCount.1", "keysThere.1", "ofDictionaryOutside.1", "ofFunction.1", "ownsIndex.1", "typedKeys.1", "valueCount.1"])
+  it("one entry for each value that gets to a question, and none for a copy, a length, a text, a dictionary that is asked itself, or an `in`, at which the model stops for a list", () => {
+    expect([...notes().keys()].filter((id) => !id.startsWith("askedBy")).sort()).toEqual(["anotherValue.1", "keyCount.1", "keysThere.1", "ofDictionaryOutside.1", "ofFunction.1", "ownsIndex.1", "typedKeys.1", "valueCount.1"])
   })
   it("says what is assumed: of a list, and of an object that `Object.hasOwn` asks", () => {
     expect(notes().get("typedKeys.1")).toContain(`the parameter \`xs\` can get to the \`Object.keys\` at ${DIR}/input.ts:4; ${LISTS}`)
@@ -86,10 +86,10 @@ describe("the own keys of a value from outside", () => {
     expect(notes().get("ofDictionaryOutside.1")).not.toContain(LISTS)
     expect(notes().get("ofFunction.1")).toContain("what a function that the program does not show answers can get to")
   })
-  it("the entry of the prototype says it of a hidden key that an `in` asks for", () => {
+  it("the entry of the prototype says it of a hidden key that an `in` or a read by key asks for", () => {
     const found = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith("a:prototype."))
-    expect(found.map((a) => a.id)).toEqual(["a:prototype.hasIndex.1"])
-    expect(found[0]?.note).toContain(HIDDEN)
+    expect(found.map((a) => a.id)).toEqual(["a:prototype.hasIndex.1", "a:prototype.readKey.1"])
+    for (const { note } of found) expect(note).toContain(HIDDEN)
   })
 })
 

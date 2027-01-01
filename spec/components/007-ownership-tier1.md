@@ -1726,12 +1726,12 @@ that `Object.keys` gives. Node has values with more:
 - an object with a hidden key, one that is not enumerable: `Object.defineProperty({}, "k", { value: 2 })`.
 
 TypeScript takes the first for a `readonly string[]` and the second for a `Record<string, number>`, so no cast is needed.
-`Object.keys` and `Object.values` of an `unknown` tell the first from the list of its elements; `Object.hasOwn` and `in` tell both;
-a read by key of a dictionary finds a hidden key.
+`Object.keys` and `Object.values` of an `unknown` tell the first from the list of its elements, and `Object.hasOwn` tells both. `in` finds a
+hidden key of an object, and so does a read by key of a dictionary; at the `in` of a list the model stops, so nothing is proven of it.
 
 *What the program makes is refused* (`TSL-E214`, at the call, `packages/front/src/own-keys.ts`): the result of `exec`, each list of
-`matchAll`, and the result of `match` unless its regular expression is written there with `g`, where that list can get to one of these four
-questions of an `unknown` anywhere in the program. The ways are those of an object without a prototype (above), followed for lists: what a
+`matchAll`, and the result of `match` unless its regular expression is written there with `g`, where that list can get to one of these three
+questions of an `unknown` (`keys`, `values`, `hasOwn`) anywhere in the program. The ways are those of an object without a prototype (above), followed for lists: what a
 list is stored in, answered from, captured by, thrown as or handed to has it, in every module. `[...m]` is another list, with the elements of `m`
 alone, and stops the way; so does a text out of it. A match that is read by index, by `length` or by a method of lists, or answered,
 is admitted. An accepted program makes no other such value: a tagged template (`TSL-E104`), `Object.assign` on a list (`TSL-E230`),

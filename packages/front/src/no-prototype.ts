@@ -412,7 +412,8 @@ export class Ways {
     }
     const [of] = e.args
     if (of === undefined) return
-    if (e.k === "libCall" && e.model === REFLECT_HAS) this.#ask(of, "in", e.span, within)
+    // The model stops at `k in v` of a list, so nothing is proven of it.
+    if (this.#followed === "objects" && e.k === "libCall" && e.model === REFLECT_HAS) this.#ask(of, "in", e.span, within)
     // Of a dictionary they are answered as Node does: a hidden key is in neither list, and `Object.hasOwn` of one is refused.
     if (!isUnknownType(of.type)) return
     if (isObjectMember(e, "hasOwn")) this.#ask(of, "hasOwn", e.span, within)

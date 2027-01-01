@@ -11,7 +11,6 @@ export const ofMatch = (): number => keyCount("a".match(/a/))
 export const ofExec = (): number => keyCount(/a/.exec("a"))
 export const ofValues = (): number => valueCount("a".match(/a/))
 export const ofHasOwn = (): number => ownsIndex("a".match(/a/))
-export const ofIn = (): number => hasIndex("a".match(/a/))
 export const ofMatchAll = (): number => {
   let n = 0
   for (const m of "a".matchAll(/a/g)) n += keyCount(m)
@@ -88,6 +87,9 @@ export const everyMatch = (): number => keyCount("aa".match(/a/g))
 export const split = (): number => keyCount("a-b".split(/-/))
 export const anotherValue = (v: unknown, s: string): number => (s.match(/a/) === null ? keyCount(v) : 0)
 
+// The model stops at the `in` of a list, so nothing is proven of it.
+export const ofIn = (): number => hasIndex("a".match(/a/))
+
 // The other ways to a list with further keys or to a hidden key, each refused for a reason of its own.
 const tag = (parts: TemplateStringsArray): number => keyCount(parts)
 export const ofTemplate = (): number => tag`a`
@@ -120,4 +122,6 @@ export const typedKeys = (xs: readonly string[]): number => keyCount(xs)
 export const typedCopy = (xs: readonly string[]): number => keyCount([...xs])
 export const typedRead = (xs: readonly string[]): number => xs.length
 export const ofDictionaryOutside = (d: Readonly<Record<string, number>>): number => ownsIndex(d)
+export const readKey = (d: Readonly<Record<string, number>>): number => d["k"] ?? 0
+export const ofLists = (d: Readonly<Record<string, readonly string[]>>): number => Object.keys(d).length + Object.values(d).length
 export const ofFunction = (f: () => readonly string[]): number => keyCount(f())

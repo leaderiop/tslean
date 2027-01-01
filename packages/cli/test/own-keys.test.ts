@@ -64,7 +64,7 @@ beforeAll(async () => {
   const proofDir = join(dir, "proofs")
   mkdirSync(proofDir)
   const project = tsProject({ "a.ts": ASKED, "b.ts": MADE })
-  writeFileSync(join(proofDir, "OwnProofs.lean"), `import TsLeanProject\nopen TsLean TsLeanProject\nnamespace OwnProofs\n${Object.entries(ROWS).map(([name, { is }]) => `theorem ${name} ${is} := by rfl\n`).join("")}end OwnProofs\n`)
+  writeFileSync(join(proofDir, "OwnProofs.lean"), `import TsLeanProject\nopen TsLean TsLeanProject\nnamespace OwnProofs\n${Object.entries(ROWS).map(([name, { is }]) => `theorem ${name} ${is} := by rfl\n`).join("")}theorem stops_at_in (x : Unknown) : A.has (ε := Empty) (.arr [x]) ${K} = failModel .unsupported := by rfl\nend OwnProofs\n`)
   const out = join(dir, "report.json")
   const run = await verifyInProcess(["--project", join(project, "tsconfig.json"), "--workspace", join(dir, "workspace"), "--report", out, "--proofs", "OwnProofs", "--proof-dir", proofDir], processToolchain(resolveLake()))
   printed = run.stdout
@@ -81,6 +81,10 @@ describe("own keys that the model does not hold (T-P6-839)", () => {
     expect(theorem!.assumptions).toContain(entry)
     // The words that exclude the value, and not an entry of another reason.
     expect(report.assumptions.find((a) => a.id === entry)?.statement).toContain(given[0] === hidden ? "no own key of it is hidden (not enumerable)" : given[0] === match ? "no own key but its elements and `length`" : "has a method of its own")
+  })
+
+  it("the model stops at the `in` of a list, which needs no entry", () => {
+    expect(report.theorems.find((t) => t.name === "OwnProofs.stops_at_in")?.status, printed).toBe("PROVEN")
   })
 
   it("the entry of the callers says it of a method, also for an `unknown`", () => {

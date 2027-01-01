@@ -2,13 +2,15 @@
  *
  * `TsLean.Unknown` holds a list as its elements and an object as the keys that `Object.keys` gives. Node has values with more:
  * `"a".match(/a/)` is a list with the further keys `index`, `input` and `groups`, and `Object.defineProperty({}, "k", { value: 2 })` has a
- * key that is hidden. `Object.keys`, `Object.values`, `Object.hasOwn` and `in` tell them from the values that the model holds.
+ * key that is hidden. `Object.keys`, `Object.values` and `Object.hasOwn` tell them from the values that the model holds. So does `in`, but the model stops at
+ * the `in` of a list, and of an object it is the matter of `a:prototype.*`.
  *
  * What the PROGRAM makes is refused where it can get to such a question: a match. It makes no other such value (the rows of
  * `own-keys.test.ts`). Read by index, by `length` or with a method of lists, a match is as good as any list, and so is `[...m]`.
  *
  * What comes from OUTSIDE is assumed: one located `external` entry for each value that can get to such a question,
- * `a:own-keys.<declaration>.<n>`. A hidden key that an `in` or a read by key asks for is in the entry `a:prototype.*` of the same value.
+ * `a:own-keys.<declaration>.<n>`. A hidden key that an `in` or a read by key asks for is in the entry `a:prototype.*`
+ * of the same value.
  *
  * The ways are those of `no-prototype.ts`: too many of them, never too few. */
 import type { Assumption, TsirProgram } from "@ts-lean/tsir"
@@ -18,7 +20,7 @@ import { entriesOf, hidden, Ways } from "./no-prototype.ts"
 /** The id prefix of the entry of a value from outside whose own keys can be asked. */
 export const OWN_KEYS_PREFIX = "a:own-keys."
 
-const NAMES = [["keys", "`Object.keys`"], ["values", "`Object.values`"], ["hasOwn", "`Object.hasOwn`"], ["in", "`in`"]] as const
+const NAMES = [["keys", "`Object.keys`"], ["values", "`Object.values`"], ["hasOwn", "`Object.hasOwn`"]] as const
 type Asked = ReturnType<Ways["asked"]>
 const placesOf = (asked: Asked): readonly string[] => NAMES.flatMap(([by, name]) => (asked[by].length === 0 ? [] : [`the ${name} at ${asked[by].join(", ")}`]))
 
