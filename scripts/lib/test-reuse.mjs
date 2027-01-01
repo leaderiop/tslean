@@ -50,7 +50,7 @@ import { editedSince, loadOfFile, loadsDuring, sampleLoad } from "./load-flakes.
 import { noteTaken } from "./marks.mjs"
 import { harmSince } from "./memory-scope.mjs"
 import { prepareModules, sharedBy } from "./shared-modules.mjs"
-import { isOverdue, keepMix, LATE_MS, listOf, LONG_ON_THE_LIST_MS, mayBeListed, noteCompared, noteFull, noteWrong, stateOf, writeNet } from "./net.mjs"
+import { isOverdue, keepMix, LATE_MS, listOf, LONG_ON_THE_LIST_MS, mayBeListed, noteCompared, noteFull, noteWrong, readNet, stateOf, writeNet } from "./net.mjs"
 import { MARKS, marksFor, sameCounts } from "./run-marks.mjs"
 import { greenSuites, marksOf as marksOfSuites, recordDirectory as suiteDirectory } from "./suite-record.mjs"
 import { buildTracer, changedParts, commitOf, dropRecord, endingOf, keepRedOutput, limitOf, lookUp, markable, marksOf, onlyShared, pruneRecords, readRecords, runAlone, settingsOf, sharedPart, testFiles, whyNoRecord, withScratch, worktree, writeRecord, writtenAt } from "./test-record.mjs"
@@ -162,7 +162,7 @@ export const isOfMain = (root) => {
 }
 
 const MOST_REASONS = 5
-const NET_IS_OPEN = `the daily net has not been full for ${LATE_MS / 3_600_000} hours, so this check of main reuses nothing`
+export const NET_IS_OPEN = `the daily net has not been full for ${LATE_MS / 3_600_000} hours, so this check of main reuses nothing`
 
 /** Why the full check that starts now reuses nothing at all, neither test files nor check-steps, or null: it is one of a commit of main, and the net (./net.mjs) is overdue. */
 export function dailyReason({ root, directory, now = Date.now() }) {
@@ -309,8 +309,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     log(`test-reuse: no record counts for ${why.size} files: ${reasons.slice(0, MOST_REASONS).join("; ")}${reasons.length > MOST_REASONS ? `; and ${reasons.length - MOST_REASONS} other reasons` : ""}`)
   }
 
-  const daily = ofMain && isOverdue(directory, now)
-  if (fresh !== null || daily) {
+  // Decided at the start of the check, by `dailyReason`. One that gets overdue between its steps and its tests took records of its steps: it is an ordinary one, and the next is complete (T-P6-817).
+  const daily = ofMain && fresh !== null && isOverdue(directory, now)
+  if (fresh !== null) {
     const load = sampleLoad(loadNow)
     const suites = suiteDirectory(env)
     const commit = commitOf(root)
@@ -322,7 +323,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       suites: greenSuites(suites, root).map((suite) => ({ ...suite, marks: marksOfSuites(suites) })),
       stop,
     })
-    return everything(fresh ?? NET_IS_OPEN, { ...FRESH_TESTS, ...fewer([...files.keys()]), [MARKS]: marks.folder }, async (results, { excused = false, red = false } = {}) => {
+    return everything(fresh, { ...FRESH_TESTS, ...fewer([...files.keys()]), [MARKS]: marks.folder }, async (results, { excused = false, red = false } = {}) => {
       load.stop()
       const gaveWay = marks.gaveWay()
       const ran = new Set(marks.seen())
@@ -418,6 +419,12 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         const isFull = state.isFull && !red && !moved && left.length === 0
         if (isFull)
           whole = () => {
+            // A part of the net beside this check may have found a wrong record since.
+            const wrong = Object.entries(readNet(directory).files).filter(([file, note]) => files.has(file) && note.wrong !== undefined).map(([file]) => file)
+            if (wrong.length > 0 || offReason(directory) !== null) {
+              log(`test-reuse: the net is NOT FULL: a record was wrong, seen while this check ended${wrong.length === 0 ? "" : `: ${wrong.join(", ")}`}`)
+              return
+            }
             writeNet(directory, (next) => {
               next.steps = now
               noteFull(next, missing, now)

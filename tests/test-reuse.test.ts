@@ -8,9 +8,9 @@ import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
 import { fitsBeside, LEAST_WORKERS, limitHere, MOST_PASSED, roomOf, sizes, workersFor } from "../scripts/lib/file-memory.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
-import { dailyReason, eachOf, isOfMain, FRESH_TESTS, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
-import { AGAIN_MS, LATE_MS, readNet, writeNet } from "../scripts/lib/net.mjs"
-import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
+import { dailyReason, eachOf, isOfMain, FRESH_TESTS, NET_IS_OPEN, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
+import { AGAIN_MS, isOverdue, LATE_MS, noteWrong, readNet, writeNet } from "../scripts/lib/net.mjs"
+import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start as startAs, store, test, useRepository } from "./support/reuse-repository.ts"
 import { outputOf } from "./support/run-command.mjs"
 import { useUserSystemd } from "./support/user-systemd.ts"
 
@@ -25,6 +25,8 @@ import { useUserSystemd } from "./support/user-systemd.ts"
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 })
 useRepository()
 const HAS_SYSTEMD = useUserSystemd()
+/** A check of main decides at its start whether it is the complete one, as run-check.mjs does with `dailyReason`. */
+const start = (options: Options = {}) => startAs({ ...(options.ofMain === true && isOverdue(store, options.now ?? Date.now()) ? { fresh: NET_IS_OPEN } : {}), ...options })
 /** Not one that has ended and waits for its parent to collect it: that one runs no more. */
 const runs = (pid: number) => {
   try {
@@ -792,6 +794,32 @@ describe.runIf(linux)("a run without reuse", () => {
     expect(out.at(-1)).toContain("the net is NOT FULL: the run is red; 0 files were not compared")
     // This one lets no record count any more.
     expect(await isFull(green(), { red: true }), "red for no file's sake").toBe(false)
+  })
+
+  it("a check that was not overdue at its start is an ordinary one, also when the hour comes before its tests: it fills no net, and the next is complete (T-P6-817)", async () => {
+    await recorded()
+    const now = Date.now()
+    const net = { files: {}, full: now - LATE_MS, steps: now - 2 * LATE_MS }
+    writeNet(store, (next) => Object.assign(next, net))
+    const run = await start({ ofMain: true, now, fresh: null })
+    expect(names(run.reused)).toEqual(ALL.filter((file) => file !== GIT))
+    expect(await run.settle(green())).toEqual([])
+    run.endsGreen?.()
+    expect(readNet(store)).toEqual(net)
+    expect((await start({ ofMain: true, now })).vitest).toBeNull()
+  })
+
+  it.each([
+    ["a part noted a wrong record", () => noteWrong(store, DATA, Date.now()), `: ${DATA}`],
+    ["the reuse was turned off", () => writeFileSync(path.join(store, "OFF"), ""), ""],
+  ])("the net is not full when %s between the tests and the end of the check (T-P6-817)", async (_, happens, named) => {
+    await recorded()
+    const run = await start({ ofMain: true, now: Date.now() })
+    await run.settle(green())
+    happens()
+    run.endsGreen!()
+    expect(readNet(store).full).toBeUndefined()
+    expect(out.at(-1)).toBe(`test-reuse: the net is NOT FULL: a record was wrong, seen while this check ended${named}`)
   })
 
   it("a file that was green only in the repeat keeps the time of its last comparison: the net is full while that is within 30 hours (T-P6-817)", async () => {
