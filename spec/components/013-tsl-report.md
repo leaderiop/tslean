@@ -1081,7 +1081,8 @@ check. Assign the operand to the wider type first (`const ws: W[] = xs`), where
 
 `Array.from(o, f)` reads each index below the `length` of an object `o`, also one
 that its type does not declare. So `o` must be exact (`TSL-E305`, EL-COMP-007 §6):
-written in the call, or made in the program and held by a name (T-P6-355).
+written in the call, or made in the program and held by a name (T-P6-355). The
+same holds for an `o` whose type is a union with such an object (`string | Keyed`).
 
 Of what the type does not say, one table says, by member and with its ECMA-262
 clause, what a member does not read (the same file); what the table does not

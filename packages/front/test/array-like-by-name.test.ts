@@ -8,7 +8,7 @@ const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.re
 const DIR = "packages/front/test/fixtures/array-like-by-name"
 const FILE = `${DIR}/input.ts`
 
-const ACCEPTED = ["viaName", "viaIndex", "viaOptional", "withoutFunction", "viaConstant", "viaResult", "viaSecondName", "viaChoice", "viaSpread", "spreadAtTheCall", "otherKeys", "oneOfTwo", "assumed", "atTheCall", "iterables"]
+const ACCEPTED = ["viaName", "viaIndex", "viaOptional", "withoutFunction", "viaConstant", "viaResult", "viaSecondName", "viaChoice", "viaSpread", "spreadAtTheCall", "otherKeys", "oneOfTwo", "assumed", "atTheCall", "iterables", "unionExact", "unionNarrowed", "unionOfLists"]
 const NOT_EXACT: readonly (readonly [name: string, value: string])[] = [
   ["viaParameter", "l:o"],
   ["viaField", "the field read .a"],
@@ -20,6 +20,11 @@ const NOT_EXACT: readonly (readonly [name: string, value: string])[] = [
   ["reassigned", "l:o"],
   ["inFunction", "l:o"],
   ["viaPassedOn", `the result of v:${FILE}#passedOn`],
+  ["unionParameter", "l:o"],
+  ["unionParameterWith", "l:o"],
+  ["unionRequired", "l:o"],
+  ["unionRequiredWith", "l:o"],
+  ["unionHidden", `the result of v:${FILE}#hiddenIn`],
 ]
 const OTHER: readonly (readonly [name: string, code: string, says: string])[] = [
   ["ofList", "TSL-E305", "the value there is an array, not an object record"],
@@ -70,6 +75,6 @@ describe("an object that Array.from reads by index (T-P6-355)", () => {
 
   it("every value of the fixture is in this file", () => {
     const values = outcomes.filter((o) => o.decl.startsWith(`v:${FILE}#`)).map((o) => o.decl.split("#")[1])
-    expect(values.sort()).toEqual([...ACCEPTED, ...NOT_EXACT.map(([name]) => name), ...OTHER.map(([name]) => name), "THREE", "made", "isTwo", "passedOn"].sort())
+    expect(values.sort()).toEqual([...ACCEPTED, ...NOT_EXACT.map(([name]) => name), ...OTHER.map(([name]) => name), "THREE", "made", "isTwo", "passedOn", "textOr", "hiddenIn"].sort())
   })
 })

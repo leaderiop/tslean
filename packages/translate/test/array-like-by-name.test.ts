@@ -15,7 +15,7 @@ const recorded = recordings(import.meta.url)
  * index, or a callback that was not run on it, would give another one. */
 const DIR = "packages/translate/test/fixtures/array-like-by-name"
 const REL = `${DIR}/input.ts`
-const FUNCTIONS = ["viaName", "viaPlaces", "viaIndex", "viaBoth", "viaOptional", "withUndefined", "withoutFunction", "viaConstant", "viaResult", "viaSecondName", "viaChoice", "viaSpread", "spreadAtTheCall", "otherKeys", "oneOfTwo", "text", "atTheCall", "movedFraction", "counted"]
+const FUNCTIONS = ["viaName", "viaPlaces", "viaIndex", "viaBoth", "viaOptional", "withUndefined", "withoutFunction", "viaConstant", "viaResult", "viaSecondName", "viaChoice", "viaSpread", "spreadAtTheCall", "otherKeys", "oneOfTwo", "text", "atTheCall", "movedFraction", "counted", "ofUnion"]
 /** The numbers each function is run on; `movedFraction` on fractions too. */
 const WHOLE = [0, 1, 2, 3, 4, -0, -1, -2, NaN]
 const FRACTIONS = [0.5, 2.5, -0.5]
@@ -23,7 +23,7 @@ const FRACTIONS = [0.5, 2.5, -0.5]
 /** The `length` of each record and what it has at its indices, as a function of the element type that the external takes. */
 function instances(mod: TsirModule, text: string): string[] {
   const table = programTypeTable([mod])
-  const shapes = new Map([...text.matchAll(/^\/-- `([^`]+)`: the canonical shape `(Shape_\w+)`/gm)].map(([, record, shape]) => [record!, shape!]))
+  const shapes = new Map([...text.matchAll(/^\/-- `([^`]+)`: the canonical shape `((?:Shape|Sum)_\w+)`/gm)].map(([, record, shape]) => [record!, shape!]))
   const made = new Map<string, string>()
   for (const type of mod.types) {
     const record = table.decl(type.id)
@@ -31,15 +31,24 @@ function instances(mod: TsirModule, text: string): string[] {
     if (record?.k !== "record" || shape === undefined || !record.fields.some((f) => f.name === "length")) continue
     const indexed = allFields(record).filter((f) => /^(?:0|[1-9]\d*)$/.test(f.name))
     const given = indexed.map((f) => `(${f.name}, Element.of o.«${f.name}»)`)
-    const textual = indexed.some((f) => f.type.k === "str")
+    const textual = indexed.some((f) => f.type.k === "str" || (f.type.k === "option" && f.type.some.k === "str"))
     const held = textual ? "(Option TsLean.JsString)" : "(Option TsLean.JsNum)"
     made.set(shape, [`instance : Indexed TsLeanCorpus.Shapes.${shape} ${held} := ⟨(·.length), fun ${given.length === 0 ? "_" : "o"} => [${given.join(", ")}]⟩`, `instance : Indexed TsLeanCorpus.Shapes.${shape} Unit := ⟨(·.length), fun _ => []⟩`].join("\n"))
+  }
+  // A union has the instance of its object; the only text in the fixture is "ab".
+  for (const type of mod.types) {
+    const union = table.decl(type.id)
+    const shape = shapes.get(type.name)
+    if (union?.k !== "typeofUnion" || shape === undefined) continue
+    const held = "(Option TsLean.JsString)"
+    made.set(shape, `instance : Indexed TsLeanCorpus.Shapes.${shape} ${held} := ⟨fun | .record o => Indexed.length ${held} o | .string _ => .int 2, fun | .record o => Indexed.given o | .string _ => [(0, some ${scalarTerm("a")}), (1, some ${scalarTerm("b")})]⟩`)
   }
   return [
     "class Element (α : Type) (β : outParam Type) where of : α → β",
     "instance : Element TsLean.JsNum (Option TsLean.JsNum) := ⟨some⟩",
     "instance : Element TsLean.JsString (Option TsLean.JsString) := ⟨some⟩",
     "instance : Element (Option TsLean.JsNum) (Option TsLean.JsNum) := ⟨id⟩",
+    "instance : Element (Option TsLean.JsString) (Option TsLean.JsString) := ⟨id⟩",
     "instance : Element Unit (Option TsLean.JsNum) := ⟨fun _ => none⟩",
     "class Indexed (α : Type) (β : Type) where (length : α → TsLean.JsNum) (given : α → List (Nat × β))",
     ...made.values(),
@@ -53,7 +62,8 @@ function instances(mod: TsirModule, text: string): string[] {
 /** The external with that algorithm in place of no definition. */
 function running(sig: ExternalSignature): string {
   const callback = /\(p1 : \((.*) → TsLean\.JsResult ε \S+\)\)/.exec(sig.decl)?.[1]?.split(" → ")
-  const [element, index] = callback ?? ["(Option TsLean.JsNum)"]
+  // Without a callback the list has the elements themselves.
+  const [element, index] = callback ?? [/JsResult ε \(List (\(.*\))\)$/.exec(sig.decl)![1]!]
   const f = callback === undefined ? "(fun x _ => pure x)" : index === undefined ? "(fun x _ => p1 x)" : "p1"
   return `${sig.decl.replace(/^opaque /, "def ").replace("{α0 : Type}", `{α0 : Type} [Indexed α0 ${element}]`)} := arrayFrom p0 (${element === "Unit" ? "()" : "none"} : ${element}) ${f}`
 }
@@ -61,7 +71,7 @@ function running(sig: ExternalSignature): string {
 it("Array.from of an object that has a name gives the list of Node for each whole length, and a fraction ends the run", { timeout: 900_000 }, async () => {
   const { program } = await recorded(`${DIR}/tsconfig.json`)
   const mod = program.modules.find((m) => m.path === REL)!
-  expect(mod.functions.map((f) => f.name).sort()).toEqual([...FUNCTIONS, "made"].sort())
+  expect(mod.functions.map((f) => f.name).sort()).toEqual([...FUNCTIONS, "made", "textOr"].sort())
   const js = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (n: number) => readonly (number | string | undefined)[]>
   const text = moduleText(mod).join("\n")
   const guards = FUNCTIONS.flatMap((fn) => {
@@ -70,7 +80,7 @@ it("Array.from of an object that has a name gives the list of Node for each whol
     return [
       ...[...WHOLE, ...(fn === "movedFraction" ? FRACTIONS : [])].map((n) => {
         const answer = js[fn]!(n)
-        const terms = [...answer].map((x) => (fn === "withoutFunction" ? optionTerm(x as number | undefined) : scalarTerm(x)))
+        const terms = [...answer].map((x) => (fn === "withoutFunction" || fn === "ofUnion" ? optionTerm(x as number | undefined) : scalarTerm(x)))
         return `#guard (match ${typed(n)} with | some (.ok xs) => decide (xs = [${terms.join(", ")}]) | _ => false) -- ${fn}(${Object.is(n, -0) ? "-0" : n})`
       }),
       // In these the length is another number, whatever `n` is.

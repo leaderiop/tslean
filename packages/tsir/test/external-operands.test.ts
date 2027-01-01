@@ -30,6 +30,10 @@ const DECLS = [
   // A union told apart by a field its records keep, and one that gives a record another tag.
   { k: "union", id: "t:a.ts#Kept", name: "Kept", tagField: "a", variants: [{ tag: "a", record: "t:a.ts#One" }], span },
   { k: "union", id: "t:a.ts#Other", name: "Other", tagField: "ok", variants: [{ tag: true, record: "t:a.ts#BF" }], span },
+  { k: "typeofUnion", id: "t:a.ts#TextOrLength", name: "TextOrLength", members: [STR, ref("t:a.ts#Length")], span },
+  // One that holds itself, with and without an object read by index.
+  { k: "typeofUnion", id: "t:a.ts#Loop", name: "Loop", members: [STR, ref("t:a.ts#Loop"), ref("t:a.ts#One")], span },
+  { k: "typeofUnion", id: "t:a.ts#LoopLength", name: "LoopLength", members: [ref("t:a.ts#LoopLength"), ref("t:a.ts#TextOrLength")], span },
 ] as unknown as TsirTypeDecl[]
 const TABLE = programTypeTable([{ types: DECLS } as never])
 const call = (ext: string, receiver: TsirExpr | null, ...args: TsirExpr[]): ExternalCall => ({ k: "extCall", ext, ...(receiver === null ? {} : { receiver }), args, type: STR, span }) as unknown as ExternalCall
@@ -215,6 +219,18 @@ describe("externalOperands (T-P6-293)", () => {
     // A call that has a model reads the same object.
     expect(readByIndex({ k: "libCall", model: "lib:es/Array#from", form: null, args: [object], type: list(NUM), span } as unknown as TsirExpr, decls)).toBe(object)
     for (const no of [read("x:es/Array#from", other), read("x:es/Array#from", variable(list(NUM))), read("x:es/Array#from", variable(STR)), read("x:es/Array#from"), read("x:es/Array#of", object), read("x:es/Object#keys", object), read("x:es/Object#freeze", object), read("x:es/Array#prototype.concat", object), read("x:pkg/f", object), readByIndex(object, decls)]) expect(no).toBeUndefined()
+  })
+
+  it("the operand read by index is named wherever such an object is judged: in a union and in an option too (T-P6-355)", () => {
+    const named = (type: TsirType) => {
+      const operand = variable(type)
+      return readByIndex(call("x:es/Array#from", null, operand), { resolve: (id) => TABLE.decl(id) }) === operand
+    }
+    const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undefined" }) as unknown as TsirType
+    for (const type of [ref("t:a.ts#TextOrLength"), ref("t:a.ts#LoopLength"), option(ref("t:a.ts#Length")), option(ref("t:a.ts#TextOrLength"))]) expect(named(type), JSON.stringify(type)).toBe(true)
+    for (const type of [ref("t:a.ts#Loop"), option(list(NUM)), ref("t:a.ts#U")]) expect(named(type), JSON.stringify(type)).toBe(false)
+    // A union told apart by a tag is judged nowhere: its keys are lost.
+    expect(argumentOf("x:es/Array#from", ref("t:a.ts#U"))).toEqual({ lost: "keys" })
   })
 
   it("the elements of an object read by index are its constants too, each with its value (EL-COMP-018)", () => {

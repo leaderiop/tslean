@@ -24,3 +24,7 @@ export const atTheCall = (n: number): number[] => Array.from({ length: n, 1: 8 }
 export const movedFraction = (n: number): number[] => { const o = { length: 2, 1: n }; return Array.from(o, (x: number | undefined) => x ?? -1) }
 // The length is another one than that which was written first.
 export const counted = (n: number): number[] => { const o = { length: n + 1 }; return Array.from(o, (_, i) => i) }
+// A union of a text and such an object: the object in it is made here, with the keys of its type.
+type Keyed = { readonly length: number; readonly v: number; readonly 0?: string | undefined }
+const textOr = (n: number): string | Keyed => { if (n === 2) return "ab"; const k: Keyed = { length: n, v: 1, 0: "x" }; return k }
+export const ofUnion = (n: number): (string | undefined)[] => Array.from<string | undefined>(textOr(n))

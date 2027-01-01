@@ -20,7 +20,7 @@
  *  - otherwise the call has no value in the model (`lost`): the front end refuses it, and so does the translator.
  *
  * Pure over TSIR: no checker, no `node:` import. */
-import { allFields, fieldValueType, recordsOf, unaliased, type DeclTable, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
+import { allFields, fieldValueType, recordsOf, resolveDecl, unaliased, type DeclTable, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
 import { alignFunctionParams } from "../flows.ts"
 import { deeper, walked, type Walk } from "../graph.ts"
 import type { TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeId } from "../schema.ts"
@@ -825,14 +825,23 @@ export function externalOperands(call: ExternalCall, types: TypeTable, initialis
   return { ...(receiver === undefined ? {} : { receiver: told(receiver, payload!, types) }), args, ...(result === KEPT ? {} : { result }) }
 }
 
-/** The object that `call` reads by index below its `length`, when it reads one (`Array.from(o)`, §23.1.2.1 step 7): it must be exact, since an index
- * that its type does not declare may be there. An iterable, and a list that is no object of a declared record, has each element in the model. */
+/** Can a value of `type` be an object read by index, in each place where {@link judgeType} takes one: the type itself, a member of a union, what an option holds? */
+function holdsArrayLike(type: TsirType, decls: DeclTable, open: readonly string[] = []): boolean {
+  const resolved = unaliased(type, decls)
+  if (resolved.k === "option") return holdsArrayLike(resolved.some, decls, open)
+  const decl = resolveDecl(resolved, decls)
+  if (decl?.k !== "typeofUnion") return arrayLikeOf(resolved, decls) !== undefined
+  return !open.includes(decl.id) && decl.members.some((member) => holdsArrayLike(member, decls, [...open, decl.id]))
+}
+
+/** The operand that `call` may read by index below its `length` (`Array.from(o)`, §23.1.2.1 step 7): it must be exact, since an index that its type
+ * does not declare may be there. One whose type holds no such object, also not in a union, has each element in the model. */
 export function readByIndex(call: TsirExpr, decls: DeclTable): TsirExpr | undefined {
   if (call.k !== "extCall" && call.k !== "libCall") return undefined
   const builtin = builtinCallOf(call)
   if (builtin?.ref.placement !== "static" || ROWS.get(`${builtin.ref.owner}#${builtin.ref.member}`)?.args?.[0] !== "iterate") return undefined
   const [first] = call.args
-  return first !== undefined && arrayLikeOf(first.type, decls) !== undefined ? first : undefined
+  return first !== undefined && holdsArrayLike(first.type, decls) ? first : undefined
 }
 
 /** Does the call `call` of a built-in read a `void`, which may be any value (T-P6-262): an operand the member does more with than move it

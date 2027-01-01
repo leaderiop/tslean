@@ -52,3 +52,18 @@ export const whileRead = (n: number): number[] => { const o: Two = { length: n }
 export const lengthGetter = (n: number): number[] => { const o = { get length() { return n } }; return Array.from(o, () => 0) }
 export const indexGetter = (n: number): number[] => { const o = { length: n, get 0() { return 9 } }; return Array.from(o, (x: number | undefined) => x ?? 1) }
 export const prototype = (n: number): number[] => { const o = { __proto__: { 0: 5 }, length: n }; return Array.from(o, (x: number | undefined) => x ?? 1) }
+
+// --- a union of a text and such an object: the object in it must be exact too ------------------------------------------------
+type Keyed = { readonly length: number; readonly v: number; readonly 0?: string | undefined }
+type TextOr = string | Keyed
+type TextOrOne = string | { readonly length: number; readonly 0: number }
+const textOr = (n: number): TextOr => { if (n === 2) return "ab"; const k: Keyed = { length: n, v: 1, 0: "x" }; return k }
+export const unionExact = (n: number): string => Array.from<string | undefined>(textOr(n))[1] ?? "none"
+export const unionNarrowed = (n: number): string => { const o: TextOr = { length: n, v: 1, 0: "x" }; return Array.from<string | undefined>(o)[1] ?? "none" }
+const hiddenIn = (n: number): TextOr => { const a = { length: n, v: 1, 0: "x", 1: "y" }; const k: Keyed = a; return k }
+export const unionHidden = (n: number): string => Array.from<string | undefined>(hiddenIn(n))[1] ?? "none"
+export const unionParameter = (o: TextOr): string => Array.from<string | undefined>(o)[1] ?? "none"
+export const unionParameterWith = (o: TextOr): number => Array.from<string | undefined, number>(o, () => 0).length
+export const unionRequired = (o: TextOrOne): string | number => Array.from<string | number | undefined>(o)[1] ?? "none"
+export const unionRequiredWith = (o: TextOrOne): number => Array.from<string | number | undefined, number>(o, () => 0).length
+export const unionOfLists = (o: string | readonly string[]): number => Array.from(o).length
