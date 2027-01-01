@@ -25,6 +25,7 @@ touches:
   - "packages/translate/src/model-run/calls.ts"
   - "packages/translate/test/fixtures/constant-kernel-budget/**"
   - "packages/translate/src/model-run/expr/str-concat.ts"
+  - "packages/translate/test/concatenation-of-many-parts.test.ts"
   - "packages/translate/test/constant-long-text.test.ts"
   - "packages/translate/test/fixtures/constant-long-text/**"
   - "packages/translate/test/constant-from-plain-object.test.ts"
