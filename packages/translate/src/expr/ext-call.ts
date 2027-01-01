@@ -41,7 +41,7 @@ export function emitExtCall(expr: Extract<TsirExpr, { readonly k: "extCall" }>, 
   // The calling types are read with the program's declaration table, as `externalUses` reads them (T-FLOW-31).
   const table = typeTable(declsOf(ctx))
   const operands = externalOperands(expr, table, (use) => initialiserOf(String(use.ref), ctx))
-  const sig = externalSignature(expr.ext, libraryArgTypes(expr, table), expr.type, expr.receiver?.type, fixedDetails(operands))
+  const sig = externalSignature(expr.ext, libraryArgTypes(expr, table), expr.type, expr.receiver?.type, fixedDetails(operands), declsOf(ctx))
   const tooMany = overweightArguments(expr.args)
   if (tooMany !== null) return refuse("TSL-E500", `the library call \`${expr.ext}\` has arguments too large for Lean to compile: ${tooMany}`)
   const { bindings, argDocs } = emitArgs(expr.args, ctx, expr)

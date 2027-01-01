@@ -3,6 +3,8 @@ import { blamedOnce } from "./defects.ts"
 import type { Defect } from "./defects.ts"
 import { sharedTypeName, typeKey } from "@ts-lean/tsir"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
+import { isStructure } from "./tuple-forms.ts"
+import type { TypeDecls } from "./types.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText } from "./print.ts"
 import { indexProgram } from "./program.ts"
@@ -80,7 +82,7 @@ const fixedMark = (text: string | undefined): string =>
 /** Marks the `Unit` or the `Option` whose nil is `null` in a signature's text: a Lean comment, so the type is unchanged. */
 const NULL_MARK = "/- null -/"
 
-function generalisedType(type: TsirType, vars: Map<string, string>): string {
+function generalisedType(type: TsirType, vars: Map<string, string>, decls: TypeDecls): string {
   const scalar: Record<string, string> = {
     num: "TsLean.JsNum", bigint: "Int", str: "TsLean.JsString", bool: "Bool", undef: "Unit", null: `Unit ${NULL_MARK}`, void: "TsLean.JsVoid",
   }
@@ -98,29 +100,33 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
   // A type that is written once (T-P6-382) is a variable, as a type of the program is: its name is in `Shapes.lean`, which this file does not
   // import. What the variable hides of it is in `fixed` (`typeSays`).
   if (sharedTypeName(type) !== undefined) return variableOf()
+  // So is a tuple that is a structure (T-P6-450), which may repeat no part. The comment keeps what a product would show here: a `null`, or a member's own type.
+  if (type.k === "tuple" && isStructure(type, decls)) return `${variableOf()}${fixedMark(productOf(type.elems, new Map(), decls))}`
   switch (type.k) {
     case "lit":
       return typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool"
     case "array":
-      return `(List ${generalisedType(type.elem, vars)})`
+      return `(List ${generalisedType(type.elem, vars, decls)})`
     case "tuple":
-      return type.elems.length === 0 ? "Unit" : `(${type.elems.map((e) => generalisedType(e, vars)).join(" × ")})`
+      return type.elems.length === 0 ? "Unit" : productOf(type.elems, vars, decls)
     case "option":
-      return `(${type.none === "both" ? "TsLean.Nilable" : type.none === "null" ? `Option ${NULL_MARK}` : "Option"} ${generalisedType(type.some, vars)})`
+      return `(${type.none === "both" ? "TsLean.Nilable" : type.none === "null" ? `Option ${NULL_MARK}` : "Option"} ${generalisedType(type.some, vars, decls)})`
     case "map":
-      return `(TsLean.JsMap ${generalisedType(type.value, vars)})`
+      return `(TsLean.JsMap ${generalisedType(type.value, vars, decls)})`
     case "set":
       return "TsLean.JsSet"
     case "fn": {
       // A function of no parameter is a function of `Unit`, as `leanType` types it and as the lambda `fun () => do …`
       // is emitted (T-P2-38); a bare `JsResult` parameter would reject that lambda (T-P0-36 item 3).
-      const params = type.params.length === 0 ? ["Unit"] : type.params.map((p) => generalisedType(p, vars))
-      return `(${[...params, `TsLean.JsResult ε ${generalisedType(type.result, vars)}`].join(" → ")})`
+      const params = type.params.length === 0 ? ["Unit"] : type.params.map((p) => generalisedType(p, vars, decls))
+      return `(${[...params, `TsLean.JsResult ε ${generalisedType(type.result, vars, decls)}`].join(" → ")})`
     }
     default:
       return variableOf()
   }
 }
+
+const productOf = (members: readonly TsirType[], vars: Map<string, string>, decls: TypeDecls): string => `(${members.map((e) => generalisedType(e, vars, decls)).join(" × ")})`
 
 /** The signature-keyed external for one call site. `receiver` is the type of
  * the value a member call is called on; it becomes the first parameter. A
@@ -129,20 +135,21 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
  * payload and its result is the type of the whole chain (`result`, already
  * `T | undefined`). The emitter and `collectExternalSignatures` both call this,
  * so the name a module calls is still the name `External.lean` declares. `fixed` is what the call site fixes of what the
- * operands' encodings drop (T-P6-293). */
+ * operands' encodings drop (T-P6-293), and `decls` says which tuples of the program are structures. */
 export function externalSignature(
   id: string,
   args: readonly TsirType[],
   result: TsirType,
   receiver?: TsirType,
   fixed: FixedDetails = { args: [] },
+  decls: TypeDecls = new Map(),
 ): ExternalSignature {
   const vars = new Map<string, string>()
   const member = receiver !== undefined && receiver.k === "option" ? receiver.some : receiver
   const marks = member === undefined ? fixed.args : [fixed.receiver, ...fixed.args]
-  const params = (member === undefined ? args : [member, ...args]).map((a, i) => `(p${i} : ${generalisedType(a, vars)}${fixedMark(marks[i])})`)
+  const params = (member === undefined ? args : [member, ...args]).map((a, i) => `(p${i} : ${generalisedType(a, vars, decls)}${fixedMark(marks[i])})`)
   const named = vars.size
-  const resultText = `TsLean.JsResult ε ${generalisedType(result, vars)}${fixedMark(fixed.result)}`
+  const resultText = `TsLean.JsResult ε ${generalisedType(result, vars, decls)}${fixedMark(fixed.result)}`
   const signature = `${params.join(" ")} : ${resultText}`.trim()
   const hash = createHash("sha256").update(signature).digest("hex").slice(0, 8)
   const stem = id.replace(/^x:/, "").replaceAll(/[^a-zA-Z0-9_]/g, "_")
@@ -161,7 +168,7 @@ export function collectExternalSignatures(modules: readonly TsirModule[], known:
   // An error of ours in the signature of a call is that of the function that calls it. Another function with the same call meets it too.
   for (const module of modules) for (const owner of [...module.functions, ...module.constants]) blamedOnce(owner.id, module.path, known, () => {
     for (const call of index.externalUsesOf(owner.id)) {
-      const sig = externalSignature(call.ext, call.args, call.type, call.receiver, call.fixed)
+      const sig = externalSignature(call.ext, call.args, call.type, call.receiver, call.fixed, index.facts.types)
       const before = found.get(sig.name)
       // Eight digits, and an id without its punctuation: two calls can have one name, and one constant would make them one function.
       if (before !== undefined && (before.id !== sig.id || before.decl !== sig.decl)) throw new Error(`ts-lean internal error: external name ${sig.name} denotes two different calls: ${before.id}, ${sig.id}`)

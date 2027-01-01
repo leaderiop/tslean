@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { externalSignature } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { PRODUCT_LIMIT, isStructure, products, structureNames, tupleForms } from "../src/tuple-forms.ts"
 import * as values from "./fixtures/tuple-structures/values.ts"
@@ -159,6 +160,29 @@ describe("a structure in the oracle", () => {
     const node = CALLS.map(([name, value]) => ({ ok: toJson(codec.encode((values[name] as (value: unknown) => unknown)(value), functionOf(name).result)) }))
     expect(answers.slice(0, -1).map(sorted)).toEqual(node.map(sorted))
     expect(answers.at(-1)).toEqual({ error: expect.stringContaining("malformed argument") as unknown })
+  })
+})
+
+describe("a structure in an external call", () => {
+  it("is a type variable, and Lean takes the calls also where the structure repeats no part", { timeout: 600_000 }, async () => {
+    const mod = (await recorded(`${DIR}/tsconfig.json`)).program.modules.find((m) => m.path === `${DIR}/externals.ts`)!
+    const { files, root, modules } = translate([mod])
+    const texts = [files[`${root}/Shapes.lean`]!, files[`${root}/External.lean`]!, files[modules.get(mod.path)!.file]!]
+    expect(texts[1]!.match(/^opaque /gm)).toHaveLength(4)
+    const text = texts.map((file) => file.split("\n").filter((line) => !line.startsWith("import ")).join("\n")).join("\n")
+    const { status, output } = await lean(`import TsLean\nimport TsLean.Value\n${text}\n`, { name: "TupleStructuresExternals" })
+    expect(output).not.toContain("error")
+    expect(status).toBe(0)
+  })
+
+  it("keeps in its name what the variable hides: a `null` is no `undefined`, and a number no text", () => {
+    const sig = (last: TsirType) => externalSignature("x:t/f", [list(tuple(pairs(4), pairs(4, STR), last))], NUM, undefined, undefined, NONE)
+    const names = [NUM, STR, { k: "null" } as const, { k: "undef" } as const].map((last) => sig(last).name)
+    expect(new Set(names).size).toBe(4)
+    expect(sig(NUM).decl.replaceAll(/ \/-.*?-\//g, "")).toMatch(/^opaque \S+ \{ε : Type\} \{α0 : Type\} \(p0 : \(List α0\)\) : TsLean\.JsResult ε TsLean\.JsNum$/)
+    // Below the bound the signature is the one that it was.
+    products.limit = PRODUCT_LIMIT
+    expect(sig(NUM)).toEqual(externalSignature("x:t/f", [list(tuple(pairs(4), pairs(4, STR), NUM))], NUM))
   })
 })
 
