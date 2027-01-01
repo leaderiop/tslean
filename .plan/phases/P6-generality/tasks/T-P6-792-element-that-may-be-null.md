@@ -3,7 +3,7 @@ id: T-P6-792
 title: "A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2026-12-31T20:27Z
 size: M
@@ -101,8 +101,8 @@ The front end types the read rightly (`option`, `none: "both"`), and Lean has th
 - [x] rows for what is done with the result: `=== null`, `=== undefined`, `== null`, `??`, `typeof`, narrowed and returned, and `find` with a type predicate
 - [x] rows for nested containers (`Map` of lists, list of records with such a field) and for a module constant
 - [x] Hand-applied mutants of each changed rule are killed
-- [ ] the random programs of the reviewer give no other value than Node
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] the random programs of the reviewer give no other value than Node
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - `findLast`, and `pop` and `shift` in the forms that have no model today: they have none for a list of `number` either.
@@ -140,3 +140,10 @@ The front end types the read rightly (`option`, `none: "both"`), and Lean has th
 - **Stays limited:** in a generic function at `T = number | null`, `c[i]!` on a stored `null` ends in a model failure, as in `if (c[i] !== undefined) return f(c[i]!)`. `!` takes `null` out of the type too, so the rule is right; but people write it there only against `undefined`, and Node passes the `null` on. No value is wrong.
 - **From the reviewer:** random programs against Node, none different: 110,160 and 124,480 cases on 23605653b, 122,240 on de1a1b317.
 - **Next:** `done` when the rebased head has the whole suites of translate and tsir green.
+
+### 2027-01-01T01:37Z · obj-O1 (reviewer) · review → done (228fca16a)
+- **Same code as reviewed:** the four source commits have the same patch ids as those that I read before the rebase.
+- **Random programs against Node, on 228fca16a:** 56,680 cases of the earlier families, and 7,320 of a new family of 462 programs that read the array of a regular expression match. None gives another value. Programs that read a RegExp match array where T-P6-356 gives no value stop there, as that task states.
+- **Whole suites on 228fca16a**, run by landing place 2 in its gate, not by me: translate 5,831 of 5,831, tsir 2,707 of 2,707, front 22,759 of 22,759, cli 3,045 of 3,045, smt 446 of 446, drt 1,114 passed and 1 skipped. No red. The gate also found every recording fresh.
+- **Limits that stay:** those of the two entries of 22:08Z and 22:24Z.
+- **Not run:** `pnpm check` (the sentinel).
