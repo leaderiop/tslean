@@ -28,6 +28,7 @@ touches:
   - "spec/changes/CCR-EL-834.md"
   - "spec/changes/CCR-EL-838.md"
   - "spec/changes/CCR-EL-839.md"
+  - "spec/changes/CCR-EL-842.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
@@ -104,3 +105,9 @@ TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unex
   2. **Wrong values:** `-(-x as number)` and `return (/* two lines */ x as number)`. Their repair, 79a1169f6, has no yes yet: it still accepts such a program with `removeComments`, and with a target below es2017.
   3. The 13 mutants that have not run.
   4. An export of a name without a value is T-P6-826.
+
+### 2027-01-01T13:55Z · obj-O5 · a wrong value without an assertion, and a search that rests on no list
+- **Still accepted with a wrong value until its commit lands (CCR-EL-842, after fb223e8dc):** `(z) =>`, a comment on a line of its own, then `x + (z?.q ?? 0)`, compiled for es2019 or lower. The compiler writes `return`, a line break and the comment, so the function returns `undefined`. Likewise behind `await` below es2017, behind the `delete` of a `?.` below es2020, and before the name of a class with an `accessor` below esnext.
+- **Local note for the owner, nothing was reported outside:** TypeScript 7.0.2 has all of these and the faults of an assertion in parentheses (`-(-x as number)` is `--x`). 7.1.2 has repaired the plain arrow function; it still has the one within another arrow function, `delete`, the class name and all the forms of an assertion.
+- **The search:** a comment in every gap between two tokens of some 1,500 programs, about 160,000 programs for each target, and then every `return`, `throw`, `yield`, `break`, `continue` and `async` of the JavaScript that ends its line before its value. `delete` and the class name came from it. It sees no other kind of fault.
+- **Counts:** 670 files of qadi and the five outside projects have 22 comments on a line of their own behind `=>`, and none with a cause: all compile for esnext. No refusal.
