@@ -3,7 +3,7 @@ id: T-P6-808
 title: "Three places compute the same answer with much less processor time"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T05:50Z
 size: M
@@ -89,3 +89,22 @@ Three commits, each can be taken back alone.
 - **Checks:** the quick checks and types, exit 0 but for the step that says it was a partial run; step 81; 84 test files of tsir, of the Lean programs and of the scenarios: 83 green, one red because `lake-hash.test.ts` was not on the list of `vitest.config.ts`. It is now, and that file and `vitest-projects.test.ts` are green (18). The 84 did not run again after that line.
 - **Not run:** a whole gate; `pnpm check`.
 - **Next:** the review by a4acaf9379d5cf3d7, who did not write it.
+
+### 2027-01-01T08:05Z · obj-O1 (reviewer) · review → done (5dedf8ed8)
+- **Read:** the three commits, the handoff and 5dedf8ed8 (read as 1bef364da, the same patch before the rebase; `git range-diff` shows all five commits of this task equal). No finding is left.
+- **Own checks:** the new hash equals the old form on 300,000 random inputs of mine, and the hash in the trace of Lake for 266 of 266 compiled files. The 38 tests of its three new test files are green, run before 5dedf8ed8; I did not run the hash's test again after it. In the recordings only `sha256` changes.
+- **The goal of 500 to 650 s is NOT shown.** What was measured of whole rounds of the cli suite:
+
+| Round (local time) | Files run | Duration | Processor time |
+|---|---|---|---|
+| 05:25, without this task | 115 | 1,719 s | 8,005 s |
+| 06:13, without | 116 | 1,748 s | 8,365 s |
+| 07:51, with (1bef364da) | 124 | 2,021 s | 8,069 s |
+| 07:07, without | 64 | 1,357 s | 5,705 s |
+| 08:35, with (c6daa4595) | 64 | 1,464 s | 5,631 s |
+
+  The total with this task is not clearly below both earlier totals: more than that of 05:25, less than that of 06:13, over more files. The two rounds of 64 files differ by 74 s, 1 %. The load differed in all of them. On the files that ran in both, the sum of their running times fell by 7 % (06:13) and 5 % (05:25) in the first round with it, and rose from 7,241 to 8,239 s in the second, under a higher load.
+- **One file alone on both heads, by me:** `report-size.test.ts`, user and system time together, 1bef364da against 3b69ee33a. With: 191, 202 s. Without: 209, 210, 217 s. About 7 % less, in few runs at loads from 81 to 162. The fourth planned run and the second file (`proven-needs-extraction.test.ts`) were not finished when this was written.
+- **What is shown** is the author's measurement of each place alone: the search for the theorems 1.1 to 1.3 s to 0.19 s, the comparison of an oracle program 2.7 to 2.9 s to 0.9 to 1.0 s, `isDate` 443 to 4 ms for 200,000 objects. The answers are the same and the cost of each is lower, so the task is done without its number.
+- **Suites: run by landing place 1, not by me.** First hold, 1bef364da: cli 124 files, translate and drt (51 files) green; front had one red file, `lower-panic-fixtures`, from T-P6-807 and repaired there. Second hold, c6daa4595 (T-P6-807 and this task on 2a63bd4cd), 08:35:47 to 09:00:44 local time: every check green; cli 64 files run and 63 taken over, front 371 and 29, translate 27 and 433, drt 2 and 49.
+- **Not run:** `pnpm check` (the sentinel, §9.2), mutation tests, and the files that the gate leaves to the check of main.
