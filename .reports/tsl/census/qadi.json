@@ -1196,25 +1196,12 @@
     {
       "source": "Identity.ts",
       "declared": 7,
-      "extracted": 1,
+      "extracted": 3,
       "typeOnly": 4,
-      "refused": 2,
+      "refused": 0,
       "advisory": 0,
       "loc": 55,
-      "refusals": [
-        {
-          "decl": "v:packages/core/src/Identity.ts#makeSubjectId",
-          "codes": [
-            "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Identity.ts#makeResourceId",
-          "codes": [
-            "TSL-E401"
-          ]
-        }
-      ]
+      "refusals": []
     },
     {
       "source": "index.ts",
@@ -1583,94 +1570,16 @@
     {
       "source": "Policy.ts",
       "declared": 104,
-      "extracted": 21,
+      "extracted": 34,
       "typeOnly": 55,
-      "refused": 28,
+      "refused": 15,
       "advisory": 0,
       "loc": 1372,
       "refusals": [
         {
-          "decl": "v:packages/core/src/Policy.ts#makeRoleName",
-          "codes": [
-            "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#makeActionName",
-          "codes": [
-            "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#makeEventName",
-          "codes": [
-            "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#makeRelationName",
-          "codes": [
-            "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#makeLabelName",
-          "codes": [
-            "TSL-E401"
-          ]
-        },
-        {
           "decl": "v:packages/core/src/Policy.ts#POLICY_TAGS",
           "codes": [
             "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#hasRole",
-          "codes": [
-            "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#hasRelationship",
-          "codes": [
-            "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#hasAction",
-          "codes": [
-            "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#hasActed",
-          "codes": [
-            "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#hasNotActed",
-          "codes": [
-            "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#labeled",
-          "codes": [
-            "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#anyOfRoles",
-          "codes": [
-            "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#allOfRoles",
-          "codes": [
-            "TSL-E217"
           ]
         },
         {
@@ -3748,12 +3657,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 128,
+    "extractedTotal": 143,
     "typeOnlyTotal": 368,
-    "refusedTotal": 490,
+    "refusedTotal": 475,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.1298,
+    "extractionRate": 0.145,
     "codeRanking": [
       {
         "code": "TSL-E213",
@@ -3765,7 +3674,7 @@
       },
       {
         "code": "TSL-E401",
-        "count": 79
+        "count": 72
       },
       {
         "code": "TSL-E122",
@@ -3773,7 +3682,7 @@
       },
       {
         "code": "TSL-E217",
-        "count": 27
+        "count": 19
       },
       {
         "code": "TSL-E402",
@@ -4130,10 +4039,8 @@
       {
         "source": "Identity.ts",
         "legacyExtracted": 2,
-        "newExtracted": 1,
-        "newRefusedCodes": [
-          "TSL-E401"
-        ]
+        "newExtracted": 3,
+        "newRefusedCodes": []
       },
       {
         "source": "index.ts",
@@ -4206,14 +4113,13 @@
       {
         "source": "Policy.ts",
         "legacyExtracted": 40,
-        "newExtracted": 21,
+        "newExtracted": 34,
         "newRefusedCodes": [
           "TSL-E107",
           "TSL-E111",
           "TSL-E122",
           "TSL-E205",
           "TSL-E213",
-          "TSL-E217",
           "TSL-E244",
           "TSL-E313",
           "TSL-E401"
