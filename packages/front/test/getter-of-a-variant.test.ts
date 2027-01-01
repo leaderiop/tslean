@@ -49,6 +49,7 @@ const PROGRAMS: readonly (readonly [written: string, code: string | null])[] = [
   [`(): number => { const c: F & Z = new FZ(); return askM(c) }`, "TSL-E305"],
   [`(c: F & Z): string => JSON.stringify(c)`, "TSL-E305"],
   [`(r: F | H): readonly string[] => Object.keys(r)`, "TSL-E305"],
+  [`(r: F | H): string => { const s = { ...r }; return s.tag }`, "TSL-E305"],
   [`(r: F | H): boolean => Object.hasOwn(r, "m")`, "TSL-E305"],
   [`(r: { readonly h: F | H }): { readonly h: Asks } => r`, "TSL-E305"],
   [`(r: readonly (F | H)[]): readonly Asks[] => r`, "TSL-E305"],

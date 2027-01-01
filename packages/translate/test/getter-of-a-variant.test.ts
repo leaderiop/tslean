@@ -41,7 +41,7 @@ const REFUSED: Readonly<Record<string, readonly [by: string, code: string]>> = {
   keys: ["keysOf", "TSL-E305"],
   text: ["textOf", "TSL-E305"],
   own: ["ownOf", "TSL-E305"],
-  spread: ["spreadOf", "TSL-E305"],
+  spread: ["spreadOf", "TSL-E216"],
   askBelow: ["askWithin", "TSL-E305"],
 }
 
