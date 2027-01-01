@@ -8,7 +8,7 @@ owner: obj-O5
 claimed_at: 2027-01-01T07:29Z
 size: M
 priority: normal
-depends_on: [T-P6-504, T-P6-862]
+depends_on: [T-P6-504, T-P6-862, T-P6-863]
 human_gate: null
 touches:
   - "package.json"
