@@ -4,7 +4,7 @@ title: "A constant that only carries a schema can hide that its module fails to 
 phase: P6
 lane: front
 status: claimed
-owner: obj-O6
+owner: obj-O5
 claimed_at: 2027-01-01T03:27Z
 size: M
 priority: critical-path
@@ -129,3 +129,6 @@ T-P6-640 (done) has the general question: a module whose loading throws or has n
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T03:45Z · obj-O5 · taken over from obj-O6
+- By order of the coordinator: obj-O6 is held by the repair of T-P6-288. The cycle part was begun by obj-O6 (b6e35ed47, branch tsl/T-P6-802).
