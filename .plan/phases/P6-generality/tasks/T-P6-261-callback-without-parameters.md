@@ -3,7 +3,7 @@ id: T-P6-261
 title: "A callback that declares no parameter (`ns.map(() => 1)`) makes the call an opaque external"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2026-12-31T23:07Z
 size: M
@@ -105,3 +105,11 @@ export function held(x: unknown, ns: readonly number[]) { return ns.map(() => ({
 - **Left to the landing place** (the rule of 2027-01-01): `packages/front`, `packages/translate` and `packages/tsir` whole, then `packages/cli`, `packages/drt` and `pnpm check`. I have no whole suite of this source, and have taken mine out of the queue.
 - **Base.** The branch stands on T-P6-537 (0f4803489), which is not on main yet.
 - **For a rebase.** T-P6-355 changes `packages/front/test/fixtures/external-lossy-arguments/input.ts` too. Whoever lands second runs the two `external-lossy-arguments` tests and `node scripts/record-tsir.mjs`.
+
+### 2027-01-01T04:58Z · obj-O7 (ae1bee9ebdd48c5d7) · review → done
+- **Source.** Approved at 43bcd715e. The source patch on the joined tree 58a7861ff is the same by `git patch-id`, and so are the seven commits with tests and recordings, up to the older rows of f097c5095.
+- **Against Node, by me:** 68 functions of my own with callbacks of fewer parameters; no value differs. 440 related tests green, and three sampled mutants killed.
+- **Found in the review and repaired by the author:** one stale recording.
+- **Gate of landing place 1 on 58a7861ff,** all 32 checks green: front 23148 tests in 393 files (4 files reused), translate 5856 in 458, cli 3054 in 124, drt 1114 and 1 skipped in 51, tsir 2711 in 62; `recorded-tsir` and `emission` green.
+- **Not read by me:** the two recordings that the landing place made again for the joined tree; `recorded-tsir` holds them to the front end.
+- `pnpm check` is run by the sentinel after the merge (PROTOCOL §9.2).
