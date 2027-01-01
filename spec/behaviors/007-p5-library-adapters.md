@@ -50,6 +50,8 @@ REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
   `packages/front/src/adapters/effect-types.ts` (what it says of a type or a
   declaration, with no lowering), `packages/front/src/adapters/effect-release.ts`
   (which copy of the package is installed, T-P6-804),
+  `packages/front/src/adapters/effect-brand.ts` (a `Brand.nominal` that is a
+  function, T-P6-827),
   `packages/front/src/adapters/effect-match.ts` (the arms of a `Match` that is a
   `switch`, T-P6-825) with `packages/front/src/adapters/effect-match-place.ts`
   (where the source writes one) and
@@ -98,11 +100,13 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   `lowerReturnedMatch`, T-P6-825), `packages/front/src/lower/module.ts` (a Layer-typed
   constant, a data class and a service tag are lowered by the adapter's
   tables, `LAYER_TYPE`, `dataClassOf`, `serviceTable`, and a constant that
-  holds a `Match.type` by `matcherFunction`),
+  holds a `Match.type` by `matcherFunction` or a `Brand.nominal` by
+  `nominalBrand`),
   `packages/front/src/lower/module-init.ts` (whether a function of Effect
   that a constant is handed to is one whose code was read is asked of the
   adapter, `readFunctionAt`, T-P6-467, and so is whether a constant is a
-  function made by `Match.type`, `isMatcherFunction`, T-P6-825),
+  function made by `Match.type`, `isMatcherFunction`, T-P6-825, or by
+  `Brand.nominal`, `isNominalBrand`, T-P6-827),
   `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`
   and `packages/front/src/types/structural.ts` (a data class or a service tag
   is mapped, collected and registered by the adapter, not as a program

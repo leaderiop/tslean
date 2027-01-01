@@ -965,6 +965,12 @@ const BRAND_KEY = "~effect/Brand"
 export const isBrandMark = (adapter: CheckerAdapter, property: SymbolRef): boolean =>
   adapter.symbolName(property) === BRAND_KEY && adapter.declarationPaths(property).some((path) => isOfEffect(adapter, path))
 
+/** The type of a function that gives a value its brand. Its members beside the call are functions too, and no row reads one (T-P6-827). */
+export const isBrandConstructor = (adapter: CheckerAdapter, type: CheckerType): boolean => {
+  const { name } = factsOf(adapter, type)
+  return name?.module === "brand" && name.name === "Constructor"
+}
+
 /** The refusal of an intersection with a type of a release of Effect that is out of range, or with one that has its members from there. */
 export function refuseUngovernedMember(ctx: TypeMapContext, members: readonly CheckerType[], at: Node): Diagnostic | undefined {
   for (const member of members) {

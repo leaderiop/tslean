@@ -5,7 +5,7 @@ import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, Tsi
 import type { IndexInfo, Node, SignatureRef, SymbolRef } from "../tsapi.ts"
 import type { TupleElementKind } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
-import { dataClassOfType, registerDataClassRecord } from "../adapters/effect-types.ts"
+import { dataClassOfType, isBrandConstructor, registerDataClassRecord } from "../adapters/effect-types.ts"
 import { isEsLibraryPath } from "../origin.ts"
 import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
 import { instanceKey } from "../mono.ts"
@@ -183,6 +183,8 @@ export function mapObject(
   // A declared interface is read as a record wherever it is mapped: one of this module was refused at collection (pass 1) and
   // re-refuses through the name cache above; one declared in another module reaches here unregistered and is refused the same way.
   const interfaceName = declaredInterfaceName(ctx, type)
+  const [brand, ...overloads] = isBrandConstructor(ctx.adapter, type) ? certain(() => ctx.adapter.callSignatures(type)) : []
+  if (brand !== undefined && overloads.length === 0) return mapSignature(ctx, brand, at, depth)
   const callable = callableShape(ctx, type, interfaceName !== undefined)
   if (callable.plainCall !== undefined) return mapSignature(ctx, callable.plainCall, at, depth)
   const callableRefusal = callableObjectRefusal(ctx, callable, at, interfaceName === undefined ? "an object type" : `interface ${interfaceName}`)

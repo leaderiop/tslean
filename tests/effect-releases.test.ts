@@ -101,6 +101,11 @@ describe("effect-releases", () => {
     }
   })
 
+  it("finds a `Brand.nominal` that changes a value, in one release and in both (T-P6-827)", () => {
+    const wrong = changed("Brand", { nominal: () => Object.assign((value: unknown) => (Object.is(value, -0) ? 0 : value), { option: null, result: null, is: null }) })
+    for (const releases of [[installed, wrong], [wrong, wrong]]) expect(compareReleases(releases, { programs: 0 }).unknown.map(({ text }) => text)).toEqual(["Brand.nominal: each value comes back as it is"])
+  })
+
   it("finds an arm of `Match` that fits another value, in one release and in both (T-P6-825)", () => {
     const { Match } = installed as { readonly Match: any }
     const wrong = changed("Match", { whenOr: (...given: readonly unknown[]) => Match.when(given[0], given.at(-1)) })

@@ -44,6 +44,7 @@ import type { Lowered } from "../lower/expr/lowered.ts"
 import { lowerOpaqueCall } from "../lower/call-flows.ts"
 import { EFFECT_ROWS, effectModelLabel, portContractNote } from "../registry/effect.ts"
 import { fileNodeLoads } from "./node-resolve.ts"
+import { refuseMisplacedBrand } from "./effect-brand.ts"
 import { refuseMisplacedMatch } from "./effect-match-place.ts"
 import { hasModifier, n, stringLiteral, textOf } from "./effect-syntax.ts"
 import { dataClassRecords, EFFECT_TYPE, effectChannels, effectNameAt, effectNameBehind, factsOf, identityOfType, isNeverType, mapChannel, mapRequirements, NEVER, portOfTagReference, servicesRecord, serviceTable, ungovernedDetail, ungovernedEffectAt, ungovernedEffectBehind } from "./effect-types.ts"
@@ -335,7 +336,7 @@ export function lowerEffectCall(ctx: LowerContext, node: Node): Lowered | undefi
     if (receiverType !== undefined && factsOf(ctx.adapter, receiverType).name?.module === "schema") return undefined
   }
   if (name.module === "effect" && name.name === "gen") return undefined
-  const misplaced = refuseMisplacedMatch(ctx, node, name)
+  const misplaced = refuseMisplacedMatch(ctx, node, name) ?? refuseMisplacedBrand(ctx, node, name)
   if (misplaced !== undefined) return misplaced
   if (name.module === "effect" && Object.hasOwn(EFFECT_ROWS, name.name)) return lowerRow(ctx, node, name.name, args)
   if (name.module === "layer") {

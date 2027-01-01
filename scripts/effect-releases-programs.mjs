@@ -511,6 +511,20 @@ export function matchPrograms() {
   return MATCHES.map(([what, expected, program]) => ({ name: "Match", text: `Match: ${what}`, ...(expected === undefined ? {} : { expected }), isIn: () => true, run: ({ Match }) => tried(() => shown(program(Match))) }))
 }
 
+// --- Brand --------------------------------------------------------------------
+
+/** What `Brand.nominal` gives (EL-COMP-011 §4.2): a program of its function, and what each release has to say. */
+const BRANDS = [
+  ["each value comes back as it is", "[]", (B) => VALUES.filter((value) => !Object.is(B.nominal()(value), value))],
+  ["a getter and a proxy behind it do not run", "0", (B) => { let n = 0; const count = () => void n++; const traps = new Proxy({}, { get: () => count }); B.nominal()({ get a() { return n++ } }); B.nominal()(new Proxy({}, traps)); return n }],
+  ["further arguments", '["a", "b"]', (B) => ["a", "b"].map(B.nominal())],
+  ["each call gives a function of its own, with these members", '[false, ["option", "result", "is"]]', (B) => [B.nominal() === B.nominal(), Object.keys(B.nominal())]],
+]
+
+export function brandPrograms() {
+  return BRANDS.map(([what, expected, program]) => ({ name: "Brand", text: `Brand.nominal: ${what}`, expected, isIn: () => true, run: ({ Brand }) => tried(() => shown(program(Brand))) }))
+}
+
 // --- schemas ----------------------------------------------------------------
 
 const FIELD_NAMES = ["a", "b", "_tag", "0", "__proto__", "constructor"]

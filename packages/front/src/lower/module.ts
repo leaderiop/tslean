@@ -1,3 +1,4 @@
+import { nominalBrand } from "../adapters/effect-brand.ts"
 import { matcherFunction } from "../adapters/effect-match.ts"
 import { realpathSync } from "node:fs"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
@@ -1685,7 +1686,7 @@ interface FunctionHooks {
   readonly body: (params: TsirFunction["params"]) => LoweredStatements
   /** The parameters, where they are not those of the node: a derived class that writes no constructor takes its base's. */
   readonly parameters?: readonly Node[]
-  /** A parameter that no node writes: the value a `Match.type` is called with. */
+  /** A parameter that no node writes: the value a `Match.type` or a `Brand.nominal` is called with. */
   readonly given?: TsirFunction["params"][number]
   /** The id of a local that the body declares by itself. */
   readonly reserved?: LocalId
@@ -2019,10 +2020,10 @@ function lowerConstDeclarator(
     pushAll(externals, lowered.externals)
     return [{ decl: id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) }]
   }
-  // So is a `Match.type<T>().pipe(…)`, which is a `switch` over its one parameter.
-  const matcher = initializer === undefined ? undefined : matcherFunction(ctx, initializer, nameNode)
-  if (matcher !== undefined) {
-    const lowered = "code" in matcher ? matcher : lowerFunctionLike(ctx, initializer!, name, rel, undefined, isExported(statement), undefined, { ...matcher, parameters: [] })
+  // So is a `Match.type<T>().pipe(…)`, which is a `switch` over its one parameter, and a `Brand.nominal<T>()`, which gives it back.
+  const made = initializer === undefined ? undefined : matcherFunction(ctx, initializer, nameNode) ?? nominalBrand(ctx, initializer, nameNode)
+  if (made !== undefined) {
+    const lowered = "code" in made ? made : lowerFunctionLike(ctx, initializer!, name, rel, undefined, isExported(statement), undefined, { ...made, parameters: [] })
     if ("code" in lowered) return [{ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] }]
     functions.push(lowered.function)
     pushAll(externals, lowered.externals)

@@ -362,6 +362,19 @@ function written in place, with at most one parameter, a name without a type of 
 `orElseAbsurd`, `not`, `option`, `result`, `withReturnType`, `discriminatorsExhaustive`, `valueTags`, a spread of arms, an arm that is a name or a
 method, and a `Match` at any other place. A `_tag` that is a getter is refused as in a `switch` (`TSL-E310`).
 
+### 4.2 `Brand.nominal` as a function
+
+`const make = Brand.nominal<T>()` as a constant of a module is the function `(unbranded) => unbranded`. It has no Lean of its own. The front end
+reads a brand on a text as the text (`types/brand.ts`), so its parameter and its result are both `str`. A call, the constant handed to a function,
+and a parameter typed `Brand.Constructor<T>` are read as for any function.
+
+**What it does**, the same in 4.0.0-rc.117, 4.1.2 and 4.2.3, which `scripts/effect-releases-programs.mjs` runs: it gives back the value itself, an
+object as the same object and `-0` as `-0`, takes no notice of further arguments, and is a new function for each call of `nominal`.
+
+**Refused**, `TSL-E401`: `make.option`, `make.result` and `make.is`; `Brand.make`, `Brand.check` and `Brand.all`, which test the value; a
+`Brand.nominal<T>()` at any other place, and one whose constant has a type where the base and the brand are two types here, as a brand on a record
+does. A brand on a number, a boolean, a literal or an array has no reading, so its constructor is refused with the reason of its type.
+
 ## 5. Services and layers
 
 - **`Context.Service`** declares a service port. The port is a field of the

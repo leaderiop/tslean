@@ -54,6 +54,7 @@ const REASONS: Readonly<Record<string, string>> = {
   r38: ARM,
   r39: "Pipeable.pipe is not a row",
   r40: ARM,
+  r41: "is read where it is a function of one `T`",
 }
 
 describe("`Match` of effect (T-P6-825)", () => {

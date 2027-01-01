@@ -8,7 +8,7 @@
  *
  *  - each function that the rule for schemas lists, with hard arguments: empty and broken texts, letters of two code units, `NaN`, the infinities, `-0`, double keys;
  *  - random effects out of the rows of EL-COMP-011 §4, against the model of them, and effects from outside with each kind of cause;
- *  - what the arms of `Match` do (EL-COMP-011 §4.1);
+ *  - what the arms of `Match` do (EL-COMP-011 §4.1), and what `Brand.nominal` gives (§4.2);
  *  - random schemas out of the constructors of EL-COMP-011 §6, with values: whether it is one, decoded, encoded, and the text of the failure.
  *
  * Exit 0: nothing differs but what `KNOWN` and `KNOWN_OF_SCHEMAS` list. 1: something else differs, or a row is wrong. 2: usage.
@@ -17,7 +17,7 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { below } from "../tests/support/random.ts"
-import { causePrograms, effectModel, effectProgram, effectRun, handedPrograms, hardCalls, matchPrograms, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
+import { brandPrograms, causePrograms, effectModel, effectProgram, effectRun, handedPrograms, hardCalls, matchPrograms, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
 
 const MODULES = ["Array", "Brand", "Cause", "Context", "Effect", "Function", "Match", "Option", "Record", "Result", "Schema", "SchemaGetter", "SchemaTransformation", "String", "Struct", "Tuple"]
 
@@ -98,7 +98,7 @@ export function compareReleases(releases, { programs = 1000, seed = 1 } = {}) {
     if (isRight && answers[0] === answers[1]) return
     different.push({ name, text, answers })
   }
-  for (const call of [...hardCalls(), ...causePrograms(), ...handedPrograms(), ...matchPrograms()]) {
+  for (const call of [...hardCalls(), ...causePrograms(), ...handedPrograms(), ...matchPrograms(), ...brandPrograms()]) {
     names.add(call.name)
     if (!releases.every((release) => call.isIn(release))) {
       // The function of one release only: no program of ours may call it in the other.
