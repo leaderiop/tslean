@@ -185,3 +185,26 @@ Nearly all of it is the first structure, once in a program. The use of the level
 **Files of (b):** `shapes.ts`, `large-types.ts` (not in `touches` yet), `codec.ts`, `convert.ts`, `expr/tuple.ts`, `expr/element-narrowing.ts`, `adapters/json.ts`, their tests, and EL-COMP-008 with a CCR. By reading, `stmt.ts`, `external-operands.ts`, `expr/spread-merge.ts` and `expr/iteration.ts` need no change. No claimed task holds one of these today.
 
 **Not tried:** the text of the oracle with structures; a tuple of three or more members at the limit; the mix of products and structures on our own text; the translator itself with (b).
+
+### 2027-01-01T09:51Z · obj-O1 · (b) is chosen; the three things not tried are tried, with a prototype that is not committed
+
+The coordinator chose (b). The prototype is the translator itself: one function in `shapes.ts` decides, and the emitters of literals, conversions and codecs ask it. The program of the trial has eleven functions, a record, lists, an optional parameter, entries of an object and the whole oracle. Lean 4.34.0, processor seconds for the definitions with the codecs / the oracle, at most 7 GB:
+
+| Program | Parts of the largest type | Form | Definitions | Oracle |
+| --- | --- | --- | --- | --- |
+| pairs, 17 levels | 262,143 | today | 69 | 101 |
+| triples, 11 levels | 354,293 | today | 107 | 130 |
+| pairs, 18 levels | 524,287 | today | 155 | not measured: my own time limit ended it |
+| pairs, 19 levels | 1,048,575 | structures from 589,824, more heartbeats | 68 | 159 |
+| pairs, 20 levels | 2,097,151 | the same | 59 | 147 |
+| pairs, 30 levels | 2 · 10^9 | the same | 58 | 149 |
+| pairs, 30 levels | 2 · 10^9 | structures from 262,144, heartbeats as today | 28 | 88 |
+
+- **The text of the oracle.** With the heartbeats of today, the codec of a record and five places of the oracle do not build when structures begin at 589,824: one declaration writes the codec of the products just below the first structure twice. Two remedies build. A codec of its own for each level (24 s) needs a place for those definitions, also in a `mutual` block. `set_option maxHeartbeats … in` before a codec or an entry of the oracle that holds a structure needs only the same question asked there; it is the one that I take. The functions of the user keep Lean's own limit. A start at 262,144 would need neither, but it changes forms that build today.
+- **Three and more members.** The second field is the product of the rest, and for five members that alone can be four fifths of the type. So the rest is a structure too where it is over the limit, by the same question: `.2.1` and `⟨a, b, c⟩` hold. Triples of 20 levels and five-tuples of 14 build their definitions (35 and 25 s, heartbeats as today).
+- **Products and structures mixed.** Pairs with a string or a list before the two, a tuple that holds structures and small products, and a conversion member by member from `number` to `number | undefined` through both forms: all build. An entry `[string, V]` stays a product, which the library gives and takes.
+- **In the codecs** the bound parts of a type with a structure state their types. Without a structure the text is as before.
+- A record that holds a structure derives no `Repr` and `BEq`. At the limit it derives none today either: 128 instances are Lean's bound.
+- Two more places than in the note build a tuple: `Effect.all` (`effect.ts`), and the answers of a callback in the oracle (`oracle.ts`), which the library takes as a product.
+
+No trial needs another form below the limit. Not shown yet: values against Node, `JSON.stringify` of a structure (the front end refused my program), the equality of the recordings and the goldens, 4.38.0-rc2 with the prototype.
