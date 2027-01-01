@@ -31,6 +31,7 @@ Cases:
 - T-P6-314 — The three scored libraries are compared with Node, and the report says how many declarations were
 - T-P6-632 — The exchange format between Node and Lean has `Date` and `null`, so the date functions of a library are compared
 - T-P6-578 — An answer of a TypeScript process that was ended from outside is no answer (critical path)
+- T-P6-857 — The programs and theorems of the study for gate 0 are in the repository, with one command that runs them and the answers that are expected (before T-P6-316)
 - T-P6-316 — Gate 0: no known false statement is open
 - T-P6-352 — The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement
 - T-P6-384 — The false `!` of T-P6-308 is reached from inside the program: `chainIndex({ a: [] })` gives `undefined` in Lean where Node throws
