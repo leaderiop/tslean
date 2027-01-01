@@ -725,6 +725,11 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     return undefined
   }
   const typeAtNode = (node: Node): Type | undefined => pastEmptyTuple(() => checker.getTypeAtLocation([node])[0], emptyTupleType)
+  /** One answer for each of `nodes`, in one request (`together`). Where the number is another, nobody can say which node has none, so then each is asked alone. */
+  const oneForEach = <A>(nodes: readonly Node[], together: (nodes: readonly Node[]) => readonly A[], alone: (node: Node) => A): readonly A[] => {
+    const answers = together(nodes)
+    return answers.length === nodes.length ? answers : nodes.map(alone)
+  }
   /** The parts of a type one of which may be the type of an empty tuple literal: those of the widened type, the type of a variable
    * the value initialises, whose empty tuple is no copy. */
   const partsOf = <A>(type: Type, read: (type: Type) => A): A =>
@@ -815,7 +820,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
 
   const adapter: CheckerAdapter = {
     symbolAt: (node) => wrapSymbol(contain(() => symbolAtOnce(node), undefined, (symbol) => symbol === undefined && hasSymbol(node))),
-    symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => checker.getSymbolAtLocation(nodes), nodes.map(() => undefined), (symbols) => symbols.some((symbol, i) => symbol === undefined && hasSymbol(nodes[i]!))) as readonly (SymbolRef | undefined)[])),
+    symbolsAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => oneForEach(nodes, (all) => checker.getSymbolAtLocation(all), (node) => checker.getSymbolAtLocation([node])[0]), nodes.map(() => undefined), (symbols) => symbols.some((symbol, i) => symbol === undefined && hasSymbol(nodes[i]!))) as readonly (SymbolRef | undefined)[])),
     shorthandValueSymbol: (node) => wrapSymbol(contain(() => checker.getShorthandAssignmentValueSymbol(node), undefined, isNone)),
     canonicalSymbol: (initialRef) => {
       let symbol: TsSymbol = unwrapSymbol(initialRef)
@@ -855,7 +860,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
     parentSymbol: (symbol) => wrapSymbol(contain(() => unwrapSymbol(symbol).getParent(), undefined, (parent) => parent === undefined && isMember(unwrapSymbol(symbol)))),
 
     typeAt: (node) => wrapType(contain(() => typeAtNode(node), undefined, isNone)),
-    typesAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => pastEmptyTuple(() => checker.getTypeAtLocation(nodes), () => nodes.map(typeAtNode)), nodes.map(() => undefined), lacksOne) as readonly (TypeRef | undefined)[])),
+    typesAt: (nodes) => (nodes.length === 0 ? [] : (contain(() => pastEmptyTuple(() => oneForEach(nodes, (all) => checker.getTypeAtLocation(all), typeAtNode), () => nodes.map(typeAtNode)), nodes.map(() => undefined), lacksOne) as readonly (TypeRef | undefined)[])),
     typeOfSymbol: (symbol) => wrapType(contain(() => pastEmptyTuple(() => checker.getTypeOfSymbol(unwrapSymbol(symbol)), emptyTupleType), undefined, isNone)),
     declaredTypeOfSymbol: (symbol) => wrapType(contain(() => checker.getDeclaredTypeOfSymbol(unwrapSymbol(symbol)), undefined, isNone)),
     contextualType: (node) => wrapType(contain(() => pastEmptyTuple(() => checker.getContextualType(node as Expression), emptyTupleType), undefined, MAY_BE_NONE)),

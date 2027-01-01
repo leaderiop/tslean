@@ -115,3 +115,8 @@ No value that Lean gives was found to differ between Node 22.22.0 and 26.13.0. T
 - Left out on GitHub AND in our full check (profile `ci`) until D-21 ends: step 68 and the seven files `drt-mutation-real-runs`, `mutation-enumerate`, `-incremental`, `-ledger`, `-runner`, `-timeouts` and `-gate`. Only `TSL_CHECK_PROFILE=local` runs them.
 - Near tests on this state: 17 files of the front end and the translator, 1,810 tests, green (empty-tuple, sibling-declarators, lower-panic*, panic-survivors, node-lacks, tsapi, front-hygiene and the others). Not run: outcomes and the whole suites.
 - Not shown here: the limit on the chain and the round trips under Node 22 on GitHub's machine. The next run there shows both.
+
+### 2027-01-01T19:05Z · obj-O6 · review → review (the condition of the coordinator)
+- An answer of the checker for fewer nodes than were asked: a value of type `any` that got no place in it was taken for one with a harmless type. That was so since the scan asks for many nodes at once; the same hole stood in `symbolsAt` before this task, where an assumption about an early call vanished. Nobody has seen the checker answer so. The adapter now compares the two numbers in `typesAt` and `symbolsAt` (`oneForEach`, `tsapi.ts`) and asks each node alone where they differ. One row, seen red for the types before the repair, and red without the rule for the symbols.
+- `check-test-types.mjs` had not run on 9b520ed04, and `spec-readers` is none of the nine quick checks. All nine and `outcomes` run on this head.
+- The run on GitHub is 53182499458, on 9b520ed04 (branch `tsl/T-P6-829-run2`).
