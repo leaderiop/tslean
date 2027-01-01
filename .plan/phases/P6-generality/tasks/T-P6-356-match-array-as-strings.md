@@ -24,6 +24,8 @@ touches:
   - "packages/front/src/lower/expr/var.ts"
   - "packages/front/test/match-array-as-strings.test.ts"
   - "packages/front/test/fixtures/match-array-as-strings/**"
+  - "packages/front/test/same-node.test.ts"
+  - ".reports/tsl/census/generality/**"
   - "packages/translate/src/convert.ts"
   - "packages/translate/src/types.ts"
   - "packages/translate/src/expr/emit.ts"
