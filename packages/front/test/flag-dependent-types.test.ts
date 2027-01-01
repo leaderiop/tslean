@@ -101,12 +101,6 @@ const REFUSED_OFF: Readonly<Record<string, readonly [line: number, onCodes: read
   // Two more observations of which keys exist (review F2).
   namesOfOptional: [45, ["TSL-E214"]],
   propertyIsEnumerableOfOptional: [47, ["TSL-E214"]],
-  // A contextual type that admits `undefined` does not reach an item of an enclosing literal or a conditional branch
-  // (review F5): the checker types the enclosing expression from the weakened element (`[xs[i]]` is `number[]`), so an
-  // option-typed item would sit inside a weakened TSIR type. Refused at the read instead.
-  arrayLiteralItem: [50, []],
-  objectLiteralItem: [52, []],
-  conditionalBranch: [53, []],
 }
 
 /** Lowered from the model with the flag off: the TSIR body equals the flag-on body. */
@@ -127,6 +121,9 @@ const SAME_AS_ON = [
   "keysOfRequired",
   "spreadUpdate",
   "arrowBodyOption",
+  // The checker types what holds the read from the weakened element (`[xs[i]]` is `number[]`, review F5). The place alone types it (T-P6-269).
+  "arrayLiteralItem",
+  "conditionalBranch",
 ]
 
 const directories: string[] = []
@@ -174,6 +171,13 @@ describe("clause (e): the construct x flag matrix (T-P6-27)", () => {
     expect(outcome(off, name)).toMatchObject({ status: "extracted", codes: [] })
     expect(outcome(on, name)).toMatchObject({ status: "extracted", codes: [] })
     expect(JSON.stringify(fn(off, name)?.body)).toBe(JSON.stringify(fn(on, name)?.body))
+  })
+
+  it("objectLiteralItem: flag off builds the record that the place declares, flag on the checker's own type of the literal (T-P6-269)", () => {
+    const body = (result: typeof off): string => JSON.stringify(fn(result, "objectLiteralItem")?.body)
+    for (const result of [off, on]) expect(outcome(result, "objectLiteralItem")).toMatchObject({ status: "extracted", codes: [] })
+    expect(body(off)).toContain('"decl":"t:index.ts#Q"')
+    expect(body(off).replaceAll("t:index.ts#Q", "R")).toBe(body(on).replaceAll(/t:index\.ts#RecordA-\w+/g, "R"))
   })
 
   it("an index read whose use takes `undefined` is option-typed with the flag off, as the flag-on checker types it", () => {

@@ -124,6 +124,7 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "adapter-async" },
   // T-P6-27: ADR-EL-006 clause (e) with both flags off (the use of an unchecked index read, the optional properties of a key-presence operand).
   { fixture: "flag-dependent-types" },
+  { fixture: "panic-element-in-a-literal" },
   // T-P6-23: a literal-union-keyed read of a `const` object literal (the key type's members), accepted and refused, so a lost read of a
   // member never turns a refusal into a match nor drops an arm.
   { fixture: "literal-union-keyed-record-access" },
@@ -702,11 +703,12 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "mono-inference": ["nonNullable"],
   "effect-adapter": ["sourceFileOf", "typeAt", "typeText", "aliasedSymbol"],
   "adapter-async": ["typeArguments", "typeAt", "get returnType [as returnType]", "symbolAt", "primaryDeclaration", "unionParts", "libraryTypeName", "resolveAll"],
+  "panic-element-in-a-literal": ["properties", "typeOfSymbol", "admitsUndefined", "typeAt", "isAssignable", "?", "tupleElements"],
   "flag-dependent-types": ["typeAt", "isAssignable", "resolveAll", "unionParts"],
   "literal-union-keyed-record-access": ["typeAt", "unionParts", "stringLiteralText", "literalValue", "sourceFileOf", "symbolAt"],
   "literal-union-keyed-record-access/refused": ["typeText"],
   "unknown-inspection": ["typeAt", "unionParts", "?", "typeArguments", "callSignatures", "get returnType [as returnType]", "parentOf", "contextualType", "symbolAt", "typeOfSymbol", "literalValue", "isAssignable", "primitiveType", "typeText", "properties", "propertyNamed", "parentSymbol", "resolveAll", "sourceFileOf", "indexInfos", "typeSymbol"],
-  "unknown-holder-panic": ["typeAt", "resolvedSignature", "declaredSignature", "parameterType", "nonNullable", "callSignatures", "get returnType [as returnType]", "get typeParameters [as typeParameters]", "typeOfSymbol", "tupleElements"],
+  "unknown-holder-panic": ["typeAt", "resolvedSignature", "declaredSignature", "parameterType", "nonNullable", "callSignatures", "get returnType [as returnType]", "get typeParameters [as typeParameters]", "tupleElements"],
   "adapter-json": ["parentOf", "typeAt"],
   "default-parameter-values": ["parameterType", "typeAt", "propertyNamed", "signatureOfDeclaration"],
   "regex-literal": ["symbolAt", "primaryDeclaration", "canonicalSymbol"],

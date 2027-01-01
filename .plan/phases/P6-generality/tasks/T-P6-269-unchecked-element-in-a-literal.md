@@ -114,3 +114,11 @@ One thing is harder than at `unknown`: a place declared as a union is narrowed b
 - **Rows:** six more in `refused.ts` (29): a `boolean`, a conditional and a named tag, the short form, a tag that only fits members that take `undefined`, and a tag further out.
 - **Mutants:** five on the changed lines. Four are killed. `places.length > 1` as `> 0` stays green: at one type a literal that type-checks fits.
 - **Run on this source:** type check; the test of the task in the front end and in Lean and two of its neighbours (4 files, 137 tests); static-steps, documents, guards; the 68 probes of the reviewer: what Node throws for is refused, but for the two casts; 610 recordings fresh.
+
+### 2027-01-01T04:44Z · obj-O5 · the older tests near the rule
+- **The source is unchanged** since 3daf59627. This is tests and one fixture.
+- **`flag-dependent-types.test.ts` stated the limit that this task takes away:** `[xs[i]]`, `{ a: xs[i] }` and `c ? xs[i] : undefined` at a place that takes `undefined` were to be refused. The list and the conditional are now rows with the same TSIR as with the flag on. The object has a row of its own: with the flag off it is the record that the place declares, with the flag on the checker's own type of the literal.
+- **The reviewer a472f874521f06b62 decided that these rows may change,** from 236 programs against Node on d1cb45592 (111 refused; of the 125 accepted, 106 compared with Lean and none with another value).
+- **The panic sweep** did not reach five new questions of `landing.ts`. The fixture `panic-element-in-a-literal` reaches them, and no lost answer makes a refused form accepted.
+- **Run:** 9 files, 848 tests, among them `lower-panic`, `lower-panic-queries`, `lower-panic-classes`, `lower-panic-fixtures`, `panic-survivors` and `recurring-panic-reads`: 846 green. The two reds were one pair of the sweep's list that the new fixture makes needless; it is out, and the tests of that list and that target were run again, green. Before that, 41 older files near the rule: these five reds and no other of 1433.
+- **Not run:** the whole suites, the censuses, `pnpm check`.
