@@ -3,7 +3,7 @@ id: T-P6-288
 title: "An Effect function imported under the name of another is modelled as that other one; and a schema of Effect is told by the spelling `Schema.`"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01T01:14Z
 size: M
@@ -101,11 +101,11 @@ The last three are `typeOnly` when the namespace is called `Schema`. The types `
 3. Look for the same test by spelling elsewhere in `packages/front/src/lower` and settle it here when it has the same cause.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/effect-import-names.test.ts` → exit 0, red before the fix: each renamed import is the function that Effect exports, in both directions, by a namespace, through a file of the project, as a default export
-- [ ] `npx vitest run packages/front/test/schema-wiring-origin.test.ts` → exit 0, red before the fix: the outcome of each form
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
+- [x] `npx vitest run packages/front/test/effect-import-names.test.ts` → exit 0, red before the fix: each renamed import is the function that Effect exports, in both directions, by a namespace, through a file of the project, as a default export
+- [x] `npx vitest run packages/front/test/schema-wiring-origin.test.ts` → exit 0, red before the fix: the outcome of each form
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, or each changed file is explained
 - [ ] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0, or the census is regenerated and its delta explained
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -113,3 +113,20 @@ The last three are `typeOnly` when the namespace is called `Schema`. The types `
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T03:00Z · obj-O6 · claimed → review
+- **What was wrong, and is not any more.** `import { fail as succeed } from "effect/Effect"` was the model of `succeed`, where Node gives a failure; `import { succeed as sync }` was the model of `sync`. Now a function of Effect has the name that Effect exports, whatever the program calls it: renamed in both directions, by a namespace, through a file of the project, as a default, by `import x = …`. A name that is no row is refused TSL-E401.
+- **Real programs.** None is affected by the wrong name. I searched 6,064 files (fixtures, packages, qadi) with 853 imports and re-exports from Effect. The only one renamed to another exported name is `useAtomValue as useLibraryAtomValue` of `@effect/atom-react`, which is not modelled.
+- **Other adapters** (async, await, built-ins, package types, brands) take the declared symbol; I found no other wrong name there, by reading and by probes.
+- **Schema wiring** (`typeOnly`, no code) is told by what a constant holds: a type and the key property that are both declared in Effect's `Schema` module. And making it must run nothing unknown of the program. The rules are in EL-COMP-011 §6, CCR-EL-806. Before, `const x = pick(3)` was wiring when the text began with `Schema.`, also where it throws at load.
+- **Limits, also in the spec.** `typeOnly` does not promise that the module loads: a schema that Effect refuses to make, a getter or an iterator that the declared type hides, an import cycle, and a function of a schema that `Struct.get` reads and that is called.
+- **Refusals too many that I know of:** `Schema.X.pipe(HttpApiSchema.status(404))` in a constant, since the modules under `effect/unstable` are not read; a tag that is put together, `Schema.TaggedStruct("M" + "1", …)`; `Effect.runSync(Effect.succeed("a"))` in a pipe. Each has a code at its own line.
+- **Older expectations that changed:** `RoleName` of the app `schema-alias-widening` is no longer TSL-E107 but wiring, which is right (`adapter-effect.test.ts`). `isLabel = Schema.is(…)` holds a function, and no schema, and is refused TSL-E401 where it was left out without a word (`refused-type-takes-its-users.test.ts`).
+- **No known program reaches** the sentence "is a Schema or service declaration" of TSL-E217 any more. I left it.
+- **qadi, before (0f4803489) and after (eb5f038a0),** four packages: 137 extracted both times. 19 schemas go from refused to `typeOnly` (`RoleName` and its like, `Policy`, twelve responses in `QadiHttpError.ts`, `Envelope`). 17 constants go from `typeOnly` to refused: each holds a function, made by `Schema.is`, `toEquivalence`, a decoder or an encoder.
+- **Tests:** the two new files, 4 and 5. Seven related files, 132 of 132, on a861023ea; after it only test rows and a sentence of the spec came, and the changed test file ran again alone.
+- **Mutants by hand:** 54, 53 killed. 12 of them ran on eb5f038a0: those on changed lines, and seven that had survived; six of the seven fell to new rows. The other 42 ran once, on 449648dc6, where the rest of the source was the same. `gives-some` survives (`some` for `every` over the overloads of a function): I know of no function of the `Schema` modules in this version of Effect with one overload that gives a schema and another that does not.
+- **Generated:** the golden manifest, one source map, recording 63933a53…, the verify report and the digest of the corpus. In the last two only the refusal of `RoleName` is gone: 7 refusals in the apps and not 8; no claim moves.
+- **Whole suites: not run by me.** As agreed with landing place 1 (ab0b6d688e5b7ff60), its gate gives whole `front` and `translate`, and the `done` comes after its numbers. `pnpm check` and the comparison of the DRT are not run.
+- **Found, older, not repaired:** a call by a namespace of a namespace (`Root.Function.identity`) makes TSL-E244 refuse a class in another file. One line under O8 in `OBJECTIVES.md`.
+- **Reviewer:** a4acaf9379d5cf3d7. He found four of the holes in the rule for schemas, and calls the source clear at c476f1ad2. No source has changed since.
