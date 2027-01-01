@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/front/src/lower/unread-code.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/lower/loads-the-project.ts"
+  - "packages/front/src/imported-files.ts"
+  - "spec/components/008-tsl-diagnostics.md"
   - "packages/front/test/code-out-of-a-package.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/changes/CCR-EL-823.md"
