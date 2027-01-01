@@ -19,6 +19,7 @@ touches:
   - "tests/support/own-queue.ts"
   - "tests/heavy-queue.test.ts"
   - "tests/heavy-guards.test.ts"
+  - "tests/heavy-killed.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
