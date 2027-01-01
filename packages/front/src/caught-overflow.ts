@@ -109,7 +109,7 @@ export function caughtOverflows(program: TsirProgram, sources: FunctionSources):
   const codes = new Set<string>(decls.map(({ id }) => id))
   /** A name in the code of `owner`: a local is one of that declaration. */
   const keyIn = (owner: string, name: string): string => (name.startsWith("l:") ? `${owner} ${name}` : name)
-  const chained = new Map<TsirExpr, { readonly closure: Lambda; readonly owner: string }>()
+  const chained = new Set<TsirExpr>()
   const holderOf = (key: string): Holder => {
     const holder = holders.get(key) ?? { names: new Set(), given: new Set(), tries: new Set() }
     holders.set(key, holder)
@@ -123,18 +123,18 @@ export function caughtOverflows(program: TsirProgram, sources: FunctionSources):
   }
   // Looked for in the whole code of a declaration: a part of it does not show how each name in it is written.
   for (const { id, walk } of decls) for (const closure of chainedClosures(walk, holdsFunction)) {
-    chained.set(closure, { closure, owner: id })
+    chained.add(closure)
     add(CHAIN, id, inValue(closure))
   }
   // What the parameters of a function are given, by its code. A function that is used as a value can be one that a call does not show.
   const takers = new Map<Body, { readonly owner: string; readonly params: readonly TsirParam[] }>()
-  const parametersOf = new Map<string, readonly string[]>([[CHAIN, [...chained.values()].flatMap(({ closure, owner }) => [CHAIN, ...closure.params.map((param) => keyIn(owner, param.id))])]])
+  const parametersOf = new Map<string, readonly string[]>()
   for (const module of program.modules) for (const fn of module.functions) {
     takers.set(fn.body, { owner: fn.id, params: fn.params })
     parametersOf.set(fn.id, fn.params.map((param) => keyIn(fn.id, param.id)))
   }
   for (const { id, walk } of decls) walk({ expr: (e) => void (e.k === "lambda" && takers.set(e.body, { owner: id, params: e.params })) })
-  /** Each of `args` goes to the parameter at its place, in every function that is called; to each parameter where a built-in calls it. */
+  /** Each of `args` (the rest list is one) goes to the parameter at its place, in every function that is called; to each parameter where a built-in calls it. */
   const give = (called: readonly Source[], args: readonly TsirExpr[], owner: string, inOrder: boolean): void => {
     for (const source of called) {
       const taker = source === "unknown" ? undefined : takers.get(source.body)
@@ -142,7 +142,7 @@ export function caughtOverflows(program: TsirProgram, sources: FunctionSources):
         if (!holdsFunction(arg.type)) continue
         if (taker === undefined) add(UNSHOWN, owner, inValue(arg), "given")
         else for (const [place, param] of taker.params.entries()) {
-          if (holdsFunction(param.type) && (!inOrder || place === at || (param.rest === true && place < at))) add(keyIn(taker.owner, param.id), owner, inValue(arg), "given")
+          if (holdsFunction(param.type) && (!inOrder || place === at)) add(keyIn(taker.owner, param.id), owner, inValue(arg), "given")
         }
       }
     }
