@@ -454,13 +454,26 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
   it.each([
     ["WebAssembly", "declare const WebAssembly: { instantiate(b: Uint8Array, i: object): unknown }\nexport const f = (b: Uint8Array): unknown => WebAssembly.instantiate(b, {})", {}, "the global `WebAssembly`, which the project only declares (w.ts:3:46)"],
     ["a member that the project adds to import.meta", "declare global { interface ImportMeta { ext(): unknown } }\nexport const f = (): unknown => import.meta.ext()", {}, "`import.meta.ext`, which the project only declares (w.ts:3:33)"],
-    // An ES module cannot export it: Node says so at the import. A CommonJS file and a bundler can.
-    ["a global that another file exports", `import { ext } from "./e.ts"\next.run()`, { "e.ts": `declare const ext: ${EXT}\nexport { ext }\n` }, "the global `ext`, which the project only declares (e.ts:2:10)"],
+    // Under a name of its own: an ES module cannot export what it only declares.
+    ["a global that another file exports", `import { ext } from "./e.ts"\next.run()`, { "e.ts": `declare const ext: ${EXT}\nconst own = ext\nexport { own as ext }\n` }, "the global `ext`, which the project only declares (e.ts:2:13)"],
     ["a member that Node's console does not have", "declare const console: { ext(): void }\nexport const f = (): void => { console.ext() }", {}, "`console.ext`, which the project only declares (w.ts:3:32)"],
     ["a member of process.stdout that Node does not have", "export const f = (): void => { process.stdout.ext() }", {}, "`process.stdout.ext`, which the project only declares (w.ts:2:32)"],
     ["a member that the project adds to a class of Node", "export const f = (u: URL): unknown => u.ext()", { "u.d.ts": "declare class URL { readonly href: string; ext(): unknown }\n" }, "the member `ext`, which the project adds to a type of others (w.ts:2:39)"],
   ] as const)("%s has the entries", async (_, w, files, names) => {
     expect(await answer(reached(w, files))).toMatchObject({ of: { read: "extracted" }, under: ["L", "read"], names })
+  })
+  it("a global that a file exports without a declaration of its own: Node loads no file of it, and it is refused", async () => {
+    const dir = reached(`import { ext } from "./e.ts"\next.run()`, { "e.ts": `declare const ext: ${EXT}\nexport { ext }\n` })
+    await expect(answer(dir)).rejects.toThrow('e.ts:2:10: TSL-E016 Name that the JavaScript does not have: "ext" has no value in this file')
+    const loaded = (e: string): string => {
+      writeFileSync(join(dir, "e.mjs"), e)
+      return outputOf(process.execPath, ["-e", 'globalThis.ext = 1; import("./e.mjs").then(({ ext }) => console.log(ext), (error) => console.log(String(error)))'], { cwd: dir }).trim()
+    }
+    expect([loaded("export { ext }"), loaded("const own = ext\nexport { own as ext }")]).toEqual(["SyntaxError: Export 'ext' is not defined in module", "1"])
+  })
+  it("the same file as CommonJS: Node loads it, `ext` of it is undefined, and what reads it is refused", async () => {
+    const dir = directory({ "package.json": "{}", "a.ts": `import { ext } from "./e.js"\nexport const read = (): number => ext\nexport const own = (): number => 1\n`, "e.ts": "declare const ext: number\nexport { ext }\n" })
+    expect((await answer(dir)).of).toEqual({ read: "TSL-E217", own: "extracted" })
   })
   it("the helpers of the compiler come out of tslib", async () => {
     const dir = reached("export const one = 1", { "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, importHelpers: true }, include: ["*.ts"] }) })
