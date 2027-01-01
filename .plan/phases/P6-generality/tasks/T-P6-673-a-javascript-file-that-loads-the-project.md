@@ -3,7 +3,7 @@ id: T-P6-673
 title: "A JavaScript file behind a declaration of the project that loads a file of the project refuses the state there"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2027-01-01T06:06Z
 size: M
@@ -44,3 +44,16 @@ Since T-P6-521 the assumption `a:unread-code` names such a file, so no claim is 
 1. Read the imports as text (`import`, `import()`, `require`), through further files that nobody read. A name that is computed reaches everything.
 2. A file with `allowJs` is read already and is not meant. Where no file is found, the assumption alone stays.
 3. One row for each, with the value of Node beside it.
+
+## Handoff
+
+### 2027-01-01T10:45Z · obj-O7 · claimed → review
+- **What it does.** `packages/front/src/lower/loads-the-project.ts` runs after the search for module state. For each import of a declaration that the project wrote it finds the JavaScript behind it, reads that file and the JavaScript that it loads, and refuses `TSL-E244` the state of each file of the project that is loaded there and of what this file imports, with the place of the load. A load under a computed name refuses the state of every file. All other state keeps `a:unread-code`.
+- **A file is read as words**, by the scanner of TypeScript; no parser is at hand for a file that is no part of the project. So a `/` has to be judged: each bracket is kept with what it is.
+- **Rows** (`code-out-of-a-package.test.ts`): 15 kinds of load, each with what Node reads before and after; 3 that need a build or an option; 7 that keep the condition; one for what the loaded file imports.
+- **Compared with Node:** 3000 random files of 1 to 8 statements, 14 kinds of load in CommonJS and 12 in ES modules, with texts, comments, templates and regular expressions between them. All 3805 loads that Node made are found or counted as computed, and no load in a comment or a text is. Earlier runs found four shapes that the scan missed; they are repaired, and each has a row.
+- **Mutants by hand:** 16 of 16 killed, after six rows were added for those that survived.
+- **Changed row:** "a type of a JavaScript file that the project declares" loads inside `eval` now, since its old file is refused.
+- **Known limits** (EL-COMP-005 §2.1): a load inside a text that is run, packages, and a declaration without a file.
+- **Ran:** the whole test file and the guards. **Not run:** the whole suites of the front end and the cli.
+
