@@ -776,7 +776,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "false-any": ["symbolAt", "typeAt", "literalsAsKinds", "isAssignable", "shorthandValueSymbol"],
   "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "typeText", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures"],
   "panic-schema-load": ["typeAt", "resolveAll", "symbolAt", "shorthandValueSymbol", "canonicalSymbol", "unionParts", "baseConstraint", "callSignatures", "properties"],
-  "panic-no-field": ["resolveAll"],
+  "panic-no-field": ["resolveAll", "propertyNamed"],
   "panic-any-given-back": ["resolvedSignature", "typeSymbol", "callSignatures", "properties", "typeOfSymbol", "indexInfos", "typeArguments", "unionParts", "typeText", "intersectionParts", "get returnType [as returnType]", "get parameters [as parameters]", "primaryDeclaration"],
 }
 
