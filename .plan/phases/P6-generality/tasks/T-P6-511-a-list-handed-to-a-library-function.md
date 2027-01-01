@@ -91,3 +91,16 @@ Neither form of way 1 was tried on qadi. That file alone, with Effect beside it,
 - **Recordings (9a8b0f401):** `record-tsir --check` on b256d1ae3 named two stale ones, of `container-reads` and `module-state-doubt`. Made again; they differ in 11 messages and the content hash, and both translate tests are green (7 of 7). The check itself was not run again.
 - **Base:** 0f4803489, the head of T-P6-537. This task lands after it.
 - **Open:** the whole suites of front were not run by me; by PROTOCOL §9.2 the gate's run counts. A `Set` of primitives handed over as `[...K]` is accepted, and the message does not say so (the reviewer).
+
+### 2027-01-01T07:23Z · obj-O5 · handoff, after the panic sweep and the review
+- **What was wrong:** the sentence about the copy is made after the refusal is decided, and making it could end the extraction. Three cases:
+  - `export default { … }` has no name, and the sentence asked for one. Found by obj-O1-rev-430. No copy is named now.
+  - A list that is taken apart (`const [K] = …`) has no single name either. No copy is named.
+  - A checker that gives no answer for a question of the sentence ended the extraction. `forText` in `lower/module-init.ts` leaves the sentence out then, and takes back what the answer only believed. The other text of the same file that asks the checker, the advice about a member read by a call, goes through it too.
+- **No refusal and no code changes by this,** only whether the sentence is there.
+- **Rows in `module-state-package.test.ts`:** six default exports without a name, one pattern, and five constants for which each question of the sentence is lost in turn. The outcomes, the codes and the notes stay those of the whole run.
+- **Mutants by hand, on 36a5f1b1e:** no catch, the belief kept, and no question about the name are red. One lives: any kind of name taken and not only an identifier. I found no program for it, since the refusal of a pattern has no declaration to name.
+- **Checks on 3747c2ce5** (this branch on 17efadb11; the two commits that came below it since are a row in a fixture of `schema-load` and a task file): 13 files, 1991 of 1991. They are `panic-survivors`, the four `lower-panic` files, `changed-built-in`, `a-node-without-an-answer`, `module-state-package`, `small-declarations` and `module-state-doubt` of front, and `module-state-doubt`, `small-declarations` and `container-reads` of `translate`.
+- **Recordings:** `record-tsir --check` on c526366d1 named the two of this task and the one of T-P6-802, `schema-tagged-struct`, which the landing place has. The two are made again, with the same bytes as before the move. The check was not run again after that.
+- **Base:** 2f8ec9b17, the head of T-P6-802. This task lands after it. The six patches are the ones of 36a5f1b1e, which a472f874521f06b62 read.
+- **Not run by me:** the whole suites, `pnpm check`. The gate's run counts (PROTOCOL §9.2).
