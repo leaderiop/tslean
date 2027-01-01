@@ -104,6 +104,19 @@ process.chdir(root) // the table names files from here
 const records = recordsOf(root)
 const treeNow = () => git(root, "rev-parse", "HEAD^{tree}")
 
+/**
+ * Who works in this worktree now: a gate, one of its checks or scripts/gate-together.mjs, which all write `{ pid, started }` into files of its records. The stress part is none of them:
+ * a rebase waits for its end. Null when nobody does.
+ */
+function busyHere() {
+  for (const file of existsSync(records) ? readdirSync(records) : []) {
+    if (!/\.(?:json|lock)$/.test(file) || file === `${STRESS.name}.json`) continue
+    const record = readJson(path.join(records, file))
+    if (typeof record?.pid === "number" && record.pid !== process.pid && runs(record)) return `${file.replace(/\.\w+$/, "")} of process ${record.pid}`
+  }
+  return null
+}
+
 /** `main has gained …`, for a message. */
 const hasGained = (gained) => `main has gained ${gained.length} file(s) outside the plan (${gained.slice(0, 3).join(", ")}${gained.length > 3 ? "…" : ""})`
 
@@ -719,6 +732,8 @@ async function gate(values) {
     if (gained.length > 0) {
       if (values.stacked) refuse(`${hasGained(gained)}: the branches have to be stacked on it again`)
       if (path.resolve(primaryCheckout(root)) === path.resolve(root)) refuse(`${hasGained(gained)}, and this is the primary checkout: it is not rebased`)
+      const busy = busyHere()
+      if (busy !== null) refuse(`${hasGained(gained)}, and this worktree is in use (${busy}): nothing is rebased under it`)
       process.exitCode = await followMain(main, gained, tasksOf(values), values, 1)
       return
     }

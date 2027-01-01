@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { processStart } from "../scripts/lib/check-slots.mjs"
 import { DONE, git, put, started, until, world, type World } from "./support/gate-world.ts"
 import { outputOf } from "./support/run-command.mjs"
 
@@ -52,6 +53,29 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
     expect(git(work, "merge-base", "HEAD", "main")).toBe(theirs)
     rmSync(path.join(dir, "red-a"))
     expect(gate().status).toBe(0)
+  })
+  it("a gate that begins behind main rebases nothing under another gate of this worktree, between two of its checks either, or under the shared gate (T-P6-833)", async () => {
+    const { dir, primary, work, start, gate, soFar, commit } = world({ "a/x": "1" })
+    writeFileSync(path.join(dir, "hold-a"), "")
+    const child = start()
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    await until(() => soFar().includes("start a"))
+    commit(primary, { "shared/x": "1" })
+    const head = git(work, "rev-parse", "HEAD")
+    const here = path.join(git(work, "rev-parse", "--absolute-git-dir"), "tsl-gate")
+    const refused = { status: 3, out: expect.stringContaining("nothing is rebased under it") }
+    expect(gate()).toEqual(refused)
+    rmSync(path.join(here, "a.json")) // as between two checks: only the round says that the gate lives
+    expect(gate()).toEqual(refused)
+    expect(git(work, "rev-parse", "HEAD")).toBe(head)
+    rmSync(path.join(dir, "hold-a"))
+    expect(await ended).toBe(0)
+    const lock = path.join(here, "together.lock")
+    writeFileSync(lock, JSON.stringify({ pid: process.pid, started: processStart(process.pid) }))
+    expect(gate()).toEqual(refused)
+    expect(git(work, "rev-parse", "HEAD")).toBe(head)
+    rmSync(lock)
+    expect(gate().status, "all have ended").toBe(0)
   })
   it("red on the merged tree: exit 1, nothing reaches main, and the next --merge does not forget it", () => {
     const { dir, primary, gate, ran, theirs } = behind({ "shared/x": "1" })
