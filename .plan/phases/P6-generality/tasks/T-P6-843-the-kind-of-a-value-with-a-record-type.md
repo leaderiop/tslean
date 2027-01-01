@@ -74,6 +74,8 @@ TypeScript accepts both calls without a cast: `isList(Object.assign([1], { id: 1
 ## Decision (coordinator, 2027-01-01)
 The same way as for unions. Every question about the KIND of a value with a record type whose answer the model takes from the type gets the located entry at the theorem, in words that exclude a list, a function and a boxed primitive ("is an ordinary object"). Where the value can only come from the program itself there is no entry, if the front end refuses every flow of such a value into the record (`TSL-E305`), and that is shown for all flows.
 
+**The rows of gate 0 (T-P6-857, 2027-01-01).** The study moves from `gate0/` to `tests/fixtures/gate0/`, so each path `gate0/…` in this file is there now. The rows of this task in `rows.mjs`: `t01` `isList_never`, `kind_always` (G0-1). Each is red until the declaration is refused or the theorem names why. `TZ=UTC node scripts/low.mjs -- node --experimental-strip-types tests/fixtures/gate0/all.mjs --part t01`, with Node 22.22.0. Where the entry says it in other words, `words` of the row is changed, and the reviewer reads the words against the value in `node.spec`.
+
 ## Instructions
 1. **The table, before the code.** Every question (`typeof`, `Array.isArray`, `instanceof`, what narrowing makes of them, `in`, spread, `Object.keys` and its like, `JSON.stringify`, template text, `==` with a primitive) against every type whose value can be of another kind (a record, a class, a dictionary, a tuple, a function type with fields), with Node beside it. What is PROVEN and false beyond the two goes to the coordinator first.
 2. Every flow of a list, a function, a boxed primitive or a `Date` into a record inside the program: refused, each with a row.

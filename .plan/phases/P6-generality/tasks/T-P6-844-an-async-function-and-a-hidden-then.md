@@ -60,6 +60,8 @@ Rows: both functions of t32, `return await`, an async arrow, `for await` if it i
 - Node differs when an async function gives back the object itself: with a plain `await`, in `try`/`catch`, in `try`/`finally`, as an element of `Promise.all`, in a loop, with the type `N | undefined`, through two functions.
 - Node agrees: the field copied out first, the object inside a list, or in a field of another object, held over an `await` and not given back, and a `then` that is no function.
 
+**The rows of gate 0 (T-P6-857, 2027-01-01).** The study moves from `gate0/` to `tests/fixtures/gate0/`, so each path `gate0/…` in this file is there now. The rows of this task in `rows.mjs`: `t32` `inside_1`, `from_caller` (G0-7), and the set `programsT`; `inside_1` is green too when the comparison gives Node's value. Each is red until the declaration is refused or the theorem names why. `TZ=UTC node scripts/low.mjs -- node --experimental-strip-types tests/fixtures/gate0/all.mjs --part t32,programsT`, with Node 22.22.0. Where the entry says it in other words, `words` of the row is changed, and the reviewer reads the words against the value in `node.spec`.
+
 ## Instructions
 1. Make the table first: `return`, `await`, what an arrow gives back, `Promise.resolve`, `Promise.all`, `then` with a callback that gives an object, `Effect.promise`, for a record, a class, a union with a tag, a dictionary, a list, a tuple, a `Map`, a function, an option of each, and `unknown`. Each with Node beside it. What else is PROVEN and false goes to the coordinator before the code.
 2. What the program builds itself: an object whose `then` the type has lost by widening may not get to such a place, or is refused.
