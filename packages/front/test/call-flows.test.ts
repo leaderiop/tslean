@@ -978,28 +978,28 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["nestedMap", "takesNestedMap", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     ["nestedMutableMap", "takesNestedMutableMap", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     ["nestedMapStringKeys", "takesNestedMapKey", "m", 1, `(Map<string, string>) into its parameter type Len${through("T")} at \`(key)\`: the value there is a string`, ["ab"]],
-    ["nestedIndex", "takesNestedIndex", "x", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["nestedIndex", "takesNestedIndex", "x", 1, `({ [key: string]: number[] }) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     // The same parameters with no type parameter: refused by R1 as T-FLOW-11 relates them (no constraint is named).
     ["lenMapArrays", "takesLenMap", "m", 1, "(Map<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
-    ["lenIndexArrays", "takesLenIndex", "x", 1, "(Map<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
+    ["lenIndexArrays", "takesLenIndex", "x", 1, "({ [key: string]: number[] }) into its parameter type { [key: string]: Len } at `(value)`: the value there is an array", xss],
     // The argument's own key and value types filter a union at a Map key or value (R2, a bare `T` read as its constraint): the record
     // beside an `any` field (which the relation cannot take apart, R9b) is no candidate, so it does not mask the flow at `T`. Without them
     // every member is a candidate, the residual decides the declared reading, and the instantiated residual is reported instead.
     ["mapOrHolderArrays", "takesMapOrHolder", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
-    ["indexOrHolderArrays", "takesIndexOrHolder", "x", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["indexOrHolderArrays", "takesIndexOrHolder", "x", 1, `({ [key: string]: number[] }) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     ["keyOrHolderStrings", "takesKeyOrHolder", "m", 1, `(Map<string, string>) into its parameter type Len${through("T")} at \`(key)\`: the value there is a string`, ["ab"]],
     // Key and value types differ: the key side is filtered by the argument's KEY type (`string`), not its value type (`number`, which
     // no member takes, so every member would be a candidate and the residual would decide: the instantiated residual reported instead).
     ["keyOrHolderNumbers", "takesKeyOrHolderNumbers", "m", 1, `(Map<string, number>) into its parameter type Len${through("T")} at \`(key)\`: the value there is a string`, ["ab"]],
     // A number index signature with no string one is the one related (reading only a string one, the parameter has no keyed side at all).
-    ["numberIndexArrays", "takesNumberIndex", "x", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["numberIndexArrays", "takesNumberIndex", "x", 1, `({ [key: string]: number[] }) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     // A residual key beside a value with a flow: the flow decides (a residual-first choice reports the instantiated residual).
     ["opaqueKeyArrays", "takesOpaqueKeyMap", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     // A string and a number index signature: the string one (`Len`, no type parameter) is related, so no constraint is named.
-    ["twoIndexArrays", "takesTwoIndex", "x", 1, "(Map<string, number[]>) into its parameter type Len at `(value)`: the value there is an array", xss],
+    ["twoIndexArrays", "takesTwoIndex", "x", 1, "({ [key: string]: number[] }) into its parameter type Len at `(value)`: the value there is an array", xss],
     // A callback type parameter only where the callee passes it: the Map comparison runs before R8 (which would relate the type vacuously
     // and leave the flow to the instantiated reading, reported into `Map<string, (Len, number[]) => void>`). Node: the callee passes `[1, 2]`.
-    ["indexOfCallbacksLens", "takesIndexOfCallbacks", "x", 1, "(Map<string, (Len, Len) => void>) into its parameter type Len at `(value).(param 2)`: the value there is an array", [[1, 2]]],
+    ["indexOfCallbacksLens", "takesIndexOfCallbacks", "x", 1, "({ [key: string]: (Len, Len) => void }) into its parameter type Len at `(value).(param 2)`: the value there is an array", [[1, 2]]],
     // The constrained `T` still bites beside an unconstrained `U` that stands for a `Len`.
     ["eitherOnlyLen", "takesEitherOnly", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
     // The same callees with arguments the constraint already holds: accepted, and Node keeps `length`.
@@ -1361,7 +1361,7 @@ describe("a Readonly<Record<string, X>> argument takes the mapped path (T-P2-25)
       expect(relationOf("lenStringRecordArrays")).toMatchObject({ k: "flow", path: "(value)", kind: "an array" })
       const found = libraryCallFlowRefusal(ctx, callOf("lenStringRecordArrays"), "takesLenStringRecord")
       expect(found?.code).toBe("TSL-E305")
-      expect(found?.message).toContain("structural flow of argument 1 of takesLenStringRecord (Map<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array")
+      expect(found?.message).toContain("structural flow of argument 1 of takesLenStringRecord ({ [key: string]: number[] }) into its parameter type { [key: string]: Len } at `(value)`: the value there is an array")
       expect(lost(xss), "Node: an array spread as a Len loses length").toBe(true)
     })
   })
