@@ -308,9 +308,10 @@ const DECLARATION_FILE = /\.d\.([^/]+\.)?[cm]?ts$/
 
 /** The real path of a file, asked while one project is opened. `realpathSync` asks about each folder above it, for every file again; here a folder is asked about once, and a
  * file once, whether it is a link itself (T-P6-851). */
-function realPaths(): (path: string) => string {
+export function realPaths(): (path: string) => string {
   const [files, folders] = [new Map<string, string>(), new Map<string, string>()]
-  const ask = (path: string): string => {
+  const ask = (name: string): string => {
+    const path = resolve(name) // as `realpathSync` begins: `a.ts/` is `a.ts`, and `link/..` the folder that the link is in
     try {
       const folder = dirname(path)
       if (folder === path || lstatSync(path).isSymbolicLink()) return slash(realpathSync(path))
@@ -319,7 +320,7 @@ function realPaths(): (path: string) => string {
       return slash(join(real, basename(path)))
     } catch {
       // A file that is only in memory, or gone since it was read, has no other name.
-      return slash(path)
+      return slash(name)
     }
   }
   return (path) => {
