@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: [T-P6-842]
 human_gate: null
 touches:
+  - "packages/front/test/long-programs.test.ts"
+  - "packages/front/test/module-state-doubt.test.ts"
+  - "packages/front/test/small-declarations.test.ts"
   - "packages/front/test/callback-signatures.test.ts"
   - "packages/front/test/schema-wiring-origin.test.ts"
   - "packages/front/test/fixtures/schema-wiring-origin/**"
