@@ -203,7 +203,7 @@ async function requirePackages() {
   installed = null
   writeFileSync(INSTALLED, JSON.stringify({ packages: null }))
   const inPackages = path.join(root, "packages")
-  for (const place of [root, ...(existsSync(inPackages) ? readdirSync(inPackages).map((name) => path.join(inPackages, name)) : [])]) rmSync(path.join(place, "node_modules"), { recursive: true, force: true })
+  for (const place of [root, ...(existsSync(inPackages) ? readdirSync(inPackages, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => path.join(inPackages, name)) : [])]) rmSync(path.join(place, "node_modules"), { recursive: true, force: true })
   if ((await run(["pnpm", "install", "--offline", "--frozen-lockfile", "--ignore-scripts", ...storeOptions(root)])) !== 0) refuse("the packages of this tree cannot be installed offline: read above. With `pnpm fetch` on that tree they are in the store")
   if ((await run([process.execPath, "scripts/same-installation.mjs", "--just-installed"])) !== 0) refuse("what was installed is not what the lock file of this tree asks for: read above")
   installed = packages

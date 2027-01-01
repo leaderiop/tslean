@@ -41,7 +41,7 @@ function install(root) {
     refuse(`${root} has no packages: ${error.message}`)
   }
   const packages = path.join(root, "packages")
-  for (const place of [root, ...(existsSync(packages) ? readdirSync(packages).map((name) => path.join(packages, name)) : [])]) rmSync(path.join(place, "node_modules"), { recursive: true, force: true })
+  for (const place of [root, ...(existsSync(packages) ? readdirSync(packages, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => path.join(packages, name)) : [])]) rmSync(path.join(place, "node_modules"), { recursive: true, force: true })
   if (!run(root, "pnpm", "install", "--offline", "--frozen-lockfile", ...options)) refuse(`${root} has no packages: read above. With \`pnpm fetch\` in the primary checkout they are in the store`)
 }
 
