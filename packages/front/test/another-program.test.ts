@@ -2,13 +2,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+import { WrittenFiles } from "./support/written-files.ts"
 
 shareChecker()
 
@@ -16,9 +17,38 @@ shareChecker()
  * twice: as the compiler writes it, and as the source means it, which Node finds by taking the types out and leaving the parentheses. */
 
 const directories: string[] = []
-afterEach(() => {
+afterAll(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
 })
+const newDirectory = (name: string): string => {
+  const directory = mkdtempSync(join(tmpdir(), name))
+  directories.push(directory)
+  return directory
+}
+
+/** The programs `p<index>.ts` of many rows, in one folder. */
+class Programs {
+  readonly #files: WrittenFiles
+  constructor(name: string) {
+    this.#files = new WrittenFiles(name)
+  }
+  write(name: string, text: string): void {
+    this.#files.write(name, text)
+  }
+  /** From here on the project has the programs `p<index>.ts` of these numbers, and no other: what an earlier row left is not in it. */
+  choose(indices: Iterable<number>, options: object): void {
+    this.write("tsconfig.json", programConfig({ compilerOptions: { ...options, rootDir: ".", outDir: "out" }, files: [...indices].map((index) => `p${index}.ts`) }))
+  }
+  /** The codes of the chosen programs that the front end refuses. */
+  refusals(): ReadonlyMap<number, string> {
+    return withProject({ repoRoot: this.#files.root, tsconfig: "tsconfig.json" }, ({ errors }) => new Map(errors.map(({ code, span }) => [Number(/^p(\d+)\.ts$/.exec(span.file)![1]), code])))
+  }
+  /** The JavaScript of each chosen program, written by the compiler now. */
+  compiled(): ReadonlyMap<number, string> {
+    const emitted = runCommand(process.execPath, [TSC, "-p", this.#files.root, "--listEmittedFiles"]).stdout.matchAll(/^TSFILE: .*\/p(\d+)\.js\r?$/gm)
+    return new Map([...emitted].map(([, index]) => [Number(index), readFileSync(join(this.#files.root, `out/p${index}.js`), "utf8")]))
+  }
+}
 
 const TSC = fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url))
 const HEAD = `let x: any = 3, y: any = 2
@@ -27,53 +57,59 @@ const g = (): any => C
 class C { q = 9 }
 Function.prototype.toString = () => "a function"
 `
-/** What each program gives, with what it leaves in its variables. One whose loading fails gives the kind of the error. */
+/** What each program of stdin gives, by its name, with what it leaves in its variables. One whose loading fails gives the kind of the error. Node loads them from memory, a
+ * `.ts` as it loads a file of that name. */
 const RUN = `
-  const { readdirSync } = await import("node:fs"); const { pathToFileURL } = await import("node:url")
+  const { readFileSync } = await import("node:fs"); const { registerHooks } = await import("node:module")
   const shown = (value) => { try { return String(typeof value === "object" && value !== null ? JSON.stringify(value) : Object.is(value, -0) ? "-0" : value) } catch (error) { return error.name } }
+  const programs = JSON.parse(readFileSync(0, "utf8"))
+  const formatOf = (url) => url.endsWith(".ts") ? "module-typescript" : "module"
+  registerHooks({
+    resolve: (name, context, next) => name.startsWith("program:") ? { url: name, format: formatOf(name), shortCircuit: true } : next(name, context),
+    load: (url, context, next) => url.startsWith("program:") ? { format: formatOf(url), source: programs[url.slice(8)], shortCircuit: true } : next(url, context),
+  })
   const given = {}
-  for (const name of readdirSync(process.argv[1]).filter((name) => /^p\\d+\\.[jt]s$/.test(name))) {
+  for (const name of Object.keys(programs).sort()) {
     let value
-    try { const { h, left } = await import(pathToFileURL(process.argv[1] + "/" + name).href); try { value = await h(); value = value?.next === undefined ? shown(value) : shown((await value.next()).value) } catch (error) { value = "throws " + (error instanceof Error ? error.name : shown(error)) } value += " " + shown(left()) } catch (error) { value = error.name }
+    try { const { h, left } = await import("program:" + name); try { value = await h(); value = value?.next === undefined ? shown(value) : shown((await value.next()).value) } catch (error) { value = "throws " + (error instanceof Error ? error.name : shown(error)) } value += " " + shown(left()) } catch (error) { value = error.name }
     given[name.slice(1, -3)] = value
   }
   console.log(JSON.stringify(given))`
 
+const many = new Programs("tsl-another-")
+
 /** The programs that run as another one and are not refused, those that run as the source means and are refused, and how many run as another one. One
  * that TypeScript refuses is not asked about. */
 function differences(asked: readonly string[], options: object = {}): { readonly missed: readonly string[]; readonly refused: readonly string[]; readonly others: number } {
-  const root = mkdtempSync(join(tmpdir(), "tsl-another-"))
-  directories.push(root)
-  writeFileSync(join(root, "package.json"), '{ "type": "module" }')
-  const compilerOptions = { target: "es2024", module: "esnext", moduleResolution: "bundler", strict: true, types: [], rootDir: ".", outDir: "out", ...options }
-  const whole = (text: string): string => `${HEAD}${text}\nexport const left = (): any => [x, y, o.q]\nvoid [C, g, n]\n`
-  const refusals = (texts: readonly string[], config: string): ReadonlyMap<number, string> => {
-    texts.forEach((text, index) => writeFileSync(join(root, `p${index}.ts`), whole(text)))
-    writeFileSync(join(root, config), programConfig({ compilerOptions, files: texts.map((_, index) => `p${index}.ts`) }))
-    return withProject({ repoRoot: root, tsconfig: config }, ({ errors }) => new Map(errors.map(({ code, span }) => [Number(/^p(\d+)\.ts$/.exec(span.file)![1]), code])))
+  const all = { target: "es2024", module: "esnext", moduleResolution: "bundler", strict: true, types: [], ...options }
+  const texts = asked.map((text) => `${HEAD}${text}\nexport const left = (): any => [x, y, o.q]\nvoid [C, g, n]\n`)
+  many.write("package.json", '{ "type": "module" }')
+  texts.forEach((text, index) => many.write(`p${index}.ts`, text))
+  const refusals = (indices: readonly number[]): ReadonlyMap<number, string> => {
+    many.choose(indices, all)
+    return many.refusals()
   }
-  let programs = asked
-  let ours = refusals(programs, "tsconfig.json")
+  let indices: readonly number[] = asked.map((_, index) => index)
+  let ours = refusals(indices)
   // TypeScript looks for the errors of types when no error of the syntax is left.
   for (let round = 0; round < 3 && [...ours.values()].includes("TSL-E001"); round++) {
-    programs.forEach((_, index) => rmSync(join(root, `p${index}.ts`)))
-    const before: ReadonlyMap<number, string> = ours
-    programs = programs.filter((_, index) => before.get(index) !== "TSL-E001")
-    ours = refusals(programs, "tsconfig.json")
+    const before = ours
+    indices = indices.filter((index) => before.get(index) !== "TSL-E001")
+    ours = refusals(indices)
   }
   expect([...new Set(ours.values())].filter((code) => code !== "TSL-E015")).toEqual([])
-  expect(programs.length).toBeGreaterThan(asked.length * 0.6)
-  runCommand(process.execPath, [TSC, "-p", root])
+  expect(indices.length).toBeGreaterThan(asked.length * 0.6)
+  const compiled = many.compiled()
+  const run = (ending: string, textOf: (index: number) => string): Readonly<Record<string, string>> => JSON.parse(runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", RUN], { input: JSON.stringify(Object.fromEntries(indices.map((index) => [`p${index}.${ending}`, textOf(index)]))) }).stdout) as Record<string, string>
   // Node takes every form of an assertion out but this one, and does not read `accessor`, which is a field for the value.
-  programs.forEach((text, index) => writeFileSync(join(root, `p${index}.ts`), whole(text).replaceAll("<any>", "     ").replaceAll("accessor ", "")))
-  const run = (directory: string): Readonly<Record<string, string>> => JSON.parse(runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", RUN, directory]).stdout) as Record<string, string>
-  const [meant, written] = [run(root), run(join(root, "out"))]
+  const meant = run("ts", (index) => texts[index]!.replaceAll("<any>", "     ").replaceAll("accessor ", ""))
+  const written = run("js", (index) => compiled.get(index)!)
   const isOther = (index: number): boolean => meant[index] !== written[index]
-  expect(Object.keys(meant)).toHaveLength(programs.length)
+  for (const given of [meant, written]) expect(Object.keys(given)).toHaveLength(indices.length)
   return {
-    missed: programs.filter((_, index) => isOther(index) && !ours.has(index)).map((text) => `${text} => ${written[programs.indexOf(text)]}`),
-    refused: programs.filter((_, index) => !isOther(index) && ours.has(index)),
-    others: programs.filter((_, index) => isOther(index)).length,
+    missed: indices.filter((index) => isOther(index) && !ours.has(index)).map((index) => `${asked[index]} => ${written[index]}`),
+    refused: indices.filter((index) => !isOther(index) && ours.has(index)).map((index) => asked[index]!),
+    others: indices.filter(isOther).length,
   }
 }
 
@@ -152,8 +188,7 @@ it.each([
   ["export function f(n: number): number {\n  return (/* one\n  two */ n as number)\n}", "2:3", "a comment of several lines under an assertion behind `return`, `yield`, `throw` or `=>`, which can then end before the value", "Put the comment above the statement, or write it with `//`."],
   [";(class K { static q = 1 } as any).q = 2\nexport {}", "1:3", "a class under an assertion at the start of a statement", "Give the class a name in a statement of its own."],
 ])("the message: %s", (text, place, what, hint) => {
-  const root = mkdtempSync(join(tmpdir(), "tsl-another-"))
-  directories.push(root)
+  const root = newDirectory("tsl-another-")
   writeFileSync(join(root, "a.ts"), `${text}\n`)
   writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "es2024", module: "esnext", moduleResolution: "bundler", strict: true, types: [] }, files: ["a.ts"] }))
   expect(withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ errors }) => errors.map(({ code, message, span, hint: way }) => `${code} ${span.file}:${span.line}:${span.column} ${message} ${way}`))).toEqual([
@@ -235,6 +270,8 @@ it.each<[string, number]>([["es2016", 50], ["es2017", 20], ["es2018", 0], ["es20
 /** This asks the compiler and no list of ours: a comment stands in each gap of each program, and whatever makes the line of a word end before its value
  * in the JavaScript has to be refused. A new version of TypeScript is asked the same. */
 describe("no word of the JavaScript ends its line before its value", () => {
+  // The rows ask about the same programs for other targets.
+  const inGaps = new Programs("tsl-words-")
   const PLACES: ReadonlyArray<(value: string) => string> = [
     (value) => `export function f(): any { if (x) throw ${value}; return (z: any) => ${value} }`, (value) => `export const f = async (z: any = o.q?.r, { a, ...b }: any = {}): Promise<any> => [${value}, a, b]`,
     (value) => `export async function* f(): any { const r = yield ${value}; return await r }`, (value) => `export class F { static r: any = ${value}; async n(): Promise<any> { for (const z of o) { if (z) continue; else break } return await (${value}) } }`,
@@ -256,23 +293,18 @@ describe("no word of the JavaScript ends its line before its value", () => {
       })
     }))
     const programs = [...new Set(gaps)].filter((text) => !WORD.test(text))
-    const root = mkdtempSync(join(tmpdir(), "tsl-words-"))
-    directories.push(root)
-    const write = (texts: ReadonlyMap<number, string>): void => {
-      for (const [index, text] of texts) writeFileSync(join(root, `p${index}.ts`), `declare const x: any, y: any, o: any, g: any, B: any\n${text}\n`)
-      const compilerOptions = { module: "esnext", moduleResolution: "bundler", strict: true, types: [], lib: ["esnext", "dom"], rootDir: ".", outDir: "out", ...options }
-      writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, files: [...texts.keys()].map((index) => `p${index}.ts`) }))
-    }
-    const all = new Map(programs.map((text, index) => [index, text]))
-    write(all)
+    programs.forEach((text, index) => inGaps.write(`p${index}.ts`, `declare const x: any, y: any, o: any, g: any, B: any\n${text}\n`))
+    const choose = (indices: Iterable<number>): void => inGaps.choose(indices, { module: "esnext", moduleResolution: "bundler", strict: true, types: [], lib: ["esnext", "dom"], ...options })
+    choose(programs.keys())
     // Some gaps take no comment, and TypeScript says so: that is asked below.
-    runCommand(process.execPath, [TSC, "-p", root])
-    let hits = new Map([...all].filter(([index]) => WORD.test(readFileSync(join(root, `out/p${index}.js`), "utf8").replace(/^var __[^]*?^\};$/gm, ""))))
+    const compiled = inGaps.compiled()
+    expect(compiled.size).toBe(programs.length)
+    let hits = new Map([...programs.entries()].filter(([index]) => WORD.test(compiled.get(index)!.replace(/^var __[^]*?^\};$/gm, ""))))
     expect(hits.size).toBeGreaterThanOrEqual(least)
     // An error of TypeScript is a refusal too, and hides ours.
     for (let round = 0; round < 4 && hits.size > 0; round++) {
-      write(hits)
-      const codes = withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ errors }) => new Set(errors.map(({ span }) => Number(/^p(\d+)\.ts$/.exec(span.file)![1]))))
+      choose(hits.keys())
+      const codes = inGaps.refusals()
       if (codes.size === 0) break
       hits = new Map([...hits].filter(([index]) => !codes.has(index)))
     }
@@ -288,8 +320,7 @@ describe("the repairs that the message gives", () => {
     ["braces and a `return`", "const f = (n: number, o?: { q: number }): number => {\n  // one\n  return n + (o?.q ?? 0)\n}"],
     ["the comment with `//`", "function f(n: number): number { return (// one\n  // two\n  n as number) }"],
   ])("%s", async (_, text) => {
-    const root = mkdtempSync(join(tmpdir(), "tsl-repair-"))
-    directories.push(root)
+    const root = newDirectory("tsl-repair-")
     writeFileSync(join(root, "a.ts"), `export ${text}\n`)
     writeFileSync(join(root, "package.json"), '{ "type": "module" }')
     writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "es2024", module: "esnext", moduleResolution: "bundler", strict: true, types: [], rootDir: ".", outDir: "out" }, files: ["a.ts"] }))
