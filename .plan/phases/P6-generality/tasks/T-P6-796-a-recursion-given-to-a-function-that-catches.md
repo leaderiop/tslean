@@ -12,6 +12,7 @@ depends_on: [T-P6-312, T-P6-782]
 human_gate: null
 touches:
   - "packages/front/src/caught-overflow.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/caught-overflow.test.ts"
   - "packages/translate/test/recorded/**"
   - "spec/components/007-ownership-tier1.md"
@@ -48,7 +49,18 @@ Found by a4acaf9379d5cf3d7 in the review of 2c591232a, the same result, with `F`
 - the same local `run`, called back: `[down].map(run)[0]!`;
 - a callback that a function of the program calls: `const each = (h: F, c: (h: F) => number): number => c(h)` and `each(down, (h) => { try { return h(n) } catch { return -5 } })`.
 
-Open: an Effect that wraps itself, for example in a loop. Nobody has run it. Try it first: whether it is accepted, and what Node answers.
+Found while working on it (obj-O9, 2027-01-01): a `try` in a function that a recursion is given and calls at its end.
+```ts
+const walk = (n: number, h: (k: number) => number): number => (n <= 0 ? h(1) : 1 + walk(n - 1, h))
+export const f = (n: number): number => walk(n, (k) => { try { return Math.abs(k) } catch { return -5 } })
+```
+- Node 26.13.0 (x64, its default stack): `f(13919)` is 13914 and `f(13918)` is 13913. The model has 13920 and 13919. The same in two processes. At any smaller depth the
+  values are equal, and deeper the `RangeError` goes outside. The depth depends on the machine and on what runs before; in a longer script it was `f(13916)`.
+- `main` has it today (fef0c6e07), and so has the branch of T-P6-312 (87f7e7b4a): the program is accepted, and only the module-wide entry covers it. On `main` no caught full stack has an entry of its own;
+  that comes with T-P6-312.
+
+An Effect that wraps itself (open when this was filed): accepted, and no entry is needed. A chain that a loop makes with `map`, `flatMap` or `gen` gives the right value in Node (100000 links). `Effect.catch`,
+`Effect.option` and `Effect.result` do not answer for a full stack: the `RangeError` goes outside.
 
 ## Instructions
 1. Red first: a row for each program under *Measured*, run in Node.
