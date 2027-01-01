@@ -51,8 +51,8 @@ describe("a constant that holds a schema of Effect is schema wiring (T-P6-288)",
   it("a library function that may hand out or run a part of a schema has a code, and each constant that Node makes quietly is wiring (T-P6-801)", async () => {
     const { ran } = (await import(`./fixtures/schema-wiring-origin/library.ts`)) as { readonly ran: Readonly<Record<string, boolean>> }
     const found = await rows("library")
-    expect(Object.values(ran).filter(Boolean)).toHaveLength(16)
-    expect(Object.values(ran).filter((runs) => !runs)).toHaveLength(8)
+    expect(Object.values(ran).filter(Boolean)).toHaveLength(22)
+    expect(Object.values(ran).filter((runs) => !runs)).toHaveLength(12)
     for (const [name, runs] of Object.entries(ran)) expect(found[name], name).toEqual(runs ? expect.stringMatching(/^TSL-E(?!241)/) : "typeOnly")
     const { program } = await load()
     expect(program.diagnostics.filter((d) => d.code === "TSL-E213").map((d) => d.message).join("\n")).toContain("what `get` of effect/struct gives is called, and what that runs is not known")

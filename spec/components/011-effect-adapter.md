@@ -352,7 +352,9 @@ corpus use.
   module: the method `pipe`, and functions of `Array`, `Function`, `Option`, `Record`, `String`,
   `Struct` and `Tuple` such as `pipe`, `flow`, `map`, `pick`, `omit`, `assign` and `evolve`. Every
   other function of these modules is refused with a code: `Struct.get(X, "make")` hands out a
-  function that runs the checks of `X`, and `Function.apply("a")` runs what it is given. A function
+  function that runs the checks of `X`, and `Function.apply("a")` runs what it is given. `evolve`,
+  `evolveKeys` and `evolveEntries` run the functions inside an object or a list, so it has to be
+  written at its place: `Struct.evolve(Struct.pick(X, ["make"]))` is refused. A function
   of any other module, as `Config.schema`, is given no schema, by name or written in place.
   A function of a module that is none of these counts by its name only when it gives what a call
   of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`. The

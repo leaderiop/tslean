@@ -243,6 +243,9 @@ export const ARRANGES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["struct", new Set(["assign", "evolve", "evolveEntries", "evolveKeys", "keys", "map", "mapOmit", "mapPick", "omit", "pick", "renameKeys"])],
   ["tuple", new Set(["appendElement", "appendElements", "evolve", "make", "map", "mapOmit", "mapPick", "omit", "pick", "renameIndices"])],
 ])
+/** Those of them that run the functions inside an object or a list. It has to be written at its place: `Struct.pick(S, ["make"])` holds functions of a schema. */
+const RUNS_WHAT_IT_HOLDS: ReadonlySet<string> = new Set(["evolve", "evolveEntries", "evolveKeys"])
+const LITERALS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ObjectLiteralExpression, SyntaxKind.ArrayLiteralExpression])
 const arranges = ({ module, name }: EffectName): boolean => ARRANGES.get(module)?.has(name) === true
 
 /** Evaluating `node` runs no code of the program but that of `isQuietFunction`. `within`: the initializer, and the functions whose bodies are being read from there. */
@@ -332,6 +335,8 @@ function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[
   const isOfSchema = name.module.startsWith("schema")
   if (ARRANGES.has(name.module) && !arranges(name)) return false
   const isGivenArranged = isArranged && arranges(name)
+  // The functions are the last argument, alone or after what they are for.
+  if (arranges(name) && RUNS_WHAT_IT_HOLDS.has(name.name) && callee.kind !== SyntaxKind.CallExpression && !given.slice(-1).some((last) => LITERALS.has(strip(last).kind))) return false
   if (isOfSchema ? !isArranged || !isQuietResult(adapter, call) : !isQuietReceiver(adapter, callee, within, isGivenArranged)) return false
   // The callee holds the calls before this one: `Schema.Struct(…).pipe(…)`.
   const isCalleeQuiet = callee.kind === SyntaxKind.CallExpression ? isQuietCall(adapter, callee, within, isArranged) : isQuiet(adapter, callee, within)
@@ -387,7 +392,7 @@ function isQuietByName(adapter: CheckerAdapter, name: Node): boolean | undefined
   const found = effectNameAt(adapter, name)
   if (found === undefined) return undefined
   const type = certain(() => adapter.typeAt(name))
-  return arranges(found) || (type !== undefined && (certain(() => adapter.callSignatures(type)).length === 0 || givesKept(adapter, type)))
+  return (arranges(found) && !RUNS_WHAT_IT_HOLDS.has(found.name)) || (type !== undefined && (certain(() => adapter.callSignatures(type)).length === 0 || givesKept(adapter, type)))
 }
 
 /** A function of the program, at its place or by its name, that only gives one quiet expression. `isArranged` is given where a function of Effect calls it, and may
