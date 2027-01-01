@@ -16,6 +16,14 @@ touches:
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/src/declared-types.ts"
+  - "packages/front/src/external-reads.ts"
+  - "packages/front/src/function-sources.ts"
+  - "packages/front/test/function-parameter-determinism.test.ts"
+  - "packages/cli/test/assumption-texts.test.ts"
+  - "packages/cli/test/function-input-register.test.ts"
+  - "packages/cli/test/reliance-id-collision.test.ts"
+  - "packages/cli/test/golden/**"
+  - "spec/components/007-ownership-tier1.md"
   - "packages/tsir/src/goldens.ts"
   - "packages/cli/src/corpus.ts"
   - "packages/translate/test/support/recorded-program.ts"
@@ -67,6 +75,8 @@ The adapter knows Effect by the name and the version range of the package. `effe
 - What counts: the 203 files behind `dist/index.js` (compared as the folders that hold them, so that a missing or an added file shows), and package.json. They are read once per process, and only for a program with an Effect row.
 - The part that changes with the version stands in one field, not in many sentences.
 - It lands last in a round.
+- Amended 2027-01-01: the entry on a port operation also says how the operation ends: "a port operation ends with exactly one of these: a value, one typed failure, or one defect; never with a failure and a defect in one cause, an interruption or an empty cause". For a cause with both, rc.117 runs the handler of `catch`, `catchTag`, `result` and `option`, and 4.1.2 leaves it a defect (found by a472f874521f06b62 in T-P6-805). An Effect that the caller gives, and one that a function of the caller returns, do the same without a port, so their entries say it too.
+- Each release in the table has a sentence of its own, so that 4.1.2 can be added with other words (T-P6-805). Only rc.117 is pinned here.
 
 ## Measured before the work
 
@@ -86,6 +96,7 @@ The adapter knows Effect by the name and the version range of the package. `effe
 
 - [ ] `npx vitest run packages/front/test/effect-release.test.ts packages/cli/test/effect-release-report.test.ts` → exit 0: the fork, a patched file, a missing file, an extra file, another version, an alias and two copies have the second sentence, the installed release has the first, and a program without an Effect row has neither and reads none of the files
 - [ ] No program is refused or lost by it, and its TSIR is the same apart from the entry and the version field
+- [ ] Each entry about an effect that the program does not build says how it ends, a program breaks the sentence, and an entry about a function that answers no effect has its old text
 - [ ] The time of the comparison is measured in an `extract`, warm and cold
 - [ ] Hand-applied mutants of the comparison are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
