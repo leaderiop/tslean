@@ -26,6 +26,8 @@ touches:
   - "scripts/effect-releases.mjs"
   - "tests/effect-releases.test.ts"
   - "packages/front/test/fixtures/panic-schema-load/**"
+  - "packages/front/src/adapters/effect-release.ts"
+  - "packages/front/test/effect-release.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -87,3 +89,6 @@ The review of the first version (a7fb9eca0ca867727, 2027-01-01) found one cause 
 
 ### 2027-01-01T07:45Z · obj-O1-rev-430 · touches + the fixture of the sweep
 - The sweep of panics has to reach the new reads of the checker.
+
+### 2027-01-01T09:00Z · obj-O1-rev-430 · touches + the files that are compared with the release
+- `HttpApiSchema` has a row now, so the files behind it are compared too (T-P6-804 is in the base of the branch).
