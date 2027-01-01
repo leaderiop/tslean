@@ -175,11 +175,11 @@ describe("heavy.mjs is killed outright", () => {
 
 describe.runIf(process.platform === "linux")("the output of a suite through heavy.mjs, whose reader is late", () => {
   const LINES = 5000
-  /** A stand-in for npx: it prints `LINES` lines and then does `then`. */
+  /** A stand-in for npx: it prints `LINES` lines and, once they have left it, does `then`. Ended before that, it takes with it what its pipe had no room for. */
   const suite = (then: string, extra: Record<string, string> = {}) => {
     const bin = path.join(dir, "bin")
     mkdirSync(bin)
-    writeFileSync(path.join(bin, "npx"), `#!${process.execPath}\nfor (let i = 1; i <= ${LINES}; i++) console.log("line " + i + " of the usual length in a report, so that a pipe is soon full of them")\nprocess.getBuiltinModule("node:fs").writeFileSync(${JSON.stringify(path.join(dir, "printed"))}, "")\n${then}\n`)
+    writeFileSync(path.join(bin, "npx"), `#!${process.execPath}\nfor (let i = 1; i <= ${LINES}; i++) console.log("line " + i + " of the usual length in a report, so that a pipe is soon full of them")\nprocess.stdout.write("", () => {\nprocess.getBuiltinModule("node:fs").writeFileSync(${JSON.stringify(path.join(dir, "printed"))}, "")\n${then}\n})\n`)
     chmodSync(path.join(bin, "npx"), 0o755)
     return start(["--kind", "suite", "--", "npx", "vitest", "run", "packages/demo"], { PATH: `${bin}:${process.env.PATH}`, XDG_CACHE_HOME: path.join(dir, "cache"), GITHUB_ACTIONS: "", TSL_HEAVY_NO_SCOPE: "1", ...extra })
   }
