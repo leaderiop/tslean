@@ -50,7 +50,7 @@ const JAVASCRIPT = /\.([cm]?)jsx?$/
 const TYPESCRIPT = /(?<!\.d(?:\.[^/]+)?)\.[cm]?tsx?$/
 
 /** The sources that the compiler can make `output` of. */
-const sourcesOf = (output: string): ReadonlyArray<string> => {
+export const sourcesOf = (output: string): ReadonlyArray<string> => {
   const [ending, letter] = JAVASCRIPT.exec(output) ?? []
   if (ending === undefined) return []
   const base = output.slice(0, -ending.length)

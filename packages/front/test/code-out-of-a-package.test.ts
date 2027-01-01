@@ -122,6 +122,30 @@ const REFUSED: readonly (readonly [string, string, string])[] = [
   ["an enum", "export enum E { A = 1 }\nexport const read = (): number => E.A", "TSL-E213"],
 ]
 
+/** What `x` of `a.ts` is before and after its `f` ran in Node. */
+const ranInNode = (dir: string): string => {
+  writeFileSync(join(dir, "go.mjs"), `const a = await import("./a.ts")\nconst before = a.read()\nawait a.f()\nconsole.log(before, a.read())\n`)
+  return outputOf(process.execPath, ["--no-warnings", join(dir, "go.mjs")], { cwd: dir }).trim()
+}
+const L = "export const L: readonly number[] = [1, 2]\nexport const read = (): number => L.length\nexport const K = 5\n"
+const DTS = "export declare function h(): unknown\n"
+const F = "export const f = (): unknown => h()\n"
+const PUSH = "export const h = () => L.push(3)\n"
+const REQUIRE = `import { createRequire } from "node:module"\nconst require = createRequire(import.meta.url)\n`
+/** The JavaScript behind a declaration, which loads `a.ts`: the source, the files, what Node reads before and after, and what the message says. */
+const LOADS: Readonly<Record<string, readonly [source: string, files: Readonly<Record<string, string>>, node: string, says: string]>> = {
+  "an import beside `x.d.mts`": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `import { L } from "./a.ts"\n${PUSH}` }, "2 3", "the code of `./x.mjs` (a.ts:1:19) can write, and the model does not run that code: it loads a.ts (x.mjs:1:14)"],
+  "an import beside `x.d.ts`": [`import { h } from "./x.js"\n${L}${F}`, { "x.d.ts": DTS, "x.js": `import * as a from "./a.ts"\nexport const h = () => a.L.push(3)\n` }, "2 3", "it loads a.ts (x.js:1:15)"],
+  "`import()`": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `export const h = async () => (await import("./a.ts")).L.push(3)\n` }, "2 3", "it loads a.ts (x.mjs:1:37)"],
+  "`require`": [`import { h } from "./x.cjs"\n${L}${F}`, { "x.d.cts": DTS, "x.cjs": `exports.h = () => require("./a.ts").L.push(3)\n` }, "2 3", "it loads a.ts (x.cjs:1:19)"],
+  "`require` out of `createRequire`": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `${REQUIRE}export const h = () => require("./a.ts").L.push(3)\n` }, "2 3", "it loads a.ts (x.mjs:3:24)"],
+  "a re-export": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `export { h } from "./y.mjs"\n`, "y.mjs": `export { L } from "./a.ts"\nimport { L } from "./a.ts"\n${PUSH}` }, "2 3", "it loads a.ts (y.mjs:1:14)"],
+  "`declare module` with a file of the project behind it": [`import { h } from "me/x"\n${L}${F}`, { "package.json": '{ "name": "me", "type": "module", "exports": { "./x": "./lib/x.js" } }', "n.d.ts": `declare module "me/x" { export function h(): unknown }\n`, "lib/x.js": `import { L } from "../a.ts"\n${PUSH}` }, "2 3", "the code of `me/x` (a.ts:1:19) can write, and the model does not run that code: it loads a.ts (lib/x.js:1:14)"],
+  "a name that is computed": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `const at = "./a"\nexport const h = async () => (await import(at + ".ts")).L.push(3)\n` }, "2 3", "it loads a file under a name that is computed, which can be any file of the project (x.mjs:2:37)"],
+  "`createRequire` under another name": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": `import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nexport const h = () => load("./a.ts").L.push(3)\n` }, "2 3", "under a name that is computed, which can be any file of the project (x.mjs:2:14)"],
+  "a load between a regular expression and a template": [`import { h } from "./x.mjs"\n${L}${F}`, { "x.d.mts": DTS, "x.mjs": "const of = 4\nconst q = of / 2, r = /[`'\"]/\nconst t = `${{ q }.q}${`}`}`\nexport const h = async () => (await import(`./a.ts`)).L.push(q)\n" }, "2 3", "it loads a.ts (x.mjs:4:37)"],
+}
+
 describe("code that nobody read", { timeout: 120_000 }, () => {
   it.each(STATE.map(([name, source, write, both, argument]) => [name, source, write, both, argument ?? ""] as const))("%s: Node reads another value after a package ran a text, and the claim has the condition", async (_, source, write, both, argument) => {
     const same = directory({ "a.ts": `${IMPORT}${source}\n${RUNS}` })
@@ -170,6 +194,36 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
   it.each(NAMED.map(([name, one, other, files]) => [name, one, other, files ?? {}] as const))("%s: the entry names the code and its place", async (_, source, names, files) => {
     expect(await named(source, files)).toMatchObject({ of: { S: "extracted", read: "extracted" }, under: expect.arrayContaining(["S", "read"]) as unknown, names })
   })
+  it.each(Object.entries(LOADS))("JavaScript that the project declares and that loads the project, %s: Node reads another list, and the list is refused", async (_, [source, files, node, says]) => {
+    const dir = directory({ "a.ts": source, ...files })
+    expect(ranInNode(dir)).toBe(node)
+    const { outcomes, program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const codes = Object.fromEntries(outcomes.map(({ decl, status, codes: of }) => [decl.slice(decl.indexOf("#") + 1), status === "extracted" ? status : of.join()]))
+    expect(codes).toMatchObject({ L: "TSL-E244", read: "TSL-E217", K: "extracted" })
+    expect(program.diagnostics.find(({ code }) => code === "TSL-E244")?.message).toContain(says)
+  })
+  it("such JavaScript gets at what the file that it loads imports, and the state of another file keeps the condition", async () => {
+    const dir = directory({
+      "a.ts": `import { h } from "./x.mjs"\n${L}${F}`, "x.d.mts": DTS, "x.mjs": `import { give } from "./b.ts"\nexport const h = () => give().push(3)\n`,
+      "b.ts": `import { M } from "./c.ts"\nimport type { T } from "./d.ts"\nexport const give = (): readonly number[] => M\nexport const t = (x: T): T => x\n`,
+      "c.ts": "export const M: readonly number[] = [1]\n", "d.ts": "export type T = number\nexport const N: readonly number[] = [1]\n",
+    })
+    const { outcomes, program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    expect(Object.fromEntries(outcomes.filter(({ decl }) => /#(?:L|M|N|give|t)$/.test(decl)).map(({ decl, status, codes }) => [decl, status === "extracted" ? status : codes.join()]))).toEqual({
+      "v:a.ts#L": "extracted", "v:b.ts#give": "TSL-E217", "v:b.ts#t": "extracted", "v:c.ts#M": "TSL-E244", "v:d.ts#N": "extracted",
+    })
+    expect(program.modules.flatMap(({ assumptions }) => assumptions.map(({ id }) => id as string)).filter((id) => /^a:unread-code\..*\.1$/.test(id)).sort()).toEqual(["a:unread-code.L.1", "a:unread-code.N.1", "a:unread-code.read.1"])
+  })
+  const KEEPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    "JavaScript that loads nothing of the project": { "x.mjs": `import { one } from "./y.mjs"\nimport { basename } from "node:path"\nexport const h = () => one\n`, "y.mjs": "export const one = 1\n" },
+    "names in comments, in texts and of members": { "x.mjs": `// import "./a.ts"\n/* require("./a.ts") */\nconst o = { require: (x) => x, import: (x) => x, from: 1 }\nexport const h = () => o.require("./a.ts") + o.import("./a.ts") + 'import "./a.ts"' + \`require("./a.ts")\` + import.meta.url + typeof require\n` },
+    "`require.main` and `require.resolve`": { "x.mjs": `${REQUIRE}export const h = () => require.main === undefined && require.resolve("./a.ts")\n` },
+    "a package that loads what nobody sees": { "x.mjs": `import "dyn"\nexport const h = () => 1\n`, "node_modules/dyn/package.json": '{ "name": "dyn", "version": "1.0.0", "type": "module", "main": "./i.js" }', "node_modules/dyn/i.js": "export const load = (x) => import(x)\n" },
+    "no file behind the declaration": {},
+  }
+  it.each(Object.entries(KEEPS))("%s: the list keeps the condition alone", async (_, files) => {
+    expect(await answer(directory({ "a.ts": `import { h } from "./x.mjs"\n${L}${F}`, "x.d.mts": DTS, ...files }))).toMatchObject({ of: { L: "extracted", read: "extracted" }, under: ["L", "read"] })
+  })
   it("two packages and more places than an entry lists", async () => {
     const uses = Array.from({ length: 7 }, () => `import "pkg"\n`).join("")
     expect((await named(`import { one } from "source"\n${uses}${S}export const f = (): number => one()\n`)).names).toBe("the package `pkg` (a.ts:2:1, a.ts:3:1, a.ts:4:1, a.ts:5:1, a.ts:6:1, and 2 more); the package `source` (a.ts:1:1)")
@@ -197,6 +251,8 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
 
   // What the front end asks of each import, name and member is whether it is harmless. `w.ts` reaches the code, `a.ts` holds the state.
   const LATE = `setTimeout(() => import("file://" + process.env.DIR + "/a.ts").then((m) => m.L.push(3)), 0)\n`
+  /** The same, in a text: no word of the file says that it loads something (T-P6-673). */
+  const HIDDEN = `setTimeout(() => (0, eval)(${JSON.stringify('import("file://" + process.env.DIR + "/a.ts")')}).then((m) => m.L.push(3)), 0)\n`
   const HOST = `const ext = () => import("file://" + process.env.DIR + "/a.ts").then((m) => m.L.push(3))\nglobalThis.ext = { run: ext }\nMath.ext = Array.prototype.ext = ext\nObject.defineProperty(globalThis, "document", { get: () => (ext(), { title: "t" }) })\n`
   const LIST = "export const L: readonly number[] = [1, 2]\nexport const read = (): number => L.length\nexport const add = (n: number): number => n + 1\n"
   const WRITER = {
@@ -216,7 +272,7 @@ describe("code that nobody read", { timeout: 120_000 }, () => {
     ["an import of a type by the word at the name", `import { type T } from "late"\nexport type U = T`, "the package `late` (w.ts:2:1)"],
     ["a re-export of a type by the word at the name", `export { type T } from "late"`, "the package `late` (w.ts:2:1)"],
     ["an import of an interface without the word", `import { T } from "late"\nexport type U = T`, "the package `late` (w.ts:2:1)"],
-    ["a type of a JavaScript file that the project declares", `import { type O } from "./o.js"\nexport type U = O`, "the code of `./o.js`, which the project only declares (w.ts:2:1)", { "o.js": LATE, "o.d.ts": "export interface O { readonly a: number }\n" }],
+    ["a type of a JavaScript file that the project declares", `import { type O } from "./o.js"\nexport type U = O`, "the code of `./o.js`, which the project only declares (w.ts:2:1)", { "o.js": HIDDEN, "o.d.ts": "export interface O { readonly a: number }\n" }],
     ["a global with an interface of its name", `interface ext ${EXT}\ndeclare const ext: ext\next.run()`, "the global `ext`, which the project only declares (w.ts:4:1)"],
     ["a global with a type of its name", `type ext = ${EXT}\ndeclare const ext: ext\next.run()`, "the global `ext`, which the project only declares (w.ts:4:1)"],
     ["a global with a namespace of types of its name", `namespace ext { export type R = number }\ndeclare const ext: ${EXT}\next.run()`, "the global `ext`, which the project only declares (w.ts:4:1)"],

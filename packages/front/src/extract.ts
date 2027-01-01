@@ -12,6 +12,7 @@ import type { Assumption, DeclaredValues, DeclId, Diagnostic, SourceSpan, TsirPr
 import type { LoadedProject } from "./project.ts"
 import { classFieldsDefined, importsHelpers } from "./compiler-options.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type StatePlaces, type DeclarationOutcome as LoweredOutcome, loaderOfProject, writersNotVerified } from "./lower/module.ts"
+import { refusedForLoaders } from "./lower/loads-the-project.ts"
 import { unreadCode, unreadCodeAssumptions } from "./lower/unread-code.ts"
 import { spanOf } from "./span.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
@@ -269,7 +270,11 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         const moduleState = refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot, believed, givenExports, placesOf(builtIns))
         keyedReads = moduleState.reads
         runsText = moduleState.builds
-        if (moduleState.refused === 0) break
+        if (moduleState.refused > 0) continue
+        // The state that JavaScript behind a declaration of the project gets at, because it loads the file that holds it (T-P6-673).
+        const loaded = refusedForLoaders(program, project, options.repoRoot, (at) => refusedForState(program, project, outcomes, options.repoRoot, { ...placesOf(builtIns), loading: [at] }))
+        if (loaded.length === 0) break
+        refuseAfterLowering(program, outcomes, loaded)
       }
       exactnessFindings = [...exactness.values()].sort((a, b) => a.decl.localeCompare(b.decl) || a.message.localeCompare(b.message))
       // `Object.keys`/`values`/`entries` of an exact module constant become the list they return, computed from its

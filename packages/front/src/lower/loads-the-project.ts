@@ -1,0 +1,206 @@
+import { readFileSync, realpathSync, statSync } from "node:fs"
+import { basename, dirname, resolve } from "node:path"
+import type { TsirProgram } from "@ts-lean/tsir"
+import { idModule, idName, pushAll } from "@ts-lean/tsir"
+import type { LateRefusal } from "../diagnostics.ts"
+import { sourcesOf } from "../imported-files.ts"
+import { filesOfNode, type FileOfNode } from "../node-file.ts"
+import { declarationPackage } from "../origin.ts"
+import type { LoadedProject } from "../project.ts"
+import { SyntaxKind, createScanner, type Node, type SourceFile } from "../tsapi.ts"
+import { projectCode } from "./project-code.ts"
+import { isModule } from "./syntax-shape.ts"
+
+/** A JavaScript file behind a declaration that the project wrote, which loads a file of the project (T-P6-673, EL-COMP-005 §2.1).
+ *
+ * The assumption `a:unread-code` names such code, and a claim rests on it. Where that code visibly loads the file that holds the state, there is no doubt
+ * to state: it has the object in its hands, and no type stops a write. So the state of each file that it gets at is refused. What it does not visibly get at
+ * keeps the assumption: a file is read as words here, and `eval` or a loader under another name does not show.
+ *
+ * A package is not looked into: its author knows nothing of the project. */
+interface Loader {
+  /** What the project imports, and where. */
+  readonly name: string
+  readonly at: string
+  readonly statement: Node
+  /** The line of the JavaScript that loads, and what: a path, or nothing where the name is computed. */
+  readonly line: string
+  readonly loads: string | undefined
+  /** The files of the project that it gets at, by their paths in small letters. */
+  readonly reaches: ReadonlySet<string>
+}
+
+type Word = { readonly kind: SyntaxKind; readonly text: string; readonly start: number }
+/** What a file loads: a name, or `undefined` for one that is computed. */
+interface Load {
+  readonly name: string | undefined
+  readonly start: number
+}
+
+const isText = (word: Word | undefined): boolean => word?.kind === SyntaxKind.StringLiteral || word?.kind === SyntaxKind.NoSubstitutionTemplateLiteral
+const ENDS_A_VALUE: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateTail, SyntaxKind.RegularExpressionLiteral,
+  SyntaxKind.CloseParenToken, SyntaxKind.CloseBracketToken, SyntaxKind.CloseBraceToken, SyntaxKind.ThisKeyword, SyntaxKind.SuperKeyword, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NullKeyword,
+  SyntaxKind.PlusPlusToken, SyntaxKind.MinusMinusToken,
+])
+/** After a value a `/` divides, and elsewhere it begins a regular expression. After a `)` or a `}` it can do both; it is read as the first. The words after
+ * `with` in the list of TypeScript (`type`, `of`) are names in JavaScript. */
+const dividesAfter = (word: Word | undefined): boolean => word !== undefined && (word.kind === SyntaxKind.Identifier || word.kind > SyntaxKind.WithKeyword || ENDS_A_VALUE.has(word.kind))
+
+function wordsOf(text: string): readonly Word[] {
+  const scanner = createScanner(true, undefined, text)
+  const words: Word[] = []
+  /** For each `{` that is open, whether it stands in a template. */
+  const open: boolean[] = []
+  for (let kind = scanner.scan(); kind !== SyntaxKind.EndOfFile; kind = scanner.scan()) {
+    if (kind === SyntaxKind.SlashToken || kind === SyntaxKind.SlashEqualsToken) {
+      if (!dividesAfter(words.at(-1))) kind = scanner.reScanSlashToken()
+    }
+    if (kind === SyntaxKind.OpenBraceToken) open.push(false)
+    if (kind === SyntaxKind.TemplateHead) open.push(true)
+    if (kind === SyntaxKind.CloseBraceToken) {
+      if (open.at(-1) === true) kind = scanner.reScanTemplateToken(false)
+      if (kind !== SyntaxKind.TemplateMiddle) open.pop()
+    }
+    words.push({ kind, text: scanner.getTokenValue(), start: scanner.getTokenStart() })
+  }
+  return words
+}
+
+/** What the words of a file load: `from "x"`, `import "x"`, `import(…)`, and `require`, in every use of it that does not say what it loads too. */
+export function loadsOf(text: string): readonly Load[] {
+  const words = wordsOf(text)
+  return words.flatMap((word, i): readonly Load[] => {
+    const [before, next, given, after] = [words[i - 1], words[i + 1], words[i + 2], words[i + 3]]
+    const called = (): readonly Load[] => {
+      const isShown = isText(given) && (after?.kind === SyntaxKind.CloseParenToken || after?.kind === SyntaxKind.CommaToken)
+      return [{ name: isShown ? given!.text : undefined, start: word.start }]
+    }
+    const isMember = before?.kind === SyntaxKind.DotToken || before?.kind === SyntaxKind.QuestionDotToken
+    if (word.kind === SyntaxKind.FromKeyword) return isText(next) && !isMember ? [{ name: next!.text, start: word.start }] : []
+    if (word.kind === SyntaxKind.ImportKeyword) {
+      if (isMember) return []
+      if (isText(next)) return [{ name: next!.text, start: word.start }]
+      return next?.kind === SyntaxKind.OpenParenToken ? called() : []
+    }
+    // `const require = createRequire(import.meta.url)` gives it the name that it has in a CommonJS file. Under another name nobody sees what it loads.
+    if (word.text === "createRequire" && word.kind === SyntaxKind.Identifier && next?.kind === SyntaxKind.OpenParenToken) {
+      const from = isMember ? i - 3 : i - 1
+      return words[from]?.kind === SyntaxKind.EqualsToken && words[from - 1]?.text === "require" ? [] : [{ name: undefined, start: word.start }]
+    }
+    if (word.text !== "require" || word.kind !== SyntaxKind.RequireKeyword || (isMember && words[i - 2]?.text !== "module")) return []
+    if (next?.kind === SyntaxKind.OpenParenToken) return called()
+    // `require.main === module` asks who was started, and `require.resolve` gives a path. Its `cache` has every module.
+    const harmless = next?.kind === SyntaxKind.DotToken ? given?.text === "main" || given?.text === "resolve" : next?.kind === SyntaxKind.EqualsToken || next?.kind === SyntaxKind.ColonToken || before?.kind === SyntaxKind.TypeOfKeyword
+    return harmless ? [] : [{ name: undefined, start: word.start }]
+  })
+}
+
+const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() === true
+/** No code that loads anything. */
+const isNoCode = (path: string): boolean => /\.(?:json|node|wasm|d\.[cm]?ts)$/i.test(path)
+const isInPackages = (path: string): boolean => /[\\/]node_modules[\\/]/.test(path)
+
+/** The files that `name` can be in `importer`. Whether the import becomes a `require` is a matter of options, so both are asked; and beside the file that
+ * Node loads stands the source that the compiler makes it of. */
+function filesFor(ask: FileOfNode, importer: string, name: string): readonly string[] {
+  const found = (["import", "require"] as const).flatMap((how) => {
+    const { answer, otherwise } = ask(importer, name, how)
+    return [answer, ...otherwise.map((other) => other.answer)].flatMap((file) => (file.is === "file" ? [file.path] : file.is === "none" && file.wanted !== undefined ? [file.wanted] : []))
+  })
+  const plain = /^\.{0,2}\//.test(name) ? resolve(dirname(importer), name) : undefined
+  const sources = plain === undefined ? [] : [plain, `${plain}.ts`, `${plain}.tsx`, `${plain}/index.ts`, `${plain}/index.tsx`]
+  return [...new Set([...found, ...sources].flatMap((path) => [path, ...sourcesOf(path)]))].filter(isFile)
+}
+
+function placeIn(text: string, at: number): string {
+  const before = text.slice(0, at).split("\n")
+  return `${before.length}:${before.at(-1)!.length + 1}`
+}
+
+/** A path as a message shows it: no message names a place of this machine. */
+const pathsIn = (repoRoot: string): ((path: string) => string) => {
+  const roots = [repoRoot, realpathSync(repoRoot)].map((root) => (root.endsWith("/") ? root : `${root}/`))
+  return (path) => {
+    const root = roots.find((each) => path.startsWith(each))
+    return root === undefined ? basename(path) : path.slice(root.length)
+  }
+}
+
+/** What the JavaScript behind each declaration of the project loads of the project: the first load of each import. */
+function loaders(project: LoadedProject, repoRoot: string): readonly Loader[] {
+  const shown = pathsIn(repoRoot)
+  const code = projectCode(project.sourceFiles)
+  const own = new Map(code.map((file) => [file.fileName.toLowerCase(), file] as const))
+  const byRealPath = new Map(code.map((file) => [realpathSync(file.fileName).toLowerCase(), file] as const))
+  const declarations = new Map(project.sourceFiles.filter((file) => file.isDeclarationFile).map((file) => [file.fileName.toLowerCase(), file] as const))
+  const ask = filesOfNode()
+  const runs = (file: SourceFile) => project.importsOf(file.fileName).filter(({ written }) => written !== "type")
+
+  /** `file` and what it loads of the project, and so on: it can hand out what it got. */
+  const withImports = (file: SourceFile): ReadonlySet<string> => {
+    const all = new Set([file.fileName.toLowerCase()])
+    for (const path of all) for (const { target } of runs(own.get(path)!)) if (target !== undefined && own.has(target.toLowerCase())) all.add(target.toLowerCase())
+    return all
+  }
+
+  /** The first load of a file of the project, from these files on. A name that is computed can be any file, so it comes after one that is shown. */
+  const search = (first: readonly string[]): Omit<Loader, "name" | "at" | "statement"> | undefined => {
+    const open = [...first]
+    const seen = new Set<string>()
+    const reached = new Set<string>()
+    let visible: { readonly line: string; readonly loads: string } | undefined
+    let hidden: string | undefined
+    for (let path = open.shift(); path !== undefined; path = open.shift()) {
+      if (seen.has(path) || isInPackages(path) || isNoCode(path)) continue
+      seen.add(path)
+      const text = readFileSync(path, "utf8")
+      for (const { name, start } of loadsOf(text)) {
+        const line = `${shown(path)}:${placeIn(text, start)}`
+        if (name === undefined) {
+          hidden ??= line
+          continue
+        }
+        const files = filesFor(ask, path, name)
+        for (const each of files) {
+          const file = byRealPath.get(realpathSync(each).toLowerCase())
+          if (file === undefined) continue
+          visible ??= { line, loads: shown(file.fileName) }
+          for (const one of withImports(file)) reached.add(one)
+        }
+        pushAll(open, files.filter((each) => !byRealPath.has(realpathSync(each).toLowerCase())))
+      }
+    }
+    if (hidden !== undefined) return { line: hidden, loads: undefined, reaches: new Set(own.keys()) }
+    return visible === undefined ? undefined : { ...visible, reaches: reached }
+  }
+
+  return code.flatMap((file) =>
+    runs(file).flatMap(({ text: name, pos, target }): readonly Loader[] => {
+      if (target !== undefined && (own.has(target.toLowerCase()) || declarationPackage(project.adapter, target) !== undefined)) return []
+      // An option can give the text a file that Node does not find (`paths`): then it is the one beside the declarations. A file of `declare module` is beside nothing.
+      const declaration = target === undefined ? undefined : declarations.get(target.toLowerCase())
+      const beside = declaration !== undefined && isModule(declaration) ? [declaration.fileName.replace(/\.d\.([cm]?)ts$/i, ".$1js")].filter(isFile) : []
+      const found = search([...new Set([...filesFor(ask, file.fileName, name), ...beside])])
+      return found === undefined ? [] : [{ name, at: `${shown(file.fileName)}:${placeIn(file.text, pos)}`, statement: file.statements.find(({ end }) => end > pos)!, ...found }]
+    }),
+  )
+}
+
+/** The refusals of the state that such a file gets at. `stateful`: the declarations that hold module state, as `module-init.ts` finds them for code
+ * at this statement that reaches everything; whoever reads one of them is refused with it. */
+export function refusedForLoaders(program: TsirProgram, project: LoadedProject, repoRoot: string, stateful: (at: Node) => readonly LateRefusal[]): readonly LateRefusal[] {
+  const found = loaders(project, repoRoot)
+  const [first] = found
+  if (first === undefined) return []
+  const present = new Set(program.modules.flatMap((module) => [...module.functions, ...module.constants]).map(({ id }) => id as string))
+  const shown = pathsIn(repoRoot)
+  const files = new Map(projectCode(project.sourceFiles).map((file) => [shown(file.fileName), file.fileName.toLowerCase()] as const))
+  return stateful(first.statement).flatMap(({ decl, code, span }): readonly LateRefusal[] => {
+    const loader = code === "TSL-E244" && present.has(decl) ? found.find(({ reaches }) => reaches.has(files.get(idModule(decl) ?? "") ?? "")) : undefined
+    if (loader === undefined) return []
+    const { name, at, line, loads } = loader
+    const what = loads === undefined ? "loads a file under a name that is computed, which can be any file of the project" : `loads ${loads}`
+    return [{ decl, code: "TSL-E244", message: `${idName(decl)} holds module state that the code of \`${name}\` (${at}) can write, and the model does not run that code: it ${what} (${line})`, ...(span === undefined ? {} : { span }) }]
+  })
+}
