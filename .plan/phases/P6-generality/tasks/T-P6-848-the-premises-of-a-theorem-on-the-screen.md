@@ -77,3 +77,8 @@ ccr: CCR-EL-854
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T23:10Z · obj-O6 · review → review (code head 099e8d901, after the findings of ab8aa09ce4c03d8c2)
+- **Repaired:** only an application of `List`, `Option` or `Array` as a whole surely has a value (`List Nat × Fin 0` counted before); an `Ord` is a given way to compare, a `Hashable` is not; words for a located realm.6, for a value of the program in realm.1, and for inputs that take part with the premises.
+- **Yes of ab8aa09ce4c03d8c2 for 099e8d901.** Green on it: the nine quick checks, outcomes (its four steps), 53 near test files with 2,239 rows; four more hand mutants killed. Not run: whole suites.
+- **Still to do before it lands, on top of T-P6-843, T-P6-852 and T-P6-474:** the search runs behind the wall of T-P6-474 too, its cost is measured, and one row with a real library there still gets its remark.
