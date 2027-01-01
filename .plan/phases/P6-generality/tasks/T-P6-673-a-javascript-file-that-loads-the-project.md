@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/unread-code.ts"
   - "packages/front/src/extract.ts"
   - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
   - ".plan/mutation-scope.json"
   - "packages/front/src/lower/loads-the-project.ts"
   - "packages/front/src/imported-files.ts"
