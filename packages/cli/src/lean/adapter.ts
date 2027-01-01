@@ -1,5 +1,5 @@
 import { spawn as nodeSpawn, spawnSync } from "node:child_process"
-import { accessSync, constants, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { accessSync, closeSync, constants, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import type { LakeBinary } from "./discovery.ts"
@@ -215,6 +215,41 @@ function requireAnswer(exit: number, output: string, command: readonly string[])
 
 type Env = Readonly<Record<string, string | undefined>>
 
+type Descriptor = number | "ignore"
+/** The descriptors above 2 that this process was started with and would hand on to each program that it starts. Node takes this from all that it
+ * opens, and at its start from what it was given, but there only up to the first number above 15 that is free. */
+export function handedOn(): readonly number[] {
+  if (!onLinux) return []
+  const passes = (fd: number): boolean => {
+    try {
+      const flags = /^flags:\s*([0-7]+)$/m.exec(readFileSync(`/proc/self/fdinfo/${fd}`, "utf8"))
+      return flags === null || (Number.parseInt(flags[1]!, 8) & 0o2000000) === 0 // O_CLOEXEC
+    } catch {
+      return false // It was the one of the folder that is read here, and is closed.
+    }
+  }
+  try {
+    return readdirSync("/proc/self/fdinfo").map(Number).filter((fd) => fd > 2 && passes(fd))
+  } catch {
+    return []
+  }
+}
+/** Calls `start` with what a program gets as its descriptors from 3 on: `given`, and `/dev/null` in the place of all else that it would get from
+ * the caller of this process (T-P6-816). `"ignore"` is not enough: above 2 it leaves open what is open. */
+export function withNothingElse<T>(given: readonly Descriptor[], start: (fds: readonly Descriptor[]) => T): T {
+  const others = handedOn().filter((fd) => given[fd - 3] === undefined || given[fd - 3] === "ignore")
+  if (others.length === 0) return start(given)
+  const empty = openSync("/dev/null", "r+")
+  try {
+    const fds: Descriptor[] = [...given]
+    while (fds.length < Math.max(...others) - 2) fds.push("ignore")
+    for (const fd of others) fds[fd - 3] = empty
+    return start(fds)
+  } finally {
+    closeSync(empty)
+  }
+}
+
 /** The environment of a `lean` that nothing of a project may steer: without what `lake env` or a shell sets for one. */
 export const plainEnv = (more: Env = {}): Env => ({ ...host.env, LEAN_PATH: undefined, LEAN_SRC_PATH: undefined, LEAN_SYSROOT: undefined, ...more })
 
@@ -301,7 +336,7 @@ export function callsOver(
     const bounded = timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGKILL" as const, detached: true as const }
     // Without a bound it stays in the group of this process, so a Ctrl-C still reaches it while `spawnSync` blocks.
     const start = starting(args, cwd, lean?.path)
-    const r = spawnSyncWith(start.command, start.args, { cwd, env: lean?.env ?? lakeEnv(), encoding: "utf8", maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...start.fds] })
+    const r = withNothingElse(start.fds, (fds) => spawnSyncWith(start.command, start.args, { cwd, env: lean?.env ?? lakeEnv(), encoding: "utf8", maxBuffer, ...bounded, stdio: ["pipe", "pipe", "pipe", ...fds] }))
     guard.ended(r.pid)
     if (timeoutMs !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") throw new LeanToolchainTimeout(timeoutMs, command)
     const failed = r.pid === 0 || r.pid === undefined || mayNotHaveStarted(r.status) ? (startFailure(cwd) ?? r.error) : r.error
@@ -326,7 +361,7 @@ export function callsOver(
         return
       }
       const start = starting(args, cwd, lean?.path)
-      const child = spawn(start.command, start.args, { cwd, env: lean?.env ?? lakeEnv(), detached: true, stdio: ["ignore", "pipe", "pipe", ...start.fds] })
+      const child = withNothingElse(start.fds, (fds) => spawn(start.command, start.args, { cwd, env: lean?.env ?? lakeEnv(), detached: true, stdio: ["ignore", "pipe", "pipe", ...fds] }))
       // stdout then stderr, as the synchronous adapter returns them (a version line comes first, whatever lake printed to stderr)
       const out: string[] = []
       const err: string[] = []

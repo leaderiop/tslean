@@ -1,9 +1,10 @@
-import { spawn as nodeSpawn } from "node:child_process"
-import { chmodSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
+import { spawn as nodeSpawn, spawnSync } from "node:child_process"
+import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
 import { arch, homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { NoWall, Wall } from "../src/lean/index.ts"
+import { withNothingElse } from "../src/lean/adapter.ts"
 import { FORBIDDEN, likelyCause, openWall } from "../src/lean/wall.ts"
 import type { Walled } from "../src/lean/wall.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
@@ -22,22 +23,37 @@ interface Started {
   kill(signal: "SIGKILL"): void
   on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
 }
-const spawn = nodeSpawn as unknown as (path: string, args: readonly string[], options: { readonly env?: Readonly<Record<string, string>>; readonly detached?: true; readonly stdio: "ignore" }) => Started
-const run = ({ path, args, env }: Walled): { readonly exit: number; readonly output: string } => {
-  const { code, stdout, stderr } = runCommand(path, args, { env })
-  return { exit: code, output: stdout + stderr }
+type Descriptors = readonly (number | "pipe" | "ignore")[]
+const startWith = nodeSpawn as unknown as (path: string, args: readonly string[], options: { readonly env?: Readonly<Record<string, string>>; readonly detached?: true; readonly stdio: Descriptors }) => Started
+/** A program without input and output. As every call of `verify`, it gets nothing of what the runner of the tests was started with. */
+const spawn = (path: string, args: readonly string[], options: { readonly env?: Readonly<Record<string, string>>; readonly detached?: true }): Started =>
+  withNothingElse([], (fds) => startWith(path, args, { ...options, stdio: ["ignore", "ignore", "ignore", ...fds] }))
+/** Runs it with `fds` from 3 on. What ends in any other way than by itself is an error. */
+const startSync = spawnSync as unknown as (path: string, args: readonly string[], options: { readonly env: Readonly<Record<string, string>>; readonly encoding: "utf8"; readonly timeout: number; readonly killSignal: "SIGKILL"; readonly stdio: Descriptors }) =>
+  { readonly status: number | null; readonly stdout: string; readonly stderr: string; readonly error?: Error }
+interface Said {
+  readonly exit: number
+  readonly output: string
+  readonly stdout: string
 }
+const runWith = ({ path, args, env }: Walled, fds: Descriptors): Said => {
+  const { status, stdout, stderr, error } = startSync(path, args, { env, encoding: "utf8", timeout: 100_000, killSignal: "SIGKILL", stdio: ["pipe", "pipe", "pipe", ...fds] })
+  if (status === null) throw error ?? new Error(`${path} was ended by a signal`)
+  return { exit: status, output: stdout + stderr, stdout }
+}
+const run = (each: Walled): Said => withNothingElse([], (fds) => runWith(each, fds))
 const open = (reads: readonly string[] = []): Wall => {
   const wall = openWall({ reads, run })
   if (!("start" in wall)) throw new Error(wall.reason)
   return wall
 }
+/** What `ls -l` of a folder of descriptors says: each number, and where it leads, with `-` for a pipe or a socket. */
+const openIn = (listed: string): readonly string[] => [...listed.matchAll(/(\d+) -> (.*)/g)].map(([, number, what]) => `${number} ${what!.replace(/^(?:socket|pipe):.*/, "-")}`)
 /** Runs `script` behind a wall; its output. */
 const behind = (script: string, { reads = [], writes = [folder()], env = {} }: { readonly reads?: readonly string[]; readonly writes?: readonly string[]; readonly env?: Readonly<Record<string, string>> } = {}): string => {
   const wall = open()
   try {
-    const { path, args, env: around } = wall.start("/bin/sh", ["-c", script], { cwd: writes[0]!, reads, writes, env })
-    return runCommand(path, args, { env: around }).stdout.trim()
+    return run(wall.start("/bin/sh", ["-c", script], { cwd: writes[0]!, reads, writes, env })).stdout.trim()
   } finally {
     wall.close()
   }
@@ -84,6 +100,15 @@ describe("the wall", () => {
     mkdirSync(dir)
     behind("echo x > here", { writes: [dir] })
     expect(readdirSync(dir)).toEqual(["here"])
+  })
+
+  it("a program with a `=` in its path is started, and is no variable", () => {
+    const dir = join(folder(), "a=b")
+    put(dir, { it: "#!/bin/sh\necho started\n" })
+    chmodSync(join(dir, "it"), 0o755)
+    const wall = open([dir])
+    expect(run(wall.start(join(dir, "it"), [], { cwd: dir }))).toMatchObject({ exit: 0, output: "started\n" })
+    wall.close()
   })
 
   it("leaves no process behind, not one with a session of its own", async () => {
@@ -133,7 +158,7 @@ describe("the wall", () => {
   })
   /** Starts a call and kills it after `ms`: itself, the group that it leads (as `verify` does at its limit), or the one who waits for it. */
   const killedAfter = async ({ path, args, env }: Walled, ms: number, whom: "call" | "group"): Promise<void> => {
-    const child = spawn(path, args, { env, detached: true, stdio: "ignore" })
+    const child = spawn(path, args, { env, detached: true })
     const ended = new Promise<void>((done) => child.on("exit", () => done()))
     await pause(ms)
     process.kill(whom === "group" ? -child.pid! : child.pid!, "SIGKILL")
@@ -144,7 +169,7 @@ describe("the wall", () => {
     const dirs = Array.from({ length: 10 }, folder)
     await Promise.all(dirs.map(async (dir) => {
       const child = wall.start("/bin/sh", ["-c", BEATS], { cwd: dir, writes: [dir] })
-      const call = spawn(child.path, child.args, { env: child.env, detached: true, stdio: "ignore" })
+      const call = spawn(child.path, child.args, { env: child.env, detached: true })
       const ended = new Promise<void>((done) => call.on("exit", () => done()))
       for (let i = 0; i < 600 && beats(dir) === 0; i += 1) await pause(50)
       process.kill(whom === "group" ? -call.pid! : call.pid!, "SIGKILL")
@@ -179,19 +204,20 @@ describe("the wall", () => {
     const source = (name: string): string => JSON.stringify(new URL(`../src/lean/${name}.ts`, import.meta.url).href)
     /** Starts a call as `verify` does, on the list of its watchdog, and kills itself. */
     const caller = `const { openWall } = await import(${source("wall")}); const { watchedCommand } = await import(${source("helper-watch")})
+      const { withNothingElse } = await import(${source("adapter")})
       const { spawn, spawnSync } = await import("node:child_process")
-      const wall = openWall({ reads: [], run: ({ path, args, env }) => { const r = spawnSync(path, args, { env, encoding: "utf8" }); return { exit: r.status, output: r.stdout + r.stderr } } })
+      const wall = openWall({ reads: [], run: ({ path, args, env }) => { const r = withNothingElse([], (fds) => spawnSync(path, args, { env, encoding: "utf8", stdio: ["pipe", "pipe", "pipe", ...fds] })); return { exit: r.status, output: r.stdout + r.stderr } } })
       if (!("start" in wall)) throw new Error(wall.reason)
       const [dir, script, part] = process.argv.slice(1)
-      const call = (script) => { const { path, args, env } = wall.start("/bin/sh", ["-c", script], { cwd: dir, writes: [dir] }); const on = watchedCommand(path, args); return [on.command, on.args, { env, detached: true, stdio: ["ignore", "ignore", "ignore", on.fd] }] }
-      const begin = performance.now(); spawnSync(...call("exit 0")); const whole = performance.now() - begin
-      spawn(...call(script)); setTimeout(() => process.kill(process.pid, "SIGKILL"), whole * part)`
+      const call = (script) => { const { path, args, env } = wall.start("/bin/sh", ["-c", script], { cwd: dir, writes: [dir] }); const on = watchedCommand(path, args); return (start) => withNothingElse([on.fd], (fds) => start(on.command, on.args, { env, detached: true, stdio: ["ignore", "ignore", "ignore", ...fds] })) }
+      const begin = performance.now(); call("exit 0")(spawnSync); const whole = performance.now() - begin
+      call(script)(spawn); setTimeout(() => process.kill(process.pid, "SIGKILL"), whole * part)`
     const temporary = folder()
     const dirs: string[] = []
     for (let i = 1; i <= 30; i += 1) {
       const dir = folder()
       dirs.push(dir)
-      const child = spawn(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", caller, dir, BEATS, String(i / 20)], { env: { ...ENV, TMPDIR: temporary } as Record<string, string>, stdio: "ignore" })
+      const child = spawn(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", caller, dir, BEATS, String(i / 20)], { env: { ...ENV, TMPDIR: temporary } as Record<string, string> })
       expect(await new Promise((done) => child.on("exit", (_, signal) => done(signal)))).toBe("SIGKILL")
     }
     expect(dirs.filter((dir) => beats(dir) > 0).length).toBeGreaterThan(0)
@@ -210,22 +236,74 @@ describe("the wall", () => {
     const wall = open()
     const { path, args, env } = wall.start("/bin/sh", ["-c", `${ONLY_INSIDE}
       trap '' HUP INT TERM PIPE
-      for f in /proc/1/fd/*; do printf '%s %s\\n' "\${f##*/}" "$(readlink "$f")"; done > fds; ls /proc | grep -c '^[0-9]' > seen
+      sh -c 'ls -l /proc/1/fd > fds'; ls /proc | grep -c '^[0-9]' > seen
       for f in /proc/[0-9]*/fd/*; do (exec 3<>"$f" 4<"$f" && sleep 15) & done 2>/dev/null
       kill -KILL -1; nsenter --target 1 --pid true 2>/dev/null; ${BEATS}`], { cwd: dir, writes: [dir] })
-    const call = spawn(path, args, { env, detached: true, stdio: "ignore" })
+    const call = spawn(path, args, { env, detached: true })
     const ended = new Promise<void>((done) => call.on("exit", () => done()))
     for (let i = 0; i < 400 && beats(dir) === 0; i += 1) await pause(50)
     expect(beats(dir)).toBeGreaterThan(0)
     call.kill("SIGKILL")
     await ended
-    // Not the pipe, which has the name of a file, and no namespace.
-    const found = readFileSync(join(dir, "fds"), "utf8").trim().split("\n")
-    expect(found.length).toBeGreaterThan(2)
-    expect(found.filter((each) => /\.end|^\d+ (?:user|pid|net|mnt):/.test(each))).toEqual([])
+    // Another shell writes the list: `dash`, the `sh` of Ubuntu, keeps a copy of its output as descriptor 10 while it redirects it.
+    expect(openIn(readFileSync(join(dir, "fds"), "utf8"))).toEqual(["0 /dev/null", "1 /dev/null", "2 /dev/null"])
     expect(Number(readFileSync(join(dir, "seen"), "utf8"))).toBeLessThan(6)
     expect(await goOn([dir])).toBe(0)
     wall.close()
+  })
+
+  describe("what the caller has open", () => {
+    const perl = ["/usr/bin/perl", "/bin/perl"].find((path) => exists(path))
+    const secret = (): string => {
+      const dir = folder()
+      put(dir, { secret: "s3cret" })
+      return join(dir, "secret")
+    }
+    // No pipe and no folder of the shell itself: it stays the first process, and `ls` is another one.
+    const OPEN = "ls -l /proc/1/fd; exit 0"
+    it.each([[20], [1234], [20, 21, 1234]])("is not open behind it: %s", (...numbers) => {
+      const file = secret()
+      // A process of its own, which is started with the file open. It makes a wall and says what is open behind it.
+      const code = `const { withNothingElse } = await import(${JSON.stringify(new URL("../src/lean/adapter.ts", import.meta.url).href)}); const { openWall } = await import(${JSON.stringify(new URL("../src/lean/wall.ts", import.meta.url).href)})
+        const { spawnSync } = await import("node:child_process")
+        const plain = (fds) => ({ path, args, env }) => { const r = spawnSync(path, args, { env, encoding: "utf8", stdio: ["pipe", "pipe", "pipe", ...fds] }); return { exit: r.status, output: r.stdout + r.stderr } }
+        const run = (each) => withNothingElse([], (fds) => plain(fds)(each))
+        console.log(openWall({ reads: [], run: plain([]) }).reason)
+        const wall = openWall({ reads: [], run }); console.log(run(wall.start("/bin/sh", ["-c", process.argv[1]], { cwd: "/" })).output); wall.close()`
+      const fd = openSync(file, "r+")
+      try {
+        const fds = Array.from({ length: Math.max(...numbers) - 2 }, (_, i) => (numbers.includes(i + 3) ? fd : "ignore" as const))
+        const { exit, output } = runWith({ path: process.execPath, args: ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", code, OPEN], env: ENV as Record<string, string> }, fds)
+        const forgotten = output.split("\n")[0]
+        // One who hands it on all the same has no wall.
+        expect(forgotten).toMatch(/^the system refused it \(exit code 255\): the program behind the wall would get descriptor (?:20|1234) of the caller$/)
+        expect([exit, openIn(output)]).toEqual([0, ["0 -", "1 -", "2 -"]])
+      } finally {
+        closeSync(fd)
+      }
+    })
+
+    it.skipIf(perl === undefined)("its terminal is not there", () => {
+      const ask = '[ -t 0 ] || [ -t 1 ] || [ -t 2 ] && echo "open"; (: < /dev/tty) 2>/dev/null && echo "by its name"; echo "asked"'
+      // Without `detached`, as the calls of `verify` that wait: the program is in the session of the terminal until the wall gives it one.
+      const code = `const { openWall } = await import(${JSON.stringify(new URL("../src/lean/wall.ts", import.meta.url).href)}); const { withNothingElse } = await import(${JSON.stringify(new URL("../src/lean/adapter.ts", import.meta.url).href)})
+        const { spawnSync } = await import("node:child_process")
+        const run = ({ path, args, env }) => withNothingElse([], (fds) => { const r = spawnSync(path, args, { env, encoding: "utf8", stdio: ["pipe", "pipe", "pipe", ...fds] }); return { exit: r.status, output: r.stdout + r.stderr } })
+        const wall = openWall({ reads: [], run }); const ask = ["/bin/sh", ["-c", process.argv[1]]]
+        console.log(JSON.stringify([run({ path: ask[0], args: ask[1], env: {} }).output, run(wall.start(...ask, { cwd: "/" })).output])); wall.close()`
+      // Makes a terminal (TIOCSPTLCK, TIOCGPTN), and starts the command in a session of its own with it (TIOCSCTTY).
+      const { exit, output } = run({ path: perl!, args: ["-MPOSIX", "-e", `open(my $m, "+<", "/dev/ptmx") or die "no terminal: $!"; my $n = pack("i", 0); ioctl($m, 0x40045431, $n) or die; ioctl($m, 0x80045430, $n) or die; $n = unpack("i", $n);
+        my $pid = fork(); if (!$pid) { POSIX::setsid(); open(my $s, "+<", "/dev/pts/$n") or die; ioctl($s, 0x540E, 0) or die; POSIX::dup2(fileno($s), $_) for 0 .. 2; close($s); close($m); exec { $ARGV[0] } @ARGV }
+        while (sysread($m, my $said, 4096)) { print $said } waitpid($pid, 0); exit($? >> 8)`, process.execPath, "--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", code, ask], env: ENV as Record<string, string> })
+      expect([exit, JSON.parse(output)]).toEqual([0, ["by its name\nasked\n", "asked\n"]])
+    })
+
+    it.each([[5, "<"], [5, ">>"], [0, "<"], [1, ">>"], [2, ">>"]] as const)("is looked for once more just before the program starts: descriptor %i", (number, how) => {
+      const file = secret()
+      instead(`exec ${number}${how}'${file}'; exec /usr/bin/bwrap "$@"`)
+      // What it says goes to descriptor 2, so where that is the file nothing is heard.
+      expect(refusal()).toBe(`the system refused it (exit code 255): ${number === 2 ? "" : `behind the wall descriptor ${number} is open: ${file}`}`)
+    })
   })
 
   it("is none where nothing would end the program behind it, and says what is missing", () => {
@@ -464,7 +542,7 @@ describe("the wall", () => {
   it("is none where the trial cannot say what is mounted", () => {
     const silent = (each: Walled): ReturnType<typeof run> => {
       const { exit, output } = run(each)
-      return { exit, output: output.split("\n").filter((line) => !line.startsWith("mount ")).join("\n") }
+      return { exit, stdout: "", output: output.split("\n").filter((line) => !line.startsWith("mount ")).join("\n") }
     }
     expect(openWall({ reads: [folder()], run: silent })).toEqual({ reason: "it cannot be told what is mounted behind it" })
   })

@@ -10,7 +10,7 @@ import { findProgram, onLinux } from "./adapter.ts"
  * the folders that a call names, and into a `/tmp` that is gone afterwards. It has no network, no `/run` with the services
  * of the system and of the user, no keyring of the kernel, and no environment but the one it is given. No process of it is
  * left when the call returns: it is the first one of its namespace itself, and the system tells its end once all the others are gone.
- * When the call dies in any other way, at any time, they end too ({@link HOLD}).
+ * When the call dies in any other way, at any time, they end too ({@link HOLD}). Nothing that the caller has open is open there ({@link ALONE}).
  *
  * `bwrap` makes the wall. Whether a system allows all this is tried, never guessed: {@link openWall} runs a probe behind
  * the very wall it gives. */
@@ -186,23 +186,42 @@ const SHOWN_ON: ReadonlySet<string> = new Set(["x64"])
 const HOLD = "echo ready >&7; exec 4<&- 7>&-; while read -r _; do :; done"
 /** What becomes `bwrap` in the outer namespace has the pipe no more, so nothing behind the wall can keep it open. */
 const INSIDE = 'exec 4<&- 5>&- 6<&-; exec "$@"'
-/** Hands the filter over as descriptor 9 and the arguments of the wall as descriptor 8, and closes what the caller has open besides. The
+/** The last step before the program behind the wall: it starts only when nothing is open there but 0, 1 and 2, and each of them is a pipe, a socket or
+ * `/dev/null`. What is open needs no name to be read, written or left, so no mount hides it. Above 128 no exit code is an answer. What the shell adds to
+ * the environment is taken away again; `nice` stands there because `env` takes the path of a program with a `=` in it for a variable. */
+const ALONE = `no() { echo "behind the wall descriptor $1 is open: $(readlink "/proc/$$/fd/$1")" >&2; exit 255; }
+[ -L /proc/self/fd/1 ] || { echo "behind the wall it cannot be told what is open" >&2; exit 255; }
+for each in /proc/self/fd/*; do
+  case \${each##*/} in [012]) [ -p "$each" ] || [ -S "$each" ] || [ "$each" -ef /dev/null ] || no "\${each##*/}";; *) [ ! -L "$each" ] || no "\${each##*/}";; esac
+done
+exec env -u _ -u SHLVL -u OLDPWD nice -n 0 "$@"`
+/** Hands the filter over as descriptor 9 and the arguments of the wall as descriptor 8, and closes what the caller has open besides. A shell knows
+ * no number above 9, so there the caller puts `/dev/null` ({@link withNothingElse}), which `bwrap` reads as a list of no arguments and closes. What
+ * is anything else is refused here: `bwrap` would take its text for arguments. The
  * program behind the wall reads its command line in `/proc/1/cmdline`, and that names no folder of the user then.
  *
  * Then it makes the outer namespace and becomes `nsenter`, which starts the wall in it. The pipe (5: this end, 6: the end of {@link HOLD}) has a name
  * only until both are open. The namespace is the one that `bwrap` names, whatever has the number of its process by then. It has no network, as the
  * wall: so a system that refuses a wall says here why, as it would there. */
-const START = `exec 9<"$1" 8<"$2" 3>&- 4>&-
+const START = `exec 9<"$1" 8<"$2" 3>&- 4>&- 5>&- 6>&- 7>&-
+null=
+for each in /proc/self/fd/*; do
+  fd=\${each##*/}
+  case $fd in [0-9]) continue;; esac
+  [ -L "$each" ] || continue
+  [ "$each" -ef /dev/null ] || { echo "the program behind the wall would get descriptor $fd of the caller" >&2; exit 255; }
+  null="$null --args $fd"
+done
 mkfifo "$2.end" && exec 7<>"$2.end" 6<"$2.end" 5>"$2.end" 7>&- && rm "$2.end" || exit 1
-told=$("$7" --unshare-user --unshare-pid --unshare-net --as-pid-1 --ro-bind / / --info-fd 3 -- "$3" -c "$5" tsl-wall-hold <&6 3>&1 7>&1 4</proc/self/fd/3 >/dev/null 5>&- 6<&- 8<&- 9<&- &)
+told=$("$7" $null --unshare-user --unshare-pid --unshare-net --as-pid-1 --ro-bind / / --info-fd 3 -- "$3" -c "$5" tsl-wall-hold <&6 3>&1 7>&1 4</proc/self/fd/3 >/dev/null 5>&- 6<&- 8<&- 9<&- &)
 case $told in *ready) ;; *) exit 1;; esac
 pid=\${told#*'"child-pid": '} space=\${told#*'"pid-namespace": '}
 exec 6<"/proc/\${pid%%[!0-9]*}/ns/user" 4<"/proc/\${pid%%[!0-9]*}/ns/pid" || exit 1
 [ "$(readlink /proc/self/fd/4)" = "pid:[\${space%%[!0-9]*}]" ] || { echo "the outer namespace is gone" >&2; exit 1; }
-sh=$3 nsenter=$4 inside=$6; shift 6
-exec "$nsenter" --user=/proc/self/fd/6 --pid=/proc/self/fd/4 --preserve-credentials "$sh" -c "$inside" tsl-wall-inside "$@"`
+sh=$3 nsenter=$4 inside=$6 bwrap=$7; shift 7
+exec "$nsenter" --user=/proc/self/fd/6 --pid=/proc/self/fd/4 --preserve-credentials "$sh" -c "$inside" tsl-wall-inside "$bwrap" $null "$@"`
 /** What {@link START} needs besides `bwrap`: of util-linux and of coreutils. `setpriv` ends the call with the thread that started it. */
-const HELPERS = ["setpriv", "nsenter", "mkfifo", "readlink", "rm"]
+const HELPERS = ["setpriv", "nsenter", "mkfifo", "readlink", "rm", "env", "nice"]
 
 /** What the program behind the wall can say of itself: whether it can write into each folder that is only read and into the
  * one that it may write, what is mounted there, its number and namespaces, and what each forbidden call answers. Those programs are started
@@ -253,9 +272,10 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   calls.forEach(({ program }, i) => writeFileSync(join(own, `call-${i}`), program, { mode: 0o755 }))
   let started = 0
   /** The arguments of `bwrap` for one call. `--as-pid-1`: otherwise a process of bwrap is the first one behind the wall. It shows its
-   * environment, with the folder where it was started, and bwrap tells the end of the program while others still write. */
+   * environment, with the folder where it was started, and bwrap tells the end of the program while others still write. `--unshare-user`: with
+   * `--unshare-all` alone `bwrap` goes on without a user namespace of its own where it can make none, and the probe would see the outer one. */
   const argsOf = (given: Readonly<Record<string, string>>, placed: readonly Place[], cwd: string): readonly string[] => [
-    "--unshare-all", "--as-pid-1", "--new-session", "--clearenv", "--seccomp", "9",
+    "--unshare-all", "--unshare-user", "--as-pid-1", "--new-session", "--clearenv", "--seccomp", "9",
     ...Object.entries(given).flatMap(([name, value]) => ["--setenv", name, value]),
     ...SYSTEM.flatMap((path) => ["--ro-bind-try", path, path]),
     // The names of the keys that the kernel holds for the user are in /proc/keys.
@@ -265,7 +285,7 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   ]
   const environment = (env: Readonly<Record<string, string>>): Readonly<Record<string, string>> => ({ PATH: "/usr/bin:/bin", HOME, TMPDIR: "/tmp", LANG: "C.UTF-8", ...env })
   const wall: Wall = {
-    rules: JSON.stringify([argsOf(environment({}), [], ""), FILTER, START, HOLD, INSIDE]),
+    rules: JSON.stringify([argsOf(environment({}), [], ""), FILTER, START, HOLD, INSIDE, ALONE]),
     start(command, args, { cwd, places, writes = [], reads: also = [], env = {} }) {
       const itself = (writes: boolean) => (path: string): Place => ({ from: path, to: path, writes })
       const placed = places?.map((each) => ({ ...each, from: realpathSync(each.from) })) ?? [...real([...reads, ...also]).map(itself(false)), ...real(writes).map(itself(true))]
@@ -273,7 +293,7 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
       writeFileSync(list, argsOf(environment(env), placed, places === undefined ? realpathSync(cwd) : cwd).map((each) => `${each}\0`).join(""), "utf8")
       return {
         path: setpriv,
-        args: ["--pdeathsig", "KILL", sh, "-c", START, "tsl-wall", filter, list, sh, nsenter, HOLD, INSIDE, bwrap, "--args", "8", "--", command, ...args],
+        args: ["--pdeathsig", "KILL", sh, "-c", START, "tsl-wall", filter, list, sh, nsenter, HOLD, INSIDE, bwrap, "--args", "8", "--", sh, "-c", ALONE, "tsl-wall-alone", command, ...args],
         env: outside,
       }
     },
