@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 import { extractCached } from "./support/extract-cache.ts"
 
 /** T-P6-802: a constant that only carries a schema is refused where it reads a name of another file before that one has a value, as any constant is. */
@@ -11,7 +11,7 @@ const DIR = "packages/front/test/fixtures/schema-cycles"
 /** Whether Node loads the program that begins with this file. */
 const loads = (file: string): boolean => {
   const code = `import(${JSON.stringify(join(REPO, DIR, `${file}.ts`))}).then(() => console.log("loads"), (e) => console.log(e instanceof ReferenceError ? "fails" : String(e)))`
-  const said = execFileSync(process.execPath, ["--no-warnings", "--input-type=module", "-e", code], { encoding: "utf8" }).trim()
+  const said = outputOf(process.execPath, ["--no-warnings", "--input-type=module", "-e", code]).trim()
   expect(said, file).toMatch(/^(loads|fails)$/)
   return said === "loads"
 }
@@ -30,6 +30,9 @@ describe("schema constants on an import cycle (T-P6-802)", () => {
 
     expect([loads(`${how}-run-a`), loads(`${how}-run-b`)]).toEqual([true, false])
     expect({ ...of("run-a"), ...of("run-b") }).toEqual({ runA: "typeOnly", mapped: "TSL-E249", runB: "typeOnly" })
+
+    expect([loads(`${how}-piped-a`), loads(`${how}-piped-b`)]).toEqual([true, false])
+    expect({ ...of("piped-a"), ...of("piped-b") }).toEqual({ pipedA: "typeOnly", piped: "TSL-E249", pipedB: "typeOnly" })
 
     expect(loads(`${how}-never`)).toBe(false)
     expect(of("never")).toMatchObject({ never: "TSL-E242" })

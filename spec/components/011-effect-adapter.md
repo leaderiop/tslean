@@ -339,8 +339,8 @@ corpus use.
   or write while the module loads. A call of a `Schema` module counts only when that function is
   declared to give a schema, a check, a transformation or a getter for the decoding, or a
   function that gives one of these (`S.brand("x")`). Such a call keeps a function that it is
-  given, so its body is not read, except `mapFields`, `mapElements` and `mapMembers`. Every
-  other result may come from running what a schema keeps, and is refused: `S.is(X)(v)`,
+  given, so its body is not read, except `mapFields`, `mapElements`, `mapMembers` and the other
+  functions that run theirs at once. Every other result may come from running what a schema keeps, and is refused: `S.is(X)(v)`,
   `X.makeOption(v)`, `S.toRepresentation(X)`.
 - **A function of another module of Effect may run what it is given**, and what a function gives
   that it is given. So these are calls of Effect, functions of Effect, literals, and functions of
@@ -359,15 +359,26 @@ corpus use.
   A function of a module that is none of these counts by its name only when it gives what a call
   of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`. The
   modules under `effect/unstable` are not read, so a constant that calls one is refused.
-- **Limits: `typeOnly` does not promise that the module loads.** No code is given for a
-  schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), nor
-  for a getter or an iterator that the declared type of a value does not show.
+- **Effect itself must be known to make the schema** (T-P6-802). Effect throws for some schemas while
+  the module loads: `S.Tuple([S.optionalKey(S.String), S.String])`, a check on a `suspend`, a
+  template of parts that are no text, a literal that is not finite. So the adapter holds a list of
+  the functions of `Schema`, `SchemaAST`, `SchemaGetter` and `SchemaTransformation` that are known
+  not to throw, each with the conditions on its arguments: which are optional keys, which are
+  encoded in another way, which are a `suspend`, which tags a union has. A constant is followed to
+  its initializer, in another file too, and a function of the program to what it returns. A
+  function that is on no list, an argument whose facts are not known and a schema that only its
+  declared type describes are refused with a code. What a `suspend` holds is not read: Effect does
+  not run it there, except `toTaggedUnion`, whose members may therefore be no `suspend`.
+- **What a constant holds is read at its initializer, not at its type** (T-P6-802), so a getter or
+  an iterator that the type hides is refused. A list or an object whose parts matter must be one
+  that nobody can write: its file only reads it or hands it to Effect, and if the file exports it,
+  it is written `as const`.
 - **An import cycle** (T-P6-802): a schema constant that reads a name of another file before that
   name has a value is refused TSL-E249, and what names it TSL-E217, as any constant is. A function
   that a `Schema` function keeps does not read while the modules load, so a cycle through
   `S.suspend(() => X)` or a filter stays wiring. The function of `mapFields`, `mapElements` and
-  `mapMembers` runs at once. In a file whose loading always throws, a schema constant is refused
-  TSL-E242 too.
+  `mapMembers` runs at once, as one that `pipe` is given does. In a file whose loading always
+  throws, a schema constant is refused TSL-E242 too.
 - **`Schema.Defect`** types a defect payload: the value flows to the defect
   channel (§2), never the typed `E` channel.
 - **`Schema.isPattern`** is an opaque predicate: it lowers to a boolean-

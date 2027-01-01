@@ -23,7 +23,7 @@ const LAYERS: Layers = {
   },
   types: {
     files: [
-      "adapters/effect-syntax.ts", "adapters/effect-types.ts", "literal-range.ts", "mono.ts", "predicate-uses.ts", "type-predicates.ts", "types.ts",
+      "adapters/effect-schema.ts", "adapters/effect-syntax.ts", "adapters/effect-types.ts", "literal-range.ts", "mono.ts", "predicate-uses.ts", "type-predicates.ts", "types.ts",
       ...["alias-target", "brand", "class-shape", "classes", "codes", "collect", "context", "detached", "exact-text", "map-type", "mapped-once", "mapper", "member-order", "names", "naming", "other-modules", "structural", "substitution", "union-aliases"].map((name) => `types/${name}.ts`),
     ],
     below: ["values", "source"],

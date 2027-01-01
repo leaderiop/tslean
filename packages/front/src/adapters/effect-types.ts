@@ -11,6 +11,7 @@ import type { CheckerType, TypeMapContext } from "../types/context.ts"
 import { mapType } from "../types/context.ts"
 import { registerAnonymousRecord } from "../types/naming.ts"
 import { typeArgumentsOf } from "../types/substitution.ts"
+import { constantInitializer, KEEPING_RULES, mayThrowAtLoad, SCHEMA_RULES, type EffectNames } from "./effect-schema.ts"
 import { hasModifier, memberKey, n, stringLiteral, textOf } from "./effect-syntax.ts"
 
 /* What the Effect adapter says of a type or a declaration, with no lowering of an expression: `effect.ts` lowers by it, and the type
@@ -210,7 +211,25 @@ const MAY_GIVE_SCHEMA: ReadonlySet<SyntaxKind> = new Set([
  * function of the program that gives one expression says. A constant whose initializer may do more, as throw while the module loads, is no wiring: it is lowered,
  * and so refused with a code. */
 export const isSchemaWiring = (adapter: CheckerAdapter, initializer: Node): boolean =>
-  MAY_GIVE_SCHEMA.has(initializer.kind) && isSchemaAt(adapter, initializer) && isQuiet(adapter, initializer, [initializer])
+  MAY_GIVE_SCHEMA.has(initializer.kind) && isSchemaAt(adapter, initializer) && isMadeQuietly(adapter, initializer)
+
+/** What recognises the names of Effect for the rule about what its functions may throw. */
+const NAMES: EffectNames = {
+  at: (adapter, node) => effectNameAt(adapter, node),
+  called: (adapter, call) => calledName(adapter, call),
+}
+const quietly = new WeakMap<CheckerAdapter, Map<Node, boolean>>()
+
+/** The initializer of a constant runs no code of the program but such a function, and is known not to throw. One that reads itself is not. */
+function isMadeQuietly(adapter: CheckerAdapter, initializer: Node): boolean {
+  const known = quietly.get(adapter) ?? new Map<Node, boolean>()
+  quietly.set(adapter, known)
+  if (!known.has(initializer)) {
+    known.set(initializer, false)
+    known.set(initializer, isQuiet(adapter, initializer, [initializer]) && !mayThrowAtLoad(adapter, NAMES, initializer))
+  }
+  return known.get(initializer) === true
+}
 
 /** Whether the value of `node` is an Effect schema: its type and the property {@link SCHEMA_KEY} are both declared in Effect's `Schema` module. No name of the
  * program is read, so an import under another name, a file of the project that hands the module on, a chain of calls and a constant that holds a schema are
@@ -239,7 +258,7 @@ const RUNS_ITS_ARGUMENT: ReadonlySet<string> = new Set(["mapFields", "mapElement
 /** Whether a call in the initializer of schema wiring only keeps what it is given: a function among it runs when somebody decodes, not while the module loads. */
 export const keepsItsArguments = (adapter: CheckerAdapter, call: Node): boolean => {
   const name = calledName(adapter, call)
-  return name !== undefined && name.module.startsWith("schema") && !RUNS_ITS_ARGUMENT.has(name.name)
+  return name !== undefined && !RUNS_ITS_ARGUMENT.has(name.name) && (name.module === "schema" ? SCHEMA_RULES.has(name.name) : KEEPING_RULES.get(name.module)?.has(name.name) === true)
 }
 
 /** The functions of Effect that only arrange the values they are given: each runs no more than a function that stands among its arguments, which is read, and
@@ -262,15 +281,39 @@ const arranges = ({ module, name }: EffectName): boolean => ARRANGES.get(module)
 /** Evaluating `node` runs no code of the program but that of `isQuietFunction`. `within`: the initializer, and the functions whose bodies are being read from there. */
 function isQuiet(adapter: CheckerAdapter, node: Node, within: readonly Node[]): boolean {
   const at = strip(node)
-  // A function that is only made runs nothing.
-  if (isFunctionLike(at)) return true
+  // A function that is only made runs nothing. A getter, and a method under a computed name as an iterator has, may run where what holds it is read.
+  if (isFunctionLike(at)) return at.kind !== SyntaxKind.GetAccessor && at.kind !== SyntaxKind.SetAccessor && (n(at)["name"] as Node | undefined)?.kind !== SyntaxKind.ComputedPropertyName
   if (at.kind === SyntaxKind.CallExpression) return isQuietCall(adapter, at, within)
   if (at.kind === SyntaxKind.PrefixUnaryExpression) {
     const { operator, operand } = n(at) as unknown as { readonly operator: SyntaxKind; readonly operand: Node }
-    return operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken && operand.kind === SyntaxKind.NumericLiteral
+    return operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken && (operand.kind === SyntaxKind.NumericLiteral || operand.kind === SyntaxKind.BigIntLiteral)
   }
   if (!COMBINES.has(at.kind)) return false
+  if (at.kind === SyntaxKind.Identifier && !isNameQuiet(adapter, at)) return false
   return !runsAMember(adapter, at) && !isReadEarly(adapter, at, within) && children(at).every((child) => isQuiet(adapter, child, within))
+}
+
+const HOLDS_NOTHING_HIDDEN: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.Parameter, SyntaxKind.FunctionDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.EnumMember, SyntaxKind.ModuleDeclaration, SyntaxKind.SourceFile,
+  // The name of a member: what holds it is asked by itself.
+  SyntaxKind.PropertyAssignment, SyntaxKind.ShorthandPropertyAssignment, SyntaxKind.PropertySignature, SyntaxKind.PropertyDeclaration, SyntaxKind.MethodSignature, SyntaxKind.MethodDeclaration,
+])
+
+/** What a name holds is known to be quiet: a getter or an iterator in it, which its type does not show, would run where it is read. A constant of the program is
+ * asked for its initializer. */
+function isNameQuiet(adapter: CheckerAdapter, name: Node): boolean {
+  const isValueOfShorthand = name.parent?.kind === SyntaxKind.ShorthandPropertyAssignment
+  const symbol = certain(() => (isValueOfShorthand ? adapter.shorthandValueSymbol(name.parent!) : adapter.symbolAt(name)))
+  if (symbol === undefined) return false
+  if (effectNameBehind(adapter, symbol) !== undefined) return true
+  const declaration = certain(() => adapter.primaryDeclaration(certain(() => adapter.canonicalSymbol(symbol))))
+  // `undefined` is declared nowhere.
+  if (declaration === undefined) return adapter.symbolName(symbol) === "undefined"
+  if (HOLDS_NOTHING_HIDDEN.has(declaration.kind)) return true
+  if (declaration.kind === SyntaxKind.ClassDeclaration) return !(n(declaration)["members"] as readonly Node[]).some((member) => hasModifier(member, SyntaxKind.StaticKeyword))
+  const initializer = constantInitializer(declaration)
+  if (initializer !== undefined) return isMadeQuietly(adapter, initializer)
+  return declaration.kind === SyntaxKind.VariableDeclaration && certain(() => adapter.isLibraryType(certain(() => adapter.canonicalSymbol(symbol))))
 }
 
 /** A name in the body of a function that the initializer calls, whose constant or class stands below the initializer: reading it throws. TypeScript says so only of

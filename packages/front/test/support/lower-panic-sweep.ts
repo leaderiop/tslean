@@ -206,6 +206,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "false-any" },
   // T-P6-288: constants that hold a schema of Effect, each beside one whose making runs code of the program, so a lost read never hides that code.
   { fixture: "panic-schema-wiring" },
+  // T-P6-802: the same for a schema that Effect may refuse to make.
+  { fixture: "panic-schema-load" },
 ]
 export const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`
@@ -688,7 +690,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "generic-constraint/package": ["symbolAt", "typeText", "declaredSignature", "get typeParameters [as typeParameters]", "mentionsTypeParameter", "tupleElements", "typeArgumentsOf", "properties", "typeOfSymbol", "libraryTypeName", "typeArguments", "indexInfos", "callSignatures", "get parameters [as parameters]", "parameterType", "get returnType [as returnType]", "unionParts", "typeSymbol"],
   "panic-collect": ["symbolAt", "typeAt", "resolveAll", "canonicalSymbol", "constructSignatures", "get returnType [as returnType]", "typeSymbol", "baseTypes"],
   "panic-survivors": ["symbolAt", "canonicalSymbol", "resolvedSignature", "declaredSignature", "get typeParameters [as typeParameters]", "get parameters [as parameters]", "typeOfSymbol", "typeAt", "unionParts", "properties", "typeSymbol", "typeArguments", "parentSymbol", "sourceFileOf", "get returnType [as returnType]", "parentOf", "typeText", "intersectionParts", "callSignatures", "isAssignable", "constructSignatures", "indexInfos", "admitsUndefined"],
-  "checker-string-fidelity": ["properties", "typeOfSymbol", "resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "symbolAt", "unionParts", "propertyNamed", "resolvedSignature", "declaredSignature", "get returnType [as returnType]"],
+  "checker-string-fidelity": ["properties", "typeOfSymbol", "resolveAll", "sourceFileOf", "stringLiteralText", "typeAt", "shorthandValueSymbol", "symbolAt", "unionParts", "propertyNamed", "resolvedSignature", "declaredSignature", "get returnType [as returnType]", "aliasedSymbol", "primaryDeclaration", "callSignatures"],
   "literal-node-text": ["typeAt", "properties", "symbolAt", "parentOf", "contextualType", "primaryDeclaration", "aliasSymbol", "conditionalCheckType", "typeText", "parameterType", "typesAt", "typeOfSymbol", "callSignatures", "declaredSignature", "get returnType [as returnType]", "resolveAll", "canonicalSymbol"],
   "expr": ["typeAt", "typeText", "symbolAt", "nonNullable", "callSignatures", "nodeText", "aliasSymbol", "typeSymbol", "primaryDeclaration", "sourceFileOf", "typeArguments", "typesAt", "constructSignatures", "unionParts", "propertyNamed", "resolveAll", "tupleElements", "properties", "indexInfos", "get returnType [as returnType]"],
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
@@ -732,7 +734,8 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-nameless-signature": ["resolveAll"],
   "nonnull-type-parameter": ["typeSymbol", "typeText"],
   "false-any": ["symbolAt", "typeAt", "literalsAsKinds", "isAssignable", "shorthandValueSymbol"],
-  "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "typeText", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures"],
+  "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "typeText", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures", "unionParts"],
+  "panic-schema-load": ["shorthandValueSymbol"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep

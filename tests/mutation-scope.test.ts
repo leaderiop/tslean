@@ -30,8 +30,10 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `lower/built-in-source.ts`, `lower/built-in-unshown.ts`, `lower/built-in-writes.ts` and `lower/changed-built-in.ts` (T-P6-490, new code),
  * `lower/text-makers.ts` and `lower/text-harmless.ts` (T-P6-585, new code), `lower/node-globals.ts` (T-P6-533, new code),
  * `lower/typeof-test.ts` (T-P6-574, out of `function-through-a-key.ts`), `export-names.ts` (T-P6-643, new code), `form-names.ts` (T-P6-330, new code),
- * `lower/exports-object.ts` and `lower/file-kind.ts` (T-P6-609, new code), `lower/unread-code.ts` and `lower/node-global-members.ts` (T-P6-521, new code). */
+ * `lower/exports-object.ts` and `lower/file-kind.ts` (T-P6-609, new code), `lower/unread-code.ts` and `lower/node-global-members.ts` (T-P6-521, new code),
+ * `adapters/effect-schema.ts` (T-P6-802, new code). */
 const FRONT_CORE = front([
+  "adapters/effect-schema.ts",
   "adapters/effect-syntax.ts",
   "adapters/effect-types.ts",
   "adapters/effect.ts",

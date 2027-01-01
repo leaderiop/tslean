@@ -709,8 +709,8 @@ class Loading<U extends LoadedUnit> {
         continue
       }
       const isCall = node.kind === SyntaxKind.CallExpression || node.kind === SyntaxKind.NewExpression || node.kind === SyntaxKind.TaggedTemplateExpression || node.kind === SyntaxKind.Decorator
-      const kept = this.keeps !== undefined && node.kind === SyntaxKind.CallExpression && this.keeps(node) ? (node as unknown as { readonly arguments: readonly Node[] }).arguments : []
-      pushAll(queue, children(node).reverse().map((child) => ({ node: child, runsAll: !kept.includes(child) && (at.runsAll || isCall) })))
+      const runsAll = (at.runsAll || isCall) && !(this.keeps !== undefined && node.kind === SyntaxKind.CallExpression && this.keeps(node))
+      pushAll(queue, children(node).reverse().map((child) => ({ node: child, runsAll })))
     }
     return undefined
   }

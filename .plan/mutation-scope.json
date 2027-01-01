@@ -1,5 +1,6 @@
 {
   "front-core": [
+    "packages/front/src/adapters/effect-schema.ts",
     "packages/front/src/adapters/effect-syntax.ts",
     "packages/front/src/adapters/effect-types.ts",
     "packages/front/src/adapters/effect.ts",
