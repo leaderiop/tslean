@@ -1,7 +1,7 @@
 import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { branchOf, DONE, git, joint, put, started, world, type World } from "./support/gate-world.ts"
+import { branchOf, DONE, git, joint, put, started, until, world, type World } from "./support/gate-world.ts"
 
 const ANSWERS = ".plan/LANDED-BEFORE.md"
 /** The lines that a refusal prints for what main has lost, each with `reason`. */
@@ -169,15 +169,16 @@ describe("node scripts/gate.mjs --merge after an earlier landing of the task (T-
 
   it("main loses the landing while the checks run: they are green, and the merge is refused", async () => {
     const made = landedBefore("T-P0-01: the repair", () => {})
-    const { dir, primary, work, commit, start, gate, ran } = made
+    const { dir, primary, work, commit, start, gate, soFar } = made
     commit(work, { "a/more": "2" })
     writeFileSync(path.join(dir, "hold-a"), "")
     const running = start()
     const ended = new Promise((resolve) => running.on("exit", resolve))
-    await expect.poll(() => started(ran()), { timeout: 60_000 }).toContain("a")
+    // Not by `ran`: it takes the notes away, and a check that ends at that moment cannot read them and is red.
+    await until(() => soFar().includes("start a"))
     revert(made)
     rmSync(path.join(dir, "hold-a"))
-    expect(await ended).toBe(0)
+    expect(await ended, readFileSync(path.join(dir, "said.txt"), "utf8")).toBe(0)
     const before = git(primary, "rev-parse", "main")
     expect(gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(/LOST ON MAIN ALREADY:\n {2}\S+ T-P0-01: the repair: taken back or changed since in a\/list, a\/old, a\/x\n/) })
     expect(git(primary, "rev-parse", "main")).toBe(before)
