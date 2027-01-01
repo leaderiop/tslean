@@ -257,6 +257,47 @@ try {
 }
 
 /**
+ * Asks the records of the test files while this run waits for a place (T-P6-850): when each counts, the suite ends here, with the result that it would have had in its place, and takes none.
+ * Once the run has a place, `stop()` ends the question, and the suite asks again as it always did: then the files may be others, and another run may have left new records.
+ * What goes wrong here says nothing: the run waits on. Returns `{ stop, ends }`; `ends()` says that this process is about to end with that result.
+ */
+function lookWhileWaiting() {
+  const plain = commandOfSuite()
+  if (plain === command || everyFile) return { stop: () => {}, ends: () => false }
+  const startedAt = Date.now()
+  const suite = suiteKey(command)
+  const env = { ...process.env }
+  capTestWorkers(env, kind, undefined, wide && train)
+  const [program, script, ...rest] = plain
+  const looking = spawn(program, [script, ...rest, "--look"], { stdio: ["ignore", "pipe", "pipe"], env, detached: true })
+  let output = ""
+  let stopped = false
+  let isEnding = false
+  for (const stream of [looking.stdout, looking.stderr]) stream.on("data", (chunk) => (output += chunk))
+  looking.on("error", () => {})
+  looking.on("close", async (status) => {
+    if (stopped) return
+    if (status !== 0) return console.error(`heavy: looked at the records: ${status === 3 ? "some test files have to run" : `no answer, it ended with ${status}`}`)
+    isEnding = true
+    process.stdout.write(output)
+    keep(suite, startedAt, 0, output)
+    console.error("heavy: every test file of this suite has a record that counts, so it took no place")
+    await endWith(0)
+  })
+  const stop = () => {
+    stopped = true
+    if (looking.pid === undefined || looking.exitCode !== null) return
+    try {
+      process.kill(-looking.pid, "SIGTERM")
+    } catch {
+      // it has just ended
+    }
+  }
+  process.on("exit", stop)
+  return { stop, ends: () => isEnding }
+}
+
+/**
  * What runs for the suite: vitest, or the files of it without a record. Those come from the script of the worktree itself, or not at all. A forced
  * run takes no record, so it needs no such script of its own: the worktree's compares with the records and ends a wrong one.
  */
@@ -433,6 +474,7 @@ let headAtStart = null
 /** Waits for a place and runs the command. Ends this process with its result; a run that gave way has none, and resolves to true. */
 const runOnce = () => new Promise((resolve, reject) => void queueAndRun(() => resolve(true)).catch(reject))
 async function queueAndRun(again) {
+  let look = null
   const slot = await acquireSlot({
     dir,
     kind,
@@ -450,7 +492,10 @@ async function queueAndRun(again) {
     pollMs: knob("TSL_HEAVY_POLL_MS", 2000),
     owner: { label: `${command.join(" ")} in ${process.cwd()}`, ...(wide && train ? { mayTake: WIDE_MEMORY } : {}) },
     log: (message) => console.error(`heavy: ${message}`),
+    onWait: () => (look = kind === "suite" ? lookWhileWaiting() : null),
   })
+  if (look?.ends()) return slot.release() // every record counts: the process ends with that
+  look?.stop()
   // The wait may have been long: the worktree may be another one now, and another run may have recorded this suite.
   const startedAt = Date.now()
   const head = (headAtStart = headNow())

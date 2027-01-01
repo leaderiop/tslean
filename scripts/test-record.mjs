@@ -5,6 +5,7 @@
  *   node scripts/test-record.mjs run [--fresh] [--stage first|second] [--project=stress|!stress] <file or folder…>
  *       Runs test files as `npx vitest run` does, but not those that were green with exactly the inputs they have now, here or
  *       in another worktree. The output says for each file whether it ran, or from which commit its result is.
+ *       `--look` runs nothing: it ends as the run would when each file has a record that counts, and else with 3 (T-P6-850).
  *       `--stage first` runs only the cheap files and names how many it leaves; `--stage second` runs all but what that one ran green on this tree (scripts/lib/first-stage.mjs).
  *   node scripts/test-record.mjs on
  *       Turns the reuse on again after a run without reuse found a wrong record, and drops all records.
@@ -53,7 +54,7 @@ import { eachOf, findRecord, listedFiles, resultsOf, startReuse, turnOn, withInp
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { all: { type: "boolean" }, stage: { type: "string" }, fresh: { type: "boolean" }, project: { type: "string" }, edits: { type: "string" }, jobs: { type: "string" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
+  options: { all: { type: "boolean" }, stage: { type: "string" }, fresh: { type: "boolean" }, look: { type: "boolean" }, project: { type: "string" }, edits: { type: "string" }, jobs: { type: "string" }, json: { type: "string" }, log: { type: "string" }, logs: { type: "string" }, records: { type: "string" } },
 })
 const [command, ...rest] = positionals
 const root = process.cwd()
@@ -297,6 +298,9 @@ function edits() {
   console.log(JSON.stringify(chosenEdits, null, 1))
 }
 
+/** How `run --look` ends when a test file has to run: nothing ran then. scripts/heavy.mjs asks so while it waits for a place (T-P6-850). */
+const HAS_TO_RUN = 3
+
 /** `npx vitest run` over what the arguments name, without the files that have a current record. */
 async function run() {
   const names = rest.map((name) => path.relative(root, path.resolve(root, name)))
@@ -326,7 +330,8 @@ async function run() {
     const list = path.join(root, "tests/known-failures.json")
     const stand = stage === undefined || isFresh !== null ? null : standOf(root)
     const earlier = stage === undefined ? undefined : readFirst(root, names, stand)
-    const reuse = await startReuse({ root, directory, jobs, select, before: earlier?.green, only: stage === "first" ? (file, ms) => isFirst(file, ms, earlier.red) : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
+    const reuse = await startReuse({ root, directory, jobs, select, look: values.look === true, before: earlier?.green, only: stage === "first" ? (file, ms) => isFirst(file, ms, earlier.red) : undefined, always: existsSync(list) ? listedFiles(loadKnownFailures(list)) : new Set(), fresh: isFresh, signal: interrupt.signal })
+    if (reuse === null) return void (process.exitCode = HAS_TO_RUN)
     // Without records nothing says what is dear, and the second stage runs every file.
     const left = reuse.vitest ?? (stage === "first" ? [] : files)
     let code = 0

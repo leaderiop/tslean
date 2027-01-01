@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it, vi } from "vitest"
@@ -8,7 +8,7 @@ import { greenCounts } from "../scripts/lib/suite-record.mjs"
 import { readNet, writeNet } from "../scripts/lib/net.mjs"
 import { readRecord, writeRecord } from "../scripts/lib/test-record.mjs"
 import { turnOn } from "../scripts/lib/test-reuse.mjs"
-import { commit, DATA, dir, environment, GIT, git, install, LEAF, LEAN, linux, node, PACKAGE, put, root, store, test, useRepository } from "./support/reuse-repository.ts"
+import { commit, DATA, dir, environment, GIT, git, install, LEAF, LEAN, linux, node, PACKAGE, pathWithTools, put, root, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /** What the commands reuse (T-P6-375): test-record.mjs, heavy.mjs and run-check.mjs in the small repository. */
 
@@ -140,6 +140,80 @@ describe.runIf(linux)("the commands", () => {
     const last = suite()
     expect(last.text).toContain("2 reused, 0 ran alone, 0 run in vitest")
     expect(last.text).toContain("heavy: RECORDED")
+  })
+
+  describe("a suite that has to wait for its place looks at the records meanwhile (T-P6-850)", () => {
+    const WAITS = "waiting for a check slot"
+    /** The queue on a machine whose memory the row gives; `start` begins the suite, `said` waits for a line of it. */
+    const queue = () => {
+      rmSync(path.join(root, LEAN))
+      install()
+      const meminfo = path.join(dir, "meminfo")
+      const free = (gib: number): void => writeFileSync(meminfo, `MemTotal: ${64 * 1024 ** 2} kB\nMemAvailable: ${gib * 1024 ** 2} kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n`)
+      free(60)
+      const env = { TSL_SLOT_DIR: path.join(dir, "slots"), TSL_HEAVY_MAX_LOAD: "", TSL_HEAVY_MIN_IDLE: "0", TSL_HEAVY_IDLE_WINDOW_MS: "100", TSL_HEAVY_SETTLE_MS: "0", TSL_HEAVY_POLL_MS: "50", TSL_HEAVY_MEMINFO: meminfo, TMPDIR: os.tmpdir() }
+      const words = ["scripts/heavy.mjs", "--kind", "suite", "--", "npx", "vitest", "run", "packages/p"]
+      const start = () => {
+        const child = spawn(process.execPath, words, { cwd: root, env: environment({ PATH: pathWithTools(path.join(dir, "bin")), ...env }) })
+        let text = ""
+        for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (text += chunk))
+        const ended = new Promise<{ status: number | null; text: string }>((resolve) => child.on("close", (status) => resolve({ status, text })))
+        const said = (what: string) => vi.waitFor(() => expect(text).toContain(what), { timeout: 60_000, interval: 50 })
+        return { ended, said, text: () => text }
+      }
+      return { free, start, suite: () => node(words, env) }
+    }
+    /** A file that no test reads, so that the record of the whole suite does not answer. */
+    const other = (text: string) => (put("packages/p/src/other.ts", text), commit("other"))
+
+    it("and ends with their result when each counts, without any place", async () => {
+      const { free, start, suite } = queue()
+      expect(suite()).toMatchObject({ status: 0 })
+      other("1\n")
+      free(1)
+      const { status, text } = await start().ended
+      expect(status, text).toBe(0)
+      expect(text).toContain(WAITS)
+      expect(text).toContain("2 reused, 0 ran alone, 0 run in vitest")
+      expect(text).toContain("heavy: RECORDED npx vitest run packages/p → exit 0, 2 passed (2), files 2 passed (2)")
+      expect(text).toContain("so it took no place")
+      expect(text).not.toMatch(/heavy: slot-/)
+      expect(readdirSync(path.join(dir, "slots")).filter((name) => /^(?:slot|wait)-/.test(name))).toEqual([])
+      free(60)
+      expect(suite().text, "the next one asks the record of the suite").toContain("heavy: REUSED")
+    })
+
+    it("and waits on when one file has to run; what changes during the wait is judged as it is then", async () => {
+      const { free, start, suite } = queue()
+      expect(suite()).toMatchObject({ status: 0 })
+      put("packages/p/test/fixtures/in.json", "7\n\n")
+      commit("a fixture")
+      free(1)
+      const waiting = start()
+      await waiting.said(WAITS)
+      await waiting.said("looked at the records: some test files have to run")
+      expect(waiting.text()).not.toContain("took no place")
+      put("packages/p/test/fixtures/in.json", "7\n")
+      put("packages/p/src/leaf.ts", 'import { deep } from "./deep.ts"\nexport const leaf = deep + 1\n')
+      commit("the fixture is back, and the code is another one")
+      free(60)
+      const { status, text } = await waiting.ended
+      expect(status, text).toBe(1)
+      expect(text).toMatch(/heavy: slot-/)
+      expect(text, "the fixture, as it is now").toMatch(new RegExp(`${DATA}.*reused`))
+    })
+
+    it("and a suite with a red file does not end before its place", async () => {
+      const { free, start, suite } = queue()
+      test(DATA, "  expect(1).toBe(2)")
+      commit("red")
+      expect(suite()).toMatchObject({ status: 1 })
+      free(1)
+      const waiting = start()
+      await waiting.said("looked at the records: some test files have to run")
+      free(60)
+      expect(await waiting.ended).toMatchObject({ status: 1 })
+    })
   })
 
   it("the two stages of a suite: the first runs what is cheap or was never timed, the second the rest and nothing that was green on this tree; a red file runs in both (T-P6-832)", () => {

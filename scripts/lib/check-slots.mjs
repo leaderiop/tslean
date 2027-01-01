@@ -806,6 +806,7 @@ export class SlotTimeoutError extends Error {}
  * With `generator: true` too it waits for no suite of a task and no landing, only for another generator, and a suite of a task gives way to it (T-P6-662).
  * `since` is when the run came to the queue first, if it was there before (a suite that gave way): its place and its waiting time count from then.
  * `slot.update(fields)` adds fields to the owner record (the process group of the command, and its scope).
+ * `onWait()` is called once, when the run has found no place at its first try (T-P6-850).
  * While it waits it ends the scope of a run whose `heavy.mjs` was killed `leftMs` ago or longer, and after `nameHoldersMs` it says what holds the slots (T-P6-723).
  */
 export async function acquireSlot(opts = {}) {
@@ -976,6 +977,7 @@ export async function acquireSlot(opts = {}) {
 
   let lastLog = 0
   let named = false
+  let waits = false
   const killedSince = new Map() // the token of a run that was killed: since when this one knows it
   /** Ends what killed runs have left once their watchdogs have had their time. */
   const endLeftScopes = () => {
@@ -1011,6 +1013,8 @@ export async function acquireSlot(opts = {}) {
         if (outcome.slot !== undefined) return outcome.slot
         reason = outcome.reason
       }
+      if (!waits) opts.onWait?.()
+      waits = true
       const describeHolders = () =>
         occupants(dir)
           .map((name) => `${name}: ${describeOwner(readOwner(path.join(dir, name)))}`)

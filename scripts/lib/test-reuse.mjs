@@ -269,11 +269,12 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  *   endsGreen?: () => void,
  * }>}
  */
-export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere(), stop = null, before = new Map(), only = null, prove = ofMain }) {
+export async function startReuse({ root, directory, jobs, env = process.env, select = () => true, fresh = null, ofMain = false, always = new Set(), signal, now = Date.now(), log = console.log, sayMs = 60_000, loadNow, declared = DECLARED, kills, leastForModules = MIN_FOR_MODULES, memoryLimit = limitHere(), stop = null, before = new Map(), only = null, prove = ofMain, look = false }) {
   const beganAt = Date.now() // before the keys: an edit after them is an edit
   const harm = harmSince(kills)
   let whole = () => {}
   const everything = (reason, more = {}, settle = async () => [], gaveWay = () => false) => {
+    if (look) return null
     log(`${NOTHING_REUSED}${reason}`)
     return { vitest: null, later: [], env: more, reused: new Map(), alone: new Map(), settle, gaveWay, endsGreen: () => whole() }
   }
@@ -508,6 +509,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
       if (newest === undefined || newest.none !== null || newest.self !== tree.state(file) || inView(file)) unproven.add(file)
     }
   }
+  if (look && vitest.length + todo.length > 0) return null
   if (later.length > 0) log(`test-reuse: ${later.length} dear test file(s) are left to the second stage`)
   /** Was no run of `file` recorded with the text that it has now, and the list of recordings that it asks for? A red one says nothing. */
   const hasChanged = (file) => !readRecords(directory, file).some(({ none, self, asks }) => none !== RED_ALONE && self === tree.state(file) && (asks === undefined || asks === asksOf(tree, file)))
