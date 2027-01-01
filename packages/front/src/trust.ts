@@ -1,5 +1,5 @@
 import type { Assumption, AssumptionId, SourceSpan, TsirType } from "@ts-lean/tsir"
-import type { CheckerAdapter, Node, SourceFile, VariableDeclaration, VariableDeclarationList } from "./tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, TypeRef, VariableDeclaration, VariableDeclarationList } from "./tsapi.ts"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
 import { commentsOf } from "./comments.ts"
 import { spanOf } from "./span.ts"
@@ -90,6 +90,16 @@ type Owner =
   | { readonly at: "list"; readonly names: readonly string[] }
   | ({ readonly at: "declarator" } & Declarator)
 
+interface Waiting {
+  readonly node: Node
+  readonly here: Owner
+}
+/** The type of a node, and whether the checker answered. */
+type Answer = readonly [type: TypeRef | undefined, answered: boolean]
+
+/** Of how many nodes the scan asks the type in one request. A panic costs one request more for each of them, so they are not all the nodes of a module. */
+const ASKED_TOGETHER = 64
+
 /** `any`-typed values are trust points: the checker's type carries no
  * information, so every consuming statement inherits unverified behavior.
  * The adapter's `typeFacts` separate `any` from the error type (whose flag
@@ -103,18 +113,10 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
   const anyValues: SourceSpan[] = []
   const unknowns: UnknownNode[] = []
   const seenSpans = new Set<string>()
-  const walk = (node: Node, owner: Owner): void => {
-    // Import declarations are never `any`-typed values, and querying the
-    // type of a type-only import clause panics the TS 7 checker (its symbol
-    // carries no value declared type — nil deref in
-    // tryGetDeclaredTypeOfSymbol). Skip the subtree wholesale (T-P1-14).
-    if (node.kind === SyntaxKind.ImportDeclaration || node.kind === SyntaxKind.ImportSpecifier || node.kind === SyntaxKind.ImportClause) {
-      return
-    }
-    let type: ReturnType<CheckerAdapter["typeAt"]>
-    let answered = true
+  /** The type of `node`, and whether the checker answered. */
+  const typeOf = (node: Node): Answer => {
     try {
-      type = certain(() => adapter.typeAt(node))
+      return [certain(() => adapter.typeAt(node)), true]
     } catch (error) {
       // Only a contained checker panic is set aside (T-CHK-13, T-CHK-41): any other error is a defect of the scan and is thrown,
       // never recorded as an unknown node and read as the checker panicking.
@@ -122,9 +124,10 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
       // The type the checker cannot write is a numeric literal past the double range (T-CHK-35): a number, never `any`, so it is
       // answered. The declaration that spells or depends on it is refused `TSL-E218` by the lowering; a sibling declarator of
       // the same statement is not made "unanswered" by it.
-      if (!(error instanceof InfiniteLiteralTypeError)) answered = false
+      return [undefined, error instanceof InfiniteLiteralTypeError]
     }
-    const here = ownerOf(node, owner)
+  }
+  const note = ({ node, here }: Waiting, [type, answered]: Answer): void => {
     if (!answered) {
       const at = spanOf(node, sourceFile, repoRoot)
       unknowns.push(here.at === "declarator" ? { ...at, declarator: { name: here.name, names: here.names } } : at)
@@ -135,9 +138,39 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
         anyValues.push(spanOf(node, sourceFile, repoRoot))
       }
     }
+  }
+  /** The types of many nodes in one request (T-P6-829: one for each node was half of all requests of a module of literals), or undefined after a
+   * panic, which does not say which node it is about. */
+  const typesOf = (nodes: readonly Node[]): readonly (TypeRef | undefined)[] | undefined => {
+    try {
+      return certain(() => adapter.typesAt(nodes))
+    } catch (error) {
+      if (!(error instanceof CheckerPanicError)) throw error
+      return undefined
+    }
+  }
+  let waiting: Waiting[] = []
+  const ask = (): void => {
+    const asked = waiting
+    waiting = []
+    const types = typesOf(asked.map(({ node }) => node))
+    asked.forEach((each, i) => note(each, types === undefined ? typeOf(each.node) : [types[i], true]))
+  }
+  const walk = (node: Node, owner: Owner): void => {
+    // Import declarations are never `any`-typed values, and querying the
+    // type of a type-only import clause panics the TS 7 checker (its symbol
+    // carries no value declared type — nil deref in
+    // tryGetDeclaredTypeOfSymbol). Skip the subtree wholesale (T-P1-14).
+    if (node.kind === SyntaxKind.ImportDeclaration || node.kind === SyntaxKind.ImportSpecifier || node.kind === SyntaxKind.ImportClause) {
+      return
+    }
+    const here = ownerOf(node, owner)
+    waiting.push({ node, here })
+    if (waiting.length === ASKED_TOGETHER) ask()
     node.forEachChild((child) => walk(child, here))
   }
   sourceFile.forEachChild((statement) => walk(statement, statement.kind === SyntaxKind.VariableStatement ? { at: "statement" } : { at: "other" }))
+  ask()
   return { anyValues, unknowns }
 }
 
