@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/front/src/adapters/effect-release.ts"
   - "packages/front/src/extract.ts"
+  - "tests/mutation-scope.test.ts"
+  - "packages/front/src/lower/loads-the-project.ts"
+  - "packages/front/src/adapters/effect-copies.ts"
   - "packages/front/test/effect-release.test.ts"
   - "packages/front/test/effect-copies.test.ts"
   - "tests/fixtures/gate0/rows.mjs"
