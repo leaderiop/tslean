@@ -130,3 +130,18 @@ The last three are `typeOnly` when the namespace is called `Schema`. The types `
 - **Whole suites: not run by me.** As agreed with landing place 1 (ab0b6d688e5b7ff60), its gate gives whole `front` and `translate`, and the `done` comes after its numbers. `pnpm check` and the comparison of the DRT are not run.
 - **Found, older, not repaired:** a call by a namespace of a namespace (`Root.Function.identity`) makes TSL-E244 refuse a class in another file. One line under O8 in `OBJECTIVES.md`.
 - **Reviewer:** a4acaf9379d5cf3d7. He found four of the holes in the rule for schemas, and calls the source clear at c476f1ad2. No source has changed since.
+
+### 2027-01-01T03:10Z · obj-O6 · correction of the handoff: five forms are SILENT
+- **What the entry above calls a limit is a gap without a word.** The reviewer's program:
+  ```ts
+  import { Schema } from "effect"
+  import { get } from "effect/Struct"
+  import { apply, pipe } from "effect/Function"
+  const odd = Schema.String.check(Schema.makeFilter((s: string): boolean => { throw new Error("ran " + s) }))
+  export const x = pipe(odd, get("make"), apply("abc"), (s) => Schema.Literal(s))
+  export const seven = (): number => 7
+  ```
+  In Node the module fails to load ("ran abc"), so `seven` has no value. With this task `x` is `typeOnly`, `seven` is extracted, and there is no diagnostic. **Main refuses `x` today (TSL-E401), so this form is a regression of this task.**
+- Silent with and without this task: `Schema.Literal(pipe(odd, get("make"), apply("abc")))`, `Schema.Literal(get(odd, "make")("abc"))`, `Schema.Literal(apply("abc")(get(odd, "make")))`, and the first of these inside `Schema.Struct({ a: … })`.
+- No program that we hold uses `Struct.get` or `Record.get` on a schema (searched by the reviewer).
+- By decision of the coordinator this task lands as it is, and **T-P6-801** closes the gap at the head of the next round. Found by a4acaf9379d5cf3d7.

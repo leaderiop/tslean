@@ -355,8 +355,14 @@ corpus use.
 - **Limits: `typeOnly` does not promise that the module loads.** No code is given for a
   schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), for
   a getter or an iterator that the declared type of a value does not show, for a constant of
-  another file that an import cycle reads before it has its value, and for a function of a schema
-  that is read by `Struct.get` and called (`pipe(X, Struct.get("make"), Function.apply("a"))`).
+  another file that an import cycle reads before it has its value.
+- **Known gap, SILENT, until T-P6-801:** a function that `Struct.get` reads from a schema may be
+  called while the module loads. In Node the module fails to load, and the tool says nothing. With
+  `odd = S.String.check(S.makeFilter((s: string): boolean => { throw new Error("ran " + s) }))`,
+  these five constants are `typeOnly`: `pipe(odd, get("make"), apply("abc"), (s) => S.Literal(s))`,
+  which was refused TSL-E401 before T-P6-288; and `S.Literal(pipe(odd, get("make"), apply("abc")))`,
+  `S.Literal(get(odd, "make")("abc"))`, `S.Literal(apply("abc")(get(odd, "make")))` and
+  `S.Struct({ a: S.Literal(pipe(odd, get("make"), apply("abc"))) })`, which had no code before either.
 - **`Schema.Defect`** types a defect payload: the value flows to the defect
   channel (§2), never the typed `E` channel.
 - **`Schema.isPattern`** is an opaque predicate: it lowers to a boolean-
