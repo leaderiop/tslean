@@ -140,5 +140,11 @@ let limit = 10                          // never written: E231
 - **For the landing**: the base is cddaf737e. T-P6-356 and T-P6-792 are on main since, so recordings and censuses that both change have to be made again.
 - **Baseline-only**: no.
 
+### 2027-01-01T02:30Z · obj-O1-rev-430 · rebased on T-P6-537 (0f4803489, over main 46b0d716f), by order of the coordinator
+- **Source**: the same patch as on a22599afd (`git patch-id` b0319f6fe5f42c98). By `git range-diff` only the commit with the recordings differs.
+- **Recordings**: 31b73736… and 32a5cfbf… conflicted and were made again with `record-tsir --all` in eb7ed6299; no other recording moved. In them the refusal of a module `let` names its first write, and two functions are extracted that were refused E230.
+- **Green here**: `gen-tsir-goldens --check`, 54 goldens. `check-lost-lines` ended with exit 0; what it asks to be read belongs to T-P6-537.
+- **Not run here**: the quick checks, and whole `front` and `translate`. Landing place 1 runs all of them on the joined head, by order of the coordinator.
+
 ### 2027-01-01T04:15Z · obj-O1-rev-430 · touches + the analysis of module state
 - `module-init.ts`: it calls a default export without a name `default`, as its declaration is called. Found at landing place 1, with a crash of T-P6-511 that the joined tree showed.
