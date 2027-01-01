@@ -3,7 +3,7 @@ id: T-P6-236
 title: "A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2027-01-01T05:05Z
 size: S
@@ -77,10 +77,10 @@ Added 2026-12-26 by wf182-impl-T-P6-234: a concatenation is refused without need
 4. Count the copies of a concatenation in the order it is emitted: one definition for both (`expr.ts#concatenated`, `joined`), and a row for 1200 parts of one byte read by a constant.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/constant-text-limit.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows between 1200 bytes and the budget and a located refusal past it
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] `npx vitest run packages/translate/test/constant-long-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows between 1200 bytes and the budget and a located refusal past it
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -94,3 +94,13 @@ Added 2026-12-26 by wf182-impl-T-P6-234: a concatenation is refused without need
 
 ### 2026-12-26T22:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `model-run.ts` was split by T-P6-362. The task now names `model-run/costs.ts`, `model-run/values.ts`, `model-run/expr/str-concat.ts`; the table old name → new module is in the handoff of T-P6-362. The claim narrows or adds as the code asks.
+
+### 2027-01-01T06:05Z · obj-O7 · claimed → review
+- **What had become true meanwhile.** Instruction 1 was done by T-P6-227 (78569cbab): the equality of two texts goes along their units in a tail call, so no change of Lean is needed. Instructions 2 and 4 were open. One branch with T-P6-230. CCR-EL-817.
+- **The limit is gone.** `TEXT_BUDGET` is the one bound. Every form of `constant-long-text.test.ts` was measured at 9900 bytes, those of two texts at 4900 each: all pass, at most 112 of the 200 thousand heartbeats of a declaration. Also a `length` of 9900 bytes at the bottom of a `map` of 2700, and texts of 7900 digits read as a number.
+- **The copies** are counted by the emission's own code (`flat-chains.ts#concatenated`, `inAppendOrder`): 1200 parts of one byte are admitted. Lean passes them in 3.5 thousand heartbeats.
+- **Found beside it, and repaired:** a concatenation counted as one operation put off, whatever its parts. In a loop, a template of 32 parts nested 31 deep for each turn, and Lean rejected what the run admitted (`t = `${t}${x}…`` at 80 turns, `(kernel) deep recursion`). Each level counts now.
+- **Rows at the budget are few:** one text of each kind, an equality, digits, 1200 parts. The fixture `refused` stays at 2000 and 2400 bytes: no constant of these is refused now, and the test sets a smaller budget to see that each form counts its text. `constant-from-plain-object.test.ts` does the same. So no file `constant-text-limit.test.ts` was made; the criterion names the file that has the rows.
+- **Comparison with Node, mutants, checks, what was not run:** in the handoff of T-P6-230.
+- **Tree:** 54c912ad1b09b5641b82c67b060e3f666d1ff451. **Evidence:** commits a9110feae, b47ceec02
+- **Flakes:** none

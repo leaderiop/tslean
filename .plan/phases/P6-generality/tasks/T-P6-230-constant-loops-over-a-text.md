@@ -3,7 +3,7 @@ id: T-P6-230
 title: "A module constant whose run loops over a text with `for…of` is refused as undecided"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2027-01-01T05:05Z
 size: S
@@ -49,9 +49,9 @@ is refused `TSL-E502`: "`for…of` over a value that is neither an array nor a s
 2. The elements are the code points as `codePoints` groups them. Measure what Lean's kernel takes for the fold over a text, and count it in the budgets the run already has.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/translate/test/constant-loops-over-a-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/translate/test/constant-loops-over-a-text.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -65,3 +65,15 @@ is refused `TSL-E502`: "`for…of` over a value that is neither an array nor a s
 
 ### 2026-12-26T22:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `model-run.ts` was split by T-P6-362. The task now names `model-run/statements.ts`, `model-run/costs.ts`; the table old name → new module is in the handoff of T-P6-362. The claim narrows or adds as the code asks.
+
+### 2027-01-01T06:05Z · obj-O7 · claimed → review
+- **Still true on main** (3fefc6385): `total` was refused, "undecided". Nothing had closed it meanwhile.
+- **Rule.** `for…of` over a text goes through its code points, as the emission does. The run counts the bytes of the text, a step for each unit, and the depth of a list for each unit, below what is put off on the text. It counts before it makes the elements: a text that doubles in each turn would fill the memory. One branch with T-P6-236. CCR-EL-816.
+- **Measured** (Lean 4.34.0, texts of varied characters): a walk takes 0.54 thousand heartbeats a unit beside the reading. It nests like a `map`: 4000 units pass, 4300 are `(kernel) deep recursion`; the run admits about 2780. At the bottom of a `map` of 1400, over a text that a loop built, over two constants joined: each passes, up to a depth of 5433 of 5600.
+- **Rows.** 27 constants against Node in Lean (pairs, lone halves, the empty text, `break`, `continue`, `return`, two loops, a union of literals, 2700 units), three refusals, and the long text given to Lean unchecked, which rejects it.
+- **Against Node by generated programs:** 14 sets, 710 constants that the run admits (loops over texts with pairs and halves, nested loops, templates of up to 40 parts, texts of up to 2790 units): no value different, and no constant that Lean rejects. The control with wrong values is red in each.
+- **Mutants by hand** (both tasks): 16, all killed; one of them by a row added for it.
+- **Tree:** 54c912ad1b09b5641b82c67b060e3f666d1ff451. **Ran:** 65 test files of the translator that read the run or a concatenation (1928 tests), all guard files (537), `static-steps`, `source-readers`, goldens, corpus, the checks of the spec.
+- **Not run:** the whole suites of the translator, cli and drt; `pnpm check`. They come from the landing place.
+- **Evidence:** commits a9110feae, b47ceec02
+- **Flakes:** none
