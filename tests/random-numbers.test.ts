@@ -50,6 +50,7 @@ const CHANCE = /Math\.random\(\)(?!\.toString\(36\))/
 /** The files that may write `Math.random()`, with why. */
 const MAY: Readonly<Record<string, string>> = {
   "packages/cli/test/counted-assumption-owner.test.ts": "it is in the text of a program",
+  "packages/front/test/getter-is-no-field.test.ts": "it is in a comment and in the text of a program",
   "packages/front/test/nondeterministic-externals.test.ts": "it is in a comment and in the text of a program",
   "packages/front/test/shown-value.test.ts": "it is in the text of a program",
   "scripts/check-determinism.mjs": "it is what the self-test must find",
