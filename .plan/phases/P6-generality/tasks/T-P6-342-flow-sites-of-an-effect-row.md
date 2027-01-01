@@ -8,7 +8,7 @@ owner: obj-O9
 claimed_at: 2027-01-01T06:23Z
 size: S
 priority: normal
-depends_on: [T-P6-243, T-P6-258, T-P6-806]
+depends_on: [T-P6-243, T-P6-258, T-P6-806, T-P6-812]
 human_gate: null
 touches:
   - "packages/tsir/src/flows.ts"
@@ -101,3 +101,22 @@ T-P6-258 converts the value a row hands to its callback, but refuses a conversio
 - Deviations: the success of the computation that the callback of `flatMap`, `catch` or `catchTag` answers is at no flow site of the row; a conversion there that fills a field stays refused TSL-E512.
 - Open: an Effect is converted to an Effect of another success type nowhere (`e` of `Effect<N>` returned as an `Effect<O>`: TSL-E512), as before.
 - Next: review, then the gate.
+
+### 2027-01-01T09:01Z · obj-O9 · changes requested → review
+- Did: moved on T-P6-812 and T-P6-806, and repaired what the review of ae7abec53ee039d37 found.
+  - An object of a class went through the rows with a wrong value: `Effect.map(Effect.succeed<N>(new K()), (x: O) => x.z ?? 7)`, with a get accessor `z` in `K`, gave 7 in Lean and 99 in Node. What a row hands over is now followed to the classes that can have built it (`classesOfExact` takes a channel), and each is asked at the type of the parameter with the rule of T-P6-812. The plain defect outside the rows is T-P6-812 (CCR-EL-829); the rows of `Effect` are this task (CCR-EL-824).
+  - The two missing rows are in: a conditional whose second arm has the key (`gainsChosenElse`), and a function with two returns of which the first has it (`gainsReturned`).
+- Acceptance: the two `effect-row-flows` tests of front and translate, `exact-prototype-keys` and `instance-with-to-json`, 36 tests, exit 0. `refused.ts` has 51 programs: each gives 99 in Node and is refused TSL-E305; 19 of them hold an object of a class. `classes.ts` is new: 3 programs with an object of a class without that name are accepted and give Node's value in real Lean.
+- Tree: 63eb870a48e84bd5cbf7b6685bd07787e3199389; base d79eee793 (T-P6-806 on T-P6-812)
+- Baseline-only: no
+- Generated programs: the generator of this task now makes objects of two classes, one with the get accessor and one without. Five seeds, 1,249 programs: 506 accepted, 1,012 guards hold in Lean, both releases of Effect agree, and no accepted program gives another value when its argument has a further key. Two of the seeds ran again on the final source with the same counts. 27 programs by hand: 26 with the accessor in reach are refused; a spread of the object is accepted and right.
+- Probes: 21 mutants by hand on the repair and on the two missing rows, in two rounds. In the first round 13 of 16 were killed; the three that lived showed that the follower need not carry the channel along, so that code is gone. In the second round, on the simpler code, 5 of 5 were killed.
+- Panic sweep: the four `lower-panic` files and `tests/random-numbers.test.ts` on this source: 683 tests green, 958 s.
+- Recordings: `record-tsir --check` on this source: all 618 are what the front gives. On the joined tree with T-P6-804 the recordings b5064ba2…, e06ab16e… and fdf96d78… conflict: this task deletes them, and deleting them is right; those of this task are then to be made again.
+- Regenerated artifacts: the recording of `effect-row-flows`.
+- Not run: the whole suites, `pnpm check`; they come from the gate.
+- Flakes: none
+- Evidence: 1c15d49bc
+- Deviations: none
+- Open: a file that has a class makes a constant of an interface type count as unknown, so `Effect.succeed(KN)` is refused there. It errs on the safe side and is older than this task.
+- Next: review, then the gate. Not before T-P6-812 and T-P6-806 are on main.
