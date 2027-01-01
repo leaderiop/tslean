@@ -14,6 +14,7 @@ touches:
   - "tests/fixtures/gate0/**"
   - "tests/gate0-rows.test.ts"
   - "fixtures/provenance/tests_fixtures_gate0.md"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
