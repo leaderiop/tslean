@@ -207,7 +207,7 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 - [x] a guard finds no `T-P` and no `SyntaxKind` in user messages
 - [x] `npx vitest run packages/front/test/messages-name-the-cause.test.ts` → exit 0, red before the change
 - [x] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -285,3 +285,14 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 
 ### 2027-01-01T05:39Z · obj-O1-rev-430 · touches + one more older test
 - `date-objects.test.ts` asked for the old words on `toISOString`. Found by the gate of landing place 1.
+
+### 2027-01-01T05:52Z · obj-O1-rev-430 · review, after the gate of landing place 1
+- **Head of the code:** 4f3f9476c. Over a8226f3f7, which the gate ran, it changes only tests (38c002454 and 4f3f9476c). ae7abec53ee039d37 read both, without a finding.
+- **Gate on a8226f3f7, green:** whole `translate` (5,860 of 5,860, with the unsound and the false-theorems suites, so criterion 5 is ticked now), whole `cli` (3,100 of 3,100), whole `drt` (1,114, 1 skipped), the census of `generality` and qadi-e2e. The census of qadi is green in my own run on that head. No census moved, so there is no commit for them.
+- **Gate, red and repaired:** five files of `front`, all through the new messages; the other files of `front` showed no red.
+  - `lower-panic` and `lower-panic-fixtures`: the read that lists the types of key in TSL-E104 (`notADictionary`) is new. It only writes a message, so the sweep names it in `BARE`, and its pair in `SWEEP`.
+  - `external-and-callback-mutation`, `array-like-by-name`, `date-objects`: they asked for old words.
+- **A row that had become empty:** `record-class-argument-unobservable` asked that a message does not contain a task id, which no message does any more. It asks for the words of that reason now.
+- **Forced panics** in the programs of the message test and four new ones, 116 runs, at each read that stands below a line changed here and that these programs reach. At `notADictionary` (19 runs) code, place and outcome stay. The other reads are inside `certain`: that declaration is refused with TSL-E241. No run threw, and the second file never changed.
+- **Ran by hand on the repairs, green:** the four files of the sweep whole, 642 of 642; the four changed tests and `empty-list-as-an-argument`, 271 of 271.
+- **Not run:** whole `front` again on 4f3f9476c, `pnpm check`, and the mutants again.
