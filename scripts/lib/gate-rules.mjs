@@ -86,7 +86,7 @@ export const DOCUMENT_READERS = [
   ...["fixtures/analyze-claims/*.json", "fixtures/ownership/*.json"].map((pattern) => [pattern, named("tests", "compare-outputs")]),
   ["fixtures/generality/", [...named("packages/translate/test", "one-lean-type"), ...named("tests", "compare-outputs")]],
   ["Contracts/", named("tests", "contract-command")],
-  [".github/", named("tests", "ci-scope nightly-workflow")],
+  [".github/", named("tests", "ci-scope nightly-workflow wall-arm-workflow")],
   [".reports/tsl/census/generality/", [...named("tests", "census-against-node census-generality"), ...named("packages/cli/test", "score-definition")]],
   [".reports/tsl/mutation-cost/", named("tests", "test-time-budget")],
   ["spec/README.md", named("tests", "check-step-10-plan-lint")],
