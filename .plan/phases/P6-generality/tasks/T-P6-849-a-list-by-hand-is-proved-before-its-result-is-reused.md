@@ -11,11 +11,13 @@ priority: critical-path
 depends_on: [T-P6-832, T-P6-833]
 human_gate: null
 touches:
+  - "scripts/gate.mjs"
   - "scripts/lib/declared-inputs.mjs"
   - "scripts/lib/test-reuse.mjs"
-  - "scripts/lib/gate-rules.mjs"
-  - "tests/declared-inputs.test.ts"
+  - "scripts/lib/unproved.mjs"
   - "tests/declarations.test.ts"
+  - "tests/declared-inputs.test.ts"
+  - "tests/gate.test.ts"
   - "tests/test-reuse.test.ts"
   - "vitest.config.ts"
 kpis: []

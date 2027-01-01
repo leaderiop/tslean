@@ -3,19 +3,20 @@ id: T-P6-850
 title: "A run that finds all its tests reused takes no slot"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: in-progress
+owner: obj-O3
+claimed_at: 2027-01-01T18:07Z
 size: M
 priority: critical-path
 depends_on: [T-P6-849]
 human_gate: null
 touches:
   - "scripts/heavy.mjs"
-  - "scripts/test-record.mjs"
   - "scripts/lib/check-slots.mjs"
   - "scripts/lib/test-reuse.mjs"
-  - "tests/heavy-queue.test.ts"
+  - "scripts/test-record.mjs"
+  - "tests/gate-landed-before.test.ts"
+  - "tests/test-reuse-commands.test.ts"
 kpis: []
 adrs: []
 evidence: []
