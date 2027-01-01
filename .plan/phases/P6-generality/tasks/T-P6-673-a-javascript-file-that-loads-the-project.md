@@ -79,6 +79,6 @@ Since T-P6-521 the assumption `a:unread-code` names such a file, so no claim is 
 - **Refused without need:** a parameter or a method named `module`, `switch (module)`, an import of that name. It is the safe side: a bundle that hands `module` on refuses the state of every file.
 - **Taken from the handoff, not repeated:** the mutants, the 3600 random files.
 - **Suites: run by landing place 1, not by me,** on c6a966aa1: front 391 files run and 15 reused, 23,731 tests green, the four `lower-panic` files among them; cli 65 and 63, 3,126 green; drt, script-tests and `recorded-tsir` green. Translate had one red, the control row of T-P6-230/236 in `concatenation-of-many-parts.test.ts`, and for it `gate-readers` did not run.
-- **Open at this time:** both run again on 8eef32e83. Place 1 merges only when they are green.
+- **Open at this time:** both run again on 3aee03aeb. Place 1 merges only when they are green.
 - **Not of this review:** the slice of T-P6-505 (`tsapi.ts` and its test) under the `touches` of this task; a7fb9eca0ca867727 read it.
 - **Not run:** `pnpm check` (the sentinel, §9.2); mutation tests.
