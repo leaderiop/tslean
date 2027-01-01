@@ -62,3 +62,7 @@ No test row whose `lake` is a stand-in takes the build lock of the worktree.
 - **Kept records:** pipe-11, drt and analyze-lean-replay keep theirs. oracle-build got none in the trial worktree, and the old file got none there either, for the same reason (a build of Lean that is not made from its sources).
 - **Read by** ab8aa09ce4c03d8c2: yes, no finding. That reader did not run oracle-build, analyze-lean-replay or the kept records.
 - Not run: whole suites, the gate, `pnpm check`.
+
+### 2027-01-01T18:40Z · obj-O1 · the nine quick checks, for place 1
+- The branch stands on 419c4ec3c now, head 198c07ef9, the same patch: on 12a70dd17 plan-state did not know the task, whose file came to main later.
+- Green on 198c07ef9: documents, plan-state, test-lists, static-steps, source-rows, guards, source-readers, check-gate-readers, the types of the tests.

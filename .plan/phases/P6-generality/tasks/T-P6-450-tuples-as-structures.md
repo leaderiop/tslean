@@ -116,3 +116,8 @@ Hand-written files with a chain of pairs, `lean` 4.34.0 alone, one measurement e
 
 ### 2026-12-28T00:15Z · obj-O7 · a first count, from what is in the repository
 Largest type of each module, in parts as TSIR has them, a record as one: 52 modules of `fixtures/golden/tsir`: 9, then 8, 7, 7. 693 modules in the recordings of `packages/translate/test/recorded`: `shared-types` (written for this) up to 6 · 10^9; the next one 12, then 11, 9, 9. No recording of another project is in the repository, so nothing is said of those.
+
+### 2027-01-01T18:40Z · obj-O1 · a red in place 2, repaired (19023f860 on 558ccd42a, branch `tsl/T-P6-450-names`)
+- name-capture.test.ts read `set_option maxHeartbeats 1000000 in` in front of a codec as names of the program. `support/core-heads.ts` takes out exactly that line now, in front of a codec or a `mutual` block. Tests only.
+- The translator is right where a source declares `maxHeartbeats` and `set_option`: a row of tuple-structures.test.ts shows it with Lean.
+- Green on 19023f860: name-capture, cross-module-ref, core-name-guard, tuple-structures, declaration-too-large (87 tests), the types of the tests. Read by a7fb9eca0ca867727: yes.
