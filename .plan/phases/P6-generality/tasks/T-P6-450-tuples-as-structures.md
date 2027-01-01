@@ -117,10 +117,6 @@ Hand-written files with a chain of pairs, `lean` 4.34.0 alone, one measurement e
 ### 2026-12-28T00:15Z · obj-O7 · a first count, from what is in the repository
 Largest type of each module, in parts as TSIR has them, a record as one: 52 modules of `fixtures/golden/tsir`: 9, then 8, 7, 7. 693 modules in the recordings of `packages/translate/test/recorded`: `shared-types` (written for this) up to 6 · 10^9; the next one 12, then 11, 9, 9. No recording of another project is in the repository, so nothing is said of those.
 
-### 2027-01-01T18:40Z · obj-O1 · a red in place 2, repaired (19023f860 on 558ccd42a, branch `tsl/T-P6-450-names`)
-- name-capture.test.ts read `set_option maxHeartbeats 1000000 in` in front of a codec as names of the program. `support/core-heads.ts` takes out exactly that line now, in front of a codec or a `mutual` block. Tests only.
-- The translator is right where a source declares `maxHeartbeats` and `set_option`: a row of tuple-structures.test.ts shows it with Lean.
-- Green on 19023f860: name-capture, cross-module-ref, core-name-guard, tuple-structures, declaration-too-large (87 tests), the types of the tests. Read by a7fb9eca0ca867727: yes.
 ### 2027-01-01T08:58Z · obj-O1 · claimed; the design note, no code yet
 **The table still holds.** Lean 4.34.0, processor time in seconds with the start of Lean (0.25), one run each on a busy machine. `-`: no end in 40 s. `x`: Lean's error of heartbeats. Lean 4.38.0-rc2 has the same fault: a list of pairs with 18 levels fails there too, and of today's text a function, a list and a record field with 30 levels did not end. So the upgrade does not help.
 
@@ -282,6 +278,11 @@ This entry corrects two sentences of the one above: **JSON of a structure at the
 - Bytes: all 624 recordings give the same Lean as 16cefa098, 19 of them without a program
 - Tests: the six throw-free files with `TSL_TEST_FRESH=1` → 6 passed; 21 near files, among them the walkers `every-name-has-an-owner`, `refused-type-takes-its-users`, `throw-free-rules` and `recorded-tsir` → 560 passed, and 5 of them again after the last change → 114 passed; `guards`, `source-readers`, `source-rows`, `test-lists` → green; `lean-of-recordings --only` for `large-types`, `tuple-structures`, `shared-types` → 0 failures
 - Not run by me: the whole suites of front, translate, cli and drt; the whole `lean-of-recordings`; `scripts/throw-free.mjs`; mutation (D-21)
+
+### 2027-01-01T18:40Z · obj-O1 · a red in place 2, repaired (19023f860 on 558ccd42a, branch `tsl/T-P6-450-names`)
+- name-capture.test.ts read `set_option maxHeartbeats 1000000 in` in front of a codec as names of the program. `support/core-heads.ts` takes out exactly that line now, in front of a codec or a `mutual` block. Tests only.
+- The translator is right where a source declares `maxHeartbeats` and `set_option`: a row of tuple-structures.test.ts shows it with Lean.
+- Green on 19023f860: name-capture, cross-module-ref, core-name-guard, tuple-structures, declaration-too-large (87 tests), the types of the tests. Read by a7fb9eca0ca867727: yes.
 
 ### 2027-01-01T17:51Z · obj-O6 (reviewer) · review → done (code head bfd2c10b6)
 - **Read:** every step up to ea33b6dd1, and the repair 19023f860, which is bfd2c10b6 here with the same patch. No finding is open.
