@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 147 |
-| `claimed` | 17 |
+| `claimed` | 15 |
 | `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 7 |
-| `done` | 1158 |
+| `review` | 4 |
+| `done` | 1163 |
 | `dropped` | 37 |
 | **total** | **1382** |
 
@@ -1301,14 +1301,14 @@ Sizes: S = 657, M = 556, L = 169 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-828](phases/P6-generality/tasks/T-P6-828-unknown-that-is-only-carried.md) | A value typed `unknown` that is only stored or passed on is refused in a field of a data class or a generic instance and in a constant | front | L |  | T-P6-825, T-P6-827, T-P6-831, T-P6-840 |  | `claimed` | obj-O7 |
 | [T-P6-829](phases/P6-generality/tasks/T-P6-829-the-complete-check-on-github.md) | GitHub's complete check of main has been red since 2026-12-26: 22 test files that hold only on the machine of the owner | process | M | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-830](phases/P6-generality/tasks/T-P6-830-a-built-in-that-node-22-lacks.md) | A built-in that Node 22 does not have is accepted: `Math.f16round`, which we say throws nothing, and `RegExp.escape` | front | M | ★ | — |  | `done` | obj-O6 |
-| [T-P6-831](phases/P6-generality/tasks/T-P6-831-drt-runs-out-of-memory-on-the-calls-of-a-project.md) | The comparison with Node runs out of 8 GB of memory on 19 calls that qadi's own tests make of `childrenOf`, and then says nothing of any function | translate | M |  | — |  | `claimed` | obj-O7 |
+| [T-P6-831](phases/P6-generality/tasks/T-P6-831-drt-runs-out-of-memory-on-the-calls-of-a-project.md) | The comparison with Node runs out of 8 GB of memory on 19 calls that qadi's own tests make of `childrenOf`, and then says nothing of any function | translate | M |  | — |  | `done` | obj-O7 |
 | [T-P6-832](phases/P6-generality/tasks/T-P6-832-a-round-in-two-stages.md) | A round in two stages: the dear tests begin when the cheap ones are green | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-833](phases/P6-generality/tasks/T-P6-833-a-gate-follows-main-at-its-start.md) | A gate that begins behind main rebases by itself | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-834](phases/P6-generality/tasks/T-P6-834-the-judges-tests-without-the-translator.md) | Three dear tests do not read the translator that they never run | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-835](phases/P6-generality/tasks/T-P6-835-what-only-a-bundler-loads-stands-in-the-report.md) | What only a bundler loads stands in the report: ES syntax in a folder of CommonJS, and an import without an ending | front | S | ★ | T-P6-826 |  | `done` | obj-O5 |
 | [T-P6-836](phases/P6-generality/tasks/T-P6-836-a-stand-in-for-lake-waits-for-nobody.md) | A stand-in for lake waits for no build of the gate: each row has a repository, and so a lock, of its own | process | S | ★ | — |  | `done` | obj-O1 |
 | [T-P6-838](phases/P6-generality/tasks/T-P6-838-a-moved-source-file-stays-asked-for.md) | A source file that leaves a named file stays asked for by the gate | process | M | ★ | T-P6-834 |  | `done` | obj-O3 |
-| [T-P6-839](phases/P6-generality/tasks/T-P6-839-own-keys-that-the-model-does-not-hold.md) | The result of `match` and an object with a hidden key have own keys that the model does not hold: `Object.keys`, `values`, `hasOwn`, `in` and a read by key are proven false of Node | front | L | ★ | — |  | `claimed` | obj-O7 |
+| [T-P6-839](phases/P6-generality/tasks/T-P6-839-own-keys-that-the-model-does-not-hold.md) | The result of `match` and an object with a hidden key have own keys that the model does not hold: `Object.keys`, `values`, `hasOwn`, `in` and a read by key are proven false of Node | front | L | ★ | — |  | `done` | obj-O7 |
 | [T-P6-840](phases/P6-generality/tasks/T-P6-840-the-carrier-of-unknown-holds-every-own-key.md) | `TsLean.Unknown` holds what is there: the further own keys of a list, and which keys of an object are hidden | front | L | ★ | T-P6-839 |  | `todo` | — |
 | [T-P6-841](phases/P6-generality/tasks/T-P6-841-a-round-says-on-which-head-it-stands.md) | A round that stands on the other place's round says on which head | process | S | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
 | [T-P6-842](phases/P6-generality/tasks/T-P6-842-a-file-that-preserve-writes-as-commonjs.md) | A file that `module: preserve` writes as CommonJS is taken for an ES module, and a value is wrong | front | S | ★ | T-P6-835 |  | `done` | obj-O5 |
@@ -1318,11 +1318,11 @@ Sizes: S = 657, M = 556, L = 169 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-846](phases/P6-generality/tasks/T-P6-846-a-library-object-of-a-caller-with-its-own-methods.md) | A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass | front | M | ★ | T-P6-843 |  | `todo` | — |
 | [T-P6-847](phases/P6-generality/tasks/T-P6-847-a-load-that-always-fails-at-an-early-read.md) | A module whose loading always fails at a read that comes too early: its functions are accepted and proved | front | M | ★ | T-P6-842 |  | `claimed` | obj-O5 |
 | [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `claimed` | obj-O6 |
-| [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `review` | obj-O3 |
-| [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `review` | obj-O3 |
+| [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `done` | obj-O3 |
+| [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `done` | obj-O3 |
 | [T-P6-851](phases/P6-generality/tasks/T-P6-851-a-test-of-the-compiler-writes-few-files.md) | The tests that ask the compiler about many programs write few files | process | M | ★ | — |  | `review` | obj-O1 |
 | [T-P6-852](phases/P6-generality/tasks/T-P6-852-the-time-zone-offset-as-node-gives-it.md) | `getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node | lean | S | ★ | — |  | `claimed` | obj-O6 |
-| [T-P6-853](phases/P6-generality/tasks/T-P6-853-throw-free-by-a-list-held-against-the-records.md) | The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right | process | M | ★ | T-P6-850 |  | `review` | obj-O3 |
+| [T-P6-853](phases/P6-generality/tasks/T-P6-853-throw-free-by-a-list-held-against-the-records.md) | The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right | process | M | ★ | T-P6-850 |  | `done` | obj-O3 |
 | [T-P6-854](phases/P6-generality/tasks/T-P6-854-other-kernels-check-the-data.md) | A second kernel can check what `verify` checked | process | L |  | T-P6-474 |  | `todo` | — |
 | [T-P6-855](phases/P6-generality/tasks/T-P6-855-the-recorder-stops-a-call-once-where-its-answer-is-sure.md) | The recorder stops a call once where its answer is sure, and writes nothing down of the run's own folder | process | M | ★ | T-P6-850 |  | `in-progress` | obj-O3 |
 | [T-P6-856](phases/P6-generality/tasks/T-P6-856-a-red-quick-check-ends-the-long-checks-with-one-result.md) | A red quick check ends the long checks of the first stage that have one result for the whole | process | M | ★ | T-P6-853 |  | `review` | obj-O3 |
