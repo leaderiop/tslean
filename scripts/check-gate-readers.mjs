@@ -122,6 +122,7 @@ export const LISTS_SOURCES_LATER = new Map([
   ...[...SOURCE_ROWS.keys()].map((test) => [test, "`source-rows` has its rows that read sources"]),
   ["packages/front/test/construct-coverage.test.ts", "it extracts a program for each code that the sources name"],
   ["packages/front/test/lower-panic-fixtures.test.ts", "it extracts the fixtures once for each place of the sources, for minutes"],
+  ["packages/cli/test/oracle-build.test.ts", "it copies the folder to run the command from there, and judges no list of its files"],
   ["tests/stryker-lean-skip.test.ts", "it works out the keys of the mutation runs; `test-lists` has its row on this repository"],
 ])
 
