@@ -13,6 +13,7 @@ human_gate: null
 ccr: CCR-EL-828
 touches:
   - "packages/cli/src/lean/wall.ts"
+  - "packages/cli/src/lean/node-lean.d.ts"
   - "packages/cli/test/lean-wall.test.ts"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-828.md"
