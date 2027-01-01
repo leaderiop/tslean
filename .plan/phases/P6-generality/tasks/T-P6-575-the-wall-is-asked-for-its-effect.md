@@ -3,7 +3,7 @@ id: T-P6-575
 title: 'The probe of the wall tries the calls that the filter forbids, instead of counting filters'
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T07:35Z
 size: S
@@ -115,3 +115,16 @@ What is claimed is the effect. When a container around `verify` refuses these ca
 - Regenerated artifacts: none
 - Not run: the whole suites and `pnpm check`; they come from the gate.
 - Next: the review of 0dc4a4086, then the gate.
+
+### 2027-01-01T13:22Z · obj-O7-rev-421 (reviewer) · review → done (bdf2e927a)
+- **Read:** every commit of this task and the first part of T-P6-816, which lands with it. The 13 commits are in this branch as bd07ca78f to 22c60653f, the same patches by `git range-diff`. No finding is left.
+- **The wall:** nine programs without a wall all answer 43, so the 32-bit way reaches the kernel here. bb033efb0 makes the same bytes for all twelve programs as the head before it. The user documents say that AArch64 has no wall.
+- **The filter of the recorder:** each jump followed by hand. A program of mine under the recorder, with and without a later filter that answers EPERM: by both tables the three keyring numbers give ENOSYS alone and EPERM with the later filter; 285, 289, 247 and 251 end the program.
+- **The red first try (0dc4a4086):** it can make no red count as green. A red first try puts a reason in `none`, so there is no key; red twice is red; what is new only writes and logs. By reading, not by mutants.
+- **The moved tests (T-P6-816):** 31 `it` before, 8 and 23 now; no line lost but two imports, which are split.
+- **Run by me:** 140 tests on ddf2accb9 (`lean-wall`, `walled-build`, `kept-library`, `spec-changes`), 108 on d27c3541d (`lean-wall`, `spec-changes`). Nothing on the last head but my own program.
+- **Run by others:** landing place 2, `test-reuse`, `declared-inputs` and `test-record` on the same 13 commits (3d5a3ef5e), 425 tests green. Landing place 1, on 078552285, with nothing reused in the four suites: 26 checks green, one red, the front suite, by three files of T-P6-819 and T-P6-821 that were repaired in their tests. cli 129 files green, translate 467, drt 51, script-tests green but for the next point.
+- **`tests/kept-results.test.ts` was red once in that gate,** in the row "a forced check, when vitest dies without a report"; green afterwards: the row three times, the file twice, 43 of 43. I read its kept output: at the end neither file of the small repository had a record, so its first run had left none. I do not hold it against this task: the 42 other rows were green in the same run with the same recorder, the filter does the same each time, and the new code for a red first try is not reached there. That /tmp had no inodes left about then is likely the cause and not proven. The row does not ask whether its first run was green, so the output cannot say more.
+- **Not explained either:** the red first try of `kept-library.test.ts` under the recorder, told above. It was green in the gate. The coordinator decided that the task lands with it.
+- **Open at this time:** the short hold of place 1 on bad157484. It merges only when that is green.
+- **Not run:** `pnpm check` (the sentinel, §9.2); mutation tests; any program on AArch64 (T-P6-816).
