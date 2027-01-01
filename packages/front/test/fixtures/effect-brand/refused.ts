@@ -32,3 +32,8 @@ export const r18 = { make: Brand.nominal<Role>() }
 const none = (): [] => []
 export const r19 = Brand.nominal<Role>(...none())
 export const r20: (s: string, more: number) => Role = Brand.nominal<Role>()
+export const r21 = (): void => { make.toString = () => "mine" }
+export const r22 = (): number => { Object.assign(make, { extra: 1 }); return 1 }
+export const r23 = (): string => `${make}`
+export const r24 = (s: string): Role => make.call(undefined, s)
+export const r25 = (): number => { const wide: { readonly length: number } = make; return wide.length }

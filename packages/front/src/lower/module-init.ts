@@ -3344,7 +3344,7 @@ class ModuleInitAnalysis {
         const name = (unit.node as unknown as { readonly name: Node }).name
         if (init !== undefined) {
           const bare = strip(init)
-          // A function that effect makes: no module can declare a property of it, and no read of `option`, `result` or `is` of a brand is admitted.
+          // A function that effect makes. A module can put a property on it, but every read of a property of a function is refused, and a call asks for none.
           if (isMatcherFunction(this.adapter, bare) || isNominalBrand(this.adapter, bare)) return false
           if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression) return this.hasExpandoProperties(name)
         }

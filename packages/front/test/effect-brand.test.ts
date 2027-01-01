@@ -36,6 +36,12 @@ const REASONS: Readonly<Record<string, readonly [string, string]>> = {
   r18: ["TSL-E401", PLACE],
   r19: ["TSL-E401", PLACE],
   r20: ["TSL-E401", TYPE],
+  // A program can put a property on the constructor; these are the ways to do it in a function, and to see it.
+  r21: ["TSL-E214", "toString"],
+  r22: ["TSL-E313", "`ObjectConstructor.assign` mutates its first argument"],
+  r23: ["TSL-E219", "the implicit ToString of a function"],
+  r24: ["TSL-E313", "`CallableFunction#call` invokes a function value"],
+  r25: ["TSL-E305", "the value there is a function, not an object record"],
 }
 
 describe("the constructor of a brand of effect (T-P6-827)", () => {
@@ -54,7 +60,7 @@ describe("the constructor of a brand of effect (T-P6-827)", () => {
   it("is a function as an arrow function is, which code that the model does not run cannot change", async () => {
     const { outcomes } = await program()
     const outcomeOf = (name: string) => outcomes.find((o) => o.decl === `v:${DIR}/accepted.ts#${name}`)
-    for (const name of ["makeRole", "asArrow", "reads"]) expect(outcomeOf(name), name).toMatchObject({ status: "extracted" })
+    for (const name of ["makeRole", "asArrow", "reads", "changed", "callsChanged"]) expect(outcomeOf(name), name).toMatchObject({ status: "extracted" })
     // Control: an object that the same code has.
     expect(outcomeOf("table")).toMatchObject({ status: "refused", codes: ["TSL-E244"] })
   })
