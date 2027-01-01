@@ -1,57 +1,48 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { fileURLToPath } from "node:url"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { runCommand } from "../../../tests/support/run-command.mjs"
-import { withProject } from "../src/project.ts"
 import { shareChecker } from "./support/kept-checker.ts"
-import { programConfig } from "./support/program-config.ts"
+import { NumberedPrograms } from "./support/many-programs.ts"
 
 shareChecker()
 
 /** T-P6-821: the places that bind a name and the places that write, each with everything that can stand there. A comment silences each line, so
  * TypeScript refuses nothing. One compilation writes all the programs, and one Node reads each without running it. */
 
-const directories: string[] = []
-afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
-})
-
-const TSC = fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url))
+/** The numbers of the programs of stdin that Node does not read. */
 const READ = `
-  const { SourceTextModule } = require("node:vm"); const { readFileSync, readdirSync } = require("node:fs")
-  const reads = (path) => { try { new SourceTextModule(readFileSync(path, "utf8")); return true } catch (error) { if (error.name !== "SyntaxError") throw error; return false } }
-  console.log(JSON.stringify(readdirSync(process.argv[1]).filter((name) => /^p\\d+\\.js$/.test(name) && !reads(process.argv[1] + "/" + name)).map((name) => name.slice(1, -3))))`
+  const { SourceTextModule } = require("node:vm"); const { readFileSync } = require("node:fs")
+  const reads = (text) => { try { new SourceTextModule(text); return true } catch (error) { if (error.name !== "SyntaxError") throw error; return false } }
+  console.log(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).filter(([, text]) => !reads(text)).map(([index]) => index)))`
+
+const many = new NumberedPrograms("tsl-against-node-")
 
 /** Of these programs, those that Node does not read and we do not refuse, those that it reads and we refuse, and how many it does not read. One
  * with an error that no comment silences is not asked about. */
 function differences(programs: ReadonlySet<string>, options: object = {}): { readonly missed: readonly string[]; readonly refused: readonly string[]; readonly unread: number } {
-  const root = mkdtempSync(join(tmpdir(), "tsl-against-node-"))
-  directories.push(root)
   const texts = [...programs]
-  const write = (name: string, text: string): void => writeFileSync(join(root, name), text)
-  write("m.ts", "export const m: number = 1\nexport default m\n")
-  write("package.json", '{ "type": "module" }')
-  texts.forEach((text, index) => write(`p${index}.ts`, `${text}\nexport {}\n`.replace(/^(?=.)/gm, "// @ts-ignore\n")))
-  const compilerOptions = { target: "esnext", module: "esnext", moduleResolution: "bundler", strict: true, types: [], rootDir: ".", outDir: "out", ...options }
+  const all = { target: "esnext", module: "esnext", moduleResolution: "bundler", strict: true, types: [], ...options }
+  many.write("m.ts", "export const m: number = 1\nexport default m\n")
+  many.write("package.json", '{ "type": "module" }')
+  texts.forEach((text, index) => many.write(`p${index}.ts`, `${text}\nexport {}\n`.replace(/^(?=.)/gm, "// @ts-ignore\n")))
   /** The codes that we give each program, and "TSL-E001" alone where one of them has it: the rest is not looked for then. */
   const answers = (asked: readonly number[]): ReadonlyMap<number, string> => {
-    write("tsconfig.json", programConfig({ compilerOptions, files: asked.map((index) => `p${index}.ts`) }))
-    return withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ errors }) => new Map(errors.map(({ code, span }) => [Number(/^p(\d+)\.ts$/.exec(span.file)![1]), code])))
+    many.take(asked, all)
+    return many.codes()
   }
   let asked = texts.map((_, index) => index)
   let ours = answers(asked)
   // TypeScript looks for the errors of types when no error of the syntax is left.
   for (let round = 0; round < 3 && [...ours.values()].includes("TSL-E001"); round++) {
-    asked = asked.filter((index) => ours.get(index) !== "TSL-E001")
+    const before = ours
+    asked = asked.filter((index) => before.get(index) !== "TSL-E001")
     ours = answers(asked)
   }
   expect([...new Set(ours.values())].filter((code) => code !== "TSL-E013" && code !== "TSL-E015")).toEqual([])
   expect(asked.length).toBeGreaterThan(texts.length * 0.75)
-  runCommand(process.execPath, [TSC, "-p", root])
-  const unread = new Set((JSON.parse(runCommand(process.execPath, ["--no-warnings", "--experimental-vm-modules", "-e", READ, join(root, "out")]).stdout) as readonly string[]).map(Number))
+  const compiled = [...many.texts()]
+  expect(compiled).toHaveLength(asked.length)
+  const unread = new Set(JSON.parse(runCommand(process.execPath, ["--no-warnings", "--experimental-vm-modules", "-e", READ], { input: JSON.stringify(compiled) }).stdout) as readonly number[])
   const textsOf = (wrong: (index: number) => boolean): readonly string[] => asked.filter(wrong).map((index) => texts[index]!.replace(`${HEAD}\n`, ""))
   return { missed: textsOf((index) => unread.has(index) && !ours.has(index)), refused: textsOf((index) => !unread.has(index) && ours.has(index)), unread: unread.size }
 }
@@ -121,18 +112,22 @@ describe("a program is refused exactly when Node does not read what the compiler
     expect(unread).toBeGreaterThan(50)
   })
 
-  it("what stands first in a statement, where the compiler drops an assertion", () => {
+  // Each form has the time of a test for itself. The number: how many of its programs Node does not read, none where the compiler leaves parentheses.
+  it.each([
+    ["parentheses", 0], ["as", 82], ["<>", 82], ["satisfies", 82], ["!", 0], ["as in parentheses", 82], ["parentheses in as", 0], ["! in as", 0], ["as in !", 0], ["as in as", 82],
+  ] as const)("what stands first in a statement, where the compiler drops an assertion: %s", (form, wrong) => {
+    const under = UNDER[form]!
     const FIRST = ["class {}", "class Q {}", "class { static {} }", "function () {}", "function q() {}", "async function () {}", "{}", "{ q: 1 }", "() => 1", "`t`"]
     const AFTER = ["", ".q", "?.q", "()", ".q = 1", ", 1", " in o"]
     const IN: ReadonlyArray<(text: string) => string> = [
       (text) => `export const h = (): void => { ;${text} }`, (text) => `;${text}`, (text) => `export const h = (): void => { if (x) ${text} }`, (text) => `export const h = (): void => { l: ${text} }`, (text) => `export const h = (): any => ${text}`,
       (text) => `export default ${text}`, (text) => `export const h = (): any => { return ${text} }`, (text) => `export const h = (): void => { for (${text};;) break }`, (text) => `export const h = (): void => { x = ${text} }`, (text) => `export const h = (): void => { ;-${text} }`,
     ]
-    const programs = new Set(Object.values(UNDER).flatMap((under) => FIRST.flatMap((first) => AFTER.flatMap((after) => IN.map((place) => `${HEAD}\n${place(under(first) + after)}`)))))
+    const programs = new Set(FIRST.flatMap((first) => AFTER.flatMap((after) => IN.map((place) => `${HEAD}\n${place(under(first) + after)}`))))
     const { missed, refused, unread } = differences(programs)
     // A class with a name that is alone in its statement gives the name to the block around it: Node reads that, as another program.
     expect({ missed, refused: refused.filter((text) => !/;\(*(?:<any>)?class Q \{\}[^.,(]*$/.test(text)) }).toEqual({ missed: [], refused: [] })
-    expect(unread).toBeGreaterThan(100)
+    expect(unread).toBe(wrong)
   })
 
   const NAMES = ["eval", "arguments", "\\u0065val", "await", "\\u0061wait", "let", "static", "yield", "package", "q"]
