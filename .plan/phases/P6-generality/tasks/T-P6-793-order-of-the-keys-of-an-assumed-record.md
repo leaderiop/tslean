@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/src/theorem-words.ts"
+  - "packages/cli/src/key-order.ts"
+  - "packages/cli/src/caller-inputs.ts"
   - "packages/cli/test/order-of-assumed-keys.test.ts"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-798.md"
