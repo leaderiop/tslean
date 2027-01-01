@@ -86,7 +86,7 @@ theorem whileSpec_tri (n : Nat) :
     have hi' : v.1 = s.1 + 1 + k := hi
     have ha' : v.2 = s.2 + s.1 + triSum (s.1 + 1) k := ha
     refine ⟨v, ?_, by rw [hi']; omega, ?_⟩
-    · rw [Fixpoint.whileSpec, if_pos (decide_eq_true hguard), triStep]
+    · rw [Fixpoint.whileSpec, ite_eq_left (decide_eq_true hguard), triStep]
       simp only [pure_bind]
       exact hv
     · rw [ha']

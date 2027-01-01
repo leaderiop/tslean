@@ -140,14 +140,14 @@ theorem segs_sound (a hi : Int) :
   induction a using segs.induct (hi := hi) with
   | case1 a h ih =>
     intro s hs v h1 h2
-    rw [segs, if_pos h] at hs
+    rw [segs, ite_eq_left h] at hs
     rcases List.mem_cons.mp hs with rfl | hs
     · simp only at h1 h2 ⊢
       exact z.next_const a v h1 (by omega)
     · exact ih s hs v h1 h2
   | case2 a h =>
     intro s hs
-    rw [segs, if_neg h] at hs
+    rw [segs, ite_eq_right h] at hs
     simp at hs
 
 theorem segs_cover (a hi : Int) :
@@ -155,7 +155,7 @@ theorem segs_cover (a hi : Int) :
   induction a using segs.induct (hi := hi) with
   | case1 a h ih =>
     intro v h1 h2
-    rw [segs, if_pos h]
+    rw [segs, ite_eq_left h]
     by_cases hv : v < z.next a
     · exact ⟨_, List.mem_cons_self .., by simp only; omega⟩
     · obtain ⟨s, hs, hs'⟩ := ih v (by omega) h2
@@ -189,7 +189,7 @@ theorem hits_complete (a hi x u : Int) (h1 : a ≤ u) (h2 : u < hi) (hx : u + z.
   have ho := segs_sound a hi s hs u hl hr
   simp only [hits, List.mem_filterMap]
   refine ⟨s, hs, ?_⟩
-  rw [if_pos (by omega)]
+  rw [ite_eq_left (by omega)]
   congr 1
   omega
 
@@ -211,13 +211,13 @@ where
     induction a using segs.induct (hi := hi) with
     | case1 a h ih =>
       intro s hs
-      rw [segs, if_pos h] at hs
+      rw [segs, ite_eq_left h] at hs
       rcases List.mem_cons.mp hs with rfl | hs
       · simp only; omega
       · have := ih s hs; have := z.next_gt a; omega
     | case2 a h =>
       intro s hs
-      rw [segs, if_neg h] at hs
+      rw [segs, ite_eq_right h] at hs
       simp at hs
 
 theorem below_complete (a hi x v : Int) (h1 : a ≤ v) (h2 : v < hi) (hx : v + z.off v < x) :
@@ -226,7 +226,7 @@ theorem below_complete (a hi x v : Int) (h1 : a ≤ v) (h2 : v < hi) (hx : v + z
   have ho := segs_sound a hi s hs v hl hr
   refine ⟨min (s.2.1 + s.2.2) x - 1, ?_, by omega⟩
   simp only [below, List.mem_filterMap]
-  exact ⟨s, hs, by rw [if_pos (by omega)]⟩
+  exact ⟨s, hs, by rw [ite_eq_left (by omega)]⟩
 
 /-- The instants that can have local time `x`, or the last local time before it, all lie in this window. -/
 def window (x : Int) : List (Int × Int × Int) := segs (x - 3 * msPerDay) (x + msPerDay)
@@ -527,10 +527,10 @@ a host zone after the last instant its table spans, where only its final rules a
   next_const t v h1 h2 := by
     split at h2
     · rename_i ht
-      rw [if_pos ht, if_pos (by omega)]
+      rw [ite_eq_left ht, ite_eq_left (by omega)]
       exact z.next_const t v h1 (by omega)
     · rename_i ht
-      rw [if_neg ht, if_neg (by omega)]
+      rw [ite_eq_right ht, ite_eq_right (by omega)]
       have hv : cycleAt s v = cycleAt s t + (v - t) := by unfold cycleAt gregorianCycle msPerDay at *; omega
       exact tail.next_const _ _ (by omega) (by omega)
 

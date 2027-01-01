@@ -150,7 +150,10 @@ private theorem unitsOfUtf8_string (s : String) (out : List UInt16) :
     | nil => rfl
     | cons c cs ih =>
       rw [List.flatMap_cons, unitsOfUtf8_encodeChar, ih, List.flatMap_cons, List.reverse_append, List.append_assoc]
-  rw [← String.utf8Encode_toList (b := s), List.utf8Encode, List.toList_data_toByteArray, go]
+  have bytes : s.toByteArray.data.toList = s.toList.flatMap String.utf8EncodeChar := by
+    rw [← String.utf8Encode_toList (b := s)]
+    simp only [List.utf8Encode, List.toList_data_toByteArray]
+  rw [bytes, go]
 
 /-- `ofString` over the scalar values of its argument (§1): each one encoded
 by `encodeChar`, in order. -/

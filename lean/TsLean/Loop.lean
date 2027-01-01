@@ -90,7 +90,9 @@ theorem run_eq_none_of_invariant {ε σ ρ : Type} (body : σ → JsResult ε (S
     have hle := csup_le (x := (none : JsResult ε (Ctl ρ × σ))) hc
       (fun y hy => by rw [h y hy hs]; exact PartialOrder.rel_refl)
     exact PartialOrder.rel_antisymm hle FlatOrder.rel.bot
-  · intro r ih s hs
+  · intro r
+    intros
+    rename_i ih s hs
     obtain ⟨s', hs', hb⟩ := hstep s hs
     show (body s >>= _) = none
     rw [hb]
@@ -111,7 +113,9 @@ theorem monotone_run {γ : Sort w} {ε σ ρ : Type} [PartialOrder γ]
     · apply admissible_pi_apply (fun s v => v ⊑ run (body g₂) s)
       intro s c hc h
       exact csup_le hc h
-    · intro r ih s
+    · intro r
+      intros
+      rename_i ih s
       rw [run.eq_def (body g₂) s]
       let k := fun (r : σ → JsResult ε (Ctl ρ × σ)) (step : Step σ ρ) =>
         match step with
@@ -391,7 +395,9 @@ theorem run_sat_partial (body : σ → JsResult ε (Step σ ρ))
     apply Lean.Order.admissible_flatOrder
     intro _
     exact trivial
-  · intro f ih s hs
+  · intro f
+    intros
+    rename_i ih s hs
     have hb := hbody s hs
     show Sat ok err True (body s >>= _)
     rw [Sat_bind]

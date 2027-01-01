@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lean canary (T-P1-11, EL-PROC-02): build TsLean and TsLean.Examples on a
+# Lean canary (T-P1-11, EL-PROC-02): build TsLean, TsLean.Examples and TsLean.Tests on a
 # CANDIDATE toolchain, off the verification path, and report pass/fail with a
 # deprecation-warning count.
 #
@@ -83,7 +83,7 @@ cd "$TMP" || exit 1
 BUILD_LOG="$TMP/build.log"
 # The temp dir's lean-toolchain makes the elan lake shim use exactly the
 # candidate toolchain; nothing in $REPO is touched.
-lake build TsLean TsLean.Examples >"$BUILD_LOG" 2>&1
+lake build TsLean TsLean.Examples TsLean.Tests >"$BUILD_LOG" 2>&1
 ENDED=$?
 if [ "$ENDED" -eq 0 ]; then RESULT=pass; else RESULT=fail; fi
 

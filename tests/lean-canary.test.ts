@@ -14,7 +14,7 @@ for (const dir of ["scripts/lib", "lean", "bin"]) mkdirSync(join(root, dir), { r
 for (const script of ["lean-canary.sh", "canary-known.mjs", "lib/handed-over.mjs"]) cpSync(join(REPO, "scripts", script), join(root, "scripts", script))
 writeFileSync(join(root, "lakefile.toml"), "")
 writeFileSync(join(root, "bin/elan"), "#!/bin/sh\nexit 0\n", { mode: 0o755 })
-writeFileSync(join(root, "bin/lake"), '#!/bin/sh\ncat "$LOG"\nexit "$LAKE_EXIT"\n', { mode: 0o755 })
+writeFileSync(join(root, "bin/lake"), '#!/bin/sh\necho "$*" > "$LOG.asked"\ncat "$LOG"\nexit "$LAKE_EXIT"\n', { mode: 0o755 })
 
 const RC2 = "leanprover/lean4:v4.38.0-rc2"
 const failed = (module: string, ...errors: string[]): string => `✖ [23/63] Building ${module} (2.3s)\ntrace: .> lean ${module}\n${errors.join("\n")}\n`
@@ -90,6 +90,11 @@ describe("the known failure of the Lean canary (T-P6-501)", () => {
     const { code, out } = canary({ exit: 0, log: "" })
     expect(out).toContain(`lean-canary: T-P6-7 can start: ${RC2} passes`)
     expect(code).toBe(1)
+  })
+
+  it("asks lake for the library, its examples and its tests", () => {
+    canary()
+    expect(readFileSync(join(root, "log.asked"), "utf8")).toBe("build TsLean TsLean.Examples TsLean.Tests\n")
   })
 
   it("without a known failure a build is green and a failure red", () => {

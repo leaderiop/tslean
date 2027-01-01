@@ -108,17 +108,17 @@ def calledOnce (f : γ) (call : γ → JsResult ε β)
   pure f
 
 /-- What an object read by index holds below its `length` (ECMA-262 §23.1.2.1
-steps 7 to 12): the value `given` has at the index, or `absent`. ToLength
+steps 7 to 12): the value `entries` has at the index, or `absent`. ToLength
 (§7.1.20) of a fraction is not computed by the model; an array of more than
 2^32 - 1 elements is a RangeError (§10.4.2.2) before any of them is read. -/
-def indices (length : JsNum) (given : List (Nat × α)) (absent : α) :
+def indices (length : JsNum) (entries : List (Nat × α)) (absent : α) :
     JsResult ε (List α) :=
   match length with
   | .frac _ => failModel .nonIntegral
   | .nan | .negZero | .posInf | .negInf => pure []
   | .int n =>
       if n > 4294967295 then pure []
-      else pure ((List.range n.toNat).map fun i => (given.lookup i).getD absent)
+      else pure ((List.range n.toNat).map fun i => (entries.lookup i).getD absent)
 
 /-- The positions at which `replace` (ECMA-262 §22.1.3.19, the first) and
 `replaceAll` (§22.1.3.20, `all`: each one after the end of the last) replace the

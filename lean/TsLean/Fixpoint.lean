@@ -86,7 +86,7 @@ theorem whileLoop_eq_whileSpec {σ ε : Type} (guard : σ → Bool) (body : σ �
   | succ k ih =>
     intro s hμ
     by_cases hguard : guard s
-    · rw [whileLoop.eq_def, whileSpec, if_pos hguard, if_pos hguard]
+    · rw [whileLoop.eq_def, whileSpec, ite_eq_left hguard, ite_eq_left hguard]
       cases hb : body s with
       | none => rfl
       | some a =>
@@ -120,13 +120,13 @@ theorem whileSpec_pure {σ ε : Type} (guard : σ → Bool) (body : σ → JsRes
   | succ k ih =>
     intro s
     by_cases hguard : guard s
-    · rw [whileSpec, if_pos hguard]
+    · rw [whileSpec, ite_eq_left hguard]
       obtain ⟨v, hv⟩ := hbody s hguard
       obtain ⟨w, hw⟩ := ih v
       rw [hv]
       simp only [pure_bind]
       exact ⟨w, hw⟩
-    · rw [whileSpec, if_neg hguard]
+    · rw [whileSpec, ite_eq_right hguard]
       exact ⟨s, rfl⟩
 
 /-- **Termination** (`terminates_of_measure` style): if the body never
@@ -152,7 +152,7 @@ theorem whileLoop_run_ne_none {σ ε : Type} (guard : σ → Bool) (body : σ �
       intro s
       rw [whileSpec]
       by_cases hguard : guard s
-      · rw [if_pos hguard]
+      · rw [ite_eq_left hguard]
         cases hb : body s with
         | none => exact absurd hb (hbody s hguard)
         | some a =>
@@ -165,7 +165,7 @@ theorem whileLoop_run_ne_none {σ ε : Type} (guard : σ → Bool) (body : σ �
           | ok v =>
             show ExceptT.run (whileSpec guard body k v) ≠ none
             exact ih v
-      · rw [if_neg hguard]
+      · rw [ite_eq_right hguard]
         simp
   exact hgen (μ s) s
 
