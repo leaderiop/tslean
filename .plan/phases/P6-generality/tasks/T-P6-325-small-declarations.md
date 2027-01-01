@@ -3,7 +3,7 @@ id: T-P6-325
 title: "Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-rev-430
 claimed_at: 2026-12-31T18:36Z
 size: M
@@ -86,10 +86,10 @@ let limit = 10                          // never written: E231
 3. The Lean module name is escaped as other names are; two files never get one name.
 
 ## Acceptance criteria
-- [ ] five fixtures equal Node
-- [ ] `npx vitest run packages/front/test/small-declarations.test.ts packages/translate/test/small-declarations.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
-- [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
+- [x] five fixtures equal Node
+- [x] `npx vitest run packages/front/test/small-declarations.test.ts packages/translate/test/small-declarations.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
+- [x] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Pitfalls
@@ -123,6 +123,22 @@ let limit = 10                          // never written: E231
 
 ### 2027-01-01T01:01Z · obj-O1-rev-430 · touches + one older test and its fixture
 - Whole `front` was red in `derived-class-constructor.test.ts`: it pinned the old refusal of a class with a default or a pattern in its constructor. The comment of its fixture said the same.
+
+### 2027-01-01T02:20Z · obj-O1-rev-430 · claimed → review
+- **Did**: the five forms are extracted, each with the value of Node. A constructor whose parameter has a default or a pattern; a default function without a name, called through an import; a type alias or an interface declared in a body; a module `let` that nothing writes; a file with a name that Lean keeps for itself (`shapes.ts`), which gets a `_`. Rules in `default-params.ts`, `module.ts`, `stmt.ts`, `written-names.ts`, `async.ts` and `lean-names.ts`; CCR-EL-788.
+- **Who wrote what**: obj-O3 (a92d7a85af4dcdf1b) wrote most of the code of the five forms (9136ddcd4). Mine are the tests, the repairs found by them and by the reviewer, the older tests, the specification, the samples and the recordings.
+- **Still refused, each for a reason that holds**: `let x = null` (E100; its twin with `const` is extracted), a module `let` or `const` that takes a value apart (E230), a local interface that names itself (E116) and such an alias (E118), a generic default function without a name (E122), an error class whose constructor has a default (E121), a class derived from a base whose constructor has a default or a pattern (E121).
+- **Not closed here**: `exports.n = 2` in a CommonJS file writes an `export let` in a way this rule does not see; that is the stated gap of T-P6-609.
+- **Mutants**: 21 of 21 of mine and 10 of 10 of the reviewer killed, all before the last rebase. They were not run again.
+- **Older tests changed**: those that pinned an old refusal or the name `<anonymous>`: `held-early`, `overload-implementations`, `regexp-constants`, `destructuring-parameters`, `derived-class-constructor`, `oracle-build`, `verify`, `layout-problems`, `mutation-names-lean-names`.
+- **Whole suites, on 19bc608b8 (before the last rebase)**: `translate` green, 447 files, 5,809 tests. `front` **red in two tests** of 381 files: `derived-class-constructor` pinned an old refusal, and a configuration of my own test was not written with `programConfig`. Both are repaired in a22599afd. The source of this task has the same patch on a22599afd (`git patch-id` b0319f6fe5f42c98), and main changed none of its six source files in between; main did change 32 other source files. Whole `front` and `translate` have not run on a22599afd; T-P6-330, which stands on it and adds only texts, has both in the queue, and the gate of the landing place runs them on the joined head.
+- **On the rebased source**: the two repaired files and `program-config` green; 15 related test files green on 87a0f0137, with the unsound programs (26) and the false theorems (11).
+- **Single files on 19bc608b8, before the rebase**: `cli`: `oracle-build` 36, `verify` 47, `cross-module-ref` 8, `extract` 9; `tests`: `census-generality` 58, `spec-changes` 60; all green.
+- **On a22599afd**: green are static-steps, source-readers, gate-readers, `record-tsir --check` (603 recordings), `gen-tsir-goldens --check` (54 goldens), the census of `generality`, `construct-coverage` 9 and `deep-types-cost` 9. The reviewer ran the two small-declarations files, `derived-class-constructor` and `program-config` there, 44 of 44.
+- **Generated files**: two recordings made again after the rebase (32a5cfbf, 4db9ee96), the one of `derived-class-constructor` (55cb016b), the census of `generality`. `run-generators` and `run-generators --long` are green on a22599afd; the two censuses of qadi moved and are in 4e31f6bc0: `permissionProvenance` is refused E214 and `diffTraces` E118, where both were E230 before, and one type of `TraceDiff.ts` more is translated and accepted by Lean. Extracted functions: 115 before and after.
+- **Not run**: `pnpm check` (left to the sentinel), whole `cli`, whole `drt`, `compare-outputs`.
+- **For the landing**: the base is cddaf737e. T-P6-356 and T-P6-792 are on main since, so recordings and censuses that both change have to be made again.
+- **Baseline-only**: no.
 
 ### 2027-01-01T04:15Z · obj-O1-rev-430 · touches + the analysis of module state
 - `module-init.ts`: it calls a default export without a name `default`, as its declaration is called. Found at landing place 1, with a crash of T-P6-511 that the joined tree showed.
