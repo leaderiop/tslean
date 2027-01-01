@@ -690,7 +690,7 @@ function walkRecords(x: unknown, ty: TsirType | null, types: TypeTable, { start,
     for (const f of held.fields) if (f.name in o) walk(o[f.name], f.type, step(at, `.${f.name}`))
   }
   for (let next = open.pop(); next !== undefined; next = open.pop()) {
-    visit(...next)
+    visit(next[0], next[1], next[2], next[3])
     // The parts of one value come before what stands after it.
     for (let i = parts.length - 1; i >= 0; i -= 1) open.push(parts[i]!)
     parts = []
