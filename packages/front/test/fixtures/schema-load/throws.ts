@@ -89,6 +89,8 @@ export const elementsOfABrand = S.Tuple([...(S.Tuple([S.String]).pipe(S.brand("B
 export const literalByCast = S.Literal(BIG as never as "a")
 export const literalOfAProduct = S.Literal(HUGE)
 export const multipleOfNone = S.Number.check(S.isMultipleOf(NONE))
+const boom = (): string => { throw new Error("made while the module loads") }
+export const nameOfAMethod = S.String.annotate({ meta: { [boom()]() { return 1 } } })
 export const recordOfDefault = S.Record(S.String, S.flip(S.String.pipe(S.withDecodingDefaultKey(Effect.succeed("a")))))
 export const recordTwice = S.Record(S.Literals(["a", "a"]), S.String)
 export const recordTwiceBelow = S.Record(S.Union([S.Literal("a"), S.Literals(["b", "a"])]), S.String)
