@@ -76,3 +76,13 @@ Paused by the coordinator on 2026-12-29; not to be claimed before the user decid
 - The study comes first and is sent before anything is built. It says what this costs, what the plain form cannot carry, what `lean4export` and the comparator do better, and what is still trusted at the end.
 - `touches`: the folder of the Lean adapter is now named file by file (D-19 V11), for the study only. What the build needs besides, `wall.ts` above all, comes after the study.
 - Protective only: the rows use changed words and small readers of our own.
+
+### 2027-01-01T16:45Z · obj-O9 · the study (nothing is built yet)
+- The design holds. Three programs: a **giver** behind the wall opens the compiled files and writes the declarations as plain data into one pipe; a **taker** of ours, which never opens such a file, reads that data strictly and writes fresh compiled files from it; the **judge** of today reads those, unchanged, and gives every declaration to the kernel.
+- Tried with a prototype outside git: 63,528 declarations are the same after the crossing, names of variables and metadata included. On our 47 proof modules the judge says the same of both, byte for byte, but for the time it took.
+- Metadata has to be carried: two modules may hold the same equation lemma, and Lean takes both only when the terms are equal with it.
+- Cost, processor time of giver and taker together: our proofs 1.5 s (3.3 MB of data), Lean's `Std` 18 s (40 MB). The judge takes 27 to 29 s on our proofs either way. Interpreted, the two need 18 s in the place of 1.5 s, so they are to be native programs.
+- A build of our proofs from the sources in a fresh folder: 8.4 s. T-P6-517 builds from copies already.
+- `lean4export` and the comparator are not usable as they are: the comparator needs a trusted statement beforehand; the exporter gives two terms that differ only in the names of variables the same names, and writes everything down to `Init` (699 MB for our proofs).
+- Still trusted at the end: the kernel and the toolchain, the taker and the judge, the wall, and `TsLean` with the generated library.
+- Waits for the coordinator: fresh files for the unchanged judge; native programs; a committed SHA-256 for the compiled files of `TsLean`; what stays the giver's word (line, module, filled extensions) may only make a result worse.
