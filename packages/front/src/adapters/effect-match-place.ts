@@ -11,7 +11,7 @@ import type { EffectName } from "./effect-types.ts"
 
 /** A `Match.type<T>()` or `Match.value(x)` with its `.pipe(…)`. `of`: the node of `T`, or `x`. */
 interface Matcher {
-  readonly kind: "type" | "value"
+  readonly by: "type" | "value"
   readonly of: Node
   readonly steps: readonly Node[]
 }
@@ -32,24 +32,24 @@ export function matcherAt(ctx: Pick<LowerContext, "adapter">, node: Node): Match
   if (pipe.kind !== SyntaxKind.PropertyAccessExpression || textOf(n(pipe)["name"] as Node) !== "pipe") return undefined
   const made = skipParentheses(calleeOf(pipe))
   if (made.kind !== SyntaxKind.CallExpression) return undefined
-  const kind = matchName(ctx, made)
-  if (kind !== "type" && kind !== "value") return undefined
-  const of = kind === "value" ? argumentsOf(made)[0] : (n(made)["typeArguments"] as readonly Node[] | undefined)?.[0]
-  return of === undefined ? undefined : { kind, of, steps: argumentsOf(node) }
+  const by = matchName(ctx, made)
+  if (by !== "type" && by !== "value") return undefined
+  const of = by === "value" ? argumentsOf(made)[0] : (n(made)["typeArguments"] as readonly Node[] | undefined)?.[0]
+  return of === undefined ? undefined : { by, of, steps: argumentsOf(node) }
 }
 
 export const refuse = (ctx: LowerContext, node: Node, why: string): Diagnostic => refuseExpr(ctx, "TSL-E401", node, why)
 
 /** Is `node` a `Match.type<T>().pipe(…)`: a function, whose arms nobody else can reach? */
-export const isMatcherFunction = (adapter: CheckerAdapter, node: Node): boolean => matcherAt({ adapter }, node)?.kind === "type"
+export const isMatcherFunction = (adapter: CheckerAdapter, node: Node): boolean => matcherAt({ adapter }, node)?.by === "type"
 
 /** A call of `Match` at any other place. */
 export function refuseMisplacedMatch(ctx: LowerContext, node: Node, name: EffectName): Diagnostic | undefined {
   const matcher = matcherAt(ctx, node)
   if (matcher === undefined && name.module !== "match") return undefined
-  return refuse(ctx, node, matcher?.kind === "type"
+  return refuse(ctx, node, matcher?.by === "type"
     ? "a `Match.type<T>().pipe(…)` is read as the value of a constant of a module"
-    : matcher?.kind === "value"
+    : matcher?.by === "value"
       ? "a `Match.value(x).pipe(…)` is read where its value is returned: give it a function of its own"
       : `\`Match.${name.name}\` is read in the \`.pipe(…)\` of a \`Match.value(x)\` or a \`Match.type<T>()\``)
 }

@@ -235,7 +235,7 @@ function givesUndefined(ctx: LowerContext, fn: Node): boolean {
 /** The statements of `return Match.value(x).pipe(…)`; `undefined` when the expression is another. */
 export function lowerReturnedMatch(ctx: LowerContext, node: Node): LoweredStatements | undefined {
   const matcher = matcherAt(ctx, node)
-  if (matcher?.kind !== "value") return undefined
+  if (matcher?.by !== "value") return undefined
   const read = armsOf(ctx, node, matcher.steps)
   if ("code" in read) return read
   const value = lowerExpr(ctx, matcher.of)
@@ -264,7 +264,7 @@ export interface MatcherFunction {
 export function matcherFunction(ctx: LowerContext, initializer: Node, name: Node): MatcherFunction | Diagnostic | undefined {
   const node = skipParentheses(initializer)
   const matcher = matcherAt(ctx, node)
-  if (matcher?.kind !== "type") return undefined
+  if (matcher?.by !== "type") return undefined
   const read = armsOf(ctx, node, matcher.steps)
   if ("code" in read) return read
   const declared = typeAt(ctx, name)
