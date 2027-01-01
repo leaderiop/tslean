@@ -45,7 +45,8 @@ describe("the declarations", () => {
     let started = 0
     for (const [file, how] of Object.entries(DECLARED)) {
       if (!("reads" in how)) continue
-      const { looks } = declaredList(REPO, tree, file, how)
+      // What is only `there` is not loaded from here, so it starts nothing beside it. Its text is no input of this file either.
+      const { looks } = declaredList(REPO, tree, file, { reads: how.reads })
       for (const script of looks.filter((name: string) => /^scripts\/.*\.mjs$/.test(name))) for (const [, to] of readFileSync(path.join(REPO, script), "utf8").matchAll(/import\.meta\.dirname, "([^"]+\.(?:mjs|c))"/g)) {
         started += 1
         const place = path.join(path.dirname(script), to!)
