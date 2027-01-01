@@ -1,0 +1,71 @@
+---
+id: T-P6-814
+title: "A Set or a Map of more than about 120 texts in a constant is refused, because Lean compares each text with all before it"
+phase: P6
+lane: translate
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-01T11:30Z
+size: M
+priority: normal
+depends_on: [T-P6-236]
+human_gate: null
+touches:
+  - "lean/TsLean.lean"
+  - "lean/TsLean/DistinctTexts.lean"
+  - "lean/TsLean/Map.lean"
+  - "lean/TsLean/Set.lean"
+  - "lean/TsLeanCorpus/Apps/**"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/model-run/costs.ts"
+  - "packages/translate/src/model-run/counters.ts"
+  - "packages/translate/src/model-run/values.ts"
+  - "packages/translate/src/model-run/library/keyed.ts"
+  - "packages/translate/test/constant-kernel-budget.test.ts"
+  - "packages/translate/test/constant-long-text.test.ts"
+  - "packages/translate/test/facade.test.ts"
+  - "packages/translate/test/mutation-emit-facade.test.ts"
+  - "packages/translate/test/table-of-texts.test.ts"
+  - "vitest.config.ts"
+  - "spec/components/015-jscollections-semantics.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/changes/CCR-EL-817.md"
+  - "spec/changes/CCR-EL-830.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: CCR-EL-830
+---
+
+# T-P6-814 — Tables of texts without a comparison of every pair
+
+> **Filed 2027-01-01 under PROTOCOL §16** (O7) by obj-O7, on the order of the coordinator. A table of 150 words is ordinary in real programs, and the budget of T-P6-236 refuses it.
+
+## Goal
+A module constant that reads a `Set`, a `Map` or an `Object.fromEntries` of 300 different texts is accepted, and Lean takes seconds for it at most.
+
+## Measured first
+Thousand million user instructions above an empty file, words of 6 letters, Lean 4.34.0:
+
+| words | 50 | 100 | 150 | 200 | 300 |
+|---|---|---|---|---|---|
+| `Set`, today | 2.0 | 6.7 | 13.9 | 23.8 | 51.7 |
+| `Set`, sorted once | 0.9 | 1.9 | 2.9 | 3.8 | 5.9 |
+| the same with one text twice | 2.1 | 6.9 | 14.5 | 24.7 | 52.4 |
+| `Map` with values, today | 2.1 | 6.9 | 14.3 | 24.3 | 52.3 |
+| `Map` with values, sorted once | 1.0 | 2.0 | 3.1 | 4.2 | 6.4 |
+
+A search tree is as good on mixed words, but takes five times as long as on mixed ones where 200 words are in order already, as tables often are.
+
+## Instructions
+1. `JsSet.ofTexts` and `JsMap.ofTexts`: a merge sort, a look at neighbours, and the list itself where all texts differ; otherwise the old form. A theorem for every list says that each is the old form, without a new axiom and without `native_decide`.
+2. The order of insertion stays what Node shows.
+3. The budget counts both cases at their measured price: a list with a text twice costs the sort and the old form.
+4. One row at 300 words, and the sizes 124 to 296 leave the list of refused tables in CCR-EL-817.
+
+## Not meant
+Number keys: a step of its own afterwards (NaN, -0 and fractions have to behave as today, with rows against Node). A sort by a function stays as it is.
+It changes `lean/`, so it lands in one round with other work on `lean/`.
+
+## Handoff
