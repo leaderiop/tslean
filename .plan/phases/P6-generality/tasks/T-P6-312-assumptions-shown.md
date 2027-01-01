@@ -3,7 +3,7 @@ id: T-P6-312
 title: "The report shows three assumptions a reader misses: a function argument that changes between calls, a caught stack overflow, and a module whose loading throws"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2026-12-31T11:29Z
 size: M
@@ -139,3 +139,14 @@ The summary of a function names the assumption its result depends on, where the 
 - **Ran on 9f7dbf1b5, exit 0:** `run-generators --long`, with an unchanged census. In the rebase one row of the generality report (`compare-versions`) was joined by hand; the gate compares it with a fresh run.
 - **Touches:** `check-plan --touches-diff` names files of T-P6-356, which is under this branch. Of this task's own files none is outside.
 - **Whole suites:** front, translate, cli and drt run in the hold of landing place 2 on 265206473, by order of the coordinator. Not run: `pnpm check`.
+
+### 2027-01-01T02:42Z · obj-O1-rev-430 · review → done (code 87f7e7b4a, head 69d5451cf)
+- **Verdict:** approved. I read the source, the specification and the tests, and the repair of `holdsFunction`.
+- **My own lines:** the closures that come to hold each other (2c591232a) are mine. a4acaf9379d5cf3d7 reviewed and accepted them; I did not judge them myself.
+- **What my review missed:** `holdsFunction` walked a type once for each path to it. The author found it through `deep-types-cost`, after my approval of 605f142c9, which I withdrew. In 87f7e7b4a each type is looked at once.
+- **Run by me:** the mutant that takes out the sort of the entries, killed by its row.
+- **The joined heads:** the lines of this task in the source and in `caught-overflow.test.ts` are the same on 2976c191f (main 46b0d716f and T-P6-355), where the gate ran. I read the two recordings that were made again over T-P6-537 in 36f80291c: they differ from the ones here only by the sentence of T-P6-537 and the hash of the content.
+- **Run by landing place 2 on 2976c191f, green:** whole `front` 22,907 of 22,907, `translate` 5,832 of 5,832, `cli` 3,052 of 3,052, `tsir` 2,709 of 2,709, the census of `generality` against a fresh run, the recordings, throw-free and features. `kept-library.test.ts` of `cli` ran over its time limit at first, and is 11 of 11 in its repeat.
+- **Run by the author on 87f7e7b4a:** 28 of 28 mutants killed, his gate parts and `record-tsir --check`.
+- **Open when this was written:** whole `drt`, without a red so far. The landing place merges only when it is green. Not run: `pnpm check`.
+- **Known and not closed here:** only the module-wide entry stands for a recursion that is given to a function whose own `try` catches, and for a `try` in a function that a recursion is given and calls at its end. For the second the author measured `f(13919)`: Node 13914, the model 13920. `main` has no entry for either today. T-P6-796 closes both.
