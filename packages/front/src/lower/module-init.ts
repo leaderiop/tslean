@@ -3721,10 +3721,24 @@ class ModuleInitAnalysis {
     const read = this.differs.get(unit.key)
     const differs = read === undefined ? "" : `. ${read.what} is not the code that was read (${read.differs}), so it counts as unknown`
     const { name } = unit.node as unknown as { readonly name?: Node }
-    // `export default { … }` has no name that a copy could be made by.
-    if (!handed || name === undefined) return differs
-    const copy = this.holdsPrimitives(name) ? `[...${unit.name}]` : this.flat(name) ? `{ ...${unit.name} }` : undefined
+    // `export default { … }` has no name that a copy could be made by, and a pattern has no single one.
+    if (!handed || name?.kind !== SyntaxKind.Identifier) return differs
+    const copy = this.forText(() => (this.holdsPrimitives(name) ? `[...${unit.name}]` : this.flat(name) ? `{ ...${unit.name} }` : undefined))
     return copy === undefined ? differs : `${differs}. Code that gets a copy, \`${copy}\`, cannot write ${unit.name} through it`
+  }
+
+  /** What only words a refusal that is already decided. Where the checker gives no answer there is no such text, and the refusal stays as it is: nothing else of the
+   * program hangs on the question. What the answer believes is no part of the verdict. */
+  private forText<A>(ask: () => A): A | undefined {
+    const believed = new Set(this.believes)
+    try {
+      return ask()
+    } catch (error) {
+      if (!(error instanceof CheckerPanicError)) throw error
+      return undefined
+    } finally {
+      for (const at of this.believes) if (!believed.has(at)) this.believes.delete(at)
+    }
   }
 
   /** Some code of `unit` runs code that the project puts on a built-in object: it can get each constant that the unit names. */
@@ -3759,7 +3773,7 @@ class ModuleInitAnalysis {
     const makes = `The program makes that name itself, at ${made.file}:${made.line}:${made.column}${makers.length === 1 ? "" : `, the first of ${makers.length} such places`}; where no place does, the reads are a condition of the claims and refuse nothing. `
     const why = `: it hands on \`${shown}\` (${where}), and nothing in the source says which member that is. Under the name "constructor" it can be the built-in Function, which makes code out of a text, and such code can write any object of the program. The program calls a value that the source does not show, at ${called.file}:${called.line}:${called.column}. ${counted}${makes}`
     // (Where nothing visibly calls one, the reads are a stated condition: `ModuleInitVerdict.reads`.)
-    if (read.kind === SyntaxKind.CallExpression && this.readByCall(read) === "description") {
+    if (read.kind === SyntaxKind.CallExpression && this.forText(() => this.readByCall(read)) === "description") {
       return why + "Two changes end this. Read the value itself under the key with `Reflect.get`, keep it in a `const v`, and use `v` only where `typeof v === \"string\"` holds (or another kind that is no function and no object). Or take the members from `Object.entries(o)`: it gives those that `o` has itself and that are enumerable, and Function is never one. A comparison with `undefined` needs no change"
     }
     return why + `Three changes end this. Test the value: \`const v = ${shown}\`, then use \`v\` only where \`typeof v === "string"\` holds (or another kind that is no function and no object). Read a list with \`.at(i)\`. Keep a dictionary in a \`Map\`. A value that ends in an operator or a template (\`+v\`, \`!!v\`) needs none. This is asked too where the source itself writes the list or the dictionary: what it holds is not followed`

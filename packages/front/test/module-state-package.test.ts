@@ -6,9 +6,11 @@ import { afterAll, describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { fileNodeLoads } from "../src/adapters/node-resolve.ts"
 import { extractTypeValid } from "../src/extract.ts"
+import { probeNativeReads } from "../src/tsapi.ts"
 import type { Extraction } from "./support/extract-cache.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
+import { wholeStack } from "./support/whole-stack.ts"
 
 shareChecker()
 
@@ -310,12 +312,60 @@ describe("a constant handed to code nobody shows (T-P6-467)", () => {
     ["an object", "{ x: 1 }"],
     ["a list", "[1, 2]"],
     ["a call", "Object.freeze([1, 2])"],
-    ["a conditional", "Math.random() > 2 ? { x: 1 } : { x: 2 }"],
+    ["a conditional", "[1].length > 2 ? { x: 1 } : { x: 2 }"],
     ["a class", "class { static x = 1 }"],
   ])("a default export without a name can be handed on: %s", async (_what, value) => {
     const e = await extract(write({ "src/k.ts": `export default ${value}\n`, "src/a.ts": `import K from "./k.ts"\n${from("on, put")}export function reg(): void { ${REFUSED} on((o) => { o.x = 2 }) }\n${go("put(K as any)")}` }))
     expect(e.outcomes.filter((o) => o.decl.includes("src/k.ts")).map((o) => o.status)).toEqual(["refused"])
     expect(e.program.diagnostics.filter((d) => d.message.includes("gets a copy"))).toEqual([])
+  })
+
+  it("a list that is taken apart and handed on names no copy: the pattern is no name", async () => {
+    const e = await extract(write({ "src/a.ts": `${from("on, put")}const [K] = [[1, 2]]\nexport function reg(): void { ${REFUSED} on((o) => { o.x = 2 }) }\n${go("put(K)")}` }))
+    expect(e.program.diagnostics.filter((d) => d.message.includes("gets a copy"))).toEqual([])
+  })
+
+  // The refusal is decided before its text is made. So no answer that the text asks for can end the extraction, or change what is refused and why.
+  it.each([
+    ["an object", "const K = { x: 1 }"],
+    ["an object with a spread and a name", "const a = { y: 1 }\nconst x = 2\nconst K = { ...a, x }"],
+    ["a list", "const K = [1, 2]"],
+    ["a list of a union", 'const K: readonly ("a" | "b")[] = ["a", "b"]'],
+    ["what a function makes", "const make = () => [1, 2]\nconst K = make()"],
+  ])("a checker that gives no answer for the text of the way out takes only that text away: %s", async (_what, constant) => {
+    const dir = write({ "src/a.ts": `${from("on, put")}${constant}\nexport const read = (): number => 1 + (K === undefined ? 1 : 0)\nexport const seven = (): number => 7\nexport function reg(): void { ${REFUSED} on((o) => { o.x = 2 }) }\n${go("put(K)")}` })
+    /** `at`: which of the questions of the text panics. */
+    const run = async (at: number, how?: "none"): Promise<{ readonly e: Extraction; readonly asked: number }> => {
+      let asked = 0
+      probeNativeReads(() => {
+        if (!/\bwayOut\b/.test(wholeStack()) || asked++ !== at) return
+        if (how === undefined) throw new Error("injected checker panic")
+        return how
+      })
+      try {
+        return { e: await extract(dir), asked }
+      } finally {
+        probeNativeReads(undefined)
+      }
+    }
+    const hint = /\. Code that gets a copy, `[^`]*`, cannot write K through it$/
+    const { e: whole, asked } = await run(-1)
+    expect(asked).toBeGreaterThan(1)
+    expect(message(whole)).toMatch(hint)
+    const said = (e: Extraction): readonly string[] => e.program.diagnostics.map((d) => `${d.code} ${d.message.replace(hint, "")}`)
+    const noted = (e: Extraction): string => JSON.stringify(e.program.modules.flatMap((m) => m.assumptions))
+    const without: number[] = []
+    for (let at = 0; at < asked; at++) {
+      const { e } = await run(at)
+      if (/does not run that code$/.test(message(e)!)) without.push(at)
+      expect([e.outcomes, said(e), noted(e)], `question ${at}`).toEqual([whole.outcomes, said(whole), noted(whole)])
+      if (without.at(-1) !== at) continue
+      const none = (await run(at, "none")).e
+      expect([none.outcomes, said(none), noted(none)], `question ${at}, no answer`).toEqual([whole.outcomes, said(whole), noted(whole)])
+    }
+    // The analysis runs more than once, and the text of the first run is shown: each question of that run takes it away.
+    expect(without.length).toBeGreaterThan(1)
+    expect(without).toEqual(without.map((_, i) => i))
   })
 })
 
