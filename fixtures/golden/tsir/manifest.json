@@ -1517,6 +1517,66 @@
   ],
   "realmReliances": [
     {
+      "decl": "v:apps/field-path-project.ts#project",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.project.1",
+      "span": {
+        "file": "apps/field-path-project.ts",
+        "start": 6668,
+        "end": 6716,
+        "line": 130,
+        "column": 18
+      }
+    },
+    {
+      "decl": "v:apps/field-path-project.ts#projectRec",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.projectRec.1",
+      "span": {
+        "file": "apps/field-path-project.ts",
+        "start": 5206,
+        "end": 5214,
+        "line": 99,
+        "column": 24
+      }
+    },
+    {
+      "decl": "v:apps/field-path-project.ts#projectRec",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.projectRec.2",
+      "span": {
+        "file": "apps/field-path-project.ts",
+        "start": 5237,
+        "end": 5257,
+        "line": 99,
+        "column": 55
+      }
+    },
+    {
+      "decl": "v:apps/field-path-project.ts#projectRec",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.projectRec.3",
+      "span": {
+        "file": "apps/field-path-project.ts",
+        "start": 6206,
+        "end": 6235,
+        "line": 118,
+        "column": 28
+      }
+    },
+    {
+      "decl": "v:apps/field-path-project.ts#projectRec",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.projectRec.4",
+      "span": {
+        "file": "apps/field-path-project.ts",
+        "start": 6274,
+        "end": 6290,
+        "line": 120,
+        "column": 16
+      }
+    },
+    {
       "decl": "v:apps/payment-service.ts#withStoredReceipt",
       "assumption": "a:realm.6",
       "id": "a:realm.6.withStoredReceipt.1",
@@ -1529,6 +1589,30 @@
       }
     },
     {
+      "decl": "v:apps/simplify-policy.ts#flattenAllOf",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.flattenAllOf.1",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 3584,
+        "end": 3653,
+        "line": 75,
+        "column": 29
+      }
+    },
+    {
+      "decl": "v:apps/simplify-policy.ts#flattenAnyOf",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.flattenAnyOf.1",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 4020,
+        "end": 4089,
+        "line": 88,
+        "column": 29
+      }
+    },
+    {
       "decl": "v:apps/simplify-policy.ts#simplify",
       "assumption": "a:realm.6",
       "id": "a:realm.6.simplify.1",
@@ -1538,6 +1622,78 @@
         "end": 4872,
         "line": 109,
         "column": 12
+      }
+    },
+    {
+      "decl": "v:apps/simplify-policy.ts#simplify",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.simplify.2",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 5129,
+        "end": 5175,
+        "line": 116,
+        "column": 25
+      }
+    },
+    {
+      "decl": "v:apps/simplify-policy.ts#simplify",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.simplify.3",
+      "span": {
+        "file": "apps/simplify-policy.ts",
+        "start": 5448,
+        "end": 5494,
+        "line": 123,
+        "column": 25
+      }
+    },
+    {
+      "decl": "v:apps/unknown-questions.ts#forgotten",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.forgotten.1",
+      "span": {
+        "file": "apps/unknown-questions.ts",
+        "start": 7189,
+        "end": 7191,
+        "line": 111,
+        "column": 117
+      }
+    },
+    {
+      "decl": "v:apps/unknown-questions.ts#plain",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.plain.1",
+      "span": {
+        "file": "apps/unknown-questions.ts",
+        "start": 6891,
+        "end": 6899,
+        "line": 107,
+        "column": 79
+      }
+    },
+    {
+      "decl": "v:apps/unknown-questions.ts#plain",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.plain.2",
+      "span": {
+        "file": "apps/unknown-questions.ts",
+        "start": 6918,
+        "end": 6934,
+        "line": 107,
+        "column": 106
+      }
+    },
+    {
+      "decl": "v:apps/unknown-questions.ts#stillPlain",
+      "assumption": "a:realm.6",
+      "id": "a:realm.6.stillPlain.1",
+      "span": {
+        "file": "apps/unknown-questions.ts",
+        "start": 7006,
+        "end": 7014,
+        "line": 108,
+        "column": 72
       }
     }
   ],

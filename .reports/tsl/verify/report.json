@@ -2873,6 +2873,186 @@
     },
     {
       "decls": [
+        "v:apps/simplify-policy.ts#flattenAllOf"
+      ],
+      "id": "a:realm.6.flattenAllOf.1",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 29,
+        "file": "fixtures/apps/simplify-policy.ts",
+        "line": 75
+      },
+      "statement": "v:apps/simplify-policy.ts#flattenAllOf relies on realm assumption 6 (declared properties are own, enumerable data properties): `flat` is decided by the static type, so a value typed `Policy[]` is an array, never a function or another object that has the members of one (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/simplify-policy.ts#flattenAnyOf"
+      ],
+      "id": "a:realm.6.flattenAnyOf.1",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 29,
+        "file": "fixtures/apps/simplify-policy.ts",
+        "line": 88
+      },
+      "statement": "v:apps/simplify-policy.ts#flattenAnyOf relies on realm assumption 6 (declared properties are own, enumerable data properties): `flat` is decided by the static type, so a value typed `Policy[]` is an array, never a function or another object that has the members of one (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/unknown-questions.ts#forgotten"
+      ],
+      "id": "a:realm.6.forgotten.1",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/unknown-questions.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 117,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 111
+      },
+      "statement": "v:apps/unknown-questions.ts#forgotten relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `string[]` is an array, never a function or another object that has the members of one (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/unknown-questions.ts#plain"
+      ],
+      "id": "a:realm.6.plain.1",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/unknown-questions.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 79,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 107
+      },
+      "statement": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/unknown-questions.ts#plain"
+      ],
+      "id": "a:realm.6.plain.2",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/unknown-questions.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 106,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 107
+      },
+      "statement": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/field-path-project.ts#project"
+      ],
+      "id": "a:realm.6.project.1",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 18,
+        "file": "fixtures/apps/field-path-project.ts",
+        "line": 130
+      },
+      "statement": "v:apps/field-path-project.ts#project relies on realm assumption 6 (declared properties are own, enumerable data properties) through v:apps/field-path-project.ts#projectRec"
+    },
+    {
+      "decls": [
+        "v:apps/field-path-project.ts#projectRec"
+      ],
+      "id": "a:realm.6.projectRec.1",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 24,
+        "file": "fixtures/apps/field-path-project.ts",
+        "line": 99
+      },
+      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/field-path-project.ts#projectRec"
+      ],
+      "id": "a:realm.6.projectRec.2",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 55,
+        "file": "fixtures/apps/field-path-project.ts",
+        "line": 99
+      },
+      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/field-path-project.ts#projectRec"
+      ],
+      "id": "a:realm.6.projectRec.3",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/field-path-project.ts",
+        "line": 118
+      },
+      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/field-path-project.ts#projectRec"
+      ],
+      "id": "a:realm.6.projectRec.4",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/field-path-project.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 16,
+        "file": "fixtures/apps/field-path-project.ts",
+        "line": 120
+      },
+      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+    },
+    {
+      "decls": [
         "v:apps/simplify-policy.ts#simplify"
       ],
       "id": "a:realm.6.simplify.1",
@@ -2888,6 +3068,60 @@
         "line": 109
       },
       "statement": "v:apps/simplify-policy.ts#simplify relies on realm assumption 6 (declared properties are own, enumerable data properties): the first-position spread of l:rule (PolicyRule) is modelled as a copy of its declared fields; its result is not exact, so reflection over it stays refused (spec 007 §6)"
+    },
+    {
+      "decls": [
+        "v:apps/simplify-policy.ts#simplify"
+      ],
+      "id": "a:realm.6.simplify.2",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/simplify-policy.ts",
+        "line": 116
+      },
+      "statement": "v:apps/simplify-policy.ts#simplify relies on realm assumption 6 (declared properties are own, enumerable data properties) through v:apps/simplify-policy.ts#flattenAllOf"
+    },
+    {
+      "decls": [
+        "v:apps/simplify-policy.ts#simplify"
+      ],
+      "id": "a:realm.6.simplify.3",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/simplify-policy.ts",
+        "line": 123
+      },
+      "statement": "v:apps/simplify-policy.ts#simplify relies on realm assumption 6 (declared properties are own, enumerable data properties) through v:apps/simplify-policy.ts#flattenAnyOf"
+    },
+    {
+      "decls": [
+        "v:apps/unknown-questions.ts#stillPlain"
+      ],
+      "id": "a:realm.6.stillPlain.1",
+      "kind": "realm-reliance",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/unknown-questions.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 72,
+        "file": "fixtures/apps/unknown-questions.ts",
+        "line": 108
+      },
+      "statement": "v:apps/unknown-questions.ts#stillPlain relies on realm assumption 6 (declared properties are own, enumerable data properties) through v:apps/unknown-questions.ts#plain"
     },
     {
       "decls": [
@@ -22667,6 +22901,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -22788,6 +23023,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -35733,6 +35972,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -35817,6 +36057,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -36082,6 +36323,8 @@
         "a:realm.5",
         "a:realm.6",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -37418,6 +37661,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.forgotten.1",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -39798,6 +40042,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.plain.1",
+        "a:realm.6.plain.2",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -40096,6 +40342,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.stillPlain.1",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -42009,7 +42256,7 @@
       },
       {
         "path": "apps/field-path-project.ts",
-        "tsirHash": "f3eca99b4f7f9d42be5146e2042e2d5fb1e1febc0c2320be883df3e2702cceaa"
+        "tsirHash": "163b99e79547a0b1ea6f4e49748870fdb5449ff30c2d3e139179b3fe766eab2d"
       },
       {
         "path": "apps/field-path-shape.ts",
@@ -42161,7 +42408,7 @@
       },
       {
         "path": "apps/simplify-policy.ts",
-        "tsirHash": "d86fe90303c2b8bbcd0a3c6a2ae4b1f03f47c327e1a4468621e816a4e3aedb1a"
+        "tsirHash": "850bd00ebca07e963f3eb91f9e117d0ec7ba56e0147b890253d07dfe2217542c"
       },
       {
         "path": "apps/spec-claims.ts",
@@ -42173,7 +42420,7 @@
       },
       {
         "path": "apps/unknown-questions.ts",
-        "tsirHash": "d68d5e6a5af18b5fe09c54dc00a5b23ef38879153201bf17a1896452ef8ea648"
+        "tsirHash": "417c345231ae406abbb895060a1b6a2eaed97bee3cf900da77f5d630b2b9ffeb"
       },
       {
         "path": "apps/visible-fields.ts",
@@ -48400,6 +48647,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48448,6 +48699,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48497,6 +48752,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48555,6 +48814,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48620,6 +48883,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48669,6 +48937,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48718,6 +48991,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48767,6 +49045,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48816,6 +49099,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48865,6 +49153,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48914,6 +49207,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -48963,6 +49261,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -49012,6 +49315,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.project.1",
+        "a:realm.6.projectRec.1",
+        "a:realm.6.projectRec.2",
+        "a:realm.6.projectRec.3",
+        "a:realm.6.projectRec.4",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -82573,6 +82881,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -82627,6 +82936,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -82848,7 +83158,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -82913,7 +83227,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -82975,7 +83293,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83041,7 +83363,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83095,7 +83421,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83151,7 +83481,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83207,7 +83541,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83263,7 +83601,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83318,7 +83660,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83380,7 +83726,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83446,7 +83796,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83502,7 +83856,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83555,7 +83913,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83608,7 +83970,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83661,7 +84027,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83715,7 +84085,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83779,7 +84153,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83832,7 +84210,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83886,7 +84268,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -83949,7 +84335,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -84003,7 +84393,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -84067,7 +84461,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -84121,7 +84519,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -84176,7 +84578,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",
@@ -84238,7 +84644,11 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
+        "a:realm.6.flattenAllOf.1",
+        "a:realm.6.flattenAnyOf.1",
         "a:realm.6.simplify.1",
+        "a:realm.6.simplify.2",
+        "a:realm.6.simplify.3",
         "a:realm.7",
         "a:realm.8",
         "a:realm.9",

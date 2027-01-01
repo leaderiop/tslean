@@ -31,7 +31,7 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "f3eca99b4f7f9d42be5146e2042e2d5fb1e1febc0c2320be883df3e2702cceaa"
+      "tsirHash": "163b99e79547a0b1ea6f4e49748870fdb5449ff30c2d3e139179b3fe766eab2d"
     },
     {
       "path": "apps/field-path-shape.ts",
@@ -183,7 +183,7 @@
     },
     {
       "path": "apps/simplify-policy.ts",
-      "tsirHash": "d86fe90303c2b8bbcd0a3c6a2ae4b1f03f47c327e1a4468621e816a4e3aedb1a"
+      "tsirHash": "850bd00ebca07e963f3eb91f9e117d0ec7ba56e0147b890253d07dfe2217542c"
     },
     {
       "path": "apps/spec-claims.ts",
@@ -195,7 +195,7 @@
     },
     {
       "path": "apps/unknown-questions.ts",
-      "tsirHash": "d68d5e6a5af18b5fe09c54dc00a5b23ef38879153201bf17a1896452ef8ea648"
+      "tsirHash": "417c345231ae406abbb895060a1b6a2eaed97bee3cf900da77f5d630b2b9ffeb"
     },
     {
       "path": "apps/visible-fields.ts",
@@ -281,6 +281,10 @@
       "negative-zero": {
         "cases": 790,
         "outside": 48
+      },
+      "other-kind": {
+        "cases": 2574,
+        "outside": 255
       },
       "subnormal": {
         "cases": 693,
@@ -406,6 +410,10 @@
         "list-with-keys": {
           "cases": 40,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 31,
+          "outside": 0
         }
       }
     },
@@ -432,6 +440,10 @@
         },
         "list-with-keys": {
           "cases": 40,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 31,
           "outside": 0
         }
       }
@@ -483,6 +495,10 @@
         "negative-zero": {
           "cases": 17,
           "outside": 1
+        },
+        "other-kind": {
+          "cases": 29,
+          "outside": 0
         },
         "subnormal": {
           "cases": 19,
@@ -744,6 +760,10 @@
           "cases": 7,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 2
+        },
         "subnormal": {
           "cases": 15,
           "outside": 2
@@ -828,6 +848,10 @@
           "cases": 5,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
+        },
         "subnormal": {
           "cases": 8,
           "outside": 0
@@ -849,7 +873,13 @@
       "outside": {},
       "outOfModelRatio": 0,
       "divergences": 0,
-      "harness": 0
+      "harness": 0,
+      "situations": {
+        "other-kind": {
+          "cases": 28,
+          "outside": 0
+        }
+      }
     },
     {
       "key": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth",
@@ -916,6 +946,10 @@
         "list-with-keys": {
           "cases": 40,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 30,
+          "outside": 0
         }
       }
     },
@@ -943,6 +977,10 @@
         "list-with-keys": {
           "cases": 40,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 36,
+          "outside": 0
         }
       }
     },
@@ -969,6 +1007,10 @@
         },
         "list-with-keys": {
           "cases": 40,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 35,
           "outside": 0
         }
       }
@@ -1723,6 +1765,10 @@
           "cases": 14,
           "outside": 1
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 11
+        },
         "subnormal": {
           "cases": 10,
           "outside": 10
@@ -1791,6 +1837,10 @@
           "cases": 6,
           "outside": 1
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 13
+        },
         "subnormal": {
           "cases": 18,
           "outside": 18
@@ -1836,6 +1886,10 @@
           "cases": 5,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 18
+        },
         "subnormal": {
           "cases": 13,
           "outside": 12
@@ -1880,6 +1934,10 @@
         "negative-zero": {
           "cases": 7,
           "outside": 3
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 13
         },
         "subnormal": {
           "cases": 13,
@@ -1927,6 +1985,10 @@
           "cases": 8,
           "outside": 2
         },
+        "other-kind": {
+          "cases": 32,
+          "outside": 6
+        },
         "subnormal": {
           "cases": 11,
           "outside": 2
@@ -1968,6 +2030,10 @@
         },
         "negative-zero": {
           "cases": 7,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 30,
           "outside": 0
         },
         "subnormal": {
@@ -2057,6 +2123,10 @@
           "cases": 14,
           "outside": 1
         },
+        "other-kind": {
+          "cases": 24,
+          "outside": 2
+        },
         "subnormal": {
           "cases": 10,
           "outside": 2
@@ -2086,6 +2156,10 @@
       "situations": {
         "key-order": {
           "cases": 49,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 28,
           "outside": 0
         },
         "undefined-key": {
@@ -2150,6 +2224,10 @@
           "cases": 59,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
+        },
         "subnormal": {
           "cases": 2,
           "outside": 0
@@ -2202,6 +2280,10 @@
           "cases": 1,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
+        },
         "subnormal": {
           "cases": 2,
           "outside": 0
@@ -2235,6 +2317,10 @@
         },
         "negative-zero": {
           "cases": 1,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         },
         "subnormal": {
@@ -2301,6 +2387,10 @@
         },
         "negative-zero": {
           "cases": 4,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         },
         "subnormal": {
@@ -2373,6 +2463,10 @@
           "cases": 3,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
+        },
         "subnormal": {
           "cases": 2,
           "outside": 0
@@ -2410,6 +2504,10 @@
         },
         "negative-zero": {
           "cases": 1,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         },
         "subnormal": {
@@ -2484,6 +2582,10 @@
         },
         "negative-zero": {
           "cases": 4,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         },
         "subnormal": {
@@ -2685,6 +2787,10 @@
         "list-with-keys": {
           "cases": 40,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -2710,6 +2816,10 @@
           "outside": 0
         },
         "list-with-keys": {
+          "cases": 40,
+          "outside": 0
+        },
+        "other-kind": {
           "cases": 40,
           "outside": 0
         }
@@ -2832,6 +2942,10 @@
         "key-order": {
           "cases": 50,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -2850,6 +2964,10 @@
       "situations": {
         "key-order": {
           "cases": 50,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -2878,6 +2996,10 @@
         "list-with-keys": {
           "cases": 40,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 37,
+          "outside": 0
         }
       }
     },
@@ -2897,6 +3019,10 @@
         "key-order": {
           "cases": 50,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -2915,6 +3041,10 @@
       "situations": {
         "list-with-keys": {
           "cases": 21,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 22,
           "outside": 0
         }
       }
@@ -2938,6 +3068,10 @@
         },
         "list-with-keys": {
           "cases": 18,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 29,
           "outside": 0
         }
       }
@@ -2973,6 +3107,10 @@
         },
         "negative-zero": {
           "cases": 6,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 22,
           "outside": 0
         },
         "subnormal": {
@@ -3018,6 +3156,10 @@
           "cases": 5,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 25,
+          "outside": 0
+        },
         "subnormal": {
           "cases": 3,
           "outside": 0
@@ -3048,6 +3190,10 @@
         "list-with-keys": {
           "cases": 18,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 20,
+          "outside": 0
         }
       }
     },
@@ -3077,6 +3223,10 @@
         "negative-zero": {
           "cases": 16,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 28,
+          "outside": 8
         },
         "subnormal": {
           "cases": 12,
@@ -3115,6 +3265,10 @@
         },
         "negative-zero": {
           "cases": 6,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         },
         "subnormal": {
@@ -3158,6 +3312,10 @@
           "cases": 10,
           "outside": 4
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 12
+        },
         "subnormal": {
           "cases": 13,
           "outside": 11
@@ -3199,6 +3357,10 @@
           "cases": 8,
           "outside": 2
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 11
+        },
         "subnormal": {
           "cases": 11,
           "outside": 7
@@ -3236,6 +3398,10 @@
           "cases": 7,
           "outside": 1
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 6
+        },
         "subnormal": {
           "cases": 10,
           "outside": 9
@@ -3272,6 +3438,10 @@
         "negative-zero": {
           "cases": 10,
           "outside": 1
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 10
         },
         "subnormal": {
           "cases": 9,
@@ -3315,6 +3485,10 @@
           "cases": 5,
           "outside": 1
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 15
+        },
         "subnormal": {
           "cases": 8,
           "outside": 8
@@ -3357,6 +3531,10 @@
           "cases": 13,
           "outside": 3
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 17
+        },
         "subnormal": {
           "cases": 8,
           "outside": 8
@@ -3395,6 +3573,10 @@
           "cases": 5,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 22
+        },
         "subnormal": {
           "cases": 10,
           "outside": 10
@@ -3432,6 +3614,10 @@
         "negative-zero": {
           "cases": 3,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 8
         },
         "subnormal": {
           "cases": 2,
@@ -3474,6 +3660,10 @@
           "cases": 13,
           "outside": 3
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 6
+        },
         "subnormal": {
           "cases": 12,
           "outside": 8
@@ -3515,6 +3705,10 @@
           "cases": 9,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 7
+        },
         "subnormal": {
           "cases": 9,
           "outside": 6
@@ -3552,6 +3746,10 @@
           "cases": 7,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 8
+        },
         "subnormal": {
           "cases": 9,
           "outside": 5
@@ -3588,6 +3786,10 @@
         "negative-zero": {
           "cases": 7,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 11
         },
         "subnormal": {
           "cases": 6,
@@ -3634,6 +3836,10 @@
           "cases": 26,
           "outside": 3
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 5
+        },
         "subnormal": {
           "cases": 11,
           "outside": 1
@@ -3679,6 +3885,10 @@
           "cases": 27,
           "outside": 2
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 3
+        },
         "subnormal": {
           "cases": 14,
           "outside": 3
@@ -3722,6 +3932,10 @@
           "cases": 18,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
+        },
         "subnormal": {
           "cases": 5,
           "outside": 0
@@ -3763,6 +3977,10 @@
         },
         "negative-zero": {
           "cases": 7,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 15,
           "outside": 0
         },
         "subnormal": {
@@ -3810,6 +4028,10 @@
         },
         "negative-zero": {
           "cases": 5,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 24,
           "outside": 0
         },
         "undefined-key": {
@@ -3900,6 +4122,10 @@
         "list-with-keys": {
           "cases": 40,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 27,
+          "outside": 0
         }
       }
     },
@@ -3936,6 +4162,10 @@
         "key-order": {
           "cases": 76,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -3958,6 +4188,10 @@
         },
         "key-order": {
           "cases": 73,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -3982,6 +4216,10 @@
         "key-order": {
           "cases": 78,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -4005,6 +4243,10 @@
         "key-order": {
           "cases": 76,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -4027,6 +4269,10 @@
         },
         "key-order": {
           "cases": 100,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -4054,6 +4300,10 @@
         },
         "list-with-keys": {
           "cases": 40,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 31,
           "outside": 0
         }
       }
@@ -4360,6 +4610,10 @@
           "cases": 7,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 9
+        },
         "subnormal": {
           "cases": 10,
           "outside": 9
@@ -4404,6 +4658,10 @@
         "negative-zero": {
           "cases": 14,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 13
         },
         "subnormal": {
           "cases": 13,
@@ -4450,6 +4708,10 @@
           "cases": 6,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 8
+        },
         "subnormal": {
           "cases": 6,
           "outside": 4
@@ -4494,6 +4756,10 @@
         "negative-zero": {
           "cases": 8,
           "outside": 3
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 11
         },
         "subnormal": {
           "cases": 13,
@@ -4642,6 +4908,10 @@
           "cases": 3,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
+        },
         "subnormal": {
           "cases": 3,
           "outside": 0
@@ -4677,6 +4947,10 @@
           "cases": 2,
           "outside": 0
         },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
+        },
         "subnormal": {
           "cases": 5,
           "outside": 0
@@ -4703,6 +4977,10 @@
         "key-order": {
           "cases": 50,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -4721,6 +4999,10 @@
       "situations": {
         "key-order": {
           "cases": 50,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         }
       }
@@ -4741,6 +5023,10 @@
         "key-order": {
           "cases": 50,
           "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
+          "outside": 0
         }
       }
     },
@@ -4759,6 +5045,10 @@
       "situations": {
         "key-order": {
           "cases": 50,
+          "outside": 0
+        },
+        "other-kind": {
+          "cases": 40,
           "outside": 0
         }
       }

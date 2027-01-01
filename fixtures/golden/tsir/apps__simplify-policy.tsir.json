@@ -157,6 +157,30 @@
       }
     },
     {
+      "id": "a:realm.6.flattenAllOf.1",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#flattenAllOf relies on realm assumption 6 (declared properties are own, enumerable data properties): `flat` is decided by the static type, so a value typed `Policy[]` is an array, never a function or another object that has the members of one (spec 007 §6)",
+      "span": {
+        "column": 29,
+        "end": 3653,
+        "file": "apps/simplify-policy.ts",
+        "line": 75,
+        "start": 3584
+      }
+    },
+    {
+      "id": "a:realm.6.flattenAnyOf.1",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#flattenAnyOf relies on realm assumption 6 (declared properties are own, enumerable data properties): `flat` is decided by the static type, so a value typed `Policy[]` is an array, never a function or another object that has the members of one (spec 007 §6)",
+      "span": {
+        "column": 29,
+        "end": 4089,
+        "file": "apps/simplify-policy.ts",
+        "line": 88,
+        "start": 4020
+      }
+    },
+    {
       "id": "a:realm.6.simplify.1",
       "k": "realm",
       "note": "v:apps/simplify-policy.ts#simplify relies on realm assumption 6 (declared properties are own, enumerable data properties): the first-position spread of l:rule (PolicyRule) is modelled as a copy of its declared fields; its result is not exact, so reflection over it stays refused (spec 007 §6)",
@@ -166,6 +190,30 @@
         "file": "apps/simplify-policy.ts",
         "line": 109,
         "start": 4868
+      }
+    },
+    {
+      "id": "a:realm.6.simplify.2",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#simplify relies on realm assumption 6 (declared properties are own, enumerable data properties) through v:apps/simplify-policy.ts#flattenAllOf",
+      "span": {
+        "column": 25,
+        "end": 5175,
+        "file": "apps/simplify-policy.ts",
+        "line": 116,
+        "start": 5129
+      }
+    },
+    {
+      "id": "a:realm.6.simplify.3",
+      "k": "realm",
+      "note": "v:apps/simplify-policy.ts#simplify relies on realm assumption 6 (declared properties are own, enumerable data properties) through v:apps/simplify-policy.ts#flattenAnyOf",
+      "span": {
+        "column": 25,
+        "end": 5494,
+        "file": "apps/simplify-policy.ts",
+        "line": 123,
+        "start": 5448
       }
     },
     {
