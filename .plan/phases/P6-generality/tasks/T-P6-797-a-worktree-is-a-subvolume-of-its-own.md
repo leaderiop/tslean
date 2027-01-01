@@ -3,7 +3,7 @@ id: T-P6-797
 title: "A worktree is a btrfs subvolume of its own, so that it does not wait for the locks of all the others"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T22:05Z
 size: M
@@ -75,3 +75,11 @@ No root, no mount option, no change of the file system itself.
 - Runs, all in a subvolume: on dd6e79c20 all quick checks exit 0, the 22 test files that name a changed file 739 passed, `check-gate-readers.mjs --any` exit 0. The tests of the record machinery, the overlay and the tracer: 864 passed on 4f3e04ee7. The whole cli suite: 123 files, 3,044 passed, 9 of them run here and 114 reused. Without reuse, one after the other: `walled-build` 19, `walled-build-twice` 1, `build-store` 28, `kept-library` 11 passed. `build-beside`, `library-takes-no-part`, `proven-needs-extraction` and `verify-project` run while this is written; the reviewer gets their result by message
 - The last acceptance point can only be met after the move, and by the coordinator's order the move waits for `done`. The comparison is added here by a commit on main then.
 - Next: review. After the landing PROTOCOL §6 step 1 names the script.
+
+### 2027-01-01T00:25Z · obj-O7-rev-421 · review → done (code 8eb7fe5e4)
+- Read: the whole change, and again each rename, hard link and clone in `scripts/`, `packages/*/src` and `tools/`: both ends of every other one lie in one folder. Three acceptance points hold. The fourth, the rounds of place 1 before and after, can only be met after the move, which the coordinator lets wait for this verdict; the author adds it by a commit on main.
+- Records: the keys of all 1,295 test files, made on 8eb7fe5e4 in an ordinary worktree and in a subvolume. The answer is the same for each file: 1,201 would be reused in both.
+- `hand-mutants.mjs` killed with its guard after each of the 13 steps that touch a file, with the record on the same device and on another (26 runs): the file held its start version or the mutant each time, never half of one, and the next run put it back and left nothing beside it. With a planted fault (the original removed before the file is back) these runs are red.
+- Runs in a subvolume on 8eb7fe5e4: the files of this change, `gate-main-moved`, `gate-stages` and those that name `output-baseline.mjs`, 190/190.
+- Mutants by hand: 14, 9 killed. Left: "the original removed first" loses the start version when a run is killed in that moment; only my crash runs see it, a row for it is wished with the next change of that script. "The note after the file" leaves one file beside the target after a kill. "The note kept" and "the original kept" change nothing, since the record goes as a whole. "Clears also of the living" needs two that put back at once.
+- Found and repaired during the review: when git stopped halfway, the script ended with a raw error of `rmdir` and did not say what was left; the message of `gate.mjs` named the plain `pnpm install`, which stops in a subvolume; the files of a subvolume had the SELinux type `unlabeled_t`.
