@@ -48,3 +48,4 @@ The list is read whole before its lines.
 - **Did:** `holds` in `build-lock.ts` reads the list with one `cat`. Only the text of the note was wrong; who gets a lock does not depend on it.
 - **Branch:** tsl/O3-proc-locks.
 - **New row:** a `ls` of its own, which the shell calls between two lines, shortens the first line. Read line by line, the shell then names the one that waits. No time and no load is needed for it.
+- **b8684a15d in place of e2aae0c65:** the row takes `HOLDS` through the door `index.ts`; step 82-lean-seam had refused the direct import. Green on it: the static steps, and helper-ends, lean-toolchain, source-rows-guard and gates-on-the-repository (281 tests), and `check-gate-readers --any`.
