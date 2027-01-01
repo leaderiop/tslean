@@ -15,6 +15,7 @@ declare module "node:crypto" {
 
 declare module "node:os" {
   export function homedir(): string
+  export function arch(): string
 }
 
 declare module "node:path" {
@@ -34,7 +35,7 @@ declare module "node:child_process" {
 declare module "node:fs" {
   export function mkdirSync(path: string, options?: { readonly recursive?: boolean }): unknown
   export function realpathSync(path: string): string
-  export function writeFileSync(path: string, data: Uint8Array): void
+  export function writeFileSync(path: string, data: Uint8Array, options?: { readonly mode: number }): void
   export function renameSync(from: string, to: string): void
   export function openSync(path: string, flags: "r"): number
   export function fsyncSync(fd: number): void

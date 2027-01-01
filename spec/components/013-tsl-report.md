@@ -245,7 +245,16 @@ tries the wall before it builds anything: a probe behind it writes into each
 folder that is only read, and names its namespaces and all that is mounted there.
 Nothing may be mounted but what the wall was asked for, and what lies under it, the
 root itself, `/tmp`, `/proc` and `/dev`, must be new and not a file system that is
-mounted outside too. When one answer is not the right one
+mounted outside too. The probe also makes each call to the kernel's keyrings
+(`add_key`, `request_key`, `keyctl`), by every table of numbers that a 64-bit
+program can use: on x86-64 its own, that of x32 and that of the 32-bit x86. Each has to
+be answered with "not permitted" (T-P6-575). Whose filter refuses it does not
+matter, so a container that forbids these calls is as good as our own filter; a
+kernel without the table of the 32-bit x86 stops the program, and that holds too. On
+another machine than x86-64 there is no wall. For AArch64 the filter and the
+programs are written, but the programs were never run on such a machine, only read
+with a disassembler; so nothing shows that the trial works there, and it has no wall
+until somebody has run it. A 32-bit program is not tried; our filter refuses its calls. When one answer is not the right one
 there is no wall, and the build step fails with the reason; no code of the
 library runs. This is the case on every system but Linux (T-P6-550).
 

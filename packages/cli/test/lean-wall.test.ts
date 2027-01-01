@@ -1,5 +1,5 @@
 import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { arch, homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { parseVerifyArgs } from "../src/commands/verify.ts"
@@ -8,7 +8,7 @@ import type { NoWall, Wall } from "../src/lean/index.ts"
 import { workspaceMarks } from "../src/lean/judge.ts"
 import { proofBuild } from "../src/lean/package-copy.ts"
 import { importsOf } from "../src/lean/proof-build.ts"
-import { likelyCause, moreFilters, openWall } from "../src/lean/wall.ts"
+import { FORBIDDEN, likelyCause, openWall } from "../src/lean/wall.ts"
 import type { Walled } from "../src/lean/wall.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { ENV, REPO, exists, removeScratch, verifyInProcess } from "./support/verify-run.ts"
@@ -166,13 +166,125 @@ describe("the wall", () => {
     expect(readdirSync(reads)).toEqual([])
   })
 
-  it("a filter that this program had before is not taken for the one of the wall", () => {
-    const status = (mode: number, count?: number): string => `Name:\tsh\nSeccomp:\t${mode}\n${count === undefined ? "" : `Seccomp_filters:\t${count}\n`}Speculation_Store_Bypass:\tvulnerable\n`
-    const cases: readonly (readonly [string, string, boolean])[] = [
-      [status(0, 0), status(2, 1), true], [status(2, 1), status(2, 2), true], [status(0), status(2), true],
-      [status(2, 1), status(2, 1), false], [status(0, 0), status(0, 0), false], [status(2), status(2), false], ["", status(2), false], ["", status(2, 1), false], [status(0, 0), "", false],
-    ]
-    expect(cases.map(([here, behind]) => moreFilters(here, behind))).toEqual(cases.map(([, , wanted]) => wanted))
+  /** Filters of calls for the kernel, as a file for `bwrap`: `[code, jump if true, jump if false, value]`. */
+  const filterFile = (rules: readonly (readonly [number, number, number, number])[]): string => {
+    const file = join(folder(), "filter")
+    writeFileSync(file, Uint8Array.from(rules.flatMap(([code, yes, no, value]) => [code, 0, yes, no, value & 255, (value >>> 8) & 255, (value >>> 16) & 255, value >>> 24])))
+    return file
+  }
+  const ALLOW = [0x06, 0, 0, 0x7fff0000] as const
+  /** A `bwrap` that puts this filter in the place of ours. */
+  const withFilter = (file: string): string => `exec 9<'${file}'; exec /usr/bin/bwrap "$@"`
+  /** Runs what is asked under a filter of its own, as a container does. */
+  const under = (filter: string) => (each: Walled): ReturnType<typeof run> =>
+    run({ path: "/bin/sh", args: ["-c", 'exec 7<"$1"; shift; exec /usr/bin/bwrap --bind / / --dev-bind /dev /dev --seccomp 7 -- "$@"', "outer", filter, each.path, ...each.args], env: each.env })
+  /** The filter of the wall itself. */
+  const ours = (): string => {
+    const file = join(folder(), "filter")
+    instead(`cat <&9 > '${file}'; exit 1`)
+    refusal()
+    vi.unstubAllEnvs()
+    return file
+  }
+
+  it("is none where `bwrap` sets another filter than ours, which allows the calls", () => {
+    instead(withFilter(filterFile([ALLOW])))
+    expect(refusal()).toBe("the calls to the keyrings of the kernel are not refused behind it (add_key)")
+  })
+
+  it("under a filter from outside, which refuses the calls or allows them, it is one; and when that one refuses them, ours is not missed", () => {
+    const wallUnder = (filter: string): string => {
+      const wall = openWall({ reads: [folder()], run: under(filter) })
+      if (!("start" in wall)) return wall.reason
+      wall.close()
+      return "a wall"
+    }
+    const [refuses, allows] = [ours(), filterFile([ALLOW])]
+    expect([refuses, allows].map(wallUnder)).toEqual(["a wall", "a wall"])
+    instead(edited("/^--seccomp$/,/^9$/d"))
+    expect([refuses, allows].map(wallUnder)).toEqual(["a wall", "the calls to the keyrings of the kernel are not refused behind it (add_key)"])
+  })
+
+  /** Each call, by the machine type that the kernel tells a filter, and its number. */
+  const NUMBERS: Readonly<Record<string, readonly (readonly [string, number, number])[]>> = {
+    x64: [["add_key", 248], ["request_key", 249], ["keyctl", 250]].flatMap(([name, number]) => [
+      [`${name}`, 0xc000003e, Number(number)], [`${name} of x32`, 0xc000003e, 0x40000000 + Number(number)], [`${name} of the 32-bit x86`, 0x40000003, Number(number) + 38],
+    ] as const),
+    arm64: [["add_key", 0xc00000b7, 217], ["request_key", 0xc00000b7, 218], ["keyctl", 0xc00000b7, 219]],
+  }
+  it("each of the calls is tried", () => {
+    for (const [machine, calls] of Object.entries(NUMBERS)) expect(FORBIDDEN[machine]!.map((each) => each.name).sort()).toEqual(calls.map(([name]) => name).sort())
+  })
+  it.each(NUMBERS[arch()] ?? [])("is none where the filter lets %s through, and only that", (name, machineType, number) => {
+    const more = filterFile([[0x20, 0, 0, 4], [0x15, 0, 3, machineType], [0x20, 0, 0, 0], [0x15, 0, 1, number], ALLOW])
+    const joined = join(folder(), "joined")
+    writeFileSync(joined, Uint8Array.from([...readFileSync(more), ...readFileSync(ours())]))
+    instead(withFilter(joined))
+    const alone = join(folder(), "call")
+    const { old, program } = FORBIDDEN[arch()]!.find((each) => each.name === name)!
+    writeFileSync(alone, program, { mode: 0o755 })
+    // A kernel without the calls of the 32-bit x86 has nothing that a filter could let through.
+    if (old && runCommand("/bin/sh", ["-c", `'${alone}'; exit $?`]).code === 139) expect(openWall({ reads: [], run })).toHaveProperty("start")
+    else expect(refusal()).toBe(`the calls to the keyrings of the kernel are not refused behind it (${name})`)
+  })
+
+  /** What the trial says when the answer of a call is changed: `null` leaves it out. */
+  const answered = (call: number, code: number | null): string => {
+    const wall = openWall({ reads: [], run: (each) => {
+      const { exit, output } = run(each)
+      const line = new RegExp(`^call ${call} 42\\n`, "m")
+      expect(output).toMatch(line)
+      return { exit, output: output.replace(line, code === null ? "" : `call ${call} ${code}\n`) }
+    } })
+    if (!("start" in wall)) return wall.reason
+    wall.close()
+    return "a wall"
+  }
+  it("only \"not permitted\" counts: a program that did not start, was stopped or said nothing is no answer", () => {
+    const untried = (code: number | string): string => `it could not be tried whether the calls to the keyrings of the kernel are refused behind it (add_key: exit code ${code})`
+    expect([42, 43, 0, 1, 126, 127, 139, 159, null].map((code) => answered(0, code))).toEqual([
+      "a wall", "the calls to the keyrings of the kernel are not refused behind it (add_key)", ...[0, 1, 126, 127, 139, 159, "unknown"].map(untried),
+    ])
+  })
+  it.skipIf(arch() !== "x64")("a kernel without the calls of the 32-bit x86 stops the program that makes one, and that is as good", () => {
+    const old = FORBIDDEN["x64"]!.findIndex((each) => each.old)
+    expect([answered(old, 139), answered(old, 126)]).toEqual(["a wall", expect.stringContaining("exit code 126")])
+  })
+
+  /** Runs what is asked where no program of `dir` may be started. */
+  const noexec = (dir: string) => (each: Walled): ReturnType<typeof run> =>
+    run({ path: "/usr/bin/unshare", args: ["-rm", "/bin/sh", "-c", 'mount --bind "$1" "$1" && mount -o remount,bind,noexec "$1" || exit 9; shift; exec "$@"', "noexec", dir, each.path, ...each.args], env: each.env })
+  const still = folder()
+  const canMount = exists("/usr/bin/unshare") && noexec(still)({ path: "/bin/true", args: [], env: { PATH: "/usr/bin:/bin" } }).exit === 0
+  it.skipIf(!canMount)("is one where programs of the folder for temporary files may not be started", () => {
+    const dir = folder()
+    put(dir, { it: "#!/bin/sh\n" })
+    chmodSync(join(dir, "it"), 0o755)
+    expect(noexec(dir)({ path: "/bin/sh", args: ["-c", `'${dir}/it'; echo $?`], env: { PATH: "/usr/bin:/bin" } }).output).toMatch(/^126\n/)
+    vi.stubEnv("TMPDIR", dir)
+    const wall = openWall({ reads: [], run: noexec(dir) })
+    expect(wall).toHaveProperty("start")
+    ;(wall as Wall).close()
+  })
+
+  it.each([
+    ["whose calls the filter does not know", "riscv64", "its filter of calls knows x86-64 and AArch64, and this is riscv64"],
+    ["where the programs of the trial were never run", "arm64", "the programs that try its filter of calls were never run on a machine like this one (arm64), so nothing shows that it holds here"],
+  ])("is none on a machine %s", (_, machine, reason) => {
+    const real = Object.getOwnPropertyDescriptor(process, "arch")!
+    Object.defineProperty(process, "arch", { ...real, value: machine })
+    try {
+      expect(openWall({ reads: [], run: () => expect.unreachable() })).toEqual({ reason })
+    } finally {
+      Object.defineProperty(process, "arch", real)
+    }
+  })
+
+  // The machine code of both machines, as a disassembler reads it; only that of this machine is run here.
+  it("the program for AArch64 is the one that was read with a disassembler", () => {
+    const code = (i: number): readonly string[] => [...FORBIDDEN["arm64"]![i]!.program.slice(120)].map((byte) => byte.toString(16).padStart(2, "0")).join("").match(/.{8}/g)!
+    const rest = ["010000d4", "1f040031", "e0079f1a", "00a80011", "a80b80d2", "010000d4"]
+    expect([0, 1, 2].map(code)).toEqual(["281b80d2", "481b80d2", "681b80d2"].map((number) => ["000080d2", "010080d2", "020080d2", "030080d2", "040080d2", number, ...rest]))
   })
 
   it("is none where it shows the home of the user", () => {

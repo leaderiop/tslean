@@ -1,5 +1,5 @@
 import { lstatSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { arch, tmpdir } from "node:os"
 import { join } from "node:path"
 import { findProgram, onLinux } from "./adapter.ts"
 
@@ -102,20 +102,80 @@ function filterBytes(): Uint8Array {
   return bytes
 }
 
+/** A call that the filter forbids, and a program that makes it. */
+export interface ForbiddenCall {
+  readonly name: string
+  /** It goes by the table of the 32-bit x86. A kernel that has none stops the program instead. */
+  readonly old: boolean
+  readonly program: Uint8Array
+}
+
+/** What a program answers when its call was not permitted (EPERM), and when it was answered in any other way. 0, 1 and what a shell
+ * says of a program that it cannot start mean neither. */
+const [NOT_PERMITTED, ANSWERED] = [42, 43]
+/** What a shell says of a program that the system stopped for an invalid access (SIGSEGV). */
+const STOPPED = 139
+
+const words = (...values: readonly number[]): readonly number[] => values.flatMap((value) => [value & 255, (value >>> 8) & 255, (value >>> 16) & 255, value >>> 24])
+
+/** The smallest program of Linux around `code`: one header, one part that is loaded, and the code. */
+function programOf(machine: number, code: readonly number[]): Uint8Array {
+  const [start, head] = [0x400000, 64 + 56]
+  const size = head + code.length
+  return Uint8Array.from([
+    0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0, ...words(0, 0), // ELF, 64 bits, the low byte first
+    2, 0, machine, 0, ...words(1, start + head, 0, 64, 0, 0, 0, 0), // it is run at `start + head`; the part is described at 64
+    64, 0, 56, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+    ...words(1, 5, 0, 0, start, 0, start, 0, size, 0, size, 0, 0x10000, 0), // the whole file, to be read and run
+    ...code,
+  ])
+}
+
+/** Makes the call `number` with nothing but zeros, which no keyring answers with a change, and ends with what came of it. */
+const onX86 = (number: number, old = false): Uint8Array => programOf(0x3e, [
+  0x31, 0xff, 0x31, 0xf6, 0x31, 0xd2, 0x45, 0x31, 0xd2, 0x45, 0x31, 0xc0, 0x31, 0xdb, 0x31, 0xc9, // edi, esi, edx, r10d, r8d, ebx, ecx = 0
+  0xb8, ...words(number), ...(old ? [0xcd, 0x80] : [0x0f, 0x05]), // eax = number; int 0x80, or syscall
+  0xbf, ...words(NOT_PERMITTED), 0x83, 0xf8, 0xff, 0x74, 5, // edi = 42; when eax is -1 (EPERM), over the next
+  0xbf, ...words(ANSWERED), // edi = 43
+  0xb8, ...words(60), 0x0f, 0x05, // exit
+])
+const onArm = (number: number): Uint8Array => programOf(0xb7, words(
+  ...[0, 1, 2, 3, 4].map((register) => 0xd2800000 + register), // x0 to x4 = 0
+  0xd2800008 + number * 32, 0xd4000001, // x8 = number; svc
+  0x3100041f, 0x1a9f07e0, // w0 = whether w0 is not -1 (EPERM)
+  0x11000000 + NOT_PERMITTED * 1024, // w0 = w0 + 42
+  0xd2800008 + 93 * 32, 0xd4000001, // exit
+))
+
+const KEYRINGS = ["add_key", "request_key", "keyctl"]
+/** The calls to the keyrings on a machine, by each table of numbers that a 64-bit program can use there. */
+export const FORBIDDEN: Readonly<Partial<Record<string, readonly ForbiddenCall[]>>> = {
+  x64: KEYRINGS.flatMap((name, i) => [
+    { name, old: false, program: onX86(248 + i) },
+    { name: `${name} of x32`, old: false, program: onX86(0x40000000 + 248 + i) },
+    { name: `${name} of the 32-bit x86`, old: true, program: onX86(286 + i, true) },
+  ]),
+  arm64: KEYRINGS.map((name, i) => ({ name, old: false, program: onArm(217 + i) })),
+}
+/** The machines where these programs were run, and the trial was seen to tell a wall from none. The programs for AArch64 were only read with
+ * a disassembler: until somebody has run the tests of the wall there, it has no wall. */
+const SHOWN_ON: ReadonlySet<string> = new Set(["x64"])
+
 /** Hands the filter over as descriptor 9 and the arguments of the wall as descriptor 8, and closes what the caller has open besides. The
  * program behind the wall reads its command line in `/proc/1/cmdline`, and that names no folder of the user then. */
 const WITH_FILTER = 'exec 9<"$1" 8<"$2" 3>&- 4>&-; shift 2; exec "$@"'
 
 /** What the program behind the wall can say of itself: whether it can write into each folder that is only read and into the
- * one that it may write, what is mounted there, its number and namespaces, and whether calls are filtered. No name of a folder is read:
+ * one that it may write, what is mounted there, its number and namespaces, and what each forbidden call answers. Those programs are started
+ * in the `/tmp` of the wall: programs of the folder for temporary files may be forbidden (`noexec`). No name of a folder is read:
  * whatever lies beside our folders at that time would be an input of each test that starts a wall. */
-const PROBE = `name=$1; mine=$2; shift 2
+const probeOf = (calls: readonly ForbiddenCall[]): string => `name=$1; mine=$2; shift 2
 for dir in "$@"; do (: > "$dir/$name") 2>/dev/null && echo "wrote $dir"; done
 (: > "$mine/$name") 2>/dev/null && echo "mine"
 while read -r mount; do printf 'mount %s\\n' "$mount"; done < /proc/self/mountinfo
 echo "process $$"
 for ns in ${NAMESPACES.join(" ")}; do echo "ns $ns $(readlink "/proc/self/ns/$ns")"; done
-while read -r key value; do case "$key" in Seccomp*) echo "filter $key $value";; esac; done < /proc/self/status
+for call in ${calls.map((_, i) => i).join(" ")}; do { cp "$mine/call-$call" /tmp/call && /tmp/call; } 2>/dev/null; echo "call $call $?"; done
 echo whole`
 
 const isThere = (path: string): boolean => {
@@ -136,11 +196,15 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   const [bwrap, sh] = ["bwrap", "sh"].map(findProgram)
   if (bwrap == null) return { reason: "the program bwrap (package bubblewrap) is not installed" }
   if (sh == null) return { reason: "there is no sh" }
+  const calls = FORBIDDEN[arch()]
+  if (calls === undefined) return { reason: `its filter of calls knows x86-64 and AArch64, and this is ${arch()}` }
+  if (!SHOWN_ON.has(arch())) return { reason: `the programs that try its filter of calls were never run on a machine like this one (${arch()}), so nothing shows that it holds here` }
   const reads = real(asked.filter((dir) => statSync(dir, { throwIfNoEntry: false }) !== undefined))
   const own = realpathSync(mkdtempSync(join(tmpdir(), "tsl-wall-")))
   const filter = join(own, "filter")
   writeFileSync(filter, filterBytes())
-  let calls = 0
+  calls.forEach(({ program }, i) => writeFileSync(join(own, `call-${i}`), program, { mode: 0o755 }))
+  let started = 0
   /** The arguments of `bwrap` for one call. `--as-pid-1`: otherwise a process of bwrap is the first one behind the wall. It shows its
    * environment, with the folder where it was started, and bwrap tells the end of the program while others still write. */
   const argsOf = (given: Readonly<Record<string, string>>, placed: readonly Place[], cwd: string): readonly string[] => [
@@ -158,7 +222,7 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
     start(command, args, { cwd, places, writes = [], reads: also = [], env = {} }) {
       const itself = (writes: boolean) => (path: string): Place => ({ from: path, to: path, writes })
       const placed = places?.map((each) => ({ ...each, from: realpathSync(each.from) })) ?? [...real([...reads, ...also]).map(itself(false)), ...real(writes).map(itself(true))]
-      const list = join(own, `args-${(calls += 1)}`)
+      const list = join(own, `args-${(started += 1)}`)
       writeFileSync(list, argsOf(environment(env), placed, places === undefined ? realpathSync(cwd) : cwd).map((each) => `${each}\0`).join(""), "utf8")
       return {
         path: sh,
@@ -170,7 +234,7 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   }
   let refused: string | null
   try {
-    refused = probe(wall, reads, own, sh, run)
+    refused = probe(wall, reads, own, sh, run, calls)
   } catch (error) {
     // No answer at all, or one that cannot be read, is no wall.
     refused = `it could not be tried: ${(error instanceof Error ? error.message : String(error)).split("\n")[0]!.slice(0, 300)}`
@@ -204,9 +268,9 @@ const mountsOf = (lines: readonly string[]): readonly { readonly device: string;
   }))
 
 /** `null`, or what the wall does not hold. Everything but the one right answer is a refusal. */
-function probe(wall: Wall, reads: readonly string[], own: string, sh: string, run: WallRequest["run"]): string | null {
+function probe(wall: Wall, reads: readonly string[], own: string, sh: string, run: WallRequest["run"], calls: readonly ForbiddenCall[]): string | null {
   const name = `.${own.split("/").at(-1)!}`
-  const { exit, output } = run(wall.start(sh, ["-c", PROBE, "tsl-wall-probe", name, own, ...reads], { cwd: own, writes: [own] }))
+  const { exit, output } = run(wall.start(sh, ["-c", probeOf(calls), "tsl-wall-probe", name, own, ...reads], { cwd: own, writes: [own] }))
   const lines = output.trim().split("\n")
   const written = reads.filter((dir) => isThere(join(dir, name)))
   for (const dir of written) rmSync(join(dir, name), { force: true })
@@ -229,18 +293,12 @@ function probe(wall: Wall, reads: readonly string[], own: string, sh: string, ru
     // What bwrap makes is new and empty. A file system that is mounted outside too can hold files of the user.
     ["/", ...MADE].includes(at) ? outside.has(device) : !given.some((each) => at === each || at.startsWith(`${each}/`)))
   if (other !== undefined) return `${other.at} was seen behind it`
-  const status = lines.join("\n").replaceAll(/^filter /gm, "")
-  return moreFilters(readFileSync("/proc/self/status", "utf8"), status) ? null : "the calls to the keyrings of the kernel are not refused behind it"
-}
-
-/** Whether a program with the status `behind` has a filter of calls that this one, with the status `here`, does not have. That there is one
- * says nothing: a container, or who watches this program, can have put it on us, and everything we start has it too. */
-export function moreFilters(here: string, behind: string): boolean {
-  const [ours, theirs] = [here, behind].map((status) => {
-    const field = (name: string): number => Number(new RegExp(`^${name}:\\s*(\\d+)\\s*$`, "m").exec(status)?.[1] ?? NaN)
-    return { mode: field("Seccomp"), count: field("Seccomp_filters") }
-  })
-  if (theirs!.mode !== 2) return false
-  // A kernel before 5.9 gives no number: then one is ours only when there was none before.
-  return Number.isNaN(theirs!.count) ? ours!.mode === 0 : theirs!.count > ours!.count
+  // What is tried is what we claim: whose filter refuses a call does not matter, and that there is one more filter says nothing.
+  for (const [i, { name: call, old }] of calls.entries()) {
+    const said = lines.find((line) => line.startsWith(`call ${i} `))?.slice(`call ${i} `.length)
+    if (said === `${NOT_PERMITTED}` || (old && said === `${STOPPED}`)) continue
+    if (said === `${ANSWERED}`) return `the calls to the keyrings of the kernel are not refused behind it (${call})`
+    return `it could not be tried whether the calls to the keyrings of the kernel are refused behind it (${call}: exit code ${said ?? "unknown"})`
+  }
+  return null
 }
