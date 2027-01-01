@@ -286,3 +286,89 @@ describe("a program names the copy of Effect that its rows rely on", () => {
     expect((await judged(dir)).installedEffect).toEqual(compared)
   })
 })
+
+/** T-P6-859: a package that hands on `effect` can load another copy than the one that TypeScript reads, in a folder of any name. */
+describe("the copy that a package loads is found by its file", () => {
+  const FX = 'export { Effect as Fx } from "fx"\n'
+  const USES = `import { Effect } from "effect"
+import { Fx } from "kit"
+export const own = (n: number): Effect.Effect<number> => Effect.map(Effect.succeed(n), (x) => x + 1)
+export const second = (n: number): Effect.Effect<number> => Fx.map(Fx.succeed(n), (x) => x + 1)
+export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(Effect.succeed(n), (x) => x + 1) : Fx.map(Fx.succeed(n), (x) => x + 1))
+`
+  /** A package with these declarations and this code, and packages below it. */
+  const kit = (types: string, code: string, { name = "kit", more = {}, below = {} }: { readonly name?: string; readonly more?: object; readonly below?: Readonly<Record<string, Readonly<Record<string, string>>>> } = {}): Readonly<Record<string, string>> => ({
+    "package.json": JSON.stringify({ name, version: "1.0.0", type: "module", main: "./index.js", types: "./index.d.ts", ...more }),
+    "index.d.ts": types,
+    "index.js": code,
+    ...Object.fromEntries(Object.entries(below).flatMap(([folder, files]) => Object.entries(files).map(([file, text]) => [`node_modules/${folder}/${file}`, text]))),
+  })
+  const both = [{ version: PINNED, says: SAME }, { version: PINNED, says: OTHER }]
+  const one = [{ version: PINNED, says: SAME }]
+  const program = (packages: Program["packages"], source = USES): string => projectOf({ files: { "a.ts": source }, packages: { effect: INSTALLED, ...packages } })
+  const copiesOf = async (dir: string): Promise<unknown> => {
+    const { outcomes, installedEffect, entries } = await judged(dir)
+    expect(Object.values(outcomes)).not.toContain("refused")
+    expect(entries).toEqual([1])
+    return installedEffect
+  }
+
+  it("in a folder of another name, and Node runs that copy", async () => {
+    const dir = program({ kit: kit(FX, FX, { below: { fx: fork(PINNED) } }) })
+    expect(await copiesOf(dir)).toEqual(both)
+    const { second } = (await import(pathToFileURL(join(dir, "a.ts")).href)) as { readonly second: (n: number) => unknown }
+    expect(second(1)).toEqual({ v: 1 })
+  })
+
+  it("an alias of npm beside the package, and a name that its own package.json gives", async () => {
+    expect(await copiesOf(program({ kit: kit(FX, FX), fx: fork(PINNED) }))).toEqual(both)
+    const mapped = FX.replace('"fx"', '"#fx"')
+    expect(await copiesOf(program({ kit: kit(mapped, mapped, { more: { imports: { "#fx": "other" } } }), other: fork(PINNED) }))).toEqual(both)
+  })
+
+  it("a link, to a folder of any name and place", async () => {
+    for (const place of ["store/e", "node_modules/.store/e/node_modules/effect"]) {
+      const dir = program({ kit: kit(FX, FX) })
+      write(join(dir, place), fork(PINNED))
+      symlinkSync(join(dir, place), join(dir, "node_modules/fx"))
+      expect(await copiesOf(dir), place).toEqual(both)
+    }
+  })
+
+  it("an unchanged second copy is the release, and a package.json inside a changed one hides nothing", async () => {
+    const dir = program({ kit: kit(FX, FX) })
+    const copy = copyOfInstalled(join(dir, "node_modules/kit/node_modules/fx"))
+    expect(await copiesOf(dir)).toEqual(one)
+    write(copy, { "dist/package.json": '{"name":"inner","type":"module"}' })
+    const changed = program({ kit: kit(FX, FX) })
+    renameSync(join(dir, "node_modules/kit/node_modules"), join(changed, "node_modules/kit/node_modules"))
+    expect(await copiesOf(changed)).toEqual(both)
+  })
+
+  it("the code loads another copy than the declarations name, also through a further package", async () => {
+    const types = 'export { Effect as Fx } from "effect"\n'
+    expect(await copiesOf(program({ kit: kit(types, FX, { below: { fx: fork(PINNED) } }) }))).toEqual(both)
+    // One of another version too: the declarations say that it is the one of the program.
+    expect(await copiesOf(program({ kit: kit(types, FX, { below: { fx: fork("4.9.9") } }) }))).toEqual([...one, { version: "4.9.9", says: OTHER }])
+    const core = { ...kit(types, 'export * from "./sub.js"\n', { name: "core", below: { fx: fork(PINNED) } }), "sub.js": FX }
+    const from = 'export { Fx } from "core"\n'
+    expect(await copiesOf(program({ kit: kit(from, from), core }))).toEqual(both)
+    expect(await copiesOf(program({ kit: kit(from, FX, { below: { fx: fork(PINNED) } }), core: kit(types, types, { name: "core" }) }))).toEqual(both)
+    expect(await copiesOf(program({ kit: kit(types, 'const { Effect } = require("fx")\nexports.Fx = Effect\n', { more: { type: "commonjs" }, below: { fx: fork(PINNED) } }) }))).toEqual(both)
+  })
+
+  it("no other copy runs", async () => {
+    const types = 'export { Effect as Fx } from "effect"\n'
+    expect(await copiesOf(program({ kit: kit(types, types, { below: { fx: fork(PINNED) } }) }))).toEqual(one)
+    // A copy of another version would have been recognised if a result used it.
+    const unused = projectOf({ files: { "a.ts": TWO, "b.ts": 'import { Effect } from "other"\nexport const f = (n: number): number => n\nexport { Effect }\n' }, packages: { effect: INSTALLED, other: fork("4.9.9") } })
+    expect((await judged(unused)).installedEffect).toEqual(one)
+    // The program itself has the name and the version.
+    const named = projectOf({ files: { "a.ts": `${TWO}export { n } from "./b.ts"\n`, "b.ts": "export const n = 1\n" }, packages: { effect: INSTALLED } })
+    write(named, { "package.json": JSON.stringify({ name: "effect", version: PINNED, type: "module" }) })
+    expect((await judged(named)).installedEffect).toEqual(one)
+    // A package that has nothing of Effect in its declarations.
+    const plain = `import { n } from "kit"\n${TWO}export const m = (k: number): number => k\nexport type N = typeof n\n`
+    expect(await copiesOf(program({ kit: kit("export declare const n: number\n", 'import "fx"\nexport const n = 1\n', { below: { fx: fork(PINNED) } }) }, plain))).toEqual(one)
+  })
+})

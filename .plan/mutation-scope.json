@@ -1,6 +1,7 @@
 {
   "front-core": [
     "packages/front/src/adapters/effect-brand.ts",
+    "packages/front/src/adapters/effect-copies.ts",
     "packages/front/src/adapters/effect-match-place.ts",
     "packages/front/src/adapters/effect-match.ts",
     "packages/front/src/adapters/effect-release.ts",

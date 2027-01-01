@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto"
-// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 
-import { isEsLibraryPath } from "../origin.ts"
-import type { CheckerAdapter, SourceFile } from "../tsapi.ts"
+import type { CheckerAdapter } from "../tsapi.ts"
+import { copiesThatRun, type ProgramFiles } from "./effect-copies.ts"
 import { governedRootOf } from "./effect-types.ts"
 
 /**
@@ -93,65 +92,19 @@ function saidOf(root: string, version: string): string {
   return says
 }
 
-/** The files of a program, as `LoadedProject` has them. */
-interface LoadedFiles {
-  readonly adapter: CheckerAdapter
-  readonly program: { readonly getSourceFileNames: () => readonly string[] }
-  readonly sourceFiles: readonly SourceFile[]
-}
-
-/** The package that a text of an import names: `effect` of `effect/Option`, `@s/pkg` of `@s/pkg/sub`. */
-const packageNamed = (text: string): string | undefined => /^(?:@[^/]+\/)?[^./@#][^/]*(?=\/|$)/.exec(text)?.[0]
-
-/** The folders of other copies with one of the `versions`. TypeScript reads one copy of a package for all that have its name and its version, and
- * nothing in the program tells of the others, so this asks the disk: what an import of the program's own files names, and the `effect` that each
- * loaded file finds, a package's too. */
-function copiesBeside({ program, sourceFiles }: LoadedFiles, versions: ReadonlySet<string>): ReadonlyMap<string, string> {
-  const folders = new Map<string, string | undefined>()
-  /** The folder of `name` for a file in `dir`, as `import` looks for it; the folder behind a link, so that a copy is read once. */
-  const installed = (name: string, dir: string): string | undefined => {
-    const key = `${name}\0${dir}`
-    if (folders.has(key)) return folders.get(key)
-    const here = join(dir, "node_modules", name)
-    const above = dirname(dir)
-    const root = existsSync(here) ? realpathSync(here) : above === dir ? undefined : installed(name, above)
-    folders.set(key, root)
-    return root
-  }
-  // The library of TypeScript lies beside the `effect` of this tool.
-  const roots = new Set(program.getSourceFileNames().filter((file) => !isEsLibraryPath(file)).map((file) => installed("effect", dirname(file))))
-  for (const file of sourceFiles) for (const node of file.imports) {
-    const name = packageNamed((node as unknown as { readonly text: string }).text)
-    if (name !== undefined) roots.add(installed(name, dirname(file.fileName)))
-  }
-  const copies = new Map<string, string>()
-  for (const root of roots) {
-    const manifest = root === undefined ? undefined : manifestAt(root)
-    if (manifest?.name === "effect" && versions.has(String(manifest.version))) copies.set(root!, String(manifest.version))
-  }
-  return copies
-}
-function manifestAt(root: string): { readonly name?: unknown; readonly version?: unknown } | undefined {
-  try {
-    return JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { readonly name?: unknown; readonly version?: unknown }
-  } catch {
-    return undefined
-  }
-}
-
 /** Those of `declarationFiles` that are a module of Effect which a row can be in. */
 export const filesOfEffect = (adapter: CheckerAdapter, declarationFiles: Iterable<string>): ReadonlySet<string> =>
   new Set([...declarationFiles].filter((path) => governedRootOf(adapter, path) !== undefined))
 
 /** The copies that results rely on, in the order of their versions. `ofEffect`: the {@link filesOfEffect} that results lead to. */
-export function installedEffectsIn(loaded: LoadedFiles, ofEffect: ReadonlySet<string>): readonly InstalledEffect[] {
+export function installedEffectsIn(loaded: ProgramFiles & { readonly adapter: CheckerAdapter }, ofEffect: ReadonlySet<string>): readonly InstalledEffect[] {
   const roots = new Map<string, string>()
   for (const path of ofEffect) {
     const { root, version } = governedRootOf(loaded.adapter, path)!
     roots.set(root, version)
   }
   if (roots.size === 0) return []
-  for (const [root, version] of copiesBeside(loaded, new Set(roots.values()))) roots.set(root, version)
+  for (const [root, version] of copiesThatRun(loaded, new Set(roots.values()))) roots.set(root, version)
   const copies = new Map([...roots].map(([root, version]) => {
     const says = saidOf(root, version)
     return [`${version} ${says}`, { version, says }] as const

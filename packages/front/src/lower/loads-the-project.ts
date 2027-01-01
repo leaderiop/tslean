@@ -235,12 +235,12 @@ export function loadsOf(text: string): readonly Load[] {
 
 const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() === true
 /** No code that loads anything. */
-const isNoCode = (path: string): boolean => /\.(?:json|node|wasm|d\.[cm]?ts)$/i.test(path)
+export const isNoCode = (path: string): boolean => /\.(?:json|node|wasm|d\.[cm]?ts)$/i.test(path)
 const isInPackages = (path: string): boolean => /[\\/]node_modules[\\/]/.test(path)
 
 /** The files that `name` can be in `importer`. Whether the import becomes a `require` is a matter of options, so both are asked; and beside the file that
  * Node loads stands the source that the compiler makes it of. */
-function filesFor(ask: FileOfNode, importer: string, name: string): readonly string[] {
+export function filesFor(ask: FileOfNode, importer: string, name: string): readonly string[] {
   const found = (["import", "require"] as const).flatMap((how) => {
     const { answer, otherwise } = ask(importer, name, how)
     return [answer, ...otherwise.map((other) => other.answer)].flatMap((file) => (file.is === "file" ? [file.path] : file.is === "none" && file.wanted !== undefined ? [file.wanted] : []))

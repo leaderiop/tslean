@@ -62,6 +62,7 @@ const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
   "packages/front/src/adapters/effect-brand.ts", // the front-end adapter: a `Brand.nominal` that is a function (T-P6-827)
   "packages/front/src/adapters/effect-match.ts", // the front-end lowering: the arms of a `Match` that is a `switch` (T-P6-825)
   "packages/front/src/adapters/effect-match-place.ts", // the front-end adapter: where the source writes a `Match`
+  "packages/front/src/adapters/effect-copies.ts", // the front-end adapter: which copies of the package can run (T-P6-859)
   "packages/front/src/adapters/effect-release.ts", // the front-end adapter: which copy of the package is installed (T-P6-804)
   "packages/front/src/adapters/effect.ts", // the front-end lowering: rows, port operations, `yield*`, refusals
   "packages/front/src/adapters/effect-schema.ts", // the front-end adapter: the functions of `Schema` that are known not to throw while a module loads
@@ -192,6 +193,7 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     expect(importersOf("packages/front/src/adapters/effect-match.ts")).toEqual(["packages/front/src/lower/module.ts", "packages/front/src/lower/stmt.ts"])
     expect(importersOf("packages/front/src/adapters/effect-match-place.ts")).toEqual(["packages/front/src/adapters/effect-match.ts", "packages/front/src/adapters/effect.ts", "packages/front/src/lower/module-init.ts"])
     expect(importersOf("packages/front/src/adapters/effect-schema.ts")).toEqual(["packages/front/src/adapters/effect-types.ts"])
+    expect(importersOf("packages/front/src/adapters/effect-copies.ts")).toEqual(["packages/front/src/adapters/effect-release.ts"])
     expect(importersOf("packages/front/src/adapters/effect-release.ts")).toEqual(["packages/front/src/extract.ts"])
     expect(importersOf("packages/front/src/adapters/effect-types.ts")).toEqual(["packages/front/src/adapters/effect-brand.ts", "packages/front/src/adapters/effect-match-place.ts", "packages/front/src/adapters/effect-release.ts", "packages/front/src/adapters/effect.ts", "packages/front/src/lower/expr/call.ts", "packages/front/src/lower/expr/union-key.ts", "packages/front/src/lower/expr/wider-record.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module.ts", "packages/front/src/predicate-uses.ts", "packages/front/src/types/brand.ts", "packages/front/src/types/classes.ts", "packages/front/src/types/collect.ts", "packages/front/src/types/map-type.ts", "packages/front/src/types/structural.ts"])
     expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/effect-gate.ts", "packages/drt/src/tsrunner.ts"])
