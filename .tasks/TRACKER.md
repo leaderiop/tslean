@@ -32,7 +32,7 @@ _None._
 Shared hubs (PROTOCOL §8.1), active holders in either root:
 
 - `packages/tsir/src/builtins/forms.ts`: 0/2
-- `packages/translate/src/facade.ts`: 1/2 (T-P6-814)
+- `packages/translate/src/facade.ts`: 2/2 (T-P6-814, T-P6-818)
 
 ## 3. External waits
 
