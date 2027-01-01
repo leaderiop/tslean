@@ -517,7 +517,8 @@ The TSIR schema has no node kind specific to a library: a library construct
 is a `libCall`, a `genBlock` or a `lib` type keyed by its library model id.
 Outside the Effect adapter's own modules, only a closed list of core seams
 reaches Effect: imports or re-exports an adapter module, spells an Effect
-model id (`pkg:effect/…`) or `TsLean.Lib.Effect`, spells an Effect adapter
+model id (`pkg:effect/…`), also by a part that only such an id has
+(`/Context#Service`), or `TsLean.Lib.Effect`, spells an Effect adapter
 code (`TSL-E400`–`TSL-E405`), imports a binding named after Effect, or
 spells the string literal "Effect" (comments aside); each seam calls the
 adapter or reads a model id, and none recognises a source name. Only the
@@ -553,7 +554,8 @@ of each): `packages/front/src/lower/expr/call.ts`,
 `packages/translate/src/types.ts`,
 `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`,
 `packages/tsir/src/flows.ts`, `packages/drt/src/tsrunner.ts`,
-`packages/drt/src/run.ts`, `packages/cli/src/key-order.ts`.
+`packages/drt/src/run.ts`, `packages/cli/src/key-order.ts`,
+`packages/translate/src/operations.ts`.
 **Implication**: forecloses an ecosystem-specific dependency entering every
 verification path: an Effect node kind in TSIR, an Effect name test in a core
 pass, the core Lean library depending on the adapter's semantics, and a new

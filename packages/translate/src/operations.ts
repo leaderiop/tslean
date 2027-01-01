@@ -35,8 +35,9 @@ function calleeName(id: string): string {
   return ref === undefined ? idName(id) : `${ref.owner}.${ref.member}`
 }
 
+const PORT_OPERATION = "pkg:effect/Context#Service.op"
 /** A call of an operation of a service (`db.findUser(id)`): its receiver is the function. */
-const serviceFunction = (expr: TsirExpr): TsirExpr | null => (expr.k === "libCall" && expr.model.endsWith("/Context#Service.op") ? expr.receiver : null)
+const serviceFunction = (expr: TsirExpr): TsirExpr | null => (expr.k === "libCall" && expr.model === PORT_OPERATION ? expr.receiver : null)
 
 /** The locals of `node` that hold a function written there and are never assigned again. */
 export function ownFunctions(node: DeclarationPart): ReadonlySet<string> {

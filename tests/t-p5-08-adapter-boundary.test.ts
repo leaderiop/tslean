@@ -8,7 +8,7 @@
  *    by a library model id (`libCall.model`, `genBlock.lib`, the `lib` type's `model`).
  * 2. The adapter is a closed set of modules (`EFFECT_ADAPTER_MODULES`), and the non-test sources outside it that reach
  *    Effect are a CLOSED list of core seams (`EFFECT_SEAMS`, each with its reason): a source reaches Effect when, in
- *    its code (comments aside), it imports or re-exports an adapter module, spells an Effect model id (`pkg:effect/`)
+ *    its code (comments aside), it imports or re-exports an adapter module, spells an Effect model id (`pkg:effect/`) or its end (`Context#Service`)
  *    or `TsLean.Lib.Effect`, spells an Effect adapter refusal code (`TSL-E400`..`TSL-E405`), imports a binding named
  *    after Effect, or spells the string literal "Effect". A new source that does any of these fails here, so a new
  *    dependency of the core on Effect is a reviewed change of this list and of BEH-EL-025, never a silent one.
@@ -69,7 +69,7 @@ const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
 /**
  * The CLOSED list of core seams (BEH-EL-025 requirement 3, INV-EL-021): the only non-adapter sources that reach
  * Effect. A source reaches Effect when it (i) imports or re-exports an adapter module, (ii) spells an Effect model id
- * (`pkg:effect/`) or the Lean namespace `TsLean.Lib.Effect`, (iii) spells an Effect adapter refusal code
+ * (`pkg:effect/`), also without its beginning (`/Context#Service`, {@link spellsModelId}), or the Lean namespace `TsLean.Lib.Effect`, (iii) spells an Effect adapter refusal code
  * (`TSL-E400`..`TSL-E405`), (iv) imports a binding named after Effect (`mentionsEffect`, `EFFECT_NO_CODEC`, …) or
  * (v) spells the string literal "Effect". Each seam calls the adapter or reads an Effect model id; none recognises a
  * source name. Keep this list, BEH-EL-025 and INV-EL-021 (and the traceability §1 row) the same set.
@@ -105,6 +105,7 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/translate/src/expr/ext-call.ts": "an external call in an Effect scope is refused TSL-E500 (`isEffectScope`)",
   "packages/translate/src/expr/lib-call.ts": "a `pkg:effect/` library call is emitted by the adapter",
   "packages/translate/src/held-types.ts": "the pass that types a value by what it holds asks the adapter for the channels of a computation and for what a row hands to its callback (`channelsIn`, `effectRowOf`, `handedByRow`, T-P6-225)",
+  "packages/translate/src/operations.ts": "the function that a call of a service's operation calls is its receiver (`pkg:effect/Context#Service.op`), so the report says where the model may stop by the name that the source has (T-P6-429)",
   "packages/translate/src/oracle.ts": "an Effect-typed parameter or result has no oracle codec (`mentionsEffect`)",
   "packages/translate/src/stmt.ts": "`throw`/`try` in an Effect scope is refused TSL-E500 (an exception there is a defect)",
   "packages/translate/src/types.ts": "the adapter's lib types map to `TsLean.Lib.Effect` (`effectLeanType`) and have no codec",
@@ -132,13 +133,22 @@ function code(file: string): string {
   return read(file).replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_all, literal: string | undefined) => literal ?? "")
 }
 
+/** The modules of Effect whose name is no global of JavaScript: `Array#from` is a built-in's. */
+const EFFECT_MODULES = readdirSync(path.join(ROOT, "node_modules/effect/dist"))
+  .flatMap((file) => /^([A-Z]\w*)\.d\.ts$/.exec(file)?.[1] ?? [])
+  .filter((name) => !(name in globalThis))
+const PART_OF_ID = new RegExp(`\\b(?:${EFFECT_MODULES.join("|")})#`)
+
+/** Does `text` spell a model id of Effect, whole or by a part that only such an id has? An id matched by its end is the same dependency. */
+const spellsModelId = (text: string): boolean => /\bpkg:effect\b/.test(text) || PART_OF_ID.test(text)
+
 /** Why a non-adapter source reaches Effect (the criteria of `EFFECT_SEAMS`, read in code, not comments), or nothing. */
 function reachesEffect(file: string): string[] {
   const text = code(file)
   const why: string[] = []
   const imports = importsOf(file)
   if (imports.some((i) => EFFECT_ADAPTER_MODULES.includes(i.target))) why.push("imports an adapter module")
-  if (text.includes("pkg:effect/") || text.includes("TsLean.Lib.Effect")) why.push("spells an Effect model id or Lean module")
+  if (spellsModelId(text) || text.includes("TsLean.Lib.Effect")) why.push("spells an Effect model id or Lean module")
   if (/TSL-E40[0-5]\b/.test(text)) why.push("spells an Effect refusal code")
   if (imports.some((i) => i.names.some((name) => /effect(?!s)/i.test(name)))) why.push("imports an Effect binding")
   if (/["']Effect["']/.test(text)) why.push("spells the literal \"Effect\"")
@@ -176,6 +186,14 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
         .filter(([, why]) => why.length > 0),
     )
     expect(Object.keys(reaching).sort()).toEqual(Object.keys(EFFECT_SEAMS).sort())
+  })
+
+  it("an id is seen without its beginning, or put together from parts; the id of a built-in is none", () => {
+    expect(EFFECT_MODULES).toEqual(expect.arrayContaining(["Context", "Effect", "Layer", "Option", "Result", "Schema"]))
+    const seen = ['model === "pkg:effect/Context#Service"', 'model.endsWith("/Context#Service.op")', "/\\/Schema#\\w+$/.test(model)", "`${pkg}/Effect#${name}`", '"pkg:effect" + "/" + name', "`pkg:effect/${module}`"]
+    expect(seen.filter((text) => !spellsModelId(text))).toEqual([])
+    const others = ['"lib:es/Array#prototype.map"', '"Number#isFinite"', '"pkg:effective/Port#open"', '"MyContext#Service"', 'import { Schema } from "effect"']
+    expect(others.filter(spellsModelId)).toEqual([])
   })
 
   it("only the front-end Effect adapter names the effect package's declaration files", () => {
