@@ -30,6 +30,7 @@ const REFUSED: readonly (readonly [type: string, named: string, before?: string]
   ["Plain & C", "C.x"],
   ["C & Wider", "C.x", "export interface Wider { readonly x?: number; readonly z: number }"],
   ["Sub & Plain", "Sub.x", "export class Sub extends C { readonly s: number = 1 }"],
+  ["C & VX", "C.x", "export interface VX { readonly v: number; readonly x?: number }"],
   ["Both & Z", "Both.x"],
   ["OnlySet & Z", "OnlySet.x"],
   ["Auto & Z", "Auto.x"],
@@ -78,6 +79,9 @@ const OF_CLASSES: readonly (readonly [type: string, fields: string, before?: str
   ["InstanceType<typeof C> & Z", "z"],
   ["J", "z", "export type J = C & Z"],
   ["C & Beside", "w"],
+  // A method stays a field of type `() => number`, as it was.
+  ["Meth & Z", "m z", "export class Meth { m(): number { return 1 } get x(): number { return 2 } }"],
+  ["Priv & Z", "shown v z", "export class Priv { readonly v: number = 1; private get x(): number { return 2 } shown(): number { return this.x } }"],
   ["Sub & Z", "s z", "export class Sub extends C { readonly s: number = 1 }"],
   [`Kind | { readonly kind: "q"; readonly w: number }`, "w", `export class Kind { readonly kind = "p"; get x(): number { return Math.random() } }`],
   [`Sub | { readonly kind: "q" }`, "s", `export class Kind { readonly kind = "p"; get x(): number { return Math.random() } }\nexport class Sub extends Kind { readonly s: number = 1 }`],

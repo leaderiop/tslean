@@ -9,10 +9,10 @@ import { runsAsNode } from "./support/runs-as-node.ts"
 const recorded = recordings(import.meta.url)
 
 /** T-P6-813: a class with a getter as a member of a union with a tag and of an intersection. The record leaves the getter out, and the object in
- * Node has it on its prototype. What is accepted gives in real Lean what Node gives; each program of `refused.ts` finds the getter in Node. */
+ * Node has it on its prototype. What is accepted gives in real Lean what Node gives; each program of `refused.ts` asks for the getter, or for the keys. */
 
 const DIR = "packages/translate/test/fixtures/getter-of-a-variant"
-const INPUT = ["ofNew", "ofLocal", "ofLiteral", "ofList", "ofSwitch", "ofOther", "toPlain", "toClass", "inherited", "together", "togetherLiteral", "twoClasses", "spreadOver", "toLess"]
+const INPUT = ["ofNew", "ofLocal", "ofLiteral", "ofList", "ofSwitch", "ofOther", "toPlain", "toClass", "inherited", "together", "togetherLiteral", "twoClasses", "spreadOver", "toLess", "twoViews", "ofThree", "ofPrivate"]
 /** What is refused: the function itself, or the one that it calls. */
 const REFUSED: Readonly<Record<string, readonly [by: string, code: string]>> = {
   read: ["read", "TSL-E310"],
@@ -36,6 +36,13 @@ const REFUSED: Readonly<Record<string, readonly [by: string, code: string]>> = {
   asksIn: ["isIn", "TSL-E201"],
   asksInTogether: ["isInTogether", "TSL-E201"],
   alsoField: ["hasOwnX", "TSL-E310"],
+  twoViewsRead: ["twoViewsRead", "TSL-E310"],
+  backToClass: ["backToClass", "TSL-E310"],
+  keys: ["keysOf", "TSL-E305"],
+  text: ["textOf", "TSL-E305"],
+  own: ["ownOf", "TSL-E305"],
+  spread: ["spreadOf", "TSL-E305"],
+  askBelow: ["askWithin", "TSL-E305"],
 }
 
 describe("a class with a getter in a union or an intersection (T-P6-813)", () => {
@@ -48,7 +55,7 @@ describe("a class with a getter in a union or an intersection (T-P6-813)", () =>
     expectRejected(wrong, FALSE_GUARD, { times: 1 })
   })
 
-  it("is refused where Node finds the getter", async () => {
+  it("is refused where the getter, or the keys of the value, are asked for", async () => {
     const { outcomes } = await recorded(`${DIR}/tsconfig.json`)
     const functions = Object.entries((await import(pathToFileURL(join(REPO, DIR, "refused.ts")).href)) as Record<string, (arg: number) => number>)
     expect(functions.map(([name]) => name).sort()).toEqual(Object.keys(REFUSED).sort())

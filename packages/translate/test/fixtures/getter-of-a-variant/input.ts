@@ -1,4 +1,4 @@
-import { A, B, C, CZ, Sub, T, both, field, made } from "./classes.ts"
+import { A, B, C, CZ, Priv, Sub, T, both, field, made } from "./classes.ts"
 import type { AskX, Plain, Z } from "./classes.ts"
 // Accepted, and what Node gives.
 export const ofNew = (n: number): number => field(made(n))
@@ -19,3 +19,8 @@ export const twoClasses = (n: number): number => { const k: C & CZ = new CZ(); r
 export const spreadOver = (n: number): number => { const k: C & Z = new CZ(); const o = { x: n }; const s = { ...o, ...k }; return s.x + s.z }
 const askV = (p: Pick<AskX, "v">): number => p.v
 export const toLess = (n: number): number => { const k: C & Z = new CZ(); return askV(k) + n }
+// One object as its class, where the getter is code that runs, and as the union.
+export const twoViews = (n: number): number => { const a = new A(); const u: A | B = n > 0 ? a : new B(); return a.twice + field(u) }
+export const ofThree = (n: number): number => { const r: A | T | B = n > 1 ? new A() : n > 0 ? new T() : new B(); return r.tag === "a" ? r.v : r.tag === "t" ? r.twice : r.w }
+const privately = (r: Priv | B): number => (r.tag === "p" ? r.v : r.w)
+export const ofPrivate = (n: number): number => privately(n > 0 ? new Priv() : new B())

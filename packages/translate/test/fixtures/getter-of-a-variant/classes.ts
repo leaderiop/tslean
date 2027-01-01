@@ -3,6 +3,7 @@ export class A { readonly tag = "a"; readonly v: number = 1; get twice(): number
 export class B { readonly tag = "b"; readonly w: number = 5 }
 export class T { readonly tag = "t"; readonly twice: number = 7 }
 export class Sub extends A { readonly d: number = 3 }
+export class Priv { readonly tag = "p"; readonly v: number = 1; private get x(): number { return 99 } }
 export class C { readonly v: number = 1; get x(): number { return 99 } }
 export interface Z { readonly z: number }
 export class CZ { readonly v: number = 1; readonly z: number = 4; get x(): number { return 99 } }

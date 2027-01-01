@@ -1,6 +1,6 @@
 import { A, B, C, CZ, T, made } from "./classes.ts"
 import type { Asks, AskX, Z } from "./classes.ts"
-// Each finds in Node what the record does not hold, and gives another value than 7.
+// Each asks for what the record does not hold, or for its keys, and gives another value than 7 in Node.
 const asks = (p: Asks): number => (p.tag === "a" ? (p.twice ?? 7) : 0)
 const askX = (p: AskX): number => p.x ?? 7
 export const read = (n: number): number => { const r = made(n); return r.tag === "a" ? r.twice : 0 }
@@ -35,3 +35,15 @@ const isInTogether = (c: C & Z): number => ("x" in c ? 1 : 7)
 export const asksInTogether = (_: number): number => isInTogether(new CZ())
 const hasOwnX = (c: C & { readonly x: number }): number => c.x
 export const alsoField = (_: number): number => hasOwnX(new C())
+export const twoViewsRead = (n: number): number => { const a = new A(); const u: A | B = n > 0 ? a : new B(); return a.v + (u.tag === "a" ? u.twice : 0) }
+export const backToClass = (n: number): number => { const u = made(n); if (u.tag === "b") return 0; const a: A = u; return a.twice }
+const keysOf = (r: A | B): number => Object.keys(r).length
+export const keys = (_: number): number => keysOf(new A())
+const textOf = (r: A | B): string => JSON.stringify(r)
+export const text = (_: number): number => textOf(new A()).length
+const ownOf = (r: A | B): number => (Object.hasOwn(r, "twice") ? 7 : 1)
+export const own = (_: number): number => ownOf(new A())
+const spreadOf = (r: A | B): number => { const o = { twice: 5 }; const s = { ...o, ...r }; return s.twice }
+export const spread = (_: number): number => spreadOf(new A())
+const askWithin = (r: { readonly h: A | B }): number => { const k: { readonly h: Asks } = r; return asks(k.h) }
+export const askBelow = (_: number): number => askWithin({ h: new A() })

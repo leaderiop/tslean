@@ -13,6 +13,8 @@ const HEAD = `class F { readonly tag = "f"; readonly v: number = 1; get fn(): ()
 class G { readonly tag = "g"; readonly fn: () => number = () => 3; readonly m?: number; readonly list: readonly number[] = [] }
 class H { readonly tag = "h"; readonly w: number = 2 }
 class FZ { readonly tag = "f"; readonly v: number = 1; readonly z: number = 4; get fn(): () => number { return () => this.v } get m(): number | undefined { return 5 } get list(): readonly number[] { return [1] } }
+class SF extends F { readonly s: number = 3 }
+class SetOnly { readonly tag = "s"; readonly v: number = 1; set m(n: number) { Math.abs(n) } }
 interface Z { readonly z: number }
 type Asks = { readonly tag: "f"; readonly v: number; readonly m?: number | undefined } | { readonly tag: "h"; readonly w: number }
 const asks = (p: Asks): number => (p.tag === "f" ? (p.m ?? 7) : p.w)
@@ -47,6 +49,13 @@ const PROGRAMS: readonly (readonly [written: string, code: string | null])[] = [
   [`(): number => { const c: F & Z = new FZ(); return askM(c) }`, "TSL-E305"],
   [`(c: F & Z): string => JSON.stringify(c)`, "TSL-E305"],
   [`(r: F | H): readonly string[] => Object.keys(r)`, "TSL-E305"],
+  [`(r: F | H): boolean => Object.hasOwn(r, "m")`, "TSL-E305"],
+  [`(r: { readonly h: F | H }): { readonly h: Asks } => r`, "TSL-E305"],
+  [`(r: readonly (F | H)[]): readonly Asks[] => r`, "TSL-E305"],
+  [`(f: () => F | H): (() => Asks) => f`, "TSL-E305"],
+  [`(r: SF | H): number => (r.tag === "f" ? (r.m ?? 2) : 0)`, "TSL-E310"],
+  [`(r: SF | H): number => (r.tag === "f" ? r.v + r.s : 0)`, null],
+  [`(r: SetOnly | H): number => (r.tag === "h" ? r.w : r.v)`, "TSL-E310"],
   [`(r: F | H): boolean => "m" in r`, "TSL-E201"],
   [`(r: F | G, s: F | G): boolean => r === s`, "TSL-E303"],
 ]
