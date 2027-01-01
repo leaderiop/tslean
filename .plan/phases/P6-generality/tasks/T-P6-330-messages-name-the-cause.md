@@ -165,6 +165,8 @@ touches:
   - "packages/translate/test/recorded/18788dfc9e4dcc3063bed359001db29656e62af0b394c50d48b401503c65c5b7.json.gz"
   - "packages/translate/test/recorded/d7cbfd3f6c8b9a80290074dded65c5a8447fdcd8d4623c6f7ededc7c2f4a9993.json.gz"
   - "scripts/lib/gate-rules.mjs"
+  - "packages/translate/test/recorded/b06794294fbdb00f3b126074354c658984fdcaf41c84c9aea1231cec65e83931.json.gz"
+  - "packages/translate/test/recorded/f3ccc5088e9d91d39d84849f8699f499f37843ed7d504cbfbc3f07a304eace5d.json.gz"
 kpis: []
 adrs: []
 evidence: []
@@ -236,3 +238,6 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 
 ### 2027-01-01T02:53Z · obj-O1-rev-430 · touches + the list of the first checks
 - `gate-rules.mjs`: one line names the row of the new test that searches the sources. T-P6-346 holds the file too; the line stands alone.
+
+### 2027-01-01T03:31Z · obj-O1-rev-430 · touches + two recordings
+- The branch stands on T-P6-801 and T-P6-339 now; two recordings of its base hold replaced messages.
