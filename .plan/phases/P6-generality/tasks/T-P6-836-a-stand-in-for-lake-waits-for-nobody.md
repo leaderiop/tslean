@@ -16,6 +16,7 @@ touches:
   - "packages/cli/test/drt.test.ts"
   - "packages/cli/test/oracle-build.test.ts"
   - "tests/pipe-11-lean-run.test.ts"
+  - "scripts/check-gate-readers.mjs"
 kpis: []
 adrs: []
 evidence: []
@@ -66,3 +67,6 @@ No test row whose `lake` is a stand-in takes the build lock of the worktree.
 ### 2027-01-01T18:40Z · obj-O1 · the nine quick checks, for place 1
 - The branch stands on 419c4ec3c now, head 198c07ef9, the same patch: on 12a70dd17 plan-state did not know the task, whose file came to main later.
 - Green on 198c07ef9: documents, plan-state, test-lists, static-steps, source-rows, guards, source-readers, check-gate-readers, the types of the tests.
+
+### 2027-01-01T18:57Z · obj-landing-1 · note, a table of the gate
+- `touches` + `scripts/check-gate-readers.mjs`: the helper of this task copies packages/cli/src, and the joint gate of this round (head 4a5d0b1ab) was red because packages/cli/test/oracle-build.test.ts now counts as a reader of that folder; the table of that script says why it waits for the suite.
