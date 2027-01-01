@@ -97,13 +97,18 @@ The same way as for unions. Every question about the KIND of a value with a reco
 | default of a parameter, of a field or of an element | no: the other side is from outside | `assumedDefault`, `assumedFieldDefault`, `assumedItemDefault` |
 | field, element, `yield*` | never | `assumedField`, `assumedHeld`, `assumedElement`, `assumedKindOfYielded` |
 | `?:`, `&&`, `||`, `??`, a cast | each side is | `assumedOneWay`, `knownBothWays`, `assumedCast`, `knownCast` |
-| literal of a list or an object, spread | yes | `knownLiteral`, `knownCopy`, `knownGivenLiteral` |
+| literal of a list or an object, spread | yes | `knownLiteral`, `knownCopy`, `knownMerge`, `knownGivenLiteral` |
 | call of a function of the program, constructor | each `return` is | `assumedCall`, `knownResult`, `knownAgain`, `knownNew` |
-| call of a function that is given, external | never | `assumedCallOfGiven`, `assumedAt` |
-| built-in | it makes the value, or gives one back that is | `knownGivenSplit`, `knownSorted` |
+| `await` of an async function of the program | as its call: each `return` is | `assumedAwaited`, `assumedAwaitedHere`, `knownAwaited` |
+| call of a function that is given, external | never | `assumedCallOfGiven`, `assumedPopped` |
+| built-in | it makes the value, or gives one back that is | `assumedAt`, `knownGivenSplit`, `knownSorted`, `knownDate` |
 | elements that `flat` asks for | of a literal and of `map` only; not after `fill`, and not of a name | `assumedFilled`, `knownFlat` |
 | what a `catch` binds | it is an `unknown`, which holds its kind | |
 | assignment by a pattern, `for (q of …)`, assignment in a closure or to a parameter of a lambda, variable of a module, rest of a pattern, call of a function at its place, `Object.freeze`, `Object.assign` | refused | `no-way.ts`, 13 rows |
+
+The test checks that each named function contains the node of its line. Two lines were false before that (`spreadMerge`, `extCall`).
+
+The list of types is closed as well (`kindAnswers`, no `default`): a `Date` is asked for in a `string | Date` and as an element that `flat` asks for (`assumedKindOfDate`, `assumedListOfDate`, `assumedFlatOfDates`).
 
 What has happened to the value since does not matter for its kind: nothing makes an array, a function or a primitive of an object that is there (`knownHandedOut`, whose caller sets another prototype). For the keys it does:
 `Object.hasOwn` is accepted only for a name that is never used but to read it (`givenAway`, T-P6-786), so one that was handed out is refused (`ofHandedOut`, `ofPassed`, `ofReturned`, `ofKept`).
