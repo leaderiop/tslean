@@ -28,6 +28,14 @@ touches:
   - "packages/translate/test/recorded/**"
   - "proof/TsLeanProofs/Generality/B/TempoProofs.lean"
   - ".plan/reports/P6-generality-b.md"
+  - .tasks/decisions/D-17-date-realm-assumptions.md
+  - features/step-definitions/ExtractSteps.ts
+  - packages/cli/test/verify.test.ts
+  - packages/front/src/ownership/realm.ts
+  - packages/front/test/date-local-time.test.ts
+  - packages/front/test/ownership-realm.test.ts
+  - spec/behaviors/004-tier1-ownership.md
+  - fixtures/golden/tsir/**
 kpis: [TSL-S2]
 adrs: []
 evidence: []

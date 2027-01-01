@@ -34,6 +34,8 @@ touches:
   - "packages/front/test/empty-tuple.test.ts"
   - "packages/front/test/sibling-declarators.test.ts"
   - "packages/front/test/values-of-an-instance.test.ts"
+  - packages/front/src/tsapi.ts
+  - packages/front/test/a-node-without-an-answer.test.ts
 kpis: []
 adrs: []
 evidence: []
