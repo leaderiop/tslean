@@ -103,7 +103,7 @@ export interface DeclarationOutcome {
   readonly receiver?: true
   /** Of an instance of a generic function, refused or not: the name of that function in the source (T-P6-320). */
   readonly instanceOf?: string
-  /** Of a constant that holds a schema, while the program is lowered (T-P6-802): the constants that it reads and that have to be accepted, and why Effect may
+  /** Of a constant that holds a schema, until the last refusal is in (T-P6-802): the constants that it reads and that have to be accepted, and why Effect may
    * refuse to make it. */
   readonly wiring?: { readonly waitsFor: readonly string[]; readonly doubt?: string | undefined }
 }
@@ -179,7 +179,7 @@ export async function extractProgram(
       // a violation is a front-end bug and fails the extraction, never an
       // `extracted` outcome whose Lean names a binding it does not have.
       assertWellScoped(result.program, options?.onlyModule === undefined ? "project" : "one module")
-      return { program: withContentHash(result.program), outcomes: result.outcomes }
+      return { program: withContentHash(result.program), outcomes: result.outcomes.map(({ wiring: _, ...row }) => row) }
     })
   } catch (error) {
     // The loader refused before there was a project (the tsconfig is outside the root, or TypeScript did not open it).
@@ -749,18 +749,20 @@ export function refuseAfterLowering(program: TsirProgram, outcomes: DeclarationO
   // No type leaves after the lowering, whose closure judged them all; the check at the end of the extraction judges them again.
   const closed = closeOverRefusedDependencies(pruned, outcomes, diagnostics, "one module")
   ;(program as { modules: readonly TsirModule[] }).modules = closed
+  refuseUnmadeWiring(outcomes, diagnostics, false)
 }
 
 /** A schema constant that reads a constant which is refused goes with it, as any user does: nothing says then that it is made (T-P6-802). That is its reason before
- * any of its own. `isWhole`: each constant of the program has its row. */
+ * any of its own. It is judged after the lowering and after each later refusal. `isWhole`: each constant of the program has its row. */
 function refuseUnmadeWiring(outcomes: DeclarationOutcome[], diagnostics: Diagnostic[], isWhole: boolean): void {
   const rows = new Map(outcomes.map((row, i) => [row.decl, i] as const))
   // What a constant that left is gone for in the end.
   const roots = new Map<string, string>()
+  const settled = new Set<number>()
   const settle = (index: number): DeclarationOutcome => {
     const { wiring, ...row } = outcomes[index]!
-    if (wiring === undefined) return row
-    outcomes[index] = row
+    if (wiring === undefined || row.status === "refused" || settled.has(index)) return outcomes[index]!
+    settled.add(index)
     const refuse = (code: DiagnosticCode, message: string): void => {
       if (row.span !== undefined) diagnostics.push({ code, category: "error", message: `${CODES[code].title}: ${idName(row.decl)} ${message}`, span: row.span, hint: CODES[code].hint } as Diagnostic)
       outcomes[index] = { ...row, status: "refused", codes: [code] }

@@ -76,6 +76,10 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
       expect(said(file, "near")).toEqual([`TSL-E217 near uses v:${DIR}/parts.ts#tableAway, and it is refused (TSL-E214)`])
       expect(said(`${spelling}-written-undefined`, "x")).toEqual(["TSL-E401 x holds a schema, and it is not known that Effect makes it while the module loads: it reads `shape`, an object or a list that other code of the file may write (EL-COMP-011 §6)"])
       expect(said(`${spelling}-unlisted`, "x")[0]).toContain(" is not in the list of functions that are known to throw nothing (EL-COMP-011 §6)")
+      // What is refused after the lowering, as the clock and chance are, takes its schemas along too.
+      const late = `v:${DIR}/${spelling}-refused-late.ts#`
+      expect(said(`${spelling}-refused-late`, "first")).toEqual([`TSL-E217 first uses ${late}stamp, and it is refused (TSL-E214)`])
+      for (const name of ["second", "x"]) expect(said(`${spelling}-refused-late`, name)).toEqual([`TSL-E217 ${name} uses ${late}held, and it is refused (TSL-E217)`])
       expect(said(`${spelling}-reads-refused`, "x")).toEqual([`TSL-E217 x uses v:${DIR}/${spelling}-reads-refused.ts#bad, and it is refused (TSL-E401)`])
     }
     expect(said("throws", "recordTwice")).toEqual(["TSL-E401 recordTwice holds a schema, and it is not known that Effect makes it while the module loads: `Record` of effect/schema throws for some arguments, and that it takes these is not known (EL-COMP-011 §6)"])
@@ -117,7 +121,7 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     const entryOf = (file: string): string => join(REPO, DIR, `${file}${file.includes("-cycle") ? "-b" : ""}.ts`)
     const code = `for (const file of ${JSON.stringify(files.map(entryOf))}) await import(file).then(() => console.log("loads"), () => console.log("fails"))`
     const node = outputOf(process.execPath, ["--no-warnings", "--input-type=module", "-e", code]).trim().split("\n")
-    expect(files.filter((_, i) => node[i] === "loads")).toEqual(["accepted", "kept", "refused-table", "table", "tagged-field", "unlisted"].flatMap((name) => [`module-${name}`, `named-${name}`]).sort())
+    expect(files.filter((_, i) => node[i] === "loads")).toEqual(["accepted", "kept", "refused-late", "refused-table", "table", "tagged-field", "unlisted"].flatMap((name) => [`module-${name}`, `named-${name}`]).sort())
     for (const file of files) {
       const found = await rows(file)
       if (file.endsWith("-kept")) expect(found["fromMixed"], file).toBe("typeOnly")
