@@ -21,12 +21,20 @@ touches:
   - "packages/translate/test/fixtures/array-like-by-name/**"
   - "packages/tsir/test/external-operands.test.ts"
   - "spec/README.md"
+  - "packages/translate/test/external-lossy-arguments.test.ts"
+  - "packages/front/test/fixtures/external-lossy-arguments/input.ts"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/packages_front_test_fixtures_array-like-by-name.md"
+  - "fixtures/provenance/packages_translate_test_fixtures_array-like-by-name.md"
+  - "vitest.config.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/changes/CCR-EL-805.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-805
 ---
 
 # T-P6-355 — an object `Array.from` reads by index, through a name
