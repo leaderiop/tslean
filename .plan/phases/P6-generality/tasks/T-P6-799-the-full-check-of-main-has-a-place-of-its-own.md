@@ -85,3 +85,19 @@ One round, with weight 300 for the suites of the landing, 2027-01-01 06:17 to 06
 | `main`'s full check | 439 s (04cdd845d), 2,003 s of processor time, load 57 | 728 s (da15da2e9), 1,984 s, load 94 |
 
 The suites were not faster, and the full check beside them ran 66 % longer, a part of it from the higher load. One round shows no small effect. By decision of the coordinator the weight stays off.
+
+### 2027-01-01T10:18Z · a091-successor-2 · note, reuse of equal Lean starts: measured and dropped
+- **Decision (coordinator, 2027-01-01):** not built. It would save at most about 260 s of processor time in an average round, which does not pay for a second way to believe in old results.
+- **Measured:** 39 of 116 cli test files at 78b500291 and at a8226f3f7, 148 commits apart, each start of Lean with the content of all its inputs. Six files that need the real Lean are out (lean-wall, walled-build-twice, walled-build-without, build-beside, lean-toolchain, helper-ends).
+
+| Starts of Lean in the other 33 files, second commit | Lean, s of processor time |
+|---|---|
+| all | 874 |
+| no equal start at the first commit | 98 |
+| equal start, another result: the report carries a random key for each call | 369 |
+| equal start, other `.olean` and `.trace` files (4 starts, cause not searched) | 47 |
+| equal start, equal result | 359 |
+
+- **The random key stays.** It proves that Lean ran now and that nobody wrote the report, so those 369 s cannot be reused.
+- **In a round:** 359 s are 830 to 1,100 s in a round that runs all cli tests. An average round of 2026-12-31 ran about 2,580 s of tests of all kinds, and all cli tests are 10,764 s: a quarter at most.
+- **Within one test file** there are almost no equal starts (3 s). Reuse between test files that run at once (form A) was dropped before.
