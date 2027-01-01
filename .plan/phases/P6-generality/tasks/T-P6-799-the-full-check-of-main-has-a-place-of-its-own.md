@@ -119,3 +119,9 @@ The suites were not faster, and the full check beside them ran 66 % longer, a pa
 - **Rows:** two new ones on a repository of their own whose lock the row holds. With the answer of lake the build does not wait. With an answer that names nothing it waits, which its own message proves, and goes on when the lock is free. With the old answer the first is red.
 - **Proof:** both files with the lock of the worktree held for 200 s by another process: 32 tests green. No limit is raised and no row dropped.
 - Evidence: ff743ea52
+
+### 2027-01-01T11:38Z · obj-landing-1 · note, the task stays done: the repair lands as 5dd13aeb7
+- **What lands:** 5dd13aeb7, not ff743ea52 of the note above, which failed the type check in the short hold of T-P6-805 and left that round.
+- **Yes:** a868d9042a7000864, for the same patch on main, 20a3f1a99. He read it and ran both type steps.
+- **Gate of landing place 1 on 20a3f1a99:** 11 checks green; cli 12 files run and 116 reused, 3,128 tests. `helper-ends.test.ts`, which this repair does not change, was red alone once and green in the repeat.
+- **Stays open, by decision:** the row "run from a subdirectory of the repository" can still wait for a build that is writing in the repository, and be ended at 100 s.
