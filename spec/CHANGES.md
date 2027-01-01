@@ -9,6 +9,9 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.640 | 2027-01-01 | [CCR-EL-812](changes/CCR-EL-812.md) | T-P6-793 | behaviors/007-p5-library-adapters, invariants, traceability | |
+| 1.639 | 2027-01-01 | [CCR-EL-798](changes/CCR-EL-798.md) | T-P6-793 | components/013-tsl-report, behaviors/007-p5-library-adapters, invariants, traceability | |
+| 1.638 | 2027-01-01 | [CCR-EL-802](changes/CCR-EL-802.md) | T-P6-796 | components/007-ownership-tier1 | |
 | 1.637 | 2027-01-01 | [CCR-EL-809](changes/CCR-EL-809.md) | T-P6-801 | components/011-effect-adapter | |
 | 1.636 | 2027-01-01 | [CCR-EL-804](changes/CCR-EL-804.md) | T-P6-261 | components/014-jsarray-semantics | |
 | 1.635 | 2026-12-31 | [CCR-EL-788](changes/CCR-EL-788.md) | T-P6-325 | components/008-tsl-diagnostics, components/013-tsl-report, components/016-construct-coverage | |

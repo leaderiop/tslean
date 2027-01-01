@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 150 |
-| `claimed` | 15 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1108 |
+| `done` | 1110 |
 | `dropped` | 37 |
 | **total** | **1326** |
 
@@ -1263,10 +1263,10 @@ Sizes: S = 633, M = 531, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-790](phases/P6-generality/tasks/T-P6-790-spread-of-a-value-that-may-be-false.md) | A literal that begins with the spread of a value that may be `false` (`{ ...(c && { s: "t" }), n }`) is accepted, and Lean rejects the module | front | S |  | — |  | `done` | obj-O5 |
 | [T-P6-791](phases/P6-generality/tasks/T-P6-791-a-file-without-a-record-does-not-hold-the-net-open.md) | A test file without a usable record does not hold the net open, and each run names its worktree | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-792](phases/P6-generality/tasks/T-P6-792-element-that-may-be-null.md) | A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused | translate | M |  | T-P6-786, T-P6-788 |  | `done` | obj-O7-rev-421 |
-| [T-P6-793](phases/P6-generality/tasks/T-P6-793-order-of-the-keys-of-an-assumed-record.md) | The report does not say that the keys of a `Record` from an assumed function must be in the order of JavaScript | evidence | S |  | T-P6-786, T-P6-312 |  | `claimed` | obj-O7 |
+| [T-P6-793](phases/P6-generality/tasks/T-P6-793-order-of-the-keys-of-an-assumed-record.md) | The report does not say that the keys of a `Record` from an assumed function must be in the order of JavaScript | evidence | S |  | T-P6-786, T-P6-312 |  | `done` | obj-O7 |
 | [T-P6-794](phases/P6-generality/tasks/T-P6-794-the-gate-asks-the-dear-checks-first-and-keeps-what-is-green.md) | The gate takes throw-free and the long generators from the preparation, and an early red of the readers ends nothing | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-795](phases/P6-generality/tasks/T-P6-795-one-typescript-process-for-many-recordings.md) | The recorder of the TSIR keeps one TypeScript process for many programs | process | S | ★ | — |  | `done` | obj-O3 |
-| [T-P6-796](phases/P6-generality/tasks/T-P6-796-a-recursion-given-to-a-function-that-catches.md) | A recursion that is given to a function of the program whose own `try` catches has no entry | front | M |  | T-P6-312, T-P6-782 |  | `claimed` | obj-O9 |
+| [T-P6-796](phases/P6-generality/tasks/T-P6-796-a-recursion-given-to-a-function-that-catches.md) | A recursion that is given to a function of the program whose own `try` catches has no entry | front | M |  | T-P6-312, T-P6-782 |  | `done` | obj-O9 |
 | [T-P6-797](phases/P6-generality/tasks/T-P6-797-a-worktree-is-a-subvolume-of-its-own.md) | A worktree is a btrfs subvolume of its own, so that it does not wait for the locks of all the others | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-798](phases/P6-generality/tasks/T-P6-798-two-rows-of-the-gate-wait-for-the-kept-result.md) | Two rows about the gate wait until the gate has kept a result, and a mutant is never lost in a folder that cannot be written | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-799](phases/P6-generality/tasks/T-P6-799-the-full-check-of-main-has-a-place-of-its-own.md) | The full check of main has a place of its own in the queue and never holds back a landing | process | M |  | — |  | `done` | obj-O3 |
