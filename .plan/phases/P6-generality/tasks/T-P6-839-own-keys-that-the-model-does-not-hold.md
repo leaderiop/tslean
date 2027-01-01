@@ -20,6 +20,11 @@ touches:
   - "packages/cli/src/caller-inputs.ts"
   - "packages/cli/test/**"
   - "packages/drt/src/own-keys.ts"
+  - "packages/drt/test/blind-spots.test.ts"
+  - "scripts/lib/drt-goldens.mjs"
+  - "scripts/lib/drt-mutation-key.mjs"
+  - "tests/drt-mutation-key.test.ts"
+  - ".reports/tsl/drt/mutation.json"
   - "packages/tsir/src/builtins/forms.ts"
   - "fixtures/provenance/packages_front_test_fixtures_own-keys_tsconfig.json_input.ts_other.ts.md"
   - ".plan/mutation-scope.json"
@@ -109,3 +114,6 @@ In the model a list has its elements and nothing else, and an object has its enu
 - **Wider than needed in one place:** the two depth guards get the entry although they ask only an object that `Array.isArray` has sorted out. The flow does not read guards, and T-P6-840 takes the entry away.
 - **The `in` of a list needs neither the entry nor the refusal:** the model stops there, so no answer of it is proven, and a theorem that rests on the stop has the boundary `stop-unseen` (EL-COMP-013 §3). Rows `ofIn` and `stops_at_in`. A hidden key of an object at `in` stays with `a:prototype.*`.
 - **The comparison with Node on the new TSIR:** 229 of 229 functions, PASS. The report has the same number of declarations at each level as before. Head eec6e216a, rebased on main with T-P6-821, 830 and 816.
+- **The drt mutation check.** A run got its goldens without any assumption, so it drew what the new entry assumes away, and the unchanged `getByPath` failed against Node. It now gets the entries that say what no case may hand in, and no others (`assumptionsOfRun`).
+- **282 of its 717 results must run again,** each for a true reason: the module has such an entry, or a function that takes an object with any keys, whose cases now have hidden keys too. They run once, on the head with T-P6-831, with three jobs at low weight. A mutant that ends by a time limit under load runs again alone.
+- **Lands with T-P6-831** at place 2, on top of it.
