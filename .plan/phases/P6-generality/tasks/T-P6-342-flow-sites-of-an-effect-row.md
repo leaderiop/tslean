@@ -25,7 +25,13 @@ touches:
   - "packages/translate/test/effect-callback-parameter.test.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-824.md"
-  - "fixtures/README.md"
+  - "packages/translate/src/effect-types.ts"
+  - "packages/translate/test/fixtures/effect-gen-emission/**"
+  - "packages/translate/test/fixtures/effect-callback-body/**"
+  - "packages/translate/test/fixtures/effect-callback-parameter/**"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/*effect-row-flows*"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
