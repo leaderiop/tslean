@@ -53,6 +53,13 @@ describe("which records are handed in as another kind of value (T-P6-843)", () =
     for (const more of [{ kindsKept: true }, { onObject: true }, { schemaDomains: [{}] }, { made: { args: 1 } }, { mutatesParams: [0] }, { callbacks: [{ param: 1, optional: true }] }]) expect(asked(more).disguised, JSON.stringify(more)).toBeUndefined()
     for (const index of [0, 1, 3, 4]) expect(asked({}, index).disguised, String(index)).toBeUndefined()
   })
+  it("a dictionary stays one where the declaration is called with no hidden key, since a function and a list have some", () => {
+    const dict: TsirType = { k: "map", key: { k: "str" }, value: NUM, plain: true }
+    const codec = valueCodec(typeTable([]))
+    const args = [codec.encode({ a: 1 }, dict)]
+    const asked = (more: object) => calledWith({ name: "f", params: [dict], mutatesParams: [], result: NUM, ...more }, { index: 2, args } as unknown as DrtCase, codec).disguised
+    expect([asked({ hiddenNames: ["a"] }), asked({})]).toEqual([[{ of: { a: 1 }, as: "function" }], undefined])
+  })
 })
 
 const SOURCE = `
