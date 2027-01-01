@@ -80,3 +80,14 @@ export const ownConstant = (): number | undefined => KEPT.get("a")
 export const ownQuestionless = (m: M | undefined = undefined): boolean => (m ? true : false)
 /** What is stored is asked nothing. */
 export const ownStored = (ds: readonly Date[] = []): number => { const all: Date[] = []; for (const d of ds) all.push(d); return all.length }
+
+// The dates are made here, and what a sort hands to its function is what the list holds.
+export const ownDateSorted = (n = 3): number => [new Date(n), new Date(1)].sort((a, b) => a.getTime() - b.getTime()).length
+/** A `Map` of the program that holds a date of the caller, in a built-in without a model. */
+export const dateInMapJoined = (d: Date): string => [new Map([["a", d]])].join()
+
+// Not in a body: a condition of a specification, and the value of a constant.
+//@ requires given.size > 0
+export function specified(given: ReadonlyMap<string, number>): boolean { return true }
+const HOLDER: { readonly m: ReadonlyMap<string, number> } = { m: new Map([["a", 1]]) }
+export const SIZE_OF_HELD: number = HOLDER.m.size

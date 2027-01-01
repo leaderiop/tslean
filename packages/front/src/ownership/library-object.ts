@@ -39,10 +39,8 @@ export function libraryObjectReliances(program: TsirProgram): LocatedReliance[] 
   const isMade = madeByProgram(functions, constants, decls)
   const ofDecl = (decl: DeclId, visit: (visitor: TsirVisitor) => void): LocatedReliance[] => reliancesOf(decl, visit, decls, (value) => isMade(decl, value))
   return [
-    ...functions.flatMap((fn) => ofDecl(fn.id, (visitor) => {
-      walkStmts(fn.body, visitor)
-      for (const spec of [...(fn.specs?.requires ?? []), ...(fn.specs?.ensures ?? [])]) walkExpr(spec, visitor)
-    })),
+    // A condition of a specification asks none: a parameter of such a type is no name there (`TSL-E262`).
+    ...functions.flatMap((fn) => ofDecl(fn.id, (visitor) => walkStmts(fn.body, visitor))),
     ...constants.flatMap((constant) => ofDecl(constant.id, (visitor) => walkExpr(constant.value, visitor))),
   ]
 }
@@ -87,5 +85,5 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
     },
     stmt: (stmt) => { if (stmt.k === "forOf") asksFor(stmt.iterable, "`for…of`", given(stmt.iterable)) },
   })
-  return found.sort((a, b) => a.span.start - b.span.start)
+  return found
 }

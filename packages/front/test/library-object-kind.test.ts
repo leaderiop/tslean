@@ -175,12 +175,20 @@ describe("a library object of a caller (T-P6-846)", () => {
     expect(says(ASKS[name] ?? name)).toEqual(asking.map((what) => `${what} that may come from outside the program`))
   })
   it("every function of the fixture that takes an object stands in a row", () => {
-    expect(ROWS.map(([name]) => name).sort()).toEqual(Object.keys(input).filter((name) => /^(?:map|set|date)/.test(name)).sort())
+    expect(ROWS.map(([name]) => name).sort()).toEqual(Object.keys(input).filter((name) => /^(?:map|set|date)/.test(name) && name !== "dateInMapJoined").sort())
   })
   it("no entry where the program makes the object, or nothing is asked of it", async () => {
-    const own = Object.keys(input).filter((name) => name.startsWith("own"))
+    const own = Object.keys(input).filter((name) => name.startsWith("own") && name !== "ownDateSorted")
     expect(await Promise.all(own.map((name) => call(name)))).toEqual([1, 1, 1, 1, 3, 3, 3, String(new Date(3)), 1, false, 0])
     for (const name of own) expect([name, ...outcome(name, "input.ts"), says(name)]).toEqual([name, "extracted", []])
+  })
+  it("the value of a constant asks as a body does, and no condition of a specification can ask", () => {
+    expect(says("SIZE_OF_HELD")).toEqual(["`size` asks a `Map` that may come from outside the program"])
+    expect(program.diagnostics.filter(({ code }) => code === "TSL-E262").map(({ message }) => message)).toEqual([expect.stringContaining("`specified` does not type-check: `given.size > 0`")])
+  })
+  it("a sort of dates of the program asks them in its function alone; a date of the caller in a `Map` of the program counts for a built-in without a model", () => {
+    expect(says("ownDateSorted")).toEqual(["`Date#getTime` asks a `Date` that may come from outside the program", "`Date#getTime` asks a `Date` that may come from outside the program"])
+    expect(says("dateInMapJoined")).toEqual(["`Array#join` asks a `Date` or a `Map` that may come from outside the program"])
   })
   it("an object of the program that somebody else gets has the entry about a write, and none about where it comes from", () => {
     expect([handed.toCallback((m) => { m.get = () => 7; return 0 }), handed.inRecord(({ d }) => { d.getTime = () => 7; return 0 }), handed.inList(([d]) => { d!.getTime = () => 7; return 0 })]).toEqual([7, 7, 7])
@@ -203,7 +211,8 @@ describe("a library object of a caller (T-P6-846)", () => {
     const run = (e: Effect.Effect<number>): number => Effect.runSync(e)
     expect([effect.asked(odd), effect.askedOfField(odd), effect.askedOfCall(odd), effect.notAsked(odd)].map(run)).toEqual([7, 7, 7, 1])
     const entry = "`yield*` asks an `Effect` for its iterator, and the `Effect` may come from outside the program"
-    expect(["asked", "askedHeld", "askedOfCall", "notAsked", "ownEffect"].map((name) => says(name, "effect.ts"))).toEqual([[entry], [entry], [entry], [], []])
+    expect(["asked", "askedHeld", "askedOfCall", "notAsked", "ownEffect", "askedService"].map((name) => says(name, "effect.ts"))).toEqual([[entry], [entry], [entry], [], [], []])
+    expect(outcome("askedService", "effect.ts")).toEqual(["extracted"])
     expect(notes("asked", "effect.ts")[0]).toContain(`relies on realm assumption 7 (${EFFECT_ITERATOR}): `)
   })
   it("each way in which the program could make such an object is refused, and so is each type of a library without a model", () => {
