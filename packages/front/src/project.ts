@@ -10,7 +10,7 @@ import { optionProblems } from "./compiler-options.ts"
 import { declaredTwice, type DeclaredTwice } from "./declared-twice.ts"
 import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
-import { fileKinds } from "./lower/file-kind.ts"
+import { fileKinds, formatWritten, unloadedFiles } from "./lower/file-kind.ts"
 import { hasModifier } from "./lower/syntax-shape.ts"
 import { isErased, unreadSyntax } from "./node-syntax.ts"
 import { scriptFiles, sharedNames, type ScriptFiles, type SharedName } from "./script-files.ts"
@@ -763,6 +763,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       importsKnown.set(file, imports)
       return imports
     }
+    const module = (options as { readonly module?: number }).module
     const findings = importFindings(
       {
         importsOf,
@@ -772,7 +773,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         realPath,
         inRoot: (path) => relativeToRoot(slash(path), slash(repoRoot)) ?? relativeToRoot(slash(path), realPath(repoRoot)),
         // ModuleKind.CommonJS
-        toCommonJs: (options as { readonly module?: number }).module === 1,
+        toCommonJs: module === 1,
+        keepsImport: (file) => formatWritten(module, file) === "es",
         mapped: options.paths !== undefined || options.moduleSuffixes !== undefined,
       },
       (file) => program.getSourceFileMetadata(file)?.packageJsonType,
@@ -809,7 +811,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       advisory: partitioned.advisory.map((diagnostic) =>
         advisoryFromTypeScript(diagnostic, program, repoRoot, tsconfig),
       ),
-      filesNote: filesNote(findings, shown),
+      filesNote: filesNote(findings, unloadedFiles(sourceFiles.filter((file) => !file.isDeclarationFile), module, shown), shown),
       scripts: scriptFiles(running, adapter, shown),
       silenced,
       importsOf,

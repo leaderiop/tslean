@@ -1,12 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { runCommand } from "../../../tests/support/run-command.mjs"
 import { extractProgram } from "../src/extract.ts"
 import { FILES_ID } from "../src/imported-files.ts"
+import { unloadedFiles } from "../src/lower/file-kind.ts"
 import { withProject } from "../src/project.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -193,6 +194,28 @@ describe("whether Node loads the file cannot be known: one entry, and the projec
     expect(inNode(root)).toBe(value)
   })
 
+  const LAST = "\nexport const f = (): number => 1\n"
+  it.each<[string, Files, ReadonlyArray<string>]>([
+    ["a file", { "v.ts": v(1), "a.ts": from("./v") }, ['"./v" is v.ts: Node finds a file only for "./v.js"']],
+    ["a .tsx, from a .mts", { "v.tsx": v(1), "b.mts": 'export { v } from "./v"\n', "a.ts": from("./b.mts") }, ['"./v" is v.tsx: Node finds a file only for "./v.js"']],
+    ["a folder", { "v/index.ts": v(1), "a.ts": from("./v") }, ['"./v" is v/index.ts: Node finds a file only for "./v/index.js"']],
+    ["a folder with the name of its file", { "index/index.ts": v(1), "a.ts": from("./index") }, ['"./index" is index/index.ts: Node finds a file only for "./index/index.js"']],
+    ["the folder itself", { "d/index.ts": v(1), "d/b.ts": 'export { v } from "."\nexport { v as w } from "./"\n', "a.ts": from("./d/b.ts") }, ['"." is d/index.ts: Node finds a file only for "./index.js"', '"./" is d/index.ts: Node finds a file only for "./index.js"']],
+    ["import()", { "v.ts": v(1), "a.ts": `export const g = () => import("./v")${LAST}` }, ['"./v" is v.ts: Node finds a file only for "./v.js"']],
+    ["files without import and export", { "x.ts": "// nothing\n", "d/index.ts": "// nothing\n", "a.ts": `import "./x"\nimport "./d"${LAST}` }, ['"./x" is a file without import and export: Node finds a file only for "./x.js"', '"./d" is a file without import and export: Node finds a file only for "./d/index.js"']],
+  ])("an import without an ending, the same whether it is built or not: %s", async (_, files, entry) => {
+    const root = projectOf({ files, options: { ...BUNDLER, jsx: "preserve" } })
+    for (const isBuilt of [false, true]) {
+      if (isBuilt) {
+        for (const [name, text] of Object.entries(files)) if (name !== "a.ts") writeFileSync(join(root, name.replace(/\.(m?)tsx?$/, ".$1js")), text.replace("(): number", "()"))
+      }
+      expect(errorsOf(root)).toEqual([])
+      expect(await entryOf(root)).toEqual(entry)
+      // What `import()` asks for is asked when the function runs.
+      expect(inNode(root)).toBe(files["a.ts"]!.includes("import(") ? "1" : "none")
+    }
+  })
+
   it("a condition that Node is started with", async () => {
     const root = projectOf({ files: types({ dev: "./v2.ts", default: "./v1.ts" }) })
     expect(errorsOf(root)).toEqual([])
@@ -226,6 +249,76 @@ describe("whether Node loads the file cannot be known: one entry, and the projec
     const all = names.map((name) => `import { v${name} } from "@/v${name}"\n`).join("")
     const root = projectOf({ files: { ...files, "b.ts": `${all}export const g = v1\n`, "a.ts": `${all}import { g } from "./b.ts"\nexport const f = (): number => g + v7\n` }, options: { ...BUNDLER, paths: { "@/*": ["./src/*"] } } })
     expect(await entryOf(root)).toEqual([...names.slice(0, 5).map((name) => `"@/v${name}" is src/v${name}.ts: Node finds no file`), "and 2 more"])
+  })
+})
+
+/** Prints those of the files it is given that Node does not load. It is no text for `-e`, where `require` and `exports` are there for every file. */
+const UNLOADED = `
+  const { existsSync } = require("node:fs"); const { pathToFileURL } = require("node:url")
+  const main = async () => {
+    const unloaded = []
+    for (const path of JSON.parse(process.argv[2])) try { await import(pathToFileURL(path)) } catch { unloaded.push(path) }
+    console.log(JSON.stringify(unloaded))
+  }
+  void main()`
+const TSC = fileURLToPath(new URL("../../../node_modules/typescript/bin/tsc", import.meta.url))
+
+/** TypeScript asks nothing of it under `bundler`, and `npm init` writes `"type": "commonjs"` (T-P6-835). */
+describe("a file that the compiler writes in one format and Node reads in the other, which only a bundler loads", () => {
+  const LOAD = "./v.mjs"
+  const CONTENTS: ReadonlyArray<string> = [
+    "export const k = 1", `import { v } from "${LOAD}"\nexport const k = v`, `import "${LOAD}"`, `export * from "${LOAD}"`, `export { v } from "${LOAD}"`, "export default 1", "export type k = 1", `import type { v } from "${LOAD}"\nconst k: typeof v = 1`,
+    `import x = require("${LOAD}")\nexport const k = x`, `import x = require("${LOAD}")\nvoid x`, `import type x = require("${LOAD}")\nexport type k = typeof x`, `export import x = require("${LOAD}")`, "const k = 1\nexport = k", "const k = 1",
+    "export const k = import.meta.url", "void import.meta.url", `export const k = () => import("${LOAD}")`, "namespace N { export const a = 1 }\nexport import k = N.a", "const k = 1\nexport { k }", "const k = 1\nexport type { k }",
+  ]
+  const TYPES = [undefined, "module", "commonjs"]
+  /** With `module: commonjs` the compiler leaves these out of a .mts without a word: Node loads the file, and what it exports is not there. */
+  const LOST = /\.mts: (?:export import x = require|const k = 1\nexport =)/
+
+  // `preserve` writes an import and an export as they stand there, the others all in one format.
+  it.each(["commonjs", "es2022", "esnext", "preserve", undefined])("as Node says, module: %s", (module) => {
+    const root = projectOf({ files: Object.fromEntries(TYPES.flatMap((type, t) => [
+      [`t${t}/package.json`, JSON.stringify({ type })],
+      ...CONTENTS.flatMap((text, c): [string, string][] => [[`t${t}/c${c}/v.mts`, "export const v = 1\n"], ...["ts", "mts", "cts"].map((ending): [string, string] => [`t${t}/c${c}/a.${ending}`, `${text}\n`])]),
+    ])) })
+    writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions: { target: "es2024", module, moduleResolution: "bundler", strict: true, noEmit: false, types: [], rootDir: "." }, include: ["**/*"] }))
+    writeFileSync(join(root, "unloaded.cjs"), UNLOADED)
+    const { stdout } = runCommand(process.execPath, [TSC, "-p", root])
+    const wrong = new Set([...stdout.matchAll(/(t\d\/c\d+\/a\.\w+)\(/g)].map((match) => match[1]!))
+    const files = TYPES.flatMap((_, t) => CONTENTS.flatMap((_, c) => ["ts", "mts", "cts"].map((ending) => `t${t}/c${c}/a.${ending}`))).filter((file) => !wrong.has(file))
+    const unloaded = JSON.parse(runCommand(process.execPath, [join(root, "unloaded.cjs"), JSON.stringify(files.map((file) => join(root, file.replace(/ts$/, "js"))))]).stdout) as string[]
+    const ours = withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ sourceFiles, program }) => unloadedFiles(sourceFiles, program.getCompilerOptions().module, (path) => path.slice(root.length + 1)).flatMap(({ files }) => files))
+    const told = (names: ReadonlyArray<string>): ReadonlyArray<string> => names.map((name) => `${TYPES[Number(name[1])]} .${name.split(".").at(-1)}: ${CONTENTS[Number(/c(\d+)/.exec(name)![1])]}`)
+    const fails = new Set(unloaded.map((path) => path.slice(root.length + 1).replace(/js$/, "ts")))
+    expect({ silent: told([...fails].filter((file) => !ours.includes(file))), untrue: told(ours.filter((file) => !fails.has(file) && !wrong.has(file))).filter((line) => !LOST.test(line)) }).toEqual({ silent: [], untrue: [] })
+    expect(fails.size).toBeGreaterThan(5)
+  })
+
+  const COMMONJS = pkg({ type: "commonjs" })
+  const F = "export const f = (): number => 1\n"
+  const says = (files: string, what: string, wayOut: string): string => `Node itself does not load ${files}: ${what}. The result holds only for a program that a bundler has made; ${wayOut} Node loads ${files.includes(",") ? "them" : "it"}`
+  const inCommonJs = (files: string, manifest = "package.json"): string => says(files, `there is \`import\` or \`export\` in it, and ${manifest} says "type": "commonjs"`, 'with "type": "module"')
+  const noteOf = (repoRoot: string): string | undefined => withProject({ repoRoot, tsconfig: "tsconfig.json" }, ({ errors, filesNote }) => (expect(errors).toEqual([]), filesNote?.replace(/^.*?\(EL-COMP-008, ASSUMED\): /, "")))
+  const IMPORT = "for this import Node alone does not say so, and a bundler or a build has to load the same file. "
+
+  it.each<[string, Files, object, string | undefined]>([
+    ["one file", { "a.ts": F }, {}, inCommonJs("a.ts")],
+    ["a folder of an ES project", { "package.json": pkg({}), "c/package.json": COMMONJS, "c/v.ts": v(1), "a.ts": from("./c/v.ts") }, {}, inCommonJs("c/v.ts", "c/package.json")],
+    ["five files are named", { ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`v${n}.ts`, v(n)])), "a.ts": `${[1, 2, 3, 4, 5, 6].map((n) => `import "./v${n}.ts"\n`).join("")}${F}` }, {}, inCommonJs("a.ts, v1.ts, v2.ts, v3.ts, v4.ts, and 2 more")],
+    ["beside an import that Node does not find", { "v.ts": v(1), "a.ts": from("./v") }, {}, `${IMPORT}"./v" is v.ts: Node finds a file only for "./v.js". ${inCommonJs("a.ts, v.ts")}`],
+    ["the turned case", { "package.json": pkg({}), "a.ts": F }, { module: "commonjs" }, says("a.ts", 'the compiler writes `require` or `exports` for it, and package.json says "type": "module"', 'with "type": "commonjs"')],
+    ["an ending", { "v.cts": v(1), "a.ts": `import "./v.cjs"\nconst f = 1\n`, "package.json": pkg({}) }, { module: "preserve" }, says("v.cts", "there is `import` or `export` in it, and its ending says that it is CommonJS", "with the ending .mts")],
+    ["both in one file", { "v.ts": v(1), "a.ts": `import x = require("./v.ts")\nvoid x\n${F}`, "package.json": pkg({}) }, { module: "preserve" }, says("a.ts", "there is `require` or `module.exports` beside `import` or `export`, and Node takes only one of them in a file", "with `import` and `export` alone")],
+    ["JavaScript that is CommonJS by hand is not named", { "w.js": "exports.w = 1\n", "a.ts": `import "./w.js"\n${F}` }, { allowJs: true, checkJs: true, moduleDetection: "force" }, inCommonJs("a.ts")],
+    ["a package.json that nobody can read", { "package.json": '{ "type": "commonjs"', "a.ts": F }, {}, undefined],
+    ["where Node alone can be meant", { "a.ts": F }, { module: "nodenext", moduleResolution: "nodenext" }, undefined],
+    ["an import without an ending in a .mts, which stays an ES module", { "v.ts": v(1), "b.mts": 'export { v } from "./v"\n', "a.ts": from("./b.mjs") }, { module: "commonjs" }, `${IMPORT}"./v" is v.ts: Node finds a file only for "./v.js"`],
+    ["import() without an ending in a .cts, which becomes a require", { "package.json": pkg({}), "v.ts": v(1), "b.cts": 'export const g = () => import("./v")\n', "a.ts": `import "./b.cjs"\n${F}` }, {}, undefined],
+  ])("what the entry says: %s", async (_, files, options, note) => {
+    const root = projectOf({ files: { "package.json": COMMONJS, ...files }, options: { ...BUNDLER, ...options } })
+    expect(noteOf(root)).toBe(note)
+    const { program } = await extractProgram("tsconfig.json", { repoRoot: root })
+    for (const { assumptions } of program.modules) expect(assumptions.filter(({ id }) => (id as string) === FILES_ID).map(({ k, note: text }) => [k, text?.endsWith(note!)])).toEqual(note === undefined ? [] : [["external", true]])
   })
 })
 
@@ -274,14 +367,12 @@ describe("Node loads the file that the checker read: nothing is said", () => {
     ["by its path", { files: { "v.ts": v(1), "a.ts": from("./v.ts") } }],
     ["the name of what the compiler makes of it", { files: { "v.ts": v(1), "a.ts": from("./v.js") } }],
     ["the same for a .mts and a .tsx", { files: { "v.mts": v(1), "w.tsx": v(1), "a.ts": `${from("./v.mjs")}export { v as w } from "./w.js"\n` }, options: { jsx: "preserve" } }],
-    ["without an ending", { files: { "v.ts": v(1), "a.ts": from("./v") }, options: BUNDLER }],
-    ["a folder", { files: { "v/index.ts": v(1), "a.ts": from("./v") }, options: BUNDLER }],
-    ["the folder itself", { files: { "d/index.ts": v(1), "d/b.ts": 'export { v } from "."\nexport { v as w } from "./"\n', "a.ts": from("./d/b.ts") }, options: BUNDLER }],
+    ["an import that only asks for types, without an ending", { files: { "v.ts": "export type V = number\n", "a.ts": 'import type { V } from "./v"\nexport const f = (): V => 1\n' }, options: BUNDLER }],
     ["imports in package.json", { files: types({ types: "./v1.ts", default: "./v1.ts" }) }],
     ["a link", { files: { "v.ts": v(1), "a.ts": from("./l.ts") }, links: { "l.ts": "v.ts" } }],
     ["a workspace package that is its source", { files: { "pk/package.json": pkg({ name: "pk", exports: "./v.ts" }), "pk/v.ts": v(1), "a.ts": from("pk") }, links: { "node_modules/pk": "../pk" } }],
     ["the declaration file of a package", { files: { "node_modules/p/package.json": '{"name":"p","type":"module","main":"i.js","types":"i.d.ts"}', "node_modules/p/i.d.ts": DECLARED, "node_modules/p/i.js": "export const v = () => 1\n", "a.ts": from("p") } }],
-    ["files without import and export", { files: { "w.ts": "// nothing\n", "x.ts": "// nothing\n", "d/index.ts": "// nothing\n", "a.ts": 'import "./w.ts"\nimport "./w.js"\nimport "./x"\nimport "./d"\nexport const f = (): number => 1\n' }, options: BUNDLER }],
+    ["files without import and export", { files: { "w.ts": "// nothing\n", "a.ts": 'import "./w.ts"\nimport "./w.js"\nexport const f = (): number => 1\n' }, options: BUNDLER }],
     ["a declaration file without import and export", { files: { "node_modules/p/package.json": '{"name":"p","type":"module","main":"i.js","types":"i.d.ts"}', "node_modules/p/i.d.ts": "interface OfP { readonly n: number }\n", "node_modules/p/i.js": "", "a.ts": 'import "p"\nexport const f = (): number => 1\n' }, options: BUNDLER }],
     ["compiled to CommonJS", { files: { "package.json": '{"name":"me"}', "v.ts": v(1), "a.ts": from("./v") }, options: { module: "commonjs", moduleResolution: "bundler" } }],
   ])("%s", async (_, project) => {

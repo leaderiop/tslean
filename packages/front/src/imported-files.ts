@@ -3,6 +3,7 @@ import { existsSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 
+import type { UnloadedFiles } from "./lower/file-kind.ts"
 import { filesOfNode, type ImportKind, type NodeFile } from "./node-file.ts"
 import type { ImportTarget } from "./tsapi.ts"
 
@@ -42,6 +43,8 @@ interface ProgramFiles {
   readonly inRoot: (path: string) => string | undefined
   /** The compiler makes `require` of every import (`module: commonjs`). */
   readonly toCommonJs: boolean
+  /** The compiler writes `import` for an import of this file, and does not ask for the ending that Node asks for (`module: esnext`). */
+  readonly keepsImport: (file: string) => boolean
   /** An option gives a text another file than the one it names (`paths`, `moduleSuffixes`). */
   readonly mapped: boolean
 }
@@ -112,7 +115,7 @@ function wrongAttribute({ attributes, text }: ImportTarget, found: () => NodeFil
   return undefined
 }
 
-export function importFindings({ importsOf, own, running, isScript, realPath: readRealPath, inRoot, toCommonJs, mapped }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
+export function importFindings({ importsOf, own, running, isScript, realPath: readRealPath, inRoot, toCommonJs, mapped, keepsImport }: ProgramFiles, typeOf: (file: string) => string | undefined): ReadonlyArray<ImportFinding> {
   const nodeFile = filesOfNode()
   const realPaths = new Map<string, string>()
   const realPath = (path: string): string => {
@@ -139,7 +142,7 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
   }
 
   /** What is wrong with `found` in the place of the checker's file; `undefined`: they are the same. */
-  const judge = (read: Read, text: string, found: NodeFile): Omit<ImportFinding, "file" | "at"> | undefined => {
+  const judge = (read: Read, text: string, found: NodeFile, asksEnding: boolean): Omit<ImportFinding, "file" | "at"> | undefined => {
     const relative = /^\.{0,2}(\/|$)/.test(text)
     const built = (output: string): string => `Node loads ${shown(output)}, which has to be what the compiler makes of it`
     const compiledFrom = (source: string): string => `Node loads what the compiler makes of ${shown(source)}`
@@ -167,8 +170,11 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
       const source = sourcesOf(found.wanted).find(existsSync)
       if (source !== undefined) return read.is(source) ? undefined : other(compiledFrom(source))
       // `./v` for `v.ts`, `.` for `index.ts`: whatever resolves the text takes the first that is there.
-      const plain = relative ? withEndings(found.wanted.replace(/\/$/, "")).find(existsSync) : undefined
-      if (plain !== undefined) return read.is(plain) ? undefined : other(`the text stands for ${shown(plain)}`)
+      const place = found.wanted.replace(/\/$/, "")
+      const plain = relative ? withEndings(place).find(existsSync) : undefined
+      if (plain !== undefined && !read.is(plain)) return other(`the text stands for ${shown(plain)}`)
+      // The same words whether it is built or not: for `import` Node looks for no ending and no index file.
+      if (plain !== undefined) return asksEnding ? open(`Node finds a file only for "${text.replace(/\/$/, "")}${plain.slice(place.length).replace(TYPESCRIPT, ".js")}"`) : undefined
     }
     // The same words as for one that is built: they must not depend on whether somebody has run the build.
     // The package can be reached through a link, and the missing file has no real path of its own.
@@ -215,15 +221,15 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
         continue
       }
       const read = readOf(target)
-      const all = kindsOf(file, at.written, toCommonJs, typeOf).flatMap((kind) => {
-        const { answer, otherwise } = nodeFile(file, text, kind)
+      const all = kindsOf(file, at.written, toCommonJs, typeOf).flatMap((how) => {
+        const { answer, otherwise } = nodeFile(file, text, how)
         const with_ = otherwise.flatMap(({ conditions, answer: found }) => {
           // Of a declaration file nothing is a result, so it matters only that Node loads a file of the program.
           const matters = read.runs || (found.is === "file" && inProgram.has(found.path))
-          const wrong = matters ? judge(read, text, found) : undefined
+          const wrong = matters ? judge(read, text, found, false) : undefined
           return wrong === undefined ? [] : [{ differs: false, says: `with ${conditions.map((name) => `--conditions=${name}`).join(" ")} ${wrong.says}` }]
         })
-        const wrong = judge(read, text, answer)
+        const wrong = judge(read, text, answer, keepsImport(file) && how === "import")
         return wrong === undefined ? with_ : [wrong, ...with_]
       })
       const first = all.find(({ differs }) => differs) ?? all[0]
@@ -233,16 +239,19 @@ export function importFindings({ importsOf, own, running, isScript, realPath: re
   return findings
 }
 
-/** At most this many imports are named in the entry (the rest are counted). */
-const NAMED_IMPORTS = 5
+/** At most this many imports are named in the entry, this many reasons why Node does not load a file, and this many files for each (the rest are counted). */
+const NAMED = 5
+const listed = (names: ReadonlyArray<string>, separator: string): string => `${names.slice(0, NAMED).join(separator)}${names.length > NAMED ? `${separator}and ${names.length - NAMED} more` : ""}`
 
-/** What the entry says of the imports; `undefined` when Node loads for each the file that the checker read. The same text for the same
- * file is said once. */
-export function filesNote(findings: ReadonlyArray<ImportFinding>, shown: (path: string) => string): string | undefined {
+/** What the entry says of the imports, and of the files that only a bundler loads; `undefined` when Node loads each file, and for each import the
+ * one that the checker read. The same text for the same file is said once. */
+export function filesNote(findings: ReadonlyArray<ImportFinding>, unloaded: ReadonlyArray<UnloadedFiles>, shown: (path: string) => string): string | undefined {
   const lines = [...new Set(findings.filter(({ differs }) => !differs).map(({ at, says }) => `"${at.text}" is ${nameOfTarget(at, shown)}: ${says}`))]
-  if (lines.length === 0) return undefined
-  const more = lines.length > NAMED_IMPORTS ? `; and ${lines.length - NAMED_IMPORTS} more` : ""
-  return `the program runs the files that the checker read (EL-COMP-008, ASSUMED): for ${lines.length === 1 ? "this import" : "these imports"} Node alone does not say so, and a bundler or a build has to load the same file. ${lines.slice(0, NAMED_IMPORTS).join("; ")}${more}`
+  const imports = lines.length === 0 ? [] : [`for ${lines.length === 1 ? "this import" : "these imports"} Node alone does not say so, and a bundler or a build has to load the same file. ${listed(lines, "; ")}`]
+  const files = unloaded.map(({ files: those, has, reads, wayOut }) =>
+    `Node itself does not load ${listed([...those].sort(), ", ")}: ${has}, and ${reads}. The result holds only for a program that a bundler has made; ${wayOut} Node loads ${those.length === 1 ? "it" : "them"}`)
+  const all = [...imports, ...(files.length === 0 ? [] : [listed(files, ". ")])]
+  return all.length === 0 ? undefined : `the program runs the files that the checker read (EL-COMP-008, ASSUMED): ${all.join(". ")}`
 }
 
 export const filesAssumption = (note: string, span: SourceSpan): Assumption => ({ id: FILES_ID as Assumption["id"], k: "external", span, note })
