@@ -125,7 +125,7 @@ export function kindAnswers(type: TsirType, question: Omit<KindAsked, "value">, 
   const { asks, comparedWith } = question
   const own = unaliased(type, decls)
   const assumed = (is: string): readonly KindAnswer[] => [{ k: "assumed", type: own, is }]
-  if (own.k === "option") return kindAnswers(own.some, question, decls, isOfClass, known)
+  if (own.k === "option") return kindAnswers(own.some, question, decls, isOfClass)
   // Of a list `flat` asks each element whether it is a list, which it takes apart. The translator refuses the call where a plain list has the type (T-P6-642).
   if (asks === "flat" && (own.k === "array" || own.k === "tuple")) return (own.k === "array" ? [own.elem] : own.elems).flatMap((elem) => kindAnswers(elem, { asks: "isArray" }, decls, () => true))
   const decl = resolveDecl(own, decls)
