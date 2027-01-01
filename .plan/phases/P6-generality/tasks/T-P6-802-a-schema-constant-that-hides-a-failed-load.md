@@ -109,12 +109,14 @@ T-P6-640 (done) has the general question: a module whose loading throws or has n
 
 1. The rule of TSL-E249 is asked for constants that only carry a schema, as for plain ones.
 2. A schema constant that reads a name which is refused is refused TSL-E217, as a plain constant is. That covers 3 and 4 where the holder has a code. What it costs in qadi is measured first.
-3. Each construction of `effect` 4.0.0-rc.117 that can throw is listed from `dist/Schema.js` and `dist/SchemaAST.js` (Tuple, TupleWithRest, StructWithRest, Record, TemplateLiteral, Literal, Enum, toTaggedUnion, encodeKeys, mutable, isMultipleOf, checks on `suspend`). What can be read at the place decides. Where it cannot be read, the module is one that may fail to load, in the sense of T-P6-640; a blanket refusal would lose qadi.
+3. The safe side is the default (decision of the coordinator): a construction of which we do not know that it cannot throw gets a code. The list names the constructions that cannot throw, or the conditions under which they cannot, read from `dist/Schema.js` and `dist/SchemaAST.js` of `effect` 4.0.0-rc.117. So `toTaggedUnion` and `isPattern` stay wiring where their arguments show that they are safe, as in qadi. A list of those that can throw would be silent again at the next function that Effect adds. Known to throw in some form: Tuple, TupleWithRest, StructWithRest, Record, TemplateLiteral, Literal, Enum, toTaggedUnion, encodeKeys, mutable, isMultipleOf, checks on `suspend`.
+4. If the cycle (step 1) is ready much earlier than the rest, it may land alone first.
 
 ## Acceptance criteria
 
 - [ ] `npx vitest run packages/front/test/schema-wiring-origin.test.ts` → exit 0, red before the fix: each of the four programs, with `import { Schema }` and with `import * as S`, has a code or an entry on the constant that fails
 - [ ] Each construction of step 3 is a row, once in a form that Node loads and once in a form that it does not, compared with Node
+- [ ] A function of Effect that is on no list has a code: a row with one that the list does not name
 - [ ] An import cycle that Node loads (the early read stands in a function or in `Schema.suspend`) keeps its wiring
 - [ ] No wiring that loads in Node is lost: qadi before and after, each moved declaration with its reason
 - [ ] The limits sentence of EL-COMP-011 §6 names only what is left, and says for each whether it is silent
