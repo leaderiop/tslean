@@ -3,7 +3,7 @@ id: T-P6-805
 title: "effect 4.1.2, which qadi uses, was never compared with our rows: of the 62 core files of 4.0.0-rc.117, 49 have other content there"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T09:02Z
 size: M
@@ -130,3 +130,12 @@ effect 4.0.0-rc.117 and 4.1.2, as they are installed.
 | the others | nothing that a row reaches |
 
 **Direct uses.** `Equal.equals`, `Hash.hash`, `Array.contains`, `Array.dedupe`, `Option.contains`, `HashMap.size`, `HashSet.size`, `Iterable.takeWhile`, `Formatter.formatJson` and `Schema.toRepresentation` in code were put through the front: each is refused with TSL-E401. `S.is(S.UniqueArray(S.String))(a)` is refused TSL-E213, and `===` on two errors TSL-E303.
+
+### 2027-01-01T11:19Z · obj-O6 · review → done (code head 1c82f307f, on the branch of the place 26daa037f)
+- **Read:** the whole change and its repair. On the branch of the place the three commits of code are the same, but for a line of `schema-load.test.ts` around one of them.
+- **One finding, at dce39ce46, repaired in 1c82f307f:** the key of `S.Record` that mixes literals with a pattern (a template, `S.String`, `S.Number`, `S.Symbol`) was never looked at. One literal twice beside such a pattern throws on rc.117 and was `typeOnly`, on main too; `1` and `"1"` beside one throw on 4.2.3.
+- **Own programs at 1c82f307f:** 74 (44 and 30; the handoff counts the first set as 43) on rc.117, 4.1.2 and 4.2.3. None that throws on one of the three is without a code, and different literals beside a pattern are still accepted.
+- **The pin, checked by own programs:** `npm pack effect@4.1.2` is qadi's copy; 357 files give the digest of the handoff. My walk of the imports finds 266 files, all in the 16 folders. Through the front the real copy "was compared with our rows on 2027-01-01"; a changed file in `dist/sql` or `dist/internal/arbitrary` makes it no compared copy, and one in `dist/ai`, which no row reaches, does not.
+- **Gate of landing place 1 on c6a966aa1 (T-P6-805, 673, 815, 817 and the early slice of T-P6-505), as the place reported it:** front 391 files run and 15 reused, 23,731 tests; cli 65 and 63; drt 2 and 49; script-tests 113 and 2; `recorded-tsir`, `throw-free`, `qadi-e2e` and the quick checks green. Translate was red in one test, the control of `concatenation-of-many-parts.test.ts`, which belongs to T-P6-236. `gate-readers` did not run because of that red. The place runs both again on 8eef32e83 (main fcb8aff82, which has the repair, with this round and ff743ea52) and merges only when that is green. This entry was written before it ended.
+- **Not run by me:** the test files, the whole suites, the mutants, the random comparison of the releases and the comparison on qadi; those numbers are the author's or the gate's. Nobody ran `pnpm check` or mutation tests by Stryker.
+- **Open:** 4.2.3 is not pinned (T-P6-819).
