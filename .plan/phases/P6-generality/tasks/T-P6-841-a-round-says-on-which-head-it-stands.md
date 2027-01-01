@@ -3,7 +3,7 @@ id: T-P6-841
 title: "A round that stands on the other place's round says on which head"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T16:48Z
 size: S
@@ -66,3 +66,10 @@ A round that begins on the head of the other place, before that one is merged, r
 - **Head 10f02d7a5** on T-P6-838 (5dc030bbc). Two rows came with the review: the own round is no base, and the list of tests that start a process is compared from the base too. The patches are those that a4acaf9379d5cf3d7 approved.
 - **Green there:** the nine quick checks and 779 tests.
 - The sentence for PROTOCOL §9.2 is with place 1 and goes to `main` after the merge; tests/check-plan.test.ts is green with it.
+
+### 2027-01-01T19:49Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head 7f6bcc7f3)
+- **Reviewed:** e3b4fdf4d and b55e43d71 are equal to the approved 07a6d336e and ac7779aad (`git range-diff`). The review tried it without the refusal and with four mutants, and each was found.
+- **The gate of place 1 is green on 7f6bcc7f3** (19:57 to 20:48): 24 checks run on it and 10 kept. I read the records of the 24. front 415 files, 24,198 tests; translate 470 files, 5,930; cli 129 files, 3,170 and 1 skipped; features 15 files, 231; script tests green, tests/gate-imports-guard.test.ts among them with its 4.
+- **Kept:** `outcomes` ran on an earlier head of this round, 9d2861c47; by the gate's rule nothing that it reads has changed since.
+- **Red on the way:** three front files by their time limit alone. The gate's own repeat has them green, 446 tests in 209 s.
+- Not run: `pnpm check`, mutation tests.

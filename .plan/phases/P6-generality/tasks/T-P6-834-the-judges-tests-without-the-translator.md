@@ -3,7 +3,7 @@ id: T-P6-834
 title: "Three dear tests do not read the translator that they never run"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T15:26Z
 size: S
@@ -64,3 +64,11 @@ Imports only. `servicesOf`, one line about a type of TSIR, goes to packages/tsir
 - **Green on 5e53ff1ad:** the seven quick checks; golden-reader, schema-domain-report and pipeline, 124 rows; `outcomes`, 652 s. On fe48f2165, and the same for both heads: lower-panic-fixtures, 369 rows.
 - **Step 2 for kept-library is not done.** By a trial, the pipeline from a kept translation of 14 KB gives the same evidence as the whole run. But only the rows `walled` and `killed` could use it, which saves about 4,600 s a day, and they would no longer show that the command itself clears the library.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T19:49Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head 7f6bcc7f3)
+- **Reviewed:** ead32965f, a4d40a91f and 9ddcc3ffd are the approved commits of 916de1128. Only two lines of comment beside the change in caller-inputs.ts differ, which T-P6-839 has written (`git range-diff`).
+- **Still to be counted:** the seconds saved in a day; the 10,200 s are a calculation.
+- **The gate of place 1 is green on 7f6bcc7f3** (19:57 to 20:48): 24 checks run on it and 10 kept. I read the records of the 24. front 415 files, 24,198 tests; translate 470 files, 5,930; cli 129 files, 3,170 and 1 skipped; features 15 files, 231; script tests green, tests/gate-imports-guard.test.ts among them with its 4.
+- **Kept:** `outcomes` ran on an earlier head of this round, 9d2861c47; by the gate's rule nothing that it reads has changed since.
+- **Red on the way:** three front files by their time limit alone. The gate's own repeat has them green, 446 tests in 209 s.
+- Not run: `pnpm check`, mutation tests.

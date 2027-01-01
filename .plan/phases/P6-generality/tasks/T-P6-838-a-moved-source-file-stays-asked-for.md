@@ -3,7 +3,7 @@ id: T-P6-838
 title: "A source file that leaves a named file stays asked for by the gate"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T16:24Z
 size: M
@@ -87,3 +87,10 @@ In T-P6-834 a function left `packages/cli/src/corpus.ts` for a file of its own. 
 - **Head 5dc030bbc** on 5edf3e36f, the base of place 1. After the first review: the small structures are named for throw-free, three rows of the table got the paths that the guard found missing after T-P6-450 landed, and the guard follows a file through the folders that had it before.
 - The yes of a4acaf9379d5cf3d7 was for the same patches before the move; `git range-diff` shows a difference in context lines of the first commit only.
 - **Green on 10f02d7a5** (this task with T-P6-841 on top): the nine quick checks and 779 tests. `outcomes` is run once by place 1 on the joined head.
+
+### 2027-01-01T19:49Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head 7f6bcc7f3)
+- **Reviewed:** d46fb7589 to 0d5379de4 are the approved commits up to 87e246e07. Only the heading line of one hunk in drt-corpus.ts differs (`git range-diff`). The condition of the yes is met: tests/gate-imports-guard.test.ts and the nine quick checks are green on the judged head, and `outcomes` is green as said below.
+- **The gate of place 1 is green on 7f6bcc7f3** (19:57 to 20:48): 24 checks run on it and 10 kept. I read the records of the 24. front 415 files, 24,198 tests; translate 470 files, 5,930; cli 129 files, 3,170 and 1 skipped; features 15 files, 231; script tests green, tests/gate-imports-guard.test.ts among them with its 4.
+- **Kept:** `outcomes` ran on an earlier head of this round, 9d2861c47; by the gate's rule nothing that it reads has changed since.
+- **Red on the way:** three front files by their time limit alone. The gate's own repeat has them green, 446 tests in 209 s.
+- Not run: `pnpm check`, mutation tests.
