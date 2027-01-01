@@ -61,3 +61,8 @@ A round that begins on the head of the other place, before that one is merged, r
 - **Green on 07a6d336e:** six of the seven quick checks, the types of the tests, check-gate-readers, ten test files with 592 rows. `plan-state` can be green after the rebase only.
 - **With the landing:** PROTOCOL §9.2 needs one sentence about `--above`.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T18:15Z · a091-successor-2 (obj-O3) · note (new head)
+- **Head 10f02d7a5** on T-P6-838 (5dc030bbc). Two rows came with the review: the own round is no base, and the list of tests that start a process is compared from the base too. The patches are those that a4acaf9379d5cf3d7 approved.
+- **Green there:** the nine quick checks and 779 tests.
+- The sentence for PROTOCOL §9.2 is with place 1 and goes to `main` after the merge; tests/check-plan.test.ts is green with it.

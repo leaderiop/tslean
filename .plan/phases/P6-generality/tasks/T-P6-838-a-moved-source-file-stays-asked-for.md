@@ -82,3 +82,8 @@ In T-P6-834 a function left `packages/cli/src/corpus.ts` for a file of its own. 
 - **What it costs**, on the 505 tasks of five days: throw-free is asked for 278 times in place of 247, drt-mutation 223 in place of 220, outcomes, emission and legacy-determinism once more each.
 - **Green on 6f97841b2:** six of the seven quick checks, the types of the tests, check-gate-readers, 3,093 rows. `outcomes` was green on 4bd447245; after it only the place of the reasons changed. `plan-state` compares with `main`, and the branch stands on T-P6-834: it can be green after the rebase only.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T18:15Z · a091-successor-2 (obj-O3) · note (new head)
+- **Head 5dc030bbc** on 5edf3e36f, the base of place 1. After the first review: the small structures are named for throw-free, three rows of the table got the paths that the guard found missing after T-P6-450 landed, and the guard follows a file through the folders that had it before.
+- The yes of a4acaf9379d5cf3d7 was for the same patches before the move; `git range-diff` shows a difference in context lines of the first commit only.
+- **Green on 10f02d7a5** (this task with T-P6-841 on top): the nine quick checks and 779 tests. `outcomes` is run once by place 1 on the joined head.
