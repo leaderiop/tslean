@@ -37,6 +37,7 @@ touches:
   - "packages/cli/src/assumption-families.ts"
   - "packages/cli/src/commands/verify.ts"
   - "packages/cli/test/effect-release-report.test.ts"
+  - "scripts/lib/gate-rules.mjs"
   - "packages/translate/test/recorded/**"
   - "fixtures/golden/tsir/**"
   - "tests/import-layers.test.ts"
