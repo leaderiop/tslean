@@ -1,7 +1,7 @@
 /** Everything of the study in one command, for the commit that is checked out:
  *    TZ=UTC node scripts/low.mjs -- node --experimental-strip-types gate0/all.mjs [--part programs4,t06] [--cases n]
  *  with the Node of `.node-version`. 1. Each set of programs is compared with Node (run.mjs). 2. Each theorem project with proofs is verified, and its
- *  node.test.ts prints what Node answers.
+ *  node.test.ts prints what Node answers. 3. `real`: the theorems of real packages, and 1,000 drawn calls for each. 4. `steady`: a library call repeated gives the same.
  *  Exit 0: no difference, and no theorem of FALSE is PROVEN. 1: otherwise. Output under `.tmp/gate0-all`. */
 import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -22,7 +22,13 @@ const env = { ...process.env, TMPDIR: path.join(out, "tmp"), PATH: `${path.dirna
 const FALSE = {
   "t01-kind-of-a-record": ["isList_never", "kind_always"],
   "t06-library-objects-from-a-caller": ["absent_always", "absentM_always", "isListM_never", "steady_epoch"],
+  "t13-offset-with-seconds": ["not_whole", "seconds_stay"],
+  "t15-a-value-that-holds-itself": ["last_ends"],
 }
+/** Sets that read the local time, and the zones they run in besides UTC. */
+const ZONED = { programsZ: ["America/New_York", "Asia/Kathmandu"] }
+/** Packages of fixtures/generality with theorems in gate0/real. */
+const REAL = { "compare-versions": "compare-versions@497a7e0", "std-semver": "std-semver@f834d02", tempo: "tempo@e80e7f2" }
 let bad = false
 const strip = "--experimental-strip-types"
 const run = (name, argv) => {
@@ -35,6 +41,11 @@ for (const set of fs.readdirSync(here).filter((d) => d.startsWith("programs") &&
   const r = run(set, [path.join(here, "run.mjs"), "--programs", path.join(here, set), "--out", path.join(out, set), ...args])
   console.log(`${set}: exit ${r.status}; ${r.log.trim().split("\n").at(-1)}`)
   if (r.status !== 0) bad = true
+  for (const zone of ZONED[set] ?? []) {
+    const z = run(`${set}-${zone.replace("/", "-")}`, [path.join(here, "run.mjs"), "--programs", path.join(here, set), "--out", path.join(out, `${set}-${zone.replace("/", "-")}`), "--zone", zone, ...args])
+    console.log(`${set} in ${zone}: exit ${z.status}; ${z.log.trim().split("\n").at(-1)}`)
+    if (z.status !== 0) bad = true
+  }
 }
 for (const t of fs.readdirSync(path.join(here, "theorems")).filter(wanted).sort()) {
   const dir = path.join(here, "theorems", t)
@@ -46,5 +57,20 @@ for (const t of fs.readdirSync(path.join(here, "theorems")).filter(wanted).sort(
   console.log(`${t}: verify exit ${r.status}; ${proven.size} PROVEN; PROVEN and false in Node: ${open.join(" ") || "none"}`)
   const test = path.join(dir, "node.test.ts")
   if (fs.existsSync(test)) console.log(execFileSync(process.execPath, [strip, "--disable-warning=ExperimentalWarning", test], { cwd: repo, env, encoding: "utf8" }).trim().replace(/^/gm, "  Node: "))
+}
+if (wanted("real")) {
+  for (const [name, fixture] of Object.entries(REAL)) {
+    const r = run(`real-${name}`, ["packages/cli/src/main.ts", "verify", "--project", path.join(repo, "fixtures/generality", fixture, "tsconfig.ts-lean.json"), "--proofs", "P", "--proof-dir", path.join(here, "real", name, "proofs"), "--report", path.join(out, `real-${name}`, "report.json")])
+    console.log(`real ${name}: verify exit ${r.status}; ${[...r.log.matchAll(/^ {4}P\.(\S+): PROVEN/gm)].length} PROVEN`)
+    if (r.status !== 0) bad = true
+  }
+  const r = run("real-check", [path.join(here, "real/check.mjs")])
+  console.log(`real in Node: exit ${r.status}; ${r.log.trim().split("\n").at(-1)}`)
+  if (r.status !== 0) bad = true
+}
+if (wanted("steady")) {
+  const r = run("steady", [path.join(here, "externals/steady.mjs")])
+  console.log(`steady: exit ${r.status}; ${r.log.trim().split("\n").at(-1)}`)
+  if (r.status !== 0) bad = true
 }
 process.exit(bad ? 1 : 0)
