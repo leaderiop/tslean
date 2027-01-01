@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/lower/expr/call.ts"
   - "packages/front/test/schema-wiring-origin.test.ts"
   - "tests/builtin-facts-guard.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
   - "packages/front/test/fixtures/schema-wiring-origin/**"
   - "packages/translate/test/recorded/**"
   - "fixtures/golden/tsir/**"
