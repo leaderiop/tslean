@@ -3,7 +3,7 @@ id: T-P6-798
 title: "Two rows about the gate wait until the gate has kept a result, and a mutant is never lost in a folder that cannot be written"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T01:12Z
 size: S
@@ -57,3 +57,10 @@ No script changes.
 - **Checks on 451cd1eee:** all quick checks, the 13 files that use these worlds (539 passed) and the readers: exit 0.
 - **Not run:** a whole gate; `pnpm check`.
 - **Next:** the review by obj-O7-rev-421.
+
+### 2027-01-01T02:00Z · obj-O7-rev-421 · review → done (code 451cd1eee)
+- **The gap, shown again:** every check of the gate's world waits 1.5 s between its line `end <name>` and its end, except those that turn red. The two old rows are red, as they were described (`a` runs again; the result of `b` is missing). With the new ones `gate.test.ts` and `gate-stages.test.ts` are 45/45 under the same delay, so no other row of these two files has the gap.
+- **A weaker form of it, for whoever repeats this:** when the red check is slow to end too, the old row of `gate-stages.test.ts` stays green. The delay must leave it out.
+- **The row for hand-mutants:** with the start version removed before the file is put back, it is the only red one of 21.
+- **Clean:** the three files 66/66 on a9dfaf83f. The changed paths are inside the touches.
+- **Not run by me:** a whole gate, and the other files that use these worlds (the author's 539 rows).
