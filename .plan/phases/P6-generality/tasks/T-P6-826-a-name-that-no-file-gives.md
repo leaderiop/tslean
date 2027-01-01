@@ -75,3 +75,9 @@ TypeScript reports nothing, and `f` is extracted. Node: `SyntaxError: The reques
 - **Declaration files and packages:** what a `.d.ts` promises is believed, as before; docs/getting-started.md names this trust. CommonJS and JSON are right as they are.
 - **Counts:** 670 files of qadi and the five outside projects, no TSL-E016.
 - **Branch:** tsl/T-P6-826, on top of the second part of T-P6-821 (tsl/O5-second-part), which is not on main yet and lands before it.
+
+### 2027-01-01T15:47Z · obj-O5 · a CommonJS file that an ES module asks, after the review
+- **Correction to the entry above:** CommonJS was not right as it was. Where an ES module asks a CommonJS file of the project for a name, Node looks for the names in its text and loads nothing of the asker when one is missing. The rule covers this now, for TypeScript and JavaScript files, as measured with Node 22 and 26.
+- **Refused without need, besides the `declare const enum`:** after `export =` or `module.exports =`, a name that Node finds and that does not stand alone at the begin of an object literal (`export = { v() {} }`); and by hand `Object.defineProperty(exports, …)` and `module.exports = require(…)`.
+- **Found beside it and open, accepted today:** with `module: esnext` and `moduleResolution: bundler` the compiler writes `export` into a file of a folder whose package.json says `"type": "commonjs"`. Node does not load that file ("Unexpected token 'export'"), not even by itself; a bundler does. TypeScript and ts-lean say nothing. Without a `type` Node loads it.
+- **Head under review:** 886229961. Counts unchanged: 670 files, no TSL-E016.
