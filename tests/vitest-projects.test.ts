@@ -17,7 +17,8 @@ import { outputOf } from "./support/run-command.mjs"
  *      through a relative import (a CLI/Lean runner helper such as
  *      packages/translate/test/support/lean-probe.ts), must be added to the list.
  *      Only RELATIVE imports are followed: a spawner reached through a package alias is not
- *      detected (README of scripts/check-steps says so).
+ *      detected (README of scripts/check-steps says so). The front end itself asks Node about each project (T-P6-860): that child is as
+ *      the checker, which each of its tests starts too, and makes no test a spawning one.
  * Gherkin step files are their own serial project and exempt from (d).
  *  (e) every project of the RESOLVED config has an explicit testTimeout and hookTimeout, none of them
  *      vitest's 5000 ms default, and the TIMEOUTS table has exactly one entry per project (T-TRK-06);
@@ -54,13 +55,16 @@ function resolveRelative(from: string, specifier: string): string | undefined {
   return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile())
 }
 
+/** What the front end starts beside its checker, for each project that it opens. */
+const ASKS_NODE = path.join("packages", "front", "src", "node-reads.ts")
+
 /** Whether a file names a child-process API, and the files that its relative imports lead to. Many tests import the same ones. */
 const read = new Map<string, { readonly calls: boolean; readonly imports: readonly string[] }>()
 function contentOf(file: string): { readonly calls: boolean; readonly imports: readonly string[] } {
   const known = read.get(file)
   if (known !== undefined) return known
   const text = readFileSync(file, "utf8")
-  const calls = usesChildProcess(text)
+  const calls = file !== ASKS_NODE && usesChildProcess(text)
   const imports = calls ? [] : [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.[^"']+)["']/g)].flatMap((match) => resolveRelative(file, match[1] as string) ?? [])
   read.set(file, { calls, imports })
   return { calls, imports }
@@ -139,6 +143,9 @@ describe("vitest project classification", () => {
     expect(reachesChildProcess("packages/translate/test/support/lean-probe.ts")).toBe("packages/translate/test/support/lean-probe.ts")
     expect(reachesChildProcess("packages/translate/test/loops.test.ts")).toBe("packages/translate/test/support/lean-probe.ts")
     expect(reachesChildProcess("tests/group-by-head.test.ts")).toBeUndefined()
+    // The front end's own question to Node is none, and its file is there and asks.
+    expect(reachesChildProcess(ASKS_NODE)).toBeUndefined()
+    expect(usesChildProcess(readFileSync(ASKS_NODE, "utf8"))).toBe(true)
   })
 
   it("(e) every project of the resolved config has an explicit testTimeout and hookTimeout, none the 5000 ms default", () => {

@@ -9,6 +9,7 @@
  * It is asked last: what our own reading refuses (`node-syntax.ts`) says more, and holds for the oldest Node that ts-lean supports. This Node can be a newer one and read more.
  */
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { fileURLToPath } from "node:url"
 
 import { compilerProgram } from "./tsapi.ts"
@@ -33,8 +34,20 @@ export interface Unread {
   readonly column?: number
 }
 
-export function unreadByNode(question: Omit<Question, "compiler">): ReadonlyArray<Unread> {
+/** The answers of this process, by a hash of the question and of all that its answer is made from: a program that opens a project again asks nothing twice. */
+const answers = new Map<string, ReadonlyArray<Unread>>()
+
+/** `from` is all that the JavaScript of the files is made from, besides the question. Undefined: not known, and Node is asked each time. */
+export function unreadByNode(question: Omit<Question, "compiler">, from: string | undefined): ReadonlyArray<Unread> {
   if (question.files.length === 0) return []
+  if (from === undefined) return ask(question)
+  const key = createHash("sha256").update(JSON.stringify([question, from])).digest("hex")
+  const answer = answers.get(key) ?? ask(question)
+  answers.set(key, answer)
+  return answer
+}
+
+function ask(question: Omit<Question, "compiler">): ReadonlyArray<Unread> {
   const child = fileURLToPath(new URL("./node-reads-child.ts", import.meta.url))
   const { error, status, stdout, stderr } = spawnSync(process.execPath, ["--no-warnings", "--experimental-strip-types", "--experimental-vm-modules", child], {
     input: JSON.stringify({ ...question, compiler: compilerProgram() } satisfies Question),

@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { existsSync, lstatSync, realpathSync } from "node:fs"
+import { existsSync, lstatSync, realpathSync, statSync } from "node:fs"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { basename, dirname, join, relative, resolve } from "node:path"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
@@ -472,6 +472,17 @@ function unreadSyntaxErrors(file: SourceFile, isEsModule: boolean, program: Prog
   }))
 }
 
+/** All that the compiler makes the JavaScript of a project from: its options, its files, and what they import, whose types say which import is written. */
+function writtenFrom(program: Program, own: ReadonlyArray<SourceFile>): string {
+  const texts = new Map(own.map((file) => [file.fileName, file.text]))
+  return JSON.stringify([program.getCompilerOptions(), program.getSourceFileNames().map((name) => {
+    const text = texts.get(name)
+    if (text !== undefined) return [name, text]
+    const found = statSync(name, { bigint: true, throwIfNoEntry: false })
+    return [name, `${found?.ino} ${found?.size} ${found?.ctimeNs}`]
+  })])
+}
+
 /** TSL-E015 where Node itself says that it does not read the file (T-P6-860). */
 function unreadByNodeError({ file, message, version, line, column }: Unread, source: SourceFile, program: Program, tsconfig: string, repoRoot: string): ProjectError {
   // The source map counts the lines of the source as the compiler does, which also ends one at a lone carriage return and at U+2028.
@@ -842,7 +853,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       files: asked.map((file) => ({ file: file.fileName, isEsModule: isEsModule(file) })),
       // JsxEmit.Preserve, JsxEmit.ReactNative
       keepsJsx: [1, 2].includes((options as { readonly jsx?: number }).jsx ?? 0),
-    }).map((found) => unreadByNodeError(found, fetched.get(found.file)!, program, tsconfig, repoRoot))
+      // The options of another project are not read here.
+    }, projects.length > 0 ? undefined : writtenFrom(program, sourceFiles)).map((found) => unreadByNodeError(found, fetched.get(found.file)!, program, tsconfig, repoRoot))
     const loaded: LoadedProject = {
       program,
       adapter,

@@ -12,6 +12,7 @@ declare module "node:child_process" {
 declare module "node:fs" {
   /** From a file descriptor. */
   export function readFileSync(file: number, encoding: "utf8"): string
+  export function statSync(path: string, options: { readonly bigint: true; readonly throwIfNoEntry: false }): { readonly ino: bigint; readonly size: bigint; readonly ctimeNs: bigint } | undefined
 }
 
 declare module "node:path" {
