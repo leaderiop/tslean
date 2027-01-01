@@ -43,6 +43,7 @@ describe("a push runs the checks of the plan", () => {
     ["the protocol", [".plan/PROTOCOL.md"]],
     ["the protocol and a task", [".plan/PROTOCOL.md", TASK]],
     ["the trackers and the list of objectives", [".plan/TRACKER.md", ".tasks/TRACKER.md", ".plan/OBJECTIVES.md"]],
+    ["the reports", [".plan/reports/P6-count.md", ".plan/reports/P6-uses/README.md"]],
     ["a task of the other root, with a name git would quote", [".tasks/epics/TRK/tasks/T-TRK-1-é \"x\".md"]],
   ])("when it changes %s", (_, files) => {
     commit(...files)
@@ -62,7 +63,7 @@ describe("a push runs the checks of the plan", () => {
 describe("a push runs the whole check", () => {
   it.each([
     "src/a.ts", "README.md", ".plan/PROTOCOL.md.mjs", "docs/PROTOCOL.md", ".plan/mutation-scope.json", ".tasks/FINDINGS.md", ".tasks/decisions/D-01.md",
-    ".plan/phases/P6/tool.mjs", ".plan/TRACKER.md.ts", "x/.plan/TRACKER.md", ".plan/phasesx/a.md",
+    ".plan/phases/P6/tool.mjs", ".plan/TRACKER.md.ts", ".plan/reports/P6-uses/uses.mjs", "x/.plan/TRACKER.md", ".plan/phasesx/a.md",
   ])("when it changes %s beside a task", (file) => {
     commit(TASK, file)
     expect(scopeOf("push", push(start), root)).toEqual({ kind: "whole", why: `a commit of the push changes ${JSON.stringify(file)}` })

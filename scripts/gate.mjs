@@ -594,6 +594,7 @@ class Stages {
   /** Why the second stage does not begin though the first one is green. */
   refused = null
   #isOpen = false
+  #ended = new Set()
   #wake = () => {}
   #next = new Promise((resolve) => (this.#wake = resolve))
   constructor(jobs, second) {
@@ -619,6 +620,7 @@ class Stages {
     this.waiting.delete(job)
   }
   ends(job, result) {
+    this.#ended.add(job)
     if (result === true) this.green.add(job)
     if (this.isDear(job)) return
     if (result === true) this.open.delete(job)
@@ -628,7 +630,7 @@ class Stages {
     this.#change()
   }
   #endWhole({ name }) {
-    const left = [...this.open].filter(({ check }) => givesOneResult(check)).map((job) => job.name)
+    const left = [...this.open].filter((job) => givesOneResult(job.check) && !this.#ended.has(job)).map((job) => job.name)
     if (this.whole.ended || left.length === 0) return
     this.whole.end(`${name} is red`)
     say(`${name} is red, so this round does not land. It ends ${left.join(", ")}, or does not begin it: each has one result for the whole, and the next head would mostly run it again. The other checks of the first stage go on and keep what they find`)

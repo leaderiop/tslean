@@ -124,6 +124,16 @@ describe("the two stages of a round (T-P6-832)", { timeout: 200_000 }, () => {
     expect(started(ran())).toEqual(expect.arrayContaining(["slow-quick", "leads", "long"]))
   })
 
+  it("a long one that is red already is not named as ended by a red quick check after it (T-P6-856)", () => {
+    const { dir, gate, after } = world({ "leads/x": "1" })
+    for (const name of ["leads", "slow-quick"]) writeFileSync(path.join(dir, `red-${name}`), "")
+    after("slow-quick", "end leads")
+    const { status, out } = gate()
+    expect(status, out).toBe(1)
+    expect(out.match(/^gate: RED {2}[\w-]+/gm)).toEqual(["gate: RED  leads", "gate: RED  slow-quick"])
+    expect(out).not.toContain("It ends")
+  })
+
   it("with the build of Lean still running, a red quick check leaves the long ones with one result unbegun (T-P6-856)", () => {
     const { dir, gate, ran, after } = world({ "a/x": "1", "lean/x": "1", "leads/x": "1" })
     writeFileSync(path.join(dir, "red-slow-quick"), "")
