@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 141 |
-| `claimed` | 17 |
+| `claimed` | 14 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 1 |
-| `done` | 1135 |
+| `done` | 1138 |
 | `dropped` | 37 |
 | **total** | **1347** |
 
@@ -1283,12 +1283,12 @@ Sizes: S = 645, M = 539, L = 163 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-810](phases/P6-generality/tasks/T-P6-810-a-schema-that-is-read-from-a-table.md) | A schema that is read from a table, whose entries a function of the program makes, is refused with the table (TSL-E217) | front | S | ★ | T-P6-806 |  | `done` | obj-O1-rev-430 |
 | [T-P6-811](phases/P6-generality/tasks/T-P6-811-a-getter-reached-through-an-intersection-is-no-field.md) | A getter that an intersection reaches is a plain field in the model: two reads count as equal, and in Node they are not | front | S | ★ | T-P6-807 |  | `done` | obj-O7-rev-421 |
 | [T-P6-812](phases/P6-generality/tasks/T-P6-812-a-new-object-of-a-class-is-not-exact-at-an-interface.md) | A new object of a class counts as one without further keys: a method or a getter that the class has is read through an interface, and Lean gives the value of an absent field | front | S | ★ | — |  | `done` | obj-O9 |
-| [T-P6-813](phases/P6-generality/tasks/T-P6-813-a-variant-leaves-the-getter-of-its-class-out.md) | A class with a getter is refused as a member of a union or of an intersection even where nobody reads the getter, while the class alone is accepted without it | front | M |  | T-P6-811, T-P6-812 |  | `claimed` | obj-O7-rev-421 |
-| [T-P6-814](phases/P6-generality/tasks/T-P6-814-tables-of-texts-without-pairs.md) | A Set or a Map of more than about 120 texts in a constant is refused, because Lean compares each text with all before it | translate | M |  | T-P6-236 |  | `claimed` | obj-O7 |
+| [T-P6-813](phases/P6-generality/tasks/T-P6-813-a-variant-leaves-the-getter-of-its-class-out.md) | A class with a getter is refused as a member of a union or of an intersection even where nobody reads the getter, while the class alone is accepted without it | front | M |  | T-P6-811, T-P6-812 |  | `done` | obj-O7-rev-421 |
+| [T-P6-814](phases/P6-generality/tasks/T-P6-814-tables-of-texts-without-pairs.md) | A Set or a Map of more than about 120 texts in a constant is refused, because Lean compares each text with all before it | translate | M |  | T-P6-236 |  | `done` | obj-O7 |
 | [T-P6-815](phases/P6-generality/tasks/T-P6-815-a-name-in-a-list-of-the-gate-runs-no-world.md) | A new name in a list of the gate runs only the tests that read the list | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-816](phases/P6-generality/tasks/T-P6-816-the-wall-is-tried-on-an-arm-runner.md) | The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall | process | S |  | T-P6-575 |  | `claimed` | obj-O9 |
 | [T-P6-817](phases/P6-generality/tasks/T-P6-817-a-green-complete-check-fills-the-net.md) | A green complete check fills the net, so main reuses again for 36 hours | process | S | ★ | — |  | `done` | obj-O3 |
-| [T-P6-818](phases/P6-generality/tasks/T-P6-818-tables-of-numbers-without-pairs.md) | A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it | translate | M |  | T-P6-814 |  | `claimed` | obj-O7 |
+| [T-P6-818](phases/P6-generality/tasks/T-P6-818-tables-of-numbers-without-pairs.md) | A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it | translate | M |  | T-P6-814 |  | `done` | obj-O7 |
 | [T-P6-819](phases/P6-generality/tasks/T-P6-819-effect-4-2-3-is-compared-with-our-rows.md) | effect 4.2.3 is pinned as a release that was compared with our rows | front | S |  | T-P6-805 |  | `claimed` | obj-O9 |
 | [T-P6-820](phases/P6-generality/tasks/T-P6-820-long-texts-and-a-repeated-number.md) | A text of more than 7046 units with a lone surrogate, and a very long plain text, are accepted and Lean rejects them; one number 2000 times in a Set takes longer than the budget promises | translate | M |  | T-P6-818 |  | `claimed` | obj-O7 |
 | [T-P6-821](phases/P6-generality/tasks/T-P6-821-syntax-that-node-does-not-read.md) | Syntax that Node does not read: a function beside a deferred import is accepted, and Node loads nothing of the file | front | M | ★ | — |  | `claimed` | obj-O5 |
