@@ -1,0 +1,65 @@
+---
+id: T-P6-856
+title: "A red quick check ends the long checks of the first stage that have one result for the whole"
+phase: P6
+lane: process
+status: in-progress
+owner: obj-O3
+claimed_at: 2027-01-01T19:36Z
+size: M
+priority: critical-path
+depends_on: [T-P6-853]
+human_gate: null
+touches:
+  - "scripts/gate.mjs"
+  - "scripts/lib/gate-rules.mjs"
+  - "scripts/lib/gate-words.mjs"
+  - "tests/gate-stages.test.ts"
+  - "tests/gate-table.test.ts"
+  - "tests/support/gate-world.ts"
+kpis: []
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-856 — A red quick check ends the long checks of the first stage that have one result for the whole
+
+> **Filed 2027-01-01 under PROTOCOL §16** (O3) by a091-successor-2, by order of the coordinator.
+
+## Goal
+
+After a red quick check a round runs only what the next head can keep or what finds more that is red.
+
+## Why
+
+With two stages (T-P6-832) a red quick check lets all of the first stage run to its end. In two of the first seven such rounds that cost more than five minutes.
+
+## Plan
+
+1. The other quick checks end normally, and so do the checks of less than 100 s.
+2. The first part of each suite (`front-first`, `translate-first`, `cli-first`, `drt-first`) goes on. Each of its files keeps its result, so the next head runs only what its change can affect, and every further red is known at once.
+3. The long checks with one result for the whole are ended, or do not begin: `throw-free`, `outcomes`, `generality-census`, `qadi-e2e` and `lean-scenarios`.
+4. A red `plan-state` ends none of them, since no long check reads the plan. This is the simple form of "unless the red check's own files are no input of theirs": a field of the table, and no question to the records.
+5. The log says at the red what is ended and why, and each ended check has its own line.
+
+## What it would have changed in the first seven rounds, from their logs
+
+| Round | Red quick check | Processor time |
+|---|---|---|
+| Place 2, 17:41 | `plan-state` at 5 s | nothing changes. Ending them here too would have lost 1,881 s: the next round kept all five |
+| Place 2, 19:04 | `plan-state` at 11 s, `static-steps` at 72 s, `guards` at 75 s | about 1,400 s saved, and what `generality-census` had used when the round was ended. `cli-first` and `drt-first` go on as they did |
+| Place 1, 19:51 | `gate-readers`, asked early | nothing changes: it is no quick check, and the results are kept |
+| The other four | none | nothing changes |
+
+By the clock the round of 19:04 would not have been shorter for certain: `cli-first` ran until 581 s, and `front-first` and `translate-first` had not ended after 19 minutes. The place hears of the red after 72 s in both cases.
+
+## Acceptance
+
+- [x] A row: the long ones with one result are ended or do not begin, the log says it, and the others go on
+- [x] A row: a red check about the plan ends none
+- [x] The table names the five checks, and a new one shows in a row
+- [ ] The comparison of the two orders, again on the evening of 2027-01-02
+
+
+## Handoff log
