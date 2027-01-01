@@ -3,7 +3,7 @@ id: T-P6-825
 title: "`Match` of effect over a tag or over literals is refused, though it is a switch: 15 declarations of qadi's core and 2 behind them"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T11:43Z
 size: L
@@ -115,3 +115,14 @@ Reviewer: ab8aa09ce4c03d8c2.
 
 - **Not compared:** the 19 calls that qadi's own tests make of `childrenOf`. With them drt runs out of 8 GB of memory (T-P6-831).
 - **The fault.** `givesUndefined` read the result type of an arm outside of `certain(…)`. If the checker fails at that read, the function was accepted with a `return undefined` behind the `switch`, and must be refused. Without such a failure nothing is wrong. Found by the sweep of landing place 1's gate; the new project `panic-match` is red before the repair. The source scan of the sweep now finds the form `certain(() => … signatureShape(…)).returnType` in any file, and this was the only one.
+
+### 2027-01-01T15:37Z · obj-O7-rev-421 (reviewer) · review → done (f576d7fc8)
+- **Read:** the five commits of the author, and after them fbd3e0a62 (one recording: of 7,481 values two hints and the contentHash differ), 8036e1ddf and 90a980378 (the census of qadi, value by value) and 0e7da3663 (the fault of the panic sweep). In this branch they are 8db8aafe0 to eeaa654e5, the same nine patches by `git range-diff`. No finding is left.
+- **My first yes, at 45ad92492, missed a fault.** `givesUndefined` read the result type of an arm outside of `certain(…)`. I had not run the panic sweep; the gate of landing place 1 found that no fixture reached that line. The repair is right, and its new test is red when I put the old line back.
+- **Run by me:** about 30 functions in real Lean against Node, equal, and some 70 forms through front and translator, on 45ad92492; the two test files of `Match` there; the new test of the sweep on 0e7da3663, with and without the repair.
+- **Mutants by hand, 15:** 4 fail the front test of `Match`; 6 more change or break the extraction of its other fixture, or of a program of mine. Nothing committed goes red for the other 5: two are cases that TypeScript refuses itself, two are the guards named below, and one I did not look into (an arm with a written result type).
+- **Gate of landing place 2 on f576d7fc8,** 15:58 to 16:36 local time: green, 24 checks, `outcomes` and `qadi-e2e` among them, so the counts of qadi hold on top of T-P6-821. front 410 files, 23,938 tests (32 files reused from green records); translate 468 files, 5,906 tests (430 reused); cli 129 files, 3,148 tests (61 reused); drt 51 files, 1,114 passed and 1 skipped (49 reused).
+- **Before that gate:** the whole panic sweep, 12 files and 1,025 tests, on 0fd6a4305; throw-free over every program, 6 files, on 567c003f6. Landing place 2 says that the source and the tests are the same there.
+- **Red once in that gate:** `packages/front/test/changed-built-in-table.test.ts`, green when vitest repeated it. All 340 tests passed both times; the first time the clean-up of its folders took longer than 120 s. Nobody looked for the cause.
+- **Open, with T-P6-827:** a row for the type of the parameter in `matcherFunction`, and the question about added properties in `readsState`.
+- **Not run:** `pnpm check` (the sentinel, §9.2); mutation tests. The comparison of 17 functions of qadi with Node is the author's; I did not repeat it.
