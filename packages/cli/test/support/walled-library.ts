@@ -12,10 +12,10 @@ export const put = (dir: string, files: Readonly<Record<string, string>>): void 
   }
 }
 export const folder = (): string => realpathSync(tempDir("tsl-walled-"))
-/** A `bwrap` that does `script`, found before the one of the system. */
+/** A `bwrap` that does `script` where it is asked for the wall, found before the one of the system. The namespace around the wall is made as ever. */
 export const instead = (script: string): void => {
   const dir = folder()
-  put(dir, { bwrap: `#!/bin/sh\n${script}\n` })
+  put(dir, { bwrap: `#!/bin/sh\ncase "$*" in *" --info-fd 3 "*) exec /usr/bin/bwrap "$@";; esac\n${script}\n` })
   chmodSync(join(dir, "bwrap"), 0o755)
   vi.stubEnv("PATH", `${dir}:${ENV.PATH}`)
 }
