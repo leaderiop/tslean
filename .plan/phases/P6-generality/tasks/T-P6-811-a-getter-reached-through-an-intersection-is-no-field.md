@@ -3,7 +3,7 @@ id: T-P6-811
 title: "A getter that an intersection reaches is a plain field in the model: two reads count as equal, and in Node they are not"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2027-01-01T06:38Z
 size: S
@@ -90,3 +90,13 @@ A getter, a setter, `valueOf`, `toString` or `[Symbol.toPrimitive]` of a data ty
 - Deviations: 1. The slice on member names has no task of its own (§16; coordinator). 2. The related tests ran after the first release of the head, and gave the reds that the last commits repair. 3. Not run here: the whole suites of front and translate (the gate's run counts, §9.2).
 - Open: none
 - Next: T-P6-813, after T-P6-811 and T-P6-812.
+
+### 2027-01-01T08:57Z · obj-O1 (reviewer) · review → done (e86d41ab5)
+- **Read:** every commit of the task and the handoff. The source files of the rule, its two test files and the sweep are the same on this branch as on 2ee4b33f3, the head of my yes. No finding is left. Each place that makes a field of a record takes its name from `fieldNameOf`; the only other builder makes the keys of services.
+- **Own checks:** 102 programs of mine in the first round, at 3fd169485: in none is a getter, a setter, an `accessor` field, `valueOf` or `toString` read as a plain field, and the plain forms beside them are as before. Most of them again at 91afeb0f9, whose source is this one, with the same result. Its two new test files were green at 3fd169485, 86 tests.
+- **A yes of mine was too early:** at b2e768bd7 I had run only the two new files. The author then found one red each in four of 136 related files and one in the sweep. They are repaired, and I read the repairs. Three older rows have another outcome now; each keeps its purpose by a row beside it.
+- **Read without `certain`:** the text of a type in `realmRefusal`. It is asked only when the refusal is certain, and a contained panic answers "", so only the name is lost.
+- **Mutants:** 13 of the author at 3fd169485, 11 killed. I accept the two that live by reading: one question is asked again by the variant's own record, and the other would have to match a record that has such a member.
+- **Accepted as stricter than Node needs:** a class with a getter in a union with a tag or in an intersection (T-P6-813), and a data class over props with a getter.
+- **Suites: run by landing place 1, not by me,** on b2c94f04f, 09:24 to 09:57 local time, joined with T-P6-806, T-P6-511, T-P6-804 and T-P6-812: 28 checks green. Files run and taken over: front 378 and 26, with the whole panic sweep; translate 36 and 425; cli 98 and 30; drt 3 and 48. The recording c3dacd8a… was made again on that tree, since T-P6-804 changes it too; what changed in it is place 1's statement.
+- **Not run:** `pnpm check` (the sentinel, §9.2), mutation tests, and the files that the gate leaves to the check of main. The cost on qadi and the outside projects was measured at 3fd169485 and not again.
