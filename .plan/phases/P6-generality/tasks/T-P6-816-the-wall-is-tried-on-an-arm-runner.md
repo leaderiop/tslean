@@ -15,7 +15,7 @@ touches:
   - "tests/wall-arm-workflow.test.ts"
   - "packages/cli/src/lean/wall.ts"
   - "packages/cli/test/lean-wall.test.ts"
-  - "packages/cli/test/wall.test.ts"
+  - "packages/cli/test/lean-wall-trial.test.ts"
   - "vitest.config.ts"
   - "spec/components/013-tsl-report.md"
   - "docs/cli.md"
@@ -43,7 +43,7 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 ## Instructions
 
 1. A workflow of its own, with one small job on `ubuntu-26.04-arm`: it runs only the tests of the wall, without secrets, with `contents: read`, started by hand and when a file of the wall changes. No mutation tests. `check.yml` tried bwrap on the image with x86-64; the step that installs it is the same.
-2. The tests of the wall get a file of their own, `packages/cli/test/wall.test.ts`: in `lean-wall.test.ts` the Lean library is built before the first row, and the job needs none.
+2. The tests of the wall get a file of their own, `packages/cli/test/lean-wall-trial.test.ts`: in `lean-wall.test.ts` the Lean library is built before the first row, and the job needs none.
 3. For the trial the job adds `arm64` to the list `SHOWN_ON` in its own checkout. No switch for it comes into `wall.ts`: it would open the wall without evidence.
 4. Green: the run is named as the evidence, `arm64` goes into the list, the trial step goes out, and the documents say it. Red, or a runner that allows no wall: AArch64 stays out, and the documents say what was seen.
 
