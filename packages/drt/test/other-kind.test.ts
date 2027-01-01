@@ -20,7 +20,7 @@ describe("which records are handed in as another kind of value (T-P6-843)", () =
   })
   it("`length` alone: a list of that length, and a text where the answer is a primitive", () => {
     const o = { length: 3 }
-    expect([disguises([o], NUM, 0), disguises([o], { k: "option", none: "undef", some: NUM }, 0), disguises([o], NUM, 1), disguises([o], LIST, 0)].map(([d]) => d?.as)).toEqual(["text", "text", "list", "list"])
+    expect([disguises([o], NUM, 0), disguises([o], { k: "option", none: "undef", some: NUM }, 0), disguises([o], NUM, 1), disguises([o], LIST, 0), disguises([o], { k: "option", none: "undef", some: LIST }, 0)].map(([d]) => d?.as)).toEqual(["text", "text", "list", "list", "list"])
     for (const length of [-1, 0.5, -0, 1001, "3", Number.NaN]) expect(disguises([{ length }], NUM, 0), String(length)).toEqual([])
     expect(disguises([{ length: 0 }, { length: 1000 }], NUM, 0)).toHaveLength(2)
   })
@@ -51,6 +51,7 @@ export const frozen = (o: R): unknown => Object.freeze([Object.freeze({ o })])
 export const around = (o: R): unknown => { const c: unknown[] = [o]; c.push(c); return c }
 export class Box { of: R; get id(): number { return this.of.id } constructor(of: R) { this.of = of } }
 export const boxed = (o: R): Box => new Box(o)
+export const facts = (_: R): unknown => [new Box({ id: 2 }), { get a() { return 1 } }, { [Symbol("s")]: 1 }, Object.assign(Array(2), { 1: 0 })]
 export const thrown = (o: R): never => { throw { o } }
 export const later = async (o: R): Promise<unknown> => [o]
 export const own = (): unknown => [() => 1]
@@ -96,7 +97,9 @@ describe("the worker hands in another kind of value and gives the record back (T
     expect(await value("frozen", [o], disguised)).toEqual([{ o: { id: 1 } }])
     const box = await call("boxed", [o], disguised)
     expect(box).toMatchObject({ k: "returned", value: { of: { id: 1 } } })
-    expect(box.k === "returned" && box.erased).toEqual((await call("boxed", [o], []) as { erased: unknown }).erased)
+    expect(box).toMatchObject({ erased: [{ path: "$", what: "instance", detail: "Box" }] })
+    const facts = await call("facts", [o], disguised)
+    expect(facts).toMatchObject({ erased: [{ path: "$[0]", what: "instance", detail: "Box" }, { path: "$[1].a", what: "accessor" }, { path: "$[2]", what: "symbol-keys" }, { path: "$[3][0]", what: "hole" }] })
     expect(await value("later", [o], disguised)).toEqual([{ id: 1 }])
     expect(await call("thrown", [o], disguised)).toMatchObject({ k: "threw", thrown: { k: "value", value: { o: { id: 1 } } } })
     const outer = { id: 2, of: o }

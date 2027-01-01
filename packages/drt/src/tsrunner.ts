@@ -813,7 +813,6 @@ function disguise(args, disguised) {
   const holds = (v) => v !== null && typeof v === "object" && (Array.isArray(v) || v instanceof Map || v instanceof Set || isLiteral(v))
   // An object that a constructor of the module has made holds what it was given. One with a slot of its own (a Date, a Promise) is no such object.
   const isInstance = (v) => v !== null && typeof v === "object" && !holds(v) && Object.prototype.toString.call(v) === "[object Object]"
-  const partsOf = (v) => (v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(Object.getOwnPropertyDescriptors(v)).flatMap((d) => ("value" in d ? [d.value] : [])))
   // Each holder is made before its parts, so one that holds itself does so again.
   const copier = (known, standing, enters) => {
     const copy = (v) => {
@@ -823,12 +822,12 @@ function disguise(args, disguised) {
       known.set(v, made)
       if (made instanceof Map) for (const [k, x] of v) made.set(copy(k), copy(x))
       else if (made instanceof Set) for (const x of v) made.add(copy(x))
-      else if (isInstance(v)) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(v))) Object.defineProperty(made, k, "value" in d ? { ...d, value: copy(d.value) } : d)
-      else if (typeof made !== "string") {
+      else if (typeof made !== "string") for (const k of Reflect.ownKeys(v)) {
+        const d = Object.getOwnPropertyDescriptor(v, k)
+        if (k !== "length" || !Array.isArray(made)) Object.defineProperty(made, k, "value" in d ? { ...d, value: copy(d.value) } : d)
+        else if (Array.isArray(v)) made.length = v.length
         // The \`length\` of a list stands already: the list is filled up to it, since no list of a caller has an empty place.
-        for (const [k, x] of Object.entries(v)) if (k === "length" && Array.isArray(made)) while (made.length < x) made.push(undefined)
-        else Object.defineProperty(made, k, { value: copy(x), writable: true, enumerable: true, configurable: true })
-        if (Array.isArray(v)) made.length = v.length
+        else while (made.length < d.value) made.push(undefined)
       }
       return made
     }
@@ -841,16 +840,7 @@ function disguise(args, disguised) {
     if (as !== undefined && as !== "text") real.set(stands, v)
     return stands
   }, holds)
-  // A value that holds none of them stays the very value that the call gave.
-  const reaches = (v) => {
-    const met = new Set([v])
-    for (const x of met) {
-      if (real.has(x)) return true
-      if (holds(x) || isInstance(x)) for (const part of partsOf(x)) met.add(part)
-    }
-    return false
-  }
-  const plain = (v) => (reaches(v) ? copier(new Map(real), like, (x) => holds(x) || isInstance(x))(v) : v)
+  const plain = (answer) => copier(new Map(real), like, (v) => holds(v) || isInstance(v))(answer)
   return { args: args.map(given), plain }
 }
 async function drain() {

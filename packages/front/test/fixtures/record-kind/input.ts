@@ -25,9 +25,11 @@ export const assumedKindOfTuple = (o: readonly [number, number]): string => type
 export const assumedListOfTuple = (o: readonly [number, number]): boolean => Array.isArray(o)
 export const assumedKindOfList = (o: readonly number[]): string => typeof o
 export const assumedListOfList = (o: readonly number[]): boolean => Array.isArray(o)
+export const assumedKindOfUnknowns = (o: readonly unknown[]): string => typeof o
 export const assumedKindOfMap = (o: ReadonlyMap<string, number>): string => typeof o
 export const assumedKindOfSet = (o: ReadonlySet<number>): string => typeof o
 export const assumedFlat = (o: HasId): number => [o].flat().length
+export const assumedFlatOfSpread = (os: readonly HasId[]): number => [...os].flat().length
 export const assumedFlatOfDict = (o: Dict): number => [o].flat().length
 
 export const assumedAbsent = (o: HasId | undefined): string => typeof o
@@ -47,10 +49,32 @@ export const assumedCallback = (os: readonly HasId[]): boolean => os.some((o) =>
 export const assumedClosure = (o: HasId): (() => boolean) => () => Array.isArray(o)
 export const assumedField = (o: { readonly of: HasId }): boolean => Array.isArray(o.of)
 export const assumedElement = (os: readonly HasId[]): string => typeof os[0]
+export const assumedAt = (os: readonly HasId[]): string => typeof os.at(0)
 export const assumedTextOrRecord = (o: string | HasId): boolean => Array.isArray(o)
 const kindOfAny = <T>(o: T): string => typeof o
 export const assumedGeneric = (o: HasId): string => kindOfAny<HasId>(o)
 export const assumedTruth = (o: Maybe): number => (o ? 1 : 2)
+
+export class Line {
+  readonly length: number
+  constructor(length: number) { this.length = length }
+  twice(): number { return this.length * 2 }
+}
+// A text has the one field of the class, and not its method.
+export const assumedKindOfLine = (o: Line): string => typeof o
+export const assumedFlatOfTuple = (os: readonly [HasId, HasId]): number => os.flat().length
+// The `length` of no text has the type 3.
+export const assumedKindOfThree = (o: { readonly length: 3 }): string => typeof o
+
+// The left side alone is a caller's.
+export const assumedOrOfRecords = (o: Maybe | undefined): number => {
+  const own: Maybe = { id: 1 }
+  return o || own ? 1 : 2
+}
+// The `length` of no text may be absent or a text.
+// No list has a `length` that is a text.
+export const assumedListOfLetter = (o: { readonly length: "a" }): boolean => Array.isArray(o)
+export const assumedKindOfLength = (o: { readonly length: string | undefined }): string => typeof o
 
 export const refusedKindOfObject = (o: object): string => typeof o
 export const refusedListOfObject = (o: object): boolean => Array.isArray(o)
@@ -81,6 +105,12 @@ export const refusedFor = (o: Sized): number => {
   }
   return n
 }
+export const refusedMaybeSized = (o: { readonly length?: number }): string => typeof o
+export const refusedSizedOrText = (o: { readonly length: number | string }): string => typeof o
+export const refusedSizedAndMore = (o: { readonly length: number; readonly more?: number }): string => typeof o
+export const refusedListOfThree = (o: { readonly length: 3 }): boolean => Array.isArray(o)
+export const refusedSpreadThen = (o: Sized, b: boolean, d: HasId): HasId => ({ ...d, ...(b ? { ...(o ? { id: 1 } : {}) } : {}) })
+export const refusedSpreadElse = (o: Sized, b: boolean, d: HasId): HasId => ({ ...d, ...(b ? {} : { ...(o ? { id: 1 } : {}) }) })
 export const refusedSpread = (o: Sized, d: HasId): HasId => ({ ...d, ...(o ? { id: 1 } : {}) })
 export const refusedTextOrSized = (o: number | { readonly length: number }): string => typeof o
 
@@ -88,6 +118,8 @@ export const knownFunction = (f: () => number): string => typeof f
 export const knownNil = (o: HasId | undefined): boolean => o === undefined
 export const knownDefault = (o: Sized | undefined): number => o?.length ?? 7
 export const knownTruth = (o: HasId | undefined): number => (o ? 1 : 2)
+export const knownTruthOfList = (o: readonly number[] | undefined): number => (o ? 1 : 2)
+export const knownNullish = (o: Sized | undefined, or: Sized): number => (o ?? or).length
 export const knownTruthOfNamed = (o: Named): number => (o ? 1 : 2)
 export const knownText = (o: string): string => typeof o
 export const knownLiteral = (): boolean => {
@@ -102,8 +134,13 @@ export const knownDict = (): boolean => {
   const o: Dict = { a: 1 }
   return Array.isArray(o)
 }
+export const knownCast = (): string => typeof ({ id: 1 } as HasId)
+export const assumedCast = (o: Shape): string => typeof (o as Extract<Shape, { _tag: "A" }>)
 const made = (): HasId => ({ id: 1 })
 export const knownResult = (): string => typeof made()
+export const knownEitherResult = (b: boolean): string => typeof (b ? made() : made())
+const TABLE: Dict = { a: 1 }
+export const knownConstant = (): boolean => Array.isArray(TABLE)
 export const knownFlat = (ns: readonly number[]): number => ns.map((n) => [n, n]).flat().length
 const pairOf = (n: number): readonly number[] => [n, ...[n]]
 export const knownFlatOfCalls = (ns: readonly number[]): number => ns.map((n) => pairOf(n)).flat().length
@@ -116,6 +153,13 @@ const isHeldList = (h: { readonly v: unknown }): boolean => Array.isArray(h.v)
 export const assumedGivenDict = (o: Dict): boolean => isList(o)
 export const assumedGivenList = (o: readonly number[]): string => kindOf(o)
 export const assumedGivenAbsent = (o: Dict | undefined): boolean => isList(o)
+const isFirstList = (vs: readonly unknown[] | undefined): boolean => vs !== undefined && Array.isArray(vs[0])
+export const assumedGivenAbsentList = (os: readonly Dict[] | undefined): boolean => isFirstList(os)
+const hasList = (vs: { readonly [key: string]: unknown }): boolean => Object.values(vs).some((v) => Array.isArray(v))
+export const assumedGivenDictOfDicts = (o: Dict): boolean => {
+  const own: { readonly [key: string]: Dict } = { a: o }
+  return hasList(own)
+}
 export const assumedGivenInside = (o: Dict): boolean => isHeldList({ v: o })
 export const assumedGivenItem = (os: readonly Dict[]): boolean => os.some(isList)
 export const assumedGivenBack = (o: Dict): unknown => o
@@ -124,8 +168,13 @@ export const assumedGivenDeep = (os: readonly Dict[]): boolean => {
   return all.some((v) => Array.isArray(v))
 }
 export const assumedGivenRows = (os: readonly Dict[]): boolean => isList(os.map((o) => [o]))
+export const assumedGivenListOrText = (o: string | readonly string[]): string => kindOf(o)
+export const knownGivenFunction = (f: (o: Dict) => number): boolean => isList(f)
+// A `Map` has no such conversion, and the translator refuses this one.
+export const knownGivenMap = (m: ReadonlyMap<string, number>): boolean => isList(m)
 export const knownGivenLiteral = (n: number): boolean => isList([n])
 export const knownGivenMapped = (ns: readonly number[]): boolean => isList(ns.map((n) => n + 1))
+export const knownGivenAbsentNumbers = (ns: readonly (number | undefined)[]): boolean => isList(ns.map((n) => n))
 export const knownGivenSplit = (s: string): boolean => isList(s.split(","))
 export const knownGivenDict = (v: unknown): boolean => isList({ a: v })
 export const knownGivenNull = (v: unknown): boolean => isList({ a: null, b: v })

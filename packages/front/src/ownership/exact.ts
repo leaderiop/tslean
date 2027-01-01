@@ -2095,11 +2095,13 @@ export function analyzeExactness(
       direct.push({ decl, span, note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): ${asks} is decided by the static type, so a value typed \`${type}\` is ${is} (spec 007 §6)` })
     }
     // The kind of a value that the program makes is known: of a literal, of what a built-in makes, and of a name that holds no other one.
-    const madeHere = (leaf: TsirExpr): boolean => leaf.k === "assumeCast" ? identitySources(leaf.arg, { acrossRetyping: true }).every(madeHere) : ((leaf.k === "libCall" && builtinCallOf(leaf) !== undefined) || MADE_KINDS.has(leaf.k)) && isFreshStorage(leaf)
+    // A call of Effect may give back what it is given, or what a function that it is given gives back.
+    const canGiveBack = (arg: TsirExpr): boolean => (arg.k === "lambda" ? lambdaReturns(arg).some(canGiveBack) : (arg.type.k === "fn" ? arg.type.result : arg.type).k === "lib" && !isMade(arg))
+    const madeHere = (leaf: TsirExpr): boolean => leaf.k === "libCall" && leaf.type.k === "lib" ? !leaf.args.some(canGiveBack) : MADE_KINDS.has(leaf.k) || (leaf.k === "libCall" && isFreshStorage(leaf))
     let definitions: ReadonlyMap<LocalId, readonly TsirExpr[]> | undefined
     const knownNames = new Map<string, boolean>()
     const isMade = (value: TsirExpr): boolean =>
-      made(value) || flowExact(value, undefined, shallowCtx) || identitySources(value, { acrossRetyping: false }).every((leaf) => {
+      made(value) || flowExact(value, undefined, shallowCtx) || identitySources(value, { acrossRetyping: true }).every((leaf) => {
         if (leaf.k !== "var") return leaf !== value && leaf.k === "call" ? isMade(leaf) : madeHere(leaf)
         const name = String(leaf.ref)
         const known = knownNames.get(name)
@@ -2122,7 +2124,6 @@ export function analyzeExactness(
     /** Whether the program makes `value` and all that is in it. */
     const isWhollyMade = (value: TsirExpr): boolean => {
       const own = unaliased(value.type, decls)
-      if (holdsNothing(own, decls)) return true
       if (own.k === "array" && !holdsNothing(own.elem, decls)) return holdsMade(value, isWhollyMade)
       return isMade(value) && (own.k === "array" || (own.k === "map" && holdsNothing(own.value, decls)))
     }

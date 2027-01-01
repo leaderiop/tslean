@@ -12,7 +12,7 @@ export interface DisguisedAs {
 }
 
 /** A member that a function or a list has of its own accord: an object with such a field is no function with the field added to it. */
-const isBuiltInMember = (name: string): boolean => name in Function.prototype || name in Array.prototype || name === "__proto__"
+const isBuiltInMember = (name: string): boolean => name in Function.prototype || name in Array.prototype
 
 /** The longest text that stands for its `length`. */
 const LONGEST = 1000

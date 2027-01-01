@@ -830,14 +830,14 @@ gives a type to every value with its members, so the type is no answer by itself
 
 - a text for `{ readonly length: number }`, a number for `{ toFixed(digits?: number): string }`, a function for `{ readonly name: string }` and for `object`, a list for `{ readonly length: number }` and for `object`: as they are;
 - a function or a list for any record, class without a private member, tagged union or dictionary, once the fields were added: `Object.assign(() => 0, { id: 1 })` for `{ readonly id: number }`, `Object.assign([1], d)` for the type of a dictionary `d`;
-- a function that has every member of a list, a tuple, a `ReadonlyMap` or a `ReadonlySet` for that type.
+- a function that has every member of a list, a tuple, a `ReadonlyMap` or a `ReadonlySet` for that type, or that was given the members of an `Option` or an `Effect`: `Object.assign(() => 0, Option.some(1))`.
 
 So each question is judged at its place, by the type of what it asks; each member of a union is asked apart, and `undefined` and `null` are left out:
 
 1. An ordinary text, number, boolean, bigint, list or function has the record's type as it is, and the answer for it is another one: refused `TSL-E305`. An
    entry would exclude the very values that the question is asked for. The message says to write `unknown`, whose model holds which kind of value it is.
    `object` and `{}` are one record in the TSIR, so a truth test of an `object` is refused with that of a `{}`.
-2. Any other record, a dictionary, a list, a tuple, a `Map` and a `Set`: a **located reliance** `a:realm.6.<name>.<n>` at the question, which says what the value is: "an
+2. Any other record, a dictionary, a list, a tuple, a `Map`, a `Set` and a type of Effect: a **located reliance** `a:realm.6.<name>.<n>` at the question, which says what the value is: "an
    object record, never an array, a function, a `Date` or a primitive that holds its fields", and the like for the others. A truth test relies on it only where every field is optional: a `{}`
    may be a primitive, and it has such a type.
 3. Nothing where the program makes the value: a literal, what a built-in makes (`[...xs].sort()`, `s.split(",")`), and a name all of whose values are made
@@ -847,7 +847,7 @@ A function type relies on nothing: TypeScript gives it to functions alone.
 
 *A value that becomes an `unknown`.* The model makes the `unknown` of a list or a dictionary by its type, and every later question gets that answer: with
 `isList = (v: unknown) => Array.isArray(v)`, `isList(d)` is `false` for each dictionary `d`. So the place where a list or a dictionary that a caller gave becomes an `unknown`, by itself or inside another value, has the
-entry of 2. A record, a tuple, a `Map` and a `Set` have no such conversion (`TSL-E512`).
+entry of 2. No other object has such a conversion (`TSL-E512`).
 
 > Counterexample: JS prints `function`; the model proves `object` of every `HasId`.
 >

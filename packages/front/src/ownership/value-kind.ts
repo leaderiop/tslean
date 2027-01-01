@@ -28,7 +28,7 @@ const OTHER_ANSWER: Readonly<Record<KindQuestion, readonly PlainKind[]>> = {
   typeof: ["text", "number", "boolean", "bigint", "function"],
   isArray: ["list"],
   truth: ["text", "number", "boolean", "bigint"],
-  // The translator refuses the call where a plain list has the type (T-P6-642).
+  // It asks the elements.
   flat: [],
 }
 
@@ -70,11 +70,9 @@ function takes(type: TsirType, held: unknown, decls: DeclTable): boolean {
       return typeof held === "number"
     case "str":
       return typeof held === "string"
-    // `[1, 2]` has the `length` 2.
-    case "lit":
-      return typeof held === typeof own.value
     case "fn":
       return typeof held === "function"
+    case "lit":
     case "bool":
     case "bigint":
     case "undef":
@@ -97,7 +95,9 @@ const memberOf = (value: unknown, name: string): unknown => (Object(value) as Re
 function fits(record: RecordDecl, value: unknown, decls: DeclTable): boolean {
   const fields = allFields(record)
   const held = (field: TsirField): boolean => field.name in Object(value)
-  return fields.every((field) => (held(field) ? takes(fieldValueType(field), memberOf(value, field.name), decls) : field.optional)) && (fields.length === 0 || fields.some(held))
+  // The `length` of `[1, 2]` has the type 2. That of a text or a function is no more than a number.
+  const isLengthOfTuple = (type: TsirType, name: string): boolean => Array.isArray(value) && name === "length" && type.k === "lit" && typeof type.value === "number"
+  return fields.every((field) => (held(field) ? isLengthOfTuple(unaliased(fieldValueType(field), decls), field.name) || takes(fieldValueType(field), memberOf(value, field.name), decls) : field.optional)) && (fields.length === 0 || fields.some(held))
 }
 
 export type KindAnswer =
@@ -109,6 +109,7 @@ export type KindAnswer =
 const AS_RECORD = "an object record, never an array, a function, a `Date` or a primitive that holds its fields"
 const AS_DICTIONARY = "a plain object, never an array or a function that has its keys"
 const AS_LIST = "an array, never a function or another object that has the members of one"
+const AS_OF_LIBRARY = "an object, never an array or a function that was given its members"
 const AS_COLLECTION = "an object, never an array or a function that has its members"
 
 /** What the answer to `asks` of a value of `type` rests on. `isOfClass`: the record of a class, whose methods it leaves out. */
@@ -116,8 +117,8 @@ export function kindAnswers(type: TsirType, asks: KindQuestion, decls: DeclTable
   const own = unaliased(type, decls)
   const assumed = (is: string): readonly KindAnswer[] => [{ k: "assumed", type: own, is }]
   if (own.k === "option") return kindAnswers(own.some, asks, decls, isOfClass)
-  // Of a list `flat` asks each element.
-  if (asks === "flat" && (own.k === "array" || own.k === "tuple")) return (own.k === "array" ? [own.elem] : own.elems).flatMap((elem) => elementAnswers(elem, decls))
+  // Of a list `flat` asks each element whether it is a list, which it takes apart. The translator refuses the call where a plain list has the type (T-P6-642).
+  if (asks === "flat" && (own.k === "array" || own.k === "tuple")) return (own.k === "array" ? [own.elem] : own.elems).flatMap((elem) => kindAnswers(elem, "isArray", decls, () => true))
   const decl = resolveDecl(own, decls)
   if (decl?.k === "typeofUnion") return decl.members.flatMap((member) => kindAnswers(member, asks, decls, isOfClass))
   const records = recordsOf(own, decls)
@@ -140,15 +141,12 @@ export function kindAnswers(type: TsirType, asks: KindQuestion, decls: DeclTable
     case "array":
     case "tuple":
       return assumed(AS_LIST)
+    // An `Option` or an `Effect`: `Object.assign(() => 0, Option.some(1))` has the type too.
+    case "lib":
+      return assumed(AS_OF_LIBRARY)
     default:
       return []
   }
-}
-
-/** What `flat` rests on for an element: a list is taken apart, and everything else stays. */
-function elementAnswers(elem: TsirType, decls: DeclTable): readonly KindAnswer[] {
-  const own = unaliased(elem, decls)
-  return own.k === "option" ? elementAnswers(own.some, decls) : kindAnswers(own, "isArray", decls, () => true)
 }
 
 /** The lists and the plain objects that a value of `from` holds, itself among them, which are an `unknown` at `to`. The model makes an `unknown` of each by
