@@ -25,6 +25,7 @@ touches:
   - "packages/translate/test/mutation-model-run-library.test.ts"
   - "packages/translate/test/recorded/**"
   - "packages/tsir/test/mutation-forms.test.ts"
+  - "packages/tsir/test/builtins-forms.test.ts"
   - "spec/components/014-jsarray-semantics.md"
   - "spec/changes/CCR-EL-804.md"
   - "vitest.config.ts"
