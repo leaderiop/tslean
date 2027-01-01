@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P6-825, T-P6-827]
+depends_on: [T-P6-825, T-P6-827, T-P6-831]
 human_gate: null
 touches:
   - "packages/front/src/types/naming.ts"
@@ -67,7 +67,7 @@ Handing the value to `String(v)`, `JSON.stringify(v)`, `Number.isFinite(v)` and 
 51 declarations of 995 in qadi's core, 31 of them types (T-P15-03). None in the outside projects.
 
 ## Instructions
-1. T-P6-827 comes first.
+1. T-P6-827 comes first, then T-P6-831.
 2. The handoff gives the new number of qadi and says what was wrong in the estimate.
 
 ## Handoff

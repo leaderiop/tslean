@@ -47,6 +47,10 @@ touches:
   - ".reports/tsl/census/qadi-e2e.json"
   - ".github/README.md"
   - ".plan/KPI-GATES.md"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/fixtures/panic-match/**"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
@@ -95,3 +99,19 @@ Reviewer: ab8aa09ce4c03d8c2.
 ### 2027-01-01T13:55Z · obj-O7 · why the committed counts of qadi change
 - **`.reports/tsl/census/qadi.json`** (each file of qadi opened as its own project): 128 of 986 declarations are extracted, 112 before. The 16 new ones are `traceShapeOf`, `claimOf`, `explanationChildrenOf`, `fieldStrategyText`, `knownCombiningText`, `CONTAINMENT_KEEP`, `describeEncodeRefusal`, `encodeRefusalAnnotations`, `encodeRefusalPath`, `matcherChildrenOf`, `refOf`, `childrenOf`, `fieldsOf`, `matcherOf`, `describeRemotePortFailure` and `mayHoldNonFinite`. Each is a `Match` of §4.1 or uses one. None is newly refused. 20 pass their `Match` and are refused for a later reason. Landing place 1 compared both files function by function and commits the new one.
 - **`.reports/tsl/census/qadi-e2e.json`** (the whole core as one project) and its sentence in `.github/README.md` and `.plan/KPI-GATES.md`: 132 of 995 by the front end, 115 before. The same 16, and `refusal` of `PortWireEncode.ts`, which needs what another file declares. What Lean accepts of them comes from the run of landing place 1.
+
+### 2027-01-01T14:22Z · obj-O7 · the new functions of qadi against Node, and a fault that the panic sweep found
+- **Source:** the pinned qadi (e0365e0d), ts-lean at 90a980378, seed 0x5eed4050, 200 drawn inputs for each function, by `compareProjectWithNode` run on one function at a time. qadi needs `verbatimModuleSyntax` off for it; its sources were not changed, but for the one function named below.
+- **No difference in 17 functions.** 3,405 inputs, of them 2,974 compared and equal; none threw. 431 are outside the model:
+
+| Function | Inputs | Equal | No Lean for a library function | Number not whole or too large |
+|---|---|---|---|---|
+| `describeEncodeRefusal` | 200 | 61 | 112 | 27 |
+| `encodeRefusalAnnotations` | 200 | 40 | 143 | 17 |
+| `refusal` | 200 | 68 | 101 | 31 |
+| `fieldsOf` | 205 (5 from qadi's tests) | 205 | 0 | 0 |
+| `mayHoldNonFinite`, through a function of our own in a copy that applies its result | 200 | 200 | 0 | 0 |
+| each of the other 12 | 200 | 200 | 0 | 0 |
+
+- **Not compared:** the 19 calls that qadi's own tests make of `childrenOf`. With them drt runs out of 8 GB of memory (T-P6-831).
+- **The fault.** `givesUndefined` read the result type of an arm outside of `certain(…)`. If the checker fails at that read, the function was accepted with a `return undefined` behind the `switch`, and must be refused. Without such a failure nothing is wrong. Found by the sweep of landing place 1's gate; the new project `panic-match` is red before the repair. The source scan of the sweep now finds the form `certain(() => … signatureShape(…)).returnType` in any file, and this was the only one.
