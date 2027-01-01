@@ -92,3 +92,16 @@ No value that Lean gives was found to differ between Node 22.22.0 and 26.13.0. T
 - Not shown by a container: AppArmor's ban, the speed of GitHub's machine, and `lean-wall` (T-P6-816). The run on GitHub shows them.
 - Not run: the whole suites; `pnpm check`.
 - Next: a complete run on GitHub from this branch. The criteria stay open until it has ended.
+
+### 2027-01-01T18:40Z · obj-O6 · review → review (after the first run on GitHub)
+- Run 53159977151 on e1bf9be4f: 4 of 1,348 files red, 6 rows; 41,580 passed, 13 skipped. By cause:
+  - The row of `made-record` with another lock file. The entry above names a wrong cause ("pnpm finds no package offline"). The gate removes `node_modules` below every entry of `packages/`, one of them is the file `.keep`, and Node 22 throws `ENOTDIR` there. `gate-together.mjs` and `new-worktree.mjs` now take folders only. Green under Node 22.22.0.
+  - Node 22 has another word for a file whose types it cannot strip ("Not a pattern"); `STRIPPED_ONLY` in `support/throw-free.ts` knows it. The fixture `fresh-container-targets` was compared under Node 22: green.
+  - `scale-sweep`, the round trips of the literals to the checker: our code. The scan for values of type `any` asked for each node alone: 25 of the 55 requests for a literal were its own. It now asks for 64 nodes at once, and that gives 30.4 requests for a literal. The limit goes down from 4 to 2.6. After a contained panic each node is asked alone, as before, so a panic still makes an unknown of one node only.
+- Found besides: a row of `values-of-an-instance` was red where the folder for temporary files is not below this repository, because no `package.json` said that the program is a module. The program now has its own.
+- Rows that do NOT run on GitHub, so its green says nothing about them. They run here, in the full check and the gate:
+  - `tests/test-record.test.ts`, 12 rows: 9 that need a mount of their own (`ownMounts`) and 3 that need one inside another (`nestedMounts`). AppArmor on Ubuntu 26.04 forbids a namespace of users; a row that does run says so.
+  - `tests/lean-wall-trial.test.ts`, 1 row: programs of the folder for temporary files may not be started. It needs a mount too.
+- Left out on GitHub AND in our full check (profile `ci`) until D-21 ends: step 68 and the seven files `drt-mutation-real-runs`, `mutation-enumerate`, `-incremental`, `-ledger`, `-runner`, `-timeouts` and `-gate`. Only `TSL_CHECK_PROFILE=local` runs them.
+- Near tests on this state: 17 files of the front end and the translator, 1,810 tests, green (empty-tuple, sibling-declarators, lower-panic*, panic-survivors, node-lacks, tsapi, front-hygiene and the others). Not run: outcomes and the whole suites.
+- Not shown here: the limit on the chain and the round trips under Node 22 on GitHub's machine. The next run there shows both.

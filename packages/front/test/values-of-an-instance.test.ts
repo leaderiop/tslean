@@ -42,6 +42,8 @@ async function programOf(files: Readonly<Record<string, string>>, options: objec
   const dir = mkdtempSync(join(tmpdir(), "tsl-values-"))
   try {
     mkdirSync(dir, { recursive: true })
+    // what the folder above the one for temporary files would say otherwise: `import.meta` needs a module
+    writeFileSync(join(dir, "package.json"), `${JSON.stringify({ type: "module" })}\n`)
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
     writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { ...OPTIONS, ...options }, files: Object.keys(files) }))
     return await extracted(join(dir, "tsconfig.json"), dir)
