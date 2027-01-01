@@ -37,11 +37,23 @@ A constant is schema wiring (`typeOnly`, no code) only when each library functio
 ## Why
 
 ```ts
+import { Schema } from "effect"
+import { get } from "effect/Struct"
+import { apply, pipe } from "effect/Function"
 const odd = Schema.String.check(Schema.makeFilter((s: string): boolean => { throw new Error("ran " + s) }))
 export const x = pipe(odd, get("make"), apply("abc"), (s) => Schema.Literal(s))
 export const seven = (): number => 7
 ```
 In Node the module fails to load. TSLean says `typeOnly` for `x`, translates `seven`, and gives no diagnostic. Before T-P6-288 the constant `x` was refused TSL-E401.
+
+The five silent forms:
+1. `pipe(odd, get("make"), apply("abc"), (s) => Schema.Literal(s))`: silent since T-P6-288.
+2. `Schema.Literal(pipe(odd, get("make"), apply("abc")))`: silent before it too, as are the next three.
+3. `Schema.Literal(get(odd, "make")("abc"))`
+4. `Schema.Literal(apply("abc")(get(odd, "make")))`
+5. `Schema.Struct({ a: Schema.Literal(pipe(odd, get("make"), apply("abc"))) })`
+
+Found by running more forms in Node, and silent by the same rule: a schema written in place of the name `odd`; `Array.map(["abc"], get(odd, "make"))`; `Struct.evolve` with `apply`; `pipe(S.String, S.declare(isS).make)`; `Effect.runSync(Config.schema(<schema in place>).parse(…))`.
 
 ## Plan
 
@@ -52,7 +64,8 @@ In Node the module fails to load. TSLean says `typeOnly` for `x`, translates `se
 ## Acceptance criteria
 
 - [ ] `npx vitest run packages/front/test/schema-wiring-origin.test.ts` → exit 0, red before the fix: each form that runs code in Node has a code
-- [ ] No wiring of the real programs is lost: qadi, and the files searched for T-P6-288
+- [ ] Each form is refused with a message, or gives what Node gives
+- [ ] No wiring that is accepted today is lost: qadi, and the files searched for T-P6-288
 - [ ] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
