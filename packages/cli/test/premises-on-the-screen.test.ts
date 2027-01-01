@@ -83,7 +83,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   two_answers: { lean: "(a : JsNum) (h : a = .int 1) (k : a = .int 2) : add a a = pure (.int 9) := by rw [h] at k; cases k", never: null },
   two_numbers_of_a_call: { lean: "(f : Nat → JsNum) (h : f 0 = .int 1) (k : f 0 = .int 2) : True := trivial", never: null },
   two_texts_of_a_call: { lean: '(f : Nat → Option String) (h : f 0 = some "a") (k : f 0 = some "b") : True := trivial', never: null },
-  behind_another: { lean: "(h : ∃ n : Nat, 0 < n) (k : ∃ m : Nat, m < 3 ∧ 5 < m) : True := trivial", never: "k" },
+  behind_another: { lean: "(a : JsNum) (h : ∃ n : Nat, 0 < n) (k : Fine a) : True := trivial", never: "k" },
   two_answers_in_one: { lean: "(a : JsNum) (h : Fine a) : add a a = pure (.int 9) := by have := h.1.symm.trans h.2; cases this", never: "h" },
   between_neighbours: { lean: "(n : Nat) (a : n < 2) (b : 3 < n) : True := trivial", never: null },
   no_instance: { lean: "(a : JsNum) [Good a] : add a a = pure (.int 9) := (Good.bad (a := a)).elim", never: "inst" },
