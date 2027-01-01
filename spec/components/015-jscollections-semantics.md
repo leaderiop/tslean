@@ -38,15 +38,17 @@ number keys, and MUST NOT be used with a key that may be `frac`: the
 translator emits `JsSet.ofValuesM` for a `Set` of numbers and the pure
 forms only for string and boolean sets.
 
-**Tables of texts in a module constant.** `JsMap.ofEntries`, `JsMap.fromEntries` and
-`JsSet.ofValues` compare each key with all keys before it, and Lean does that for every pair
+**Tables in a module constant.** `JsMap.ofEntries`, `JsMap.fromEntries`, `JsSet.ofValues` and
+their `…M` forms compare each key with all keys before it, and Lean does that for every pair
 when it computes the value of a module constant. Where such a form stands in the text of a
-constant and its keys are strings, the translator emits `JsMap.ofTexts`, `JsMap.fromTexts` and
-`JsSet.ofTexts` instead (T-P6-814). They sort the keys once and look at neighbours: when all keys
-are different, the list is the result as it stands; when one comes twice, they are the plain forms.
-For every list they are equal to those (`ofTexts_eq`, `fromTexts_eq`), so every rule below holds for
-them unchanged, the order of insertion included. A function keeps the plain forms, also one that a
-constant calls.
+constant, the translator emits another one: for strings `JsMap.ofTexts`, `JsMap.fromTexts` and
+`JsSet.ofTexts` (T-P6-814), for numbers `JsMap.ofNumbersM` and `JsSet.ofNumbersM` (T-P6-818). They
+sort the keys once and look at neighbours: when all keys are different, the list is the result as
+it stands; when one comes twice, they are the plain forms. So are the forms for numbers where a key
+is no whole number (NaN, an infinity, -0 or a fraction). For every list they are equal to the plain
+forms (`ofTexts_eq`, `fromTexts_eq`, `ofNumbersM_eq`), so every rule below holds for them unchanged,
+the order of insertion and the failure on two fractions included. A function keeps the plain forms,
+also one that a constant calls.
 
 ## 2. `Map`
 

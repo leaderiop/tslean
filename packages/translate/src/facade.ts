@@ -392,11 +392,11 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // T-P2-40, rejects). A map keyed by numbers
   // is built by the fallible `ofEntriesM` (two `frac` keys cannot be told apart, T-P1-21), as `Set.new:array` does.
   "Map.new:entries": {
-    names: ["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "TsLean.JsMap.ofTexts", "_root_.List.map", "_root_.Prod.map", "_root_.id", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
+    names: ["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "TsLean.JsMap.ofTexts", "TsLean.JsMap.ofNumbersM", "_root_.List.map", "_root_.Prod.map", "_root_.id", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
     emit: (call) => {
       const key = mapKey(call.resultType)
-      if (key === JS_KEY_STR && call.inConstant === true) return { fn: "TsLean.JsMap.ofTexts", monadic: false, args: [call.args[0]!] }
       const numeric = key === JS_KEY_NUM
+      if (key !== JS_KEY_BOOL && call.inConstant === true) return { fn: numeric ? "TsLean.JsMap.ofNumbersM" : "TsLean.JsMap.ofTexts", monadic: numeric, args: [call.args[0]!] }
       return { fn: numeric ? "TsLean.JsMap.ofEntriesM" : "TsLean.JsMap.ofEntries", monadic: numeric, args: [`(_root_.List.map (_root_.Prod.map ${key} _root_.id) ${call.args[0]})`] }
     },
   },
@@ -673,12 +673,12 @@ function primitiveConversionRow(name: string, byKind: { readonly [K in "num" | "
 
 function setConstructor(withArray: boolean): FacadeRow {
   return {
-    names: ["TsLean.JsSet.ofValues", "TsLean.JsSet.ofValuesM", ...(withArray ? ["TsLean.JsSet.ofTexts", "_root_.List.map", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR] : [])],
+    names: ["TsLean.JsSet.ofValues", "TsLean.JsSet.ofValuesM", ...(withArray ? ["TsLean.JsSet.ofTexts", "TsLean.JsSet.ofNumbersM", "_root_.List.map", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR] : [])],
     emit: (call) => {
       const key = setElemKey(call.resultType)
       const fn = key === JS_KEY_NUM ? "TsLean.JsSet.ofValuesM" : "TsLean.JsSet.ofValues"
       const first = call.args[0]
-      if (first !== undefined && key === JS_KEY_STR && call.inConstant === true) return { fn: "TsLean.JsSet.ofTexts", monadic: false, args: [first] }
+      if (first !== undefined && key !== JS_KEY_BOOL && call.inConstant === true) return { fn: key === JS_KEY_NUM ? "TsLean.JsSet.ofNumbersM" : "TsLean.JsSet.ofTexts", monadic: key === JS_KEY_NUM, args: [first] }
       return { fn, monadic: key === JS_KEY_NUM, args: [first === undefined ? "[]" : `(_root_.List.map ${key} ${first})`] }
     },
   }

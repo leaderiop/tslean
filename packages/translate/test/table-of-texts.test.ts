@@ -46,7 +46,7 @@ describe("a table of texts (T-P6-814)", () => {
         `#guard (JsMap.ofTexts (α := JsNum) ${pairsTerm(pairs)}).entries == ${pairsTerm([...new Map(pairs)], ".str ")}`,
         `#guard (JsMap.ownEntries (JsMap.fromEntries (α := JsNum) ${pairsTerm(pairs)})) == ${pairsTerm(Object.entries(Object.fromEntries(pairs)))}`,
         `#guard JsMap.fromTexts (α := JsNum) ${pairsTerm(pairs)} == JsMap.fromEntries ${pairsTerm(pairs)}`,
-        `#guard DistinctTexts.allDifferent (${listOf(keys.map(stringTerm))}.map fun (k : JsString) => k.units.toList) == ${new Set(keys).size === keys.length}`,
+        `#guard DistinctKeys.allDifferent DistinctKeys.unitsBefore (${listOf(keys.map(stringTerm))}.map fun (k : JsString) => k.units.toList) == ${new Set(keys).size === keys.length}`,
       ]
     })
     const axioms = ["#print axioms JsSet.ofTexts_eq", "#print axioms JsMap.ofTexts_eq", "#print axioms JsMap.fromTexts_eq"]

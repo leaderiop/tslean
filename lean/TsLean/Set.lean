@@ -77,15 +77,15 @@ def ofValues (xs : List JsKey) : JsSet :=
 /-- `new Set(values)` of texts: `ofValues` (`ofTexts_eq`, for every list), without a comparison of each text with those before it where all are
 different (see `JsMap.ofTexts`). -/
 def ofTexts (xs : List JsString) : JsSet :=
-  bif DistinctTexts.allDifferent (xs.map (·.units.toList)) then ⟨xs.map .str⟩ else ofValues (xs.map .str)
+  bif DistinctKeys.allDifferent DistinctKeys.unitsBefore (xs.map (·.units.toList)) then ⟨xs.map .str⟩ else ofValues (xs.map .str)
 
 /-- `ofTexts` is `ofValues`, whether a text stands there twice or not. -/
 theorem ofTexts_eq (xs : List JsString) : ofTexts xs = ofValues (xs.map .str) := by
   unfold ofTexts
-  cases h : DistinctTexts.allDifferent (xs.map (·.units.toList)) with
+  cases h : DistinctKeys.allDifferent DistinctKeys.unitsBefore (xs.map (·.units.toList)) with
   | false => rfl
   | true =>
-    have nd := DistinctTexts.allDifferent_nodup h
+    have nd := DistinctKeys.allDifferent_nodup _ DistinctKeys.unitsBefore_irrefl DistinctKeys.unitsBefore_trans h
     have go (ys : List JsString) (acc : List JsString) (nd : ((acc ++ ys).map (·.units.toList)).Nodup) :
         (ys.map JsKey.str).foldl add ⟨acc.map .str⟩ = ⟨(acc ++ ys).map .str⟩ := by
       induction ys generalizing acc with
@@ -107,6 +107,40 @@ the model does not compare them). This is the form the translator emits for a `S
 numbers; `ofValues` is emitted for string and boolean elements only. -/
 def ofValuesM (xs : List JsKey) : JsResult ε JsSet :=
   Array.reduceM (fun acc k => acc.addM k) empty xs
+
+/-- `new Set(values)` of numbers: `ofValuesM` (`ofNumbersM_eq`, for every list), without a comparison of each number with those before it where all are whole
+and different (see `JsMap.ofNumbersM`). -/
+def ofNumbersM (xs : List JsNum) : JsResult ε JsSet := match DistinctKeys.wholeNumbers xs with
+  | some l => bif DistinctKeys.allDifferent DistinctKeys.intBefore l then pure ⟨xs.map .num⟩ else ofValuesM (xs.map .num)
+  | none => ofValuesM (xs.map .num)
+
+/-- `ofNumbersM` is `ofValuesM`, whatever the numbers are. -/
+theorem ofNumbersM_eq (xs : List JsNum) : ofNumbersM (ε := ε) xs = ofValuesM (xs.map .num) := by
+  unfold ofNumbersM
+  split
+  · rename_i l whole
+    cases h : DistinctKeys.allDifferent DistinctKeys.intBefore l with
+    | false => rfl
+    | true =>
+      have nd := DistinctKeys.allDifferent_nodup _ DistinctKeys.intBefore_irrefl DistinctKeys.intBefore_trans h
+      cases DistinctKeys.wholeNumbers_eq _ whole
+      have go (ys acc : List Int) (nd : (acc ++ ys).Nodup) :
+          Array.reduceM (ε := ε) (fun (s : JsSet) k => s.addM k) ⟨acc.map fun i => .num (.int i)⟩ (ys.map fun i => .num (.int i)) =
+            pure ⟨(acc ++ ys).map fun i => .num (.int i)⟩ := by
+        induction ys generalizing acc with
+        | nil => simp [Array.reduceM]
+        | cons y ys ih =>
+          have missing : hasM (ε := ε) ⟨acc.map fun i => .num (.int i)⟩ (.num (.int y)) = pure false := by
+            refine JsMap.someM_none _ _ fun k hk => ?_
+            obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hk
+            exact JsMap.sameValueZeroM_int fun e => (List.nodup_append.mp nd).2.2 i hi y (.head _) e
+          rw [List.map_cons, Array.reduceM, addM, missing]
+          simp only [pure_bind, JsKey.canonical]
+          have := ih (acc ++ [y]) (by simpa using nd)
+          simpa using this
+      simp only [Bool.cond_true, List.map_map]
+      exact (go l [] (by simpa using nd)).symm
+  · rfl
 
 /-- JS `new Set(s)` over a `Set` argument (§3; ECMA-262 §24.2.1.1): the source is iterated in insertion order and
 every value is `add`ed to a fresh set, so the copy has the same values in the same order. Under value semantics the

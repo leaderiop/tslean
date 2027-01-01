@@ -7,7 +7,7 @@ import { COMPUTED_WEIGHT, CONTAINER_WEIGHT, literalWeight } from "../src/literal
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import {
   ARGUMENT_COST, ARGUMENT_DEPTH, BIND_COST, BLOCK_DEPTH, BRANCH_DEPTH, BUILD_DEPTH, DEFER_DEPTH, DEPTH_BUDGET, DIGIT_COST, ELEMENT_COST, ENTRY_COST, FIELD_DEPTH, FRAME_DEPTH,
-  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, SORTED_KEY_COST, SORTED_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, unfolding, REFERENCE, reference, runConstant,
+  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, SORTED_KEY_COST, SORTED_NUMBER_COST, SORTED_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, unfolding, REFERENCE, reference, runConstant,
 } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
@@ -122,7 +122,7 @@ const FORMS: readonly { readonly name: string; readonly expr: (n: number) => str
   { name: "reduced", expr: (n) => `${many(n)}.reduce((a, b) => a + b, 0)`, within: 1000, past: 3500, budget: "steps" },
   { name: "mapped", expr: (n) => `${nums(n)}.map((x) => x + 1).length + 1`, within: 700, past: 2700, budget: "steps" },
   { name: "nested", expr: (n) => `pairs(${nums(n)})`, within: 30, past: 70, budget: "steps" },
-  { name: "numberSet", expr: (n) => `new Set(${nums(n)}).size + 1`, within: 129, past: 130, budget: "steps", edge: true },
+  { name: "numberSet", expr: (n) => `new Set(${nums(n)}).size + 1`, within: 900, past: 1500, budget: "steps" },
   { name: "textSet", expr: (n) => `new Set(${words(n)}).size + 1`, within: 300, past: 500, budget: "deep" },
   { name: "mapRead", expr: (n) => `(new Map(${entries(n)}).get("k0") ?? 0) + 1`, within: 300, past: 600, budget: "deep" },
   { name: "objectRead", expr: (n) => `(Object.fromEntries(${entries(n)})["k0"] ?? 0) + 1`, within: 300, past: 600, budget: "deep" },
@@ -297,7 +297,7 @@ describe("how far Lean's kernel goes (T-P6-227)", () => {
     expect(refusals(mod)).toEqual({})
     const exports = (await import(pathToFileURL(join(REPO, file("input"))).href)) as Record<string, unknown>
     // Facts of Node.
-    expect(["looped", "nested", "numberSet", "mapRead", "sortedBy", "flipped", "chained"].map((n) => exports[n])).toEqual([1249250, 900, 130, 8, 1 + Math.max(...spread(1000).slice(0, 12)), 4, 20100])
+    expect(["looped", "nested", "numberSet", "mapRead", "sortedBy", "flipped", "chained"].map((n) => exports[n])).toEqual([1249250, 900, 901, 8, 1 + Math.max(...spread(1000).slice(0, 12)), 4, 20100])
     expect([exports["ranked"], exports["byUnits"], exports["byDigits"]]).toEqual([[1, 12, 22, 2, 3], ["", "a", "ab", "b", "😀", "～"], [-1, 0, 10, 100, 9, 9007199254740991]])
     const term = (v: unknown): string => (Array.isArray(v) ? `[${v.map(term).join(", ")}]` : scalarTerm(v))
     const guards = mod.constants.filter((c) => c.name in exports).map((c) => `#guard ${c.name} == ${term(exports[c.name])}`)
@@ -407,12 +407,13 @@ describe("the steps a run counts", () => {
     ["parseInt", libCall("globalThis.parseInt", null, lit("12")), 2 * N + B + unfolding(2) + 2 * PARSE_COST],
     ["a text read as a number by `<`", at({ k: "rel", op: "lt", l: lit("12"), r: lit(3) }, BOOL), 3 * N + B + unfolding(2) + 2 * PARSE_COST],
     ["map", libCall("Array.map", L(1, 2), inc), 2 * N + B + list(2) + 2 * (5 * N + 2 * B)],
-    ["a set of numbers: each compared with those before it", libCall("Set.new:array", null, L(1, 2, 3)), N + B + list(3) + 3 * NUMBER_KEY_COST],
-    ["a set of numbers with a duplicate: up to its first", libCall("Set.new:array", null, L(1, 2, 1)), N + B + list(3) + 2 * NUMBER_KEY_COST],
-    ["Set#has of a number: every element", libCall("Set.has", libCall("Set.new:array", null, L(1, 2)), lit(1)), 3 * N + 2 * B + list(2) + 3 * NUMBER_KEY_COST],
-    ["a map of numbers", libCall("Map.new:entries", null, pairs(1, 2, 3)), N + B + pairList(3) + 3 * NUMBER_KEY_COST],
-    ["a map whose first key comes back: found, then every key once more", libCall("Map.new:entries", null, pairs(1, 2, 1)), N + B + pairList(3) + 2 * NUMBER_KEY_COST + 2 * NUMBER_KEY_COST],
-    ["Map#get of a number", libCall("Map.get", libCall("Map.new:entries", null, pairs(1, 2)), lit(2)), 3 * N + 2 * B + pairList(2) + 3 * NUMBER_KEY_COST],
+    ["a set of whole numbers: sorted once", libCall("Set.new:array", null, L(1, 2, 3)), N + B + list(3) + 5 * SORTED_NUMBER_COST],
+    ["a set with a fraction: each compared with those before it, and nothing sorted", libCall("Set.new:array", null, L(1, 2, 0.5)), N + B + list(3) + 3 * NUMBER_KEY_COST],
+    ["a set of numbers with a duplicate: sorted up to it, and then each up to its first", libCall("Set.new:array", null, L(1, 2, 1)), N + B + list(3) + 3 * SORTED_NUMBER_COST + 2 * NUMBER_KEY_COST],
+    ["Set#has of a number: every element", libCall("Set.has", libCall("Set.new:array", null, L(1, 2)), lit(1)), 3 * N + 2 * B + list(2) + 2 * SORTED_NUMBER_COST + 2 * NUMBER_KEY_COST],
+    ["a map of numbers", libCall("Map.new:entries", null, pairs(1, 2, 3)), N + B + pairList(3) + 5 * SORTED_NUMBER_COST],
+    ["a map whose first key comes back: found, then every key once more", libCall("Map.new:entries", null, pairs(1, 2, 1)), N + B + pairList(3) + 3 * SORTED_NUMBER_COST + 2 * NUMBER_KEY_COST + 2 * NUMBER_KEY_COST],
+    ["Map#get of a number", libCall("Map.get", libCall("Map.new:entries", null, pairs(1, 2)), lit(2)), 3 * N + 2 * B + pairList(2) + 2 * SORTED_NUMBER_COST + 2 * NUMBER_KEY_COST],
     ["a map of texts nobody reads", libCall("Map.new:entries", null, pairs("a", "b")), N + B + pairList(2)],
     ["sort() of one", libCall("Array.sort:default", L(1)), N + B + list(1) + E],
     ["sort() of numbers in order", libCall("Array.sort:default", L(1, 23)), N + B + list(2) + 2 * E + SORT_NUMBER_COST + 3 * DIGIT_COST],

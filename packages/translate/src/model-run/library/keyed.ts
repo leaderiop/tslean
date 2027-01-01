@@ -1,4 +1,4 @@
-import { ENTRY_COST, KEY_COST, READ_DEPTH, SEED_DEPTH, SETTLED, SORTED_KEY_COST, SORTED_UNIT_COST, TEST_DEPTH } from "../costs.ts"
+import { ENTRY_COST, KEY_COST, READ_DEPTH, SEED_DEPTH, SETTLED, SORTED_KEY_COST, SORTED_NUMBER_COST, SORTED_UNIT_COST, TEST_DEPTH } from "../costs.ts"
 import { keyCost } from "../counters.ts"
 import type { Answer, ReferenceCall } from "./call.ts"
 import type { Run } from "../run.ts"
@@ -30,21 +30,27 @@ class Seeds implements Seeding {
     if (isNum(key)) this.run.spend(times * keyCost(key))
     else this.compares += times * keyCost(key)
   }
-  /** All keys are there, of a table in the text of a constant. Lean sorts those that are texts and looks at neighbours (`TsLean.DistinctTexts`). Where all are different, nothing else is
-   * compared; where one comes twice, it compares each with those before it after that. It asks for the sorted keys one by one, so it stops at the first that
-   * stands beside its equal. */
+  /** All keys are there, of a table in the text of a constant, and Lean looks first whether its texts are all different ({@link sortKeys}). Where they are, nothing
+   * else is compared; where one comes twice, it compares each with those before it after that. */
   sorted(): void {
     if (this.texts.length < 2) return
     if (new Set(this.texts).size === this.texts.length) this.compares = this.shared = 0
-    const before = (a: string, b: string): boolean => {
+    sortKeys(this.texts, (a, b) => {
       this.compares += SORTED_KEY_COST
       this.shared += SORTED_UNIT_COST * sharedPrefix(a, b)
       return a < b
-    }
-    let lists: Iterator<string>[] = this.texts.map((text) => [text].values())
-    while (lists.length > 1) lists = lists.flatMap((list, i) => (i % 2 === 1 ? [] : i + 1 < lists.length ? [merged(list, lists[i + 1]!, before)] : [list]))
-    let last = lists[0]!.next()
-    for (let next = lists[0]!.next(); next.done !== true && before(last.value as string, next.value); next = lists[0]!.next()) last = next
+    })
+  }
+  /** The same of keys that are numbers, which the call compares at once. `true` where all are whole and different: then the list is the table. Where one is not
+   * whole, Lean sorts nothing. */
+  sortedNumbers(keys: readonly Value[]): boolean {
+    const whole = keys.flatMap((key) => (isNum(key) && key.k === "int" && key.minus !== true ? [key.v] : []))
+    if (whole.length < keys.length) return false
+    sortKeys(whole, (a, b) => {
+      this.run.spend(SORTED_NUMBER_COST)
+      return a < b
+    })
+    return new Set(whole).size === whole.length
   }
   /** Where `key` is among the keys `held`, or -1. */
   find(held: readonly Value[], key: Value): number {
@@ -57,12 +63,21 @@ class Seeds implements Seeding {
   }
 }
 
+/** Lean's sort of the keys of a table and its look at neighbours (`TsLean.DistinctKeys`): `before` is asked as often as there. It asks for the sorted keys one by
+ * one, so it stops at the first that stands beside its equal. */
+function sortKeys<T>(keys: readonly T[], before: (a: T, b: T) => boolean): void {
+  let lists: Iterator<T>[] = keys.map((key) => [key].values())
+  while (lists.length > 1) lists = lists.flatMap((list, i) => (i % 2 === 1 ? [] : i + 1 < lists.length ? [merged(list, lists[i + 1]!, before)] : [list]))
+  let last = lists[0]?.next()
+  for (let next = lists[0]?.next(); next?.done === false && before(last!.value as T, next.value); next = lists[0]!.next()) last = next
+}
+
 /** The keys of two sorted lists in their order, each found when it is asked for. */
-function* merged(a: Iterator<string>, b: Iterator<string>, before: (a: string, b: string) => boolean): Generator<string, undefined> {
+function* merged<T>(a: Iterator<T>, b: Iterator<T>, before: (a: T, b: T) => boolean): Generator<T, undefined> {
   let [x, y] = [a.next(), b.next()]
   while (x.done !== true || y.done !== true) {
     if (y.done === true || (x.done !== true && before(x.value, y.value))) {
-      yield x.value as string
+      yield x.value as T
       x = a.next()
     }
     else {
@@ -88,6 +103,7 @@ export function setOfArrayRow(call: ReferenceCall): Value {
   if (!isArr(src)) throw new Undecided("`new Set` of a value that is not an array")
   const out: Value[] = []
   const seeding = new Seeds(call.run)
+  if (call.inConstant && seeding.sortedNumbers(src.a)) return { k: "set", a: [...src.a], seeded: seeding }
   for (const key of src.a) {
     seeding.seeds(key)
     if (seeding.find(out, key) < 0) out.push(canonicalKey(key))
@@ -172,8 +188,12 @@ function mapOfPairs(call: ReferenceCall, form: string): MapV {
   if (!isArr(src)) throw new Undecided(`${form} of a value that is not an array`)
   const entries: [Value, Value][] = []
   const seeding = new Seeds(call.run)
-  for (const pair of src.a) {
+  const pairs = src.a.map((pair) => {
     if (!isArr(pair) || pair.a.length !== 2) throw new Undecided(`${form} of an entry that is not a pair`)
+    return pair
+  })
+  if (call.inConstant && seeding.sortedNumbers(pairs.map(({ a }) => a[0]))) return { k: "map", e: pairs.map(({ a }) => [a[0], a[1]]), seeded: seeding }
+  for (const pair of pairs) {
     seeding.seeds(pair.a[0])
     const keys = entries.map(([k]) => k)
     const known = seeding.find(keys, pair.a[0])

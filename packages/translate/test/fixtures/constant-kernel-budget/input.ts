@@ -257,7 +257,7 @@ export const looped: number = sum([...NUMS.slice(0, 1500)])
 export const reduced: number = [...NUMS.slice(0, 1000)].reduce((a, b) => a + b, 0)
 export const mapped: number = PART0.slice(0, 700).map((x) => x + 1).length + 1
 export const nested: number = pairs(PART0.slice(0, 30))
-export const numberSet: number = new Set(PART0.slice(0, 129)).size + 1
+export const numberSet: number = new Set(PART0.slice(0, 900)).size + 1
 export const textSet: number = new Set(WORDS.slice(0, 300)).size + 1
 export const mapRead: number = (new Map(PAIRS.slice(0, 300)).get("k0") ?? 0) + 1
 export const objectRead: number = (Object.fromEntries(PAIRS.slice(0, 300))["k0"] ?? 0) + 1

@@ -1,7 +1,7 @@
 import TsLean.Num
 import TsLean.String
 import TsLean.Array
-import TsLean.DistinctTexts
+import TsLean.DistinctKeys
 import TsLean.Result
 /-!
 The v0 model of ECMAScript `Map` (and the shared key vocabulary) over
@@ -152,15 +152,15 @@ def ofEntries (xs : List (JsKey × α)) : JsMap α :=
 /-- `new Map(entries)` with keys that are texts: `ofEntries` (`ofTexts_eq`, for every list). Where the keys are all different the entries are the map, and
 Lean does not compare each key with those before it; a list with a key twice is built by `ofEntries`. -/
 def ofTexts (xs : List (JsString × α)) : JsMap α :=
-  bif DistinctTexts.allDifferent (xs.map (·.1.units.toList)) then ⟨xs.map fun p => (.str p.1, p.2)⟩ else ofEntries (xs.map fun p => (.str p.1, p.2))
+  bif DistinctKeys.allDifferent DistinctKeys.unitsBefore (xs.map (·.1.units.toList)) then ⟨xs.map fun p => (.str p.1, p.2)⟩ else ofEntries (xs.map fun p => (.str p.1, p.2))
 
 /-- `ofTexts` is `ofEntries`, whether a key stands there twice or not. -/
 theorem ofTexts_eq (xs : List (JsString × α)) : ofTexts xs = ofEntries (xs.map fun p => (.str p.1, p.2)) := by
   unfold ofTexts
-  cases h : DistinctTexts.allDifferent (xs.map (·.1.units.toList)) with
+  cases h : DistinctKeys.allDifferent DistinctKeys.unitsBefore (xs.map (·.1.units.toList)) with
   | false => rfl
   | true =>
-    have nd := DistinctTexts.allDifferent_nodup h
+    have nd := DistinctKeys.allDifferent_nodup _ DistinctKeys.unitsBefore_irrefl DistinctKeys.unitsBefore_trans h
     have go (ys acc : List (JsString × α)) (nd : ((acc ++ ys).map (·.1.units.toList)).Nodup) :
         (ys.map fun p => (JsKey.str p.1, p.2)).foldl (fun m p => set m p.1 p.2) ⟨acc.map fun p => (.str p.1, p.2)⟩ = ⟨(acc ++ ys).map fun p => (.str p.1, p.2)⟩ := by
       induction ys generalizing acc with
@@ -180,6 +180,67 @@ theorem ofTexts_eq (xs : List (JsString × α)) : ofTexts xs = ofEntries (xs.map
 soon as two `frac` keys are compared. -/
 def ofEntriesM (xs : List (JsKey × α)) : JsResult ε (JsMap α) :=
   Array.reduceM (fun acc p => acc.setM p.1 p.2) empty xs
+
+/-- Nothing in a list passes a test that each element fails. -/
+theorem someM_none {β : Type} (p : β → JsResult ε Bool) (l : List β) (h : ∀ x ∈ l, p x = pure false) : Array.someM p l = pure false := by
+  induction l with
+  | nil => rfl
+  | cons x l ih =>
+    rw [Array.someM, h x (.head _), pure_bind]
+    exact ih fun y hy => h y (.tail _ hy)
+
+/-- Two different whole numbers are different keys. -/
+theorem sameValueZeroM_int {a b : Int} (h : a ≠ b) : JsKey.sameValueZeroM (ε := ε) (.num (.int a)) (.num (.int b)) = pure false :=
+  congrArg pure (decide_eq_false h)
+
+/-- `new Map(entries)` with keys that are numbers: `ofEntriesM` (`ofNumbersM_eq`, for every list). Where the keys are whole numbers and all different the
+entries are the map (see `ofTexts`); every other list, with NaN, -0, a fraction or a key twice, is built by `ofEntriesM`, and fails where that fails. -/
+def ofNumbersM (xs : List (JsNum × α)) : JsResult ε (JsMap α) := match DistinctKeys.wholeNumbers (xs.map (·.1)) with
+  | some l => bif DistinctKeys.allDifferent DistinctKeys.intBefore l then pure ⟨xs.map fun p => (.num p.1, p.2)⟩ else ofEntriesM (xs.map fun p => (.num p.1, p.2))
+  | none => ofEntriesM (xs.map fun p => (.num p.1, p.2))
+
+/-- `ofNumbersM` is `ofEntriesM`, whatever the keys are. -/
+theorem ofNumbersM_eq (xs : List (JsNum × α)) : ofNumbersM (ε := ε) xs = ofEntriesM (xs.map fun p => (.num p.1, p.2)) := by
+  unfold ofNumbersM
+  split
+  · rename_i l whole
+    cases h : DistinctKeys.allDifferent DistinctKeys.intBefore l with
+    | false => rfl
+    | true =>
+      have nd := DistinctKeys.allDifferent_nodup _ DistinctKeys.intBefore_irrefl DistinctKeys.intBefore_trans h
+      obtain ⟨ps, rfl, rfl⟩ : ∃ ps : List (Int × α), xs = ps.map (fun p => (.int p.1, p.2)) ∧ l = ps.map (·.1) := by
+        have e := DistinctKeys.wholeNumbers_eq _ whole
+        clear whole h nd
+        induction xs generalizing l with
+        | nil => cases l with
+          | nil => exact ⟨[], rfl, rfl⟩
+          | cons _ _ => simp at e
+        | cons x xs ih => cases l with
+          | nil => simp at e
+          | cons i l =>
+            simp only [List.map_cons, List.cons.injEq] at e
+            obtain ⟨ps, h, k⟩ := ih l e.2
+            exact ⟨(i, x.2) :: ps, by rw [h, List.map_cons, ← e.1], by rw [k]; rfl⟩
+      have go (ys acc : List (Int × α)) (nd : ((acc ++ ys).map (·.1)).Nodup) :
+          Array.reduceM (ε := ε) (fun (m : JsMap α) p => m.setM p.1 p.2) ⟨acc.map fun p => (JsKey.num (.int p.1), p.2)⟩ (ys.map fun p => (JsKey.num (.int p.1), p.2)) =
+            pure ⟨(acc ++ ys).map fun p => (JsKey.num (.int p.1), p.2)⟩ := by
+        induction ys generalizing acc with
+        | nil => simp [Array.reduceM]
+        | cons y ys ih =>
+          have fresh : y.1 ∉ acc.map (·.1) := by
+            simp only [List.map_append, List.map_cons, List.nodup_append] at nd
+            exact fun m => nd.2.2 _ m _ (.head _) rfl
+          have missing : hasM (ε := ε) ⟨acc.map fun p => (JsKey.num (.int p.1), p.2)⟩ (.num (.int y.1)) = pure false := by
+            refine someM_none _ _ fun p hp => ?_
+            obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+            exact sameValueZeroM_int fun e => fresh (List.mem_map.mpr ⟨q, hq, e⟩)
+          rw [List.map_cons, Array.reduceM, setM, missing]
+          simp only [pure_bind, JsKey.canonical]
+          have := ih (acc ++ [y]) (by simpa using nd)
+          simpa using this
+      simp only [Bool.cond_true, List.map_map]
+      exact (go ps [] (by simpa using nd)).symm
+  · rfl
 
 /-- JS `new Map(m)` over a `Map` argument (§2; ECMA-262 §24.1.1.1): the source is iterated in insertion order and
 every entry is `set` into a fresh map, so the copy has the same entries in the same order. Under value semantics
