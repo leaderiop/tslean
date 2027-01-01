@@ -325,7 +325,7 @@ describe("the guard over the records (T-P6-480)", () => {
   })
 
   it.each([["--since", "soon"], ["--since", "5", "tests/gate.test.ts"]])("a question it does not understand is refused: %s %s", (...args) => {
-    const { status, stderr } = spawnSync("node", ["scripts/check-gate-readers.mjs", ...args], { cwd: ROOT, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+    const { status, stderr } = spawnSync("node", ["scripts/check-gate-readers.mjs", ...args], { cwd: ROOT, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", env: { ...process.env, GITHUB_ACTIONS: "", TSL_CHECK_PROFILE: "" } }) // where there are records
     expect([status, stderr]).toEqual([1, expect.stringContaining("--since is a time in milliseconds, and goes without test files")])
   })
 

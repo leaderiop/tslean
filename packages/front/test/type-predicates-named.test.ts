@@ -484,7 +484,8 @@ export const g = (x: (string | number)[]): x is number[] => x.every((y) => typeo
   })
   it.each(Object.entries(GIVEN).map(([name, [, asked, says]], i) => [name, `g${i}.ts`, asked, says] as const))("named where it goes to a function that the program is given: %s", (_, file, asked, says) => {
     expect(status.get(`v:${file}#f`)).toBe("extracted")
-    expect(own(file).map(({ note }) => note)).toEqual([expect.stringMatching(new RegExp(`^${RegExp.escape(`\`${asked}\` `)}.*${RegExp.escape(says)}`))])
+    const start = `\`${asked}\` `
+    expect(own(file).map(({ note }) => [note.startsWith(start), note.slice(start.length)])).toEqual([[true, expect.stringContaining(says)]])
   })
   it.each(Object.entries(REFUSED).map(([name, [, code, needs]], i) => [name, code, needs, `r${i}.ts`] as const))("%s is refused, %s; if it is let in, it needs a rule: %s", (_, code, needs, file) => {
     expect({ needs, status: status.get(`v:${file}#f`), codes: codes.get(`v:${file}#f`), free: status.get(`v:${file}#free`) }).toEqual({ needs, status: "refused", codes: [code], free: "extracted" })
