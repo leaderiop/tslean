@@ -3,7 +3,7 @@ id: T-P6-829
 title: "GitHub's complete check of main has been red since 2026-12-26: 22 test files that hold only on the machine of the owner"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01T14:25Z
 size: M
@@ -50,14 +50,14 @@ Sorted from the log of 53108910247. "Seen": repeated on our machine. "Read": fro
 | `z3` is not installed. `run-check` and `test-record` ask for it since T-P6-520, and a test that plays a local machine takes `GITHUB_ACTIONS` away | `check-order`, `gates-on-the-repository`, most of `kept-results`, `made-record`, `memory-scope` (3 of 4) and `test-reuse-commands`; by the exit code 2 probably also `load-flakes`, `run-check`, `step-record`, `take-made` and four rows of `test-record` | read |
 | Node 22.22.0 lacks a member: the export `module.exports`, `Promise.try`, `RegExp.escape` | `exports-object` (4), `text-makers` (2), `type-predicates-named` (27) | read |
 | Node 22.22.0 does not start the program of the row | `module-form` | seen |
-| Node 22.22.0 does not read the program, perhaps for `using` | `changed-built-in` | open |
+| Node 22.22.0 does not read `using`, which a program of the row has | `changed-built-in` | seen |
 | The first limit of a call is 1 s, by the wall clock on Node 22; the function takes 0.86 s of processor time here | `throw-free-compared` | read |
-| The processor is slower: 83 s where 75 are allowed | `scale-sweep` | open |
+| The processor is slower: 83 s where 75 are allowed | `scale-sweep` | read |
 | The machine has less than 16 GiB | `memory-scope` (1) | read |
-| `GITHUB_ACTIONS` is set, so the command compares nothing | `gate-readers` (2) | open |
-| Node 22 removes an empty folder without rights, Node 26 does not | `declared-inputs` | open |
-| No namespace of users for `unshare`, and other core tools | `test-record` (some 18) | open |
-| `HOME` and `XDG_CACHE_HOME` | `run-generators` | open |
+| `GITHUB_ACTIONS` is set, so the command compares nothing | `gate-readers` (2) | seen |
+| Node 22 removes an empty folder without rights, Node 26 does not | `declared-inputs` | seen |
+| dash and uutils in place of bash and GNU's tools (seen), and AppArmor forbids a namespace of users (read) | `test-record` (some 18) | both |
+| `GITHUB_ACTIONS` is set, so the kept result is not used | `run-generators` | seen |
 | The wall | `lean-wall` | T-P6-816 |
 
 No value that Lean gives was found to differ between Node 22.22.0 and 26.13.0. The built-ins that Node 22 lacks and that we accept are T-P6-830.
@@ -78,3 +78,17 @@ No value that Lean gives was found to differ between Node 22.22.0 and 26.13.0. T
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T15:09Z · obj-O6 · claimed → review (code head b181de387, on T-P6-830 4e371c931)
+- Did, by cause:
+  - z3: the workflow installs it.
+  - Node 22: `exports-object` names in four rows what Node 22 says instead; `changed-built-in` writes `using` out as the compiler does; `type-predicates-named` does without `RegExp.escape`; `text-makers` gives the program that it runs the `Promise.try` of the standard; `module-form` starts its row in a form that both read, and a new row says that Node 22 does not start the old form; `declared-inputs` puts a file into the folder that has to stay.
+  - `GITHUB_ACTIONS`: the rows of `gate-readers` and `run-generators` that are about the comparison unset it.
+  - Time: the function of `throw-free-compared` does less, so it stays below the first limit of a call there; its recording is new. The long chain of `scale-sweep` is measured against passes of the checker on the same processor, and not in seconds: 53 to 75 in six runs, 100 allowed, and a doubling gives 106 or more.
+  - Memory: `memory-scope` expects the limit or what the machine has, whichever is less.
+  - `test-record`: what it says of `cat`, `wc` and `timeout` is asked of GNU's tools, wherever they are; `dash` gets numbers below 10 for files. Rows that need a namespace of users ask first whether the machine gives one, and a row names AppArmor's setting as the only reason why not.
+- No limit is raised. Where a namespace of users is forbidden, rows are skipped by name: that is the one case which the task allows.
+- Acceptance: in a container with Ubuntu 26.04, Node 22.22.0 and `GITHUB_ACTIONS=true`, 14 files of `tests/`: 720 passed, 28 failed. 27 of those came from my container (`/tmp` and no toolchain); after that was repaired `made-record` and `test-record`: 300 passed, 2 failed, both for the container (the row with another lock file: also with pnpm it fails there, where pnpm finds no package offline; GitHub's red of it was z3, so only the run there shows whether it holds; `/proc/1/comm` of another user). The six files of `packages/` under Node 22.22.0 on this machine: 1,724 passed, 1 failed, and T-P6-830 repairs that one.
+- Not shown by a container: AppArmor's ban, the speed of GitHub's machine, and `lean-wall` (T-P6-816). The run on GitHub shows them.
+- Not run: the whole suites; `pnpm check`.
+- Next: a complete run on GitHub from this branch. The criteria stay open until it has ended.
