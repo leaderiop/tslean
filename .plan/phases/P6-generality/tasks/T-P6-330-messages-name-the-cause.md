@@ -3,7 +3,7 @@ id: T-P6-330
 title: "Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …)"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1-rev-430
 claimed_at: 2026-12-31T18:09Z
 size: M
@@ -203,10 +203,10 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 3. Where the study found that the reason itself no longer holds, name the phase that lifts it in the coverage table, not in the message.
 
 ## Acceptance criteria
-- [ ] the rows are red before
-- [ ] a guard finds no `T-P` and no `SyntaxKind` in user messages
-- [ ] `npx vitest run packages/front/test/messages-name-the-cause.test.ts` → exit 0, red before the change
-- [ ] Hand-applied mutants of each changed rule are killed
+- [x] the rows are red before
+- [x] a guard finds no `T-P` and no `SyntaxKind` in user messages
+- [x] `npx vitest run packages/front/test/messages-name-the-cause.test.ts` → exit 0, red before the change
+- [x] Hand-applied mutants of each changed rule are killed
 - [ ] Nothing that was refused for a reason that still holds is accepted now; the unsound suite and the false-theorems suite pass
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
@@ -243,6 +243,27 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 
 ### 2027-01-01T02:53Z · obj-O1-rev-430 · touches + the list of the first checks
 - `gate-rules.mjs`: one line names the row of the new test that searches the sources. T-P6-346 holds the file too; the line stands alone.
+
+### 2027-01-01T03:00Z · obj-O1-rev-430 · claimed → review
+- **Did**: a refusal names the form and the cause, and no message names a task. Rows 23 and 35 to 49 of appendix H are covered; the messages of E123 and E240 had been right before. `form-names.ts` is new and gives the names of the forms. TSL-E309 no longer asks for a contract that nobody can write, and the title and hint of TSL-E231 name a variable of the module that changes. Spec 008, CCR-EL-792, and `docs/unsupported-features.md`.
+- **Base**: the branch stands on T-P6-325 (f2550acd4) and lands after it.
+- **Texts only, and the places that read a value**: in the files that other tasks had held, pure texts are one commit, and the places that now read a value for their text are another: the types of a key, the call that never ends, the library or the host, a JSON file, a method, the value of an expression. That second commit also holds two pure texts and the clean-up of a cast in `module.ts`.
+- **What the coordinator asked to be shown**: the old and the new source ran on 810 configurations. Outcomes, codes, places and modules are identical; only texts differ. This ran on the source over a22599afd, before the last rebase and before the three repairs of the review. For those, the reviewer's 39 programs have the same codes and places before and after.
+- **The guard**: no `T-P` and no `SyntaxKind` in a message, asked of all sources of the front end. It stands in the first checks of the gate. My own test has 75 rows.
+- **Mutants**: 41 of 41 killed: 32 of the changed rules, 9 of the review's repairs. All ran before the rebase on T-P6-325 and were not run again; the changed source lines are the same since.
+- **Found by the review (ae7abec53ee039d37) and repaired**: a method called by a key was called the value of an expression; the reason of an inner function stood behind another; a name of the host's library was called one of the language. The remark that stays: an interface method of a package called by a key gets the advice to declare a field that holds a function.
+- **A fault of the join**: T-P6-356 brought two presence tests into `receiver-mutation.ts`, and the joined source gave them no place, which ended in a TypeError. The type check found it; two rows hold it.
+- **The census of `generality`**: its groups come from the messages, so they went from 100 to 104. No declaration is counted another way. `isConsequence` in `scripts/lib/census-generality.mjs` follows the new texts.
+- **Older tests**: each that held a replaced text follows it.
+- **Found by the quick checks and repaired**: `form-names.ts` was missing in the mutation scope and in the layers of the front end, and the row of the guard in `SOURCE_ROWS`.
+- **`check-lost-lines`**: each of the 28 places that it asks about was read, and no line of the base is lost.
+- **Generated files**: 18 recordings were made again on T-P6-325; field by field only messages, hints and the hash over them move. The generators, short and long, still wait in the queue while this is written: their result comes as an entry of its own, and what they move as a commit of its own.
+- **Ran on this base**: the type check of packages and tests; the touched tests, 25 files, 1,349 of 1,349 (both before the last two commits: recordings, and one line of `gate-rules.mjs` whose three tests are green, 152 of 152). On 40c336e4e guards, static-steps, source-readers, test-lists, source-rows and documents are green. `plan-state` is red only for 15 files of the tasks below this one that have not landed; none of them is a file of this task.
+- **Whole suites**: none has run. By order of the coordinator I took `front` and `translate` out of the queue, and the gate of landing place 1 runs them on the joined head. An older test that still expects an old message would show there.
+- **Criterion 5 is not ticked**: that nothing more is accepted rests on the equal outcomes of the 810 configurations. The unsound suite and the false-theorems suite have not run on this head; they belong to the gate.
+- **Not run**: `pnpm check`, whole `cli`, whole `drt`.
+- **For others**: TSL-E500 belongs to T-P6-792; its text is not changed here. T-P6-346 holds `gate-rules.mjs` too; the line added here stands alone.
+- **Baseline-only**: no.
 
 ### 2027-01-01T03:31Z · obj-O1-rev-430 · touches + two recordings
 - The branch stands on T-P6-801 and T-P6-339 now; two recordings of its base hold replaced messages.
