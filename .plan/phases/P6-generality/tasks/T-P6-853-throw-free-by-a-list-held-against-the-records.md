@@ -11,12 +11,12 @@ priority: critical-path
 depends_on: [T-P6-850]
 human_gate: null
 touches:
-  - "scripts/gate.mjs"
   - "scripts/check-gate-readers.mjs"
+  - "scripts/gate.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/gate-words.mjs"
-  - "tests/gate.test.ts"
   - "tests/gate-readers.test.ts"
+  - "tests/gate.test.ts"
   - "tests/support/gate-world.ts"
 kpis: []
 adrs: []
