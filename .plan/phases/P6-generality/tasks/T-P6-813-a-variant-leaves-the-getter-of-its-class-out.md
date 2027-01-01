@@ -22,6 +22,8 @@ touches:
   - "packages/front/test/getter-is-no-field.test.ts"
   - "packages/front/test/record-class-literal-extra-members.test.ts"
   - "packages/front/test/wider-record-literals.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "packages/front/test/fixtures/panic-no-field/input.ts"
   - "packages/translate/test/getter-of-a-variant.test.ts"
   - "packages/translate/test/fixtures/getter-of-a-variant/**"
   - "packages/translate/test/recorded/**"
