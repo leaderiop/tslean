@@ -10,7 +10,9 @@ import { optionProblems } from "./compiler-options.ts"
 import { declaredTwice, type DeclaredTwice } from "./declared-twice.ts"
 import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
-import { hasModifier, isFunctionLike } from "./lower/syntax-shape.ts"
+import { fileKinds } from "./lower/file-kind.ts"
+import { hasModifier } from "./lower/syntax-shape.ts"
+import { isErased, unreadSyntax } from "./node-syntax.ts"
 import { scriptFiles, sharedNames, type ScriptFiles, type SharedName } from "./script-files.ts"
 import {
   compareWithOwn,
@@ -36,7 +38,6 @@ import {
   type SourceFile,
   type TypeScriptDiagnostic,
   isEsLibraryPath,
-  isTypeNode,
 } from "./tsapi.ts"
 
 export interface ProjectInput {
@@ -45,7 +46,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012" | "TSL-E013" | "TSL-E014"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008" | "TSL-E009" | "TSL-E010" | "TSL-E011" | "TSL-E012" | "TSL-E013" | "TSL-E014" | "TSL-E015"
   readonly typescriptCode?: number
 }
 
@@ -433,6 +434,25 @@ function attributeError({ file, at, says }: ImportFinding, attribute: string, pr
   }
 }
 
+/** Whether Node reads what the compiler makes of a file as an ES module: it writes no CommonJS for it, and the file is a module for the compiler, or its
+ * ending or the nearest package.json says so. */
+function esModules(program: Program): (file: SourceFile) => boolean {
+  // NodeNext is 199: the kind by Node's own rules.
+  const [written, byNode] = [fileKinds((program.getCompilerOptions() as { readonly module?: number }).module), fileKinds(199)]
+  return (file) => written(file) !== "commonjs" && (file.externalModuleIndicator !== undefined || byNode(file) === "es")
+}
+
+/** TSL-E015 at the first use of each form that the compiler leaves in the JavaScript and Node does not read (T-P6-821). */
+function unreadSyntaxErrors(file: SourceFile, isEsModule: boolean, program: Program, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  return unreadSyntax(file, program.getCompilerOptions(), isEsModule).map(({ node, what, hint, old }) => ({
+    code: "TSL-E015",
+    category: "error",
+    message: `Syntax that Node does not read: ${what}. Node${old === true ? " 22" : ""} loads nothing of this file.`,
+    span: positionSpan({ fileName: file.fileName, pos: node.getStart(file), end: node.end } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
+    hint,
+  }))
+}
+
 /** TSL-E011 at a name that a file without import and export declares and another file shares (T-P6-563). */
 function sharedNameError({ file, name, pos, end, declaredIn, also }: SharedName, shown: (path: string) => string, program: Program, tsconfig: string, repoRoot: string): ProjectError {
   const what = also === undefined
@@ -465,25 +485,14 @@ function declaredTwiceError({ file, name, first, second }: DeclaredTwice, progra
  * label or a key that is there twice is TSL-E012. */
 const NOT_READ: ReadonlySet<number> = new Set([
   1014, 1048, 1049, 1053, 1054, 1091, 1101, 1102, 1103, 1106, 1107, 1108, 1113, 1115, 1123, 1155, 1156, 1163, 1172, 1174, 1182, 1186,
-  1188, 1189, 1190, 1197, 1210, 1211, 1213, 1214, 1215, 1232, 1233, 1258, 1262, 1300, 1308, 1312, 1341, 1344, 1346, 1347, 1359, 1368, 1491, 1492,
-  1493, 1494, 1495, 1547, 1548, 2337, 2462, 2660, 2699, 18011, 18012, 18013, 18016, 18024, 18037, 18038, 18041,
+  1188, 1189, 1190, 1197, 1200, 1210, 1211, 1213, 1214, 1215, 1232, 1233, 1258, 1262, 1300, 1308, 1312, 1341, 1344, 1346, 1347, 1359, 1368, 1491, 1492,
+  1493, 1494, 1495, 1547, 1548, 2337, 2462, 2523, 2524, 2660, 2699, 18011, 18012, 18013, 18016, 18024, 18037, 18038, 18041,
 ])
 /** No export of the other file has the name (1192 and 2613 for the default, 2305, 2614, 2724), it keeps the name to itself (2459) or exports
  * it as another one (2460), or it is `export =` of something else (2595, 2597, 2616). Or this file does not have it (2304, 2552).
  * 2596 and 2617 say the last of a setting that TypeScript 7 no longer has. */
 const NOT_THERE: ReadonlySet<number> = new Set([1192, 2305, 2459, 2460, 2595, 2597, 2613, 2614, 2616, 2724])
 const NOT_HERE: ReadonlySet<number> = new Set([2304, 2552])
-
-const IMPORT_OR_EXPORT: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportClause, SyntaxKind.ImportSpecifier, SyntaxKind.ExportDeclaration, SyntaxKind.ExportSpecifier])
-
-/** Whether nothing of `node` is left when the types are dropped. */
-function isErased(node: Node): boolean {
-  // What a class extends is a value, and a type node for the API.
-  if ((isTypeNode(node) && node.kind !== SyntaxKind.ExpressionWithTypeArguments) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || hasModifier(node, SyntaxKind.DeclareKeyword)) return true
-  if (isFunctionLike(node)) return (node as Node & { readonly body?: Node }).body === undefined
-  // Asked of these alone: the API reads another flag of an object or a `new.target` under the same name.
-  return IMPORT_OR_EXPORT.has(node.kind) && (node as Node & { readonly isTypeOnly?: boolean }).isTypeOnly === true
-}
 
 /** What a program runs into where a comment silences this error, if it is one that ends the program or takes a value away. */
 function runsInto({ code, pos }: SilencedError, file: SourceFile): string | undefined {
@@ -756,6 +765,9 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const running = program.getSourceFileNames().filter((name) => !DECLARATION_FILE.test(name)).flatMap((name) => fetched.get(name) ?? program.getSourceFile(name) ?? [])
     const silenced = partitioned.errors.length > 0 ? [] : silencedErrors(sourceFiles, inMemory, tsconfig, repoRoot)
     if (silenced.length > 0) for (const { fileName } of sourceFiles) importsOf(fileName)
+    const ranInto = ranIntoErrors(silenced, program, tsconfig, repoRoot)
+    const isEsModule = esModules(program)
+    const unread = partitioned.errors.length > 0 ? [] : sourceFiles.filter((file) => !file.isDeclarationFile).flatMap((file) => unreadSyntaxErrors(file, isEsModule(file), program, tsconfig, repoRoot))
     const loaded: LoadedProject = {
       program,
       adapter,
@@ -772,7 +784,9 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...sharedNames(running, adapter).map((name) => sharedNameError(name, shown, program, tsconfig, repoRoot)),
         // What TypeScript reports is refused with its own words.
         ...(partitioned.errors.length > 0 ? [] : declaredTwice(sourceFiles.filter((file) => !file.isDeclarationFile), adapter).map((name) => declaredTwiceError(name, program, tsconfig, repoRoot))),
-        ...ranIntoErrors(silenced, program, tsconfig, repoRoot),
+        ...ranInto,
+        // A file with an error that is silenced says that one alone.
+        ...unread.filter(({ span }) => !ranInto.some((error) => error.span.file === span.file)),
         ...partitioned.errors.map((diagnostic) => notBuiltError(errorFromTypeScript(diagnostic, program, repoRoot, tsconfig), diagnostic, notBuilt, repoRoot)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>

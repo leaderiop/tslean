@@ -74,6 +74,11 @@ export const CODES = {
     title: "Import attribute that Node does not take",
     hint: "Leave the attribute out.",
   },
+  "TSL-E015": {
+    block: "loader",
+    title: "Syntax that Node does not read",
+    hint: "Leave `defer` out of an import. For a decorator, `accessor` or `using`, set target to es2025 or lower, for which the compiler rewrites it. Otherwise give the thing another name, read the private field by itself, or put braces around the body.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

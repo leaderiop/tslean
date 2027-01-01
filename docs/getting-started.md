@@ -119,7 +119,8 @@ same as in the JSON report. For example,
 realm: built-ins are unmodified (where a file of your project writes to one, what
 uses it is refused instead), there are no Proxies, recursion depth is
 bounded. The report lists them, so that a claim never hides what it depends
-on. `a:realm.1.age.Date.vitest` means: `age` uses `Date`, and another file of
+on. What the report says of a function holds for a module that has loaded:
+where the loading throws, nobody gets the function. `a:realm.1.age.Date.vitest` means: `age` uses `Date`, and another file of
 your project hands `Date` to the package `vitest`, as
 `expect(x).toBeInstanceOf(Date)` does. The package is assumed not to change it.
 

@@ -115,7 +115,7 @@ function keyOf(name: Node, isMember: boolean): string | undefined {
 }
 
 /** Whether a namespace has a value: one of types alone has none. */
-function hasValue(body: Node | undefined): boolean {
+export function hasValue(body: Node | undefined): boolean {
   if (body === undefined) return false
   if (body.kind === SyntaxKind.ModuleDeclaration) return hasValue(viewOf(body).body)
   let found = false

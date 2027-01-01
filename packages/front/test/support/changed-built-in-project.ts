@@ -18,7 +18,7 @@ export function removeProjects(): void {
 export function project(files: Readonly<Record<string, string>>, options: Readonly<Record<string, boolean>> = {}): string {
   const root = mkdtempSync(join(tmpdir(), "tslean-changed-built-in-"))
   folders.push(root)
-  const compilerOptions = { target: "ESNext", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", moduleDetection: "auto", noEmit: true, allowImportingTsExtensions: true, types: [], ...options }
+  const compilerOptions = { target: "ES2025", lib: ["ESNext", "DOM"], strict: true, module: "ESNext", moduleResolution: "bundler", moduleDetection: "auto", noEmit: true, allowImportingTsExtensions: true, types: [], ...options }
   for (const [name, text] of Object.entries({ ...files, "tsconfig.json": programConfig({ compilerOptions, include: ["*.ts"] }) })) {
     mkdirSync(dirname(join(root, name)), { recursive: true })
     writeFileSync(join(root, name), text)

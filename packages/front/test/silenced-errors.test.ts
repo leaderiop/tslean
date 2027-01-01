@@ -188,6 +188,11 @@ const NOT_LOADED: readonly (readonly [code: number, text: string])[] = [
   [2339, "class K { m(o: any) { return this.#z } }"],
   [2339, "class K { m(o: any) { return this.#z } }"],
   [1108, "type T = 1;return 1"],
+  [1200, "const h = (a: number)\n// @ts-ignore\n=> a"],
+  [1200, "const h = async (a: number)\n// @ts-ignore\n=> a"],
+  [2523, "const h = function* (a = yield) {}"],
+  [2524, "const h = async (a = await 1) => 1"],
+  [2524, "class K { async m(a = await 1) {} }"],
   // A name that is not there.
   [2304, "export {gone}"],
   [1192, "import d from \"./lib.ts\"; d"],
@@ -259,7 +264,7 @@ describe("an error after which Node does not load the file, under a comment", ()
     ...LIB, "only.ts": "const only = 1\nexport default only\n", "long.ts": "export const agent = 1\n", "kept.ts": "const secret = 5, inner = 6\nexport { inner as outer }\nexport const kept = 3\n", "b.ts": "export const v = 1\nexport default 5\n",
     ...Object.fromEntries(all.map(([, text], i) => [`p${i}.ts`, `export const f: any = () => 1\n// @ts-ignore\n${text}\n`])),
     // The same without the comment, for the numbers of the errors.
-    ...Object.fromEntries(all.map(([, text], i) => [`shown/p${i}.ts`, `export const f: any = () => 1\n${text.replaceAll('"./', '"../')}\n`])),
+    ...Object.fromEntries(all.map(([, text], i) => [`shown/p${i}.ts`, `export const f: any = () => 1\n${text.replaceAll('"./', '"../').replace("// @ts-ignore\n", "")}\n`])),
     "tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, target: "esnext", lib: ["esnext"], noEmit: false, rewriteRelativeImportExtensions: true, outDir: "out", rootDir: "." }, include: ["*.ts"] }),
     "shown/tsconfig.json": programConfig({ compilerOptions: { ...OPTIONS, target: "esnext", lib: ["esnext"] }, include: ["*.ts"] }),
   })
@@ -269,14 +274,14 @@ describe("an error after which Node does not load the file, under a comment", ()
   writeFileSync(join(root, "out/package.json"), '{"type":"module"}')
   const node = inNode(join(root, "out"), all.map((_, i) => `p${i}.js`), "")
 
-  it.each(all.map(([code, text], i) => [code, text, i, i < NOT_LOADED.length] as const))("%i: %s", (code, _text, i, isRefused) => {
+  it.each(all.map(([code, text], i) => [code, text, i, i < NOT_LOADED.length] as const))("%i: %s", (code, text, i, isRefused) => {
     expect(shown.filter(({ file }) => file === `shown/p${i}.ts`).map(({ typescriptCode }) => typescriptCode)).toContain(code)
     const own = errors.filter(({ file }) => file === `p${i}.ts`)
     expect(new Set(own.map((error) => error.code))).toEqual(new Set(isRefused ? ["TSL-E013"] : []))
     expect(node[`p${i}.js`]).toBe(isRefused ? "SyntaxError" : "1")
     if (!isRefused) return
     const its = own.find(({ typescriptCode }) => typescriptCode === code)!
-    expect([its.line, its.message]).toEqual([3, expect.stringMatching(/^Silenced error that the program runs into: TS\d+: .* (?:Node does not load a file with it|The name is not there when the program runs: Node does not load the file, or reads undefined in CommonJS)\.$/)])
+    expect([its.line, its.message]).toEqual([2 + text.split("\n").length, expect.stringMatching(/^Silenced error that the program runs into: TS\d+: .* (?:Node does not load a file with it|The name is not there when the program runs: Node does not load the file, or reads undefined in CommonJS)\.$/)])
   })
   it("has a row for each number of the rule", () => {
     const [, numbers] = /const NOT_READ[^[]*\[([^\]]*)\]/.exec(readFileSync(join(REPO, "packages/front/src/project.ts"), "utf8"))!

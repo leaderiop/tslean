@@ -183,6 +183,19 @@ export function g(): number { return v }
 export const v = 1
 ```
 
+### TSL-E015: Syntax that Node does not read
+
+Instead: Leave `defer` out of an import. For a decorator, `accessor` or `using`, set target to es2025 or lower, for which the compiler rewrites it. Otherwise give the thing another name, read the private field by itself, or put braces around the body.
+
+```ts
+// tsconfig.json: {"target":"esnext"}
+// a.ts
+class Price {
+  accessor net = 1
+}
+export const f = (): number => new Price().net
+```
+
 ## Types
 
 ### TSL-E100: A value typed `any` cannot be verified
