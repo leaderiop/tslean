@@ -35,6 +35,13 @@ touches:
   - "vitest.config.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-835.md"
+  - "packages/translate/src/unions.ts"
+  - "packages/translate/src/codec.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/expr/spread-merge.ts"
+  - "packages/translate/src/model-run/expr/str-concat.ts"
+  - "packages/translate/test/fixtures/long-tags/**"
+  - "packages/translate/test/recorded/**"
 kpis: []
 adrs: []
 evidence: []
