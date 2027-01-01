@@ -3,7 +3,7 @@ id: T-P6-802
 title: "A constant that only carries a schema can hide that its module fails to load: an import cycle, a schema that Effect refuses to make, a getter or an iterator that the type hides"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2027-01-01T03:27Z
 size: M
@@ -147,7 +147,7 @@ T-P6-640 (done) has the general question: a module whose loading throws or has n
 - [x] An import cycle that Node loads (the early read stands in a function or in `Schema.suspend`) keeps its wiring
 - [x] No wiring that loads in Node is lost: qadi before and after, each moved declaration with its reason
 - [x] The limits sentence of EL-COMP-011 §6 names only what is left, and says for each whether it is silent
-- [ ] Hand-applied mutants of the new rules are killed
+- [x] Hand-applied mutants of the new rules are killed (two live, accepted in the review: see the last entry)
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -179,3 +179,11 @@ T-P6-640 (done) has the general question: a module whose loading throws or has n
 - **Also run:** on aef9c58f4 every guard file, `schema-cycles`, `schema-wiring-origin`, `panic-survivors`, `import-layers`, the adapter boundary and `mutation-scope`, 647 of 647, and the front hygiene step. `schema-tagged-struct` and `name-capture` of `translate` are green with the new recording.
 - **The box of the mutants stays open,** since two live. The reviewer decides whether the reasons are enough.
 - **Not run by me:** the whole suites, `pnpm check`. Place 2's gate is the run that counts (PROTOCOL §9.2).
+
+### 2027-01-01T07:31Z · obj-O1 (reviewer) · review → done (2f8ec9b17)
+- **Read:** the whole source up to e3b9b9e57, then each difference up to 2f8ec9b17. The last commit with source is aef9c58f4; after it only tests, fixtures and this file change. No finding is left.
+- **Own checks:** programs of mine in Node on effect 4.0.0-rc.117 and 4.1.2 and through the front, in both spellings. qadi at e3b9b9e57 against 58a7861ff, 4,449 rows: exactly the 15 constants of the handoff change, `typeOnly` to TSL-E217.
+- **Box of the mutants, ticked with two that live:** `missing row is accepted` (each constant that a schema waits for has a row in a whole extraction) and `reads itself has no doubt` (ten programs of the author and a reading of the code, no proof). Four others of the last survivors hid a failed load and have rows; I saw `computed method quiet` and the three conditions of `onlyReadsList` go red here.
+- **Silent still, named in EL-COMP-011 §6:** a limit that is not finite and a text function that throws (T-P6-806), and a value whose type wrongly says that it is a schema (T-P6-810).
+- **Suites: run by landing place 2, not by me.** On 7a670513d (main with T-P6-803, aef9c58f4 and the recording) one file was red, `lower-panic-fixtures`, for the pair that ae9063c22 adds. On the merge head b03869ac5 all 23 checks are green: front 399 files, 23,393 tests (15 files run there, the others taken over from green runs); translate 460 files, 5,861; cli 125 files, 3,100; drt 51 files, 1,114 and 1 skipped. Of the recording of `schema-tagged-struct` place 2 says that only `MA` moves against main, to `typeOnly`; I did not open it.
+- **Not run:** `pnpm check` (the sentinel, §9.2) and mutation tests. Left to the check of main: `tests/declared-inputs.test.ts` and `tests/noted-extractions-traced.test.ts`.
