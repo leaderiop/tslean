@@ -5,7 +5,6 @@ import * as fc from "fast-check"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import { argumentsArbitrary, DEPTH_LIMIT, shallowerDepth } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
-import type { FurtherKeys } from "./own-keys.ts"
 import { CALL_SITUATIONS, calledWith, inputSituations, notComparedOf } from "./as-called.ts"
 import type { CallSituation, InputSituation } from "./as-called.ts"
 import { classify, holdsUndeclared, parseLeanLine, recordClassPaths, undeclaredFields } from "./compare.ts"
@@ -74,8 +73,12 @@ export interface DrtFunction {
   /** What an entry of the report assumes of the functions that are handed in: that they write nothing they are given (`writes`), or read no
    * argument that their type does not show (`reads`). No case hands in one that does. */
   readonly assumes?: { readonly writes: boolean; readonly reads: boolean }
-  /** The own keys that a case may give a list or an object beside those of its request (T-P6-839). Absent: none. */
-  readonly furtherKeys?: FurtherKeys
+  /** An entry of the report assumes that no list that is handed in has an own key but its elements and `length` (`a:own-keys.<name>.<n>`, T-P6-839), so
+   * no case hands in one that has. Absent: nothing is assumed. */
+  readonly listKeysAssumed?: true
+  /** The texts that the module writes: each may be a hidden own key of an object that takes any key. Absent: no parameter holds such an object, or an
+   * entry assumes that it has none (`a:own-keys.<name>.<n>`, `a:prototype.<name>.<n>`). */
+  readonly hiddenNames?: readonly string[]
   /** The module export Node calls (the oracle entry's `exportName`): a monomorphized instance `f__<key>` is run through its
    * generic's export (`f`, or `default`; `tsir/0.11`, T-P4-17): the module exports no `f__<key>`, and type arguments are
    * erased, so the generic called with the instance's arguments is the instance. Absent: `name`. */

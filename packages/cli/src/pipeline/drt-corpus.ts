@@ -7,8 +7,8 @@ import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
 import { functionInputDuties, idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { DeclaredValues, GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
-import { literalPools, loadSchema } from "@ts-lean/drt/without-runner"
-import type { DrtFunction, FurtherKeys, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
+import { holdsOpenObject, literalPools, loadSchema } from "@ts-lean/drt/without-runner"
+import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, alteredLine, alteredProgram, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
@@ -80,7 +80,8 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       result: e.result,
       throws: e.throws,
       ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions([key, ...(maker === undefined ? [] : [maker.id])], byId, assumed) }),
-      furtherKeys: furtherKeysOf([key, ...(maker === undefined ? [] : [maker.id])], assumedKeys, literals.get(e.module)?.strings ?? []),
+      // The worker of an Effect program defines no hidden key.
+      ...ownKeysOf([key, ...(maker === undefined ? [] : [maker.id])], assumedKeys, e.effect === undefined && holdsOpenObject(e.params, codec.types) ? (literals.get(e.module)?.strings ?? []) : undefined),
       refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),
       mutatesParams: params.flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
@@ -96,10 +97,11 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   return { functions, codec, literals }
 }
 
-/** The own keys that a case may give the values of `keys` (a member and the constructor of its object): those that no entry of them assumes away (T-P6-839). */
-function furtherKeysOf(keys: readonly string[], assumed: ReadonlySet<string>, names: readonly string[]): FurtherKeys {
-  const lists = !keys.some((key) => assumed.has(`own-keys ${key}`))
-  return { lists, objects: lists && !keys.some((key) => assumed.has(`prototype ${key}`)), names }
+/** What a case may give the values of `keys` (a member and the constructor of its object) beside the keys of its request: what no entry of them assumes
+ * away (T-P6-839). A field that says nothing is left out, as every other one of a declaration. */
+function ownKeysOf(keys: readonly string[], assumed: ReadonlySet<string>, names: readonly string[] | undefined): Pick<DrtFunction, "listKeysAssumed" | "hiddenNames"> {
+  if (keys.some((key) => assumed.has(`own-keys ${key}`))) return { listKeysAssumed: true }
+  return names === undefined || keys.some((key) => assumed.has(`prototype ${key}`)) ? {} : { hiddenNames: names }
 }
 
 /** What the entries of `keys` (a member and the constructor of its object), and of every declaration that they can reach, assume of a function that a caller hands in. */

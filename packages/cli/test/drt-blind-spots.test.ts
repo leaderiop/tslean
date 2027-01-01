@@ -51,7 +51,10 @@ async function found(name: string, assumed = true): Promise<Record<string, { rea
     if ("unavailable" in oracle) throw new Error(oracle.unavailable)
     const corpus = corpusFunctions([module], REPO)
     const report = await runDrt({
-      functions: corpus.functions.map((f) => ({ ...f, modulePath: `${REPO}/${DIR}/${name}.node.ts`, ...(assumed || f.assumes === undefined ? {} : { assumes: { writes: false, reads: false } }), ...(assumed ? {} : { furtherKeys: { ...f.furtherKeys!, lists: true, objects: true } }) })),
+      functions: corpus.functions.map(({ listKeysAssumed, hiddenNames, ...f }) => ({
+        ...f, modulePath: `${REPO}/${DIR}/${name}.node.ts`, ...(assumed || f.assumes === undefined ? {} : { assumes: { writes: false, reads: false } }),
+        ...(!assumed ? { hiddenNames: corpus.literals.get(module.path)?.strings ?? [] } : { ...(listKeysAssumed === undefined ? {} : { listKeysAssumed }), ...(hiddenNames === undefined ? {} : { hiddenNames }) }),
+      })),
       codec: corpus.codec, literals: corpus.literals, oracle, modules: [{ path: module.path, tsirHash: "0".repeat(64) }],
       seed: 7, casesPerFunction: 100, timeoutMs: 8000, profile: "test", maxShrinks: 30,
     })

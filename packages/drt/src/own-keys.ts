@@ -4,16 +4,6 @@ import type { TsirType, TypeTable } from "@ts-lean/tsir"
 /* T-P6-839: own keys that a caller's value can have and a request cannot say. A list of Node may have more keys than its elements (`"a".match(/a/)`
  * has `index`, `input` and `groups`), and an object a key that `Object.keys` does not give. The model holds neither. */
 
-/** What no entry of the report assumes of the values that a caller gives, so that a case may have it. */
-export interface FurtherKeys {
-  /** A list may have further own keys: the function has no entry `a:own-keys.<name>.<n>`. */
-  readonly lists: boolean
-  /** A plain object may have a hidden key: it has no entry `a:prototype.<name>.<n>` either. */
-  readonly objects: boolean
-  /** The texts that the module writes: one of them may be the key that the function asks for. */
-  readonly names: readonly string[]
-}
-
 /** Keys that one object of a call gets in the worker, since no copy keeps a hidden key. The copy of a message keeps which object it is. */
 export interface HiddenKeys {
   readonly of: object
@@ -32,6 +22,26 @@ function valueOf(type: TsirType): unknown {
     case "option": return valueOf(type.some)
     default: return undefined
   }
+}
+
+/** Can a value of one of `params` hold a plain object with any string as a key, where {@link holders} looks for one? */
+export function holdsOpenObject(params: readonly TsirType[], types: TypeTable): boolean {
+  const open = [...params]
+  const met = new Set<string>()
+  for (let type = open.pop(); type !== undefined; type = open.pop()) {
+    if (isUnknownType(type) || (type.k === "map" && type.plain === true)) return true
+    if (type.k === "option") open.push(type.some)
+    else if (type.k === "array" || type.k === "set") open.push(type.elem)
+    else if (type.k === "tuple") open.push(...type.elems)
+    else if (type.k === "map") open.push(type.value)
+    else if (type.k === "ref" && !met.has(type.decl)) {
+      met.add(type.decl)
+      const decl = types.decl(type.decl)
+      if (decl?.k === "alias") open.push(decl.target)
+      else if (decl?.k === "record") open.push(...decl.fields.map((field) => field.type))
+    }
+  }
+  return false
 }
 
 /** The lists in `args`, and the plain objects with any string as a key, each once. A record is none: its type says which keys it has (a:realm.6). What
