@@ -3,7 +3,7 @@ id: T-P6-853
 title: "The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T18:17Z
 size: M
@@ -72,3 +72,12 @@ This would save processor time and clock time.
 - **Before the list may decide**, the commit that lets it has to show that no kept record accuses it, those that are not judged included, or give a reason for each.
 - **Also:** a row of tests/gate-stages.test.ts was red once at a load of 110. It took it that one check begins before a longer one ends; now it waits for it.
 - **Green on 3284728c0:** the quick checks but the two named above, and 485 of 486 tests; the 486th is that row, and its file is green after the repair.
+
+### 2027-01-01T20:45Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head 37ec78530)
+- **Reviewed:** 167744d3f, 8403ce56a and 37ec78530, equal to the approved e80f98e63, 3284728c0 and d954e1e28 (`git range-diff`).
+- **What holds it:** check-gate-readers is green with the list held against every kept record. No log of the round has a `TRIAL` line: none was due yet.
+- **The gate of place 2 is green on 37ec78530** (20:54 to 21:44). I read its records. front 416 files, 24,249 tests; translate 470 files, 5,930; cli 130 files, 3,198 and 1 skipped; drt 52 files, 1,143 and 1 skipped; tsir 64 files, 2,774; features 15 files, 231; script tests green.
+- **Kept:** guards, source-readers, source-rows, test-lists and tests-of-the-reuse were green at a91bf5add, an earlier head of this round. From there to this head only documents differ.
+- **Red on the way:** four front files by their time limit alone, each green in the repeat of the gate.
+- **Open, by plan:** the count of a day can only be made after the landing. The box stays open, and the numbers come into this log.
+- Not run: `pnpm check`, mutation tests.

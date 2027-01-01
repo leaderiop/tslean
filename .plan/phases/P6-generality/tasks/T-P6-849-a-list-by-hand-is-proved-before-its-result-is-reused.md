@@ -3,7 +3,7 @@ id: T-P6-849
 title: "A list by hand is proved before its result is reused, not when it is made"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T17:50Z
 size: M
@@ -70,3 +70,12 @@ This saves processor time and clock time.
 - **Expected:** about 40,000 s of clock a day less, and processor time with it. This is an estimate; the count of a day follows the landing.
 - **Green on 0481965e3:** eight of the nine quick checks and the 13 test files that read the changed code. `static-steps` is red by one step alone, `86-drt-mutation-fresh`: the base, T-P6-839, still lacks its mutation report.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T20:45Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head 37ec78530)
+- **Reviewed:** 6ee6ff460 and the five commits around it, equal to what I approved up to f6caf2e17 (`git range-diff`).
+- **What holds it:** tests/declared-inputs.test.ts and the other rows about lists by hand are in the green script tests and tests-of-the-reuse. No log of the round has the line `A LIST BY HAND IS WRONG`.
+- **The gate of place 2 is green on 37ec78530** (20:54 to 21:44). I read its records. front 416 files, 24,249 tests; translate 470 files, 5,930; cli 130 files, 3,198 and 1 skipped; drt 52 files, 1,143 and 1 skipped; tsir 64 files, 2,774; features 15 files, 231; script tests green.
+- **Kept:** guards, source-readers, source-rows, test-lists and tests-of-the-reuse were green at a91bf5add, an earlier head of this round. From there to this head only documents differ.
+- **Red on the way:** four front files by their time limit alone, each green in the repeat of the gate.
+- **Open, by plan:** the count of a day can only be made after the landing. The box stays open, and the numbers come into this log.
+- Not run: `pnpm check`, mutation tests.

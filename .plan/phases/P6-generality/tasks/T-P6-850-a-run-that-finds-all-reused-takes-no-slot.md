@@ -3,7 +3,7 @@ id: T-P6-850
 title: "A run that finds all its tests reused takes no slot"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T18:07Z
 size: M
@@ -60,3 +60,12 @@ This saves clock time, and next to no processor time.
 - **Saves clock only**, at most about 5,800 s a day, and next to no processor time. The count of a day follows the landing.
 - **Green on 0481965e3:** eight of the nine quick checks and the 13 test files that read the changed code. `static-steps` is red by one step alone, `86-drt-mutation-fresh`: the base, T-P6-839, still lacks its mutation report.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T20:45Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head 37ec78530)
+- **Reviewed:** 97569d647 and 167420f81, equal to the approved 57662fad1 and 0481965e3 (`git range-diff`).
+- **What holds it:** the rows about a wait without a place and tests/gate-landed-before.test.ts are in the green script tests.
+- **The gate of place 2 is green on 37ec78530** (20:54 to 21:44). I read its records. front 416 files, 24,249 tests; translate 470 files, 5,930; cli 130 files, 3,198 and 1 skipped; drt 52 files, 1,143 and 1 skipped; tsir 64 files, 2,774; features 15 files, 231; script tests green.
+- **Kept:** guards, source-readers, source-rows, test-lists and tests-of-the-reuse were green at a91bf5add, an earlier head of this round. From there to this head only documents differ.
+- **Red on the way:** four front files by their time limit alone, each green in the repeat of the gate.
+- **Open, by plan:** the count of a day can only be made after the landing. The box stays open, and the numbers come into this log.
+- Not run: `pnpm check`, mutation tests.
