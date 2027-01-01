@@ -24,6 +24,8 @@ touches:
   - "tests/made-record.test.ts"
   - "tests/run-check-known-failures.test.ts"
   - "tests/declared-inputs.test.ts"
+  - "tests/heavy-queue.test.ts"
+  - "tests/vitest-projects.test.ts"
 kpis: []
 adrs: []
 evidence: []
