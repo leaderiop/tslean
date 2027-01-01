@@ -12,7 +12,6 @@ depends_on: [T-P6-293, T-P6-297]
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
-  - "packages/tsir/src/builtins/catalogue.ts"
   - "packages/tsir/src/builtins/external-operands.ts"
   - "packages/front/test/array-like-by-name.test.ts"
   - "packages/front/test/fixtures/array-like-by-name/**"
@@ -24,8 +23,9 @@ touches:
   - "packages/translate/test/external-lossy-arguments.test.ts"
   - "packages/front/test/fixtures/external-lossy-arguments/input.ts"
   - "packages/translate/test/recorded/**"
-  - "fixtures/provenance/packages_front_test_fixtures_array-like-by-name.md"
-  - "fixtures/provenance/packages_translate_test_fixtures_array-like-by-name.md"
+  - "packages/translate/test/container-of-a-claimed-record.test.ts"
+  - "fixtures/provenance/packages_front_test_fixtures_array-like-by-name_tsconfig.json_input.ts.md"
+  - "fixtures/provenance/packages_translate_test_fixtures_array-like-by-name_tsconfig.json_input.ts.md"
   - "vitest.config.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/changes/CCR-EL-805.md"
