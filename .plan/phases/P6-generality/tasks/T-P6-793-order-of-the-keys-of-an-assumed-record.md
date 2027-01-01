@@ -3,7 +3,7 @@ id: T-P6-793
 title: "The report does not say that the keys of a `Record` from an assumed function must be in the order of JavaScript"
 phase: P6
 lane: evidence
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T20:38Z
 size: S
@@ -62,12 +62,24 @@ Real Lean, with a definition in place of the opaque constant: one that puts such
 3. One sentence in spec 013.
 
 ## Acceptance criteria
-- [ ] an end-to-end row through `verify` shows the sentence for `keys`, `values` and `entries` of an assumed function, red before
-- [ ] an end-to-end row shows that it is absent where the `Record` is the program's own, and where the assumed one is read by key only
-- [ ] a row with the wrong hypothesis: the theorem is proved, and its report has the sentence
+- [x] an end-to-end row through `verify` shows the sentence for `keys`, `values` and `entries` of an assumed function, red before
+- [x] an end-to-end row shows that it is absent where the `Record` is the program's own, and where the assumed one is read by key only
+- [x] a row with the wrong hypothesis: the theorem is proved, and its report has the sentence
 - [ ] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
 - `for…in`, which is refused (TSL-E233).
 - A model of `Object.groupBy`.
+
+### 2027-01-01T03:38Z · obj-O7 · claimed → review
+- Did: `packages/cli/src/key-order.ts` follows the object that an opaque constant gives to the places that list its keys; `verify.ts` adds the sentence to the line of the theorem and to the `external-hypothesis` entry, and the optional field `keyOrder: { externals, by }`; `keyOrderText` in `theorem-words.ts`; `typesIn` of `caller-inputs.ts` is exported. Spec 013 §3, CCR-EL-798.
+- Rule: the sentence is there where a declaration that the theorem reaches can list the keys, by the forms that the catalogue marks (`reflectsCarrierKeys`, and the own keys of an `unknown` value). The analysis knows places and no fields: what is in a part is in the whole, so it can say the sentence once too often, not too seldom. A theorem that hands the object on itself (`A.make m >>= A.list`) counts as a caller.
+- Acceptance: `npx vitest run packages/cli/test/order-of-assumed-keys.test.ts` exit 0, 35 rows. 28 of them read one run of `verify` with real Lean; for `keys`, `values` and `entries` Node refutes the theorem that is proved. Without the rule the rows are red (mutant `record forms do not list`).
+- Tests that name a changed module: 36 files, 1403 tests, one red (`builtin-facts-guard`: a list of form ids outside the catalogue), repaired by asking the catalogue, and green since. They ran before the rebase on main; `packages/cli` whole comes from the gate.
+- Checks on f75d920f1: `static-steps`, `source-readers`, `check-gate-readers`, test types, `touches-diff`, `spec-changes`.
+- Probes: 14 mutants by hand. 10 killed. 4 survived on 9e28d5923 (`callback not called`, `handed lost`, `stated lost`, `fallback name`), since one program held every way. Seven rows with a program for each way are added for them; they have NOT run against these rows yet, because each try gave way to a landing.
+- Limits: a class member that reads a field is listed only when the theorem has the constructor too; `JSON.stringify` of such an object is refused or an external, so it has no sentence.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Open: the four mutants above.
