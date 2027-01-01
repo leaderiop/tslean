@@ -6,7 +6,8 @@ import type { BuiltinRef } from "./ref.ts"
 import { typeTable, unaliased } from "../decls.ts"
 import { restSplit } from "../flows.ts"
 import type { DeclTable } from "../decls.ts"
-import type { TsirExpr, TsirField, TsirTag, TsirType } from "../schema.ts"
+import { memberKindOf } from "../schema.ts"
+import type { MemberKind, TsirExpr, TsirField, TsirTag, TsirType } from "../schema.ts"
 import { deeper, walked } from "../graph.ts"
 import type { Walk } from "../graph.ts"
 import { isUnknownType } from "../unknown.ts"
@@ -239,6 +240,9 @@ export interface TypeResolver {
   /** The declared fields, in declaration order, of the record a type names (aliases followed); `undefined` for every
    * other type. Absent: no type is taken to name a record, conservatively (T-P5-10). */
   readonly fields?: (type: TsirType) => readonly TsirField[] | undefined
+  /** The members of the union of values told apart by `typeof` (`string | number`, EL-COMP-005) that a type names, each with the name of its
+   * constructor; `undefined` for every other type. Absent: no type is taken to name one (T-P6-339). */
+  readonly members?: (type: TsirType) => readonly { readonly tag: MemberKind; readonly type: TsirType }[] | undefined
   /** The constants of the record a type names, which its declaration leaves out, by field name (EL-COMP-018). Absent: not known. */
   readonly constants?: (type: TsirType) => ReadonlyMap<string, TsirTag>
   /** The tags a reader of the record a type names takes from the type and not from the value, by field name (T-P6-340). The
@@ -697,6 +701,8 @@ export type JsonShape =
   | { readonly k: "nullable"; readonly some: JsonShape }
   | { readonly k: "array"; readonly elem: JsonShape }
   | { readonly k: "tuple"; readonly elems: readonly JsonShape[] }
+  /** A value of one of several kinds, each with its own encoder (T-P6-339). */
+  | { readonly k: "union"; readonly union: TsirType; readonly members: readonly { readonly tag: MemberKind; readonly value: JsonShape }[] }
   | { readonly k: "object"; readonly record: TsirType; readonly members: readonly JsonMember[] }
 
 /** One property of a serialized record: `"key":value`, or nothing when `omitNone` and the field's Lean value is `none`
@@ -736,7 +742,7 @@ function nestedWitness(expr: TsirExpr): JsonWitness {
 
 /** The JSON shape of `JSON.stringify(v)` for a value of `type` built as `witness` says, or why it is not the modelled
  * form (a string). Modelled: numbers, strings, booleans and their literals, string enums, `null`, arrays and tuples of
- * modelled values, `T | null`, aliases followed, and, as an array or tuple ELEMENT (`element`), `undefined` and
+ * modelled values, a union of such values that `typeof` tells apart (`string | number`), `T | null`, aliases followed, and, as an array or tuple ELEMENT (`element`), `undefined` and
  * `T | undefined` (an `undefined` element serializes as `null`, ECMA-262 §25.5.2.6 step 8.b). A RECORD is modelled only
  * where its runtime key order is known (T-P5-10): the value is an object literal (at every nesting level: a nested record
  * is a literal too, an array of records an array literal whose items are literals listing their keys in one order), whose
@@ -744,7 +750,7 @@ function nestedWitness(expr: TsirExpr): JsonWitness {
  * or `undefined` is never serialized, so its encoder uses the declaration order. A record read from anywhere else (a
  * parameter, a local, a field, a call) has a key SET R-Exact fixes but an ORDER the model does not carry. Such a value
  * serializes without user code and without a JavaScript throw. A top-level value that may be `undefined` is not modelled
- * (`JSON.stringify(undefined)` is `undefined`, not a string), nor a union, a `bigint` (a TypeError), a Map or Set
+ * (`JSON.stringify(undefined)` is `undefined`, not a string), nor a union told apart by a tag, a `bigint` (a TypeError), a Map or Set
  * (`{}`). A call that is not modelled stays the opaque external only when it always answers a string (or throws): one
  * that may answer `undefined` is refused `TSL-E214` by the front end (T-P6-94, EL-COMP-011 §12). */
 export function jsonStringifyShape(type: TsirType, element: boolean, witness: JsonWitness, types: TypeResolver, seen: ReadonlySet<string> = new Set()): JsonShape | string {
@@ -795,8 +801,18 @@ export function jsonStringifyShape(type: TsirType, element: boolean, witness: Js
       return { k: "tuple", elems }
     }
     case "ref": {
+      const kinds = types.members?.(resolved)
+      if (kinds !== undefined) {
+        const members: { readonly tag: MemberKind; readonly value: JsonShape }[] = []
+        for (const { tag, type: member } of kinds) {
+          const value = jsonStringifyShape(member, element, witness, types, seen)
+          if (typeof value === "string") return value
+          members.push({ tag, value })
+        }
+        return { k: "union", union: resolved, members }
+      }
       const fields = types.fields?.(resolved)
-      if (fields === undefined) return "a value of a named type that is not a record (a union, or a type the model does not resolve)"
+      if (fields === undefined) return "a value of a named type that is not a record (a union told apart by a tag, or a type the model does not resolve)"
       return jsonRecordShape(resolved, fields, witness, types, seen)
     }
     default:
@@ -1701,6 +1717,11 @@ export function declResolver(decls: DeclTable): TypeResolver {
       const resolved = unaliased(type, decls)
       const decl = resolved.k === "ref" ? declOf(resolved.decl) : undefined
       return decl?.k === "record" ? decl.fields : undefined
+    },
+    members: (type) => {
+      const resolved = unaliased(type, decls)
+      const decl = resolved.k === "ref" ? declOf(resolved.decl) : undefined
+      return decl?.k === "typeofUnion" ? decl.members.map((member) => ({ tag: memberKindOf(member, (id) => declOf(id)?.k)!, type: member })) : undefined
     },
     constants: (type) => {
       const resolved = unaliased(type, decls)

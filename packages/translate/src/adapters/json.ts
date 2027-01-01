@@ -39,6 +39,11 @@ export function encoderOf(shape: JsonShape, lean: FacadeLean, binder?: string): 
       const items = members.slice(0, -1).reduceRight((rest, member) => `(${J}.tupleCons ${member} ${rest})`, `(${J}.tupleLast ${members.at(-1)!})`)
       return `(${J}.tuple ${items})`
     }
+    case "union": {
+      const [x, v] = [lean.fresh("x"), lean.fresh("v")]
+      const arms = shape.members.map((m) => `| .${m.tag} ${v} => ${encoderOf(m.value, lean, binder)} ${v}`)
+      return `(fun (${x} : ${lean.type(shape.union)}) => match ${x} with ${arms.join(" ")})`
+    }
     case "object": {
       // One member per key, in the runtime key order; an optional or `T | undefined` field omits its `none`.
       // The projection's binder comes from the declaration's name supply (one per encoder: no projection is nested in
@@ -54,7 +59,7 @@ export function encoderOf(shape: JsonShape, lean: FacadeLean, binder?: string): 
   }
 }
 
-/** Lean names for a shape that holds no record (never read: only a record member spells a type or a field). */
+/** Lean names for a shape that holds no record and no union (never read: only those two spell a type). */
 const NO_NAMES: FacadeLean = { type: () => "_", field: (name) => name, fresh: (base) => base }
 
 export const JSON_STRINGIFY_ROW: FacadeRow = {
@@ -66,7 +71,7 @@ export const JSON_STRINGIFY_ROW: FacadeRow = {
     // Without the resolver and the argument expressions (a caller that has only the types) no record is admitted.
     const shape = jsonStringifyShape(type, false, call.argExprs?.[0] ?? "unknown", call.types ?? { resolve: (t) => t })
     if (typeof shape === "string") return new TranslatorRefusal("TSL-E500", `\`JSON.stringify\` of ${shape} has no emission`)
-    if (call.lean === undefined && JSON.stringify(shape).includes('"k":"object"')) return new TranslatorRefusal("TSL-E500", "`JSON.stringify` of a record has no emission without its Lean names")
+    if (call.lean === undefined && /"k":"(object|union)"/.test(JSON.stringify(shape))) return new TranslatorRefusal("TSL-E500", "`JSON.stringify` of a record or a union has no emission without its Lean names")
     return { fn: `${J}.stringify`, monadic: true, args: [encoderOf(shape, call.lean ?? NO_NAMES), value] }
   },
 }
