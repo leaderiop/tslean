@@ -1,5 +1,4 @@
 import type { ValueCodec } from "@ts-lean/tsir"
-import { calledWith } from "./as-called.ts"
 import { openTsRunner } from "./tsrunner.ts"
 import type { FoundCall, NoneTried, ObjectAt, ObjectCall, TsFault, TsOutcome, TsRunner } from "./tsrunner.ts"
 import type { LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
@@ -123,7 +122,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
     return oracle
   }
 
-  const execute = async (fn: DrtFunction, c: DrtCase, tsArgs: readonly unknown[], skip: string | null, request: string | null, objects?: readonly ObjectAt[]): Promise<ProbeRun> => {
+  const execute = async (fn: DrtFunction, c: DrtCase, tsArgs: readonly unknown[] | null, skip: string | null, request: string | null, objects?: readonly ObjectAt[]): Promise<ProbeRun> => {
     const runner = runnerOf(fn)
     const faultsBefore = runner.faults().length
     let lean: Promise<LeanSide>
@@ -138,7 +137,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
         }),
       )
     }
-    const call = { ...nodeCall(fn, c, env.codec), args: [...tsArgs], ...(objects === undefined ? {} : { objects }) }
+    const call = { ...nodeCall(fn, c, env.codec), ...(tsArgs === null ? {} : { args: [...tsArgs] }), ...(objects === undefined ? {} : { objects }) }
     const [leanSide, outcomes] = await Promise.all([lean, runner.run([call])])
     await runner.settle() // per-module: the faults of what the call left pending (per-call settled before its reply)
     const ts = outcomes[0]!
@@ -198,8 +197,7 @@ export function openDifferentialProbe(env: ProbeEnv, isolation: "per-call" | "pe
       if (closed) return closedRun()
       try {
         // The case's own encoding is what both sides receive: Node decodes it, the oracle reads its request line.
-        const tsArgs = calledWith(fn, c, env.codec).args
-        return await execute(fn, c, tsArgs, null, c.request)
+        return await execute(fn, c, null, null, c.request)
       } catch (failure) {
         return failed(failure)
       }

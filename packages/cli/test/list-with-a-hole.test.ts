@@ -21,7 +21,7 @@ const HOLE = [3, , 2]
 const FULL = [3, undefined, 2]
 const LIST = "[some (JsNum.int 3), none, some (JsNum.int 2)]"
 const UNKNOWN = "(.arr [.num (.int 3), .undef, .num (.int 2)])"
-const ONLY = "an `unknown`: only that no list in it has an empty place"
+const ONLY = "an `unknown`: only that no list in it has an empty place or a method of its own"
 const LATER = "the arguments of the functions it gives back"
 
 /** `params` and `body` of the function; the argument in Lean, and the answer there; what Node answers for the list with the empty place. */
@@ -118,8 +118,8 @@ describe("a list with an empty place (T-P6-764)", () => {
 
   it("the entry, the row of a theorem and the last lines say it", () => {
     expect(entry().statement).toContain("No list in it, or in what they answer, has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`.")
-    expect(printed).toMatch(/HidProofs\.every_is: PROVEN · rests on .*c:callers \(every caller passes values of the declared types, and no list with an empty place\)/)
-    expect(printed).toContain("No list from a caller has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`\n")
+    expect(printed).toMatch(/HidProofs\.every_is: PROVEN · rests on .*c:callers \(every caller passes values of the declared types, and no list with an empty place or a method of its own\)/)
+    expect(printed).toContain("No list from a caller has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`, and none has a method of its own, such as a `map`\n")
   })
 
   it("an `unknown` that comes later is named too; nothing is said where nothing is taken, or a number alone", () => {

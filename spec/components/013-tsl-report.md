@@ -1219,6 +1219,11 @@ assumption, `a:prototype.<name>.<n>`, for each value from outside that can get t
 (*The prototype of a value from outside*) has the rule. Differential testing cannot test it: every object the
 generator makes has `Object.prototype`.
 
+**Own keys that the model does not hold (T-P6-839).** A match has own keys beside its elements, and an object can have a hidden one. The front end records
+one `external` assumption, `a:own-keys.<name>.<n>`, for each value from outside whose own keys can be asked; that no object has a hidden key which an
+`in` or a read by key finds is in `a:prototype.<name>.<n>`. EL-COMP-007 §10 (*Own keys that the model does not hold*) has the rule. Differential testing gives such
+values to each declaration that has no such entry (EL-COMP-009 §8.7), so a missing one shows.
+
 **Reads under a key nobody knows (T-P6-498).** Such a read can give the built-in Function. The front end records one `external` assumption,
 `a:keyed-reads.<name>.1`, for each declaration that a text run by it could make false; EL-COMP-005 §2.1 (*A stated condition*) has the rule. What
 rests on it is counted apart: `summary.provenUnderKeyedReads` counts the proven theorems that have it, the text report names both numbers, and the
@@ -1299,7 +1304,7 @@ located realms, and a type predicate beside an `as`.
 | `realm-reliance` | `a:realm.5.<name>.<n>`, `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54, T-P6-312) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
-| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.<n>`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
+| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration the id names (`a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.<n>`, `a:prototype.<name>.<n>`, `a:own-keys.<name>.<n>`, `a:keyed-reads.<name>.<n>`), else each whose TSIR holds its `assumeCast` node, else each with the smallest span that contains it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a row of `fixtures/DEVIATIONS.md` saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of it (T-TRK-19); `check-plan` refuses such a row anywhere else under `fixtures/` (T-P6-439) |
 | `caller-input` | `c:callers` | each declaration that takes values | *The caller*, below |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
@@ -1339,6 +1344,10 @@ A list with an empty place is wrong too, although TypeScript takes one (T-P6-764
 `xs.every((v) => v !== undefined)` stands against `true`. The front end refuses each
 form that makes such a list (EL-COMP-014 §1), so one comes from a caller only.
 
+So is a list, a `Map` or a `Set` with a method of its own (T-P6-839): TypeScript takes `Object.assign(["a"], { map: () => [] })` for a
+`string[]`, and an object of a class that extends `Array`. Node calls that `map`, and the model the built-in one. No accepted program makes one
+(EL-COMP-007 §10).
+
 The entry has `state: { constants, through }` too (T-P6-560), for a wrong value can
 change a constant that holds an object. With `f = (s: null) => JSON.stringify(K, s)`,
 a call of `f` with a function hands `K` to it, and then `read = () => K.v` gives
@@ -1359,9 +1368,10 @@ is one, it lists `c:callers` and needs right values from all of `through`. The
 printed report has one line with the number and the names. Both lists are empty where
 one would be. The row of `read` does not list the entry.
 
-A parameter of the type `unknown` can be wrong by a list with an empty place alone.
+A parameter of the type `unknown` can be wrong by a list alone, one with an empty place or a method of its own. The own keys of a value, which the
+model does not hold either, are no matter of its type: they have an entry of their own where they are asked (§3, `a:own-keys.<name>.<n>`).
 Its name in `takes` is followed by "(an `unknown`: only that no list in it has an
-empty place)", and so are `the arguments of the functions it gives back` where one of
+empty place or a method of its own)", and so are `the arguments of the functions it gives back` where one of
 them is an `unknown`. For `state` such a value counts as right, since no program
 writes through it. A declaration that takes nothing is not there and does not list the
 entry.
@@ -1383,7 +1393,7 @@ The other ways in which a wrong value can come, and what covers each:
 A TSIR module assumption's `source` is `null` only for the module-wide
 `a:realm.<n>`: an entry located at one declaration has its location, of kind
 `realm` too (`a:realm.4.<name>`, `a:effect.sequential.<name>`; T-P6-79). These
-two, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.<n>`, `a:prototype.<name>.<n>` and `a:keyed-reads.<name>.<n>` are of the declaration `<name>`, whatever
+two, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.<n>`, `a:prototype.<name>.<n>`, `a:own-keys.<name>.<n>` and `a:keyed-reads.<name>.<n>` are of the declaration `<name>`, whatever
 their span: the instances of one generic share theirs (T-P6-91).
 
 **What an entry says can be false (T-P6-311).** The text of an entry is false of each program that breaks a claim resting on it, or it protects
@@ -1494,7 +1504,7 @@ refusal and says which rule it needs once a task lets it in.
 
 **One id in several modules (T-P6-78, T-P6-79).** A TSIR assumption id that
 names a declaration (`a:realm.<n>.<name>…`, `a:exact.<fn>.<param>`,
-`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.<n>`, `a:prototype.<name>.<n>`, `a:keyed-reads.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
+`a:effect.sequential.<name>`, `a:function-input.<name>.<n>`, `a:unwritten.<name>.<n>`, `a:held-early.<name>.<n>`, `a:prototype.<name>.<n>`, `a:own-keys.<name>.<n>`, `a:keyed-reads.<name>.<n>`, `a:spec.<fn>.…`) or is counted within its module
 (`a:cast.<n>`, `a:nonNull.<n>`, `a:predicate.<n>`, …: a kind and a number, no name) does not name
 its module, so two modules can carry the same id. Its register id is the
 TSIR's when one verified module carries it, and `<id>@<module>`

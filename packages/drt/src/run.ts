@@ -5,6 +5,7 @@ import * as fc from "fast-check"
 import type { DrtChild, DrtSpawn } from "node:child_process"
 import { argumentsArbitrary, DEPTH_LIMIT, shallowerDepth } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
+import type { FurtherKeys } from "./own-keys.ts"
 import { CALL_SITUATIONS, calledWith, inputSituations, notComparedOf } from "./as-called.ts"
 import type { CallSituation, InputSituation } from "./as-called.ts"
 import { classify, holdsUndeclared, parseLeanLine, recordClassPaths, undeclaredFields } from "./compare.ts"
@@ -73,6 +74,8 @@ export interface DrtFunction {
   /** What an entry of the report assumes of the functions that are handed in: that they write nothing they are given (`writes`), or read no
    * argument that their type does not show (`reads`). No case hands in one that does. */
   readonly assumes?: { readonly writes: boolean; readonly reads: boolean }
+  /** The own keys that a case may give a list or an object beside those of its request (T-P6-839). Absent: none. */
+  readonly furtherKeys?: FurtherKeys
   /** The module export Node calls (the oracle entry's `exportName`): a monomorphized instance `f__<key>` is run through its
    * generic's export (`f`, or `default`; `tsir/0.11`, T-P4-17): the module exports no `f__<key>`, and type arguments are
    * erased, so the generic called with the instance's arguments is the instance. Absent: `name`. */
@@ -619,7 +622,7 @@ const isVoid = (ty: TsirType, codec: ValueCodec): boolean => {
  * because the canonical encoding gives the string "NaN" and the number NaN
  * distinct spellings (EL-COMP-009 §3). */
 export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall {
-  const { args, situations } = calledWith(fn, c, codec)
+  const { args, situations, hidden } = calledWith(fn, c, codec)
   return {
     exportName: fn.exportName ?? fn.name,
     kind: fn.kind,
@@ -631,6 +634,7 @@ export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall
     ...(fn.callbacks === undefined ? {} : { callbacks: fn.callbacks }),
     ...(situations.includes("callback-writes") ? { callbacksAlso: "write" } : situations.includes("callback-reads-more") ? { callbacksAlso: "read-more" } : {}),
     args,
+    ...(hidden === undefined ? {} : { hidden }),
   }
 }
 

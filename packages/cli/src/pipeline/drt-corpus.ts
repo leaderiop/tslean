@@ -8,7 +8,7 @@ import { resolve } from "node:path"
 import { functionInputDuties, idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
 import type { DeclaredValues, GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { literalPools, loadSchema } from "@ts-lean/drt/without-runner"
-import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
+import type { DrtFunction, FurtherKeys, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, alteredLine, alteredProgram, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
@@ -50,6 +50,11 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   }
   // The table is the same under every root: the oracle this command runs is the corpus's.
   const { oracle } = translating(modules, { root: DEFAULT_LEAN_ROOT })
+  const literals = new Map(modules.map((m) => [m.path as string, literalPools(m, codec.types)] as const))
+  const assumedKeys = new Set(modules.flatMap((m) => m.assumptions.flatMap((a) => {
+    const at = /^a:(own-keys|prototype)\.(.*)\.\d+$/.exec(a.id)
+    return at === null ? [] : [`${at[1]} v:${m.path}#${at[2]}`]
+  })))
   const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [e.made.member])))
   const functions = oracle.filter((e) => !others.has(e.key)).map((e): DrtFunction => {
     const key = e.made?.member ?? e.key
@@ -75,6 +80,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       result: e.result,
       throws: e.throws,
       ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions([key, ...(maker === undefined ? [] : [maker.id])], byId, assumed) }),
+      furtherKeys: furtherKeysOf([key, ...(maker === undefined ? [] : [maker.id])], assumedKeys, literals.get(e.module)?.strings ?? []),
       refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),
       mutatesParams: params.flatMap((p, i) => (mutated.has(p.id) ? [i] : [])),
@@ -87,8 +93,13 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       ...(e.readsClock === true ? { readsClock: true } : {}),
     }
   })
-  const literals = new Map(modules.map((m) => [m.path as string, literalPools(m, codec.types)] as const))
   return { functions, codec, literals }
+}
+
+/** The own keys that a case may give the values of `keys` (a member and the constructor of its object): those that no entry of them assumes away (T-P6-839). */
+function furtherKeysOf(keys: readonly string[], assumed: ReadonlySet<string>, names: readonly string[]): FurtherKeys {
+  const lists = !keys.some((key) => assumed.has(`own-keys ${key}`))
+  return { lists, objects: lists && !keys.some((key) => assumed.has(`prototype ${key}`)), names }
 }
 
 /** What the entries of `keys` (a member and the constructor of its object), and of every declaration that they can reach, assume of a function that a caller hands in. */

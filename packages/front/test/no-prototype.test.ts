@@ -170,10 +170,10 @@ describe("the ways of such an object, on hand-made TSIR", () => {
   /* What comes from outside is assumed (EL-COMP-007 §10): the entries of `f`, `g` or `K`, by the start of what each says. */
   type Entry = readonly [id: string, line: number, what: string]
   const LINE = (line: number, e: TsirExpr): TsirExpr => ({ ...e, span: { ...span, line, start: line } }) as TsirExpr
-  const entries = (functions: readonly (readonly [string, readonly TsirStmt[], TsirType?])[], reached: readonly string[] = [], constants: readonly (readonly [string, TsirExpr])[] = []): readonly Entry[] => {
+  const entries = (functions: readonly (readonly [string, readonly TsirStmt[], TsirType?])[], constants: readonly (readonly [string, TsirExpr])[] = []): readonly Entry[] => {
     const fns = functions.map(([name, statements, type = UNKNOWN]) => ({ id: `v:m.ts#${name}`, name, span, params: [{ id: "l:p", name: "p", type }], body: statements }))
     const module = { path: "m.ts", types: [], constants: constants.map(([name, value]) => ({ id: `v:m.ts#${name}`, name, span, value })), functions: fns } as unknown as TsirModule
-    const found = prototypeAssumptions({ modules: [module] } as unknown as TsirProgram, (decl) => (reached.includes(decl.name) ? "another module can import it" : undefined))
+    const found = prototypeAssumptions({ modules: [module] } as unknown as TsirProgram)
     return [...found.values()].flat().map((a): Entry => {
       expect(a.k).toBe("external")
       return [a.id, a.span.line, /ASSUMED\): (.*) can get to the `in` at/.exec(a.note)![1]!]
@@ -181,25 +181,24 @@ describe("the ways of such an object, on hand-made TSIR", () => {
   }
   const DATE = { k: "opaque", origin: { k: "lib", name: "es/Date" } } as TsirType
 
-  it("a parameter that code outside can hand something to, and no other", () => {
-    expect(entries([["f", [ask(v("l:p"))]]], ["f"])).toEqual([["a:prototype.f.1", 1, "the parameter `p`"]])
-    expect(entries([["f", [ask(v("l:p"))]]])).toEqual([])
-    expect(entries([["f", [ask(v("l:q"))]]], ["f"])).toEqual([])
-    expect(entries([["f", [ask(v("l:p"))], { k: "str" } as TsirType]], ["f"])).toEqual([])
+  it("a parameter of a function, whoever can reach it (T-P6-839), and no other value", () => {
+    expect(entries([["f", [ask(v("l:p"))]]])).toEqual([["a:prototype.f.1", 1, "the parameter `p`"]])
+    expect(entries([["f", [ask(v("l:q"))]]])).toEqual([])
+    expect(entries([["f", [ask(v("l:p"))], { k: "str" } as TsirType]])).toEqual([])
     // A function of the program that is a value, whoever has it then.
     expect(entries([["f", [expr(v("v:m.ts#g", FN))]], ["g", [ask(v("l:p"))]]])).toEqual([["a:prototype.g.1", 1, "the parameter `p`"]])
-    expect(entries([["f", [expr(v("v:m.ts#g", FN)), expr(v("v:m.ts#g", FN))]], ["g", [ask(v("l:p"))]]], ["g"])).toEqual([["a:prototype.g.1", 1, "the parameter `p`"]])
+    expect(entries([["f", [expr(v("v:m.ts#g", FN)), expr(v("v:m.ts#g", FN))]], ["g", [ask(v("l:p"))]]])).toEqual([["a:prototype.g.1", 1, "the parameter `p`"]])
     expect(entries([["f", [expr(LINE(4, lambda("l:x", [ask(v("l:x"))])))]]])).toEqual([["a:prototype.f.1", 4, "the parameter `l:x`"]])
   })
   it("a `Date` holds no such object", () => {
-    const inList = (type: TsirType): readonly Entry[] => entries([["f", [ask(at({ k: "array", items: [{ k: "item", value: v("l:p", type) }] }, UNKNOWN))], type]], ["f"])
+    const inList = (type: TsirType): readonly Entry[] => entries([["f", [ask(at({ k: "array", items: [{ k: "item", value: v("l:p", type) }] }, UNKNOWN))], type]])
     expect([inList(DATE).length, inList(UNKNOWN).length]).toEqual([0, 1])
   })
   it("a computation holds what it gives and what it fails with, not what it needs (T-P6-432)", () => {
     const never = { k: "lib", model: "lib:ts/never#type", args: [] } as unknown as TsirType
     const of = (...args: readonly TsirType[]): number => {
       const type = { k: "lib", model: "pkg:effect/Effect#Effect", args } as unknown as TsirType
-      return entries([["f", [ask(at({ k: "array", items: [{ k: "item", value: v("l:p", type) }] }, UNKNOWN))], type]], ["f"]).length
+      return entries([["f", [ask(at({ k: "array", items: [{ k: "item", value: v("l:p", type) }] }, UNKNOWN))], type]]).length
     }
     const num = { k: "num" } as TsirType
     expect([of(UNKNOWN, never, never), of(num, UNKNOWN, never), of(num, never, UNKNOWN), of(num, never, never)]).toEqual([1, 1, 0, 0])
@@ -226,7 +225,7 @@ describe("the ways of such an object, on hand-made TSIR", () => {
   it("in source order, one entry for each, also of a constant", () => {
     const both = LINE(2, at({ k: "array", items: [{ k: "item", value: LINE(5, pkg([])) }, { k: "item", value: LINE(3, pkg([])) }] }, UNKNOWN))
     expect(entries([["f", [ask(both)]]])).toEqual([["a:prototype.f.1", 3, "what a library function answers"], ["a:prototype.f.2", 5, "what a library function answers"]])
-    expect(entries([["g", [ask(v("v:m.ts#K"))]]], [], [["K", LINE(6, pkg([]))]])).toEqual([["a:prototype.K.1", 6, "what a library function answers"]])
+    expect(entries([["g", [ask(v("v:m.ts#K"))]]], [["K", LINE(6, pkg([]))]])).toEqual([["a:prototype.K.1", 6, "what a library function answers"]])
   })
   it("a read by key of a named dictionary type, and by the first part of what another built-in answers (T-P6-432)", () => {
     const T = { k: "ref", decl: "t:m.ts#T" } as TsirType
@@ -235,7 +234,7 @@ describe("the ways of such an object, on hand-made TSIR", () => {
     const read = (type: TsirType, key: TsirExpr): TsirStmt => ({ k: "return", value: at({ k: "index", arr: v("l:p", type), index: key }, NUM, 9) }) as TsirStmt
     const count = (type: TsirType, body: readonly TsirStmt[]): number => {
       const module = { path: "m.ts", types: [{ k: "alias", id: "t:m.ts#T", target: DICT }], constants: [], functions: [{ id: "v:m.ts#f", name: "f", span, params: [{ id: "l:p", name: "p", type }], body }] } as unknown as TsirModule
-      return [...prototypeAssumptions({ modules: [module] } as unknown as TsirProgram, () => "x").values()].flat().length
+      return [...prototypeAssumptions({ modules: [module] } as unknown as TsirProgram).values()].flat().length
     }
     const text = at({ k: "lit", value: "x" }, { k: "str" })
     expect([count(T, [read(T, text)]), count(DICT, [read(DICT, text)]), count(T, [])]).toEqual([1, 1, 0])
@@ -245,7 +244,7 @@ describe("the ways of such an object, on hand-made TSIR", () => {
   })
   it("names each `in` it can get to", () => {
     const module = { path: "m.ts", types: [], constants: [], functions: [{ id: "v:m.ts#f", name: "f", span, params: [{ id: "l:p", name: "p", type: UNKNOWN }], body: [{ ...ask(v("l:p")), value: LINE(12, (ask(v("l:p")) as unknown as { value: TsirExpr }).value) }, ask(v("l:p"))] }] } as unknown as TsirModule
-    const [note] = [...prototypeAssumptions({ modules: [module] } as unknown as TsirProgram, () => "x").values()].flat().map((a) => a.note)
+    const [note] = [...prototypeAssumptions({ modules: [module] } as unknown as TsirProgram).values()].flat().map((a) => a.note)
     expect(note).toContain("can get to the `in` at m.ts:9, m.ts:12;")
   })
 })

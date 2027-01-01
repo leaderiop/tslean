@@ -23,8 +23,9 @@ const DIR = "packages/cli/test/fixtures/drt-blind-spots"
 /** The situations that cases of the program can be in. */
 const NUMBERS = ["fraction", "negative-zero", "subnormal", "unsafe-integer"]
 const DRAWN: Readonly<Record<string, readonly string[]>> = {
-  aliases: ["aliases", "key-order", ...NUMBERS], orders: ["aliases", "key-order", ...NUMBERS], numbers: NUMBERS, members: ["aliases", "class-member", ...NUMBERS],
-  callbacks: ["aliases", "callback", "callback-reads-more", "callback-value-for-void", "class-member", "key-order", ...NUMBERS], keys: ["key-order", "undefined-key", ...NUMBERS],
+  aliases: ["aliases", "key-order", "list-with-keys", ...NUMBERS], orders: ["aliases", "key-order", ...NUMBERS], numbers: NUMBERS, members: ["aliases", "class-member", "list-with-keys", ...NUMBERS],
+  callbacks: ["aliases", "callback", "callback-reads-more", "callback-value-for-void", "class-member", "key-order", "list-with-keys", ...NUMBERS], keys: ["key-order", "undefined-key", ...NUMBERS],
+  "own-keys": ["aliases", "hidden-key", "list-with-keys", "undefined-key", ...NUMBERS],
 }
 
 /** The members that no case can call (T-P6-610). */
@@ -50,7 +51,7 @@ async function found(name: string, assumed = true): Promise<Record<string, { rea
     if ("unavailable" in oracle) throw new Error(oracle.unavailable)
     const corpus = corpusFunctions([module], REPO)
     const report = await runDrt({
-      functions: corpus.functions.map((f) => ({ ...f, modulePath: `${REPO}/${DIR}/${name}.node.ts`, ...(assumed || f.assumes === undefined ? {} : { assumes: { writes: false, reads: false } }) })),
+      functions: corpus.functions.map((f) => ({ ...f, modulePath: `${REPO}/${DIR}/${name}.node.ts`, ...(assumed || f.assumes === undefined ? {} : { assumes: { writes: false, reads: false } }), ...(assumed ? {} : { furtherKeys: { ...f.furtherKeys!, lists: true, objects: true } }) })),
       codec: corpus.codec, literals: corpus.literals, oracle, modules: [{ path: module.path, tsirHash: "0".repeat(64) }],
       seed: 7, casesPerFunction: 100, timeoutMs: 8000, profile: "test", maxShrinks: 30,
     })
@@ -62,7 +63,7 @@ async function found(name: string, assumed = true): Promise<Record<string, { rea
     for (const [situation, { cases, outside }] of Object.entries(report.totals.situations)) {
       const counts = report.functions.map((f) => f.situations?.[situation])
       expect([situation, cases, outside]).toEqual([situation, counts.reduce((n, c) => n + (c?.cases ?? 0), 0), counts.reduce((n, c) => n + (c?.outside ?? 0), 0)])
-      expect(cases > 0, `${name}: ${situation}`).toBe(DRAWN[name]!.includes(situation) || (!assumed && situation === "callback-writes"))
+      expect(cases > 0, `${name}: ${situation}`).toBe(DRAWN[name]!.includes(situation) || (!assumed && name === "callbacks" && situation === "callback-writes"))
     }
     // A case of `numbers.ts` has one number.
     const { fraction, subnormal } = report.totals.situations
@@ -162,6 +163,22 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
     const seen = await found("numbers")
     for (const name of ["between", "roundsUp"]) expect(seen[name]!.divergences, name).toBeGreaterThan(0)
     expect(seen["isNan"]).toEqual(none)
+  })
+
+  it("an own key that the model does not hold (T-P6-839): each function that asks for one rests on an entry, and differs without it", { timeout: 900000 }, async () => {
+    const ASKS: Readonly<Record<string, readonly CallSituation[]>> = {
+      count: ["list-with-keys"], values: ["list-with-keys"], countList: ["list-with-keys"],
+      owns: ["hidden-key"], ownsWritten: ["hidden-key"], has: ["hidden-key"], hasWritten: ["hidden-key"], read: ["hidden-key"],
+    }
+    const seen = await found("own-keys")
+    for (const name of Object.keys(seen)) expect(seen[name], name).toEqual(none)
+    const open = await found("own-keys", false)
+    for (const [name, situations] of Object.entries(ASKS)) {
+      expect(open[name]!.divergences, name).toBeGreaterThan(0)
+      expect(new Set(open[name]!.status), name).toEqual(new Set(["confirmed"]))
+      for (const situation of situations) expect(open[name]!.called, name).toContain(CALL_SITUATIONS[situation])
+    }
+    for (const name of ["length", "answered", "keys", "sum"]) expect(open[name], name).toEqual(none)
   })
 
   it("a key that is there and holds undefined", { timeout: 900000 }, async () => {

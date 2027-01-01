@@ -1661,7 +1661,7 @@ own keys and those of `Object.prototype`. A read by key of a dictionary, `d[k]` 
 value from outside that can get to an `in` of an `unknown` value or to a read by key of a dictionary, on the ways
 above, has one `external` assumption, `a:prototype.<name>.<n>`, of the declaration `<name>` it comes into: one entry
 for the value, however many questions it gets to. The note names the value and each question, and says what is assumed of
-every plain object in the value, however deep:
+every plain object in the value, however deep. For either question that is also that no own key of it is hidden (T-P6-839, below).
 
 - for an `in`, that it has exactly `Object.prototype` as its prototype, and that `Object.prototype` has its standard members
   only. An object without a prototype breaks it, and so does one whose prototype has keys;
@@ -1679,8 +1679,8 @@ A read by key asks nothing of the prototype, and does not count, where
 
 A value comes from outside as
 
-- a parameter of a function that code outside the program can reach by its name, or of one that the program
-  holds as a value. The parameter of a callback of a built-in that only calls it (`facts.onlyCalls`, above) is not
+- a parameter of a function of the program, also of one that no code outside can reach (T-P6-839): a theorem about it speaks of every
+  value of the type. The parameter of a callback of a built-in that only calls it (`facts.onlyCalls`, above) is not
   one: what the built-in hands it is known. That of a function which `push` or `Map.set` keeps is one (T-P6-440);
 - what a call that shows no body answers: a function the program is given, a function of a package, an
   operation of a port, and a built-in that calls such a function;
@@ -1698,7 +1698,8 @@ one. What `JSON.parse` answers, and what the program builds, does not. An instan
 one (`TSL-E512`), and the model holds one from outside as `TsLean.Unknown.other`, of which `in` is a model failure.
 
 No other question that the subset admits of an `unknown` value depends on the prototype: `typeof`, `===` with
-`null` or `undefined`, `Array.isArray`, `Object.hasOwn`, `Object.keys`, `Object.values` and `includes`. `for…in`, a
+`null` or `undefined`, `Array.isArray`, `Object.hasOwn`, `Object.keys`, `Object.values` and `includes`. The last three
+questions about keys depend on own keys that the model does not hold (below). `for…in`, a
 spread, `==`, `String(v)`, a template literal, `instanceof` and `JSON.stringify` of one are refused.
 
 > Counterexample: JS prints `false`; the model proves `true` of the empty object.
@@ -1716,6 +1717,47 @@ spread, `==`, `String(v)`, a template literal, `instanceof` and `JSON.stringify`
 > ```ts
 > const h = (d: Readonly<Record<string, number>>): number => d["x"] ?? 0
 > console.log(h(Object.create({ x: 1 }))) // JS: 1; the caller breaks a:prototype.h.1
+> ```
+
+*Own keys that the model does not hold* (T-P6-839). The model holds a list as its elements, and a plain object as the keys
+that `Object.keys` gives. Node has values with more:
+
+- a list with further own keys: a match, `"a".match(/a/)`, has `index`, `input` and `groups` (RegExpBuiltinExec, ECMA-262 §22.2.7.2);
+- an object with a hidden key, one that is not enumerable: `Object.defineProperty({}, "k", { value: 2 })`.
+
+TypeScript takes the first for a `readonly string[]` and the second for a `Record<string, number>`, so no cast is needed.
+`Object.keys` and `Object.values` of an `unknown` tell the first from the list of its elements; `Object.hasOwn` and `in` tell both;
+a read by key of a dictionary finds a hidden key.
+
+*What the program makes is refused* (`TSL-E214`, at the call, `packages/front/src/own-keys.ts`): the result of `exec`, each list of
+`matchAll`, and the result of `match` unless its regular expression is written there with `g`, where that list can get to one of these four
+questions of an `unknown` anywhere in the program. The ways are those of an object without a prototype (above), followed for lists: what a
+list is stored in, answered from, captured by, thrown as or handed to has it, in every module. `[...m]` is another list, with the elements of `m`
+alone, and stops the way; so does a text out of it. A match that is read by index, by `length` or by a method of lists, or answered,
+is admitted. An accepted program makes no other such value: a tagged template (`TSL-E104`), `Object.assign` on a list (`TSL-E230`),
+a write of a further key (`TSL-E314`), `Object.defineProperty` and `defineProperties` (`TSL-E310`), `Object.create` (`TSL-E100`), a class that extends
+`Array` (`TSL-E121`), `structuredClone` (`TSL-E213`) and the groups of a match (`TSL-E247`) are refused, and an error never becomes an `unknown` of the
+model (`TSL-E512`). What a package answers is a value from outside.
+
+*What comes from outside is assumed.* Each value from outside, as above, that can get to such a question has one `external`
+assumption, `a:own-keys.<name>.<n>`, of the declaration `<name>` it comes into. It says that no list in the value, however deep, has an own key
+but its elements and `length`, and, where `Object.hasOwn` asks, that no plain object in it has a hidden key. That of an `in` and of a
+read by key is in `a:prototype.<name>.<n>`. A list that is handed in as `[...xs]` has no entry, nor has a dictionary that `Object.keys`, `values` or
+`entries` asks: a hidden key is in none of them. A list with a method of its own is in `c:callers` (EL-COMP-013 §4).
+
+> Counterexample: JS prints `4`; the model proved `1`, with no caller to break an assumption.
+>
+> ```ts
+> const keyCount = (v: unknown): number => (typeof v === "object" && v !== null ? Object.keys(v).length : 0)
+> const ofMatch = (): number => keyCount("a".match(/a/)) // TSL-E214
+> console.log(ofMatch()) // JS: 4
+> ```
+
+> Counterexample: JS prints `4`; the model proves `1` of every list with one element.
+>
+> ```ts
+> const typedKeys = (xs: readonly string[]): number => keyCount(xs)
+> console.log(typedKeys("a".match(/a/) ?? [])) // JS: 4; the caller breaks a:own-keys.typedKeys.1
 > ```
 
 Every TSIR module carries the ten as `realm` assumptions `a:realm.1`…`a:realm.10` (T-P3-08,

@@ -1,5 +1,7 @@
 import { deeper, encodeDate, isDate, walked } from "@ts-lean/tsir"
 import type { TslValue, ValueCodec, Walk } from "@ts-lean/tsir"
+import { giveListKeys, hiddenKeys } from "./own-keys.ts"
+import type { HiddenKeys } from "./own-keys.ts"
 import type { DrtCase, DrtFunction } from "./run.ts"
 
 /* T-P6-313: what a caller of TypeScript may do and a request cannot say. A request is a tree of values, and the model has
@@ -8,7 +10,7 @@ import type { DrtCase, DrtFunction } from "./run.ts"
  * confirmation, a replay and the shrinker keep. If Node's answer then differs, the model lost something that matters. */
 
 /** A way to make the arguments of a request, under the name it has in a report. */
-export type CallSituation = "aliases" | "callback" | "callback-reads-more" | "callback-value-for-void" | "callback-writes" | "class-member" | "fields-filled" | "key-order" | "untagged-union"
+export type CallSituation = "aliases" | "callback" | "callback-reads-more" | "callback-value-for-void" | "callback-writes" | "class-member" | "fields-filled" | "hidden-key" | "key-order" | "list-with-keys" | "untagged-union"
 
 /** What a report says of a case whose arguments were made so: its input does not show it. */
 export const CALL_SITUATIONS: Readonly<Record<CallSituation, string>> = {
@@ -19,7 +21,9 @@ export const CALL_SITUATIONS: Readonly<Record<CallSituation, string>> = {
   "callback-writes": "the function that was handed in wrote the objects that it was given",
   "class-member": "a member of a class was called on its own, a method and a get accessor on an object that the constructor had just made",
   "fields-filled": "a method or a get accessor was called on an object whose fields were filled with the record in the input: `new` gives them no value, and it did not make the object",
+  "hidden-key": "the objects of the input that take any key had hidden ones too (not enumerable): each text that the module writes or the call was given",
   "key-order": "every second object of a record type had its own keys in the opposite order in Node",
+  "list-with-keys": "every list of the input had the further own keys index, input and groups, as a match has",
   "untagged-union": "a record of a union of records with no tag was drawn field by field, so it may belong to no member of the union",
 }
 
@@ -76,6 +80,8 @@ export function inputSituations(args: readonly TslValue[]): ReadonlySet<InputSit
 export interface CalledWith {
   readonly args: unknown[]
   readonly situations: readonly CallSituation[]
+  /** What the worker adds to the objects in `args` (T-P6-839). */
+  readonly hidden?: readonly HiddenKeys[]
 }
 
 /** A key that no field has while it stands: with it an object is equal to no other. */
@@ -84,7 +90,7 @@ const ALONE = "\0alone"
 /** The arguments of `c`, read back from its request. In every second case the equal objects among them are one object. In two of every four
  * cases every second record has its keys in the opposite order: the first, third and so on in one of them, the others in the other. So a record
  * alone is in both orders, and two that are equal but for the order stand side by side. */
-export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "name" | "callbacks" | "assumes" | "made">, c: DrtCase, codec: ValueCodec): CalledWith {
+export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "name" | "callbacks" | "assumes" | "made" | "furtherKeys" | "onObject" | "schemaDomains" | "effect">, c: DrtCase, codec: ValueCodec): CalledWith {
   // An ill-typed case is a harness verdict whatever Node does; its placeholder arguments are not decoded.
   if (c.illTyped) return { args: c.args.map(() => undefined), situations: [] }
   const records = new Map<object, { readonly open: boolean }>()
@@ -95,7 +101,11 @@ export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "n
   if (self !== undefined) self[ALONE] = Symbol("no other object has it")
   const shared = c.index % 2 === 1 && shareEqual(args, fn.mutatesParams)
   if (self !== undefined) delete self[ALONE]
-  return { args, situations: [...(shared ? ["aliases" as const] : []), ...callbackSituations(fn, args, c.index), ...(self !== undefined ? ["fields-filled" as const] : fn.name.includes(".") ? ["class-member" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : []), ...([...records.values()].some(({ open }) => open) ? ["untagged-union" as const] : [])] }
+  // An object that a call makes is compared with its picture, and a schema says itself which keys it takes.
+  const further = fn.onObject === true || (fn.schemaDomains ?? []).length > 0 ? undefined : fn.furtherKeys
+  const listed = further?.lists === true && c.index % 5 === 3 && giveListKeys(args, fn.params, codec.types)
+  const hidden = further?.objects === true && c.index % 5 === 4 && fn.effect === undefined ? hiddenKeys(args, fn.params, codec.types, further.names) : []
+  return { args, ...(hidden.length > 0 ? { hidden } : {}), situations: [...(hidden.length > 0 ? ["hidden-key" as const] : []), ...(listed ? ["list-with-keys" as const] : []), ...(shared ? ["aliases" as const] : []), ...callbackSituations(fn, args, c.index), ...(self !== undefined ? ["fields-filled" as const] : fn.name.includes(".") ? ["class-member" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : []), ...([...records.values()].some(({ open }) => open) ? ["untagged-union" as const] : [])] }
 }
 
 /** What the functions that are handed in do in case `index`: in one of three cases they write, in one they read further arguments. */

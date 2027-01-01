@@ -35,6 +35,15 @@ the corpus over the `unknown` carrier `TsLean.Unknown`.
 * G4 (new): `parts[i]!` with a non-canonical index (NaN; `NaN >= len` is `false`) reads `parts[NaN]`, `undefined`, which
   JavaScript then uses as the key `"undefined"`. The model fails there (`getByPathAt_nan_index_fails`). `getByPath` only
   ever starts at `0` and adds `1`, so this is unreachable from the entry point.
+
+## What a hidden key breaks (T-P6-839, Node-checked)
+
+`Object.hasOwn` also finds an own key that is not enumerable, and `TsLean.Unknown` holds none: with
+`o = Object.defineProperty({}, "a", { value: 5 })`, which the model holds as `{}`, `getByPath(o, "a")` is `5` in Node.
+So four theorems are false of such an object, `getByPathAt_obj_step`, `getByPathAt_obj_miss`,
+`getByPathAt_no_prototype` and `getByPath_undefined_value_is_miss`. They rest on the entries
+`a:own-keys.getByPathAt.1` and `a:own-keys.getByPath.1` of the report, which exclude it. T-P6-840 gives `Unknown` its
+hidden keys; then the theorems speak of these objects too and the entries fall away.
 -/
 
 namespace TsLeanProofs.JsonGetByPath

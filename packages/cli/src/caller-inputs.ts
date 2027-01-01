@@ -10,14 +10,15 @@
  * callers of every declaration through which a wrong value comes into the program (T-P6-560).
  *
  * TypeScript itself takes `[3, , 2]` for a list, also as an `unknown`. No program that the front end accepts makes a list with an empty place, so one
- * comes from a caller only, and what takes an `unknown` rests on its callers for that alone (T-P6-764). */
+ * comes from a caller only, and what takes an `unknown` rests on its callers for that (T-P6-764). So it does for a list with a method of its own
+ * (T-P6-839): TypeScript takes `Object.assign([1], { map: () => [] })` for a list, and no accepted program makes one. */
 
 import { isUnknownType, servicesOf, type TsirFunction, type TsirModule, type TsirType, type TsirTypeDecl, metAgain } from "@ts-lean/tsir"
 
 export const CALLERS_ID = "c:callers"
 export const CALLERS_KIND = "caller-input" as const
 export const CALLERS_STATEMENT =
-  "every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). It is assumed of each declaration in `inputs`, for all that it `takes`: a parameter by its name, `this` of a method, a service of an Effect, and what the functions in its result or value are given. The type has to hold for the whole value when the call is made, each field and element of it, and for what a function or a service in it answers. No list in it, or in what they answer, has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`. TypeScript takes both, the model holds both as the second, and `every`, `some`, `filter`, `map` and `reduce` pass over an empty place in Node. This alone is assumed of a value typed `unknown`. A theorem does not speak about a call that breaks this; its `callers` are the declarations it needs this for. A wrong value can also change a constant that holds an object, for whoever reads it later: a theorem with `reads` needs this for each declaration in `state.through` too. Those are the declarations in `inputs`, but not a function that takes only values that are no objects and reaches no such constant; the exported ones of such constants; and what is refused, since it is not known what it takes"
+  "every caller passes values of the declared types; TypeScript does not check this at run time (plain JavaScript, a cast, JSON). It is assumed of each declaration in `inputs`, for all that it `takes`: a parameter by its name, `this` of a method, a service of an Effect, and what the functions in its result or value are given. The type has to hold for the whole value when the call is made, each field and element of it, and for what a function or a service in it answers. No list in it, or in what they answer, has an empty place: `[3, , 2]` is not the same as `[3, undefined, 2]`. TypeScript takes both, the model holds both as the second, and `every`, `some`, `filter`, `map` and `reduce` pass over an empty place in Node. No list, `Map` or `Set` in them has a method of its own: `Object.assign([1], { map: () => [] })` has its own `map`, and so has an object of a class that extends `Array`; Node calls that one, and the model the built-in one. These two alone are assumed of a value typed `unknown`. A theorem does not speak about a call that breaks this; its `callers` are the declarations it needs this for. A wrong value can also change a constant that holds an object, for whoever reads it later: a theorem with `reads` needs this for each declaration in `state.through` too. Those are the declarations in `inputs`, but not a function that takes only values that are no objects and reaches no such constant; the exported ones of such constants; and what is refused, since it is not known what it takes"
 
 /** A declaration that takes values, and what it takes. */
 export interface CallerInput {
@@ -66,7 +67,7 @@ function objects(types: ReadonlyMap<string, TsirTypeDecl>): (type: TsirType) => 
 }
 
 const GIVEN_LATER = "the arguments of the functions it gives back"
-const LISTS_ONLY = "an `unknown`: only that no list in it has an empty place"
+const LISTS_ONLY = "an `unknown`: only that no list in it has an empty place or a method of its own"
 const LISTS_LATER = `${GIVEN_LATER} (${LISTS_ONLY})`
 
 /** What whoever has a value of the type `type` supplies later: the arguments of a function in it, the services of an Effect. `lists`: whether a function in it takes an `unknown`. */

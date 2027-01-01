@@ -11,27 +11,49 @@
  * no record becomes one of the two again, since the translator has no conversion (TSL-E512; `no-prototype-record.test.ts` in `translate`).
  * Whoever adds that conversion must let a record hold such an object here.
  *
- * What comes from OUTSIDE is not refused but assumed: a parameter that code outside can hand something to, and what a call answers that
+ * What comes from OUTSIDE is not refused but assumed: a parameter of any function, and what a call answers that
  * shows no body. Each one that can get to such an `in` is a located `external` assumption, `a:prototype.<declaration>.<n>`.
  *
  * A dictionary is read by key in its own keys (`JsMap.ownGetM`), where Node goes on to the prototype (T-P6-432): `d["x"]` of
  * `Object.create({ x: 1 })` is `1`. So a read by key counts beside the `in`, in the same entry. An object WITHOUT a prototype is read
  * right, so the ones the program makes are not refused for it. */
-import { exprParts, metAgain, pushAll, programTypeTable, stmtParts, type Assumption, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, walkStmts } from "@ts-lean/tsir"
+import { exprParts, isUnknownType, metAgain, pushAll, programTypeTable, stmtParts, type Assumption, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, walkStmts } from "@ts-lean/tsir"
 import { builtinCallOf, canonicalModelId, isDateValueType } from "@ts-lean/tsir/builtins"
-import type { ReachedByName } from "./foreign-writes.ts"
 import type { LateRefusal } from "./diagnostics.ts"
 import { effectOnlyCalls } from "./registry/effect.ts"
 import { partsDeclared, partsWithin } from "./unknown-holders.ts"
 import { writeCallOf } from "./value-sources.ts"
 
+/** A question about the keys of a value: `k in v`, a read by key, `Object.keys(v)`, `Object.values(v)`, `Object.hasOwn(v, k)`. */
+type Question = "in" | "key" | "keys" | "values" | "hasOwn"
+const QUESTIONS: readonly Question[] = ["in", "key", "keys", "values", "hasOwn"]
+
+/** What is followed: plain objects, or lists. Either can be in an `unknown`. */
+type Followed = "objects" | "lists"
+
 /** `k in v` of an `unknown` value (`lowerInOfUnknown`): the object is the first operand. */
 const REFLECT_HAS = canonicalModelId({ owner: "Reflect", member: "has", placement: "static" })
 
-/** Whether `e` is `Object.entries(…)`, the list of the entries of a dictionary, or `Object.keys(…)`, that of its keys: the form takes nothing else. */
-const isObjectList = (e: LibraryCall, member: "entries" | "keys"): boolean => {
+/** Whether `e` is `Object.entries(…)`, `Object.keys(…)`, ... */
+const isObjectMember = (e: LibraryCall, member: "entries" | "keys" | "values" | "hasOwn"): boolean => {
   const ref = builtinCallOf(e)?.ref
   return ref?.owner === "Object" && ref.member === member && ref.placement === "static"
+}
+
+/** The flags of a regular expression that is written at its use; `undefined`: another one. */
+const flagsOf = (e: TsirExpr | null | undefined): string | undefined => {
+  if (e?.k !== "libCall" || e.form !== "RegExp.literal") return undefined
+  const flags = e.args[1]
+  return flags?.k === "lit" && typeof flags.value === "string" ? flags.value : undefined
+}
+
+/** Whether `e` makes a list with the further own keys `index`, `input` and `groups`, or a list of such lists: `exec`, `matchAll`, and a `match`
+ * unless its regular expression is written there with `g` (RegExpBuiltinExec, ECMA-262 §22.2.7.2, steps 23 to 33). */
+const makesListWithKeys = (e: LibraryCall): boolean => {
+  const ref = builtinCallOf(e)?.ref
+  if (ref?.placement !== "instance") return false
+  if (ref.owner === "RegExp") return ref.member === "exec"
+  return ref.owner === "String" && (ref.member === "matchAll" || (ref.member === "match" && flagsOf(e.args[0])?.includes("g") !== true))
 }
 
 /** Does the call hand the function it is given first an element of its receiver, first? */
@@ -49,8 +71,8 @@ type LibraryCall = Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>
 /** A place a value can be in, and the places it can go to from there. */
 class Node {
   readonly to = new Set<Node>()
-  /** What asks this value: an `in`, or a read by key. */
-  asked: { readonly by: "in" | "key"; readonly span: SourceSpan } | undefined
+  /** What asks this value. */
+  asked: { readonly by: Question; readonly span: SourceSpan } | undefined
 }
 
 /** What a call can run: the places of its parameters, and of what it answers. */
@@ -66,10 +88,7 @@ interface Within {
 }
 
 /** The places of the questions a value can get to, in source order. */
-interface Asked {
-  readonly in: readonly string[]
-  readonly key: readonly string[]
-}
+type Asked = Readonly<Record<Question, readonly string[]>>
 
 /** Where a value comes into a declaration: `what` it is, and the place it is in. */
 interface Entry {
@@ -87,7 +106,7 @@ const rootOf = (e: TsirExpr): string | undefined =>
 
 /** The name `d` of `Object.entries(d)` or of `Object.keys(d)`. */
 const listedOf = (e: TsirExpr | null, member: "entries" | "keys"): string | undefined => {
-  if (e === null || e.k !== "libCall" || !isObjectList(e, member)) return undefined
+  if (e === null || e.k !== "libCall" || !isObjectMember(e, member)) return undefined
   const of = e.args[0]
   return of?.k === "var" ? of.ref : undefined
 }
@@ -132,12 +151,15 @@ function ownKeyReads(fn: TsirFunction): readonly TsirExpr[] {
   return reads.filter((read) => read.arr.k === "var" && !changed.has(read.arr.ref) && keyOf(read.index) === read.arr.ref)
 }
 
-class Ways {
-  /** The objects without a prototype that the program makes. */
+/** Where the objects of a program can go, or its lists ({@link Followed}). A list goes another way than an object: a text in a list cannot be the
+ * list, and `[...xs]` is another one. So each of the two is followed by itself. */
+export class Ways {
+  /** What the program makes that the model holds with other keys than Node: the objects without a prototype, or the lists with further own keys. */
   readonly made: Entry[] = []
   /** The values from outside. */
   readonly outside: Entry[] = []
   readonly #types: ReturnType<typeof programTypeTable>
+  readonly #followed: Followed
   readonly #functions = new Map<string, TsirFunction>()
   readonly #places = new Map<string, Node>()
   readonly #carries = new WeakMap<TsirType, boolean>()
@@ -150,13 +172,15 @@ class Ways {
   /** The reads by key that ask nothing of a prototype. */
   readonly #own = new Set<TsirExpr>()
 
-  constructor(program: TsirProgram, reachedByName?: ReachedByName) {
+  /** `isGiven`: whether the parameters of every function have a value from outside. A theorem can be about a function that nobody outside reaches, and it
+   * speaks of every value of the type. */
+  constructor(program: TsirProgram, followed: Followed, isGiven = false) {
+    this.#followed = followed
     this.#types = programTypeTable(program.modules)
     for (const module of program.modules) for (const fn of module.functions) this.#functions.set(fn.id, fn)
     for (const module of program.modules) {
       for (const fn of module.functions) for (const read of ownKeyReads(fn)) this.#own.add(read)
-      const kept = [...module.functions, ...module.constants]
-      for (const fn of module.functions) if (reachedByName?.(fn, kept) !== undefined) this.#given(fn.id, fn.span, fn.params)
+      if (isGiven) for (const fn of module.functions) this.#given(fn.id, fn.span, fn.params)
       for (const fn of module.functions) this.#stmts(fn.body, { owner: fn.id, answer: this.#place(fn.id, "") })
       for (const constant of module.constants) {
         const node = this.#place("", constant.id)
@@ -172,7 +196,7 @@ class Ways {
     return node
   }
 
-  /** Can a value of `type` be, or hold, a plain object with string keys or an `unknown` value? A part that several paths lead to
+  /** Can a value of `type` be, or hold, what is followed (a plain object with string keys, or a list) or an `unknown` value? A part that several paths lead to
    * is asked about once (T-P6-382): a first `true` ends the walk. */
   #canHold(type: TsirType): boolean {
     const met = new Set<string | object>()
@@ -194,13 +218,16 @@ class Ways {
         case "fn":
           break
         case "array":
-        case "set":
         case "tuple":
+          if (this.#followed === "lists") return true
+          pushAll(open, partsWithin(at))
+          break
+        case "set":
         case "option":
           pushAll(open, partsWithin(at))
           break
         case "map":
-          if (at.plain === true) return true
+          if (at.plain === true && this.#followed === "objects") return true
           pushAll(open, partsWithin(at))
           break
         case "ref": {
@@ -269,7 +296,6 @@ class Ways {
         const fn = this.#functions.get(e.ref)
         if (fn !== undefined) this.#open(this.#runs(fn.id, fn.params, this.#place(fn.id, "")))
         else from(this.#place(within.owner, e.ref))
-        if (fn !== undefined) this.#given(fn.id, fn.span, fn.params)
         return node
       }
       case "libConst":
@@ -300,6 +326,13 @@ class Ways {
       case "extCall":
         this.#library(e, node, from, within)
         return node
+      case "array":
+        for (const { k, value } of e.items) {
+          const part = this.#visit(value, within)
+          // `[...xs]` is a new list: of `xs` it has the elements alone.
+          if (k === "item" || value.type.k !== "array" || this.#holds(value.type.elem)) from(part)
+        }
+        return node
       default:
         this.#readByKey(e, within)
         for (const part of exprParts(e)) from(this.#visit(part as TsirExpr, within))
@@ -321,7 +354,7 @@ class Ways {
   /** `d[k]` and `d.x` of a dictionary. The model stops at a name of `Object.prototype` that is no own key, so a read of one proves nothing
    * (`d.toString` is refused, TSL-E214). */
   #readByKey(e: TsirExpr, within: Within): void {
-    if ((e.k !== "index" && e.k !== "field") || this.#own.has(e)) return
+    if (this.#followed !== "objects" || (e.k !== "index" && e.k !== "field") || this.#own.has(e)) return
     const of = e.k === "index" ? e.arr : e.obj
     if (!this.#isDictionary(of.type)) return
     if (e.k === "index" && e.index.k === "lit" && typeof e.index.value === "string" && Object.hasOwn(Object.prototype, e.index.value)) return
@@ -334,7 +367,7 @@ class Ways {
     const resolved = this.#types.resolve(type)
     return resolved.k === "type" && this.#isDictionary(resolved.ty)
   }
-  #ask(e: TsirExpr, by: "in" | "key", span: SourceSpan, within: Within): void {
+  #ask(e: TsirExpr, by: Question, span: SourceSpan, within: Within): void {
     const asked = new Node()
     asked.asked = { by, span }
     this.#visit(e, within).to.add(asked)
@@ -374,10 +407,18 @@ class Ways {
     const written = writeCallOf(e)?.operand
     const root = written === undefined || written === null ? undefined : rootOf(written)
     if (root !== undefined) inside.to.add(this.#place(within.owner, root))
-    if (builtin.row.facts.nullPrototype) {
+    if (this.#followed === "objects" ? builtin.row.facts.nullPrototype : makesListWithKeys(e)) {
       this.made.push({ decl: within.owner, span: e.span, what: `\`${builtin.ref.owner}.${builtin.ref.member}\``, node })
     }
-    if (e.k === "libCall" && e.model === REFLECT_HAS && e.args[0] !== undefined) this.#ask(e.args[0], "in", e.span, within)
+    const [of] = e.args
+    if (of === undefined) return
+    if (e.k === "libCall" && e.model === REFLECT_HAS) this.#ask(of, "in", e.span, within)
+    // Of a dictionary they are answered as Node does: a hidden key is in neither list, and `Object.hasOwn` of one is refused.
+    if (!isUnknownType(of.type)) return
+    if (isObjectMember(e, "hasOwn")) this.#ask(of, "hasOwn", e.span, within)
+    if (this.#followed === "objects") return
+    if (isObjectMember(e, "keys")) this.#ask(of, "keys", e.span, within)
+    if (isObjectMember(e, "values")) this.#ask(of, "values", e.span, within)
   }
 
   #stmts(statements: readonly TsirStmt[], within: Within): void {
@@ -407,10 +448,14 @@ class Ways {
     for (const node of met) for (const next of node.to) met.add(next)
     const asked = [...met].flatMap((node) => (node.asked === undefined ? [] : [node.asked]))
     asked.sort(({ span: a }, { span: b }) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.start - b.start))
-    const places = (by: "in" | "key"): readonly string[] => [...new Set(asked.filter((one) => one.by === by).map(({ span }) => `${span.file}:${span.line}`))]
-    return { in: places("in"), key: places("key") }
+    const places = (by: Question): readonly string[] => [...new Set(asked.filter((one) => one.by === by).map(({ span }) => `${span.file}:${span.line}`))]
+    return Object.fromEntries(QUESTIONS.map((by) => [by, places(by)])) as unknown as Asked
   }
 }
+
+/** What no plain object in the value may have: the model knows the keys of an object that `Object.keys` gives, and no other. `by`: what asks. */
+export const hidden = (by: string): string =>
+  `no own key of it is hidden (not enumerable): \`Object.defineProperty({}, "k", { value: 2 })\` has the key \`k\`, which the model does not hold, and breaks every claim that rests on that ${by}`
 
 /** What the entry of a value says: the questions it can get to, and what each needs of the prototype. An `in` needs `Object.prototype`
  * itself; a read by key needs only that no key comes from the prototype. */
@@ -418,10 +463,10 @@ function noteOf(what: string, asked: Asked): string {
   const gets = [...(asked.in.length > 0 ? [`the \`in\` at ${asked.in.join(", ")}`] : []), ...(asked.key.length > 0 ? [`the read by key at ${asked.key.join(", ")}`] : [])]
   const needs = [
     ...(asked.in.length > 0
-      ? ["every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`"]
+      ? ["every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`", `it is also assumed that ${hidden("`in`")}`]
       : []),
     ...(asked.key.length > 0
-      ? ["every plain object in it, however deep, is assumed to get no key from its prototype: `Object.create({ x: 1 })`, whose prototype has the key `x`, breaks every claim that rests on that read, and so does a key added to `Object.prototype`; an object with no prototype at all, `Object.create(null)`, does not break that read"]
+      ? ["every plain object in it, however deep, is assumed to get no key from its prototype: `Object.create({ x: 1 })`, whose prototype has the key `x`, breaks every claim that rests on that read, and so does a key added to `Object.prototype`; an object with no prototype at all, `Object.create(null)`, does not break that read", ...(asked.in.length > 0 ? [] : [`it is also assumed that ${hidden("read")}`])]
       : []),
   ]
   return `prototype of a value from outside (EL-COMP-007 §10, ASSUMED): ${what} can get to ${gets.join(" and to ")}; ${needs.join("; ")}`
@@ -429,7 +474,7 @@ function noteOf(what: string, asked: Asked): string {
 
 /** The declarations of `program` that make an object without a prototype which an `in` of an `unknown` value can be asked about. */
 export function noPrototypeRefusals(program: TsirProgram): readonly LateRefusal[] {
-  const ways = new Ways(program)
+  const ways = new Ways(program, "objects")
   return ways.made.flatMap(({ decl, span, what, node }) => {
     const [asked] = ways.asked(node).in
     if (asked === undefined) return []
@@ -439,24 +484,36 @@ export function noPrototypeRefusals(program: TsirProgram): readonly LateRefusal[
 }
 
 /** The assumptions of `program` about the prototype of what comes from outside it, by module path. */
-export function prototypeAssumptions(program: TsirProgram, reachedByName: ReachedByName): ReadonlyMap<string, readonly Assumption[]> {
-  const ways = new Ways(program, reachedByName)
-  const notes = new Map<string, { readonly span: SourceSpan; readonly note: string }[]>()
-  for (const { decl, span, what, node } of ways.outside) {
+export function prototypeAssumptions(program: TsirProgram): ReadonlyMap<string, readonly Assumption[]> {
+  const ways = new Ways(program, "objects", true)
+  return entriesOf(program, PROTOTYPE_PREFIX, ways.outside.flatMap(({ decl, span, what, node }) => {
     const asked = ways.asked(node)
-    if (asked.in.length === 0 && asked.key.length === 0) continue
-    const note = noteOf(what, asked)
+    return asked.in.length === 0 && asked.key.length === 0 ? [] : [{ decl, span, note: noteOf(what, asked) }]
+  }))
+}
+
+interface Note {
+  readonly decl: string
+  readonly span: SourceSpan
+  readonly note: string
+}
+
+/** The entries `<prefix><declaration>.<n>` of `found`, by module path: those of a declaration in source order, each once. */
+export function entriesOf(program: TsirProgram, prefix: `a:${string}.`, found: readonly Note[]): ReadonlyMap<string, readonly Assumption[]> {
+  const notes = new Map<string, Note[]>()
+  for (const one of found) {
+    const { decl, span, note } = one
     const known = notes.get(decl) ?? []
-    if (!known.some((one) => one.note === note && one.span.start === span.start)) notes.set(decl, [...known, { span, note }])
+    if (!known.some((one) => one.note === note && one.span.start === span.start)) notes.set(decl, [...known, one])
   }
   const out = new Map<string, readonly Assumption[]>()
   for (const module of program.modules) {
-    const found: Assumption[] = []
+    const entries: Assumption[] = []
     for (const decl of [...module.functions, ...module.constants]) {
       const own = (notes.get(decl.id) ?? []).sort((a, b) => a.span.start - b.span.start)
-      pushAll(found, own.map(({ span, note }, i): Assumption => ({ id: `${PROTOTYPE_PREFIX}${decl.name}.${i + 1}`, k: "external", span, note })))
+      pushAll(entries, own.map(({ span, note }, i): Assumption => ({ id: `${prefix}${decl.name}.${i + 1}`, k: "external", span, note })))
     }
-    if (found.length > 0) out.set(module.path, found)
+    if (entries.length > 0) out.set(module.path, entries)
   }
   return out
 }

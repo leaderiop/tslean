@@ -34,6 +34,7 @@ import { dateReliances, localTimeReliances, realmAssumptions, REALM_EIGHT, REALM
 import { caughtOverflows } from "./caught-overflow.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
 import { noPrototypeRefusals, prototypeAssumptions } from "./no-prototype.ts"
+import { ownKeyAssumptions, ownKeyRefusals } from "./own-keys.ts"
 import { EFFECT_APPLICATIONS, effectAssumptions, schemaInputDomains, type SchemaInputDomain } from "./adapters/effect.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { clockRefusals, refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -218,6 +219,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       refuseAfterLowering(program, outcomes, clockRefusals(program).map((r) => ({ decl: r.decl, code: "TSL-E214", message: `line ${r.span.line}: ${r.message}`, span: r.span })))
       // An object without a prototype that the program makes and could ask `k in v` (T-P6-421), judged on the same program.
       refuseAfterLowering(program, outcomes, noPrototypeRefusals(program))
+      // A list with further own keys that the program makes and could ask for its keys (T-P6-839).
+      refuseAfterLowering(program, outcomes, ownKeyRefusals(program))
       // The declared exact boundaries (`//@ exact <param>`, T-P3-11) feed
       // R-Exact, so they are scanned before the passes run.
       const files = new Map(project.sourceFiles.map((file) => [relPathOf(options.repoRoot, file.fileName), file]))
@@ -337,7 +340,9 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const byName = reachedInSource(files, options.repoRoot)
       const foreignWrites = foreignWriteAssumptions(program, EFFECT_APPLICATIONS, byName, () => writersNotVerified(program, project, outcomes, options.repoRoot), classesInSource(files, options.repoRoot, classFieldsDefined(project.program) === true), new Set(outcomes.flatMap((o) => (o.receiver === true ? [o.decl] : []))), believed, givenExports)
       // Every value from outside that an `in` of an `unknown` value can ask: its prototype (T-P6-421).
-      const prototypes = prototypeAssumptions(program, byName)
+      const prototypes = prototypeAssumptions(program)
+      // And every one whose own keys are asked (T-P6-839).
+      const ownKeys = ownKeyAssumptions(program)
       // Every use of a constructor that a package of the project was given, and of what a write changes whose target the source does not show (T-P6-490).
       const { unshown } = builtIns
       const stateful = unshown.receiving.length === 0 && unshown.loading.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, placesOf(unshown))
@@ -376,6 +381,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         pushAll(assumptions, functionInputs.get(module.path) ?? [])
         pushAll(assumptions, foreignWrites.get(module.path) ?? [])
         pushAll(assumptions, prototypes.get(module.path) ?? [])
+        pushAll(assumptions, ownKeys.get(module.path) ?? [])
         pushAll(assumptions, early.get(module.path) ?? [])
         pushAll(assumptions, keyedReadAssumptions(module, keyedReads))
         pushAll(assumptions, ofBuiltIns.filter((assumption) => assumption.span.file === module.path))

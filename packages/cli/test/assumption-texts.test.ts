@@ -233,6 +233,10 @@ export const go = () => { const s = new Session(); s.connect(); s.post("Debugger
     files: one('export const f = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v) ? "toString" in v : true'), holds: "return M.f({})",
     breaks: "return M.f(Object.create(null))", words: "exactly `Object.prototype` as its prototype", why: "the object has no prototype",
   },
+  "own-keys": {
+    files: one('export const f = (v: unknown): boolean => (typeof v === "object" && v !== null ? Object.keys(v).length === 1 : true)'), holds: 'return M.f(["a"])',
+    breaks: 'return M.f("a".match(/a/))', words: "no own key but its elements and `length`", why: "the list has the keys of a match too",
+  },
   "keyed-reads": {
     files: {
       "a.ts": "export const S: { readonly v: number } = { v: 1 }\nexport const f = (): number => S.v\n",

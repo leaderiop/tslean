@@ -18,6 +18,7 @@
     "keys.ts",
     "members.ts",
     "numbers.ts",
-    "orders.ts"
+    "orders.ts",
+    "own-keys.ts"
   ]
 }

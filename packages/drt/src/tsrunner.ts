@@ -1,3 +1,4 @@
+import type { HiddenKeys } from "./own-keys.ts"
 import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -125,6 +126,8 @@ export interface TsCall {
   readonly kind: "function" | "constant"
   readonly async: boolean
   readonly args: readonly unknown[]
+  /** Hidden keys of objects in `args`, which the worker adds before the call: no copy keeps one (T-P6-839). */
+  readonly hidden?: readonly HiddenKeys[]
   /** The LAST argument is the list of a REST parameter (`tsir/0.6`, T-CHK-25): the runner calls the export with the list SPREAD
    * (`target(...fixed, ...list)`), as the source's own callers do, not with the list as one value. The reply keeps `args`
    * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
@@ -831,6 +834,7 @@ async function drain() {
       let isMade = call.objects === undefined
       try {
         if (!isMade) await during(call.id, () => makeObjects(call.args, call.objects, ours))
+        for (const { of, names, value } of call.hidden ?? []) for (const name of names) Object.defineProperty(of, name, { value, writable: true, enumerable: false, configurable: true })
         isMade = true
         try {
           const target = exportOf(mod, call, (made) => { before = pictureOf(made); return object = made })

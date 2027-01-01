@@ -339,7 +339,7 @@
     {
       "id": "a:prototype.hasKey.1",
       "k": "external",
-      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`",
+      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`; it is also assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `in`",
       "span": {
         "column": 23,
         "end": 2167,
@@ -351,7 +351,7 @@
     {
       "id": "a:prototype.hasToString.1",
       "k": "external",
-      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:42; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`",
+      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:42; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`; it is also assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `in`",
       "span": {
         "column": 28,
         "end": 2295,
@@ -363,7 +363,7 @@
     {
       "id": "a:prototype.hasUndefined.1",
       "k": "external",
-      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`",
+      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`; it is also assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `in`",
       "span": {
         "column": 29,
         "end": 7939,
@@ -375,13 +375,157 @@
     {
       "id": "a:prototype.standardNames.1",
       "k": "external",
-      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`",
+      "note": "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`; it is also assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `in`",
       "span": {
         "column": 30,
         "end": 2724,
         "file": "apps/unknown-questions.ts",
         "line": 48,
         "start": 2658
+      }
+    },
+    {
+      "id": "a:own-keys.hasKey.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
+      "span": {
+        "column": 23,
+        "end": 2167,
+        "file": "apps/unknown-questions.ts",
+        "line": 41,
+        "start": 2065
+      }
+    },
+    {
+      "id": "a:own-keys.hasToString.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:42; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
+      "span": {
+        "column": 28,
+        "end": 2295,
+        "file": "apps/unknown-questions.ts",
+        "line": 42,
+        "start": 2195
+      }
+    },
+    {
+      "id": "a:own-keys.hasUndefined.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
+      "span": {
+        "column": 29,
+        "end": 7939,
+        "file": "apps/unknown-questions.ts",
+        "line": 120,
+        "start": 7879
+      }
+    },
+    {
+      "id": "a:own-keys.keysOf.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.keys` at apps/unknown-questions.ts:54; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
+      "span": {
+        "column": 23,
+        "end": 3354,
+        "file": "apps/unknown-questions.ts",
+        "line": 54,
+        "start": 3260
+      }
+    },
+    {
+      "id": "a:own-keys.nullValue.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.hasOwn` at apps/unknown-questions.ts:58; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that; of every plain object in it, however deep, it is assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `Object.hasOwn`",
+      "span": {
+        "column": 26,
+        "end": 7526,
+        "file": "apps/unknown-questions.ts",
+        "line": 115,
+        "start": 7469
+      }
+    },
+    {
+      "id": "a:own-keys.ownsFirst.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.hasOwn` at apps/unknown-questions.ts:53; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that; of every plain object in it, however deep, it is assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `Object.hasOwn`",
+      "span": {
+        "column": 26,
+        "end": 3237,
+        "file": "apps/unknown-questions.ts",
+        "line": 53,
+        "start": 3152
+      }
+    },
+    {
+      "id": "a:own-keys.ownsKey.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.hasOwn` at apps/unknown-questions.ts:50; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that; of every plain object in it, however deep, it is assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `Object.hasOwn`",
+      "span": {
+        "column": 24,
+        "end": 2897,
+        "file": "apps/unknown-questions.ts",
+        "line": 50,
+        "start": 2803
+      }
+    },
+    {
+      "id": "a:own-keys.ownsLength.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.hasOwn` at apps/unknown-questions.ts:52; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that; of every plain object in it, however deep, it is assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `Object.hasOwn`",
+      "span": {
+        "column": 27,
+        "end": 3126,
+        "file": "apps/unknown-questions.ts",
+        "line": 52,
+        "start": 3036
+      }
+    },
+    {
+      "id": "a:own-keys.ownsUndefined.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.hasOwn` at apps/unknown-questions.ts:50; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that; of every plain object in it, however deep, it is assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `Object.hasOwn`",
+      "span": {
+        "column": 30,
+        "end": 7850,
+        "file": "apps/unknown-questions.ts",
+        "line": 119,
+        "start": 7789
+      }
+    },
+    {
+      "id": "a:own-keys.ownValue.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.hasOwn` at apps/unknown-questions.ts:58; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that; of every plain object in it, however deep, it is assumed that no own key of it is hidden (not enumerable): `Object.defineProperty({}, \"k\", { value: 2 })` has the key `k`, which the model does not hold, and breaks every claim that rests on that `Object.hasOwn`",
+      "span": {
+        "column": 25,
+        "end": 3653,
+        "file": "apps/unknown-questions.ts",
+        "line": 58,
+        "start": 3560
+      }
+    },
+    {
+      "id": "a:own-keys.standardNames.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
+      "span": {
+        "column": 30,
+        "end": 2724,
+        "file": "apps/unknown-questions.ts",
+        "line": 48,
+        "start": 2658
+      }
+    },
+    {
+      "id": "a:own-keys.valuesOf.1",
+      "k": "external",
+      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.values` at apps/unknown-questions.ts:55; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
+      "span": {
+        "column": 25,
+        "end": 3476,
+        "file": "apps/unknown-questions.ts",
+        "line": 55,
+        "start": 3379
       }
     },
     {

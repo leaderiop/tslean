@@ -1505,6 +1505,13 @@ failure, §8.1):
   whose arguments hold a fraction, `-0`, a subnormal number, an integer that is
   not safe, or a key that holds `undefined`. Most fractions are outside the
   model; the counts show it.
+- **Own keys that no request says (T-P6-839).** In one of five cases every list among the arguments has the further own keys `index`, `input`
+  and `groups` in Node, as a match has (`list-with-keys`); in another one every dictionary and every plain object typed `unknown` has hidden ones,
+  each text that the module writes or the call is given (`hidden-key`). The model has neither (EL-COMP-007 §10), so an answer that depends on
+  one is a divergence. A case has the first only where the declaration, and the constructor that makes its object, have no entry `a:own-keys.<name>.<n>`, and the
+  second where they have no `a:prototype.<name>.<n>` either: a declaration that should have an entry and has none is found. The worker adds the
+  hidden keys, since no copy keeps one. Not for an argument that an Effect schema draws, a member that is called on an object of the program, and, of hidden
+  keys, an Effect function and a dictionary whose values are objects.
 - **Functions that a caller hands in (T-P6-610).** A function value has no form (§7.3). For
   a parameter that is a function, or a function or `undefined`, the request holds three answers and a text,
   which are an ordinary value (a tuple). Both sides call the declaration with a function that gives one of them.
