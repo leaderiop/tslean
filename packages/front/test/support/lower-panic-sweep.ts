@@ -775,7 +775,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "library-signature": ["typeAt", "propertyNamed", "baseConstraint", "libraryTypeName", "stringLiteralText", "symbolAt", "resolveAll"],
   "panic-predicates": ["propertyNamed", "typeOfSymbol", "unionParts", "typeText", "shorthandValueSymbol", "symbolAt", "intersectionParts"],
   "panic-changed-built-in/given": ["propertyNamed", "baseConstraint", "isAssignable", "indexInfos", "tupleElements", "typeArguments", "properties", "resolveAll", "literalsAsKinds", "primitiveType", "nonNullable", "typeSymbol"],
-  "panic-node-lacks": ["propertyNamed", "baseConstraint"],
+  "panic-node-lacks": ["resolveAll", "propertyNamed", "baseConstraint"],
   "panic-exports-object": ["resolveAll", "symbolAt", "canonicalSymbol", "shorthandValueSymbol", "typeOfSymbol", "properties", "typesAt", "unionParts", "typeSymbol"],
   "panic-unread-code": ["canonicalSymbol", "resolveAll", "symbolAt", "typeAt", "unionParts", "callSignatures"],
   "panic-nameless-signature": ["resolveAll"],
