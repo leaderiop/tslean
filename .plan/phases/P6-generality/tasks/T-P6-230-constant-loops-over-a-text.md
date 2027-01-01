@@ -3,7 +3,7 @@ id: T-P6-230
 title: "A module constant whose run loops over a text with `for…of` is refused as undecided"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T05:05Z
 size: S
@@ -77,3 +77,8 @@ is refused `TSL-E502`: "`for…of` over a value that is neither an array nor a s
 - **Not run:** the whole suites of the translator, cli and drt; `pnpm check`. They come from the landing place.
 - **Evidence:** commits a9110feae, b47ceec02
 - **Flakes:** none
+
+### 2027-01-01T10:59Z · obj-O6 · review → done (code head f39e00641, where the branch stands on main with three others)
+- **Reviewed together with T-P6-236,** whose branch it shares: my finding, my own programs, what I read and what I did not, and the numbers of the gate stand in the `done` of T-P6-236. The first version of both tasks, up to 2b842d945, was reviewed by ab8aa09ce4c03d8c2, who said yes.
+- **Not run by me:** its test file, the 710 generated constants and the mutants; those numbers are the author's.
+- **Open:** none beyond those of T-P6-236.

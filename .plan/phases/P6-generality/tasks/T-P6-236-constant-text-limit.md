@@ -3,7 +3,7 @@ id: T-P6-236
 title: "A constant that reads a text of 1201 to 4000 bytes is refused, and Lean computes it"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T05:05Z
 size: S
@@ -129,3 +129,13 @@ Added 2026-12-26 by wf182-impl-T-P6-234: a concatenation is refused without need
 - **Known limit:** the name of a field, a tag, and the pattern of a regular expression are printed without a look at the program, so one of them over 64 bytes is always in pieces of 8. The count is right there; one of near 30000 bytes would fail in Lean.
 - **Review:** yes by a7fb9eca0ca867727 at 713126aef, for the part from 2b842d945 on; the part before it by ab8aa09ce4c03d8c2.
 - **After the review:** `source-readers` was red on 713126aef: `expr/lit.ts` imported `model-run.ts`, a cycle of value imports, and the new test was not in `SPAWNING_TESTS`. The literal asks `ctx.emit.text` now (`scope.ts#Emitters`), and nothing that is printed changes.
+
+### 2027-01-01T10:59Z · obj-O6 · review → done (code head f39e00641, where the branch stands on main with three others)
+- **Read:** ab8aa09ce4c03d8c2 read both tasks up to 2b842d945 and said yes. I read everything from there on: the one budget, the short pieces, the repair, 9a929bfbe (24289e7d6 in the tree of the place) and f39e00641. The twelve commits are the same in that tree (range-diff).
+- **One finding, at 5c817322d, repaired from 713126aef on:** every text over 64 bytes was in pieces of 8, also where no run reads it. Lean rejected a plain text of 32000 bytes, and 1000 texts of 300 bytes took it 15.0 s where main took 2.8 s.
+- **Own measurements at 5c817322d:** the largest constant that is admitted, for 25 shapes, each alone in Lean. The dearest takes 5.6 s of Lean's own time and 3.5 s of the system's. No shape went far over the budget.
+- **Own programs at 713126aef:** a text of 40000 bytes in 14 more places; Lean accepts all that I could run, and one, a field, I only looked at. A plain text of 200000 bytes takes 2.6 s (2.5 s on main). Two lists of 1000 texts are emitted as on main. At 9a929bfbe the types are clean, and 15 programs are emitted as before that commit.
+- **The gate was red in one test, repaired by f39e00641:** the budget refused `templateLength` in the nested form, which is the control of `concatenation-of-many-parts.test.ts`, so Lean was not asked. The budget is off in that form only, and the control still asks for `maximum recursion depth` at each name. I read it and did not run it; the author reports the file green, 10 of 10.
+- **Gate of landing place 2 on 039dde16b (main ee4b98b33 with T-P6-487, 502, 728, 230 and 236), as the place reported it:** 25 checks green and one red, translate, in that one test only. Front 406 files, translate 464, cli 128, drt 51. `changed-built-in-table`, `cli/drt.test.ts` and `heavy-queue.test.ts` were red once and green when repeated (the first two by a time limit). The checks that come after a red one, `recorded-tsir` among them, did not run there; the place runs them on e55f11837 (main a670a5fed with the five tasks and f39e00641) and merges only when they are green. This entry was written before they ended.
+- **Not run by me:** the test files, the mutants, goldens, corpus and the whole suites. Nobody ran `pnpm check` or mutation tests by Stryker.
+- **Open:** the known limit above (a field's name, a tag or a pattern near 30000 bytes). One number about 2000 times in a `Set` took 21.4 thousand million instructions where the budget promises 18, measured on the base of T-P6-818; T-P6-820 is filed for it.
