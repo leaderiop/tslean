@@ -12,11 +12,16 @@ depends_on: [T-P6-334]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr/callback-place.ts"
+  - "packages/front/src/lower/expr/demanded-type.ts"
+  - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/test/any-given-back-by-a-callback.test.ts"
+  - "spec/changes/CCR-EL-825.md"
   - "packages/front/test/element-of-narrowed-unknown.test.ts"
   - "packages/front/test/fixtures/element-of-narrowed-unknown/refused.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
+ccr: CCR-EL-825
 ---
 
 # T-P6-487 — A callback that gives an `any` back, at any depth, is refused for the `any`
