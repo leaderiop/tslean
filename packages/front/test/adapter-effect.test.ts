@@ -17,7 +17,7 @@ import { mapEffectType, NEVER, serviceTable } from "../src/adapters/effect-types
 import { embedsError, embedsRequirements } from "../src/adapters/effect.ts"
 import { boundedToolchain, resolveLake } from "../../cli/src/lean/start.ts"
 import type { LeanRun } from "../../cli/src/lean/start.ts"
-import { extractCached } from "./support/extract-cache.ts"
+import { corpusGoldens } from "./support/corpus-goldens.ts"
 import { FALSE_GUARD, expectRejected } from "../../translate/test/support/rejected.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
@@ -441,14 +441,13 @@ describe("T-P5-02 the 15 Effect fixtures", () => {
     for (const decl of WITHHELD) expect(x.outcomes.find((o) => o.decl === decl)?.status, decl).toBe("extracted")
   })
 
-  it("the production extraction withholds none of them (T-P5-03b, T-P6-72): only the documented refusals, with no E213 left", { timeout: 60000 }, async () => {
-    const x = await extractCached("tsconfig.json", resolve(repositoryRoot(), "fixtures"))
-    const refused = Object.fromEntries(x.outcomes.filter((o) => o.status === "refused" && inEffectFixture(o.decl)).map((o) => [o.decl, [...o.codes]]))
+  it("the production extraction withholds none of them (T-P5-03b, T-P6-72): only the documented refusals, with no E213 left", () => {
+    const { manifest, statusOf } = corpusGoldens()
+    const refused = Object.fromEntries(manifest.refused.filter((o) => inEffectFixture(o.decl)).map((o) => [o.decl, [...o.codes]]))
     // T-P6-72: `signaturesFor` hands its `query` record to the port operation, which R-External (EL-COMP-007 §9) judges
     // by the Layer binding's ASSUMED contract (recorded at the call), so it and `signatureCount` extract: no masked verdict is left.
     expect(refused).toEqual(DOCUMENTED)
-    for (const decl of WITHHELD) expect(x.outcomes.find((o) => o.decl === decl)?.status, decl).toBe("extracted")
-    expect(x.outcomes.filter((o) => inEffectFixture(o.decl) && o.codes.includes("TSL-E213" as never))).toEqual([])
+    for (const decl of WITHHELD) expect(statusOf(decl), decl).toBe("extracted")
   })
 })
 

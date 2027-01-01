@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { SCHEMA_VERSION, decodeTsirProgram } from "@ts-lean/tsir"
+import { corpusGoldens } from "./support/corpus-goldens.ts"
 import { extractCached } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
@@ -87,12 +88,13 @@ describe("extractProgram module fixtures", () => {
 })
 
 describe("extractProgram on the repository corpus project", () => {
-  // T-M0-21: one full-corpus extraction (measured 2.6 s wall / ~2.5 s CPU at
-  // load 95; ~4.7 s user CPU for the whole file incl. module load). The
-  // global 5 s limit stays; this test states its own budget explicitly.
-  it("produces a TsirProgram that validates against the tsir schema", { timeout: 30000 }, async () => {
-    const { program } = await extractCached("fixtures/tsconfig.json", repositoryRoot())
-    expect(program.schemaVersion).toBe(SCHEMA_VERSION)
+  // The modules are those of the goldens (T-P6-865), which are decoded one by one there and here as one program. What stands around the
+  // modules of a program is that of a small one, extracted here.
+  it("produces a TsirProgram that validates against the tsir schema", async () => {
+    const small = (await extractCached(MODULE_TSCONFIG, repositoryRoot())).program
+    expect(() => decodeTsirProgram(small)).not.toThrow()
+    const program = { ...small, modules: corpusGoldens().modules }
+    expect([small.schemaVersion, corpusGoldens().manifest.schemaVersion]).toEqual([SCHEMA_VERSION, SCHEMA_VERSION])
     expect(() => decodeTsirProgram(program)).not.toThrow()
     expect(program.modules.length).toBeGreaterThan(0)
     // All-or-nothing per declaration means a module whose every declaration

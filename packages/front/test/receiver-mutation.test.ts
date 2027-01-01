@@ -8,6 +8,7 @@ import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { admittedInteriorAssignments, admittedLocalBuilders, findInteriorAssignments, findReceiverMutations, rebuildUnionWrites, recordWrittenValue, refuseReceiverMutation, uncarriedWriteRefusal } from "../src/lower/receiver-mutation.ts"
 import { localSourceName } from "../src/tsir-scope.ts"
 import { extractProgram } from "../src/extract.ts"
+import { corpusGoldens } from "./support/corpus-goldens.ts"
 import { extractCached, memoInTests, type Extraction } from "./support/extract-cache.ts"
 import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"
 import { programConfig } from "./support/program-config.ts"
@@ -296,11 +297,7 @@ describe("T-P0-48 admittedInteriorAssignments, one condition at a time", () => {
 })
 
 describe("T-P0-47 the corpus", () => {
-  const root = repositoryRoot()
-  let program!: Extraction["program"], outcomes!: Extraction["outcomes"]
-  beforeEach(async () => {
-    ;({ program, outcomes } = await extractCached("tsconfig.json", resolve(root, "fixtures")))
-  })
+  const { manifest, modules, statusOf } = corpusGoldens()
 
   it("refuses no corpus declaration with TSL-E313: the explicit stacks take their elements out (T-P0-79) and extract (T-P0-75); both copies of groupByHead extract (T-P2-31)", () => {
     // roleNames (T-P0-31) and flattenPermissions (T-P0-74) walk an explicit stack: `const current = stack.pop()` was the
@@ -310,8 +307,8 @@ describe("T-P0-47 the corpus", () => {
     // acyclic graph, and the lowering drops it (`lower/visited-set.ts`, spec 007 §5a). exceedsJsonDepth's stack of
     // frames extracts. T-P2-31: both copies of groupByHead are owned local Map builders, and flattenAll's `keys.add(k)` an
     // owned local Set builder; flattenAll calls flattenPermissions, so it extracts with it.
-    expect(outcomes.filter((o) => o.codes.includes("TSL-E313")).map((o) => o.decl)).toEqual([])
-    expect(program.diagnostics.filter((d) => d.code === "TSL-E313")).toEqual([])
+    expect(manifest.refused.filter((r) => r.codes.includes("TSL-E313")).map((r) => r.decl)).toEqual([])
+    expect(manifest.errorDiagnostics.filter((d) => d.code === "TSL-E313")).toEqual([])
     for (const decl of [
       "v:apps/field-path-project.ts#groupByHead",
       "v:apps/group-by-head.ts#groupByHead",
@@ -320,13 +317,13 @@ describe("T-P0-47 the corpus", () => {
       "v:apps/iterative-role-names.ts#flattenAll",
       "v:apps/iterative-role-names.ts#roleNames",
     ]) {
-      expect(outcomes.find((o) => o.decl === decl), decl).toMatchObject({ status: "extracted", codes: [] })
+      expect(statusOf(decl), decl).toBe("extracted")
     }
-    expect(program.diagnostics.filter((d) => d.code === "TSL-E304" && d.span.file === "apps/iterative-role-names.ts")).toEqual([])
+    expect(manifest.errorDiagnostics.filter((d) => d.code === "TSL-E304" && d.span.file === "apps/iterative-role-names.ts")).toEqual([])
   })
 
   it("finds no receiver mutation left in any extracted declaration (the census of fresh storage is in value-sources.test.ts)", () => {
-    for (const module of program.modules) {
+    for (const module of modules) {
       for (const fn of module.functions) {
         // The same walk the lowering uses must agree that nothing is left.
         expect(findReceiverMutations(fn.body), fn.id).toEqual([])

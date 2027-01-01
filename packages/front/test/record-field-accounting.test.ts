@@ -5,6 +5,7 @@ import type { TsirTypeDecl } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { SyntaxKind } from "../src/tsapi.ts"
+import { corpusGoldens } from "./support/corpus-goldens.ts"
 import { memoInTests, type Extraction } from "./support/extract-cache.ts"
 
 function repositoryRoot(): string {
@@ -57,20 +58,18 @@ function interfacesOf(repoRoot: string, tsconfig: string, prefix: string): TsInt
  * is an error diagnostic of the program at the interface's own span. A field
  * silently dropped fails here. */
 describe("record field accounting (T-P0-28)", () => {
-  // T-P0-28 review: full-corpus extraction plus one extra project open for the
-  // checker property table; measured 3.2 s wall at load 42 (timed out once at
-  // 5 s in a `pnpm check` at load ~45). Explicit budget; the global 5 s limit is unchanged.
+  // The records are those of the goldens (T-P6-865); the project is opened for the property tables of the checker.
   it("accounts for every field of every interface in fixtures/apps", { timeout: 30000 }, async () => {
     const root = repositoryRoot()
     const fixturesRoot = resolve(root, "fixtures")
-    const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: fixturesRoot })
+    const { manifest, modules, statusOf } = corpusGoldens()
     const interfaces = interfacesOf(fixturesRoot, "tsconfig.json", "")
     expect(readdirSync(join(root, "fixtures/apps")).length).toBeGreaterThan(40)
     expect(interfaces.length).toBeGreaterThan(20)
 
     const declsById = new Map<string, TsirTypeDecl>()
-    for (const module of program.modules) for (const decl of module.types) declsById.set(decl.id, decl)
-    const outcomeById = new Map(outcomes.map((o) => [o.decl as string, o]))
+    for (const module of modules) for (const decl of module.types) declsById.set(decl.id, decl)
+    const refusals = new Map(manifest.refused.map((r) => [r.decl, r]))
 
     const failures: string[] = []
     let emitted = 0
@@ -78,26 +77,19 @@ describe("record field accounting (T-P0-28)", () => {
     let instantiated = 0
     for (const iface of interfaces) {
       const id = `t:${iface.file}#${iface.name}`
-      const outcome = outcomeById.get(id)
+      const refusal = refusals.get(id)
       const decl = declsById.get(id)
-      if (outcome?.status === "refused") {
+      if (refusal !== undefined) {
         refused += 1
         if (decl !== undefined) failures.push(`${id}: refused but still emitted as a ${decl.k}`)
-        const errorAtSite = program.diagnostics.some(
-          (d) =>
-            d.category === "error" &&
-            outcome.codes.includes(d.code as never) &&
-            d.span.file === iface.file &&
-            outcome.span !== undefined &&
-            d.span.start === outcome.span.start,
-        )
-        if (outcome.codes.length === 0 || !errorAtSite) failures.push(`${id}: refusal has no error diagnostic at the interface`)
+        const errorAtSite = manifest.errorDiagnostics.some((d) => refusal.codes.includes(d.code) && d.span.file === iface.file && d.span.start === refusal.span?.start)
+        if (refusal.codes.length === 0 || !errorAtSite) failures.push(`${id}: refusal has no error diagnostic at the interface`)
         continue
       }
       if (iface.generic) {
-        // T-P6-13: a generic interface is `typeOnly` and never a declaration itself; every instantiation of it is a
+        // T-P6-13: a generic interface is a name only and never a declaration itself; every instantiation of it is a
         // record `<name>__<key>` with exactly the interface's field names (the checker's property table of the generic).
-        if (outcome?.status !== "typeOnly" || decl !== undefined) failures.push(`${id}: a generic interface that is not typeOnly (${outcome?.status}) or is a declaration`)
+        if (statusOf(id) !== "named" || decl !== undefined) failures.push(`${id}: a generic interface that is not a name only (${statusOf(id)}) or is a declaration`)
         const instances = [...declsById.values()].filter((d) => d.id.startsWith(`${id}__`))
         for (const instance of instances) {
           const names = instance.k === "record" ? instance.fields.map((f) => f.name).sort() : []
@@ -132,7 +124,7 @@ describe("record field accounting (T-P0-28)", () => {
  * and expression nodes) resolves to an emitted declaration: a refused type
  * never lingers as a dangling reference. */
 function danglingRefs(
-  program: Awaited<ReturnType<typeof extractProgram>>["program"],
+  program: Pick<Extraction["program"], "modules">,
 ): string[] {
   const known = new Set<string>()
   for (const module of program.modules) for (const decl of module.types) known.add(decl.id)
@@ -200,10 +192,8 @@ describe("record refusal (T-P0-28)", () => {
 })
 
 describe("no dangling references in fixtures/apps (T-P0-28)", () => {
-  // T-P0-28 review: one full-corpus extraction, measured 2.0 s wall at load 42.
-  it("resolves every type reference of the corpus program", { timeout: 30000 }, async () => {
-    const { program } = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
-    expect(danglingRefs(program)).toEqual([])
+  it("resolves every type reference of the corpus program", () => {
+    expect(danglingRefs(corpusGoldens())).toEqual([])
   })
 })
 
@@ -212,10 +202,10 @@ describe("no dangling references in fixtures/apps (T-P0-28)", () => {
  * (nothing expanded, nothing dropped), and every function of the eleven that
  * T-P2-11e found refused is extracted. */
 describe("recursive type accounting (T-P0-29)", () => {
-  it("emits every recursive interface and union of fixtures/apps with all its fields as refs", { timeout: 30000 }, async () => {
-    const { program, outcomes } = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
+  it("emits every recursive interface and union of fixtures/apps with all its fields as refs", () => {
+    const { modules, statusOf } = corpusGoldens()
     const declsById = new Map<string, TsirTypeDecl>()
-    for (const module of program.modules) for (const decl of module.types) declsById.set(decl.id, decl)
+    for (const module of modules) for (const decl of module.types) declsById.set(decl.id, decl)
     const T = (file: string, name: string) => `t:apps/${file}.ts#${name}`
     const fieldsOf = (id: string) => {
       const decl = declsById.get(id)
@@ -245,7 +235,7 @@ describe("recursive type accounting (T-P0-29)", () => {
       const id = T(file, name)
       expect(fieldsOf(id), `${id} fields`).toEqual(expected)
       expect(refsInside(id), `${id} refers to itself, by ref`).toContain(id)
-      expect(outcomes.find((o) => o.decl === id)?.status).toBe("typeOnly")
+      expect(statusOf(id)).toBe("named")
     }
     for (const [file, name, expected] of [["matcher-eval", "MExpr", ["tag", "bound", "inner"]], ["matcher-refs", "MNode", ["tag", "refTag", "inner"]]] as const) {
       const id = T(file, name)
@@ -276,8 +266,8 @@ describe("recursive type accounting (T-P0-29)", () => {
       expect(fieldsOf(T(file, recordName)), `${recordName} fields`).toEqual(["condition", "effect"])
       expect(refsInside(T(file, recordName)), `${recordName} refers to the union`).toContain(T(file, unionName))
       expect(union.variants.some((v) => refsInside(v.record).includes(T(file, recordName))), `a variant of ${unionName} refers to ${recordName}`).toBe(true)
-      expect(outcomes.find((o) => o.decl === T(file, recordName))?.status).toBe("typeOnly")
-      expect(outcomes.find((o) => o.decl === T(file, unionName))?.status).toBe("typeOnly")
+      expect(statusOf(T(file, recordName))).toBe("named")
+      expect(statusOf(T(file, unionName))).toBe("named")
     }
 
     // The eleven declarations T-P2-11e found refused are extracted.
@@ -286,6 +276,6 @@ describe("recursive type accounting (T-P0-29)", () => {
       "v:apps/policy-trees.ts#evalChain",
       ...["hasRole", "not", "allOf", "rules", "makeRule", "ruleEffect", "isRules", "ruleCount"].map((n) => `v:apps/rule-policy-mutual.ts#${n}`),
     ]
-    expect(eleven.map((d) => [d, outcomes.find((o) => o.decl === d)?.status])).toEqual(eleven.map((d) => [d, "extracted"]))
+    expect(eleven.map((d) => [d, statusOf(d)])).toEqual(eleven.map((d) => [d, "extracted"]))
   })
 })

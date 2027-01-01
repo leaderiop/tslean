@@ -1,10 +1,9 @@
-import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { walkStmts, type LocalId, type TsirExpr, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import { freshnessWitness, identitySources, isFreshStorage, isUniquelyOwned, valueRoots, valueShape, type ValueSource } from "../src/value-sources.ts"
 import { exprPositions, lit, local, meta, span } from "../../tsir/test/support/positions.ts"
-import { extractCached } from "./support/extract-cache.ts"
+import { corpusGoldens } from "./support/corpus-goldens.ts"
 import { paramMutationFacts } from "../src/effects.ts"
 import { admittedLocalBuilders } from "../src/lower/receiver-mutation.ts"
 
@@ -495,8 +494,7 @@ describe("the position sweep: a fresh literal and a shared local in every positi
 // --- the corpus census (moved from receiver-mutation.test.ts) ---------------------------------------------
 
 describe("every receiver-mutating call of every extracted corpus declaration is on fresh storage or an owned local builder", () => {
-  it("accounts for each call of the fixtures corpus (T-P0-47, T-P2-31): the same walk the lowering uses leaves none", async () => {
-    const { program } = await extractCached("tsconfig.json", resolve(decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, "")), "fixtures"))
+  it("accounts for each call of the fixtures corpus (T-P0-47, T-P2-31): the same walk the lowering uses leaves none", () => {
     const census: string[] = []
     const inspect = (decl: string, body: readonly TsirStmt[] | TsirExpr): void => {
       const builders = Array.isArray(body) ? admittedLocalBuilders(body as readonly TsirStmt[]) : new Set<TsirExpr>()
@@ -511,7 +509,7 @@ describe("every receiver-mutating call of every extracted corpus declaration is 
       if (Array.isArray(body)) walkStmts(body as readonly TsirStmt[], { expr: visit })
       else visit(body as TsirExpr)
     }
-    for (const module of program.modules) {
+    for (const module of corpusGoldens().modules) {
       for (const fn of module.functions) inspect(fn.id, fn.body)
     }
     expect(census.filter((line) => !line.endsWith(" fresh") && !line.endsWith(" builder"))).toEqual([])
