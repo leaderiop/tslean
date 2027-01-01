@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { toJson, typeTable, valueCodec } from "@ts-lean/tsir"
-import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { LibModelId, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { externalOperands, jsonParseShape, jsonStringifyShape } from "@ts-lean/tsir/builtins"
+import type { ExternalCall, OperandCheck, TypeResolver } from "@ts-lean/tsir/builtins"
+import { decoderOf, encoderOf } from "../src/adapters/json.ts"
 import { externalSignature } from "../src/externals.ts"
+import type { FacadeLean } from "../src/facade.ts"
+import type { LeanNames } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { PRODUCT_LIMIT, isStructure, products, structureNames, tupleForms } from "../src/tuple-forms.ts"
+import { leanType } from "../src/types.ts"
 import * as values from "./fixtures/tuple-structures/values.ts"
 import { HEADER, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
@@ -56,6 +62,30 @@ describe("which tuples are structures", () => {
     expect(isStructure(pairs(3, { k: "ref", decl: "t:a.ts#R" }), decls)).toBe(false)
   })
 
+  it("types that are one Lean type have one size: what the text does not have is not counted", () => {
+    const fn = (params: TsirType[], result: TsirType = NUM, throws: TsirType | null = null): TsirType => ({ k: "fn", params, result, throws })
+    const lib = (model: LibModelId, ...args: TsirType[]): TsirType => ({ k: "lib", model, args })
+    const map = (value: TsirType): TsirType => ({ k: "map", key: STR, value })
+    const option = (some: TsirType, none: "null" | "undef"): TsirType => ({ k: "option", some, none })
+    const UNDEF: TsirType = { k: "undef" }
+    const context = { names: {} as LeanNames }
+    const same: readonly (readonly [TsirType, TsirType])[] = [
+      [fn([]), fn([UNDEF])], [fn([NUM]), fn([NUM], NUM, pairs(3))], [lib("pkg:x/y#Z"), lib("pkg:x/y#Z", pairs(3))],
+      [lib("pkg:effect/Option#Option", NUM), option(NUM, "null")], [option(NUM, "null"), option(NUM, "undef")],
+    ]
+    // The tuple of the review: 16 levels, then twice 15, 14 and 13.
+    const around = (leaf: TsirType): TsirType => { const at = (levels: number) => pairs(levels, leaf); return tuple(at(4), at(3), at(3), at(2), at(2), at(1), at(1)) }
+    for (const [a, b] of same) {
+      expect(leanType(a, context)).toBe(leanType(b, context))
+      for (const [one, other] of [[a, b], [around(a), around(b)]] as const) {
+        const [size, its] = [one, other].map((type) => tupleForms(NONE).size(type))
+        expect(its).toBe(size)
+        for (const limit of [size! - 1, size!]) expect(tupleForms(NONE, limit).isStructure(other)).toBe(tupleForms(NONE, limit).isStructure(one))
+      }
+    }
+    expect([fn([]), map(NUM), { k: "set", elem: STR, readonly: true } as TsirType].map((type) => tupleForms(NONE).size(type))).toEqual([3, 2, 1])
+  })
+
   it("the rest of a structure is asked by itself", () => {
     const eight = pairs(3)
     const names = (type: TsirType): readonly string[] => structureNames(type, NONE, (part) => String(tupleForms(NONE).size(part)))
@@ -96,7 +126,9 @@ describe("the text of a program with structures", () => {
     expect(body("widened")).toMatch(/with \| ⟨e_\d+, e_\d+⟩ => .*with \| \(e_\d+, e_\d+\) => /)
     expect(body("narrowedList")).toMatch(/let ⟨member_\d+, member_\d+⟩ := /)
     expect(body("narrowedList")).toMatch(/let \(member_\d+, member_\d+\) := /)
-    expect(body("json")).toMatch(/TsLean\.Json\.tupleFields (\S+)\.fst \1\.snd .*TsLean\.Json\.tupleCons /)
+    expect(body("json")).toMatch(/\(fun \(tuple : TsLeanCorpus\.Shapes\.Tuple_2_\w+\) => do let first ← .*TsLean\.Json\.tupleCons .* tuple\.fst; let rest ← .* tuple\.snd; /)
+    expect(body("jsonOfParts")).toMatch(/\(let enc_\d+ : TsLeanCorpus\.Shapes\.Tuple_2_\w+ → TsLean\.JsResult _ TsLean\.JsString := /)
+    expect(body("parsed")).toMatch(/\(let dec_\d+ : TsLean\.Json\.Decoder \S+\.Record_\w+ := /)
   })
 
   it("only our own definitions that take a structure apart may take more of Lean's work", async () => {
@@ -109,15 +141,15 @@ describe("the text of a program with structures", () => {
     }
     products.limit = PRODUCT_LIMIT
     const small = await textOf()
-    expect(`${small.input}${small.oracle}${small.shapes}`).not.toMatch(/maxHeartbeats|tupleFields|fun \(tuple : |^structure Tuple_/m)
+    expect(`${small.input}${small.oracle}${small.shapes}`).not.toMatch(/maxHeartbeats|fun \(tuple : |^structure Tuple_/m)
   })
 
   it("each function answers as Node does", { timeout: 600_000 }, async () => {
     const { modules } = await textOf()
     const functions = modules[0]!.functions.filter((f) => f.exported).map((f) => f.name)
-    expect(functions).toHaveLength(20)
+    expect(functions).toHaveLength(22)
     const { ran, agrees, wrong } = await runsAsNode(modules, DIR, ["input"], { input: functions })
-    expect(ran).toHaveLength(20)
+    expect(ran).toHaveLength(22)
     expect(agrees.output).not.toContain("error")
     expect(agrees.status).toBe(0)
     expect(wrong.output.match(/error/g)).toHaveLength(1)
@@ -212,5 +244,49 @@ describe("at the bound that users have", () => {
     expect(program(19)).toContain("set_option maxHeartbeats 1000000 in\n")
     // The text grows by a constant for each level.
     expect(program(30).length).toBeLessThan(2 * program(20).length)
+  })
+})
+
+describe("the terms of a type that holds each part twice", () => {
+  const SPAN = { file: "deep.ts", start: 0, end: 0, line: 1, column: 1 }
+  const variable = (type: TsirType): TsirExpr => ({ k: "var", ref: "l:v", type, span: SPAN }) as unknown as TsirExpr
+  const chain = (levels: number): TypeResolver => ({
+    resolve: (type) => type,
+    tags: () => new Map(),
+    fields: (type) => {
+      const level = type.k === "ref" ? Number(type.decl.split("#R")[1]) : NaN
+      return ["a", "b"].map((name) => ({ name, type: level === levels ? NUM : { k: "ref", decl: `t:deep.ts#R${level + 1}` }, optional: false }))
+    },
+  })
+  const names = (): FacadeLean => { let next = 0; return { type: (type) => (type.k === "ref" ? type.decl.split("#")[1]! : String(tupleForms(NONE).size(type))), field: (name) => name, fresh: (base) => `${base}_${(next += 1)}` } }
+  const shapeOf = <T>(shape: T | string): T => { if (typeof shape === "string") throw new Error(shape); return shape }
+  const R0: TsirType = { k: "ref", decl: "t:deep.ts#R0" }
+  const absent = (type: TsirType): TsirExpr => ({ k: "array", items: [], type: list(type), span: SPAN }) as unknown as TsirExpr
+
+  it.each<[string, (levels: number) => string]>([
+    ["the encoder of `JSON.stringify` over pairs", (levels) => encoderOf(shapeOf(jsonStringifyShape(list(pairs(levels)), false, "unknown", chain(0))), names())],
+    ["and over records, which an empty list does not build", (levels) => encoderOf(shapeOf(jsonStringifyShape(list(R0), false, absent(R0), chain(levels))), names())],
+    ["the decoder of `JSON.parse` over records", (levels) => decoderOf(shapeOf(jsonParseShape(R0, chain(levels))), names())],
+  ])("%s grows by a constant for each level, and a small one has no name", (_, text) => {
+    expect(text(2)).not.toContain("let ")
+    const [twenty, forty] = [text(20), text(40)]
+    expect(twenty).toMatch(/^\((?:TsLean\.Json\.array \()?(?:let|TsLean)|let /)
+    expect(forty.length).toBeLessThan(2.3 * twenty.length)
+  })
+
+  it("the lists of one literal have one shape each, also where the same shape is found twice", () => {
+    const deep = pairs(40)
+    const item = (type: TsirType) => ({ k: "item", value: { k: "array", items: [], type, span: SPAN } })
+    const literal = { k: "array", items: [item(list(deep)), { k: "item", value: variable(list(deep)) }], type: list(list(deep)), span: SPAN } as unknown as TsirExpr
+    expect(typeof jsonStringifyShape(list(list(deep)), false, literal, { resolve: (type) => type })).toBe("object")
+  })
+
+  it("the operands of an external call are judged once for each type", () => {
+    const deep = pairs(40)
+    const call = { k: "extCall", ext: "x:es/JSON#stringify", args: [variable(deep)], type: STR, span: SPAN } as unknown as ExternalCall
+    const [judged] = externalOperands(call, typeTable([]), () => undefined).args
+    const { k, type, items } = (judged as { readonly check: Extract<OperandCheck, { readonly k: "tuple" }> }).check
+    // Compared by what they are: a walk through both would take each path.
+    expect([k, type === deep, items[0] === items[1]]).toEqual(["tuple", true, true])
   })
 })

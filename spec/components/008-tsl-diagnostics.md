@@ -588,7 +588,8 @@ writes a product out in all its parts, so a chain of pairs, each of the next one
 tuple is a structure `Tuple_<n>_<hash>` of `Shapes.lean` where both hold:
 
 - it has more than 589,823 parts, each product, list, option, function or library type and each leaf counted once on every path, and a record, a union or an enum
-  counted as one (the largest size of a pair that Lean 4.34.0 built in every place measured: 18 levels of pairs of numbers);
+  counted as one (the largest size of a pair that Lean 4.34.0 built in every place measured: 18 levels of pairs of numbers). Only what stands in the
+  Lean text counts, so two types that are one Lean type have one size: `() => R` and `(u: undefined) => R` are both `Unit → R`;
 - two of its members at the least have parts themselves. So `[string, V]`, the entry that the library gives and takes, is always a product.
 
 Its field `fst` is the first member, and `snd` is the last one or the tuple of the others, which the same rule makes a product or a structure. The rule asks the
@@ -600,6 +601,12 @@ Before a definition that we write ourselves, a codec or an entry of the oracle, 
 Lean's own 200,000 are not enough for the largest product below the first structure. It is a finite number, and it never stands before a function of the
 program. `drt` draws no value of more than about 100,000 parts (EL-COMP-009 §8.7), so
 no tuple of this size is ever compared with Node, and the report names what was not run; `verify` builds it.
+
+Where the leaves of such a tuple are functions, Lean can still reach its 200,000 heartbeats, at the structure itself or at a function that takes it: a
+function type costs Lean more than a number does. Lean then gives up that declaration, and it is left out by name with those that need it (`gave-up.ts`).
+
+The encoder of `JSON.stringify`, the decoder of `JSON.parse` and the check of an operand of an external call are terms over the same types. A part that is
+large and repeats a part is bound in them by a `let` once (`term-once.ts`), as in a codec, so their text grows by a constant for each level.
 Producers: `packages/translate/src/tuple-forms.ts` (the one place that decides), `shapes.ts`, `codec.ts`. Tests: `tuple-structures.test.ts`, which
 compares small structures with Node under a low bound, and `large-types.test.ts`.
 

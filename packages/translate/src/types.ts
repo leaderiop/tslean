@@ -79,6 +79,24 @@ const SCALARS: Readonly<Record<string, string>> = {
   void: "TsLean.JsVoid",
 }
 
+const UNDEF: TsirType = { k: "undef" }
+
+/** The types whose Lean text stands in the Lean text of `type`, in its order: {@link leanType} writes these and no others, and whoever counts what Lean
+ * is given counts them (`tuple-forms.ts`), so types that are one Lean type have one size (T-P6-450). What a function throws, the key of a map, the
+ * elements of a set and the arguments of a library's type without a model stand in no text. A function of no parameter is one of `Unit`, as the
+ * lambda `fun () => do …` that builds one is (T-P2-38): a bare `JsResult` would be computed where the function is created. */
+export function partsInLean(type: TsirType): readonly TsirType[] {
+  switch (type.k) {
+    case "array": return [type.elem]
+    case "tuple": return type.elems
+    case "option": return [type.some]
+    case "map": return [type.value]
+    case "fn": return [...(type.params.length === 0 ? [UNDEF] : type.params), type.result]
+    case "lib": return effectLeanType(type)?.parts ?? []
+    default: return []
+  }
+}
+
 /** Lean type text for `type`; compound types are parenthesized so the text
  * can be an application argument. */
 export function leanType(type: TsirType, ctx: TypeContext): string {
@@ -88,6 +106,7 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
   const err = global(ctx.err ?? "TsLean.TslValue")
   const once = isWrittenWithParts(type) ? ctx.shared?.(type, err, ctx.captured) : undefined
   if (once !== undefined) return once
+  const parts = partsInLean(type).map((part) => leanType(part, ctx))
   switch (type.k) {
     case "lit":
       return global(typeof type.value === "string" ? "TsLean.JsString" : typeof type.value === "number" ? "TsLean.JsNum" : "Bool")
@@ -99,31 +118,28 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
       return ctx.names.ref(type.decl, decl?.k)
     }
     case "array":
-      return `(${global("List")} ${leanType(type.elem, ctx)})`
+      return `(${global("List")} ${parts[0]!})`
     case "tuple":
-      return type.elems.length === 0 ? global("Unit") : `(${type.elems.map((e) => leanType(e, ctx)).join(" × ")})`
+      return type.elems.length === 0 ? global("Unit") : `(${parts.join(" × ")})`
     case "option":
       // One `none` stands for one absent value; `null === undefined` is false,
       // so a type holding both is the three-case `TsLean.Nilable` (`undef`, `null`, `val`; T-P6-56,
       // `lean/TsLean/Nullish.lean`), never an `Option`.
-      if (type.none === "both") return `(${global("TsLean.Nilable")} ${leanType(type.some, ctx)})`
-      return `(${global("Option")} ${leanType(type.some, ctx)})`
+      if (type.none === "both") return `(${global("TsLean.Nilable")} ${parts[0]!})`
+      return `(${global("Option")} ${parts[0]!})`
     case "map":
-      return `(${global("TsLean.JsMap")} ${leanType(type.value, ctx)})`
+      return `(${global("TsLean.JsMap")} ${parts[0]!})`
     case "set":
       return global("TsLean.JsSet")
-    case "fn": {
-      // A function of no parameter is a function of `Unit`, like the lambda
-      // `fun () => do …` that builds one (T-P2-38): a bare `JsResult` value
-      // would be computed where the function is created.
-      const params = type.params.length === 0 ? [global("Unit")] : type.params.map((p) => leanType(p, ctx))
-      return `(${[...params, `${global("TsLean.JsResult")} ${err} ${leanType(type.result, ctx)}`].join(" → ")})`
-    }
+    case "fn":
+      return `(${[...parts.slice(0, -1), `${global("TsLean.JsResult")} ${err} ${parts.at(-1)!}`].join(" → ")})`
     case "lib": {
       // The Effect adapter's types (T-P5-03b, EL-COMP-011 §2, §4, §10): `Effect<A, E, R>` is `EffM R E A`, a `never`
       // channel is `Empty` (`Unit` in the requirement position), `Result<A, E>` is the adapter's `Either E A` and
       // `Option<A>` Lean's `Option A`. Every other library type stays the uninterpreted `TsLean.TslValue`.
-      return effectLeanType(type, ctx) ?? global("TsLean.TslValue")
+      if (isNeverType(type) && type.args.length === 0) return EMPTY_TYPE
+      const form = effectLeanType(type)
+      return form === undefined ? global("TsLean.TslValue") : `(${[global(form.name), ...parts].join(" ")})`
     }
     default:
       // A regular-expression value (T-P6-07): the modelled `TsLean.RegExp` (`lean/TsLean/Regex.lean`).
@@ -151,20 +167,14 @@ const EMPTY_TYPE = "_root_.Empty"
 /** Is `type` the `never` of an Effect channel? */
 export const isNeverType = (type: TsirType): boolean => type.k === "lib" && type.model === NEVER_MODEL
 
-/** The Lean type of an Effect adapter type (T-P5-03b, EL-COMP-011 §2, §4, §10); `undefined` for another library type. */
-function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: TypeContext): string | undefined {
-  const global = (name: string): string => globalName(name, ctx.captured)
-  const channel = (t: TsirType, never: string): string => (isNeverType(t) ? never : leanType(t, ctx))
-  if (type.model === NEVER_MODEL && type.args.length === 0) return EMPTY_TYPE
-  if (type.model === EFFECT_MODEL && type.args.length === 3) {
-    const [a, e, r] = type.args as readonly [TsirType, TsirType, TsirType]
-    return `(${global("TsLean.Lib.Effect.EffM")} ${channel(r, global("Unit"))} ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
-  }
-  if (type.model === "pkg:effect/Result#Result" && type.args.length === 2) {
-    const [a, e] = type.args as readonly [TsirType, TsirType]
-    return `(${global("TsLean.Lib.Effect.Either")} ${channel(e, EMPTY_TYPE)} ${channel(a, EMPTY_TYPE)})`
-  }
-  if (type.model === OPTION_MODEL && type.args.length === 1) return `(${global("Option")} ${channel(type.args[0]!, EMPTY_TYPE)})`
+const RESULT_MODEL = "pkg:effect/Result#Result"
+
+/** The Lean type constructor of an Effect adapter type with its arguments in Lean's order (T-P5-03b, EL-COMP-011 §2, §4, §10); `undefined` for another
+ * library type. No service is `Unit`, and a `never` anywhere else is the empty type. */
+function effectLeanType({ model, args }: Extract<TsirType, { readonly k: "lib" }>): { readonly name: string; readonly parts: readonly TsirType[] } | undefined {
+  if (model === EFFECT_MODEL && args.length === 3) return { name: "TsLean.Lib.Effect.EffM", parts: [isNeverType(args[2]!) ? UNDEF : args[2]!, args[1]!, args[0]!] }
+  if (model === RESULT_MODEL && args.length === 2) return { name: "TsLean.Lib.Effect.Either", parts: [args[1]!, args[0]!] }
+  if (model === OPTION_MODEL && args.length === 1) return { name: "Option", parts: args }
   return undefined
 }
 
@@ -172,8 +182,8 @@ function effectLeanType(type: Extract<TsirType, { readonly k: "lib" }>, ctx: Typ
  * (EL-COMP-011 §4, T-P6-267); `undefined` for any other type. */
 export function taggedConstructors(type: TsirType): ReadonlyArray<readonly [pattern: string, tag: string]> | undefined {
   if (type.k !== "lib") return undefined
-  if (type.model === "pkg:effect/Option#Option") return [["some _", "Some"], ["none", "None"]]
-  if (type.model === "pkg:effect/Result#Result") return [["TsLean.Lib.Effect.Either.right _", "Success"], ["TsLean.Lib.Effect.Either.left _", "Failure"]]
+  if (type.model === OPTION_MODEL) return [["some _", "Some"], ["none", "None"]]
+  if (type.model === RESULT_MODEL) return [["TsLean.Lib.Effect.Either.right _", "Success"], ["TsLean.Lib.Effect.Either.left _", "Failure"]]
   return undefined
 }
 
@@ -181,7 +191,7 @@ export function taggedConstructors(type: TsirType): ReadonlyArray<readonly [patt
 export const isWrittenWithParts = (type: TsirType): boolean => canDouble(type) && (type.k !== "lib" || EFFECT_ADAPTER_MODELS.has(type.model))
 
 /** The library models whose Lean type is the adapter's own (`effectLeanType`), not the `TsLean.TslValue` of a library value. */
-const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_MODEL, "pkg:effect/Result#Result", OPTION_MODEL])
+const EFFECT_ADAPTER_MODELS: ReadonlySet<string> = new Set([EFFECT_MODEL, NEVER_MODEL, RESULT_MODEL, OPTION_MODEL])
 
 /** Does `type` mention an Effect adapter type anywhere in it (an element, a component, a map's key or value, a library
  * type argument, a function's parameter, result or thrown type)? The positions are those of `someType`, and

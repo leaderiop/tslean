@@ -131,3 +131,23 @@ export function jsonOfThree(n: number): boolean {
   const t: readonly [string, Pair<Pair<Pair<number>>>, Pair<Pair<Pair<number>>>, boolean] = ["a\"b", [[[n, 1], [2, 3]], [[4, 5], [6, 7]]], [[[8, 9], [10, 11]], [[12, 13], [14, n]]], n > 2]
   return JSON.stringify(t) === `["a\\"b",[[[${n},1],[2,3]],[[4,5],[6,7]]],[[[8,9],[10,11]],[[12,13],[14,${n}]]],${n > 2 ? "true" : "false"}]`
 }
+
+/* The term of a part that is there twice is written once: here it is large enough for a name. */
+export function jsonOfParts(n: number): boolean {
+  const t: Pair<Numbers> = [[[[[n, 1], [2, 3]], [[4, 5], [6, 7]]], [[[8, 9], [10, 11]], [[12, 13], [14, 15]]]], [[[[16, 17], [18, 19]], [[20, n + 1], [22, 23]]], [[[24, 25], [26, 27]], [[28, 29], [30, n * 2]]]]]
+  const none: readonly Pair<Numbers>[] = []
+  return JSON.stringify(t) === `[[[[[${n},1],[2,3]],[[4,5],[6,7]]],[[[8,9],[10,11]],[[12,13],[14,15]]]],[[[[16,17],[18,19]],[[20,${n + 1}],[22,23]]],[[[24,25],[26,27]],[[28,29],[30,${n * 2}]]]]]` && JSON.stringify(none) === "[]"
+}
+interface Leaf { readonly v: number }
+interface Leaves { readonly a: Leaf; readonly b: Leaf }
+interface Branch { readonly a: Leaves; readonly b: Leaves }
+interface Bough { readonly a: Branch; readonly b: Branch }
+interface Trunk { readonly a: Bough; readonly b: Bough }
+const both = (a: string, b: string): string => `{"a":${a},"b":${b}}`
+const leaves = (n: number): string => both(`{"v":${n}}`, `{"v":${n + 1}}`)
+const branch = (n: number): string => both(leaves(n), leaves(n + 2))
+const bough = (n: number): string => both(branch(n), branch(n + 4))
+export function parsed(n: number): number {
+  const trunk = JSON.parse(both(bough(n), bough(n + 8))) as Trunk
+  return trunk.a.b.a.b.v * 100 + trunk.b.a.b.a.v * 10 + trunk.b.b.b.b.v
+}

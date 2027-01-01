@@ -7,7 +7,7 @@ CCR-EL-833 — T-P6-450 (TSL-C3; EL-COMP-008, EL-COMP-016): a tuple type that Le
 
 ## spec/components/008-tsl-diagnostics.md
 
-CCR-EL-833 — T-P6-450: the section *Tuples that are too large for a product* is new: the rule, what `fst` and `snd` hold, and `set_option maxHeartbeats 1000000 in` before a codec or an entry of the oracle that takes such a structure apart, never before a function of the program. `TSL-E500` names a tuple no longer.
+CCR-EL-833 — T-P6-450: the section *Tuples that are too large for a product* is new: the rule, what `fst` and `snd` hold, and `set_option maxHeartbeats 1000000 in` before a codec or an entry of the oracle that takes such a structure apart, never before a function of the program. `TSL-E500` names a tuple no longer. What counts is what stands in the Lean text; a large tuple of functions may still be given up by Lean; the terms of `JSON.stringify`, of `JSON.parse` and of the operands of external calls bind a repeated part once.
 
 ## spec/components/016-construct-coverage.md
 

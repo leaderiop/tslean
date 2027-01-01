@@ -245,3 +245,22 @@ On 4.38.0-rc2: triples of 20 levels 23 / 69 s, pairs of 30 levels 44 / 80 s, and
 - Deviations: none
 - Open: the whole suites of front, translate, cli and drt were not run by me; they come from the gate. JSON of a structure at the real bound cannot be reached: the value would have to be written out as one literal. A record that holds a structure derives no `Repr` and `BEq`.
 - Next: `lean/TsLean/Lib/Json.lean` has one definition more, so the records of Lean runs end.
+
+### 2027-01-01T13:00Z · obj-O1 · two repairs after the review of c6ea5939b
+This entry corrects two sentences of the one above: **JSON of a structure at the real bound can be reached** (`const e: readonly T[] = []; return JSON.stringify(e)`, found by the reviewer), and `lean/` **is unchanged** by this task: the definition in `Json.lean` is gone again.
+
+- **A, one size for one Lean type.** `() => number` and `(u: undefined) => number` are one Lean type and had the sizes 2 and 3. `types.ts#partsInLean` gives the types whose text stands in the Lean text of a type. `leanType` writes these and both counts count these, so they cannot drift apart. The same gap was there for what a function throws, the key of a map, the element of a set and the arguments of a library type without a model.
+- **B, the text of JSON.** `term-once.ts` binds a part that is large and repeats a part by one `let`. It was in `codec.ts`, and the codecs use it from there. Looked at, one after the other:
+  - encoder of `JSON.stringify`: doubled for tuples. Repaired, and a structure is taken apart inline: with a function of the library Lean gave the function up from 19 levels on.
+  - decoder of `JSON.parse`: doubled for records, with no tuple in it, on main too. Repaired.
+  - shapes of records in `forms.ts`, and their comparison within one list: doubled. Each once now.
+  - `external-operands.ts`, asked for each library call: doubled for tuples and records, and so did the Lean text of its checks (`JSON.stringify` of `number | null | undefined`, which is an external). Repaired.
+  - codecs and the oracle: no doubling; records have codecs by name there.
+- Time at 30 levels of pairs: front 0.6 s, translation under 0.1 s. Before: 22 levels 14 s and then `TSL-E599`, and 30 did not end (the reviewer's numbers).
+- **Lean 4.34.0, default heartbeats**, processor seconds and the most memory, no error: encoder of pairs 22 levels 14.2 s, 1.4 GB, 30 levels 14.1 s, 1.4 GB; of triples 20 levels 13.4 s; of five-tuples 14 levels 10.1 s; decoder of records 30 levels 2.4 s, 1.0 GB; checks of an operand 22 and 30 levels 10.7 s and 11.0 s, 1.3 GB. So no refusal is needed.
+- **Against Node**, at the bound of 20 parts: two functions more, `jsonOfParts` and `parsed`, with a part that is bound. At the real bound only the types are large and the list is empty: built, not compared.
+- **A large tuple of functions** (sentence in EL-COMP-008, from the reviewer): for `readonly [B17, B16]` of functions Lean gives up the structure. Translated again without what `declarationsAt` names, the program builds, and a function without that type keeps its answer. Tried with the translator and `lean`, not with the command `verify`.
+- Bytes against 896346bc4: all 622 recordings that both trees have, 19 of them without a program, and the golden program (53 modules, 108 files) give the same Lean
+- Tests: `vitest run` of `packages/tsir`, of `packages/translate/test/external*` and of nine more files of the translator, among them `tuple-structures`, `large-types`, `shared-types` and `adapter-json`, with `import-layers-translate` and `test-lists` → 3,059 passed
+- Regenerated artifacts: the recording of `tuple-structures`, whose program has two functions more
+- Not run by me: the whole suites of front, translate, cli and drt; mutation (D-21)

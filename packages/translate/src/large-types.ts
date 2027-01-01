@@ -1,5 +1,6 @@
 import { addReaching, declEdges, deeper, forEachNode, idModule, idName, partsOfType, unaliased, walked } from "@ts-lean/tsir"
 import type { TsirConst, TsirFunction, TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
+import { partsInLean } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 import type { DeclRefusal } from "./program.ts"
 import { blamed } from "./defects.ts"
@@ -133,7 +134,7 @@ class LargeTypes {
     this.#sizes.set(at, { own: 1, largest: 1 })
     let own = ownParts(at)
     let largest = 0
-    for (const part of partsOfType(at)) {
+    for (const part of partsInLean(at)) {
       const inner = yield* deeper(this.#sizeOf(part))
       own += inner.own
       largest = Math.max(largest, inner.largest)

@@ -9,6 +9,7 @@ import { iteratedList } from "./expr/iteration.ts"
 import { mangleIdent } from "./names.ts"
 import { refuse, TranslatorRefusal } from "./refusal.ts"
 import type { DeclarationScope } from "./scope.ts"
+import { termOnce } from "./term-once.ts"
 import { memberTagOf, typeofCtorName, typeofUnionOf } from "./typeof-unions.ts"
 import { asFnName, tagTerm, unionOf } from "./unions.ts"
 import { tyOf } from "./emission.ts"
@@ -28,9 +29,16 @@ const paren = (type: string): string => (/\s/.test(type) && !type.startsWith("("
 /** Component `i` of a tuple of `n`, a right-nested product: the last one is `.2` of the pair before it. */
 const tuplePart = (value: string, i: number, n: number): string => (n === 1 ? value : `${value}${".2".repeat(i)}${i < n - 1 ? ".1" : ""}`)
 
-/** `check` as a Lean function of the operand. */
-function checkTerm(check: OperandCheck, ctx: DeclarationScope): string {
-  const term = (inner: OperandCheck): string => checkTerm(inner, ctx)
+/** `check` as a Lean function of the operand, the check of a type that repeats a part once (`term-once.ts`). */
+const checkTerm = (check: OperandCheck, ctx: DeclarationScope): string =>
+  termOnce(check, {
+    term: (part, inner) => partTerm(part, inner, ctx),
+    typeOf: (part) => (part.k === "tuple" || part.k === "fields" ? part.type : undefined),
+    name: () => ctx.names.fresh("check"),
+    annotation: (type) => ` : ${tyOf(type, ctx)} → TsLean.JsResult _ Unit`,
+  })
+
+function partTerm(check: OperandCheck, term: (inner: OperandCheck) => string, ctx: DeclarationScope): string {
   /** `do` over the parts of a value that need a check, in order. */
   const parts = (checks: readonly OperandCheck[], part: (value: string, i: number) => string): string => {
     const value = ctx.names.fresh("v")
@@ -54,9 +62,9 @@ function checkTerm(check: OperandCheck, ctx: DeclarationScope): string {
     case "pairs":
       return `(TsLean.External.each (TsLean.External.first ${term(check.first)}))`
     case "map":
-      return `(TsLean.External.entries ${keyTerm(check.key, ctx)} ${term(check.value)})`
+      return `(TsLean.External.entries ${keyTerm(check.key, term)} ${term(check.value)})`
     case "set":
-      return `(TsLean.External.values ${keyTerm(check.key, ctx)})`
+      return `(TsLean.External.values ${keyTerm(check.key, term)})`
     case "variant": {
       const union = unionOf({ k: "ref", decl: check.union } as TsirType, ctx.program.facts.types)!
       const value = ctx.names.fresh("u")
@@ -76,9 +84,9 @@ function checkTerm(check: OperandCheck, ctx: DeclarationScope): string {
 }
 
 /** The check of a key (`TsLean.JsKey`, whatever the key type): its number check, whichever member of a union holds it. */
-function keyTerm(check: OperandCheck, ctx: DeclarationScope): string {
+function keyTerm(check: OperandCheck, term: (inner: OperandCheck) => string): string {
   const num = check.k === "sum" ? check.members.map((m) => m.check).find((c) => c.k !== "none") : check
-  return num === undefined || num.k === "none" ? "TsLean.External.exact" : `(TsLean.External.key ${checkTerm(num, ctx)})`
+  return num === undefined || num.k === "none" ? "TsLean.External.exact" : `(TsLean.External.key ${term(num)})`
 }
 
 /** The operands `receiver` and `args` (their terms, evaluated) as the constant is applied to them, after the bindings that

@@ -1,5 +1,6 @@
-import { deeper, partsOfType, unaliased, walked } from "@ts-lean/tsir"
+import { deeper, unaliased, walked } from "@ts-lean/tsir"
 import type { TsirType, Walk } from "@ts-lean/tsir"
+import { partsInLean } from "./types.ts"
 import type { TypeDecls } from "./types.ts"
 
 /* The Lean form of a tuple (T-P6-450): a right-nested product, `A × B × C`, and above {@link PRODUCT_LIMIT} a structure of its own in `Shapes.lean`,
@@ -50,7 +51,7 @@ class TupleForms {
   #hasParts(type: TsirType): boolean {
     let at = unaliased(type, this.#decls)
     while (at.k === "tuple" && at.elems.length === 1) at = unaliased(at.elems[0]!, this.#decls)
-    return partsOfType(at).length > 0
+    return partsInLean(at).length > 0
   }
 
   *#sizeOf(type: TsirType): Walk<number> {
@@ -60,7 +61,7 @@ class TupleForms {
     // An alias that reaches itself through containers only is refused where it is declared (`TSL-E503`).
     this.#sizes.set(at, 1)
     let size = ownParts(at)
-    for (const part of partsOfType(at)) size += yield* deeper(this.#sizeOf(part))
+    for (const part of partsInLean(at)) size += yield* deeper(this.#sizeOf(part))
     this.#sizes.set(at, size)
     return size
   }

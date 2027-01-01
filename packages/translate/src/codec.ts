@@ -1,12 +1,13 @@
-import { isShared, mentionsUnknown, metAgain, namedOnce, ONE_NODE, pushAll, someType, unaliased, writtenOf } from "@ts-lean/tsir"
+import { mentionsUnknown, metAgain, pushAll, someType, unaliased } from "@ts-lean/tsir"
 import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { addReaching, declEdges, declarationGroups, mentionedFirst, settle } from "@ts-lean/tsir"
-import type { KeyForm, MemberKind, TsirModule, TypeId, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag, Written } from "@ts-lean/tsir"
+import type { KeyForm, MemberKind, TsirModule, TypeId, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag } from "@ts-lean/tsir"
 import { FORM_REFUSALS, tagsLeftOut, typeofOfKind, variantName } from "@ts-lean/tsir"
 import { largeDeclaration } from "./large-types.ts"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
 import { typeText } from "./shapes.ts"
+import { termOnce } from "./term-once.ts"
 import { structureNames } from "./tuple-forms.ts"
 import { projName } from "./names.ts"
 import { TEXT_WHOLE, docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
@@ -211,43 +212,18 @@ function holdsPlain(form: ValueForm, met: Set<ValueForm> = new Set()): boolean {
  * a value thrown under the opaque error carrier, which nothing types on the Node side; `typed` is the guided one.
  * An encoder never spells a literal, so only a reference to a declaration with no codec can refuse it. */
 export const leanEncoder = (form: ValueForm, view: RenderView, mode: "typed" | "structural" = "typed"): string =>
-  termOnce(form, "enc", view, (part, inner) => encoderTerm(part, view, mode, inner))
+  codecTerm(form, "enc", view, (part, inner) => encoderTerm(part, view, mode, inner))
 
-/** The term of `form`, built by `term` from the terms of its parts. A tuple form that is large and repeats a part (T-P6-382, the measure of
- * `@ts-lean/tsir` shared-types.ts) is bound by a `let` before its first use, so the text does not double with each level of a type
- * whose parts are the same type. A `let` and not a definition: every module spells the codecs it needs, and a tuple belongs to none. In the codec of a structure
- * it says its type: Lean would compare the name of the structure's field with a product that is written out (T-P6-450). */
-function termOnce(form: ValueForm, prefix: "enc" | "dec", view: RenderView, term: (form: ValueForm, inner: (part: ValueForm) => string) => string): string {
-  const known = new Map<ValueForm, { readonly text: string; readonly written: Written }>()
-  const named = new Map<string, string>()
-  const bound: { readonly name: string; readonly type: TsirType; readonly text: string }[] = []
-  const of = (part: ValueForm): { readonly text: string; readonly written: Written } => {
-    const before = known.get(part)
-    if (before !== undefined) return before
-    const inner: Written[] = []
-    const text = term(part, (next) => {
-      const { text, written } = of(next)
-      inner.push(written)
-      return text
-    })
-    const written = inner.length === 0 ? ONE_NODE : writtenOf(text, inner)
-    let made = { text, written }
-    if (part !== form && part.k === "tuple" && isShared(written)) {
-      let name = named.get(text)
-      if (name === undefined) {
-        named.set(text, (name = `${prefix}_${named.size + 1}`))
-        bound.push({ name, type: part.type, text })
-      }
-      made = { text: name, written: namedOnce(name) }
-    }
-    known.set(part, made)
-    return made
-  }
-  const { text } = of(form)
-  if (bound.length === 0) return text
-  const isTyped = takesStructure(text) || bound.some((part) => takesStructure(part.text))
-  const typed = (type: TsirType): string => (!isTyped ? "" : prefix === "enc" ? ` : ${typeIn(type, view)} → TsLean.TslValue` : ` : ${O}.Dec ${typeIn(type, view)}`)
-  return `(${bound.map((part) => `let ${part.name}${typed(part.type)} := ${part.text}; `).join("")}${text})`
+/** The term of `form`, built by `term` from the terms of its parts, a tuple that repeats a part once (`term-once.ts`). In the codec of a structure its name
+ * says its type: Lean would compare the name of the structure's field with a product that is written out (T-P6-450). */
+function codecTerm(form: ValueForm, prefix: "enc" | "dec", view: RenderView, term: (form: ValueForm, inner: (part: ValueForm) => string) => string): string {
+  let names = 0
+  return termOnce(form, {
+    term,
+    typeOf: (part) => (part.k === "tuple" ? part.type : undefined),
+    name: () => `${prefix}_${(names += 1)}`,
+    annotation: (type, texts) => (!texts.some(takesStructure) ? "" : prefix === "enc" ? ` : ${typeIn(type, view)} → TsLean.TslValue` : ` : ${O}.Dec ${typeIn(type, view)}`),
+  })
 }
 
 function encoderTerm(form: ValueForm, view: RenderView, mode: "typed" | "structural", inner: (part: ValueForm) => string): string {
@@ -308,7 +284,7 @@ const VALUE_PATTERNS: Readonly<Record<MemberKind, string>> = {
 }
 
 /** The decoder term of a form. */
-export const leanDecoder = (form: ValueForm, view: RenderView): string => termOnce(form, "dec", view, (part, inner) => decoderTerm(part, view, inner))
+export const leanDecoder = (form: ValueForm, view: RenderView): string => codecTerm(form, "dec", view, (part, inner) => decoderTerm(part, view, inner))
 
 function decoderTerm(form: ValueForm, view: RenderView, inner: (part: ValueForm) => string): string {
   switch (form.k) {

@@ -126,13 +126,6 @@ def tupleCons (enc : α → JsResult ε JsString) (rest : β → JsResult ε (Li
   let parts ← rest p.2
   pure (part :: parts)
 
-/-- `tupleCons` of a tuple that is a structure: `fst` and `snd` are its two fields (T-P6-450). -/
-def tupleFields (fst : τ → α) (snd : τ → β) (enc : α → JsResult ε JsString) (rest : β → JsResult ε (List JsString)) (t : τ) :
-    JsResult ε (List JsString) := do
-  let part ← enc (fst t)
-  let parts ← rest (snd t)
-  pure (part :: parts)
-
 /-- A tuple (`SerializeJSONArray`), its members encoded by `items`. -/
 def tuple (items : α → JsResult ε (List JsString)) (v : α) : JsResult ε JsString := do
   let parts ← items v

@@ -71,7 +71,7 @@ describe("externalOperands (T-P6-293)", () => {
     expect(receiverOf("x:es/Array#prototype.join", list(ref("t:a.ts#Amount")))).toEqual({ check: { k: "each", elem: WHOLE } })
     expect(receiverOf("x:es/Array#prototype.toLocaleString", list(NUM))).toEqual({ check: { k: "each", elem: WHOLE } })
     expect(receiverOf("x:es/Array#prototype.toReversed", list(ref("t:a.ts#Two")))).toEqual(KEPT)
-    expect(receiverOf("x:es/Array#prototype.join", { k: "tuple", elems: [STR, NUM], readonly: false } as TsirType)).toEqual({ check: { k: "tuple", items: [{ k: "none" }, WHOLE] } })
+    expect(receiverOf("x:es/Array#prototype.join", { k: "tuple", elems: [STR, NUM], readonly: false } as TsirType)).toEqual({ check: { k: "tuple", items: [{ k: "none" }, WHOLE], type: { k: "tuple", elems: [STR, NUM], readonly: false } } })
     expect(receiverOf("x:es/Array#prototype.join", list({ k: "option", some: BOOL, none: "null" } as TsirType))).toEqual(KEPT)
   })
 
@@ -106,7 +106,7 @@ describe("externalOperands (T-P6-293)", () => {
   it("the keys of an exact object are known when each is required, their order when there is one", () => {
     expect(["One", "Two", "Maybe"].map((name) => argumentOf("x:es/Object#hasOwn", ref(`t:a.ts#${name}`)))).toEqual([KEPT, KEPT, { lost: "keys" }])
     expect(["One", "Two", "Maybe"].map((name) => argumentOf("x:es/Object#keys", ref(`t:a.ts#${name}`)))).toEqual([KEPT, { lost: "keys" }, { lost: "keys" }])
-    expect(argumentOf("x:es/JSON#stringify", ref("t:a.ts#One"))).toEqual({ check: { k: "fields", fields: [{ name: "a", check: WHOLE }] } })
+    expect(argumentOf("x:es/JSON#stringify", ref("t:a.ts#One"))).toEqual({ check: { k: "fields", fields: [{ name: "a", check: WHOLE }], type: { k: "ref", decl: "t:a.ts#One" } } })
     // Its text through ToString is that of whatever `toString` it has, declared or not.
     expect(receiverOf("x:es/Array#prototype.join", list(ref("t:a.ts#One")))).toEqual({ lost: "keys" })
   })
@@ -273,7 +273,7 @@ describe("externalOperands (T-P6-293)", () => {
     // Wherever it is held.
     expect(argumentOf("x:es/JSON#stringify", list(ref("t:a.ts#UX")))).toEqual({ lost: "keys" })
     expect(argumentOf("x:es/JSON#stringify", list(ref("t:a.ts#BT")))).toEqual({ check: { k: "none" }, fixed: 'type:[{"ok":true}]' })
-    expect(argumentOf("x:es/JSON#stringify", { k: "tuple", elems: [NUM, ref("t:a.ts#BT")], readonly: true } as TsirType)).toEqual({ check: { k: "tuple", items: [WHOLE, { k: "none" }] }, fixed: 'type:[,{"ok":true}]' })
+    expect(argumentOf("x:es/JSON#stringify", { k: "tuple", elems: [NUM, ref("t:a.ts#BT")], readonly: true } as TsirType)).toEqual({ check: { k: "tuple", items: [WHOLE, { k: "none" }], type: { k: "tuple", elems: [NUM, ref("t:a.ts#BT")], readonly: true } }, fixed: 'type:[,{"ok":true}]' })
     // A tag the record keeps is one of its fields; two tags at one key are none that is known.
     expect(at("x:es/Object#keys", "One")).toEqual(KEPT)
     expect(["x:es/JSON#stringify", "x:es/Object#hasOwn"].map((ext) => at(ext, "BF"))).toEqual([{ lost: "keys" }, { lost: "keys" }])

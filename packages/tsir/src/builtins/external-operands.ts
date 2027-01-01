@@ -151,7 +151,7 @@ export function externalOperandRows(): readonly string[] {
  *  - `num`: at a fraction (`nonIntegral`);
  *  - `each`, `tuple`, `items`, `fields`, `option`, `map`, `set`, `sum`: at one held by the value. `items` is a list whose
  *    elements are written at the call, `fields` a record, `sum` a union of primitive members, `variant` a tagged union written as that variant, `pairs` a list of entries of
- *    which the keys are checked;
+ *    which the keys are checked. `type` is that of a tuple or a record whose type alone says the check: one check for all its places;
  *  - `calls`, `folds`, `compares`: where the callback leaves the model. Lean holds every callback that does as one failing
  *    function (`(x) => x * 0.25 > 1` and `(x) => x * 0.75 > 1` at 3), so the constant is applied to a callback only after it
  *    answered each call the member can make, with an answer the encoding holds (`answer`, for a member that reads it: a group key):
@@ -162,8 +162,8 @@ export type OperandCheck =
   | { readonly k: "none" }
   | { readonly k: "num" }
   | { readonly k: "each"; readonly elem: OperandCheck }
-  | { readonly k: "items" | "tuple"; readonly items: readonly OperandCheck[] }
-  | { readonly k: "fields"; readonly fields: readonly { readonly name: string; readonly check: OperandCheck }[] }
+  | { readonly k: "items" | "tuple"; readonly items: readonly OperandCheck[]; readonly type?: TsirType }
+  | { readonly k: "fields"; readonly fields: readonly { readonly name: string; readonly check: OperandCheck }[]; readonly type?: TsirType }
   | { readonly k: "option"; readonly some: OperandCheck; readonly none: "undef" | "null" | "both" }
   | { readonly k: "map"; readonly key: OperandCheck; readonly value: OperandCheck }
   | { readonly k: "set"; readonly key: OperandCheck }
@@ -232,8 +232,30 @@ function joined(parts: readonly JudgedOperand[], check: (checks: readonly Operan
 /** A value written at a place that holds it inside another: `check` is that of the whole. */
 const within = (part: JudgedOperand, check: (inner: OperandCheck) => OperandCheck): JudgedOperand => (isLost(part) || part.check.k === "none" ? part : { ...part, check: check(part.check) })
 
+/** Each of `parts` judged up to the first loss, which is the loss of the whole. */
+function judgedEach<T>(parts: readonly T[], judged: (part: T) => JudgedOperand): readonly JudgedOperand[] {
+  const made: JudgedOperand[] = []
+  for (const part of parts) if (isLost(made[made.push(judged(part)) - 1]!)) break
+  return made
+}
+
+/** For each table, the types that {@link judgeType} found nothing lost in, a declaration by its id, and what it found. A loss ends the whole walk, so each type is judged
+ * once for each way it is read: a type that holds a part twice would double it with each level (T-P6-450). */
+const judgements = new WeakMap<TypeTable, Map<TsirType | string, Map<string, JudgedOperand>>>()
+
 /** A value of `type` read as `use`. `held`: it is no operand itself but held by one, so whose object it is counts. */
 function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable, open: ReadonlySet<string> = new Set()): JudgedOperand {
+  let ofTable = judgements.get(types)
+  if (ofTable === undefined) judgements.set(types, (ofTable = new Map()))
+  const [of, way] = [type.k === "ref" ? type.decl : type, JSON.stringify([use, held])]
+  const before = ofTable.get(of)?.get(way)
+  if (before !== undefined) return before
+  const judged = judgeTypeOnce(type, use, held, types, open)
+  if (!isLost(judged)) ofTable.set(of, (ofTable.get(of) ?? new Map<string, JudgedOperand>()).set(way, judged))
+  return judged
+}
+
+function judgeTypeOnce(type: TsirType, use: Operand, held: boolean, types: TypeTable, open: ReadonlySet<string>): JudgedOperand {
   const items = typeof use === "string" ? use : use.items
   const keys = typeof use === "string" ? use : use.keys
   if (items === "carry" && keys === "carry") return KEPT
@@ -247,7 +269,7 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
   if (resolved.k === "decl") {
     const decl = resolved.decl
     if (decl.k === "enum") return KEPT
-    if (decl.k === "typeofUnion") return joined(decl.members.map((m) => judgeType(m, use, held, types, open)), (checks) => ({ k: "sum", union: decl.id, members: decl.members.map((m, i) => ({ type: m, check: checks[i]! })) }))
+    if (decl.k === "typeofUnion") return joined(judgedEach(decl.members, (m) => judgeType(m, use, held, types, open)), (checks) => ({ k: "sum", union: decl.id, members: decl.members.map((m, i) => ({ type: m, check: checks[i]! })) }))
     return decl.k === "record" ? judgeRecord(decl, items, types, open) : { lost: "keys" }
   }
   const t = resolved.ty
@@ -256,7 +278,7 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
     // Moved elements; the own keys of an array are its indices.
     if (items === "iterate" || items === "own" || items === "members") return KEPT
     if (held && items !== "text" && items !== "json") return { lost: "object" }
-    return joined(parts.map((part) => judgeType(part, items, true, types, open)), check)
+    return joined(judgedEach(parts, (part) => judgeType(part, items, true, types, open)), check)
   }
   // What is no iterable, or no object, is read in full by a member that expects one.
   const full = items === "iterate" || items === "own" || items === "members" || items === "entries" ? "all" : items
@@ -283,7 +305,7 @@ function judgeType(type: TsirType, use: Operand, held: boolean, types: TypeTable
       return holder([t.elem], ([elem]) => ({ k: "each", elem: elem! }))
     }
     case "tuple":
-      return holder(t.elems, (checks) => ({ k: "tuple", items: checks }))
+      return holder(t.elems, (checks) => ({ k: "tuple", items: checks, type: t }))
     case "set":
       return holder([t.elem], ([key]) => ({ k: "set", key: key! }))
     case "map": {
@@ -468,7 +490,7 @@ function judgeRecord(record: RecordDecl, use: OperandUse, types: TypeTable, open
   // An absent key and one that holds `undefined` have one JSON text (§25.5.2.4 step 5).
   if (tags === undefined || (use !== "json" && fields.some((f) => f.optional)) || (use !== "members" && fields.length + tags.length > 1)) return { lost: "keys" }
   if (use !== "json") return KEPT
-  return joined(fields.map((f) => judgeType(fieldValueType(f), use, true, types, open)), (checks) => ({ k: "fields", fields: fields.map((f, i) => ({ name: f.name, check: checks[i]! })) }))
+  return joined(judgedEach(fields, (f) => judgeType(fieldValueType(f), use, true, types, open)), (checks) => ({ k: "fields", fields: fields.map((f, i) => ({ name: f.name, check: checks[i]! })), type: { k: "ref", decl: record.id } }))
 }
 
 /** The operand `expr`, which lands at `target` (the calling type of its position, or its own type), read as `use`. */

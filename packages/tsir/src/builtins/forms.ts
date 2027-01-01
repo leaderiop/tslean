@@ -719,10 +719,21 @@ export interface JsonMember {
  * `undefined` (its encoder is never applied), or `unknown` (a parameter, a local, a call result: the order is not known). */
 export type JsonWitness = TsirExpr | "absent" | "unknown"
 
-/** The shapes of the tuples met in one value, by what is known of how each was built. */
-type JsonShapes = Map<TsirType, { readonly absent?: JsonShape; readonly unknown?: JsonShape }>
+/** The shapes of the tuples and the records met in one value, by what is known of how each was built: a tuple by its type, a record by its declaration. */
+type JsonShapes = Map<TsirType | string, { readonly absent?: JsonShape; readonly unknown?: JsonShape }>
 
 const IDENTITY_TYPES: TypeResolver = { resolve: (type) => type }
+
+/** Are two shapes the same? Each pair of their parts is compared once: a part that several lead to is one object, and its text would double with each level. */
+function isSame(a: unknown, b: unknown, met: Map<unknown, Set<unknown>> = new Map()): boolean {
+  if (a === b) return true
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
+  const before = met.get(a) ?? new Set()
+  if (before.has(b)) return true
+  met.set(a, before.add(b))
+  const [of, its] = [a, b].map((value) => new Map(Object.entries(value)))
+  return of!.size === its!.size && [...of!].every(([key, part]) => its!.has(key) && isSame(part, its!.get(key), met))
+}
 
 /** An array index key (ECMA-262 §6.1.7: a canonical numeric string below 2^32 - 1): `OrdinaryOwnPropertyKeys` lists
  * these first, in ascending numeric order, whatever the insertion order. */
@@ -788,8 +799,7 @@ export function jsonStringifyShape(type: TsirType, element: boolean, witness: Js
       const shapes = items.map((item) => jsonStringifyShape(resolved.elem, true, nestedWitness(item.value), types, seen, known))
       const reason = shapes.find((shape): shape is string => typeof shape === "string")
       if (reason !== undefined) return reason
-      const first = shapes.every((shape) => shape === shapes[0]) ? undefined : JSON.stringify(shapes[0])
-      if (first !== undefined && shapes.some((shape) => JSON.stringify(shape) !== first)) return "an array of records whose literals list their keys in different orders (one encoder serializes every element)"
+      if (!shapes.every((shape) => isSame(shape, shapes[0]))) return "an array of records whose literals list their keys in different orders (one encoder serializes every element)"
       return { k: "array", elem: shapes[0] as JsonShape }
     }
     case "tuple": {
@@ -820,7 +830,7 @@ export function jsonStringifyShape(type: TsirType, element: boolean, witness: Js
       }
       const fields = types.fields?.(resolved)
       if (fields === undefined) return "a value of a named type that is not a record (a union told apart by a tag, or a type the model does not resolve)"
-      return jsonRecordShape(resolved, fields, witness, types, seen)
+      return jsonRecordShape(resolved, fields, witness, types, seen, known)
     }
     default:
       return `a \`${resolved.k}\` value (only numbers, strings, booleans, null, string enums, records, arrays and tuples of them are modelled)`
@@ -829,11 +839,14 @@ export function jsonStringifyShape(type: TsirType, element: boolean, witness: Js
 
 /** The shape of a record value (`ref` names a record declaration with `fields`): its members in the runtime key order of
  * the object literal that built it (`witness`), or in declaration order when it is never serialized (`absent`). */
-function jsonRecordShape(ref: Extract<TsirType, { readonly k: "ref" }>, fields: readonly TsirField[], witness: JsonWitness, types: TypeResolver, seen: ReadonlySet<string>): JsonShape | string {
+function jsonRecordShape(ref: Extract<TsirType, { readonly k: "ref" }>, fields: readonly TsirField[], witness: JsonWitness, types: TypeResolver, seen: ReadonlySet<string>, known: JsonShapes): JsonShape | string {
   let spelled: readonly { readonly name: string; readonly value: JsonWitness }[]
   if (witness === "absent") {
     // Never serialized: any order is the value's; a recursive record would need an infinite encoder.
     if (seen.has(ref.decl)) return "a recursive record that is never serialized"
+    // It leads to none of the records that it is met in now: that one would be recursive, and no recursive record has a shape.
+    const before = known.get(ref.decl)?.absent
+    if (before !== undefined) return before
     spelled = fields.map((field) => ({ name: field.name, value: "absent" }))
   } else if (witness !== "unknown" && witness.k === "object") {
     const literal = types.resolve({ k: "ref", decl: witness.decl })
@@ -870,11 +883,13 @@ function jsonRecordShape(ref: Extract<TsirType, { readonly k: "ref" }>, fields: 
     const omitNone = field.optional || (slot.k === "option" && slot.none === "undef")
     const payload = slot.k === "option" && slot.none === "undef" ? slot.some : field.type
     // A present value of the slot is serialized as a top-level value of its payload type (`undefined` was taken off).
-    const shape = jsonStringifyShape(payload, false, value, types, inner)
+    const shape = jsonStringifyShape(payload, false, value, types, inner, known)
     if (typeof shape === "string") return shape
     members.push({ key: name, value: shape, omitNone })
   }
-  return { k: "object", record: ref, members }
+  const shape: JsonShape = { k: "object", record: ref, members }
+  if (witness === "absent") known.set(ref.decl, { absent: shape })
+  return shape
 }
 
 /** Why `JSON.stringify(v)` of a value of this type, built as `witness` says, is not the modelled form, `undefined` when
@@ -910,10 +925,11 @@ export interface JsonParseField {
  * absent key. Not modelled: a literal or an enum (a value test the decoder does not make), a tuple, a union, a `Map` or
  * `Set` (no JSON value is one), `undefined` (no JSON value is), a recursive record, a field that may be both `null` and
  * absent, a field always `undefined`, a key with a lone surrogate. */
-export const jsonParseShape = (type: TsirType, types: TypeResolver): JsonParseShape | string => walked(parseShape(type, types, new Set()))
+export const jsonParseShape = (type: TsirType, types: TypeResolver): JsonParseShape | string => walked(parseShape(type, types, new Set(), new Map()))
 
-/** `within`: the records whose fields are being read. A reason ends the whole walk, so only a record that has its shape leaves it. */
-function* parseShape(type: TsirType, types: TypeResolver, within: Set<string>): Walk<JsonParseShape | string> {
+/** `within`: the records whose fields are being read. A reason ends the whole walk, so only a record that has its shape leaves it.
+ * `known`: the shapes of those, each record once (T-P6-450). */
+function* parseShape(type: TsirType, types: TypeResolver, within: Set<string>, known: Map<string, JsonParseShape>): Walk<JsonParseShape | string> {
   if (!isTypeShaped(type)) return "a target whose type has no TSIR mapping"
   if (types.enumerates?.(type) === true) return "an enum target (a value test the decoder does not make)"
   const resolved = types.resolve(type)
@@ -926,19 +942,21 @@ function* parseShape(type: TsirType, types: TypeResolver, within: Set<string>): 
       return { k: "nil" }
     case "option": {
       if (resolved.none !== "null") return "a target that may be `undefined` (no JSON value is `undefined`)"
-      const some = yield* deeper(parseShape(resolved.some, types, within))
+      const some = yield* deeper(parseShape(resolved.some, types, within, known))
       if (typeof some === "string") return some
       if (some.k === "nullable" || some.k === "nil") return "a nested `null` option"
       return { k: "nullable", some }
     }
     case "array": {
-      const elem = yield* deeper(parseShape(resolved.elem, types, within))
+      const elem = yield* deeper(parseShape(resolved.elem, types, within, known))
       return typeof elem === "string" ? elem : { k: "array", elem }
     }
     case "ref": {
       const fields = types.fields?.(resolved)
       if (fields === undefined) return "a named target that is not a record (a union, or a type the model does not resolve)"
       if (within.has(resolved.decl)) return "a recursive record target"
+      const before = known.get(resolved.decl)
+      if (before !== undefined) return before
       within.add(resolved.decl)
       const decoded: JsonParseField[] = []
       for (const field of fields) {
@@ -953,7 +971,7 @@ function* parseShape(type: TsirType, types: TypeResolver, within: Set<string>): 
         }
         const optional = field.optional || (slot.k === "option" && slot.none === "undef")
         const payload = slot.k === "option" && slot.none === "undef" ? slot.some : field.type
-        const shape = yield* deeper(parseShape(payload, types, within))
+        const shape = yield* deeper(parseShape(payload, types, within, known))
         if (typeof shape === "string") return shape
         decoded.push({ key: field.name, value: shape, optional })
       }
@@ -961,7 +979,9 @@ function* parseShape(type: TsirType, types: TypeResolver, within: Set<string>): 
       const lone = [...(tags?.keys() ?? [])].find(hasLoneSurrogate)
       if (lone !== undefined) return `a record tag with a lone surrogate (${JSON.stringify(lone)})`
       within.delete(resolved.decl)
-      return { k: "object", record: resolved, fields: decoded, tags }
+      const shape: JsonParseShape = { k: "object", record: resolved, fields: decoded, tags }
+      known.set(resolved.decl, shape)
+      return shape
     }
     default:
       return `a \`${resolved.k}\` target (only numbers, strings, booleans, null, arrays and records of them are modelled)`
