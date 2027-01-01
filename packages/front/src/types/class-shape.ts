@@ -256,9 +256,9 @@ function addedMember(statement: Node, adapter: CheckerAdapter, chain: readonly N
   return property === undefined ? undefined : memberPhrase(adapter, property)
 }
 
-/** A member of an instance type, named for a refusal. The checker's name of a symbol-keyed member (`symbolKeyOf`) and of a
+/** A member of an object type, named for a refusal. The checker's name of a symbol-keyed member (`symbolKeyOf`) and of a
  * private name (`__#<symbol id>@#x`) holds a symbol id, which differs between runs, so neither reaches the message. */
-function memberPhrase(adapter: CheckerAdapter, property: SymbolRef): string {
+export function memberPhrase(adapter: CheckerAdapter, property: SymbolRef): string {
   const symbolKey = symbolKeyOf(adapter, property)
   return symbolKey === undefined ? `the member ${adapter.symbolName(property).replace(/^__#\d+@/, "")}` : `the member keyed by the symbol \`${symbolKey}\``
 }

@@ -8,6 +8,7 @@ import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { bindingKind, certain, CheckerPanicError, SyntaxKind } from "../tsapi.ts"
 import { children, isFunctionLike, startsAbove, strip } from "../lower/syntax-shape.ts"
 import type { CheckerType, TypeMapContext } from "../types/context.ts"
+import { memberPhrase } from "../types/class-shape.ts"
 import { mapType } from "../types/context.ts"
 import { registerAnonymousRecord } from "../types/naming.ts"
 import { typeArgumentsOf } from "../types/substitution.ts"
@@ -941,7 +942,7 @@ export function refuseUngovernedMember(ctx: TypeMapContext, members: readonly Ch
     if (type !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(`the type ${type.name}`, type.found))
     for (const property of certain(() => ctx.adapter.properties(member))) {
       const found = ungovernedEffectOfSymbol(ctx.adapter, property)
-      if (found !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(`the member ${ctx.adapter.symbolName(property)}`, found))
+      if (found !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(memberPhrase(ctx.adapter, property), found))
     }
   }
   return undefined

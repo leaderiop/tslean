@@ -34,10 +34,14 @@ const FORMS: Readonly<Record<string, string>> = {
   "one in a record": `{ readonly id: string & Brand<"Id"> }`,
   "a list": `readonly (string & Brand<"Id">)[]`,
   "an interface of the program that extends the brand": `string & Mine`,
+  "a type made of its members": `string & Pick<Brand<"Id">, keyof Brand<"Id">>`,
 }
+/** Their refusal names a member whose key is a symbol. */
+const BY_A_SYMBOL = ["old-6.ts", "old-7.ts"]
 type Said = Map<string, { readonly status: string | undefined; readonly codes: readonly string[] | undefined; readonly says: string; readonly predicates: number }>
 
-const extracted = memoInTests(async (): Promise<Said> => {
+/** What is said of each file, and of two of them in a program that has only those, the last one first. */
+const both = memoInTests(async (): Promise<readonly [all: Said, few: Said]> => {
   const root = mkdtempSync(join(tmpdir(), "tsl-brands-"))
   const write = (path: string, text: string): void => {
     mkdirSync(dirname(join(root, path)), { recursive: true })
@@ -56,18 +60,22 @@ const extracted = memoInTests(async (): Promise<Said> => {
     })
   }
   write("package.json", `{"type":"module"}`)
-  write("tsconfig.json", programConfig({ compilerOptions: { target: "ES2024", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["*.ts"] }))
-  const { program, outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
-  return new Map(files.map((file) => {
-    const outcome = outcomes.find(({ decl }) => decl === `v:${file}#f`)
-    return [file, {
-      status: outcome?.status,
-      codes: outcome?.codes,
-      says: program.diagnostics.filter(({ span }) => span.file === file && span.line === 6).map(({ message }) => message).join("\n"),
-      predicates: program.modules.find(({ path }) => path === file)?.assumptions.filter(({ id }) => id.startsWith("a:predicate.")).length ?? 0,
-    }]
-  }))
+  const said = async (config: string, these: readonly string[]): Promise<Said> => {
+    write(config, programConfig({ compilerOptions: { target: "ES2024", lib: ["ESNext"], types: [], strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, files: these }))
+    const { program, outcomes } = await extractTypeValid(join(root, config), { repoRoot: root })
+    return new Map(these.map((file) => {
+      const outcome = outcomes.find(({ decl }) => decl === `v:${file}#f`)
+      return [file, {
+        status: outcome?.status,
+        codes: outcome?.codes,
+        says: program.diagnostics.filter(({ span }) => span.file === file && span.line === 6).map(({ message }) => message).join("\n"),
+        predicates: program.modules.find(({ path }) => path === file)?.assumptions.filter(({ id }) => id.startsWith("a:predicate.")).length ?? 0,
+      }]
+    }))
+  }
+  return [await said("tsconfig.json", files), await said("tsconfig.few.json", BY_A_SYMBOL.toReversed())]
 })
+const extracted = async (): Promise<Said> => (await both())[0]
 const rows = (from: readonly string[]): readonly (readonly [form: string, from: string, file: string])[] => from.flatMap((one) => Object.keys(FORMS).map((form, i) => [form, one, `${one}-${i}.ts`] as const))
 
 describe("a brand of Effect on a text (T-P6-807)", { timeout: 120_000 }, () => {
@@ -89,19 +97,27 @@ describe("a brand of Effect on a text (T-P6-807)", { timeout: 120_000 }, () => {
     expect((await extracted()).get("old-0.ts")?.says).toContain("the type Brand is declared in effect@3.10.0")
     expect((await extracted()).get("oldKeyed-6.ts")?.says).toContain("the member ~effect/Brand is declared in effect@3.10.1")
   })
+  it("names a member with a symbol for its key by that alone: the number the checker gives it differs between programs", async () => {
+    const [all, few] = await both()
+    for (const file of BY_A_SYMBOL) {
+      expect(all.get(file)?.says).toContain("the member keyed by the symbol `TypeId` is declared in effect@3.10.0")
+      expect(few.get(file)).toEqual(all.get(file))
+    }
+    expect([...all.values()].filter(({ says }) => says.includes("__@"))).toEqual([])
+  })
   it("on a number, or a record, asks the release too", async () => {
     const all = await extracted()
-    expect(["effect", "renamed", "old", "unnumbered"].map((from) => [all.get(`${from}-7.ts`)?.codes, all.get(`${from}-8.ts`)?.codes])).toEqual([[["TSL-E108"], []], [["TSL-E108"], []], [["TSL-E408"], ["TSL-E408"]], [["TSL-E408"], ["TSL-E408"]]])
+    expect(["effect", "renamed", "old", "unnumbered"].map((from) => [all.get(`${from}-8.ts`)?.codes, all.get(`${from}-9.ts`)?.codes])).toEqual([[["TSL-E108"], []], [["TSL-E108"], []], [["TSL-E408"], ["TSL-E408"]], [["TSL-E408"], ["TSL-E408"]]])
   })
   it("with a member of the program beside it is none, and the release is asked all the same", async () => {
     const all = await extracted()
-    expect(["effect", "renamed", "old", "oldKeyed"].map((from) => all.get(`${from}-9.ts`)?.codes)).toEqual([["TSL-E108"], ["TSL-E108"], ["TSL-E408"], ["TSL-E408"]])
+    expect(["effect", "renamed", "old", "oldKeyed"].map((from) => all.get(`${from}-10.ts`)?.codes)).toEqual([["TSL-E108"], ["TSL-E108"], ["TSL-E408"], ["TSL-E408"]])
   })
   it("the key alone, which the program writes, marks none", async () => {
-    expect((await extracted()).get("effect-10.ts")?.codes).toEqual(["TSL-E108"])
+    expect((await extracted()).get("effect-11.ts")?.codes).toEqual(["TSL-E108"])
   })
   it("a type predicate that the brand of a copy holds is assumed", async () => {
     const all = await extracted()
-    expect(["effect-8.ts", "renamed-8.ts", "fork-8.ts"].map((file) => all.get(file)?.predicates)).toEqual([0, 0, 1])
+    expect(["effect-9.ts", "renamed-9.ts", "fork-9.ts"].map((file) => all.get(file)?.predicates)).toEqual([0, 0, 1])
   })
 })
