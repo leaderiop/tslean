@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/ends-normally.ts"
+  - "packages/front/src/adapters/effect-types.ts"
   - "packages/front/src/lower/failing-load.ts"
   - "packages/front/src/lower/load-order.ts"
   - "packages/front/src/lower/module-init.ts"
@@ -21,7 +22,7 @@ touches:
   - "packages/front/test/ends-normally.test.ts"
   - "packages/front/test/failing-load.test.ts"
   - "packages/front/test/support/refusal-projects.ts"
-  - "packages/cli/src/assumption-texts.ts"
+  - "packages/cli/src/assumption-families.ts"
   - "packages/cli/test/assumption-texts.test.ts"
   - "packages/translate/test/recorded/**"
   - ".plan/mutation-scope.json"
@@ -49,6 +50,8 @@ Where the load of a file can end with an error, or never end, at a line that the
 ## Why
 A `throw` at the top refuses the whole file. `export const r = BigInt("x")` and a rejected `await` refuse only `r`; the functions beside it, and those of each file that imports it, are PROVEN, and nobody can call them.
 
+Constants that are accepted are no better. Measured at 2af6cbb4c: `export const a = must(-1)`, where `must` throws, `export const b = spin(1)`, whose loop never ends, and `export const c = down(-1)`, whose recursion never ends, are all extracted, and a function beside them has no word about it. So the question is asked of each line, modelled or not.
+
 The question is not whether the front end refused the line, but whether it can throw or never end. Measured with the front end of T-P6-847, for theorems' declarations that are accepted:
 
 | | accepted | some line not modelled, own file or one that it loads | the same with the list below by name |
@@ -61,12 +64,12 @@ The question is not whether the front end refused the line, but whether it can t
 | qadi predicate-sql | 151 | 143 | 13 |
 | our corpus, 489 projects | 21942 | 1113 | 73, in 11 projects |
 
-The last column asks only for the name of the maker and not for the form of its argument, so it is a lower bound.
+The last column asks only for the name of the maker and not for the form of its argument, and it leaves out the constants that are accepted, so it is a lower bound.
 
 ## Instructions
 1. Each maker on the list has the exact form of argument for which it ends normally: `new Map()` without argument or with an array literal of pairs; `new RegExp` of a literal that the engine itself compiles, in the oldest Node that we support; `Schema.TaggedStruct` of a literal name and an object literal whose members are on the list themselves. Another form, a spread, a value from outside: entry.
 2. The proof of a row is a run in Node on both versions, generated from the list and not written beside it. For Effect it holds for the releases known as unchanged (`a:installed-effect`); an unknown or changed copy has no list. The release number is in the key of the row.
-3. A function of the project is followed into its body with the means that already judge "throws nothing" (T-P6-573) and "ends". No second reading of our own; what they do not know is an entry.
+3. A function of the project is followed into its body with the means that already judge "throws nothing" (T-P6-573) and "ends". No second reading of our own; what they do not know is an entry. What is there: `throws` of an extracted function (`throws.ts`), the `throws` facts of the catalogue of built-ins (`builtins/throws.ts`), and for Effect `schemaWiring` with its `doubt` (`adapters/effect-types.ts`). For "ends" there is nothing yet: a loop other than one over a list, and recursion, are not known to end.
 4. One entry for each theorem, not one for each line: how many lines, in which files, the first one named. All of them stand in the report. Short on screen.
 5. Two rows against a wrong list: a maker on the list whose argument throws (a getter, a function called at once inside the argument), and an accepted maker after a line that is not on the list.
 
