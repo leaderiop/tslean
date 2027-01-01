@@ -55,6 +55,19 @@ import { Schema } from "effect"
 import { baseA } from "./a.ts"
 export const fromB = Schema.Struct({ a: baseA })
 ```
+The same in the other spelling:
+```ts
+// a.ts
+import * as S from "effect/Schema"
+import { fromB } from "./b.ts"
+export const baseA = S.String
+export const x = S.Struct({ a: fromB })
+export const seven = (): number => 7
+// b.ts
+import * as S from "effect/Schema"
+import { baseA } from "./a.ts"
+export const fromB = S.Struct({ a: baseA })
+```
 Node: `Cannot access 'baseA' before initialization`. With: no code anywhere, `seven` translated. Without: `baseA` is TSL-E401; with `import * as S from "effect/Schema"` all three constants have a code (E401, E214, E214). The same cycle of plain numbers (`baseA = 3`, `fromB = baseA + 1`) is refused TSL-E249 in both trees.
 
 ### 2. A schema that Effect refuses to make: silent
@@ -87,6 +100,8 @@ export const x = S.Union([...bag])
 With: `x` is `typeOnly`, `Bag` is TSL-E121 and `bag` TSL-E205. Without: `x` is TSL-E107 too; with the name `Schema` it is `typeOnly`.
 
 No program that we hold was found to use one of the failing forms: qadi a3ac039a and `fixtures/generality` were searched by text. qadi calls `toTaggedUnion("_tag")` and `isPattern(SEGMENT_PATTERN)` in forms that are right: they must stay wiring.
+
+Import cycles were searched by following the imports (not `import type`) from file to file: qadi a3ac039a has none among 588 files, 35 of them with schema constants. This repository has 13 among 4293 files, and no file of them imports `Schema`. The search does not follow `require`, `import()`, or the `paths` of a tsconfig beyond the names of workspace packages.
 
 T-P6-640 (done) has the general question: a module whose loading throws or has not ended. In the cases above no such entry was looked for; the builder checks first whether the report of `seven` has one.
 
