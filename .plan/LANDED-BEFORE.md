@@ -9,3 +9,4 @@
 ## Answers
 
 - 750b7b498 0610dc863: T-P6-747 added `endingOf` to the import line of `scripts/lib/test-reuse.mjs`, rewrote its head and mended an indent. What T-P6-707 brought there is whole: the import of `clearRuns` from `temporary-room.mjs` and its one call, and the copy that it took out has not come back.
+- 026ba0c3e acde7961e: T-P6-804 made the recording `63933a53…` again. It gained `installedEffect`, the assumption `a:installed-effect.1` and with them another `contentHash`; compared as JSON, everything else of it is as T-P6-802 left it.
