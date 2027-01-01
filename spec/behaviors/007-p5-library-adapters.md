@@ -121,9 +121,11 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   `channelsIn`, `effectRowOf`, `handedByRow`, T-P6-225),
   `packages/translate/src/types.ts` (the adapter's
   types map to `TsLean.Lib.Effect`, `effectLeanType`, and have no
-  `tsl-value/0` codec, `EFFECT_NO_CODEC`), `packages/translate/src/codec.ts`
-  and `packages/translate/src/oracle.ts` (an Effect-typed field, parameter or
-  result has no codec, `mentionsEffect`); TSIR:
+  `tsl-value/0` codec, `EFFECT_NO_CODEC`), `packages/translate/src/codec.ts`,
+  `packages/translate/src/oracle.ts` (an Effect-typed field, parameter or
+  result has no codec, `mentionsEffect`), `packages/translate/src/operations.ts`
+  (a call of a service's operation, `pkg:effect/Context#Service.op`, calls its
+  receiver, so the report names the operation as the source does, T-P6-429); TSIR:
   `packages/tsir/src/flows.ts` (a generator block's `return` flows to the
   success channel of its Effect result, `genBlockContext`); DRT:
   `packages/drt/src/tsrunner.ts` (the real-TS runner embeds the adapter's
