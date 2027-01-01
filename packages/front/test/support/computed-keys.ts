@@ -187,9 +187,12 @@ const PLACES: Readonly<Record<string, string>> = {
   "a satisfies": "[1].forEach(V satisfies any, KS)",
 }
 const placed = (body: string): string => taken(`const w = ["pu", "sh"].join(""); const a = [] as unknown as Record<string, any>; ${body}`.replaceAll("V", "a[w]!"))
-/** Judged only: Node calls the function after `evil` has ended, or does not know the form. */
+/** Judged only: Node calls the function after `evil` has ended. */
 const PLACES_LATER: Readonly<Record<string, string>> = {
   "an await": "void (async (): Promise<void> => { const g = await V; [1].forEach(g, KS) })()",
+}
+/** Judged only, and for a target for which the compiler rewrites it: Node does not know the form, so for ESNext the project is refused (TSL-E015). */
+const PLACES_REWRITTEN: Readonly<Record<string, string>> = {
   "a decorator": "class D { @(((g: any): any => (..._: any[]): any => { [1].forEach(g, KS) })(V)) m(): void {} }; void D",
 }
 /** Tested, and given to no one. */
@@ -317,6 +320,8 @@ export interface KeyRow {
   /** The declaration that is judged. */
   readonly decl: string
   readonly status: "refused" | "extracted"
+  /** Absent: ESNext. */
+  readonly target?: "ES2024"
 }
 
 const rows = (table: Readonly<Record<string, string>>, text: (body: string) => string, rest: Omit<KeyRow, "name" | "text" | "decl">, group = "", decl = "read"): readonly KeyRow[] =>
@@ -344,6 +349,7 @@ export const KEY_ROWS: readonly KeyRow[] = [
   ...rows(TAKEN, taken, { node: 2, status: "refused" }),
   ...rows(PLACES, placed, { node: 2, status: "refused" }, "goes on in "),
   ...rows(PLACES_LATER, placed, { status: "refused" }, "goes on in "),
+  ...rows(PLACES_REWRITTEN, placed, { status: "refused", target: "ES2024" }, "goes on in "),
   ...rows(ASKED, (body) => taken(body).replace(/^(const go|export const use) .*\n/gm, ""), { node: 1, status: "extracted" }, "only tested: "),
   ...rows(FUNCTION, building, { imports: true, node: 2, status: "refused" }, "Function by a key, "),
   // Judged only: Node loads the two as modules, which do not share their names.
