@@ -15,6 +15,7 @@ touches:
   - "packages/cli/src/lean/wall.ts"
   - "packages/cli/src/lean/node-lean.d.ts"
   - "packages/cli/test/lean-wall.test.ts"
+  - "packages/cli/test/lean-wall-reach.test.ts"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-828.md"
   - "docs/cli.md"
@@ -129,3 +130,12 @@ What is claimed is the effect. When a container around `verify` refuses these ca
 - **Open at this time:** the short hold of place 1 on bad157484. It merges only when that is green.
 - **Not run:** `pnpm check` (the sentinel, §9.2); mutation tests; any program on AArch64 (T-P6-816).
 - **After the `done`, documents only (2027-01-01T14:22Z, landing place 2):** 3305fa495 comes from T-P6-816 and lands under this task, by decision of the coordinator, before the code of T-P6-816. It says in `docs/cli.md`, `docs/getting-started.md` and `spec/components/013-tsl-report.md` that code behind the wall can go on when `verify` is stopped. Read by obj-O7-rev-421. T-P6-816 stays `claimed`.
+
+### 2027-01-01T14:56Z · a091-successor-2 (obj-O3) · a slice after the `done`, by order of the coordinator: an attack that could not be tried (code e781a38c6, branch `tsl/O3-575`, on d9ea30220 of T-P6-823)
+- **What was wrong:** under the recorder of the tests no address of the user's systemd was known, so `lean-wall-reach` left that attack out and passed. In `lean-wall` the row of the forged library passed also when the forging program had found no file.
+- **Now:** the attack by systemd has a row of its own. The test gives the address itself, so that row runs in a recorded run too. Where no systemd of the user answers, the row is skipped with the name "NOT TRIED, no systemd of the user answers here". The attack is what it was. The forging program writes down which file it found, and the row is red without one.
+- **The other rows of the wall:** three rows of `lean-wall-trial` are skipped where perl, the processor or the right to mount is missing. They count as skipped, not as passed. Nothing to change in `walled-build*` and `kept-library`.
+- **Price:** `lean-wall-reach` has no key now, since it asks how full a disk is, connects twice, and lists processes. No waiver, by decision of the coordinator.
+- **For the next change of `scripts/lib/test-record.mjs`, so that it is not forgotten:** that question about the disk is an `fstatfs` of systemd-run on `anon_inode:[pidfd]`, which is no disk. One line: an operation `f` counts only for a path that begins with `/`. It waits, since that text is in the key of every test file.
+- Green on e781a38c6: the static steps with both type checks, `check-gate-readers`, `gate-table` and `source-rows-guard` (120 tests), `lean-wall`, `lean-wall-reach` and `lean-wall-trial` under the recorder (51 tests, none skipped). Not run: whole suites, `pnpm check`.
+- Next: a review of this commit. It lands with or after T-P6-823.
