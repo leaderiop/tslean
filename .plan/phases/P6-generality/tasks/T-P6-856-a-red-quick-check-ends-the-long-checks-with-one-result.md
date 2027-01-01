@@ -3,7 +3,7 @@ id: T-P6-856
 title: "A red quick check ends the long checks of the first stage that have one result for the whole"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T19:36Z
 size: M
@@ -83,3 +83,11 @@ By the clock the round of 19:04 would not have been shorter for certain: `cli-fi
 - **Green on 99bcf73b8:** eight of the nine quick checks, and gate-stages, gate-table, gate-readers, ci-scope and net. `plan-state` is red on the branch, because its base is older than the task files of this round on main; on the head of a round it has to be green.
 - **Saves processor time**, about 1,400 s in the one round of the first seven where it would have acted. The clock is not shorter for certain.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T21:24Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done (review of the judged head 75af3ce89)
+- **Reviewed:** a022256a9, 2061c0b48, 3bf0bd41b and 12cea6480, which I approved, are 4e8979fed, 564ac7a2d, 441cb7ccf and 0b4db8dcd on this head, equal by `git range-diff`.
+- **The gate of place 1 is green on 75af3ce89** (21:47 to 22:23), without a red on the way. I read its records: 20 checks, all at this commit and its tree. front 416 files, 24,259 tests; features 15 files, 231; cli pins 2 files, 105; script tests green.
+- **The conditions of my yes hold on this head:** tests/gate-stages.test.ts, tests/gate-table.test.ts and tests/ci-scope.test.ts ran in the green script tests, and `gate-readers` and `plan-state` are green.
+- **Not shown by this round:** no quick check was red in it, so the new rule did not act. The rows of tests/gate-stages.test.ts hold it.
+- **Open, by plan:** the comparison of the two orders on the evening of 2027-01-02. The box stays open, and the numbers come into this log.
+- Not run: the whole cli suite, by the rule of the gate; `pnpm check`; mutation tests.
