@@ -24,8 +24,6 @@ touches:
   - "tests/gate-stages.test.ts"
   - "tests/gate-table.test.ts"
   - "tests/gate-together.test.ts"
-  - "tests/first-stage.test.ts"
-  - "tests/heavy-queue.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "tests/support/gate-world.ts"
   - ".plan/PROTOCOL.md"
