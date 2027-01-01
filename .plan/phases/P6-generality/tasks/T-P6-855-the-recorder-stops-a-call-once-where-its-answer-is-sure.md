@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
+  - "scripts/lib/net.mjs"
   - "tests/test-record.test.ts"
   - "tests/test-reuse-modules.test.ts"
 kpis: []
@@ -44,6 +45,24 @@ The recorder stops a program twice at each such call. Measured on 2027-01-01, on
    - A program outside the run is not held. Its move leaves its time on the file or the folder, and the run has no key then. That is as with two stops, but for a folder that was moved away and back and then got a new name in it.
 5. All of it lands once, with a round that runs nearly everything again anyway, since the recorder is in the key of every record. Both landing places are told early.
 
+## What it costs, and what the waiting costs
+
+One run each on 2027-01-01, at a load of 62 to 170, in seconds of processor time of the whole run:
+
+| Test file | No recorder | Today's | New | New, second run |
+|---|---|---|---|---|
+| changed-built-in-table | 44.5 | 53.0 | 50.8 | 49.4 |
+| unlinked-names | 208.9 | 556.2 | 398.7 | 438.7 |
+| step-record | 32.0 | 37.1 | 36.1 | 34.6 |
+
+The second run had the counter of the waits in it:
+
+| Test file | Removes and moves | Waited | All waits together | The longest |
+|---|---|---|---|---|
+| changed-built-in-table | 12,821 | 153 | 0.007 s | 0.9 ms |
+| unlinked-names | 433,744 | 117 | 0.080 s | 6.6 ms |
+| step-record | 6,951 | 71 | 0.002 s | 0.1 ms |
+
 ## Acceptance
 
 - [ ] Inside one run each record of today is compared with the new one: the eleven files of the study, then the whole front, translate and cli suites once. Any difference stops this task
@@ -52,7 +71,8 @@ The recorder stops a program twice at each such call. Measured on 2027-01-01, on
 - [ ] A row: each kind of call that the recorder cannot follow leaves the run without a record
 - [ ] Rows: a name is moved, exchanged, replaced, or its folder is, or the open or the current folder is, while another thread opens it; each rule is taken out once, and its rows are red
 - [ ] A row: an open that waits, for a pipe or a lease, does not hold up a thread that moves a file
-- [ ] What the waiting costs, measured on two files that remove much
+- [x] What the waiting costs, measured on two files that remove much
+- [ ] As many test files of the three suites get a key as with today's recorder, or each difference is explained
 - [ ] The count of a day, clock and processor apart, with the price of the one full run beside it
 
 
