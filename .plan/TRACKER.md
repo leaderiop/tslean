@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 143 |
-| `claimed` | 22 |
+| `claimed` | 19 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1117 |
+| `done` | 1120 |
 | `dropped` | 37 |
 | **total** | **1335** |
 
@@ -984,7 +984,7 @@ Sizes: S = 638, M = 535, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-508](phases/P6-generality/tasks/T-P6-508-a-started-program-is-seen-whatever-starts-it.md) | main is red: a check that looks for started programs does not see the helper of the tests | process | S | ★ | T-P6-486 |  | `done` | obj-O7-rev-421 |
 | [T-P6-509](phases/P6-generality/tasks/T-P6-509-the-joint-gate-refuses-before-it-makes.md) | The joint gate says in seconds which branch cannot land, and makes no file twice for one tree | process | S |  | T-P6-443 |  | `done` | obj-O2 |
 | [T-P6-510](phases/P6-generality/tasks/T-P6-510-a-tree-is-ended-as-a-whole.md) | a process that starts while a run is being ended does not get away | process | S |  | T-P6-479 |  | `done` | obj-O2 |
-| [T-P6-511](phases/P6-generality/tasks/T-P6-511-a-list-handed-to-a-library-function.md) | A list that a constant hands to a library function comes back in qadi: `hydrationDropReasons` and `isHydrationDropReason`, by a change of the program or by a statement about the function | front | S |  | T-P6-467 |  | `claimed` | obj-O5 |
+| [T-P6-511](phases/P6-generality/tasks/T-P6-511-a-list-handed-to-a-library-function.md) | A list that a constant hands to a library function comes back in qadi: `hydrationDropReasons` and `isHydrationDropReason`, by a change of the program or by a statement about the function | front | S |  | T-P6-467 |  | `done` | obj-O5 |
 | [T-P6-512](phases/P6-generality/tasks/T-P6-512-the-qadi-census-counts-small-projects.md) | the qadi census says that it counts each file as a project of its own, and the count of qadi as a whole is measured once | evidence | S |  | T-P6-498 |  | `done` | obj-O9 |
 | [T-P6-513](phases/P6-generality/tasks/T-P6-513-compiled-files-that-came-with-a-project.md) | A result rests only on compiled files that this run made: a project that ships them in the folder of the generated workspace proves `double 2 = 6` of `n * 2` | process | M | ★ | — |  | `done` | obj-O1 |
 | [T-P6-514](phases/P6-generality/tasks/T-P6-514-the-report-names-node.md) | the report says that the program is taken to run in Node | evidence | S |  | T-P6-490 |  | `done` | obj-O5 |
@@ -1274,9 +1274,9 @@ Sizes: S = 638, M = 535, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-801](phases/P6-generality/tasks/T-P6-801-a-library-function-that-hands-out-a-part-of-a-schema.md) | A library function that hands out a part of a schema is not quiet: `Struct.get("make")` runs code of the program at load without a word | front | S | ★ | T-P6-288 |  | `done` | obj-O6 |
 | [T-P6-802](phases/P6-generality/tasks/T-P6-802-a-schema-constant-that-hides-a-failed-load.md) | A constant that only carries a schema can hide that its module fails to load: an import cycle, a schema that Effect refuses to make, a getter or an iterator that the type hides | front | M | ★ | T-P6-801 |  | `done` | obj-O5 |
 | [T-P6-803](phases/P6-generality/tasks/T-P6-803-a-type-of-effect-that-we-do-not-model.md) | A type that the package `effect` declares and that we do not model counts as known: a type predicate in it is named by no assumption | front | S | ★ | T-P6-288, T-P6-801 |  | `done` | obj-O7-rev-421 |
-| [T-P6-804](phases/P6-generality/tasks/T-P6-804-the-installed-effect-is-named.md) | No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork whose `map` ignores its function is extracted with the normal rows | front | M | ★ | T-P6-802, T-P6-803 |  | `claimed` | obj-O6 |
+| [T-P6-804](phases/P6-generality/tasks/T-P6-804-the-installed-effect-is-named.md) | No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork whose `map` ignores its function is extracted with the normal rows | front | M | ★ | T-P6-802, T-P6-803 |  | `done` | obj-O6 |
 | [T-P6-805](phases/P6-generality/tasks/T-P6-805-effect-4-1-2-is-compared-with-our-rows.md) | effect 4.1.2, which qadi uses, was never compared with our rows: of the 62 core files of 4.0.0-rc.117, 49 have other content there | front | M | ★ | T-P6-804 |  | `todo` | — |
-| [T-P6-806](phases/P6-generality/tasks/T-P6-806-a-schema-that-one-release-of-effect-refuses.md) | A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says | front | M | ★ | T-P6-802 |  | `claimed` | obj-O9 |
+| [T-P6-806](phases/P6-generality/tasks/T-P6-806-a-schema-that-one-release-of-effect-refuses.md) | A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says | front | M | ★ | T-P6-802 |  | `done` | obj-O9 |
 | [T-P6-807](phases/P6-generality/tasks/T-P6-807-a-brand-of-effect-is-recognised-by-the-adapter.md) | A brand of Effect is recognised by a file path: not from a folder of another name, and from a release that we do not support too | front | S | ★ | T-P6-803 |  | `done` | obj-O7-rev-421 |
 | [T-P6-808](phases/P6-generality/tasks/T-P6-808-three-answers-computed-more-cheaply.md) | Three places compute the same answer with much less processor time | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-809](phases/P6-generality/tasks/T-P6-809-a-schema-from-the-fields-of-another-without-some.md) | A schema made from the fields of another without some of them (`mapFields` with `Struct.omit`) is refused TSL-E401 | front | S | ★ | T-P6-806, T-P6-810 |  | `claimed` | obj-O1-rev-430 |
