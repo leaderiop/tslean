@@ -3,7 +3,7 @@ id: T-P6-818
 title: "A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T14:30Z
 size: M
@@ -81,3 +81,11 @@ It changes `lean/`, so it lands in one round with other work on `lean/`.
   - The smallest limit of a `Set` of different numbers is 1115, in the worst order for a merge. All tables of different numbers stay within the promise, the dearest at 16.2 (1501 falling numbers).
   - Negative literals in the source stop at 196, by the 400 steps of a `do` block; before, the budget stopped them at 112.
   - **Open, older than this task:** one and the same number 2030 times takes 19.9, above the promise (21.4 for 2274 before). `NUMBER_KEY_COST` is too small for a long list with few different keys.
+
+### 2027-01-01T12:20Z · obj-O6 · review → done (code head dec916c96)
+- **Read:** the change and both proofs of `ofNumbersM_eq` (axioms `propext`, `Quot.sound`). `sortedNumbers` of the translator takes the same way as Lean. `lean/` and the source of the translator are the same at 11c08ca94 as at c49487435, which I measured.
+- **Own measurement:** 24 shapes at their largest admitted size, in thousand million user instructions, where the budget promises 18. `Set`: no order 1136 → 13.5, sorted 1461 → 14.8, falling 1501 → 16.2, the worst order for a merge 1115 → 13.3; with a number twice, a fraction, NaN or -0 some 125 → 15.3 to 15.9. `Map`: 628 → 10.9, and 666 to 678 in other shapes. Nine lists for a `Set`, evaluated in Lean, are equal to `ofValuesM`.
+- **The three theorems of dec916c96 about -0:** read, and their axioms printed (`propext`, `Quot.sound`). The two builders give for -0 what they give for 0. That is what Node does, which stores such a key as 0: three tables with -0, alone and beside a 0, have the same keys, order and last values in Lean and in Node. `wholeNumbers` does see the sign, and its theorem says so: `none` with a -0 in the list, so the builders take the plain way.
+- **Gate of landing place 2 on 11c08ca94 (main f2cd8b3ae with T-P6-813, 814 and 818), as the place reported it:** 26 checks green. Translate, 467 files (448 run, 18 reused), had one red, `minus-zero-census.test.ts`; front 407 files and 23,795 tests, cli 128 and 3,126, drt 51 and 1,114 with one skipped: green, `cli/test/drt.test.ts` only in the repeat. Lean build, corpus, proofs, `recorded-tsir`, `outcomes` and `generality-proofs` green. The red is repaired in dec916c96, which changes one test file of Lean. The place holds the repaired head once more before it merges; this entry was written before that.
+- **Not run by me:** the census test and the other test files, the mutants, the corpus, the goldens and the whole suites. Nobody ran `pnpm check` or mutation tests by Stryker.
+- **Open, older than this task:** one number 2030 times in a `Set` takes 19.9, above the promise (21.4 before, at 2274). T-P6-820 has it.

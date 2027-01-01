@@ -3,7 +3,7 @@ id: T-P6-814
 title: "A Set or a Map of more than about 120 texts in a constant is refused, because Lean compares each text with all before it"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T11:30Z
 size: M
@@ -88,3 +88,11 @@ It changes `lean/`, so it lands in one round with other work on `lean/`.
 - **Mutants by hand:** 16 of 17 killed, with a control run. The survivor changes the price of one comparison: like all prices it is a measured number, and the rows name it.
 - **Not run:** the whole suites of the translator and the cli, and the corpus of programs.
 - **Left for a step of its own:** keys that are numbers.
+
+### 2027-01-01T12:20Z · obj-O6 · review → done (code head dec916c96)
+- **Read:** the change, the Lean file and its theorems, and the repair 8d5247eff (`TsLean.DistinctKeys` is the 1,335th module that `import TsLean` loads). `lean/` and the source of the translator are the same at 11c08ca94 as at the head that I measured, c49487435.
+- **Own measurement:** 23 shapes of tables of texts, each at its largest admitted size, in Lean alone. The dearest took 14.9 thousand million user instructions (32 words of 200 letters), and the budget promises 18. Words: 459 where 136 were admitted before.
+- **No finding that blocks.** Two shapes have a little less room than before: 2 to 5 keys with a very long common beginning, and the greatest word twice (128, before 136). The handoff names both.
+- **Gate of landing place 2 on 11c08ca94 (main f2cd8b3ae with T-P6-813, 814 and 818), as the place reported it:** 26 checks green. Translate, 467 files (448 run, 18 reused), had one red, `minus-zero-census.test.ts`; front 407 files and 23,795 tests, cli 128 and 3,126, drt 51 and 1,114 with one skipped: green, `cli/test/drt.test.ts` only in the repeat. Lean build, corpus, proofs, `recorded-tsir`, `outcomes` and `generality-proofs` green. The red is repaired in dec916c96, which changes one test file of Lean. The place holds the repaired head once more before it merges; this entry was written before that.
+- **Not run by me:** the test files, the mutants, the corpus, the goldens and the whole suites. Nobody ran `pnpm check` or mutation tests by Stryker.
+- **Open:** several long texts in one definition (T-P6-820).
