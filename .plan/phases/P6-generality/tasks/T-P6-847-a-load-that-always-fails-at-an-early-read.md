@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-842]
 human_gate: null
 touches:
+  - "packages/front/test/file-kind.test.ts"
   - "packages/front/test/unlinked-names.test.ts"
   - "packages/front/test/cycle-outside.test.ts"
   - "packages/front/src/lower/unread-code.ts"
