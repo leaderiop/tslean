@@ -1,0 +1,5 @@
+{
+  "compilerOptions": { "target": "esnext", "module": "nodenext", "moduleResolution": "nodenext", "strict": true, "noUncheckedIndexedAccess": false, "exactOptionalPropertyTypes": false, "allowImportingTsExtensions": true, "noEmit": true, "lib": ["esnext"], "types": [] },
+  "include": ["**/*.ts"],
+  "exclude": ["**/*.spec.ts"]
+}
