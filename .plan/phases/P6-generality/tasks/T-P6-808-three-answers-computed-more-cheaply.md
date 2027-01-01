@@ -18,6 +18,9 @@ touches:
   - "packages/cli/test/theorems-of-the-proofs.test.ts"
   - "packages/cli/test/lake-hash.test.ts"
   - "packages/tsir/src/value.ts"
+  - "packages/tsir/src/node-util.d.ts"
+  - "packages/cli/src/lean/judge.ts"
+  - "packages/cli/test/fixtures/lean/**"
   - "packages/tsir/test/is-date.test.ts"
   - "vitest.config.ts"
 kpis: []
