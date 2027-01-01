@@ -1,6 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
+import { extractProgram } from "@ts-lean/front"
+import { translate } from "@ts-lean/translate"
+import type { KeyOrder } from "../src/key-order.ts"
+import { keyOrders } from "../src/key-order.ts"
 import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
@@ -148,5 +152,54 @@ describe("the order of the keys of an assumed object (T-P6-793)", () => {
     expect(entry("AsInserted")).toContain(`; the keys of an object that ${constant} gives must be in the order of JavaScript, since asUnknown, assigned, `)
     expect(entry("AsInserted")).toMatch(/then the others as they were inserted$/)
     expect(entry("AsInsertedToo")).not.toContain("the order of JavaScript")
+  })
+})
+
+/** One way of the object in each file: in one program together, one way would hide that another is not followed. */
+const HEAD = `type Numbers = Readonly<Record<string, number>>
+type Source = ReadonlyMap<string, number>
+`
+const ALONE: Readonly<Record<string, string>> = {
+  callback: "export const f = (m: Source): readonly number[] => [Object.fromEntries(m)].map((r) => Object.keys(r).length)",
+  name: "const g = (r: Numbers): number => Object.keys(r).length\nexport const f = (m: Source): readonly number[] => [Object.fromEntries(m)].map(g)",
+  parameter: "const g = (r: Numbers): number => Object.keys(r).length\nexport const f = (m: Source): number => g(Object.fromEntries(m))",
+  given: "const h = (k: (r: Numbers) => number, r: Numbers): number => k(r)\nexport const f = (m: Source): number => h((r) => Object.keys(r).length, Object.fromEntries(m))",
+  thunk: "const h = (k: () => Numbers): number => Object.keys(k()).length\nexport const f = (m: Source): number => h(() => Object.fromEntries(m))",
+  // `g` gets an object of the program only: what the other call gives does not reach it.
+  other: "const g = (r: Numbers): number => Object.keys(r).length\nconst own: readonly Numbers[] = [{ b: 1 }]\nconst size = (r: Numbers): number => r[\"a\"] ?? 0\nexport const f = (m: Source): number => own.map(g).length + [Object.fromEntries(m)].map(size).length",
+  // No line of the program gives the one to the other.
+  apart: "export const list = (r: Numbers): readonly string[] => Object.keys(r)\nexport const f = (m: Source): Numbers => Object.fromEntries(m)",
+}
+
+describe("each way alone", () => {
+  let orderOf: (way: string, about: readonly string[], stated?: "stated") => KeyOrder | undefined
+  beforeAll(async () => {
+    const root = tsProject(Object.fromEntries(Object.entries(ALONE).map(([way, text]) => [`${way}.ts`, `${HEAD}${text}\n`])))
+    const { program, outcomes } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
+    expect(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl, o.codes])).toEqual([])
+    const operations = new Map([...translate(program.modules).declarations].flatMap(([id, d]) => (d.status === "emitted" ? [[id as string, d.operations] as const] : [])))
+    const assumed = [...new Set([...operations.values()].flat().flatMap((o) => o.names).filter((n) => n.endsWith(constant)))]
+    expect(assumed).toHaveLength(1)
+    orderOf = (way, about, stated) => {
+      const mod = program.modules.find((m) => m.path === `${way}.ts`)!
+      const reach = new Set(about.length === 1 && way !== "apart" ? mod.functions.map((f) => f.id as string) : about.map((name) => `v:${way}.ts#${name}`))
+      return keyOrders([mod], operations)({ about: about.map((name) => `v:${way}.ts#${name}`), reach, externals: assumed, stated: stated === undefined ? [] : assumed })
+    }
+  }, 600_000)
+
+  it.each([["callback", "f"], ["name", "g"], ["parameter", "g"], ["given", "f"], ["thunk", "h"]])("%s: %s lists the keys", (way, by) => {
+    expect(orderOf(way, ["f"])?.by).toEqual([`v:${way}.ts#${by}`])
+  })
+
+  it("other: a function that gets another object lists none of the assumed one", () => {
+    expect(orderOf("other", ["f"])).toBeUndefined()
+  })
+
+  it("apart: only a theorem that has both hands the one to the other", () => {
+    expect(orderOf("apart", ["f"])).toBeUndefined()
+    expect(orderOf("apart", ["list"])).toBeUndefined()
+    expect(orderOf("apart", ["f", "list"])?.by).toEqual(["v:apart.ts#list"])
+    // The statement has the assumed function itself.
+    expect(orderOf("apart", ["list"], "stated")?.by).toEqual(["v:apart.ts#list"])
   })
 })
