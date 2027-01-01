@@ -38,6 +38,8 @@ touches:
   - "spec/changes/CCR-EL-806.md"
   - "spec/components/009-discriminated-unions.md"
   - "spec/components/011-effect-adapter.md"
+  - ".github/README.md"
+  - ".plan/KPI-GATES.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
