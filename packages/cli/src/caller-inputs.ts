@@ -12,7 +12,7 @@
  * TypeScript itself takes `[3, , 2]` for a list, also as an `unknown`. No program that the front end accepts makes a list with an empty place, so one
  * comes from a caller only, and what takes an `unknown` rests on its callers for that alone (T-P6-764). */
 
-import { servicesOf } from "@ts-lean/translate"
+import { servicesOf } from "@ts-lean/translate/without-translation"
 import { isUnknownType, type TsirFunction, type TsirModule, type TsirType, type TsirTypeDecl, metAgain } from "@ts-lean/tsir"
 
 export const CALLERS_ID = "c:callers"

@@ -6,7 +6,7 @@ import type { ModuleSourceMap } from "@ts-lean/translate"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { Introspection } from "../src/lean/judge.ts"
 import { step } from "../src/pipeline/steps.ts"
-import { corpusTarget } from "../src/pipeline/target.ts"
+import { corpusPlace } from "../src/pipeline/corpus-place.ts"
 import type { VerifyTarget } from "../src/pipeline/target.ts"
 import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
 import { FALSE_THEOREM, forging, KERNEL_OK } from "./support/forging-library.ts"
@@ -58,7 +58,7 @@ function targetOf({ proofs, header = "", files = {}, lakefile = "" }: Library): 
     mkdirSync(dirname(join(dir, name)), { recursive: true })
     writeFileSync(join(dir, name), text)
   }
-  const base = corpusTarget(dir, { lakeRoot: dir, proofs: "P" })
+  const base = corpusPlace(dir, { lakeRoot: dir, proofs: "P" })
   return {
     ...base,
     repository: REPO,

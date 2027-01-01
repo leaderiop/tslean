@@ -8,7 +8,7 @@ import { JUDGE, auditAndIntrospect, verdictProgram, auditLibrary, introspect, in
 import type { LeanAudit } from "../src/lean/judge.ts"
 import type { SourceMapEntry } from "@ts-lean/translate"
 import { step } from "../src/pipeline/steps.ts"
-import { corpusTarget } from "../src/pipeline/target.ts"
+import { corpusPlace } from "../src/pipeline/corpus-place.ts"
 import type { VerifyTarget } from "../src/pipeline/target.ts"
 import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
 import type { VerifyEvidence } from "../src/pipeline/verify.ts"
@@ -33,7 +33,7 @@ function lakePackage(sources: Readonly<Record<string, string>>): string {
 
 /** The three Lean steps on the libraries `gen` and `proofs` of the package at `dir`; `refused` and `translated`: declarations of the one module, whose Lean is `gen`. */
 function targetOf(dir: string, gen: string, proofs: string | null, refused: readonly string[] = [], translated: readonly string[] = []): VerifyTarget {
-  const base = corpusTarget(dir, { lakeRoot: dir, proofs: proofs ?? "none" })
+  const base = corpusPlace(dir, { lakeRoot: dir, proofs: proofs ?? "none" })
   const libs = proofs === null ? [gen] : [gen, proofs]
   // Each generated library here has the function `f`, and a proof counts only where its names have an owner (T-P6-635).
   const owned = refused.length === 0 ? ["f"] : translated

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { declarationsAt } from "@ts-lean/translate"
 import type { ModuleSourceMap, SourceOperation, Translation } from "@ts-lean/translate"
@@ -7,11 +7,12 @@ import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusTranslation, r
 import type { GoldenManifest } from "../corpus.ts"
 import { prepareProofs, prepareWorkspace, proofsWorkspace, checkWorkspace, emptyWorkspace, foreignEntry, isInside, readLakefile } from "../lean/index.ts"
 import type { WorkspaceProblem } from "../lean/index.ts"
-import { copiedWorkspace, copyPackages, proofBuild } from "../lean/package-copy.ts"
+import { proofBuild } from "../lean/package-copy.ts"
 import type { ProofBuild } from "../lean/package-copy.ts"
 import { NoResult, TranslatorFailure, defectLine, failureOf } from "./defects.ts"
 import { annotatedBy, documentedContracts, extractTypeValid, unreadAnnotations } from "./extract.ts"
 import type { CliExtractResult } from "./extract.ts"
+import { corpusPlace } from "./corpus-place.ts"
 import { CORPUS, projectLayout } from "./layout.ts"
 import type { ProjectLayout } from "./layout.ts"
 import { fileExists, relative, tsPath } from "./locate.ts"
@@ -124,13 +125,6 @@ const translatedCounts = (maps: readonly ModuleSourceMap[]): { readonly count: n
   refusedT: maps.reduce((n, m) => n + m.refused.filter((r) => r.reporter === "translator").length, 0),
 })
 
-/** The proofs are read by the Lean that `root` pins (its version is the one that `verify` checks): `null`, or why they are not. */
-function otherToolchain(root: string, lakeRoot: string): WorkspaceProblem | null {
-  const pin = (dir: string): string | null => (fileExists(join(dir, "lean-toolchain")) ? readFileSync(join(dir, "lean-toolchain"), "utf8").trim() : null)
-  const [ours, theirs] = [pin(root), pin(lakeRoot)]
-  return theirs === null || ours === theirs ? null : { problem: `${lakeRoot}/lean-toolchain names ${JSON.stringify(theirs)}, and ${root} is pinned to ${JSON.stringify(ours)}: a proof library is checked by the pinned Lean` }
-}
-
 /** Why there is no translation: an error of ts-lean says so itself, any other is one of the TSIR read. */
 const noTranslation = (error: unknown): string => (error instanceof TranslatorFailure ? error.message : `TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
 
@@ -147,14 +141,9 @@ const defectFailures = (translation: Translation, sourceRoot: string): ReportFai
  * `root` is the repository (absolute); `lakeRoot` holds the proof library (the repository by default). With another
  * `lakeRoot`, `copies` is a new folder of this run: the sources of its packages are copied there and built there (T-P6-515). */
 export function corpusTarget(root: string, options: { readonly lakeRoot: string; readonly proofs: string; readonly copies?: string | null }): VerifyTarget {
-  const { lakeRoot, proofs, copies = null } = options
-  const workspace = copies === null ? lakeRoot : copiedWorkspace(copies)
   const goldens = resolve(root, CORPUS.goldens)
   return {
-    layout: CORPUS.layout,
-    repository: root,
-    workspace,
-    translateNeedsExtract: false,
+    ...corpusPlace(root, options),
     async extract() {
       try {
         const result = await extracted(relative(CORPUS.sourceRoot, CORPUS.tsconfig), resolve(root, CORPUS.sourceRoot))
@@ -204,13 +193,6 @@ export function corpusTarget(root: string, options: { readonly lakeRoot: string;
         return step("translate", "fail", noTranslation(error), [], { manifest: golden.manifest, modules: golden.modules, maps, leanModules, leanImports, operations, declarationsAt: null })
       }
     },
-    prepare: () => otherToolchain(root, lakeRoot) ?? (copies === null ? null : copyPackages(lakeRoot, root, copies)),
-    builds: [{ cwd: root, targets: [CORPUS.leanRoot] }, ...(copies === null ? [{ cwd: workspace, targets: [proofs] }] : [])],
-    audits: [{ cwd: copies === null ? root : workspace, lib: CORPUS.leanRoot }, { cwd: workspace, lib: proofs }],
-    proofs,
-    generated: null,
-    foreign: copies === null ? null : { repository: root, workspace, base: workspace, plan: () => proofBuild(workspace, { proofs, repository: root, generated: root, root: CORPUS.leanRoot }) },
-    pathsToRelativize: copies === null ? [lakeRoot, root] : [workspace, copies, lakeRoot, root],
   }
 }
 
