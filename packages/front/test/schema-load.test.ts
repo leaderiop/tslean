@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import * as nodeModule from "node:module"
 import { join } from "node:path"
-import { Brand, Effect, Struct, Tuple, pipe } from "effect"
+import { Array as Arr, Brand, Effect, Function as Fn, Option as Opt, String as Str, Struct, Tuple, pipe } from "effect"
 import * as S from "effect/Schema"
 import * as Getter from "effect/SchemaGetter"
 import * as Transformation from "effect/SchemaTransformation"
@@ -31,7 +31,7 @@ async function rows(file: string): Promise<Readonly<Record<string, string>>> {
 function made(file: string): Readonly<Record<string, string>> {
   const lines = stripTypeScriptTypes(textOf(file)).split("\n").filter((line) => !line.startsWith("import ") && !line.startsWith("//"))
   const own = lines.filter((line) => !line.startsWith("export ")).join("\n")
-  const given = { closed: [S.String, S.optionalKey(S.Number)], S, Getter, Transformation, Brand, Effect, Struct, Tuple, pipe, Color: { Red: 0, 0: "Red", Green: "green" }, Bad: { A: Infinity, Infinity: "A" } }
+  const given = { closed: [S.String, S.optionalKey(S.Number)], S, Getter, Transformation, Arr, Brand, Effect, Fn, Opt, Str, Struct, Tuple, pipe, Color: { Red: 0, 0: "Red", Green: "green" }, Bad: { A: Infinity, Infinity: "A" } }
   return Object.fromEntries(lines.flatMap((line): readonly (readonly [string, string])[] => {
     const [, name, text] = /^export const (\w+) = (.*?);?$/.exec(line) ?? []
     if (name === undefined) return []
@@ -61,6 +61,19 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     const [found, node] = [await rows("stricter"), made("stricter")]
     expect(Object.keys(node).length).toBe(10)
     for (const [name, outcome] of Object.entries(node)) expect([outcome, found[name]], name).toEqual(["made", expect.stringMatching(/^TSL-E(?!241)/)])
+  })
+
+  it("a length, a text and a range are taken where both releases of Effect make the schema and its type is right, and have a code where not (T-P6-806)", async () => {
+    for (const [file, count, node, outcome] of [
+      ["arranged-makes", 19, "made", /^typeOnly$/],
+      ["arranged-stricter", 16, "made", /^TSL-E401$/],
+      ["arranged-texts", 12, "made", /^TSL-E401$/],
+      ["arranged-throws", 19, expect.stringMatching(/^throws/), /^TSL-E401$/],
+    ] as const) {
+      const [found, outcomes] = [await rows(file), made(file)]
+      expect(Object.keys(outcomes).length, file).toBe(count)
+      for (const [name, is] of Object.entries(outcomes)) expect([is, found[name]], `${file} ${name}`).toEqual([node, expect.stringMatching(outcome)])
+    }
   })
 
   it("the message names the constant that is the cause and its code, or the function of Effect that may throw", async () => {

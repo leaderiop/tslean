@@ -597,6 +597,7 @@ export const SPAWNING_TESTS = [
   "tests/asked-rows.test.ts",
   "tests/blocking-calls-guard.test.ts",
   "tests/compare-outputs.test.ts",
+  "tests/effect-releases.test.ts",
   "tests/census-against-node.test.ts",
   "tests/census-generality-fresh.test.ts",
   "tests/census-generality.test.ts",

@@ -377,6 +377,20 @@ corpus use.
   declared type describes are refused TSL-E401, and the message names the function or the object that
   is the reason. What a `suspend` holds is not read: Effect does
   not run it there, except `toTaggedUnion`, whose members may therefore be no `suspend`.
+- **A length, a text and a range must be known where one release refuses them or gives another text**
+  (T-P6-806). The limit of `isMinLength`, `isMaxLength`, `isMinSize`, `isMaxSize`, `isMinProperties`,
+  `isMaxProperties` and both limits of the forms between two lengths have to be finite numbers that are
+  known: 4.1.2 throws for `S.isMaxLength(Infinity)`. `String.snakeToCamel` needs a text that is known,
+  with a letter after each underscore: 4.0.0-rc.117 throws for `"a_"`. `Array.range` needs two numbers
+  that are known, less than a million apart: both throw for `Array.range(1, Infinity)`. `capitalize`,
+  `uncapitalize`, `toUpperCase`, `toLowerCase` and `trim` throw for no text, but TypeScript works out
+  their result by itself, and the schema may then take another text than its type says. The releases
+  differ for a first letter of two code units, TypeScript and Node for a letter that only one of them
+  has in its table, and the type of `trim` leaves a no-break space where it is. So these need a text
+  that is known: of no letter above U+017F, and for `trim` with nothing else at its ends than what the
+  type takes away. Anything else is refused with a code. It is no assumption: a constant that is only
+  a schema has no node in the TSIR on which one could stand.
+  `scripts/effect-releases.mjs` calls each function that is listed here and compares two releases.
 - **What a constant holds is read at its initializer, not at its type** (T-P6-802), so a getter or
   an iterator that the type hides is refused. So is a schema that reads an object or a list which
   the code of a file writes: the file that holds it, or the one that reads it. A use that only reads
@@ -391,12 +405,9 @@ corpus use.
   is accepted, the schema stays wiring, though a condition on its value still needs the value, which
   is computed for the operators of numbers and texts. If it is refused, the schema is refused
   TSL-E217, and the message names that constant and its code.
-- **Known gaps, silent** until their own task: the functions of `String`, `Record`, `Array` and the other
-  modules that only arrange values are listed for running no code of the program, and some throw:
-  `Str.snakeToCamel("a_")`. And effect 4.1.2 refuses a limit that is not finite, as in
-  `S.isMaxLength(Infinity)`, which 4.0.0-rc.117 takes.
-  A value whose type says that it is a schema is believed, where its source does not say what it is or says
-  that it is none (until T-P6-810). Without a type assertion: `{ a: S.String, ...p }` with
+- **Known gaps, silent** until T-P6-810:
+  a value whose type says that it is a schema is believed, where its source does not say what it is or says
+  that it is none. Without a type assertion: `{ a: S.String, ...p }` with
   `const p: { readonly a?: S.Top } = { a: undefined }`, or with an object of a wider type that holds a number.
   With one that is not true: a method that is called of an object which the program wrote itself,
   `({ annotate() { throw … } } as unknown as S.String).annotate(…)`, or of `null` or an absent member; such a value

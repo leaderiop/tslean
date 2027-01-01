@@ -166,6 +166,7 @@ const mayBeChecked = (self: Made | undefined): boolean => self?.shape !== undefi
 const checked = on((self) => when(mayBeChecked(self), self))
 const refined = on((self) => when(mayBeChecked(self), bare(self)))
 const finite: Rule = { make: ([bound]) => when(isFiniteNumber(bound), undefined) }
+const bothFinite: Rule = { make: ([minimum, maximum]) => when(isFiniteNumber(minimum) && isFiniteNumber(maximum), undefined) }
 const nullish = of((self) => union([self, constantOf("Null")]))
 
 const classOf = (fields: Known | undefined, tag?: Known): Result => {
@@ -253,8 +254,10 @@ export const SCHEMA_RULES: ReadonlyMap<string, Rule> = new Map([
   ["Class", classRule], ["Error", classRule], ["TaggedClass", taggedClassRule], ["TaggedError", taggedClassRule],
   // The checks.
   ...quiet("makeFilter", "makeFilterGroup", "isPattern", "isTrimmed", "isStringFinite", "isStringBigInt", "isStringSymbol", "isUUID", "isGUID", "isULID", "isBase64", "isBase64Url", "isStartsWith", "isEndsWith", "isIncludes",
-    "isUppercased", "isLowercased", "isCapitalized", "isUncapitalized", "isFinite", "isInt", "isInt32", "isUint32", "isMinLength", "isMaxLength", "isLengthBetween", "isNonEmpty", "isMinSize", "isMaxSize", "isSizeBetween",
-    "isMinProperties", "isMaxProperties", "isPropertiesLengthBetween", "isUnique", "isUniqueKey", "isGreaterThanBigInt", "isGreaterThanOrEqualToBigInt", "isLessThanBigInt", "isLessThanOrEqualToBigInt", "isBetweenBigInt"),
+    "isUppercased", "isLowercased", "isCapitalized", "isUncapitalized", "isFinite", "isInt", "isInt32", "isUint32", "isNonEmpty", "isUnique", "isUniqueKey", "isGreaterThanBigInt", "isGreaterThanOrEqualToBigInt", "isLessThanBigInt", "isLessThanOrEqualToBigInt", "isBetweenBigInt"),
+  // rc.117 takes any number as a length and 4.1.2 only a finite one (T-P6-806).
+  ...["isMinLength", "isMaxLength", "isMinSize", "isMaxSize", "isMinProperties", "isMaxProperties"].map((name): readonly [string, Rule] => [name, finite]),
+  ...["isLengthBetween", "isSizeBetween", "isPropertiesLengthBetween"].map((name): readonly [string, Rule] => [name, bothFinite]),
   ["isGreaterThan", finite], ["isGreaterThanOrEqualTo", finite], ["isLessThan", finite], ["isLessThanOrEqualTo", finite],
   ["isBetween", { make: ([bounds]) => when(["minimum", "maximum"].every((bound) => isFiniteNumber(entriesOf(bounds)?.get(bound))), undefined) }],
   ["isMultipleOf", { make: ([divisor]) => when(isFiniteNumber(divisor) && literalOf(divisor) !== 0, undefined) }],
@@ -298,8 +301,60 @@ function withRest(self: Made | undefined, records: Arguments | undefined): Resul
 
 // --- the reading ------------------------------------------------------------
 
+interface Arranging {
+  readonly arity: number
+  readonly make: (given: Arguments, making: Making) => Result
+}
+
+/** A function of a text whose type is the text that it gives, or that throws for some texts: `gives` says what it gives for one that is known, where the type is right
+ * and both releases agree (T-P6-806). */
+const ofText = (gives: (text: string) => string | undefined): Arranging => ({
+  arity: 1,
+  make: ([given]) => {
+    const text = literalOf(given)
+    const value = typeof text === "string" ? gives(text) : undefined
+    return value === undefined ? THROWS : { k: "literal", value }
+  },
+})
+/** TypeScript and Node each have a table of the letters. They differ for letters that are new in Unicode, and the releases for a first letter of two code units. */
+const inLatin = (change: (text: string) => string) => (text: string): string | undefined => (/^[\0-\u017f]*$/.test(text) ? change(text) : undefined)
+/** The type of `trim` takes these four away, and the function every white space. */
+const trimmed = (text: string): string | undefined => {
+  const typed = text.replace(/^[ \n\t\r]+|[ \n\t\r]+$/g, "")
+  return typed === text.trim() ? typed : undefined
+}
+/** rc.117 reads the letter after each underscore, and throws where there is none. */
+const camel = (text: string): string | undefined => {
+  let out = text.slice(0, 1)
+  for (let i = 1; i < text.length; i++) {
+    const isAfter = text[i] === "_"
+    if (isAfter && ++i === text.length) return undefined
+    out += isAfter ? text[i]!.toUpperCase() : text[i]!
+  }
+  return out
+}
+
+/** These throw for no text, but their type may be wrong. */
+const TYPED_TEXTS: ReadonlySet<string> = new Set(["capitalize", "uncapitalize", "toUpperCase", "toLowerCase", "trim"].map((name) => `string/${name}`))
+
+/** The longest list that `Array.range` is taken to make. */
+const LONGEST = 1_000_000
+
 /** The functions of Effect that arrange values, as far as a condition needs what they give. */
-const ARRANGED: ReadonlyMap<string, { readonly arity: number; readonly make: (given: Arguments, making: Making) => Known | undefined }> = new Map([
+const ARRANGED: ReadonlyMap<string, Arranging> = new Map([
+  ["string/capitalize", ofText(inLatin((text) => text.slice(0, 1).toUpperCase() + text.slice(1)))],
+  ["string/uncapitalize", ofText(inLatin((text) => text.slice(0, 1).toLowerCase() + text.slice(1)))],
+  ["string/toUpperCase", ofText(inLatin((text) => text.toUpperCase()))],
+  ["string/toLowerCase", ofText(inLatin((text) => text.toLowerCase()))],
+  ["string/trim", ofText(trimmed)],
+  ["string/snakeToCamel", ofText(camel)],
+  ["array/range", {
+    arity: 2,
+    make: ([start, end]) => {
+      const [from, to] = [literalOf(start), literalOf(end)]
+      return when(typeof from === "number" && typeof to === "number" && to - from < LONGEST, undefined)
+    },
+  }],
   ["function/identity", { arity: 1, make: ([value]) => value }],
   ["array/map", { arity: 2, make: ([list, f], making) => mapped(itemsOf(list), f, making) }],
   ["array/make", { arity: 0, make: (given) => ({ k: "list", items: given }) }],
@@ -317,7 +372,7 @@ const ARRANGED: ReadonlyMap<string, { readonly arity: number; readonly make: (gi
 ])
 const listOf = (items: Arguments | undefined): Known | undefined => (items === undefined ? undefined : { k: "list", items })
 const ofEntries = (entries: ReadonlyMap<string, Known | undefined> | undefined): Known | undefined => (entries === undefined ? undefined : { k: "object", entries })
-const mapped = (items: Arguments | undefined, f: Known | undefined, making: Making): Known | undefined => (items === undefined ? undefined : { k: "list", items: items.map((item) => making.apply(f, [item])) })
+const mapped = (items: Arguments | undefined, f: Known | undefined, making: Making): Known | undefined => (items === undefined ? undefined : { k: "list", items: items.map((item, value) => making.apply(f, [item, { k: "literal", value }])) })
 function chosen(from: Known | undefined, keys: Known | undefined, isPicked: boolean): Known | undefined {
   const names = itemsOf(keys)?.map(literalOf)
   return entriesOf(from) === undefined || names === undefined || names.includes(undefined) ? undefined : ofEntries(new Map([...entriesOf(from)!].filter(([key]) => names.includes(key) === isPicked)))
@@ -427,6 +482,7 @@ class Making {
     let entries: Map<string, Known | undefined> | undefined = new Map()
     for (const property of n(at)["properties"] as readonly Node[]) {
       const name = n(property)["name"] as Node | undefined
+      if (name?.kind === SyntaxKind.ComputedPropertyName) this.value(n(name)["expression"] as Node, scope)
       if (property.kind === SyntaxKind.SpreadAssignment) {
         const more = entriesOf(this.value(n(property)["expression"] as Node, scope))
         entries = entries === undefined || more === undefined ? undefined : new Map([...entries, ...more])
@@ -569,12 +625,7 @@ class Making {
   }
 
   private given(call: Node, scope: Scope): Arguments {
-    return (n(call)["arguments"] as readonly Node[]).map((argument) => (argument.kind === SyntaxKind.SpreadElement ? this.spread(argument, scope) : this.value(argument, scope)))
-  }
-
-  private spread(argument: Node, scope: Scope): undefined {
-    this.value(n(argument)["expression"] as Node, scope)
-    return undefined
+    return (n(call)["arguments"] as readonly Node[]).flatMap((argument) => (argument.kind === SyntaxKind.SpreadElement ? (itemsOf(this.value(n(argument)["expression"] as Node, scope)) ?? [undefined]) : [this.value(argument, scope)]))
   }
 
   /** A function of Effect with what it is given. */
@@ -588,7 +639,7 @@ class Making {
     if (name.module === "function" && (name.name === "flow" || name.name === "constant")) return { k: "effect", name, given }
     const arranged = ARRANGED.get(`${name.module}/${name.name}`)
     if (arranged !== undefined && given.length < arranged.arity) return { k: "effect", name, given }
-    const result = arranged?.make(given, this)
+    const result = arranged === undefined ? undefined : this.judged(name, arranged.make(given, this))
     // What else the function does with a function it is given is not known.
     if (result === undefined) for (const value of given) this.handedOut(value)
     return result
@@ -607,7 +658,7 @@ class Making {
 
   private judged(name: Name, result: Result): Known | undefined {
     if (result !== THROWS) return result
-    this.doubt ??= `${written(name)} throws for some arguments, and that it takes these is not known`
+    this.doubt ??= `${written(name)} ${TYPED_TEXTS.has(`${name.module}/${name.name}`) ? "gives another text than its type says for some texts" : "throws for some arguments"}, and that it takes these is not known`
     return undefined
   }
 
@@ -627,7 +678,7 @@ class Making {
 
   /** A function that may be called with anything. */
   private handedOut(value: Known | undefined): void {
-    if (value?.k === "function" || value?.k === "effect") this.apply(value, [])
+    if (value?.k === "function" || value?.k === "effect") this.apply(value, [undefined])
     else for (const part of itemsOf(value) ?? entriesOf(value)?.values() ?? []) this.handedOut(part)
   }
 

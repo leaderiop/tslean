@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+/**
+ * Do two releases of `effect` do the same where our rows depend on it? It compares what both do with the same programs, and with what the rows say (T-P6-806).
+ *
+ *   node scripts/effect-releases.mjs <folder of a release> <folder of the other> [<programs>] [<seed>]
+ *
+ * A folder is the one of the package, with its `dist`. Default: 1000 random effects and as many random schemas, the seed 1. It only reads the folders.
+ *
+ *  - each function that the rule for schemas lists, with hard arguments: empty and broken texts, letters of two code units, `NaN`, the infinities, `-0`, double keys;
+ *  - random effects out of the rows of EL-COMP-011 §4, against the model of them, and effects from outside with each kind of cause;
+ *  - random schemas out of the constructors of EL-COMP-011 §6, with values: whether it is one, decoded, encoded, and the text of the failure.
+ *
+ * Exit 0: nothing differs but what `KNOWN` lists. 1: something else differs, or a row is wrong. 2: usage.
+ */
+import { existsSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { causePrograms, effectModel, effectProgram, effectRun, hardCalls, numbersOf, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
+
+const MODULES = ["Array", "Brand", "Cause", "Context", "Effect", "Function", "Option", "Record", "Result", "Schema", "SchemaGetter", "SchemaTransformation", "String", "Struct", "Tuple"]
+
+/** The modules of the release in `folder`. */
+export async function releaseAt(folder) {
+  return Object.fromEntries(await Promise.all(MODULES.map(async (module) => [module, await import(pathToFileURL(path.resolve(folder, "dist", `${module}.js`)).href)])))
+}
+
+/** Differences that were read, and what the front does about each. `text` and the two answers all have to fit, in one order or the other. */
+export const KNOWN = [
+  { text: /^Schema\.is(Min|Max)(Length|Size|Properties)\(-?(NaN|Infinity)\)$/, answers: [/^made$/, /^throws RangeError: Expected a finite number/], why: "4.1.2 takes only a finite length: a limit needs a finite number that is known" },
+  { text: /^Schema\.Record\((String|Number|Symbol|TemplateLiteral|String\.check|NumberFromString|Union\(a, String\)), (optional|mutableKey\(optional\)|OptionFromOptional|withDecodingDefault|withDecodingDefaultKey)\)$/, answers: [/^made$/, /^throws /], why: "4.1.2 takes no optional value under an index signature: `Record` needs a value that is not optional" },
+  { text: /^Schema\.Record\((Literals\(a, a\)|Enum), /, answers: [/^throws /, /^made$/], why: "rc.117 takes no key twice, and no enum as a key: `Record` needs literals that differ" },
+  { text: /^String\.snakeToCamel\("(a_|__?)"\)$/, answers: [/^throws TypeError/, /^"/], why: "rc.117 reads past the last underscore: the text has to be known, with a letter after each" },
+  { text: /^String\.(un)?capitalize\("[\u{10400}\u{10428}]/u, answers: [/^"\u{10428}/u, /^"\u{10400}/u], why: "4.1.2 changes a first letter of two code units: the text has to be known, and of Latin letters" },
+  { text: /^Effect\.(catch|catchTag|result|option) of an effect from outside that ends with (both|a failure, and its finalizer throws)$/, answers: [/^\{end: "ok"/, /^\{end: "several"/], why: "rc.117 handles a failure beside a defect, 4.1.2 keeps the defect: the report names the assumption of an effect from outside" },
+  { text: /^Effect\.(map|flatMap) of an effect from outside that ends with a failure, and its finalizer throws$/, answers: [/^\{end: "several", value: \[\{end: "fail"/, /^\{end: "several", value: \[\{end: "die"/], why: "`Effect.ensuring`, which is no row, makes the failure a defect in 4.1.2: the same assumption" },
+]
+const isKnown = (known, { text, answers: [a, b] }) => known.text.test(text) && known.answers.some((first, i) => first.test(a) && known.answers[1 - i].test(b))
+
+/** What `releases` do with the same programs. `different`: the programs with different answers, or with one that the rows do not give. */
+export function compareReleases(releases, { programs = 1000, seed = 1 } = {}) {
+  const different = []
+  const once = new Set()
+  const counts = { calls: 0, effects: 0, schemas: 0 }
+  const names = new Set()
+  const compare = (name, text, answers, isRight = true) => {
+    if (isRight && answers[0] === answers[1]) return
+    different.push({ name, text, answers })
+  }
+  for (const call of [...hardCalls(), ...causePrograms()]) {
+    names.add(call.name)
+    if (!releases.every((release) => call.isIn(release))) {
+      // The function of one release only: no program of ours may call it in the other.
+      if (releases.some((release) => call.isIn(release))) once.add(call.name)
+      continue
+    }
+    counts.calls++
+    const answers = releases.map((release) => call.run(release))
+    // Why each of them throws is of no interest.
+    if (!answers.every((answer) => answer.startsWith("throws "))) compare(call.name, call.text, answers)
+  }
+  const below = numbersOf(seed)
+  for (let i = 0; i < programs; i++) {
+    const effect = effectProgram(below, 1 + below(4))
+    const log = []
+    const expected = shown([effectModel(effect, log), log])
+    const ended = releases.map((release) => effectRun(release, effect))
+    counts.effects++
+    compare("a random effect", JSON.stringify(effect), [...ended, expected], ended.every((each) => each === expected))
+    const schema = schemaProgram(below, 1 + below(3))
+    counts.schemas++
+    compare("a random schema", JSON.stringify(schema.node), releases.map((release) => schemaRun(release, schema)))
+  }
+  const known = KNOWN.map((each) => ({ why: each.why, found: different.filter((one) => isKnown(each, one)) })).filter(({ found }) => found.length > 0)
+  return { counts, names, once: [...once], known, unknown: different.filter((one) => !KNOWN.some((each) => isKnown(each, one))) }
+}
+
+async function main(given) {
+  const [folders, [programs = 1000, seed = 1, ...rest]] = [given.slice(0, 2), given.slice(2).map(Number)]
+  if (folders.length < 2 || rest.length > 0 || !Number.isInteger(programs) || programs < 0 || !Number.isInteger(seed) || !folders.every((folder) => existsSync(path.join(folder, "dist/index.js")))) {
+    console.error("usage: node scripts/effect-releases.mjs <folder of a release> <folder of the other> [<programs>] [<seed>]")
+    return 2
+  }
+  const { counts, names, once, known, unknown } = compareReleases(await Promise.all(folders.map(releaseAt)), { programs, seed })
+  for (const { why, found } of known) console.log(`known, ${found.length} programs: ${why}\n    ${found[0].text}: ${found[0].answers.join("  <>  ")}`)
+  if (once.length > 0) console.log(`in one release only: ${once.join(", ")}`)
+  for (const { name, text, answers } of unknown.slice(0, 20)) console.log(`DIFFERENT  ${name}\n    ${text.slice(0, 600)}\n${answers.map((answer) => `    ${answer.slice(0, 600)}`).join("\n")}`)
+  console.log(`effect-releases: ${counts.calls} calls of ${names.size} functions, ${counts.effects} effects, ${counts.schemas} schemas, seed ${seed}: ${unknown.length} differences that are not known`)
+  return unknown.length === 0 ? 0 : 1
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2))

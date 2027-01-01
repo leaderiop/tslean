@@ -1,0 +1,73 @@
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { describe, expect, it } from "vitest"
+import { ARRANGES } from "../packages/front/src/adapters/effect-types.ts"
+import { KEEPING_RULES, SCHEMA_RULES } from "../packages/front/src/adapters/effect-schema.ts"
+import { compareReleases, releaseAt } from "../scripts/effect-releases.mjs"
+import { hardCalls } from "../scripts/effect-releases-programs.mjs"
+import { runCommand } from "./support/run-command.mjs"
+
+/** T-P6-806: the script that compares two releases of `effect`. Here the one that is installed stands for both, and for a changed one with a function exchanged. */
+
+const FOLDER = join(dirname(fileURLToPath(import.meta.resolve("effect"))), "..")
+const installed = await releaseAt(FOLDER)
+type Release = typeof installed
+type Changed = Record<string, (...given: any[]) => unknown>
+const changed = (module: string, functions: Changed): Release => ({ ...installed, [module]: { ...installed[module], ...functions } })
+const names = (found: readonly { readonly name: string }[]): readonly string[] => [...new Set(found.map(({ name }) => name))].sort()
+
+describe("effect-releases", () => {
+  it("calls every function that the rule for schemas lists", () => {
+    const called = new Set(hardCalls().map(({ name }) => name.toLowerCase()))
+    const listed = [...[...SCHEMA_RULES.keys()].map((name) => `schema.${name}`), ...[...KEEPING_RULES, ...ARRANGES].filter(([module]) => module !== "pipeable").flatMap(([module, list]) => [...list].map((name) => `${module === "schemaast" ? "schema" : module}.${name}`))]
+    expect(listed.length).toBeGreaterThan(150)
+    expect(listed.filter((name) => !called.has(name.toLowerCase()))).toEqual([])
+  })
+
+  it("finds nothing between a release and itself, and the rows say what it does", () => {
+    const { counts, known, once, unknown } = compareReleases([installed, installed], { programs: 300, seed: 3 })
+    expect({ known, unknown }).toEqual({ known: [], unknown: [] })
+    expect(once).not.toContain("Schema.isMinLength")
+    expect(counts).toEqual({ calls: expect.any(Number), effects: 300, schemas: 300 })
+    expect(counts.calls).toBeGreaterThan(1500)
+  })
+
+  it("finds a function that does something else, whichever of the two is changed", () => {
+    const other = changed("String", { trim: (text: string) => text.trimStart() })
+    for (const releases of [[installed, other], [other, installed]]) {
+      const { known, unknown } = compareReleases(releases, { programs: 0 })
+      expect([known, names(unknown)]).toEqual([[], ["String.trim"]])
+    }
+  })
+
+  it("knows a difference by what both do, and not by the name of the function", () => {
+    const stricter = (isRefused: (length: number) => boolean): Release =>
+      changed("Schema", {
+        isMaxLength: (length: number) => {
+          if (isRefused(length)) throw new RangeError("Expected a finite number, got it")
+          return installed["Schema"].isMaxLength(length)
+        },
+      })
+    const finite = compareReleases([installed, stricter((length) => !Number.isFinite(length))], { programs: 0 })
+    expect([finite.known.map(({ found }) => found.length), finite.unknown]).toEqual([[3], []])
+    const negative = compareReleases([installed, stricter((length) => length < 0)], { programs: 0 })
+    expect(negative.unknown.map(({ text }) => text)).toEqual(["Schema.isMaxLength(-1)"])
+  })
+
+  it("finds a row that both releases contradict", () => {
+    const wrong = changed("Effect", { catch: (effect: unknown) => effect })
+    expect(names(compareReleases([wrong, wrong], { programs: 200 }).unknown)).toEqual(["a random effect"])
+  })
+
+  it("finds a schema that takes another value", () => {
+    const wrong = changed("Schema", { NonEmptyArray: installed["Schema"].Array })
+    expect(names(compareReleases([installed, wrong], { programs: 200 }).unknown)).toEqual(["a random schema"])
+  })
+
+  it("ends with 0, and with 2 where a folder holds no release", () => {
+    const run = (...given: readonly string[]) => runCommand(process.execPath, [join(import.meta.dirname, "../scripts/effect-releases.mjs"), ...given])
+    const same = run(FOLDER, FOLDER, "20")
+    expect([same.code, same.stdout]).toEqual([0, expect.stringContaining("20 effects, 20 schemas, seed 1: 0 differences that are not known")])
+    for (const given of [[FOLDER], [FOLDER, import.meta.dirname], [FOLDER, FOLDER, "x"]]) expect(run(...given).code).toBe(2)
+  })
+})
