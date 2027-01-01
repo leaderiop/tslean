@@ -307,6 +307,8 @@ export const ARRANGES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 ])
 /** Those of them that run the functions inside an object or a list. It has to be written at its place: `Struct.pick(S, ["make"])` holds functions of a schema. */
 const RUNS_WHAT_IT_HOLDS: ReadonlySet<string> = new Set(["evolve", "evolveEntries", "evolveKeys"])
+/** Those that copy members of their first argument and do nothing else. */
+const COPIES_MEMBERS: ReadonlySet<string> = new Set(["struct/omit", "struct/pick"])
 const LITERALS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ObjectLiteralExpression, SyntaxKind.ArrayLiteralExpression])
 const arranges = ({ module, name }: EffectName): boolean => ARRANGES.get(module)?.has(name) === true
 
@@ -373,19 +375,25 @@ function isReadEarly(adapter: CheckerAdapter, name: Node, [initializer, ...bodie
   return declarations.some((d) => (d.kind === SyntaxKind.VariableDeclaration || d.kind === SyntaxKind.ClassDeclaration) && startsAbove(initializer!, d))
 }
 
+const isCode = (adapter: CheckerAdapter, member: SymbolRef | undefined): boolean => member === undefined || adapter.symbolFacts(member).has("getAccessor")
+
+/** May reading the members of a value run a getter? */
+function readsAGetter(adapter: CheckerAdapter, value: Node): boolean {
+  const type = certain(() => adapter.typeAt(value))
+  return type === undefined || certain(() => adapter.properties(type)).some((member) => isCode(adapter, member))
+}
+
 /** A getter that `x.y` or `{ ...x }` reads, and the iterator of `[...x]`, are code. */
 function runsAMember(adapter: CheckerAdapter, node: Node): boolean {
-  const isGetter = (symbol: SymbolRef | undefined): boolean => symbol === undefined || adapter.symbolFacts(symbol).has("getAccessor")
+  const isGetter = (symbol: SymbolRef | undefined): boolean => isCode(adapter, symbol)
   const typeOf = (part: Node): CheckerType | undefined => certain(() => adapter.typeAt(part))
   switch (node.kind) {
     case SyntaxKind.PropertyAccessExpression:
       return isGetter(certain(() => adapter.symbolAt(n(node)["name"] as Node)))
     case SyntaxKind.ElementAccessExpression:
       return isGetter(keyedMember(adapter, node))
-    case SyntaxKind.SpreadAssignment: {
-      const type = typeOf(n(node)["expression"] as Node)
-      return type === undefined || certain(() => adapter.properties(type)).some(isGetter)
-    }
+    case SyntaxKind.SpreadAssignment:
+      return readsAGetter(adapter, n(node)["expression"] as Node)
     case SyntaxKind.SpreadElement: {
       const type = typeOf(n(node)["expression"] as Node)
       return type === undefined || !["array", "tuple"].some((fact) => adapter.typeFacts(type).has(fact as "array"))
@@ -442,8 +450,10 @@ function isQuietCall(adapter: CheckerAdapter, call: Node, within: Within, isArra
   if (isOfSchema ? !isArranged || !isQuietResult(adapter, call) : !isQuietReceiver(adapter, callee, within, isGivenArranged)) return false
   // The callee holds the calls before this one: `Schema.Struct(…).pipe(…)`.
   const isCalleeQuiet = callee.kind === SyntaxKind.CallExpression ? isQuietCall(adapter, callee, within, isArranged) : isQuiet(adapter, callee, within)
+  // `Struct.omit(x, ["a"])` reads what `{ ...x }` reads, and hands nothing of it to a function.
+  const isOnlyCopied = (argument: Node): boolean => isGivenArranged && COPIES_MEMBERS.has(`${name.module}/${name.name}`) && given.length > 1 && argument === given[0] && !readsAGetter(adapter, argument) && isQuiet(adapter, argument, within)
   const isQuietGiven = (argument: Node): boolean => {
-    if (!isOfSchema) return isQuietToRun(adapter, argument, within, isGivenArranged)
+    if (!isOfSchema) return isOnlyCopied(argument) || isQuietToRun(adapter, argument, within, isGivenArranged)
     return RUNS_ITS_ARGUMENT.has(name.name) ? isQuietFunction(adapter, strip(argument), within) || isQuietToRun(adapter, argument, within, true) : isQuiet(adapter, argument, within)
   }
   return isCalleeQuiet && given.every(isQuietGiven)

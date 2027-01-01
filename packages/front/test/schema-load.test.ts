@@ -76,6 +76,17 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     }
   })
 
+  it("the fields of a schema without some of them make a schema, and a getter among them has a code (T-P6-809)", async () => {
+    for (const [file, count, node, outcome] of [
+      ["fields-makes", 8, "made", /^typeOnly$/],
+      ["fields-throws", 6, expect.stringMatching(/^throws/), /^TSL-E(?!241)/],
+    ] as const) {
+      const [found, outcomes] = [await rows(file), made(file)]
+      expect(Object.keys(outcomes).length, file).toBe(count)
+      for (const [name, is] of Object.entries(outcomes)) expect([is, found[name]], `${file} ${name}`).toEqual([node, expect.stringMatching(outcome)])
+    }
+  })
+
   it("the message names the constant that is the cause and its code, or the function of Effect that may throw", async () => {
     const { program } = await extractCached(`${DIR}/tsconfig.json`, REPO)
     const said = (file: string, name: string): readonly string[] => {

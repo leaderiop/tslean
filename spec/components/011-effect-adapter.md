@@ -398,6 +398,10 @@ corpus use.
   A function of a module that is none of these counts by its name only when it gives what a call
   of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`. The
   modules under `effect/unstable` are not read, so a constant that calls one is refused.
+- **`Struct.omit(x, [...])` and `Struct.pick(x, [...])` read `x` as `{ ...x }` does** (T-P6-809): they copy
+  members and run nothing but a getter. So `x` may be a name of the program, as the parameter of the function
+  that `mapFields` is given, where its own initializer shows no getter. With only one argument, as
+  `mapFields(Struct.omit([...]))`, each was taken before.
 - **Effect itself must be known to make the schema** (T-P6-802). Effect throws for some schemas while
   the module loads: `S.Tuple([S.optionalKey(S.String), S.String])`, a check on a `suspend`, a
   template of parts that are no text, a literal that is not finite. So the adapter holds a list of
