@@ -43,6 +43,9 @@ const REFUSED: Readonly<Record<string, readonly [by: string, code: string]>> = {
   own: ["ownOf", "TSL-E305"],
   spread: ["spreadOf", "TSL-E216"],
   askBelow: ["askWithin", "TSL-E305"],
+  equal: ["sameValue", "TSL-E401"],
+  equalTogether: ["sameTogether", "TSL-E401"],
+  equalText: ["sameText", "TSL-E305"],
 }
 
 describe("a class with a getter in a union or an intersection (T-P6-813)", () => {

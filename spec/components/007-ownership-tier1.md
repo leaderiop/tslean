@@ -693,6 +693,12 @@ that can have built it. The rule above is asked of each of them as well, and of 
 converted returns. Only these are refused: an instance whose class has no such member stays admitted, at
 whatever type it is held, and so does every read of own keys (`Object.keys`, a spread).
 
+*What this refuses too much (T-P6-813).* The rule asks which classes can have built the value, not when. So it refuses a program that is right for every
+argument, in two forms. Two conditions that exclude each other: in `const a: N = n < 0 ? new C() : { n }; const b: N = n > 0 ? a : { n }` the instance never reaches
+`b`. An earlier value that is always written over before the read: `let a: N = new C(); if (n > 0) a = { n }; const b: N = n > 0 ? a : { n }`. In both the program can convert
+a copy of the own keys instead (`{ ...b }`, or `{ n: b.n }`), which has no member of a prototype. A program where some argument leads the instance to the read is refused rightly,
+also when the arguments of a test do not show it.
+
 *Non-record values (T-P3-15).* Structural typing lets a value whose runtime kind is not an
 object record — an array or tuple, a string, a number, a boolean, a bigint, an enum member, a
 `Map`, a `Set`, a function, a library or opaque value — flow into a declared record type (or a

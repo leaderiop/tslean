@@ -8,3 +8,5 @@ CCR-EL-832 — T-P6-813: a class with a getter is accepted as a member of a unio
 ## spec/components/007-ownership-tier1.md
 
 §10, *A class with a getter*: where the record leaves the getter out, and what is refused.
+
+§6, *What this refuses too much*: two forms of a right program that the rule of T-P6-812 refuses, and what a program can write instead. No rule changes.

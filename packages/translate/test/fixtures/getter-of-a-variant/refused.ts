@@ -1,3 +1,4 @@
+import { Equal } from "effect"
 import { A, B, C, CZ, T, made } from "./classes.ts"
 import type { Asks, AskX, Z } from "./classes.ts"
 // Each asks for what the record does not hold, or for its keys, and gives another value than 7 in Node.
@@ -47,3 +48,10 @@ const spreadOf = (r: A | B): number => { const o = { twice: 5 }; const s = { ...
 export const spread = (_: number): number => spreadOf(new A())
 const askWithin = (r: { readonly h: A | B }): number => { const k: { readonly h: Asks } = r; return asks(k.h) }
 export const askBelow = (_: number): number => askWithin({ h: new A() })
+// Equality by the whole value: it reads the prototype, or the keys.
+const sameValue = (r: A | B, s: A | B): number => (Equal.equals(r, s) ? 1 : 2)
+export const equal = (_: number): number => sameValue(new A(), new A())
+const sameTogether = (c: C & Z, d: C & Z): number => (Equal.equals(c, d) ? 1 : 2)
+export const equalTogether = (_: number): number => sameTogether(new CZ(), new CZ())
+const sameText = (r: A | B, s: A | B): number => (JSON.stringify(r) === JSON.stringify(s) ? 1 : 2)
+export const equalText = (_: number): number => sameText(new A(), new A())

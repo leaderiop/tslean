@@ -13,3 +13,7 @@ export const hidden = (o: Hidden & { readonly z: number }): number => o.z
 export const keyed = (o: Keyed & { readonly z: number }): number => o.z
 export const plain = (o: Plain & { readonly z: number }): number => o.w + o.z
 export const tagged = (s: Shown): string => s.k
+// T-P6-813: the class leaves its getter out of the record, and the read of it, which a lost read must not accept, is refused.
+export class Twice { readonly k = "twice"; readonly v: number = 1; get x(): number { return 2 } }
+export const asked = (o: Twice | { readonly k: "gone"; readonly x: number }): number => o.x
+export const beside = (o: Twice | { readonly k: "gone"; readonly w: number }): number => (o.k === "twice" ? o.v : o.w)

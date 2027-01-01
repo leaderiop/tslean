@@ -15,6 +15,8 @@ class H { readonly tag = "h"; readonly w: number = 2 }
 class FZ { readonly tag = "f"; readonly v: number = 1; readonly z: number = 4; get fn(): () => number { return () => this.v } get m(): number | undefined { return 5 } get list(): readonly number[] { return [1] } }
 class SF extends F { readonly s: number = 3 }
 class SetOnly { readonly tag = "s"; readonly v: number = 1; set m(n: number) { Math.abs(n) } }
+class MV { readonly v: number = 1; get m(): number | undefined { return 5 } }
+interface V { readonly v: number }
 interface Z { readonly z: number }
 type Asks = { readonly tag: "f"; readonly v: number; readonly m?: number | undefined } | { readonly tag: "h"; readonly w: number }
 const asks = (p: Asks): number => (p.tag === "f" ? (p.m ?? 7) : p.w)
@@ -49,6 +51,11 @@ const PROGRAMS: readonly (readonly [written: string, code: string | null])[] = [
   [`(): number => { const c: F & Z = new FZ(); return askM(c) }`, "TSL-E305"],
   [`(c: F & Z): string => JSON.stringify(c)`, "TSL-E305"],
   [`(r: F | H): readonly string[] => Object.keys(r)`, "TSL-E305"],
+  // §6, *What this refuses too much*: each is right in JavaScript, and accepted with a copy of the own keys.
+  [`(n: number): number => { const a: V = n < 0 ? new MV() : { v: n }; const b: V = n > 0 ? a : { v: n }; return askM(b) }`, "TSL-E305"],
+  [`(n: number): number => { const a: V = n < 0 ? new MV() : { v: n }; const b: V = n > 0 ? a : { v: n }; return askM({ v: b.v }) }`, null],
+  [`(n: number): number => { let a: V = new MV(); if (n > 0) a = { v: n }; const b: V = n > 0 ? a : { v: n }; return askM(b) }`, "TSL-E305"],
+  [`(n: number): number => { let a: V = new MV(); if (n > 0) a = { v: n }; const b: V = n > 0 ? a : { v: n }; return askM({ ...b }) }`, null],
   [`(r: F | H): string => { const s = { ...r }; return s.tag }`, "TSL-E305"],
   [`(r: F | H): boolean => Object.hasOwn(r, "m")`, "TSL-E305"],
   [`(r: { readonly h: F | H }): { readonly h: Asks } => r`, "TSL-E305"],
