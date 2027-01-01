@@ -1,7 +1,7 @@
 // T-P6-288: schemas whose making runs code of the program while the module loads. Only a function that gives one quiet expression is read.
 import * as Root from "effect"
 import * as HttpBody from "effect/unstable/http/HttpBody"
-import { Array as Arr, Brand, Duration, Effect as Eff, Function as Fn, Layer, ManagedRuntime, Option as Opt, Record as Rec, Struct as Fields } from "effect"
+import { Array as Arr, Brand, Config, ConfigProvider, Duration, Effect as Eff, Function as Fn, Layer, ManagedRuntime, Option as Opt, Record as Rec, Struct as Fields } from "effect"
 import * as S from "effect/Schema"
 import * as Getter from "effect/SchemaGetter"
 import * as Transformation from "effect/SchemaTransformation"
@@ -93,6 +93,7 @@ export const givenCheck = Fn.pipe("x", () => isNoisy, Fn.apply("abc"), (b) => S.
 export const givenIterator = Fn.pipe("x", () => logging, Arr.fromIterable, (b) => S.Literals(b))
 export const decodedSchema = S.decodeUnknownSync(S.declare(isSchema))(S.String)
 export const inBody = S.Literal(Eff.runSync(Eff.as(HttpBody.jsonSchema(noisy)("abc"), "abc")))
+export const inConfig = S.Literal(Eff.runSync(Config.schema(noisy).parse(ConfigProvider.fromUnknown("abc"))))
 export const inBodyPipe = noisy.pipe(HttpBody.jsonSchema, Fn.apply("abc"), () => S.String)
 const runtime = ManagedRuntime.make(Layer.effectDiscard(Eff.sync(() => { log.push(12) })))
 export const runtimeNow = S.Literal(runtime.runSync(Eff.succeed("abc")))

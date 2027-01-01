@@ -350,7 +350,8 @@ corpus use.
   The modules `Array`, `Function`, `Option`, `Record`, `String`, `Struct` and `Tuple`, and the method
   `pipe`, know nothing of a schema, so a schema of the program may be handed to them by its name.
   A function of a module that is none of these counts by its name only when it gives what a call
-  of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`.
+  of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`. The
+  modules under `effect/unstable` are not read, so a constant that calls one is refused.
 - **Limits: `typeOnly` does not promise that the module loads.** No code is given for a
   schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), for
   a getter or an iterator that the declared type of a value does not show, for a constant of
