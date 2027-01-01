@@ -25,6 +25,7 @@ touches:
   - "tests/t-p5-08-adapter-boundary.test.ts"
   - "packages/translate/test/recorded/**"
   - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/Apps/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/verify/report.json"
