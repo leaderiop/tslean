@@ -33,20 +33,6 @@
   "refused": [
     {
       "codes": [
-        "TSL-E107"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2120,
-        "file": "apps/schema-alias-widening.ts",
-        "line": 38,
-        "start": 2072
-      },
-      "tsirId": "v:apps/schema-alias-widening.ts#RoleName"
-    },
-    {
-      "codes": [
         "TSL-E401"
       ],
       "reporter": "front",

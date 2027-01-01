@@ -112,19 +112,6 @@
       }
     },
     {
-      "decl": "v:apps/schema-alias-widening.ts#RoleName",
-      "codes": [
-        "TSL-E107"
-      ],
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2072,
-        "end": 2120,
-        "line": 38,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/schema-struct-widening.ts#segmentBrand",
       "codes": [
         "TSL-E401"
@@ -986,6 +973,16 @@
       }
     },
     {
+      "decl": "v:apps/schema-alias-widening.ts#RoleName",
+      "span": {
+        "file": "apps/schema-alias-widening.ts",
+        "start": 2072,
+        "end": 2120,
+        "line": 38,
+        "column": 1
+      }
+    },
+    {
       "decl": "t:apps/schema-alias-widening.ts#RoleName",
       "span": {
         "file": "apps/schema-alias-widening.ts",
@@ -1485,16 +1482,6 @@
         "end": 2010,
         "line": 36,
         "column": 39
-      }
-    },
-    {
-      "code": "TSL-E107",
-      "span": {
-        "file": "apps/schema-alias-widening.ts",
-        "start": 2096,
-        "end": 2120,
-        "line": 38,
-        "column": 25
       }
     },
     {
