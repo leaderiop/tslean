@@ -1,7 +1,7 @@
-import { fieldValueType, pushAll } from "@ts-lean/tsir"
-import type { ObjectSource, TsirExpr, TsirField, TsirTag } from "@ts-lean/tsir"
+import { fieldValueType, pushAll, waysThrough, writtenVariant } from "@ts-lean/tsir"
+import type { ObjectSource, TsirExpr, TsirField, TsirTag, TsirType } from "@ts-lean/tsir"
 import { presentIn, spreadPresentAt, spreadReadAt } from "../convert.ts"
-import { arg, bindMonadic, conditionalBinding, recordTerm, render, tyOf } from "../emission.ts"
+import { arg, bindMonadic, conditionalBinding, declsOf, recordTerm, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { ident, leanIf, paren, raw } from "../leandoc.ts"
 import type { LeanDoc, LeanTest } from "../leandoc.ts"
@@ -9,6 +9,7 @@ import { projName } from "../names.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
 import { absentAt, holdsBothNils } from "../types.ts"
+import { ctorName, unionOf } from "../unions.ts"
 import { emitTest } from "./conditions.ts"
 import { fieldNames, recordDecl, tupleOf } from "./declared-types.ts"
 import type { RecordDecl } from "./declared-types.ts"
@@ -33,8 +34,14 @@ type EmitSource = (source: Exclude<ObjectSource, { readonly k: "when" }>, later:
  * conditionals, keep the text they had only so that no program of the repository changed with the rule, and no proof about one. */
 const MERGE_WAYS_MIN = 9
 
-/** The ways through the conditionals of `sources`. */
-const waysThrough = (sources: readonly ObjectSource[]): number => sources.reduce((ways, s) => (s.k === "when" ? ways * (waysThrough(s.then) + waysThrough(s.else)) : ways), 1)
+/** The record that a merge makes, with its Lean type and the tags its type says, and the variant constructor over it where the merge makes a
+ * tagged union. */
+interface Made {
+  readonly target: RecordDecl
+  readonly type: string
+  readonly tags: ReadonlyMap<string, TsirTag>
+  readonly ctor?: string
+}
 
 /** `spreadMerge` (CCR-EL-142): an object literal with several sources, decided
  * key by key, later source wins (ECMA-262 §13.2.5.5 CopyDataProperties order).
@@ -52,14 +59,27 @@ const waysThrough = (sources: readonly ObjectSource[]): number => sources.reduce
  * sources itself, so a fallible term of the untaken branch never runs. A literal
  * with many ways through its conditionals has each of them once
  * ({@link emitConditionals}), unless one gives the tag of the record, which is
- * checked on each way. */
+ * checked on each way. A merge that makes a tagged union (T-P6-346) makes on each way
+ * the variant that the sources taken give the tag of. */
 export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>, ctx: DeclarationScope): Emission {
-  const target = recordDecl(expr.type, ctx)
-  if (target === undefined) throw new Error("ts-lean internal error: spreadMerge needs a record type (the front lowers an object literal only at a declared record type)")
-  const type = tyOf(expr.type, ctx)
-  const tags = recordTags(expr.type, ctx)
+  const union = unionOf(expr.type, declsOf(ctx))
+  const recordAt = (type: TsirType): Made | undefined => {
+    const target = recordDecl(type, ctx)
+    return target === undefined ? undefined : { target, type: tyOf(type, ctx), tags: recordTags(type, ctx) }
+  }
+  const record = union === undefined ? recordAt(expr.type) : undefined
+  if (union === undefined && record === undefined) throw new Error("ts-lean internal error: spreadMerge needs a record type or a tagged union (the front lowers an object literal only at one)")
+  const variants = new Map((union?.variants ?? []).map((variant) => [variant.tag, { ...recordAt({ k: "ref", decl: variant.record } as TsirType)!, ctor: ctorName(ctx.lean, union!, variant.tag) }] as const))
+  /** What the sources `taken` on one way make. */
+  const madeOf = (taken: readonly ObjectSource[]): Made => {
+    if (record !== undefined) return record
+    const variant = writtenVariant(taken, union!, declsOf(ctx))
+    return variant === undefined ? refuse("TSL-E500", "an object literal at a tagged union whose sources do not fix the tag has no emission") : variants.get(variant.tag)!
+  }
+  /** The tags that whatever is made is checked for. */
+  const tagNames = new Set(record === undefined ? [...variants.values()].map((made) => [...made.tags.keys()]).reduce((all, names) => all.filter((name) => names.includes(name))) : record.tags.keys())
 
-  const mergeTerm = (items: readonly MergeItem[], lets: readonly string[]): LeanDoc => {
+  const mergeTerm = ({ target, type, ctor }: Made, items: readonly MergeItem[], lets: readonly string[]): LeanDoc => {
     const assigns = target.fields.map((slot) => {
       // The sources that supply this slot, in source order.
       const suppliers = items.flatMap((item): readonly Supplier[] => {
@@ -102,7 +122,8 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
       }
       return { name: projName(slot.name), value: acc }
     })
-    return raw(`(${lets.map((l) => `${l}; `).join("")}${recordTerm(assigns, type)})`)
+    const term = recordTerm(assigns, type)
+    return raw(`(${lets.map((l) => `${l}; `).join("")}${ctor === undefined ? term : `${ctor} ${term}`})`)
   }
 
   /** A source that is no conditional, emitted before the sources `later`: its lines go to `bindings`, and the `let` of a spread value to `lets`, unless there are
@@ -117,7 +138,7 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
       }
       return { k: "props", fields }
     }
-    const value = spreadSource(source.value, (name, held) => (held && tags.has(name)) || later.some((s) => alwaysGives(s, name, ctx)), ctx)
+    const value = spreadSource(source.value, (name, held) => (held && tagNames.has(name)) || later.some((s) => alwaysGives(s, name, ctx)), ctx)
     const decl = recordDecl(value.type, ctx)
     if (decl === undefined && tupleOf(value.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
     if (decl === undefined) throw new Error("ts-lean internal error: spreadMerge spread of a non-record (the front refuses a spread of anything but a declared record, TSL-E103/E104/E106/E216; a tuple is refused above)")
@@ -132,7 +153,8 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
     return { k: "spread", name, decl, value, term }
   }
 
-  const emitFrom = (sources: readonly ObjectSource[], done: readonly MergeItem[], doneLets: readonly string[]): Emission => {
+  /** `taken`: the sources before these on the way to them, which are `done`. */
+  const emitFrom = (sources: readonly ObjectSource[], taken: readonly ObjectSource[], done: readonly MergeItem[], doneLets: readonly string[]): Emission => {
     const bindings: string[] = []
     const items = [...done]
     const lets = [...doneLets]
@@ -142,8 +164,9 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
         const test = emitTest(source.test, ctx)
         pushAll(bindings, test.bindings)
         const rest = sources.slice(index + 1)
-        const a = emitFrom([...source.then, ...rest], items, lets)
-        const b = emitFrom([...source.else, ...rest], items, lets)
+        const before = [...taken, ...sources.slice(0, index)]
+        const a = emitFrom([...source.then, ...rest], before, items, lets)
+        const b = emitFrom([...source.else, ...rest], before, items, lets)
         if (a.bindings.length === 0 && b.bindings.length === 0) {
           return { bindings, doc: paren(leanIf(test.doc, a.doc, b.doc)) }
         }
@@ -153,12 +176,13 @@ export function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMer
       }
     }
     // A later source may replace the tag an earlier one gives, so the tag of the record is checked once every source has given its own.
-    const checks = [...tags].flatMap(([name, tag]) => mergedTag(items, name, tag, ctx))
-    return { bindings: [...bindings, ...checks], doc: mergeTerm(items, lets) }
+    const made = madeOf([...taken, ...sources])
+    const checks = [...made.tags].flatMap(([name, tag]) => mergedTag(items, name, tag, ctx))
+    return { bindings: [...bindings, ...checks], doc: mergeTerm(made, items, lets) }
   }
 
-  if (waysThrough(expr.sources) < MERGE_WAYS_MIN || expr.sources.some((source) => source.k === "when" && [...tags.keys()].some((name) => mayGive(source, name, ctx)))) return emitFrom(expr.sources, [], [])
-  return emitConditionals(expr.sources, target, type, emitSource, [...tags], ctx)
+  if (record === undefined || waysThrough(expr.sources) < MERGE_WAYS_MIN || expr.sources.some((source) => source.k === "when" && [...record.tags.keys()].some((name) => mayGive(source, name, ctx)))) return emitFrom(expr.sources, [], [], [])
+  return emitConditionals(expr.sources, record.target, record.type, emitSource, [...record.tags], ctx)
 }
 
 /** Does `source` give the key `name` whatever its values are? What is before it is then not read. */

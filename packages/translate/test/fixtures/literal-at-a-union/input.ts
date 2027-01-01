@@ -137,3 +137,27 @@ export const doubled = (n: number): number => {
   const v: Doubling = { k: "c" as const, x: n, ...(n > 0 ? (n > 3 ? { k: "d" as const } : { x: 1 }) : (n < -2 ? { k: "c" as const } : { x: 20 })), ...(n > 1 ? (n > 4 ? { k: "d" as const } : { x: 2 }) : (n < -1 ? { k: "c" as const } : { x: 21 })), ...(n > 2 ? (n > 5 ? { k: "d" as const } : { x: 3 }) : (n < 0 ? { k: "c" as const } : { x: 22 })), ...(n > 3 ? (n > 6 ? { k: "d" as const } : { x: 4 }) : (n < 1 ? { k: "c" as const } : { x: 23 })) }
   return v.k === "c" ? v.x : v.x + 100
 }
+/** A source that calls runs once, in its place: such a literal is one merge at the union (T-P6-346). */
+const twice = (n: number): number => n * 2
+export const callAfter = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  return val({ ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }), x: twice(n) })
+}
+export const callBefore = (n: number): number => val({ k: "c", x: twice(n), ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }) })
+export const testAfterRead = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  return val({ ...u, ...(twice(n) > 1 ? { x: 8 } : { k: "d" as const, y: 4 }) })
+}
+/** The call is inside a conditional, a list or a record. */
+export const testOfAnother = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  return val({ ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }), ...(twice(n) > 1 ? { x: 1 } : {}) })
+}
+export const armOfAnother = (n: number): number => {
+  const u: C = { k: "c", x: n }
+  return val({ ...u, ...(n > 1 ? { x: 8 } : { k: "d" as const, y: 4 }), ...(n > 0 ? { x: twice(n) } : {}) })
+}
+type Held = { readonly k: "c"; readonly xs: readonly number[]; readonly o: { readonly x: number } } | { readonly k: "d"; readonly xs: readonly number[]; readonly o: { readonly x: number }; readonly y: number }
+const held = (h: Held): number => (h.k === "c" ? total(h.xs) + 10 * h.o.x : total(h.xs) + 10 * h.o.x + 1000 * h.y)
+export const inItem = (n: number): number => held({ ...(n > 1 ? { k: "c" as const } : { k: "d" as const, y: 4 }), xs: [twice(n)], o: { x: 1 } })
+export const inField = (n: number): number => held({ ...(n > 1 ? { k: "c" as const } : { k: "d" as const, y: 4 }), xs: [1], o: { x: twice(n) } })

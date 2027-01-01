@@ -14,6 +14,7 @@ const REPO = path.resolve(import.meta.dirname, "..")
 /** What each step starts, in order. */
 const STEPS: Readonly<Record<string, readonly string[]>> = {
   "11-dod-table.mjs": ["spec/scripts/check-dod-table.mjs"],
+  "12-fixture-provenance.mjs": ["scripts/check-fixture-provenance.mjs"],
   "12-fixture-types.mjs": ["scripts/check-fixture-types.mjs"],
   "14-determinism.mjs": ["scripts/check-determinism.mjs"],
   "15-lean-words.mjs": ["scripts/check-lean-axioms.mjs --text TsLean TsLean.Examples TsLeanCorpus TsLeanCorpus.Oracle TsLeanProofs"],

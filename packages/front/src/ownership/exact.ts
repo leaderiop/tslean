@@ -1,4 +1,4 @@
-import { addReaching, alignFunctionParams, allFields, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, isShareable, metAgain } from "@ts-lean/tsir"
+import { addReaching, alignFunctionParams, allFields, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, isShareable, mergesOf, metAgain } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, readByIndex, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { writtenType } from "../lower/receiver-mutation.ts"
@@ -401,7 +401,7 @@ function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness):
       return spreadInto(expr, target, ctx) && flowExact(expr.base, undefined, ctx) && (!ctx.deep || fieldsExact(expr.fields, into, ctx))
     }
     case "spreadMerge":
-      return spreadInto(expr, target, ctx) && sourcesExact(expr.sources, landing(target, expr.type), ctx)
+      return spreadInto(expr, target, ctx) && (unionMerge(expr, ctx.decls)?.every((way) => sourcesExact(way.sources, way.type, ctx)) ?? sourcesExact(expr.sources, landing(target, expr.type), ctx))
     case "var": {
       const ref = String(expr.ref)
       const declared = ref.startsWith("l:") ? ctx.locals.get(ref) : ref.startsWith("v:") ? ctx.consts.get(ref) : undefined
@@ -467,6 +467,12 @@ function nestedExact(expr: TsirExpr, slot: TsirType | undefined, ctx: Exactness)
   if (isPrimitiveType(typeOf(expr), { throughOption: true })) return true
   if (expr.k === "var" || expr.k === "call") return false
   return flowExact(expr, slot ?? typeOf(expr), ctx)
+}
+
+/** The ways through a merge that makes a tagged union, each with the record of its variant (T-P6-346): what a source gives is judged on each.
+ * `undefined` for a merge that makes a record. */
+function unionMerge(expr: Extract<TsirExpr, { k: "spreadMerge" }>, decls: ReadonlyMap<string, TsirTypeDecl>): ReturnType<typeof mergesOf> | undefined {
+  return recordOf(expr.type, decls) === undefined ? mergesOf(expr.sources, expr.type, decls) : undefined
 }
 
 function sourcesExact(sources: ReadonlyArray<ObjectSource>, result: TsirType, ctx: Exactness): boolean {
@@ -712,30 +718,35 @@ function updateSites(expr: Extract<TsirExpr, { k: "spreadUpdate" }>): readonly S
  * index 0 of a list that itself has nothing before it is first; only the
  * fields that the sources after it write on every path ({@link alwaysWritten}; in its own list or an enclosing
  * one) count as overriding it. */
-function mergeSites(expr: Extract<TsirExpr, { k: "spreadMerge" }>): readonly SpreadSite[] {
+function mergeSites(expr: Extract<TsirExpr, { k: "spreadMerge" }>, decls: ReadonlyMap<string, TsirTypeDecl>): readonly SpreadSite[] {
   const out: SpreadSite[] = []
-  const visit = (sources: ReadonlyArray<ObjectSource>, nothingBefore: boolean, after: ReadonlySet<string>): void => {
+  const visit = (sources: ReadonlyArray<ObjectSource>, nothingBefore: boolean, after: ReadonlySet<string>, result: TsirType): void => {
     sources.forEach((source, index) => {
-      const overridden = new Set([...after, ...alwaysWritten(sources.slice(index + 1))])
+      const overridden = new Set([...after, ...alwaysWritten(sources.slice(index + 1), decls)])
       const first = nothingBefore && index === 0
-      if (source.k === "spread") out.push({ value: source.value, first, overriddenAfter: overridden, result: expr.type })
+      if (source.k === "spread") out.push({ value: source.value, first, overriddenAfter: overridden, result })
       else if (source.k === "when") {
-        visit(source.then, first, overridden)
-        visit(source.else, first, overridden)
+        visit(source.then, first, overridden, result)
+        visit(source.else, first, overridden, result)
       }
     })
   }
-  visit(expr.sources, true, new Set())
+  for (const { sources, type } of mergesOf(expr.sources, expr.type, decls)) visit(sources, true, new Set(), type)
   return out
 }
 
-/** The fields that explicit properties of these sources write, whichever branch each `when` takes. */
-function alwaysWritten(sources: readonly ObjectSource[]): ReadonlySet<string> {
+/** The fields that these sources write, whichever branch each `when` takes: those of explicit properties, and the required ones of a spread
+ * value (T-P6-347). These sources follow another one, so the value is a finding of its own unless it is exact, and an exact value has each
+ * required key of its type; not {@link ERROR_OWN_NON_ENUMERABLE}, which an instance of a class can hold and a spread does not copy. */
+function alwaysWritten(sources: readonly ObjectSource[], decls: ReadonlyMap<string, TsirTypeDecl>): ReadonlySet<string> {
   return new Set(sources.flatMap((source) => {
     if (source.k === "props") return source.fields.map((f) => f.name)
-    if (source.k !== "when") return []
-    const other = alwaysWritten(source.else)
-    return [...alwaysWritten(source.then)].filter((name) => other.has(name))
+    if (source.k === "spread") {
+      const record = recordOf(source.value.type, decls)
+      return record === undefined ? [] : allFields(record).filter((f) => !f.optional && !ERROR_OWN_NON_ENUMERABLE.has(f.name)).map((f) => f.name)
+    }
+    const other = alwaysWritten(source.else, decls)
+    return [...alwaysWritten(source.then, decls)].filter((name) => other.has(name))
   }))
 }
 
@@ -2045,7 +2056,7 @@ export function analyzeExactness(
           })
         }
         if (expr.k === "spreadUpdate") for (const site of updateSites(expr)) check(site.value, false, "spread construction", site)
-        if (expr.k === "spreadMerge") for (const site of mergeSites(expr)) check(site.value, false, "spread construction", site)
+        if (expr.k === "spreadMerge") for (const site of mergeSites(expr, decls)) check(site.value, false, "spread construction", site)
       },
     })
   }

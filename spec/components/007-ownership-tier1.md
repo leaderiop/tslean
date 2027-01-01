@@ -587,8 +587,10 @@ value is not exact is ADMITTED, with no finding, when all three hold:
    array's or a string's `length` and a function's `name` are own but not enumerable, a `Map`'s or
    `Set`'s `size` is inherited);
 3. every field of the **literal's** record type is either a declared field of the value's record
-   type or set by an explicit property that follows the spread on every path (a top-level
-   property group after it; a property inside a `when` branch does not count), and none of
+   type or set by a source that follows the spread on every path (CCR-EL-800): an explicit property
+   after it, one in both branches of a later `when`, or a required field, other than the three
+   below, of a value spread later (such a value is not in first position, so it is a finding of its
+   own unless it is exact, and an exact value has each required key of its type); and none of
    `message`, `cause`, `stack` is copied from the value (each is set after the spread or absent
    from the literal's type): an instance of the Effect adapter's Error-derived data classes holds
    these as own NON-enumerable properties (§10), which a spread does not copy.

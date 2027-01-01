@@ -900,7 +900,10 @@ declaration carries a located `a:realm.6.<name>.<n>` at each, and `instanceof` i
 `fields`), `spread` (a `value` of a record type) and `when` (the spread of a
 conditional: a `test`, and the source lists of the `then` and `else` branches).
 <!-- k:props --> <!-- k:when --> The node's type is the record the literal
-builds. The value of every key is decided left to right, and the later source
+builds, or a tagged union (CCR-EL-799): then the sources taken on each way through
+the conditionals give the tag as a literal, and the node builds the variant with that
+tag. A value that claims another tag is a model failure. Every variant with a field
+that a `props` group writes has it at one type, its slot. The value of every key is decided left to right, and the later source
 wins:
 
 - an explicit property (`props`) always overrides, including a value that is

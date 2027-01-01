@@ -277,7 +277,7 @@ export function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     if (placed !== undefined) return landsIf(true, placed)
     const literal = literalAtUnion(ctx, node, sources, own)
     if (literal !== undefined) return literal
-    if (own !== undefined && unionAt(ctx, own) !== undefined) return refuseExpr(ctx, "TSL-E214", node, "an object literal whose conditional spreads make it one or another member of a union, where a source beside them calls a function, the program does not fix the member of each side, or the sides are too many — write the conditional outside: `c ? { … } : { … }`")
+    if (own !== undefined && unionAt(ctx, own) !== undefined) return refuseExpr(ctx, "TSL-E214", node, "an object literal whose conditional spreads make it one or another member of a union, where the program does not fix the member of each side, a value would land in fields of two types, or there are more than 64 ways through them — write the conditional outside: `c ? { … } : { … }`")
     if ("refusal" in typed) return refuseType(ctx, typed)
   }
   return landsIf(demanded !== undefined, { k: "spreadMerge", sources, type: demanded ?? deferredType(typed), span: ctxSpan(ctx, node) })

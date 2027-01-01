@@ -1,5 +1,5 @@
-import { allFields, fieldValueType, recordOf } from "@ts-lean/tsir"
-import type { Diagnostic, ExprField, ObjectSource, TsirExpr, TsirField, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { allFields, fieldValueType, recordOf, waysOf, waysThrough, writtenTag } from "@ts-lean/tsir"
+import type { Diagnostic, ExprField, ObjectSource, TsirExpr, TsirField, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { holdsOpenRecord, typeKey } from "../../ownership/exact.ts"
 import { certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
@@ -70,7 +70,7 @@ function demandedRecord(ctx: LowerContext, context: TsirType | undefined, source
     case "typeofUnion":
       return decl.members.map((member) => demandedRecord(ctx, member, sources)).find((record) => record !== undefined)
     case "union": {
-      const tag = writtenTag(ctx, sources, decl)
+      const tag = writtenTag(sources, decl, decls)
       const variant = decl.variants.find((each) => each.tag === tag)
       return variant === undefined ? undefined : demandedRecord(ctx, { k: "ref", decl: variant.record }, sources)
     }
@@ -84,28 +84,6 @@ function demandedRecord(ctx: LowerContext, context: TsirType | undefined, source
     default:
       return undefined
   }
-}
-
-/** The tag these sources give a value of the tagged union `union` that has the tag `before`: that of the last one that has it. `null`
- * when the program does not fix it: a value that is no literal, a spread of a value that may not have it, or a conditional whose
- * sides end with different ones. `undefined` when none of them has it. */
-function writtenTag(ctx: LowerContext, sources: readonly ObjectSource[], union: UnionDecl, before?: TsirTag | null): TsirTag | null | undefined {
-  const literalOf = (type: TsirType): TsirTag | null => (!isTypeDiagnostic(type) && type.k === "lit" && typeof type.value !== "number" ? type.value : null)
-  let tag = before
-  for (const source of sources) {
-    if (source.k === "when") {
-      const [then, other] = [writtenTag(ctx, source.then, union, tag), writtenTag(ctx, source.else, union, tag)]
-      tag = then === other ? then : null
-    } else if (source.k === "props") {
-      const written = source.fields.findLast((field) => field.name === union.tagField)
-      if (written !== undefined) tag = literalOf(written.value.type)
-    } else {
-      const record = recordOf(source.value.type, declarations(ctx.types))
-      const field = record === undefined ? undefined : allFields(record).find((each) => each.name === union.tagField)
-      if (field !== undefined) tag = field.optional ? null : literalOf(field.type)
-    }
-  }
-  return tag
 }
 
 /** The most literals that one object literal is written as. A conditional whose arms each give the tag on one side only doubles them. */
@@ -122,7 +100,7 @@ export function unionAt(ctx: LowerContext, at: TsirType): { readonly type: TsirT
  * (T-P6-462), that conditional with a literal in each arm. `{ ...u, ...(c ? { x: 8 } : { k: "d", y: 4 }) }` is
  * `c ? { ...u, x: 8 } : { ...u, k: "d", y: 4 }`. Only the last conditional that gives the tag is split, and then the one
  * before it in each arm that leaves the tag as it was: at most {@link MOST_LITERALS} literals. The sources before it then run after its test, and those around it are written in both arms, so they are plain reads.
- * `undefined` where that is not so, and where `place` is no such union. */
+ * Where that is not so, it is one merge that makes the union ({@link mergesAtUnion}), and `undefined` where it is none, or `place` is no such union. */
 export function literalAtUnion(ctx: LowerContext, node: Node, sources: readonly ObjectSource[], place: TsirType | undefined): TsirExpr | undefined {
   const at = place === undefined ? undefined : unionAt(ctx, place)
   if (at === undefined) return undefined
@@ -131,7 +109,7 @@ export function literalAtUnion(ctx: LowerContext, node: Node, sources: readonly 
   const build = (all: readonly ObjectSource[]): TsirExpr | undefined => {
     const variant = demandedRecord(ctx, at.type, all)
     if (variant !== undefined) return ++literals > MOST_LITERALS ? undefined : { k: "spreadMerge", sources: all, type: variant, span }
-    const i = all.findLastIndex((source) => source.k === "when" && writtenTag(ctx, [source], at.decl) !== undefined)
+    const i = all.findLastIndex((source) => source.k === "when" && writtenTag([source], at.decl, declarations(ctx.types)) !== undefined)
     const when = all[i]
     if (when?.k !== "when") return undefined
     const [before, after] = [all.slice(0, i), all.slice(i + 1)]
@@ -140,7 +118,22 @@ export function literalAtUnion(ctx: LowerContext, node: Node, sources: readonly 
     const other = then === undefined ? undefined : build([...before.map(copyOf), ...when.else, ...after.map(copyOf)])
     return then === undefined || other === undefined ? undefined : { k: "cond", test: when.test, then, else: other, type: at.type, span }
   }
-  return build(sources)
+  return build(sources) ?? (mergesAtUnion(ctx, at, sources) ? { k: "spreadMerge", sources, type: at.type, span } : undefined)
+}
+
+/** Is an object literal with these sources one merge at the tagged union `at` (T-P6-346), which evaluates each source where JavaScript does?
+ * Each way through its conditionals is then the variant that its tag names. A property is written once and lands once, so the
+ * variants that have its field have it at one type. */
+function mergesAtUnion(ctx: LowerContext, at: { readonly type: TsirType; readonly decl: UnionDecl }, sources: readonly ObjectSource[]): boolean {
+  if (waysThrough(sources) > MOST_LITERALS || !waysOf(sources).every((way) => demandedRecord(ctx, at.type, way) !== undefined)) return false
+  const decls = declarations(ctx.types)
+  const records = at.decl.variants.flatMap(({ record }) => recordOf({ k: "ref", decl: record }, decls) ?? [])
+  return [...new Set(ownKeysOf(sources))].every((key) => {
+    if (key === at.decl.tagField) return true
+    const held = records.flatMap((record) => record.fields.filter((field) => field.name === key).map((field) => typeKey(fieldValueType(field))))
+    const constants = records.filter((record) => record.constants?.some((constant) => constant.name === key) === true).length
+    return new Set(held).size + (constants === 0 ? 0 : 1) === 1
+  })
 }
 
 /** A TSIR expression and an assumption each stand at one place. So the other arm has copies, where `"c" as const` is `"c"`. A type has no

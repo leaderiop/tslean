@@ -46,6 +46,14 @@ describe("an object literal at a union (T-P6-462)", () => {
     emptyList: "? TreeLeaf{...rest kids t} : TreeNode{...rest kids t w}",
     byText: "? UC{...u x} : UD{...u k y}",
     everyRead: "? ShapeFull{...a k w text point on odd} : ShapePart{...a k text point on odd}",
+    // A source that calls stands once: one merge at the union (T-P6-346).
+    callAfter: "U{...u ( | k y) x}",
+    callBefore: "U{k x (x | k y)}",
+    testAfterRead: "U{...u (x | k y)}",
+    testOfAnother: "U{...u (x | k y) (x | )}",
+    armOfAnother: "U{...u (x | k y) (x | )}",
+    inItem: "Held{(k | k y) xs o}",
+    inField: "Held{(k | k y) xs o}",
   }))("%s is %s", async (name, literal) => {
     expect(await literalOf(name)).toBe(literal)
   })
@@ -79,12 +87,8 @@ describe("an object literal at a union (T-P6-462)", () => {
     expect(types[0]).toBe(types[1])
   })
 
-  it("a literal that cannot be written once for each side is refused at the literal", async () => {
-    const { program, outcomes } = await extracted()
-    const message = expect.stringContaining("conditional spreads make it one or another member of a union") as string
-    const calls = ["callAfter", "callBefore", "testAfterRead", "testOfAnother", "armOfAnother", "inItem", "inField"]
-    // The checker's own type of these has two members with one tag. `tooMany` would have more than 64 literals.
-    expect(outcomes.filter((o) => o.status === "refused").map((o) => [idName(o.decl), o.codes])).toEqual([...calls.map((fn) => [fn, ["TSL-E214"]]), ["keyTooMany", ["TSL-E103"]], ["tooMany", ["TSL-E103"]]])
-    expect(program.diagnostics.filter((d) => d.code === "TSL-E214")).toEqual(calls.map(() => expect.objectContaining({ message }) as object))
+  it("what the checker's own type gives two members with one tag, and more than 64 literals, are refused", async () => {
+    const { outcomes } = await extracted()
+    expect(outcomes.filter((o) => o.status === "refused").map((o) => [idName(o.decl), o.codes])).toEqual([["keyTooMany", ["TSL-E103"]], ["tooMany", ["TSL-E103"]]])
   })
 })

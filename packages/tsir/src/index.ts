@@ -16,6 +16,7 @@ export * from "./written-value.ts"
 export * from "./flows.ts"
 export * from "./goldens.ts"
 export * from "./ids.ts"
+export * from "./union-merge.ts"
 export * from "./unknown.ts"
 export * from "./clock.ts"
 

@@ -20,10 +20,9 @@ const extracted = memoInTests(async () => {
   /** The nodes a value is built by: a conditional with its arms, or the kind and the type of a literal. */
   const shape = (value: TsirExpr): unknown => (value.k === "cond" ? { [nameOf(value)]: [shape(value.then), shape(value.else)] } : `${value.k} ${nameOf(value)}`)
   const refused = outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/refused.ts#`)).map((o) => [o.decl.split("#")[1]!, o.codes.join()] as const)
-  return { mod, body, returned, shape, refused: Object.fromEntries(refused), reasons: program.diagnostics.map((d) => d.message) }
+  return { mod, body, returned, shape, refused: Object.fromEntries(refused) }
 })
 
-const BESIDE = ["mayFailFirst", "mayFailInList", "mayFailInRecord", "mayFailInSpread", "mayFailInTest", "mayFailInThen", "mayFailInElse", "tagClosure", "tagFunction", "tagAssumed", "tagOrder"]
 const AB = ["spreadMerge VA", "spreadMerge VB"]
 
 describe("an object literal that spreads one of two literals (T-P6-287)", () => {
@@ -57,21 +56,15 @@ describe("an object literal that spreads one of two literals (T-P6-287)", () => 
     expect(x.shape(x.returned(name))).toEqual(expected)
   })
 
-  it("is refused where the program does not fix the tag, and where something beside the conditional calls", { timeout: 120000 }, async () => {
-    const { refused, reasons } = await extracted()
+  it("is refused where a side of the conditional does not fix the tag", { timeout: 120000 }, async () => {
+    const { refused } = await extracted()
     // An empty code: the literal is a record of its own, which the translator does not convert to the union.
     expect(refused).toEqual({
-      positive: "",
-      counted: "",
-      holds: "",
-      ...Object.fromEntries(BESIDE.map((name) => [name, "TSL-E214"])),
       tagOfValue: "",
       tagOfTest: "",
       tagOfSide: "TSL-E103",
       tagOfSideOrBase: "",
       noRecord: "TSL-E103",
-      boundFirst: "",
     })
-    expect(reasons.filter((reason) => reason.includes("write the conditional outside"))).toHaveLength(BESIDE.length)
   })
 })

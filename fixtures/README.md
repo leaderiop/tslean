@@ -29,5 +29,5 @@ A fixture is born only two ways: **planned** (written with its scenario, registe
 
 A fixture that no longer does what its origin does has a second row in [`DEVIATIONS.md`](DEVIATIONS.md): what differs, and which human gate allowed it. The verify report reads that file and not this one, and `node scripts/check-plan.mjs` refuses such a row here (T-P6-439).
 
-Each fixture has a file of its own in [provenance/](provenance/), with one row: the fixture, its kind, the ids that own it, what makes it deterministic, how it was born.
+Each fixture has a file of its own in [provenance/](provenance/), with one row: the fixture, its kind, the ids that own it, what makes it deterministic, how it was born. `node scripts/check-fixture-provenance.mjs` asks for that file for every folder under `packages/*/test/fixtures/` and `tests/fixtures/`, and that the sources which a row names are there; the folders older than the check are in `scripts/fixtures-without-provenance.json`, a list that only gets shorter.
 The `apps/` entries are the seed of the Phase-0 extraction corpus: their Effect-program form is what `effect-lean extract` will consume; today they carry the reference semantics the BDD scenarios assert.

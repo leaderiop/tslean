@@ -731,7 +731,8 @@ class Enumeration {
     return index
   }
 
-  /** The declared type of a record slot; undefined for a union's discriminant (carried by the variant constructor) and a constant. */
+  /** The declared type of a record slot; undefined for a union's discriminant (carried by the variant constructor) and a constant, of a union
+   *  one that each of its variants with the field leaves out. */
   private slotOf(record: TsirType, name: string): TsirType | undefined {
     const decl = this.shape(record)
     const named = decl.k === "ref" ? this.context.types.decl(decl.decl) : undefined
@@ -739,6 +740,7 @@ class Enumeration {
     if (named?.k === "record" && this.context.variantTags?.(named.id)?.has(name) === true) return undefined
     const fields = recordsOf(record, { resolve: (id) => this.context.types.decl(id) }).flatMap((decl) => this.fieldsNamed(decl).get(name) ?? [])
     const first = fields[0]
+    if (first === undefined && named?.k === "union" && named.variants.some((variant) => this.context.variantTags?.(variant.record)?.has(name) === true)) return undefined
     if (first === undefined) return internal(`record slot ${name} not found in ${JSON.stringify(record)}`)
     const to = fieldValueType(first)
     if (fields.some((f) => typeKey(fieldValueType(f)) !== typeKey(to))) {
