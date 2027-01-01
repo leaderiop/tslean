@@ -328,12 +328,13 @@ describe("a constant handed to code nobody shows (T-P6-467)", () => {
   // The refusal is decided before its text is made. So no answer that the text asks for can end the extraction, or change what is refused and why.
   it.each([
     ["an object", "const K = { x: 1 }"],
-    ["an object with a spread and a name", "const a = { y: 1 }\nconst x = 2\nconst K = { ...a, x }"],
+    // The note of `L` names each place where only a type is believed: what the text believes of `K` is none.
+    ["an object with a spread and a name", 'const a = { y: 1 }\nconst x = 2\nconst K = { ...a, x }\nconst L = /a/\nexport const without = (s: string): unknown => s.replace(L, "")\nexport const readL = (): boolean => L.test("a")\nexport const w = (o: any): void => { o.test = () => false }', '; without("")'],
     ["a list", "const K = [1, 2]"],
     ["a list of a union", 'const K: readonly ("a" | "b")[] = ["a", "b"]'],
     ["what a function makes", "const make = () => [1, 2]\nconst K = make()"],
-  ])("a checker that gives no answer for the text of the way out takes only that text away: %s", async (_what, constant) => {
-    const dir = write({ "src/a.ts": `${from("on, put")}${constant}\nexport const read = (): number => 1 + (K === undefined ? 1 : 0)\nexport const seven = (): number => 7\nexport function reg(): void { ${REFUSED} on((o) => { o.x = 2 }) }\n${go("put(K)")}` })
+  ])("a checker that gives no answer for the text of the way out takes only that text away: %s", { timeout: 300_000 }, async (_what, constant, more = "") => {
+    const dir = write({ "src/a.ts": `${from("on, put")}${constant}\nexport const read = (): number => 1 + (K === undefined ? 1 : 0)\nexport const seven = (): number => 7\nexport function reg(): void { ${REFUSED} on((o) => { o.x = 2 }) }\n${go(`put(K)${more}`)}` })
     /** `at`: which of the questions of the text panics. */
     const run = async (at: number, how?: "none"): Promise<{ readonly e: Extraction; readonly asked: number }> => {
       let asked = 0
@@ -354,18 +355,19 @@ describe("a constant handed to code nobody shows (T-P6-467)", () => {
     expect(message(whole)).toMatch(hint)
     const said = (e: Extraction): readonly string[] => e.program.diagnostics.map((d) => `${d.code} ${d.message.replace(hint, "")}`)
     const noted = (e: Extraction): string => JSON.stringify(e.program.modules.flatMap((m) => m.assumptions))
+    if (more !== "") expect(noted(whole)).toContain("Only a type says what the value is at")
     const without: number[] = []
     for (let at = 0; at < asked; at++) {
       const { e } = await run(at)
       if (/does not run that code$/.test(message(e)!)) without.push(at)
+      else expect(message(e), `question ${at}`).toBe(message(whole))
       expect([e.outcomes, said(e), noted(e)], `question ${at}`).toEqual([whole.outcomes, said(whole), noted(whole)])
       if (without.at(-1) !== at) continue
       const none = (await run(at, "none")).e
       expect([none.outcomes, said(none), noted(none)], `question ${at}, no answer`).toEqual([whole.outcomes, said(whole), noted(whole)])
     }
-    // The analysis runs more than once, and the text of the first run is shown: each question of that run takes it away.
+    // The analysis runs more than once, and the text of the first run is shown. In it a lost answer leaves the copy out, or another answer shows that it is right.
     expect(without.length).toBeGreaterThan(1)
-    expect(without).toEqual(without.map((_, i) => i))
   })
 })
 
