@@ -215,6 +215,9 @@ describe("the <Module>.Codec block, rule by rule (codecBlock)", () => {
   })
 })
 
+/** The type of a tuple form whose tuple is a product: no codec reads more of it. */
+const NO_TYPE: TsirType = { k: "tuple", elems: [], readonly: true }
+
 describe("the encoder and decoder of each value form (leanEncoder, leanDecoder)", () => {
   const ROWS: readonly (readonly [string, ValueForm, string, string])[] = [
     ["num", { k: "num" }, `${O}.encNum`, `${O}.decNum`],
@@ -230,11 +233,11 @@ describe("the encoder and decoder of each value form (leanEncoder, leanDecoder)"
     ["an option", { k: "option", some: { k: "str" } }, `(${O}.encOption ${O}.encStr)`, `(${O}.decOption ${O}.decStr)`],
     ["a map", { k: "map", key: { k: "str" }, value: { k: "num" } }, `(${O}.encMap ${O}.encNum)`, `(${O}.decMap ${O}.KeyKind.str ${O}.decNum)`],
     ["a set", { k: "set", key: { k: "num" } }, `${O}.encSet`, `(${O}.decSet ${O}.KeyKind.num)`],
-    ["the empty tuple", { k: "tuple", elems: [] }, `${O}.encTuple0`, `${O}.decTuple0`],
-    ["a one-element tuple", { k: "tuple", elems: [{ k: "num" }] }, `(${O}.encTuple (${O}.encTupLast ${O}.encNum))`, `(${O}.decTuple 1 (${O}.decTupLast ${O}.decNum))`],
+    ["the empty tuple", { k: "tuple", elems: [], type: NO_TYPE }, `${O}.encTuple0`, `${O}.decTuple0`],
+    ["a one-element tuple", { k: "tuple", elems: [{ k: "num" }], type: NO_TYPE }, `(${O}.encTuple (${O}.encTupLast ${O}.encNum))`, `(${O}.decTuple 1 (${O}.decTupLast ${O}.decNum))`],
     [
       "a three-element tuple",
-      { k: "tuple", elems: [{ k: "num" }, { k: "str" }, { k: "bool" }] },
+      { k: "tuple", elems: [{ k: "num" }, { k: "str" }, { k: "bool" }], type: NO_TYPE },
       `(${O}.encTuple (${O}.encTupCons ${O}.encNum (${O}.encTupCons ${O}.encStr (${O}.encTupLast ${O}.encBool))))`,
       `(${O}.decTuple 3 (${O}.decTupCons ${O}.decNum (${O}.decTupCons ${O}.decStr (${O}.decTupLast ${O}.decBool))))`,
     ],
@@ -262,7 +265,7 @@ describe("the encoder and decoder of each value form (leanEncoder, leanDecoder)"
     expect(leanEncoder({ k: "list", elem: U }, view, "structural")).toBe(`(${O}.encList ${C}.encS_Union_U)`)
     expect(leanEncoder({ k: "option", some: mid }, view, "structural")).toBe(`(${O}.encOption ${C}.encS_Record_Mid)`)
     expect(leanEncoder({ k: "map", key: { k: "str" }, value: U }, view, "structural")).toBe(`(${O}.encMap ${C}.encS_Union_U)`)
-    expect(leanEncoder({ k: "tuple", elems: [U] }, view, "structural")).toBe(`(${O}.encTuple (${O}.encTupLast ${C}.encS_Union_U))`)
+    expect(leanEncoder({ k: "tuple", elems: [U], type: NO_TYPE }, view, "structural")).toBe(`(${O}.encTuple (${O}.encTupLast ${C}.encS_Union_U))`)
     expect(leanEncoder({ k: "list", elem: U }, view)).toBe(`(${O}.encList ${C}.enc_Union_U)`)
   })
 

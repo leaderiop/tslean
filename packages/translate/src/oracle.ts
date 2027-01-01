@@ -1,6 +1,6 @@
 import type { TsirFunction, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { EFFECT_MODEL, absentAt, isNeverType, mentionsEffect } from "./types.ts"
-import { codecView, CodecRefused, leanCodec, noCodecReason } from "./codec.ts"
+import { codecView, CodecRefused, leanCodec, noCodecReason, withWork } from "./codec.ts"
 import type { CodecView } from "./codec.ts"
 import { errorTypeOf } from "./funs.ts"
 import { backwardModeOf } from "./backward-mode.ts"
@@ -12,6 +12,7 @@ import type { LeanNames } from "./lean-names.ts"
 import { blamed, endingAt } from "./defects.ts"
 import { docCommentText, isWellFormedUtf16, leanStringLiteral, shownLiteral, shownText } from "./print.ts"
 import { projName } from "./names.ts"
+import { isStructure } from "./tuple-forms.ts"
 
 /* ------------------------------------------------------------------ *
  * Lean DRT oracles (T-P4-02, ADR-EL-014, EL-COMP-009 §7).
@@ -444,8 +445,10 @@ function inputOf(type: TsirType, ctx: OracleCtx): Input {
   const answer: TsirType = drops ? { k: "num" } : fn.result
   const held: TsirType = goesBy ? { k: "tuple", elems: [answer, answer, answer, { k: "str" }], readonly: true } : answer
   const ys = params.length === 0 ? ["(_ : Unit)"] : params.map((_, i) => `y${i}`)
+  // The library takes the answers as a product, also where the type of the four is a structure.
+  const answers = (x: string): string => (isStructure(held, ctx.view.decls) ? `(${x}.1, ${x}.2.1, ${x}.2.2.1, ${x}.2.2.2)` : x)
   const answered = (x: string): string => drops ? `pure (TsLean.JsVoid.of ${x})` : !goesBy ? `pure ${x}`
-    : `pure (${O}.callback ${x} [${codecs.flatMap((c, i) => (c === null ? [] : [`${c.enc} y${i}`])).join(", ")}])`
+    : `pure (${O}.callback ${answers(x)} [${codecs.flatMap((c, i) => (c === null ? [] : [`${c.enc} y${i}`])).join(", ")}])`
   return {
     type: optional ? { k: "option", some: held, none: "undef" } : held,
     term: (x) => (optional ? `(${x}.map (fun answers ${ys.join(" ")} => ${answered("answers")}))` : `(fun ${ys.join(" ")} => ${answered(x)})`),
@@ -698,7 +701,7 @@ function renderModule(mod: TsirModule, view: OracleView, zone: readonly string[]
     `namespace ${ns}`,
     "",
     ...zone,
-    ...entries.flatMap((e) => e.lines),
+    ...entries.flatMap((e) => withWork(e.lines)),
     "",
     "/-- The module's dispatch table, keyed by TSIR declaration id. -/",
     `def table : List (String × ${O}.Entry) := [`,

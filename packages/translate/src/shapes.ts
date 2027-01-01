@@ -5,6 +5,7 @@ import { largeDeclaration } from "./large-types.ts"
 import { blamed, isRefusal } from "./defects.ts"
 import { projName } from "./names.ts"
 import { globalName, isWrittenWithParts, leanType } from "./types.ts"
+import { isStructure, tupleForms } from "./tuple-forms.ts"
 import { DERIVING_CLAUSE } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import type { TypeContext, TypeDecls, UnionPlace } from "./types.ts"
@@ -224,10 +225,17 @@ function keptOf(at: TsirType, parts: readonly TsirType[], shapes: ProgramShapes)
   const text = canonicalType(at, shapes, NO_LOCALS, { ...spelling, err: ERROR_PARAMETER, shared: (part, err, captured) => (part === at ? undefined : spelling.shared(part, err, captured)) })
   const written = writtenOf(text, inner.map((part) => part.written))
   const holdsFunction = at.k === "fn" || inner.some((part) => part.holdsFunction)
+  const parameter = holdsFunction ? ` (${ERROR_PARAMETER} : Type)` : ""
+  if (at.k === "tuple" && isStructure(at, shapes.decls)) {
+    const fields = [at.elems[0]!, tupleForms(shapes.decls).rest(at)].map((part) => canonicalType(part, shapes, NO_LOCALS, { ...spelling, err: ERROR_PARAMETER }))
+    const name = shapeName("Tuple", [String(at.elems.length)], text)
+    const lines = ["/-- A tuple type that is too large for a product: Lean's compiler stops at the name of a structure (T-P6-450). -/", `structure ${name}${parameter} where`, `  fst : ${fields[0]}`, `  snd : ${fields[1]}`]
+    return { written: namedOnce(name), holdsFunction, shape: declared(name, lines, fields, shapes) }
+  }
   if (isWrittenWithParts(at) && isShared(written)) {
     const [base, size, what] = at.k === "tuple" ? (["Tuple", at.elems.length, "tuple"] as const) : at.k === "fn" ? (["Function", at.params.length, "function"] as const) : (["Library", parts.length, "library"] as const)
     const name = shapeName(base, [String(size)], text)
-    const lines = [`/-- A ${what} type that repeats a part, written once (T-P6-382). -/`, `abbrev ${name}${holdsFunction ? ` (${ERROR_PARAMETER} : Type)` : ""} := ${text}`]
+    const lines = [`/-- A ${what} type that repeats a part, written once (T-P6-382). -/`, `abbrev ${name}${parameter} := ${text}`]
     return { written: namedOnce(name), holdsFunction, shape: declared(name, lines, [text], shapes) }
   }
   return { written, holdsFunction }
@@ -292,7 +300,7 @@ export function derivable(type: TsirType, decls: TypeDecls): boolean {
       return derivable(type.some, decls)
     case "tuple": {
       const known = derivablesOf(decls)
-      const answer = known.get(type) ?? type.elems.every((t) => derivable(t, decls))
+      const answer = known.get(type) ?? (!isStructure(type, decls) && type.elems.every((t) => derivable(t, decls)))
       known.set(type, answer)
       return answer
     }

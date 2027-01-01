@@ -13,7 +13,8 @@ import { inSource, refuse, TranslatorRefusal } from "./refusal.ts"
 import { isNeverType } from "./types.ts"
 import { asFnName, unionOf } from "./unions.ts"
 import { errorTypeOfDeclaration } from "./scope.ts"
-import { tyOf, indentBlock, renderDoc } from "./emission.ts"
+import { tupleTerm } from "./tuple-forms.ts"
+import { declsOf, tyOf, indentBlock, renderDoc } from "./emission.ts"
 import type { Emission } from "./emission.ts"
 import { unreachableEnd } from "./block-end.ts"
 
@@ -364,7 +365,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
     }
     case "Effect#all": {
       // A tuple of effects in sequence (EL-COMP-011 §7): left to right, the first failure short-circuits.
-      const { E, R } = channelsOf(expr.type, "`Effect.all`", ctx)
+      const { A, E, R } = channelsOf(expr.type, "`Effect.all`", ctx)
       const tuple = args[0]
       if (args.length !== 1 || tuple === undefined || tuple.k !== "array" || tuple.items.some((i) => i.k !== "item")) {
         return refuse("TSL-E500", "`Effect.all` over anything but a tuple literal of effects has no emission (EL-COMP-011 §7)")
@@ -374,7 +375,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       const r = freshRecord(ctx)
       const names = members.map(() => ctx.names.fresh("all"))
       const lines = members.map((m, i) => `let ${names[i]} ← ${embedTerm(print(paren(emitted[i]!.doc)), m.type, E, R, ctx)} ${r}`)
-      const value = names.length === 0 ? "()" : names.length === 1 ? names[0]! : `(${names.join(", ")})`
+      const value = names.length === 0 ? "()" : names.length === 1 ? names[0]! : tupleTerm(A, names, declsOf(ctx), (type) => tyOf(type, ctx))
       const term = `((fun (${members.length === 0 ? "_" : r} : ${channel(R, "Unit", ctx)}) => do\n${indentBlock([...lines, `pure ${value}`], 4).join("\n")}) : ${tyOf(expr.type, ctx)})`
       return { bindings: emitted.flatMap((e) => e.bindings), doc: raw(term) }
     }

@@ -323,6 +323,10 @@ def encTupLast {α : Type} (e : α → TslValue) : α → List TslValue := fun a
 def encTupCons {α β : Type} (e : α → TslValue) (rest : β → List TslValue) : α × β → List TslValue :=
   fun p => e p.1 :: rest p.2
 
+/-- `encTupCons` of a tuple that is a structure: `fst` and `snd` are its two fields (T-P6-450). -/
+def encTupFields {α β τ : Type} (fst : τ → α) (snd : τ → β) (e : α → TslValue) (rest : β → List TslValue) : τ → List TslValue :=
+  fun t => e (fst t) :: rest (snd t)
+
 def encTuple {α : Type} (items : α → List TslValue) : α → TslValue := fun a => .arr (items a)
 
 /-- The decoder of the last element: exactly one item is left. -/
@@ -338,6 +342,15 @@ def decTupCons {α β : Type} (d : Dec α) (rest : List TslValue → Except Deco
       let a ← d v
       let b ← rest vs
       pure (a, b)
+  | [] => .error (.malformed "a tuple of the declared length")
+
+/-- `decTupCons` of a tuple that is a structure: `mk` is its constructor (T-P6-450). -/
+def decTupFields {α β τ : Type} (mk : α → β → τ) (d : Dec α) (rest : List TslValue → Except DecodeError β) :
+    List TslValue → Except DecodeError τ
+  | v :: vs => do
+      let a ← d v
+      let b ← rest vs
+      pure (mk a b)
   | [] => .error (.malformed "a tuple of the declared length")
 
 /-- A tuple of `n` items: an array of exactly that length. -/

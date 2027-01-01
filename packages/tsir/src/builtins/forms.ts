@@ -699,7 +699,7 @@ export type JsonShape =
   | { readonly k: "num" | "str" | "bool" | "nil" }
   | { readonly k: "nullable"; readonly some: JsonShape }
   | { readonly k: "array"; readonly elem: JsonShape }
-  | { readonly k: "tuple"; readonly elems: readonly JsonShape[] }
+  | { readonly k: "tuple"; readonly elems: readonly JsonShape[]; readonly type: TsirType }
   /** A value of one of several kinds that `typeof` tells apart, each with its own encoder (T-P6-339). */
   | { readonly k: "union"; readonly union: TsirType; readonly members: readonly JsonShape[] }
   | { readonly k: "object"; readonly record: TsirType; readonly members: readonly JsonMember[] }
@@ -718,6 +718,9 @@ export interface JsonMember {
  * it (an object literal fixes the order, ECMA-262 `OrdinaryOwnPropertyKeys`), `absent` for a value that is `null` or
  * `undefined` (its encoder is never applied), or `unknown` (a parameter, a local, a call result: the order is not known). */
 export type JsonWitness = TsirExpr | "absent" | "unknown"
+
+/** The shapes of the tuples met in one value, by what is known of how each was built. */
+type JsonShapes = Map<TsirType, { readonly absent?: JsonShape; readonly unknown?: JsonShape }>
 
 const IDENTITY_TYPES: TypeResolver = { resolve: (type) => type }
 
@@ -752,7 +755,7 @@ function nestedWitness(expr: TsirExpr): JsonWitness {
  * (`JSON.stringify(undefined)` is `undefined`, not a string), nor a union told apart by a tag, a `bigint` (a TypeError), a Map or Set
  * (`{}`). A call that is not modelled stays the opaque external only when it always answers a string (or throws): one
  * that may answer `undefined` is refused `TSL-E214` by the front end (T-P6-94, EL-COMP-011 §12). */
-export function jsonStringifyShape(type: TsirType, element: boolean, witness: JsonWitness, types: TypeResolver, seen: ReadonlySet<string> = new Set()): JsonShape | string {
+export function jsonStringifyShape(type: TsirType, element: boolean, witness: JsonWitness, types: TypeResolver, seen: ReadonlySet<string> = new Set(), known: JsonShapes = new Map()): JsonShape | string {
   if (!isTypeShaped(type)) return "a value whose type has no TSIR mapping"
   if (types.enumerates?.(type) === true) return { k: "str" }
   const resolved = types.resolve(type)
@@ -772,39 +775,44 @@ export function jsonStringifyShape(type: TsirType, element: boolean, witness: Js
       if (resolved.none === "both") return "a value that may be both `null` and `undefined`"
       if (!element && resolved.none !== "null") return "a value that may be `undefined` (`JSON.stringify(undefined)` is `undefined`, not a string)"
       // The payload is built by the same expression, unless that is `null` / `undefined` (then it is never serialized).
-      const some = jsonStringifyShape(resolved.some, element, typeof witness === "object" ? nestedWitness(witness) : witness, types, seen)
+      const some = jsonStringifyShape(resolved.some, element, typeof witness === "object" ? nestedWitness(witness) : witness, types, seen, known)
       return typeof some === "string" ? some : { k: "nullable", some }
     }
     case "array": {
       const items = typeof witness === "object" && witness.k === "array" ? witness.items : undefined
       if (items === undefined || items.length === 0 || items.some((item) => item.k !== "item")) {
         // No element to read the order from: none at all (`absent`, `[]`), or one the model cannot see (`unknown`).
-        const elem = jsonStringifyShape(resolved.elem, true, witness === "absent" || items?.length === 0 ? "absent" : "unknown", types, seen)
+        const elem = jsonStringifyShape(resolved.elem, true, witness === "absent" || items?.length === 0 ? "absent" : "unknown", types, seen, known)
         return typeof elem === "string" ? elem : { k: "array", elem }
       }
-      const shapes = items.map((item) => jsonStringifyShape(resolved.elem, true, nestedWitness(item.value), types, seen))
+      const shapes = items.map((item) => jsonStringifyShape(resolved.elem, true, nestedWitness(item.value), types, seen, known))
       const reason = shapes.find((shape): shape is string => typeof shape === "string")
       if (reason !== undefined) return reason
-      const first = JSON.stringify(shapes[0])
-      if (shapes.some((shape) => JSON.stringify(shape) !== first)) return "an array of records whose literals list their keys in different orders (one encoder serializes every element)"
+      const first = shapes.every((shape) => shape === shapes[0]) ? undefined : JSON.stringify(shapes[0])
+      if (first !== undefined && shapes.some((shape) => JSON.stringify(shape) !== first)) return "an array of records whose literals list their keys in different orders (one encoder serializes every element)"
       return { k: "array", elem: shapes[0] as JsonShape }
     }
     case "tuple": {
       const items = typeof witness === "object" && witness.k === "array" && witness.items.length === resolved.elems.length && witness.items.every((item) => item.k === "item") ? witness.items : undefined
+      // A type that holds a tuple twice holds one object twice (`shared-types.ts`): without this, the walk doubles with each level.
+      const before = typeof witness === "string" ? known.get(resolved)?.[witness] : undefined
+      if (before !== undefined) return before
       const elems: JsonShape[] = []
       for (const [index, elem] of resolved.elems.entries()) {
-        const shape = jsonStringifyShape(elem, true, items !== undefined ? nestedWitness(items[index]!.value) : witness === "absent" ? "absent" : "unknown", types, seen)
+        const shape = jsonStringifyShape(elem, true, items !== undefined ? nestedWitness(items[index]!.value) : witness === "absent" ? "absent" : "unknown", types, seen, known)
         if (typeof shape === "string") return shape
         elems.push(shape)
       }
-      return { k: "tuple", elems }
+      const shape: JsonShape = { k: "tuple", elems, type: resolved }
+      if (typeof witness === "string") known.set(resolved, { ...known.get(resolved), [witness]: shape })
+      return shape
     }
     case "ref": {
       const kinds = types.members?.(resolved)
       if (kinds !== undefined) {
         const members: JsonShape[] = []
         for (const kind of kinds) {
-          const member = jsonStringifyShape(kind, element, witness, types, seen)
+          const member = jsonStringifyShape(kind, element, witness, types, seen, known)
           if (typeof member === "string") return member
           members.push(member)
         }

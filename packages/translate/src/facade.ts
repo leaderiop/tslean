@@ -54,6 +54,8 @@ export interface FacadeLean {
   readonly field: (name: string) => string
   /** A fresh Lean binder from the declaration's name supply (never a source name). */
   readonly fresh: (base: string) => string
+  /** `tuple-forms.ts#structureNames` of a tuple type; absent where no type of a program is read. */
+  readonly structures?: (type: TsirType) => readonly string[]
 }
 
 export type FacadeEmission = { readonly fn: string; readonly monadic: boolean; readonly args: readonly string[] }

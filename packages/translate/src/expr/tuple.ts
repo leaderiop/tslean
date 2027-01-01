@@ -1,11 +1,12 @@
 import type { TsirExpr } from "@ts-lean/tsir"
 import { declResolver } from "@ts-lean/tsir/builtins"
 import { NARROW_FAIL } from "../convert.ts"
-import { arg, bindMonadic, declsOf, render } from "../emission.ts"
+import { arg, bindMonadic, declsOf, render, tyOf } from "../emission.ts"
 import type { Emission } from "../emission.ts"
 import { ident, raw } from "../leandoc.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { tupleTerm } from "../tuple-forms.ts"
 import { readsCarrierElement, tupleReadNarrows } from "../types.ts"
 import { carrierAt, emitAbsentableRead, withNilsOf } from "./absentable.ts"
 import { bothOption, chainPayload, tupleOf } from "./declared-types.ts"
@@ -14,7 +15,7 @@ import { presentNarrowed } from "./narrowing.ts"
 import { emitOperand } from "./operand.ts"
 import { chainOption } from "./optional-chain.ts"
 
-/* Tuples: a tuple is a Lean product. */
+/* Tuples: a tuple is a Lean product, or a structure when it is too large for one (`tuple-forms.ts`): both have `.1` and `.2`. */
 
 /** The component `i` of `n` of a right-nested product `A × B × C` (a one-component tuple is its component):
  * `p.1`, `p.2.1`, `p.2.2`. */
@@ -74,7 +75,7 @@ function emitChainedTupleRead(expr: Extract<TsirExpr, { readonly k: "index" }>, 
   return emitAbsentableRead(expr, { bindings: present.bindings, doc: raw(read) }, ctx, unwrap)
 }
 
-/** A tuple literal `[a, b]` whose contextual type is a tuple: the product `(a, b)` (a one-member tuple is the member).
+/** A tuple literal `[a, b]` whose contextual type is a tuple: `(a, b)`, or `⟨a, b⟩` of a structure (a one-member tuple is the member).
  * Each member is converted at its own flow site by `emitExpr`; a spread member has no fixed arity and is refused. */
 export function emitTupleLiteral(expr: Extract<TsirExpr, { readonly k: "array" }>, ctx: DeclarationScope): Emission {
   const tuple = tupleOf(expr.type, ctx)!
@@ -84,5 +85,5 @@ export function emitTupleLiteral(expr: Extract<TsirExpr, { readonly k: "array" }
   }
   const members = expr.items.map((item) => ctx.emit.expr(item.value, ctx))
   const bindings = members.flatMap((m) => m.bindings)
-  return { bindings, doc: raw(members.length === 1 ? arg(members[0]!.doc) : `(${members.map((m) => render(m.doc)).join(", ")})`) }
+  return { bindings, doc: raw(members.length === 1 ? arg(members[0]!.doc) : tupleTerm(tuple, members.map((m) => render(m.doc)), declsOf(ctx), (type) => tyOf(type, ctx))) }
 }

@@ -8,6 +8,7 @@ import { FACADE } from "../facade.ts"
 import { projName } from "../names.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { tuplePattern, tupleTerm } from "../tuple-forms.ts"
 import { memberOfTag, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "../typeof-unions.ts"
 import { isNilType } from "../types.ts"
 import { ctorName, tagTerm, unionOf } from "../unions.ts"
@@ -314,7 +315,7 @@ function contentsNarrowing(held: TsirType, kept: TsirType, ctx: DeclarationScope
       return (tuple) => {
         const names = members.map(() => ctx.names.fresh("member"))
         const { bindings, values } = parts(names.map((name, i) => [name, members[i]]))
-        return [`let (${names.join(", ")}) := ${tuple}`, ...bindings, `pure (${values.join(", ")})`]
+        return [`let ${tuplePattern(held, names, declsOf(ctx))} := ${tuple}`, ...bindings, `pure ${tupleTerm(kept, values, declsOf(ctx), (type) => tyOf(type, ctx))}`]
       }
     })
   }

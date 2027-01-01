@@ -510,7 +510,7 @@ export type ValueForm =
   | { readonly k: "num" } | { readonly k: "str" } | { readonly k: "bool" } | { readonly k: "undef" } | { readonly k: "void" }
   | { readonly k: "numLit"; readonly value: number } | { readonly k: "strIn"; readonly members: readonly string[] }
   | { readonly k: "boolLit"; readonly value: boolean }
-  | { readonly k: "list"; readonly elem: ValueForm } | { readonly k: "tuple"; readonly elems: readonly ValueForm[] }
+  | { readonly k: "list"; readonly elem: ValueForm } | { readonly k: "tuple"; readonly elems: readonly ValueForm[]; readonly type: TsirType }
   | { readonly k: "option"; readonly some: ValueForm }
   /** `T | null | undefined` (the option whose `none` is `both`, T-P6-56): `{undef}`, `{null}` or the payload's encoding. */
   | { readonly k: "nilable"; readonly some: ValueForm }
@@ -780,7 +780,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
           if ("refused" in inner) return inner
           elems.push(inner.form)
         }
-        const outcome: FormOutcome = { form: { k: "tuple", elems } }
+        const outcome: FormOutcome = { form: { k: "tuple", elems, type: ty } }
         built.set(ty, outcome)
         return outcome
       }

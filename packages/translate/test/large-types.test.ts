@@ -11,7 +11,7 @@ import { recordings } from "./support/recorded-tsir.ts"
 const recorded = recordings(import.meta.url)
 
 /** T-P6-448: Lean's compiler writes the arguments of a parameterised type out, so a type that many paths lead through is refused by name, and
- * the rest of the program is emitted. */
+ * the rest of the program is emitted. A tuple is not one of them: a large one is a structure (T-P6-450, `tuple-structures.test.ts`), so the types here are functions. */
 const dir = mkdtempSync(join(tmpdir(), "tslean-large-types-"))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 afterEach(() => {
@@ -20,6 +20,9 @@ afterEach(() => {
 
 const pairs = (levels: number, at: (i: number) => string = (i) => `readonly [T${i + 1}, T${i + 1}]`): string =>
   Array.from({ length: levels }, (_, i) => `export type T${i} = ${at(i)}\n`).join("") + `export type T${levels} = number\n`
+
+/** `levels` function types, each of the next one twice. */
+const functions = (levels: number): string => pairs(levels, (i) => `(x: T${i + 1}) => T${i + 1}`)
 
 async function translated(text: string, gaveUp: ReadonlyMap<string, string> = new Map()) {
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, include: ["./*.ts"] }))
@@ -34,8 +37,8 @@ describe("a type over the limit", () => {
   const REST = "export function rest(n: number): number { return n + 1 }\n"
 
   it("is refused where a function has it, by its place and its size", async () => {
-    const { outcomes } = await translated(`${pairs(30)}export function first(x: T0): T1 { return x[0] }\nexport function made(n: T1): T2 { return n[1] }\n${REST}`)
-    expect(outcomes["first"]).toMatch(/^TSL-E500 has the parameter `x` of the type `readonly \[readonly \[readonly \[…, …\], .*\]`, which Lean's compiler writes out in about 2 · 10\^9 parts, more than the 8388606 that it is asked for, since each further one takes memory: declare one level of it as an interface with two fields.*T-P6-450/)
+    const { outcomes } = await translated(`${functions(30)}export function first(x: T0): number { return 1 }\nexport function made(n: T1): number { return 2 }\n${REST}`)
+    expect(outcomes["first"]).toMatch(/^TSL-E500 has the parameter `x` of the type `\(p0: \(p0: \(p0: …\) => …\) => .*`, which Lean's compiler writes out in about \d · 10\^9 parts, more than the 8388606 that it is asked for, since each further one takes memory: declare one level of it as an interface with two fields, whose name Lean's compiler does not write out$/)
     expect(outcomes["made"]).toMatch(/^TSL-E500 has the parameter `n` of the type /)
     expect(outcomes["rest"]).toBe("emitted")
   })
@@ -53,7 +56,8 @@ describe("a type over the limit", () => {
   })
 
   it("is refused at a record that holds it, and at all that holds the record", async () => {
-    const { outcomes, translation } = await translated(`${pairs(30)}export interface Held { readonly cells: T0; readonly n: number }\nexport interface Outer { readonly held: Held }\nexport function count(h: Held): number { return h.n }\nexport function outer(o: Outer): number { return o.held.n }\n${REST}`)
+    typeTree.limit = 40
+    const { outcomes, translation } = await translated(`${pairs(6)}export interface Held { readonly cells: T0; readonly n: number }\nexport interface Outer { readonly held: Held }\nexport function count(h: Held): number { return h.n }\nexport function outer(o: Outer): number { return o.held.n }\n${REST}`)
     expect(outcomes["Held"]).toMatch(/^TSL-E500 type Held has the field `cells` of the type /)
     expect(outcomes["Outer"]).toMatch(/^TSL-E500 type Outer holds `Held`, which has the field `cells` of the type /)
     expect(outcomes["count"]).toMatch(/^TSL-E500 uses `Held`, which has no Lean type: /)
@@ -67,7 +71,7 @@ describe("a type over the limit", () => {
   })
 
   it("is not refused where nothing but its alias has it: Lean does not compile that", async () => {
-    const { outcomes } = await translated(`${pairs(30)}${REST}`)
+    const { outcomes } = await translated(`${functions(30)}${REST}`)
     expect(Object.values(outcomes).filter((outcome) => outcome.startsWith("TSL-"))).toEqual([])
     expect(outcomes["rest"]).toBe("emitted")
   })
@@ -90,8 +94,8 @@ describe("a type over the limit", () => {
     expect(await saidOf(helped)).toEqual([])
   }, 600_000)
 
-  it("the limit is where the memory begins: 21 levels of pairs are left to Lean, 22 are not", async () => {
-    const { outcomes } = await translated(`export interface Point { readonly a: number; readonly b: number }\n${chain("A", PAIR, 21)}${chain("B", PAIR, 22)}export function under(x: A0): number { return 1 }\nexport function over(x: B0): number { return 1 }\n`)
+  it("the limit is that of the largest type Lean is asked for", async () => {
+    const { outcomes } = await translated(`export interface Point { readonly a: number; readonly b: number }\n${chain("A", FN, 21)}${chain("B", FN, 22)}export function under(x: A0): number { return 1 }\nexport function over(x: B0): number { return 1 }\n`)
     expect(outcomes["under"]).toBe("emitted")
     expect(outcomes["over"]).toMatch(/^TSL-E500 has the parameter `x` of the type .* in 8388607 parts, more than the 8388606 /)
   })
@@ -127,12 +131,7 @@ async function saidOf({ translation }: { readonly translation: Translation }, li
 describe("a type that Lean builds or gives up on, by the place it stands in", () => {
   const POINT = "export interface Point { readonly a: number; readonly b: number }\n"
   it.each([
-    ["pairs, a local function that nothing uses", chain("A", PAIR, 21, 3), chain("B", PAIR, 21, 2), (n: string, t: string) => `export function ${n}(n: number): number { const g = (x: ${t}): number => 1; return n }\n`],
-    ["pairs, a local list that nothing uses", chain("A", PAIR, 21, 3), chain("B", PAIR, 21, 2), (n: string, t: string) => `export function ${n}(n: number): number { const x: readonly ${t}[] = []; return n }\n`],
     ["functions, a local function that nothing uses", chain("A", FN, 17), chain("B", FN, 18), (n: string, t: string) => `export function ${n}(n: number): number { const g = (x: ${t}): number => 1; return n }\n`],
-    ["pairs, a list as a parameter", chain("A", PAIR, 20, 3), chain("B", PAIR, 20, 1), (n: string, t: string) => `export function ${n}(x: readonly ${t}[]): number { return x.length }\n`],
-    ["pairs, a field", chain("A", PAIR, 19, 3), chain("B", PAIR, 19), (n: string, t: string) => `export interface Of${n} { readonly ${n}: ${t}; readonly n: number }\nexport function ${n}(x: Of${n}): number { return x.n }\n`],
-    ["pairs, parameter and result", chain("A", PAIR, 19, 3), chain("B", PAIR, 19), (n: string, t: string) => `export function ${n}(x: ${t}): ${t} { return x }\n`],
     ["functions, a parameter", chain("A", FN, 17), chain("B", FN, 18), (n: string, t: string) => `export function ${n}(n: number, x: ${t}): number { return n }\n`],
     ["functions, a field", chain("A", FN, 17), chain("B", FN, 19), (n: string, t: string) => `export interface Of${n} { readonly ${n}: ${t}; readonly n: number }\nexport function ${n}(x: Of${n}): number { return x.n }\n`],
     ["functions, parameter and result", chain("A", FN, 16), chain("B", FN, 17), (n: string, t: string) => `export function ${n}(x: ${t}): ${t} { return x }\n`],
@@ -150,5 +149,12 @@ describe("a type that Lean builds or gives up on, by the place it stands in", ()
     expect(without.outcomes).toMatchObject({ under: "emitted", rest: "emitted" })
     expect(without.outcomes["over"]).toMatch(/^TSL-E500 .*Lean gave up on/)
     expect(await saidOf(without)).toEqual([])
+  }, 900_000)
+  it("the largest tuple that is a product builds where Lean builds the least: as a parameter and the result, and as a field (T-P6-450)", async () => {
+    const source = `${POINT}${chain("A", PAIR, 19, 3)}export interface Of { readonly held: A0; readonly n: number }\nexport function same(x: A0): A0 { return x }\nexport function of(x: Of): number { return x.n }\n`
+    const whole = await translated(source)
+    expect(whole.outcomes).toMatchObject({ same: "emitted", of: "emitted" })
+    expect(Object.values(whole.translation.files).join("\n")).not.toContain("structure Tuple_")
+    expect(await saidOf(whole)).toEqual([])
   }, 900_000)
 })

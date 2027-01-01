@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, leanNames, namespacePrefix } from "../src/lean-names
 import { TYPE_TREE_LIMIT, typeTree } from "../src/large-types.ts"
 import { indexProgram } from "../src/program.ts"
 import { typeText, typeTextKey } from "../src/shapes.ts"
+import { PRODUCT_LIMIT, products } from "../src/tuple-forms.ts"
 import { holdsVoid } from "../src/void-values.ts"
 import { translate } from "../src/translation.ts"
 import * as claims from "./fixtures/shared-types/claims/input.ts"
@@ -18,12 +19,15 @@ import { ENDS, endGuard, leanTerm, resultGuard } from "./support/value-printer.t
 
 const recorded = recordings(import.meta.url)
 
-/** Lean does not build 30 levels (it needs more than 8 GB), so they are refused (T-P6-448). What this file reads of them is how our text grows. */
+/** A tuple of so many levels is a structure (T-P6-450, `tuple-structures.test.ts`), and a type of a library is refused (T-P6-448). What this file reads of 30 levels is how the
+ * text of products and of names grows. */
 const withoutLimit = (): void => {
   typeTree.limit = Infinity
+  products.limit = Infinity
 }
 afterEach(() => {
   typeTree.limit = TYPE_TREE_LIMIT
+  products.limit = PRODUCT_LIMIT
 })
 
 /** T-P6-382: the Lean text of a tuple or a function type that repeats a part was written out at every mention, so it doubled with every
@@ -227,13 +231,12 @@ describe("a type that repeats a part, in Lean (T-P6-382)", () => {
     const mods = [await fixture(), await moduleAt(`${DIR}/deep.ts`)]
     const translation = translate(mods)
     const shapes = translation.files[`${translation.root}/Shapes.lean`]!
-    const declared = [...shapes.matchAll(/^abbrev ((?:Tuple|Function)_\d+_[0-9a-f]{8})/gm)].map((m) => m[1]!)
+    const declared = [...shapes.matchAll(/^(?:abbrev|structure) ((?:Tuple|Function)_\d+_[0-9a-f]{8})/gm)].map((m) => m[1]!)
     expect(new Set(declared).size).toBe(declared.length)
-    const mentioned = new Set(Object.values(translation.files).flatMap((file) => file.split("\n")).flatMap((line) => line.replace(/^abbrev \w+/, "").match(NAMED) ?? []))
+    const mentioned = new Set(Object.values(translation.files).flatMap((file) => file.split("\n")).flatMap((line) => line.replace(/^(?:abbrev|structure) \w+/, "").match(NAMED) ?? []))
     expect(new Set(declared)).toEqual(mentioned)
     // Each name comes before its first use.
-    const place = new Map(declared.map((name) => [name, shapes.indexOf(`abbrev ${name} `)]))
-    for (const [name, at] of place) expect(shapes.indexOf(name)).toBe(at + "abbrev ".length)
+    for (const name of declared) expect(shapes.slice(0, shapes.indexOf(name))).toMatch(/^(?:abbrev|structure) $/m)
   })
 
   it("a library type with several arguments has a name too, which the shapes declare and Lean reads as what it stands for (T-P6-672)", { timeout: 300000 }, async () => {

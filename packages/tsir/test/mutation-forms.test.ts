@@ -651,7 +651,7 @@ describe("JSON.stringify: the modelled values (T-P2-63)", () => {
     const { jsonStringifyShape, jsonStringifyRejection } = await import("../src/builtins/forms.ts")
     expect(jsonStringifyShape(arr(undef), false, "unknown", identity)).toEqual({ k: "array", elem: { k: "nil" } })
     expect(jsonStringifyShape(arr(opt(num)), false, "unknown", identity)).toEqual({ k: "array", elem: { k: "nullable", some: { k: "num" } } })
-    expect(jsonStringifyShape(tuple(lit("a"), lit(1), lit(false), lit(null)), false, "unknown", identity)).toEqual({ k: "tuple", elems: [{ k: "str" }, { k: "num" }, { k: "bool" }, { k: "nil" }] })
+    expect(jsonStringifyShape(tuple(lit("a"), lit(1), lit(false), lit(null)), false, "unknown", identity)).toEqual({ k: "tuple", elems: [{ k: "str" }, { k: "num" }, { k: "bool" }, { k: "nil" }], type: tuple(lit("a"), lit(1), lit(false), lit(null)) })
     expect(jsonStringifyShape(nul, false, "unknown", identity)).toEqual({ k: "nil" })
     expect(jsonStringifyRejection(num, false)).toBeUndefined()
     expect(jsonStringifyRejection(recordType, false)).toBe("a value of a named type that is not a record (a union told apart by a tag, or a type the model does not resolve)")

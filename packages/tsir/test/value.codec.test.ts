@@ -126,8 +126,8 @@ const FORM_TABLE = {
   ],
   array: [["list", arr(num), { form: { k: "list", elem: { k: "num" } } }]],
   tuple: [
-    ["tuple", tup(num, str), { form: { k: "tuple", elems: [{ k: "num" }, { k: "str" }] } }],
-    ["empty tuple", tup(), { form: { k: "tuple", elems: [] } }],
+    ["tuple", tup(num, str), { form: { k: "tuple", elems: [{ k: "num" }, { k: "str" }], type: tup(num, str) } }],
+    ["empty tuple", tup(), { form: { k: "tuple", elems: [], type: tup() } }],
   ],
   option: [
     ["option", opt(num), { form: { k: "option", some: { k: "num" } } }],

@@ -4,15 +4,17 @@ import type { TypeDecls } from "./types.ts"
 import type { DeclRefusal } from "./program.ts"
 import { blamed } from "./defects.ts"
 import type { Defect } from "./defects.ts"
+import { isStructure, ownParts } from "./tuple-forms.ts"
 
 /* The size at which Lean's compiler gives a type up (T-P6-448). It writes the arguments of a type constructor out wherever a
  * compiled declaration has the type: `Prod`, `List`, `Option`, a function type, also behind an `abbrev`. So a chain of pairs, each of the
  * next one twice, costs 2^n steps though its text has n lines. It stops at the name of a type without parameters, so a record, a union and
- * an enum count once. Lean's elaborator does not write types out. */
+ * an enum count once, and so does a tuple that is a structure because it is too large for a product (`tuple-forms.ts`, T-P6-450). Lean's elaborator does
+ * not write types out. */
 
 /** How many parts of one type Lean's compiler is asked to write out: a guard for the memory, and no judgement of what Lean can build.
  * What it cannot build it says itself, and that is left out by name (`gave-up.ts`). But it says so only once the type is written out, and
- * for pairs that takes memory: some 32 bytes a part, beside the 1.6 GB that Lean has for any module of ours. Measured on Lean 4.34.0 (one
+ * for a product (since T-P6-450 in a type of a library only) that takes memory: some 32 bytes a part, beside the 1.6 GB that Lean has for any module of ours. Measured on Lean 4.34.0 (one
  * function with a chain of pairs as its parameter):
  *
  *     levels   parts         more memory   time to Lean's error
@@ -29,13 +31,14 @@ import type { Defect } from "./defects.ts"
  * It is far above all that builds. The parts of the largest type that builds, and of the smallest that does not (the heartbeats of a
  * declaration, which count its work and not the time, so every machine agrees):
  *
- *     where the type stands         pairs                    functions
+ *     where the type stands         products                 functions
  *     a local that nothing uses     2,359,297 / 2,621,441    262,145 / 524,289
  *     a parameter                   1,572,863 / 2,097,151    131,072 / 262,144
  *     a list as a parameter         1,179,647 / 1,572,863    131,072 / 262,144
  *     a field of a record             589,823 / 1,048,575    262,144 / 262,144
  *     parameter and result            589,823 / 1,048,575     65,536 / 131,072
  *
+ * So `PRODUCT_LIMIT` (`tuple-forms.ts`) is the least of the first column: a tuple with more parts is a structure.
  * One function type of 262,144 parts builds as the second field of a record and fails as the first: what else the declaration has counts
  * too, so there is no exact limit by place, and other places may build a little more. */
 export const TYPE_TREE_LIMIT = 8_388_606
@@ -50,11 +53,17 @@ const MEMBERS_LIMIT = 1000
 /** The check: another `limit` is the tests' control. */
 export const typeTree = { limit: TYPE_TREE_LIMIT }
 
+/** The parts of a type as Lean writes it, and the most that it, or a structure it names, is written in. */
+interface Size {
+  readonly own: number
+  readonly largest: number
+}
+
 /** Which types and declarations of one program are over the limit. */
 class LargeTypes {
   readonly #decls: TypeDecls
   readonly #limit = typeTree.limit
-  readonly #sizes = new Map<TsirType, number>()
+  readonly #sizes = new Map<TsirType, Size>()
   readonly #large = new Map<string, DeclRefusal>()
 
   constructor(decls: TypeDecls, gaveUp: ReadonlyMap<string, string>, defects: ReadonlyMap<string, Defect>) {
@@ -76,9 +85,9 @@ class LargeTypes {
     }
   }
 
-  /** In how many parts Lean writes `type` out. */
+  /** In how many parts Lean writes `type` out, or what is largest in the structures that `type` names. */
   size(type: TsirType): number {
-    return walked(this.#sizeOf(type))
+    return walked(this.#sizeOf(type)).largest
   }
 
   /** Why the declaration `id` has no Lean type; `undefined` when it has one. */
@@ -116,15 +125,22 @@ class LargeTypes {
     return found
   }
 
-  *#sizeOf(type: TsirType): Walk<number> {
+  *#sizeOf(type: TsirType): Walk<Size> {
     const at = unaliased(type, this.#decls)
     const known = this.#sizes.get(at)
     if (known !== undefined) return known
     // An alias that reaches itself through containers only is refused where it is declared (`TSL-E503`).
-    this.#sizes.set(at, 1)
-    // A tuple of n members is a right-nested product, n - 1 pairs, and one of a single member is the member.
-    let size = at.k === "tuple" && at.elems.length > 0 ? at.elems.length - 1 : 1
-    for (const part of partsOfType(at)) size += yield* deeper(this.#sizeOf(part))
+    this.#sizes.set(at, { own: 1, largest: 1 })
+    let own = ownParts(at)
+    let largest = 0
+    for (const part of partsOfType(at)) {
+      const inner = yield* deeper(this.#sizeOf(part))
+      own += inner.own
+      largest = Math.max(largest, inner.largest)
+    }
+    // Lean stops at the name of a structure, whose fields are written out where it is declared.
+    if (at.k === "tuple" && isStructure(at, this.#decls)) own = 1
+    const size = { own, largest: Math.max(own, largest) }
     this.#sizes.set(at, size)
     return size
   }
@@ -153,7 +169,7 @@ class LargeTypes {
 }
 
 /** What a user can do today, and what will make it needless. */
-const ADVICE = "declare one level of it as an interface with two fields, whose name Lean's compiler does not write out (T-P6-450 removes this refusal for tuples)"
+const ADVICE = "declare one level of it as an interface with two fields, whose name Lean's compiler does not write out"
 
 const LIBRARY_ADVICE = "declare one level of it as an interface that has it in a field, whose name Lean's compiler does not write out"
 

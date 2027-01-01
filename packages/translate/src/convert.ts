@@ -8,6 +8,7 @@ import type { LeanDoc } from "./leandoc.ts"
 import { holdsFunction } from "./open-functions.ts"
 import { projName } from "./names.ts"
 import { typeText } from "./shapes.ts"
+import { tuplePattern, tupleTerm } from "./tuple-forms.ts"
 import { print } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { sameCalls } from "./same-calls.ts"
@@ -418,7 +419,7 @@ function mapIntoMap(src: MapType, dst: MapType, scope: DeclarationScope, depth: 
 }
 
 /** A tuple into a tuple of the same length: each member lands in the target's member at its place, under one `match` on the
- * Lean product (`a × b × c` is `a × (b × c)`, which the anonymous constructor pattern spells flat), so the tuple is
+ * Lean value (`a × b × c` is `a × (b × c)`, and so nests a structure, which one pattern spells flat), so the tuple is
  * evaluated once. `undefined` when a member has no conversion. The one member of a `[T]` is the Lean value itself. */
 function tupleIntoTuple(src: TupleType, dst: TupleType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
   const members: Exclude<Planned, undefined>[] = []
@@ -438,13 +439,14 @@ function tupleIntoTuple(src: TupleType, dst: TupleType, scope: DeclarationScope,
   // as a bare `none` names no payload to a `let` that holds the tuple.
   const [from, into] = [typedAs(src, scope), typedAs(dst, scope)]
   if (members.length === 1) return { apply: (term) => into(landed(0, term)), absent }
+  const decls = scope.program.facts.types
   return {
     apply: (term) => {
       const names = members.map(() => scope.names.fresh("e"))
       const values = names.map((name, i) => landed(i, name))
       // A member that is only a nil is not read (`undefined` → `none`): `_`, for Lean's unused-variable linter.
       const binders = names.map((name, i) => (values[i]!.includes(name) ? name : "_"))
-      return `(match ${from(term)} with | (${binders.join(", ")}) => ${into(`(${values.join(", ")})`)})`
+      return `(match ${from(term)} with | ${tuplePattern(src, binders, decls)} => ${into(tupleTerm(dst, values, decls, (type) => tyOf(type, scope)))})`
     },
     absent,
   }

@@ -18,7 +18,7 @@ import { tagTerm } from "../unions.ts"
 const J = "TsLean.Json"
 
 /** Every Lean name `encoderOf` and the row may emit (`facade.test.ts` checks each one exists). */
-export const JSON_NAMES: readonly string[] = ["stringify", "num", "str", "bool", "nil", "nullable", "array", "tuple", "tupleCons", "tupleLast", "tupleEmpty", "object", "member", "optMember"].map((n) => `${J}.${n}`)
+export const JSON_NAMES: readonly string[] = ["stringify", "num", "str", "bool", "nil", "nullable", "array", "tuple", "tupleCons", "tupleFields", "tupleLast", "tupleEmpty", "object", "member", "optMember"].map((n) => `${J}.${n}`)
 
 /** The constructor of a union of kinds that holds a value of this shape (`typeof-unions.ts#typeofCtorName`). */
 const KIND_OF_SHAPE: Readonly<Record<Exclude<JsonShape["k"], "nil" | "nullable" | "tuple" | "union">, MemberKind>> = { str: "string", num: "number", bool: "boolean", array: "object", object: "record" }
@@ -39,8 +39,9 @@ export function encoderOf(shape: JsonShape, lean: FacadeLean, binder?: string): 
     case "tuple": {
       // Lean's `×` is right-nested (`A × B × C` is `A × (B × C)`): the items encoder conses each member onto the rest.
       if (shape.elems.length === 0) return `${J}.tupleEmpty`
+      const structures = lean.structures?.(shape.type) ?? []
       const members = shape.elems.map((e) => encoderOf(e, lean, binder))
-      const items = members.slice(0, -1).reduceRight((rest, member) => `(${J}.tupleCons ${member} ${rest})`, `(${J}.tupleLast ${members.at(-1)!})`)
+      const items = members.slice(0, -1).reduceRight((rest, member, i) => `(${structures[i] === undefined ? `${J}.tupleCons` : `${J}.tupleFields ${structures[i]}.fst ${structures[i]}.snd`} ${member} ${rest})`, `(${J}.tupleLast ${members.at(-1)!})`)
       return `(${J}.tuple ${items})`
     }
     case "union": {

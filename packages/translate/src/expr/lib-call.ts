@@ -14,6 +14,7 @@ import { holdsOnlyNils } from "../only-nils.ts"
 import { opensErrorType } from "../open-functions.ts"
 import { TranslatorRefusal, refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
+import { structureNames } from "../tuple-forms.ts"
 import { isUnitType } from "../types.ts"
 import { atDeclaredError, emitArgs, refuseDroppedLocalWrite } from "./arguments.ts"
 import { chainPayload, receiverTuple, tupleOf } from "./declared-types.ts"
@@ -86,7 +87,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
       argExprs: expr.args,
       inConstant: !("params" in ctx.names.source),
       types: { ...types, tags: (type) => recordTags(type, ctx) },
-      lean: { type: (type) => tyOf(type, ctx), field: projName, fresh: (base) => ctx.names.fresh(base) },
+      lean: { type: (type) => tyOf(type, ctx), field: projName, fresh: (base) => ctx.names.fresh(base), structures: (type) => structureNames(type, declsOf(ctx), (part) => tyOf(part, ctx)) },
     })
     if (emitted instanceof TranslatorRefusal) throw emitted
     return emitted

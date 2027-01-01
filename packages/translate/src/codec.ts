@@ -1,4 +1,4 @@
-import { isShared, mentionsUnknown, metAgain, namedOnce, ONE_NODE, pushAll, someType, writtenOf } from "@ts-lean/tsir"
+import { isShared, mentionsUnknown, metAgain, namedOnce, ONE_NODE, pushAll, someType, unaliased, writtenOf } from "@ts-lean/tsir"
 import { EFFECT_NO_CODEC, mentionsEffect } from "./types.ts"
 import { addReaching, declEdges, declarationGroups, mentionedFirst, settle } from "@ts-lean/tsir"
 import type { KeyForm, MemberKind, TsirModule, TypeId, TsirType, TsirTypeDecl, ValueCodec, ValueForm, VariantTag, Written } from "@ts-lean/tsir"
@@ -6,6 +6,8 @@ import { FORM_REFUSALS, tagsLeftOut, typeofOfKind, variantName } from "@ts-lean/
 import { largeDeclaration } from "./large-types.ts"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
+import { typeText } from "./shapes.ts"
+import { isStructure, structureNames } from "./tuple-forms.ts"
 import { projName } from "./names.ts"
 import { TEXT_WHOLE, docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
 import type { ProgramIndex } from "./program.ts"
@@ -209,15 +211,18 @@ function holdsPlain(form: ValueForm, met: Set<ValueForm> = new Set()): boolean {
  * a value thrown under the opaque error carrier, which nothing types on the Node side; `typed` is the guided one.
  * An encoder never spells a literal, so only a reference to a declaration with no codec can refuse it. */
 export const leanEncoder = (form: ValueForm, view: RenderView, mode: "typed" | "structural" = "typed"): string =>
-  termOnce(form, "enc", (part, inner) => encoderTerm(part, view, mode, inner))
+  termOnce(form, "enc", view, (part, inner) => encoderTerm(part, view, mode, inner))
 
 /** The term of `form`, built by `term` from the terms of its parts. A tuple form that is large and repeats a part (T-P6-382, the measure of
  * `@ts-lean/tsir` shared-types.ts) is bound by a `let` before its first use, so the text does not double with each level of a type
- * whose parts are the same type. A `let` and not a definition: every module spells the codecs it needs, and a tuple belongs to none. */
-function termOnce(form: ValueForm, prefix: "enc" | "dec", term: (form: ValueForm, inner: (part: ValueForm) => string) => string): string {
+ * whose parts are the same type. A `let` and not a definition: every module spells the codecs it needs, and a tuple belongs to none. In the codec of a structure
+ * it says its type: Lean would compare the name of the structure's field with a product that is written out (T-P6-450). */
+function termOnce(form: ValueForm, prefix: "enc" | "dec", view: RenderView, term: (form: ValueForm, inner: (part: ValueForm) => string) => string): string {
   const known = new Map<ValueForm, { readonly text: string; readonly written: Written }>()
   const named = new Map<string, string>()
   const bound: string[] = []
+  const isTyped = formParts(form).some((part) => part.k === "tuple" && isStructure(part.type, view.decls))
+  const typed = (type: TsirType): string => (!isTyped ? "" : prefix === "enc" ? ` : ${typeIn(type, view)} → TsLean.TslValue` : ` : ${O}.Dec ${typeIn(type, view)}`)
   const of = (part: ValueForm): { readonly text: string; readonly written: Written } => {
     const before = known.get(part)
     if (before !== undefined) return before
@@ -233,7 +238,7 @@ function termOnce(form: ValueForm, prefix: "enc" | "dec", term: (form: ValueForm
       let name = named.get(text)
       if (name === undefined) {
         named.set(text, (name = `${prefix}_${named.size + 1}`))
-        bound.push(`let ${name} := ${text}; `)
+        bound.push(`let ${name}${typed(part.type)} := ${text}; `)
       }
       made = { text: name, written: namedOnce(name) }
     }
@@ -261,7 +266,7 @@ function encoderTerm(form: ValueForm, view: RenderView, mode: "typed" | "structu
     case "date": return `${DATE}.encCell`
     case "map": return `(${O}.${mode === "structural" && form.plain === true ? "encDict" : "encMap"} ${inner(form.value)})`
     case "set": return `${O}.encSet`
-    case "tuple": return leanTupleEncoder(form.elems.map(inner))
+    case "tuple": return leanTupleEncoder(form.elems.map(inner), structureNames(form.type, view.decls, (type) => typeIn(type, view)))
     case "record":
     case "union": {
       refuseIfNoCodec(form.decl, view)
@@ -302,7 +307,7 @@ const VALUE_PATTERNS: Readonly<Record<MemberKind, string>> = {
 }
 
 /** The decoder term of a form. */
-export const leanDecoder = (form: ValueForm, view: RenderView): string => termOnce(form, "dec", (part, inner) => decoderTerm(part, view, inner))
+export const leanDecoder = (form: ValueForm, view: RenderView): string => termOnce(form, "dec", view, (part, inner) => decoderTerm(part, view, inner))
 
 function decoderTerm(form: ValueForm, view: RenderView, inner: (part: ValueForm) => string): string {
   switch (form.k) {
@@ -322,7 +327,7 @@ function decoderTerm(form: ValueForm, view: RenderView, inner: (part: ValueForm)
     case "date": return `${DATE}.decCell`
     case "map": return `(${O}.decMap ${leanKeyKind(form.key)} ${inner(form.value)})`
     case "set": return `(${O}.decSet ${leanKeyKind(form.key)})`
-    case "tuple": return leanTupleDecoder(form.elems.map(inner))
+    case "tuple": return leanTupleDecoder(form.elems.map(inner), structureNames(form.type, view.decls, (type) => typeIn(type, view)))
     case "record":
     case "union":
       refuseIfNoCodec(form.decl, view)
@@ -344,22 +349,34 @@ function refuseIfNoCodec(decl: string, view: RenderView): void {
   if (why !== undefined) throw new CodecRefused(FORM_REFUSALS.noCodec(view.decls.get(decl)?.name ?? decl, why))
 }
 
+const typeIn = (type: TsirType, view: RenderView): string => typeText(type, { program: view.decls, names: view.names })
+
+/** How much of Lean's work a definition of ours may take that has the codec of a structure: five times what Lean gives one. Each product just below
+ * the first structure is in it twice, once for each of its two uses, and one of them alone can take all that Lean gives. */
+const CODEC_HEARTBEATS = 1_000_000
+
+/** `lines`, a definition of ours or a `mutual` block of them, with {@link CODEC_HEARTBEATS} where a codec in it takes a structure apart. Never around
+ * a definition of the program: what Lean gives up on there is left out by name (`gave-up.ts`). */
+export const withWork = (lines: readonly string[], indent = ""): readonly string[] =>
+  lines.some((line) => line.includes(`${O}.encTupFields `) || line.includes(`${O}.decTupFields `)) ? [`${indent}set_option maxHeartbeats ${CODEC_HEARTBEATS} in`, ...lines] : lines
+
 /** A tuple is an array on the JS side and a right-nested product in Lean (a one-element tuple is the element): the
  * item codecs are chained with `encTupCons`/`decTupCons` and closed by `encTuple`/`decTuple n`, so no term needs
- * the product type spelled out. */
-function leanTupleEncoder(parts: readonly string[]): string {
+ * the product type spelled out. A tuple that is a structure (`tuple-forms.ts`), and a rest of one, has `encTupFields`/`decTupFields` with its fields
+ * and its constructor in that place. */
+function leanTupleEncoder(parts: readonly string[], structures: readonly string[]): string {
   const n = parts.length
   if (n === 0) return `${O}.encTuple0`
   let items = `(${O}.encTupLast ${parts[n - 1]!})`
-  for (let i = n - 2; i >= 0; i -= 1) items = `(${O}.encTupCons ${parts[i]!} ${items})`
+  for (let i = n - 2; i >= 0; i -= 1) items = `(${structures[i] === undefined ? `${O}.encTupCons` : `${O}.encTupFields ${structures[i]}.fst ${structures[i]}.snd`} ${parts[i]!} ${items})`
   return `(${O}.encTuple ${items})`
 }
 
-function leanTupleDecoder(parts: readonly string[]): string {
+function leanTupleDecoder(parts: readonly string[], structures: readonly string[]): string {
   const n = parts.length
   if (n === 0) return `${O}.decTuple0`
   let items = `(${O}.decTupLast ${parts[n - 1]!})`
-  for (let i = n - 2; i >= 0; i -= 1) items = `(${O}.decTupCons ${parts[i]!} ${items})`
+  for (let i = n - 2; i >= 0; i -= 1) items = `(${structures[i] === undefined ? `${O}.decTupCons` : `${O}.decTupFields ${structures[i]}.mk`} ${parts[i]!} ${items})`
   return `(${O}.decTuple ${n} ${items})`
 }
 
@@ -398,22 +415,28 @@ function declCodec(decl: CodecDecl, view: RenderView, keyword: "def" | "partial 
       const parts = [...(first.length === 0 ? [] : [`[${first.join(", ")}]`]), ...fields.map((x) => (x.f.optional ? optional(x, pick(x)) : `[(${x.name}, ${pick(x)} x.${x.proj})]`))]
       return `TsLean.TslValue.recV (${parts.length === 0 ? "[]" : parts.join(" ++ ")})`
     }
+    // A `mutual` block has the limit in front of it: none stands inside.
+    const defined = (lines: readonly string[]): readonly string[] => (keyword === "def" ? withWork(lines, "  ") : lines)
     const lines = [
-      `  /-- \`${docCommentText(decl.name)}\` → \`{rec}\` in declaration order (§4); an absent optional field stays absent. -/`,
-      `  ${keyword} ${enc} (${fields.length === 0 ? "_x" : "x"} : ${lean}) : TsLean.TslValue :=`,
-      `    ${encOf((x) => x.c.enc, [])}`,
-      `  /-- \`{rec}\` → \`${docCommentText(decl.name)}\`: declared fields only, required fields present. -/`,
-      `  ${keyword} ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} := do`,
-      `    let ${fields.length === 0 ? "_fields" : "fields"} ← ${O}.recFields [${fields.map((x) => x.name).join(", ")}] v`,
-      ...fields.map(({ f, form, c, local, name }) => `    let ${local} ← ${f.optional && form.k === "nilable" ? "(fun o => _root_.Option.getD o TsLean.Nilable.undef) <$> " : ""}${f.optional ? `${O}.optField` : `${O}.reqField`} fields ${name} ${c.dec}`),
-      `    pure ({ ${fields.map(({ local, proj }) => `${proj} := ${local}`).join(", ")} } : ${lean})`,
+      ...defined([
+        `  /-- \`${docCommentText(decl.name)}\` → \`{rec}\` in declaration order (§4); an absent optional field stays absent. -/`,
+        `  ${keyword} ${enc} (${fields.length === 0 ? "_x" : "x"} : ${lean}) : TsLean.TslValue :=`,
+        `    ${encOf((x) => x.c.enc, [])}`,
+      ]),
+      ...defined([
+        `  /-- \`{rec}\` → \`${docCommentText(decl.name)}\`: declared fields only, required fields present. -/`,
+        `  ${keyword} ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} := do`,
+        `    let ${fields.length === 0 ? "_fields" : "fields"} ← ${O}.recFields [${fields.map((x) => x.name).join(", ")}] v`,
+        ...fields.map(({ f, form, c, local, name }) => `    let ${local} ← ${f.optional && form.k === "nilable" ? "(fun o => _root_.Option.getD o TsLean.Nilable.undef) <$> " : ""}${f.optional ? `${O}.optField` : `${O}.reqField`} fields ${name} ${c.dec}`),
+        `    pure ({ ${fields.map(({ local, proj }) => `${proj} := ${local}`).join(", ")} } : ${lean})`,
+      ]),
     ]
     if (view.structural.has(decl.id)) {
-      lines.push(
+      pushAll(lines, defined([
         `  /-- \`${docCommentText(decl.name)}\` → the structural \`{rec}\` an unguided capture of the value gives: its constants too, and a union field is its variant's record. -/`,
         `  ${keyword} ${encS} (${fields.length === 0 ? "_x" : "x"} : ${lean}) : TsLean.TslValue :=`,
         `    ${encOf((x) => leanEncoder(x.form, view, "structural"), constants)}`,
-      )
+      ]))
     }
     return lines
   }
@@ -495,9 +518,10 @@ export function codecBlock(mod: TsirModule, view: RenderView): readonly string[]
     if (members.length === 0) continue
     const recursive = group.length > 1 || declEdges(decl).some((edge) => edge.id === id)
     if (recursive) {
-      body.push("  mutual")
-      for (const member of members) pushAll(body, blamedCodec(member, () => declCodec(view.decls.get(member) as CodecDecl, view, "partial def")).map((l) => `  ${l}`))
-      body.push("  end")
+      const block = ["  mutual"]
+      for (const member of members) pushAll(block, blamedCodec(member, () => declCodec(view.decls.get(member) as CodecDecl, view, "partial def")).map((l) => `  ${l}`))
+      block.push("  end")
+      pushAll(body, withWork(block, "  "))
     } else {
       pushAll(body, blamedCodec(id, () => declCodec(decl as CodecDecl, view)))
     }
