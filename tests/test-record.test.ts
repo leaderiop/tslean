@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process"
-import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, utimesSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { present } from "./support/present.ts"
 import {
-  buildTracer, changedParts, committed, completeList, differences, dropRecord, FIRST_RED, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
+  buildTracer, changedDuring, changedParts, committed, completeList, differences, dropRecord, FIRST_RED, judge, keyMaker, leanSources, keepRedOutput, limitOf, lookUp, MAX_AGE_MS, MAX_RED_OUTPUTS, measure, pruneRecords, redOutputsOf, readCheckLog, readLog, readRecord, readRecords, recordDirectory, runAlone, runEnvironment, settingsText,
   sharedPart, SKIPPED, staticImports, testFiles, whyNoRecord, worktree, writeRecord,
 } from "../scripts/lib/test-record.mjs"
 import { wronglyLeftOut } from "./support/settings-left-out.ts"
@@ -66,13 +67,13 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 /** What a shell script looks at, by the tracer and the rules, in the small repository. */
-function trace(script: string, options: { readonly env?: Record<string, string>; readonly limitMs?: number } = {}) {
+function trace(script: string, options: { readonly env?: Record<string, string>; readonly limitMs?: number; readonly by?: string } = {}) {
   const log = path.join(dir, "log")
   const own = path.join(dir, "own")
   rmSync(own, { recursive: true, force: true })
   mkdirSync(own)
-  const { code: status, ...said } = runCommand(tracer, [log, "/bin/sh", "-c", script], { cwd: root, env: { PATH: "/usr/bin:/bin", OWN: own, ...options.env }, limitMs: options.limitMs })
-  return { status, ...said, ...readLog(readFileSync(log), { root, own: [own], gitFolders: [path.join(root, ".git")], tools: [] }) }
+  const { code: status, ...said } = runCommand(options.by ?? tracer, ["-o", own, log, "/bin/sh", "-c", script], { cwd: root, env: { PATH: "/usr/bin:/bin", OWN: own, ...options.env }, limitMs: options.limitMs })
+  return { status, ...said, log: readFileSync(log, "utf8"), ...readLog(readFileSync(log), { root, own: [own], gitFolders: [path.join(root, ".git")], tools: [] }) }
 }
 
 describe.runIf(linux)("the tracer sees what every process looks at", () => {
@@ -384,6 +385,243 @@ describe.runIf(linux)("the tracer sees what every process looks at", () => {
       chmodSync(path.join(dir, "rm"), 0o755)
       expect(made(`${path.join(dir, "rm")} -r "$MEMORY/t"`)).toMatchObject({ status: 0, none: "asks how full a disk is" })
     })
+  })
+
+  it("nothing is written down of the folder that was made for the run, but what a link there leads to, what came over its edge, a question about its disk and a connection (T-P6-855)", () => {
+    const about = (log: string): string[] => {
+      const fields = log.split("\0")
+      const rows = Array.from({ length: Math.floor(fields.length / 4) }, (_, i) => fields.slice(4 * i, 4 * i + 4))
+      return rows.filter((row) => row.some((field) => field.includes(path.join(dir, "own")))).map((row) => row.join(" ").replaceAll(dir, ""))
+    }
+    const quiet = trace('echo x > "$OWN/f"; cat "$OWN/f"; mkdir "$OWN/d"; mv "$OWN/f" "$OWN/d/g"; ln -s d "$OWN/e"; cat "$OWN/e/g"; test -e "$OWN/none"; ls "$OWN/d"; rm -r "$OWN/d"')
+    expect(quiet.stdout).toBe("x\nx\ng\n")
+    expect(about(quiet.log)).toEqual([])
+    // A folder whose name only begins like it is another one.
+    mkdirSync(path.join(dir, "own2"))
+    expect(about(trace('echo x > "${OWN}2/f"; cat "${OWN}2/f"').log)).toContain("w 0 /own2/f ")
+    const edge = trace(`ln -s ${root}/a/one.txt "$OWN/l"; cat "$OWN/l"; ln a/two.txt "$OWN/h"; stat -f "$OWN"`)
+    expect(about(edge.log)).toEqual(expect.arrayContaining(["r 0 /own/l /tree/a/one.txt", "m 0 /own/h /tree/a/two.txt", "f 0 /own "]))
+    expect(edge.looks).toEqual(expect.arrayContaining(["a/one.txt", "a/two.txt"]))
+    expect(edge.none).toBe("asks how full a disk is")
+  })
+
+  it.each<readonly [string, string, string?, string?]>([
+    ["moves a link over it", "rename(link, name);"],
+    ["exchanges it with a link", "renameat2(AT_FDCWD, link, AT_FDCWD, name, RENAME_EXCHANGE);"],
+    ["removes it and makes a link", "unlink(name); symlink(given, name);"],
+    ["exchanges its folder with a link", "renameat2(AT_FDCWD, to, AT_FDCWD, folder, RENAME_EXCHANGE);"],
+    ["puts another folder behind the number of the open one", "int other = open(given_folder, O_PATH); dup2(other, dir); close(other);", "dir = open(folder, O_PATH);", 'openat(dir, "x", O_RDONLY)'],
+    ["changes the current folder", "chdir(given_folder);", "chdir(folder);", 'open("x", O_RDONLY)'],
+  ])("what a program reads is in the list also when another thread, in the same moment, %s (T-P6-855)", (_, change, before = "", opens = "open(name, O_RDONLY)") => {
+    // One thread opens the empty file `own/<i>/x` until it reads something, once: then it was `given/<i>/x`.
+    const times = 1000
+    writeFileSync(path.join(dir, "swap.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
+static atomic_int turn = -1, done = -1;
+static int dir = -1;
+static char *base;
+#define NAMES \\
+  char folder[512], name[512], link[512], to[512], given[512], given_folder[512]; \\
+  snprintf(folder, 512, "%s/own/%d", base, i), snprintf(name, 512, "%s/x", folder), snprintf(link, 512, "%s/link", folder), snprintf(to, 512, "%s/own/to%d", base, i); \\
+  snprintf(given_folder, 512, "%s/given/%d", base, i), snprintf(given, 512, "%s/x", given_folder);
+static void *changes(void *none) {
+  for (int i = 0; i < ${times}; i++) {
+    NAMES
+    while (atomic_load(&turn) < i) continue;
+    ${change}
+    atomic_store(&done, i);
+  }
+  return none;
+}
+int main(int count, char **words) {
+  pthread_t other;
+  char text[8];
+  base = words[1];
+  for (int i = 0; i < ${times}; i++) {
+    NAMES
+    mkdir(folder, 0700);
+    close(open(name, O_CREAT | O_WRONLY, 0600));
+    if (symlink(given, link) != 0 || symlink(given_folder, to) != 0) return 1;
+  }
+  pthread_create(&other, NULL, changes, NULL);
+  for (int i = 0; i < ${times}; i++) {
+    NAMES
+    ${before}
+    atomic_store(&turn, i);
+    for (int through = 0; !through;) {
+      int file = ${opens};
+      through = read(file, text, 1) == 1;
+      if (file >= 0) close(file);
+    }
+    while (atomic_load(&done) < i) continue;
+    if (dir >= 0) close(dir);
+  }
+  pthread_join(other, NULL);
+  puts("all");
+}
+`)
+    outputOf("cc", ["-O1", "-w", "-pthread", "-o", path.join(dir, "swap"), path.join(dir, "swap.c")])
+    for (let i = 0; i < times; i++) {
+      mkdirSync(path.join(dir, `given/${i}`), { recursive: true })
+      writeFileSync(path.join(dir, `given/${i}/x`), "x")
+    }
+    const { status, stdout, looks } = trace(`${path.join(dir, "swap")} ${dir}`)
+    expect({ status, stdout }).toEqual({ status: 0, stdout: "all\n" })
+    const listed = new Set(looks)
+    expect(Array.from({ length: times }, (_, i) => path.join(dir, `given/${i}/x`)).filter((file) => !listed.has(file))).toEqual([])
+  })
+
+  it("an open that waits for a thread is no reason to hold that thread when it moves a file: a pipe, and a file under a lease (T-P6-855)", () => {
+    writeFileSync(path.join(dir, "held.c"), `#define _GNU_SOURCE
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+static atomic_int opened;
+static void *opens(void *name) {
+  close(open(name, O_RDONLY));
+  atomic_store(&opened, 1);
+  return NULL;
+}
+static void moves(void) {
+  for (int i = 0; i < 50; i++) rename(i % 2 ? "b/moved.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/moved.txt");
+}
+int main(void) {
+  pthread_t other;
+  // Only an open by a whole path has one stop.
+  char leased[4096];
+  if (realpath("a/one.txt", leased) == NULL) return 1;
+  struct timespec begin, end;
+  signal(SIGIO, SIG_IGN);
+  clock_gettime(CLOCK_MONOTONIC, &begin);
+  mkfifo("../own/pipe", 0600);
+  pthread_create(&other, NULL, opens, "../own/pipe");
+  usleep(200000);
+  moves();
+  printf("%d", atomic_load(&opened));
+  close(open("../own/pipe", O_WRONLY));
+  pthread_join(other, NULL);
+  atomic_store(&opened, 0);
+  int file = open(leased, O_RDWR);
+  if (fcntl(file, F_SETLEASE, F_WRLCK) != 0) return 1;
+  pthread_create(&other, NULL, opens, leased);
+  usleep(200000);
+  moves();
+  printf("%d", atomic_load(&opened));
+  fcntl(file, F_SETLEASE, F_UNLCK);
+  pthread_join(other, NULL);
+  clock_gettime(CLOCK_MONOTONIC, &end);
+  puts(end.tv_sec - begin.tv_sec < 8 ? " soon" : " late");
+}
+`)
+    outputOf("cc", ["-pthread", "-o", path.join(dir, "held"), path.join(dir, "held.c")])
+    const { status, stdout, log } = trace(path.join(dir, "held"))
+    expect({ status, stdout }).toEqual({ status: 0, stdout: "00 soon\n" })
+    expect(log).not.toContain("\0late\0")
+  })
+
+  it("no call of another thread ends early because a file was moved (T-P6-855)", () => {
+    writeFileSync(path.join(dir, "waits.c"), `#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <sys/epoll.h>
+#include <sys/stat.h>
+static atomic_int over;
+static void *move(void *none) {
+  for (int i = 0; i < 3000; i++) rename(i % 2 ? "b/moved.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/moved.txt");
+  atomic_store(&over, 1);
+  return none;
+}
+int main(void) {
+  struct epoll_event event;
+  struct stat found;
+  pthread_t other;
+  int set = epoll_create1(0), early = 0, asked = 0;
+  pthread_create(&other, NULL, move, NULL);
+  for (; !atomic_load(&over); asked++) {
+    stat("a/one.txt", &found);
+    if (epoll_wait(set, &event, 1, 1) < 0) early++;
+  }
+  pthread_join(other, NULL);
+  printf("%s, ended early: %d\\n", asked > 10 ? "asked" : "too seldom", early);
+}
+`)
+    outputOf("cc", ["-pthread", "-o", path.join(dir, "waits"), path.join(dir, "waits.c")])
+    expect(trace(path.join(dir, "waits"))).toMatchObject({ status: 0, stdout: "asked, ended early: 0\n" })
+  })
+
+  it("a signal that comes while a waiting thread is held ends its wait, and nothing else does, as it is without the recorder (T-P6-855)", () => {
+    // The signal is blocked outside of `epoll_pwait`, so it cannot be missed. This recorder holds the thread for 2 ms, or the signal would seldom come just then.
+    outputOf("cc", ["-O2", "-DHOLD_US=2000", "-o", path.join(dir, "slow"), fileURLToPath(new URL("../scripts/lib/test-record-trace.c", import.meta.url))])
+    writeFileSync(path.join(dir, "signal.c"), `#define _GNU_SOURCE
+#include <pthread.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/epoll.h>
+#include <sys/stat.h>
+#include <unistd.h>
+static atomic_int over, turn, came;
+static pthread_t first;
+static void comes(int number) { (void)number, atomic_store(&came, 1); }
+static void *moves(void *none) {
+  for (int i = 0; !atomic_load(&over); i++) rename(i % 2 ? "b/moved.txt" : "b/three.txt", i % 2 ? "b/three.txt" : "b/moved.txt");
+  return none;
+}
+static void *sends(void *none) {
+  for (int sent = 0; !atomic_load(&over);) {
+    if (atomic_load(&turn) == sent) continue;
+    sent = atomic_load(&turn);
+    usleep(rand() % 3000);
+    pthread_kill(first, SIGUSR1);
+  }
+  return none;
+}
+int main(void) {
+  struct sigaction action = {.sa_handler = comes};
+  sigset_t blocked, before;
+  pthread_t others[2];
+  char one[4096];
+  struct stat found;
+  struct epoll_event event;
+  int set = epoll_create1(0), missed = 0, early = 0;
+  sigaction(SIGUSR1, &action, NULL);
+  sigemptyset(&blocked);
+  sigaddset(&blocked, SIGUSR1);
+  first = pthread_self();
+  pthread_sigmask(SIG_BLOCK, &blocked, &before);
+  if (realpath("a/one.txt", one) == NULL) return 1;
+  pthread_create(&others[0], NULL, moves, NULL);
+  pthread_create(&others[1], NULL, sends, NULL);
+  for (int i = 1; i <= 1500 && missed < 3 && early < 3; i++) {
+    atomic_store(&came, 0);
+    atomic_store(&turn, i);
+    stat(one, &found);
+    int ended = epoll_pwait(set, &event, 1, 3000, &before);
+    if (ended == 0) missed++;
+    // Then the signal of this round is still to come, and this waits for it.
+    if (ended < 0 && !atomic_load(&came)) early++, epoll_pwait(set, &event, 1, 3000, &before);
+  }
+  atomic_store(&over, 1);
+  pthread_join(others[0], NULL);
+  pthread_join(others[1], NULL);
+  printf("missed: %d, ended early: %d\\n", missed, early);
+}
+`)
+    outputOf("cc", ["-w", "-pthread", "-o", path.join(dir, "signal"), path.join(dir, "signal.c")])
+    expect(trace(path.join(dir, "signal"), { by: path.join(dir, "slow") })).toMatchObject({ status: 0, stdout: "missed: 0, ended early: 0\n" })
   })
 
   it("a call that is newer than the table is not there", () => {
@@ -989,6 +1227,24 @@ describe("the state of a tree and the keys", () => {
     expect(differences(first, first, record)).toEqual([])
   })
 
+  it("a folder that another program moved away and back while the run looked has changed; one with a new name in it, or with another time, has not (T-P6-855)", async () => {
+    put("a/b/one.txt", "1\n")
+    await new Promise((done) => setTimeout(done, 60))
+    const startedAt = Date.now()
+    const changed = () => changedDuring(root, worktree(root), { looks: ["a/b/one.txt", "gone/one.txt", `${"no name ".repeat(40)}/one.txt`], lists: [], installed: [], seen: new Map([["a/b/one.txt", new Set([true])]]) }, startedAt)
+    expect(changed()).toBeUndefined()
+    put("a/b/new.txt", "2\n")
+    expect(changed()).toBeUndefined()
+    // As a program does that marks a folder of the PATH as used.
+    utimesSync(path.join(root, "a/b"), new Date(), new Date())
+    chmodSync(path.join(root, "a/b"), 0o700)
+    expect(changed()).toBeUndefined()
+    renameSync(path.join(root, "a"), path.join(root, "away"))
+    renameSync(path.join(root, "away"), path.join(root, "a"))
+    // The folder in it has a new time too, and now it may be that one.
+    expect(["a", "a/b"]).toContain(changed())
+  })
+
   it("a file of a folder that becomes a link with the same content is another folder", () => {
     put("deep/x.txt", "x\n")
     put("y.txt", "x\n")
@@ -1384,7 +1640,7 @@ describe.runIf(linux)("whole measurements in a small repository", () => {
     const red = { red: expect.stringContaining("expected '8\\n' to be '7\\n'") }
     expect(await measured("tests/reads.test.ts")).toMatchObject({ ...red, read: { looks: expect.arrayContaining(["data/in.txt", "src/a.ts", "src/b.ts"]) } })
     const cut = path.join(dir, "cut")
-    writeFileSync(cut, `#!/bin/sh\n'${tracer}' "$@"\nstatus=$?\nprintf 'x\\0' >> "$3"\nexit $status\n`, { mode: 0o755 })
+    writeFileSync(cut, `#!/bin/sh\n'${tracer}' "$@"\nstatus=$?\nprintf 'x\\0' >> "$5"\nexit $status\n`, { mode: 0o755 })
     const broken = await measured("tests/reads.test.ts", cut)
     expect(broken).toMatchObject(red)
     expect(broken).not.toHaveProperty("read")

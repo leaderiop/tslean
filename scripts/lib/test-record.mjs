@@ -460,7 +460,7 @@ export function readLog(log, { root, own = [], gitFolders = [], tools = [], isOu
     // The state of a path says neither how full its disk is, nor what a path means after a mount.
     if (operation === "f" && !MACHINE.test(file) && !SELINUX.includes(file)) reasons.add("asks how full a disk is")
     if (operation === "v") {
-      const why = { lost: "looks behind mounts at a file whose place here is not known", format: "starts a file by a program that the kernel does not name" }
+      const why = { lost: "looks behind mounts at a file whose place here is not known", format: "starts a file by a program that the kernel does not name", late: "has a call that did not end, so a file was moved under it" }
       reasons.add(`${why[second] ?? "changes its view of the files"} (${file})`)
       continue
     }
@@ -996,7 +996,7 @@ export async function runAlone({ root, file, settings, env = process.env, tracer
     }
     const options = clock ? { NODE_OPTIONS: `${env.NODE_OPTIONS ?? ""} --import=${pathToFileURL(path.join(HERE, "test-record-clock.mjs")).href}`.trim() } : {}
     const startedAt = Date.now()
-    const command = [...wrap, ...(tracer === null ? [] : [tracer, "-g", String(LEFT_GRACE_MS), log]), process.execPath, path.join(HERE, program), file, JSON.stringify(settings)]
+    const command = [...wrap, ...(tracer === null ? [] : [tracer, "-g", String(LEFT_GRACE_MS), "-o", own, log]), process.execPath, path.join(HERE, program), file, JSON.stringify(settings)]
     const ended = noteLive(file, env[LIVE_DIR])
     const mark = tracer === null ? newMark() : null
     const { left: found, status, stopped, late, output, memory } = await finished(command[0], command.slice(1), { cwd: root, signal, limitMs, mark, env: { ...runEnvironment(env), ...(mark === null ? {} : { [RUN_MARK]: mark }), PWD: root, TMPDIR: temporary, XDG_CACHE_HOME: cache, ...options, ...(modules === null ? {} : { TSL_TEST_MODULES: modules }) } })
@@ -1107,10 +1107,14 @@ export function commitOf(root) {
  */
 export function changedDuring(root, tree, { looks, lists, installed, seen }, startedAt, ignores = () => false) {
   const listed = new Set(lists)
+  // A folder that was moved away and back has no other time in what is in it: a call in between found nothing there (T-P6-855).
+  const folders = new Set()
+  for (const name of [...looks, ...lists]) for (let dir = path.dirname(name); dir !== "." && dir !== "/" && !folders.has(dir); dir = path.dirname(dir)) folders.add(dir)
   return (
     [...looks, ...lists, ...installed].find((name) => !ignores(name) && changedSince(path.resolve(root, name), startedAt, listed.has(name))) ??
     // It came or went in the meantime, and has no time of change that says so.
-    [...seen].find(([name, found]) => !ignores(name) && !under(name, ".lake") && (found.size > 1 || (found.has(true) ? tree.state(name) === ABSENT : !/^-$|^link .* -$/.test(tree.state(name)))))?.[0]
+    [...seen].find(([name, found]) => !ignores(name) && !under(name, ".lake") && (found.size > 1 || (found.has(true) ? tree.state(name) === ABSENT : !/^-$|^link .* -$/.test(tree.state(name)))))?.[0] ??
+    [...folders].find((name) => !ignores(name) && movedSince(path.resolve(root, name), startedAt))
   )
 }
 
@@ -1182,6 +1186,21 @@ export function changedSince(place, startedAt, listed) {
     return (listed || !stat.isDirectory()) && stat.ctimeMs >= startedAt - 20
   } catch {
     // What this process cannot look at, the run could not either; that is the state of the path.
+    return false
+  }
+}
+
+/**
+ * Was the folder itself moved, or a link put in its place? A new name in it sets both its times at once, and who only sets its time or its rights does not change the folder
+ * above it, as a move does. It does not find a folder that got a new name in it after it was moved back, nor a move of the root or of what is above it: nobody asks about those.
+ */
+function movedSince(place, startedAt) {
+  try {
+    const folder = lstatSync(place)
+    if (folder.ctimeMs < startedAt - 20 || (!folder.isSymbolicLink() && folder.ctimeMs === folder.mtimeMs)) return false
+    return lstatSync(path.dirname(place)).ctimeMs >= startedAt - 20
+  } catch {
+    // It is not there, or it is no path: a list can hold words of a comment that look like an import.
     return false
   }
 }

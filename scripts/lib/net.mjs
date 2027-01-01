@@ -7,6 +7,12 @@
  * `scripts/net.mjs` runs the net in parts. When it has not been full for `LATE_MS`, the next check of a commit of main is the complete one. THAT ONE FILLS THE NET WHEN IT IS GREEN (T-P6-817):
  * each test file ran in it with nothing kept, so the files without a usable record hold nothing open, however many they are, up to `mayBeListed`. Three such checks in a row had missed the limit of the
  * parts, one of them by a single file, and each time the next one came 6 hours later, for 34,000 s of processor time.
+ *
+ * No round of a landing stands for the complete check, not even one that runs every test file again (T-P6-855):
+ * - In a round the tests share extractions, a kept checker and kept answers of Lean. Here they share nothing.
+ * - In a round the throw-free files of a suite compare one small program each, and only the check `throw-free` compares them all. Here the files do it themselves.
+ * - In a round a test file runs alone. Here the files share the processes of vitest, which shows what one leaves for another.
+ * - After a change of the recorder a round has no older record to compare its results with.
  */
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
