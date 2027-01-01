@@ -3,9 +3,9 @@ id: T-P6-813
 title: "A class with a getter is refused as a member of a union or of an intersection even where nobody reads the getter, while the class alone is accepted without it"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2027-01-01T09:06Z
 size: M
 priority: normal
 depends_on: [T-P6-811, T-P6-812]
@@ -60,3 +60,5 @@ A class with a getter is accepted as a member of a union with a tag, or of an in
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T09:06Z · obj-O7-rev-421 · claimed
