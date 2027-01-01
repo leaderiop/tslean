@@ -10,7 +10,7 @@ import { programConfig } from "../../front/test/support/program-config.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { ASSUMPTION_FAMILIES, familyOf } from "../src/assumption-families.ts"
 import { assembleReport, validateReport, type ReportStep } from "../src/commands/verify.ts"
-import { leanCorpusTranslation } from "../src/corpus.ts"
+import { leanCorpusTranslation } from "../src/pipeline/translation.ts"
 
 const recorded = recordings(import.meta.url)
 

@@ -111,7 +111,7 @@ export const SCRIPT_STEPS = [
   { command: ["node", "spec/scripts/check-ir-doc.mjs"], reads: ["spec/components/002-effect-ir-v1.md"] },
   { command: ["node", "--experimental-strip-types", "spec/scripts/verification-report.ts", "--validate"], lean: true, reads: ["Contracts/", "fixtures/golden/*.elir.json", "fixtures/golden/*.lean", "proof/Proof/", "lean/EffectLean/"] },
   { command: ["node", "--experimental-strip-types", "spec/scripts/extraction-dashboard.ts"], lean: true, reads: ["fixtures/corpus/", ".reports/data/extraction-dashboard.json", "lean/EffectLean/", "packages/cli/src/lean/", "scripts/lib/lean-run.mjs"] },
-].map(({ command, lean = false, reads }) => ({ command, lean, reads: [...reads, command.find((word) => word.startsWith("spec/scripts/"))] }))
+].map(({ command, lean = false, reads }) => ({ command, lean, reads: [...reads, command.find((word) => word.startsWith("spec/scripts/")), "scripts/lib/handed-over.mjs"] }))
 const scriptSteps = (lean) => {
   const steps = SCRIPT_STEPS.filter((step) => step.lean === lean)
   return {
@@ -239,6 +239,8 @@ const LEFT_TO_THE_SENTINEL = "Of a change elsewhere the sentinel runs it, on eve
 /** By it the four long steps leave what they made (T-P6-684). */
 const LEFT_FILES = "scripts/lib/left-files.mjs"
 const HANDED_OVER = "scripts/lib/handed-over.mjs"
+/** What the tables of scripts/grids/ are made with. */
+const GRIDS_LOAD = ["scripts/lib/fraction-literal.mjs", "tests/support/random.ts"]
 /** What the pipeline runs for a foreign project: a change of it can move the published number of qadi. */
 const PIPELINE = [FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/"]
 
@@ -307,8 +309,8 @@ export const whyNoTest = (file) => NO_TEST_NEEDED.find(([which]) => which.test(f
 /** Those and the tests that read the whole of scripts/, for the gate. */
 export const testsNaming = (files) => [...new Set([...READ_THE_FOLDER, ...testsThatName(files)])].sort()
 
-/** What vitest loads before each test file (`setupFiles` in vitest.config.ts): no test names it. */
-const SET_UP = ["packages/translate/test/support/no-defects.ts", "scripts/lib/leftovers-setup.mjs"]
+/** What vitest loads before each test file (`setupFiles` in vitest.config.ts), with what these two load: no test names it. */
+const SET_UP = ["packages/translate/test/support/no-defects.ts", "packages/translate/src/defect-log.ts", "scripts/lib/leftovers-setup.mjs", "scripts/lib/run-marks.mjs", "scripts/lib/marks.mjs"]
 
 /**
  * The test files of the packages that set `TSL_TEST_FRESH` themselves, because they are about what tests share: of these, the changed ones and
@@ -398,7 +400,7 @@ export const CHECKS = [
   },
   // --- before the first Lean run ---
   {
-    name: "lean-build", seconds: 50, when: ["lean/", "proof/", "scripts/lib/lean-run.mjs", "scripts/lib/old-compiled.mjs", "scripts/check-lean-axioms.mjs", HANDED_OVER], reads: ["packages/cli/src/lean/"],
+    name: "lean-build", seconds: 50, when: ["lean/", "proof/", "scripts/lib/lean-run.mjs", "scripts/lib/old-compiled.mjs", "scripts/check-lean-axioms.mjs", HANDED_OVER, LEAN_RUNNER],
     run: [steps("50-lake-tslean", "52-lake-tslean-examples", "75-lake-corpus", "76-lake-proofs", "80-lake-oracle", "80-old-compiled-files")],
     why: "The Lean library, the corpus and the proofs build, and every check that starts Lean beside another one finds them built.",
   },
@@ -412,27 +414,27 @@ export const CHECKS = [
     why: "The tests that hold a sentence or a table of spec/ against the code (from the records of what each test reads).",
   },
   {
-    name: "recorded-tsir", seconds: 175, when: [FRONT, "packages/front/test/fixtures/", TSIR, "packages/translate/test/recorded/", "scripts/record-tsir.mjs", "scripts/lib/written-program.mjs"], reads: ["packages/translate/test/"],
+    name: "recorded-tsir", seconds: 175, when: [FRONT, "packages/front/test/fixtures/", TSIR, "packages/translate/test/recorded/", "packages/translate/test/support/recorded-program.ts", "scripts/record-tsir.mjs", "scripts/lib/written-program.mjs", "scripts/lib/kept-typescript.mjs"], reads: ["packages/translate/test/"],
     run: [queued(["node", "scripts/record-tsir.mjs", "--check"])],
     why: "The recorded TSIR the tests of the translator read is what the front end gives now. Stale: `--all`, and the handoff says what changed (red 718587e1f). It also stands for the suite of packages/translate when only packages/front changed.",
   },
   {
-    name: "outcomes", seconds: 485, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", LEFT_FILES, HANDED_OVER, GOLDENS], reads: [...SOURCES],
+    name: "outcomes", seconds: 485, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", LEFT_FILES, HANDED_OVER, GOLDENS], reads: [...SOURCES],
     run: [steps("71-census-freshness", "71-tsir-determinism", "72-tsir-goldens", "73-assumptions")],
     why: "What the front end extracts, refuses and assumes, on the corpus and the qadi census.",
   },
   {
-    name: "emission", seconds: 32, builds: true, when: [FRONT, TSIR, TRANSLATE, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", "lean/TsLean/Examples/", "packages/translate/test/fixtures/loops/", "scripts/gen-loop-examples.mjs", "scripts/check-determinism*", "scripts/check-lean-determinism*", "scripts/lib/worker-result.mjs", HANDED_OVER, GOLDENS], reads: [CLI],
+    name: "emission", seconds: 32, builds: true, when: [FRONT, TSIR, TRANSLATE, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", "lean/TsLean/Examples/", "packages/translate/test/fixtures/loops/", "scripts/gen-loop-examples.mjs", "scripts/check-determinism*", "scripts/lib/check-pool.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", HANDED_OVER, GOLDENS], reads: [CLI],
     run: [steps("53-loop-examples", "78-lean-determinism")],
     why: "The translator emits the loop examples as committed, the ones the library proves something about, and the corpus twice the same.",
   },
   {
-    name: "library", seconds: 530, builds: true, compiles: true, when: ["lean/", "packages/cli/src/lean/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/", "scripts/gen-lean-*", "scripts/grids/", "scripts/check-lean-axioms.mjs", HANDED_OVER, "scripts/lib/lean-run.mjs"],
+    name: "library", seconds: 530, builds: true, compiles: true, when: ["lean/", "packages/cli/src/lean/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/", "scripts/gen-lean-*", "scripts/grids/", ...GRIDS_LOAD, "scripts/check-lean-axioms.mjs", HANDED_OVER, "scripts/lib/lean-run.mjs"],
     run: [steps("49-lean-grids", "51-lake-tslean-tests")],
     why: "The tests of the Lean library hold, and its tables are those Node gives.",
   },
   {
-    name: "legacy-determinism", seconds: 66, when: ["scripts/check-determinism.mjs", "scripts/lib/worker-result.mjs", HANDED_OVER], run: [steps("14-determinism")],
+    name: "legacy-determinism", seconds: 66, when: ["scripts/check-determinism.mjs", "scripts/lib/worker-result.mjs", "scripts/lib/check-pool.mjs", "scripts/lib/qadi-snapshot.mjs", HANDED_OVER], run: [steps("14-determinism")],
     why: "The first extractor gives the same twice. It reads src/ and the corpus, and a change of those asks for everything.",
   },
   {
@@ -450,7 +452,7 @@ export const CHECKS = [
     ["lean-scenarios", "81-lean-scenarios", 75, [...ON_THE_CORPUS, "packages/cli/test/fixtures/lean/", "scripts/lean-scenarios.mjs", LEFT_FILES], `The runs of Lean that the command line has to survive. ${THROUGH_THE_CORPUS}`],
     ["generality-census", "88-census-generality-fresh", 170, ["fixtures/generality/", FRONT, TSIR, TRANSLATE, "packages/cli/src/", "packages/drt/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/", ".reports/tsl/census/generality/", "scripts/tsl-census*", "scripts/lib/census-against-node.mjs", "scripts/lib/census-generality.mjs", "scripts/lib/census-score.mjs", "scripts/lib/open-false-statements.mjs", "packages/translate/test/fixtures/unsound-programs/expected-failures.json", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", HANDED_OVER, LEFT_FILES], `The committed census of the foreign projects is what the pipeline gives now; a change of what is accepted, of what the command line does with it, of the library that it is built against, or of the comparison with Node moves it (T-P6-613, T-P6-314). ${LEFT_TO_THE_SENTINEL}`],
     ["qadi-e2e", "88-qadi-e2e-fresh", 190, [...PIPELINE, ".reports/tsl/census/qadi-e2e.json", "scripts/tsl-census.mjs", "scripts/tsl-census-e2e.mjs", "scripts/lib/qadi-*", "scripts/lib/marks.mjs", "scripts/lib/step-record.mjs", "scripts/lib/worker-result.mjs", HANDED_OVER, "scripts/qadi-pin.json", LEFT_FILES], `The published number of qadi is what the pipeline gives now (T-P6-584); that the documents print it is a guard. ${LEFT_TO_THE_SENTINEL}`],
-    ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/", FRONT, TRANSLATE], `The proofs about the foreign projects hold for what the pipeline emits now (T-P6-461 would have landed without the five of tempo). ${LEFT_TO_THE_SENTINEL}`],
+    ["generality-proofs", "89-generality-proofs", 118, ["proof/", "fixtures/generality/", FRONT, TSIR, TRANSLATE], `The proofs about the foreign projects hold for what the pipeline emits now (T-P6-461 would have landed without the five of tempo). ${LEFT_TO_THE_SENTINEL}`],
     ["report-claims", "90-report-claims", 141, [...ON_THE_CORPUS, GOLDENS, ...FIRST_GOLDENS, "fixtures/corpus/", "fixtures/ownership/", "fixtures/test262/", "proof/", "fixtures/DEVIATIONS.md", "fixtures/generality/", "fixtures/analyze-claims/", ".reports/tsl/drt/pr.json", "scripts/check-report-claims.mjs"], `Each claim of the report survives the check that reads it. ${THROUGH_THE_CORPUS}`],
   ].map(([name, step, seconds, when, why]) => ({ name, seconds, builds: true, when, reads: SOURCES, run: [steps(step)], why })),
   {
@@ -479,7 +481,7 @@ export const CHECKS = [
     why: "The proofs about what the first extractor emits, and the library they stand on. No other check runs them; the extractor and the programs have no rule and ask for everything.",
   },
   {
-    name: "gate-readers", last: true, seconds: 20, when: ["scripts/lib/gate-rules.mjs", "scripts/lib/gate-words.mjs", "scripts/check-gate-readers.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,
+    name: "gate-readers", last: true, seconds: 20, when: ["scripts/lib/", "scripts/check-gate-readers.mjs", "scripts/tests-of-packages.mjs", "packages/*/test/", "tests/", "features/"], reads: CODE,
     early: (since) => ["node", "scripts/check-gate-readers.mjs", "--any", "--since", String(since)],
     run: ({ paths }) => [["node", "scripts/check-gate-readers.mjs", "--any", ...paths.filter((file) => file.endsWith(".test.ts") && existsSync(file))]],
     why: "Every recorded reader of a data file is one that this table chooses, and so is every test that lists the test files. The suites before it have just measured the changed tests; what has no record yet it measures itself. The full check asks again, with a record of each.",
@@ -527,13 +529,16 @@ export const CHECKS = [
   {
     name: "throw-free", seconds: 400, builds: true, leads: true, reads: CODE,
     when: [
-      // Who throws nothing: the two analyses, the storage that takes a write, what a package is known to do, and the catalogue.
-      ...["effects", "throws", "value-sources", "lower/receiver-mutation"].map((name) => `${FRONT}${name}.ts`), `${FRONT}registry/`, `${TSIR}builtins/`, `${TSIR}written-value.ts`,
-      // Where the model fails: in the library, and where the translator writes a failure. tests/gate-table.test.ts looks for both.
-      "lean/TsLean/*.lean", "lean/TsLean/Lib/",
-      `${TRANSLATE}expr/`, `${TRANSLATE}model-run/`, ...["block-end", "convert", "dead-functions", "facade", "funs", "model-run", "typeof-unions", "types", "unknown-match"].map((name) => `${TRANSLATE}${name}.ts`),
+      // Who throws nothing: the two analyses, the storage that takes a write, and what a package is known to do. The programs are recorded, so the front end is not run.
+      ...["effects", "throws", "value-sources", "lower/receiver-mutation", "ownership/local"].map((name) => `${FRONT}${name}.ts`), `${FRONT}registry/`,
+      // The catalogue, and all that makes the Lean which is run.
+      TSIR, TRANSLATE, "lean/TsLean/*.lean", "lean/TsLean/Lib/",
       // The comparison itself.
-      "packages/translate/test/support/throw-*", "packages/translate/test/support/recorded-programs.ts", "packages/translate/test/throw-free-programs-*", "packages/translate/test/fixtures/throw-free-compared/", "scripts/throw-free.mjs",
+      "packages/translate/test/support/throw-*", ...["recorded-programs", "recorded-program", "lean-probe", "lean-probe-cache", "scalar-terms", "value-printer"].map((name) => `packages/translate/test/support/${name}.ts`), "packages/translate/test/throw-free-programs-*", "packages/translate/test/fixtures/throw-free-compared/", "scripts/throw-free.mjs", HANDED_OVER,
+      // What makes the inputs and runs them in Node.
+      ...["arbitrary", "handed", "tsrunner", "compile-cache", "given-time", "effect", "left-threads"].map((name) => `packages/drt/src/${name}.ts`),
+      // What starts Lean for it and keeps the answers.
+      ...["start", "adapter", "discovery", "lakefile", "build-lock", "diagnostics"].map((name) => `${LEAN_RUNNER}${name}.ts`), "tests/support/shared-lean.mjs", "scripts/lib/marks.mjs", "scripts/lib/file-time.mjs",
     ],
     run: () => [queued(["env", "TSL_TEST_FRESH=1", ...vitest(...runnable(globSync("packages/translate/test/throw-free-programs-*.test.ts").sort()))])],
     why: "A function that says it throws nothing, and throws in Node where the model gives a value, is a false claim that every caller builds on (T-P6-573). The suite compares a sample; this is each such function of the recorded programs, as the daily check of main does it. Answers of Lean are kept here, so a program that did not change costs little.",
@@ -567,7 +572,7 @@ export const CHECKS = [
     why: "The changed test files of tests/, and the tests that name a changed script or one that uses it. Of a change under packages/ the tests of tests/ that read it, by their records (T-P6-668). Under the list of known failures and with the records of the full check: a file that was green with every input it has now does not run.",
   },
   {
-    name: "drt-mutation", seconds: 170, builds: true, when: ["scripts/drt-mutation.mjs", "tests/drt-mutation-real-runs.test.ts", "tests/support/drt-mutation-roots.ts"], reads: ["packages/", "lean/", "tests/"],
+    name: "drt-mutation", seconds: 170, builds: true, when: ["scripts/drt-mutation.mjs", "scripts/lib/drt-mutant-run.mjs", "scripts/lib/drt-mutation-key.mjs", "scripts/lib/drt-goldens.mjs", "packages/cli/test/support/drt-post-state-program.ts", "packages/cli/test/fixtures/drt-post-state/", "tests/drt-mutation-real-runs.test.ts", "tests/support/drt-mutation-roots.ts", "scripts/lib/last-words.mjs", "scripts/lib/lean-run.mjs", HANDED_OVER], reads: ["packages/", "lean/", "tests/"],
     run: [queued(["env", "TSL_CHECK_PROFILE=local", ...vitest("tests/drt-mutation-real-runs.test.ts")])],
     why: "The one test of the mutants of the DRT harness; the profile of every other run leaves it out (PROTOCOL §7, D-21).",
   },
@@ -605,7 +610,7 @@ export const MAKERS = [
   { check: "outcomes", reads: [FRONT, ...CORPUS_CODE, "fixtures/apps/", "fixtures/tsconfig.json"], writes: [["fixtures/golden/tsir/", null]], run: strip("scripts/gen-tsir-goldens.mjs") },
   { check: "static-steps", reads: ["fixtures/golden/tsir/", TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLeanCorpus/", null], ["lean/TsLeanCorpus.lean", null]], run: strip("scripts/gen-corpus-lean.mjs") },
   { check: "emission", reads: ["packages/translate/test/fixtures/loops/", FRONT, TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLean/Examples/EmittedLoops.lean", null]], run: strip("scripts/gen-loop-examples.mjs") },
-  { check: "library", reads: ["scripts/grids/", "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/"], writes: [["lean/TsLean/Tests/Grid*.lean", null]], run: strip("scripts/gen-lean-grids.mjs") },
+  { check: "library", reads: ["scripts/grids/", ...GRIDS_LOAD, "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/"], writes: [["lean/TsLean/Tests/Grid*.lean", null]], run: strip("scripts/gen-lean-grids.mjs") },
   { check: "compiled-judge", reads: ["packages/cli/src/lean/", "lean-toolchain", "lakefile.toml"], writes: [["lean/TsLeanJudge.lean", null], ["packages/cli/src/lean/judge-built.ts", NO_CLAIM_OF_A_HASH]], run: strip("scripts/gen-judge.mjs") },
   { check: "translate-suite", reads: ["lean-toolchain", "lakefile.toml", "lean/TsLean.lean", "lean/TsLean/", "lean/TsLeanCorpus/External.lean", "lean/TsLeanCorpus/Shapes.lean", LEAN_RUNNER, "scripts/lib/lean-run.mjs"], writes: [["packages/translate/src/lean-tokens.ts", null]], run: strip("scripts/gen-lean-tokens.mjs") },
   { check: "recorded-tsir", reads: ["packages/translate/test/", FRONT, TSIR], writes: [["packages/translate/test/recorded/", null]], run: queued(QUEUED_GENERATORS.recordedTsir) },

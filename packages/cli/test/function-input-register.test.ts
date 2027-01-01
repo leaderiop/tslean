@@ -10,7 +10,7 @@ import { assembleReport, textSummary, validateReport, type ReportStep } from "..
 import { ASSUMPTION_FAMILIES } from "../src/assumption-families.ts"
 import { ASSUMPTION_WORDS } from "../src/theorem-words.ts"
 import { realmReliance, reportDeclarations, tslC3 } from "../src/tsl-c3.ts"
-import { leanCorpusTranslation } from "../src/corpus.ts"
+import { leanCorpusTranslation } from "../src/pipeline/translation.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)

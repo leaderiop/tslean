@@ -1,6 +1,4 @@
-import { translate } from "@ts-lean/translate"
-import type { Defect, Translation } from "@ts-lean/translate"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { Defect } from "@ts-lean/translate"
 
 /** T-P6-464: what the commands do with an error of the translator itself, in one declaration (`TSL-E599`) or outside of any. It is no
  * refusal like the others: every command that met one says it on standard error, by itself, and ends with {@link DEFECT_EXIT}, whatever
@@ -81,21 +79,13 @@ export const defectsMet = (): boolean => met.size > 0 || failures.size > 0
 
 export const defectLine = (defect: Defect): string => `${INTERNAL}TSL-E599 ${defect.id}: ${defect.detail}`
 
-/** `translate` for a command: the defects are said on standard error, each once in a command, and an error that ends it is a
- * {@link TranslatorFailure}. */
-export function translating(modules: readonly TsirModule[], options: Parameters<typeof translate>[1]): Translation {
-  let translation: Translation
-  try {
-    translation = translate(modules, options)
-  } catch (error) {
-    throw failureOf(error)
-  }
-  for (const defect of translation.defects) {
+/** Says the defects of a translation on standard error, each once in a command. */
+export function meet(defects: readonly Defect[]): void {
+  for (const defect of defects) {
     if (met.has(defect.id)) continue
     met.set(defect.id, defect)
     console.error(defectLine(defect))
   }
-  return translation
 }
 
 /** The command `run`, ending with {@link DEFECT_EXIT} when a translation has a defect, or an error ended one, and with

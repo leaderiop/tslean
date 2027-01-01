@@ -12,7 +12,7 @@ import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
 import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, LeanToolchainTimeout, alteredLine, alteredProgram, checkToolchainVersion, checkToolchainVersionAsync, processToolchain, readLakefile, resolveLake, settleKeptLibrary, toolchainHint } from "../lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../lean/index.ts"
-import { translating } from "./defects.ts"
+import { translating } from "./translation.ts"
 import { failedTargets } from "./locate.ts"
 import { step } from "./steps.ts"
 import type { StepOutcome } from "./steps.ts"

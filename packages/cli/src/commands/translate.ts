@@ -3,7 +3,8 @@ import type { ModuleSourceMap } from "@ts-lean/translate"
 import { DEFAULT_LEAN_ROOT, leanRootProblem } from "@ts-lean/translate"
 import { DEFECT_HELP, failingOnDefects } from "../pipeline/defects.ts"
 import { CORPUS } from "../pipeline/layout.ts"
-import { ProjectRefused, compareTree, formatDiagnostic, leanCorpusFiles, readTsirGoldens, writeLeanTree } from "../corpus.ts"
+import { ProjectRefused, compareTree, formatDiagnostic, readTsirGoldens, writeLeanTree } from "../corpus.ts"
+import { leanCorpusFiles } from "../pipeline/translation.ts"
 
 /** `ts-lean translate` (T-P2-10, T-P2-43): TSIR → the Lean workspace.
  *

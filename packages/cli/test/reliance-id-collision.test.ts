@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "@ts-lean/front"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
-import { leanCorpusTranslation } from "../src/corpus.ts"
+import { leanCorpusTranslation } from "../src/pipeline/translation.ts"
 import { assembleReport, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
 

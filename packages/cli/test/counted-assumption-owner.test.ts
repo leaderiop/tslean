@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { ModuleSourceMap } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import { assembleReport, validateReport, type ReportStep } from "../src/commands/verify.ts"
-import { leanCorpusTranslation } from "../src/corpus.ts"
+import { leanCorpusTranslation } from "../src/pipeline/translation.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
