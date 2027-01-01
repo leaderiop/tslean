@@ -8,22 +8,42 @@ owner: obj-O1
 claimed_at: 2027-01-01T16:54Z
 size: M
 priority: critical-path
-depends_on: []
+depends_on: [T-P6-839]
 human_gate: null
 touches:
-  - "packages/front/src/ownership/exact.ts"
-  - "packages/front/src/ownership/realm.ts"
-  - "packages/front/test/record-kind.test.ts"
-  - "packages/front/test/fixtures/record-kind/**"
-  - "packages/translate/test/record-kind.test.ts"
-  - "packages/translate/test/fixtures/record-kind/**"
-  - "packages/translate/test/recorded/**"
-  - "packages/cli/test/record-kind.test.ts"
-  - "packages/cli/test/fixtures/record-kind/**"
+  - ".plan/mutation-scope.json"
+  - ".reports/tsl/drt/**"
+  - ".reports/tsl/verify/report.json"
+  - "docs/unsupported-features.md"
   - "fixtures/golden/tsir/**"
   - "fixtures/provenance/**"
-  - "spec/components/013-tsl-report.md"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/test/assumption-texts.test.ts"
+  - "packages/cli/test/drt-blind-spots.test.ts"
+  - "packages/cli/test/fixtures/drt-blind-spots/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/cli/test/record-kind.test.ts"
+  - "packages/drt/src/as-called.ts"
+  - "packages/drt/src/other-kind.ts"
+  - "packages/drt/src/own-keys.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/src/without-runner.ts"
+  - "packages/drt/test/other-kind.test.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/ownership/value-kind.ts"
+  - "packages/front/test/fixtures/record-kind/**"
+  - "packages/front/test/ownership-integration.test.ts"
+  - "packages/front/test/record-kind.test.ts"
+  - "packages/translate/test/recorded/**"
   - "spec/changes/CCR-EL-851.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/components/013-tsl-report.md"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
