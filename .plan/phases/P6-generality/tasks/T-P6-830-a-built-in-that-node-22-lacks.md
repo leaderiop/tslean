@@ -105,3 +105,14 @@ Measured: 22.12.0 and 22.22.0 have the same 2,178 members with the same kind and
 **Checks.** Node 26: `node-lacks`, `builtins-lib`, `ownership-params` 954 green; `text-makers` and `node-lacks` 289 green; the files of `packages/tsir` and the neighbours 3,758 green, 2 pinned tables red and recorded since. Node 22.22.0: `node-lacks`, `built-ins-that-cannot-throw`, `exponentiation` 165 green; `text-makers` green but for the two blocks that need `Promise.try`, which T-P6-829 repairs. `tsc` on `packages` has no error. Time on zod: no difference that can be measured.
 
 **Not run.** The whole suites of front, translate, cli and drt, and `pnpm check`: for the gate.
+
+### 2027-01-01T15:06Z · obj-O6 · review → review (code head 6351b31c5, on today's main)
+
+**Changed after the quick checks of landing place 1 and the word of the reviewer.**
+- `lower/changed-built-in.ts` compares places with `spanWithin`, the one helper, and no longer itself. The answer is the same.
+- `scripts/node-lacks.mjs` hands its lines over before it ends. It has a new mode, `--running`: which entries the Node that runs it has. A row asks it: Node 26 has all 40, Node 22 none.
+- `node-lacks.test.ts` extracts inside its rows. Both fixtures have their provenance.
+- The two questions to the checker about a member by a key are reached by a fixture of their own, `panic-node-lacks`: when one of them fails, nothing is accepted.
+- Uses that the types hide (`any`, an interface of the program that a `Map` fits) are refused by other rules. The spec says by which, with 12 rows.
+
+**Known gap, not of this task (T-P6-640).** `const half = Math.f16round(1)` at the top of a module is refused, but a function beside it is accepted, although Node 22 throws while it loads that module.
