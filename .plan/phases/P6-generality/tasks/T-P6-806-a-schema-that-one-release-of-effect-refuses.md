@@ -3,9 +3,9 @@ id: T-P6-806
 title: "A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2027-01-01T07:33Z
 size: M
 priority: critical-path
 depends_on: [T-P6-802]
