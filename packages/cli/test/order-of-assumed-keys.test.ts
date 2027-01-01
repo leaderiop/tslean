@@ -1,7 +1,6 @@
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
-import { extractTypeValid } from "@ts-lean/front"
 import { translate } from "@ts-lean/translate"
 import type { KeyOrder } from "../src/key-order.ts"
 import { keyOrders } from "../src/key-order.ts"
@@ -9,6 +8,7 @@ import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+import { recordings } from "../../translate/test/support/recorded-tsir.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 
 await sharedLean("TsLean", "TsLeanJudge")
@@ -17,6 +17,7 @@ await sharedLean("TsLean", "TsLeanJudge")
  * theorem that is false in Node, so the report says in which order JavaScript has the keys, wherever the program lists them. */
 
 removeScratch()
+const recorded = recordings(import.meta.url)
 
 const TS = `type Numbers = Readonly<Record<string, number>>
 type Source = ReadonlyMap<string, number>
@@ -201,7 +202,9 @@ describe("each way alone", () => {
   let orderOf: (way: string, about: readonly string[], stated?: "stated") => KeyOrder | undefined
   beforeAll(async () => {
     const root = tsProject(Object.fromEntries(Object.entries(ALONE).map(([way, text]) => [`${way}.ts`, `${text.startsWith("interface Store") ? STORE : HEAD}${text}\n`])))
-    const { program, outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
+    mkdirSync(join(root, "node_modules"))
+    symlinkSync(join(import.meta.dirname, "../../../node_modules/effect"), join(root, "node_modules/effect"))
+    const { program, outcomes } = await recorded(join(root, "tsconfig.json"), { root })
     expect(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl, o.codes])).toEqual([])
     const operations = new Map([...translate(program.modules).declarations].flatMap(([id, d]) => (d.status === "emitted" ? [[id as string, d.operations] as const] : [])))
     const assumed = [...new Set([...operations.values()].flat().flatMap((o) => o.names).filter((n) => n.endsWith(constant)))]

@@ -101,3 +101,6 @@ Real Lean, with a definition in place of the opaque constant: one that puts such
 - **Own probes on 63e948a64:** 149 small programs through `extractTypeValid`, `translate` and `keyOrders`. 53 are accepted and list the keys of an assumed object: the sentence is there in each. The others are refused or not emitted, and show nothing about the analysis. Writes through an alias that `roots` does not follow were all refused (TSL-E313, E314, E121, E107).
 - **Run:** `order-of-assumed-keys.test.ts` on 63e948a64, 46 of 46, with real Lean. The ten mutants and the checks on 2e53b138b are the author's results.
 - **Open for the landing:** `packages/cli` whole, and `pnpm check` (the sentinel, PROTOCOL §9.2).
+
+### 2027-01-01T04:24Z · obj-O7 · done → done (a red of the gate's check `guards`)
+- `tests/translate-front-free-guard.test.ts`: the rows of one way each loaded the front end. They read a recording now; the first part runs `verify` as before. The program links `effect`, which it had found only because the temporary directory was in the worktree. The source and the expectations are unchanged.
