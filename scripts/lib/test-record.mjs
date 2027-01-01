@@ -303,7 +303,7 @@ export function staticImports(tree, file, known = new Map(), opened = null) {
 /** In the order of Vite (`resolve.extensions`, which no settings here change): of two files with one name it loads the first. */
 const ENDINGS = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx", ".json"]
 
-export function resolveImport(tree, from, specifier) {
+function resolveImport(tree, from, specifier) {
   const isFile = (file) => /(?:^| )[0-9a-f]{40}x?$/.test(tree.state(file))
   if (specifier.startsWith(".")) {
     const base = path.join(path.dirname(from), specifier)

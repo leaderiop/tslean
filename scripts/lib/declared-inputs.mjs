@@ -8,7 +8,7 @@
  *   Any other reason, also a new one, leaves the file without a key.
  * - `reads`: the file starts the tracer itself, so it cannot be traced, or it looks at the whole worktree without an answer that depends on it.
  *   Its list is written by hand: files, each with what it imports, and folders that end in `/` with all that is in them.
- *   `there` names files without their imports: those that it does not load, or that load the rest only where the front end is opened.
+ *   `there` names files without their imports: those that it does not load.
  *
  * A LIST WRITTEN BY HAND CAN BE WRONG, so no run gives a key that does not prove it: the file runs in a view of the worktree in which
  * every tracked file outside its list is spoiled, every folder outside it has one name more, git is another, empty repository, and `.lake`
