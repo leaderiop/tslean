@@ -205,7 +205,7 @@ function programText(translation: Translation, modules: readonly TsirModule[], f
   return `${out.join("\n")}\n`
 }
 
-const STRIPPED_ONLY = /strip-only mode|angle-bracket syntax|Unexpected token/
+const STRIPPED_ONLY = /strip-only mode|angle-bracket syntax|Unexpected token|Not a pattern/
 
 const below = (folder: string, path: string): string => path.slice(folder.length).replace(/^\//, "")
 
