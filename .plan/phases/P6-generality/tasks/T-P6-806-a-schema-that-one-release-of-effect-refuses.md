@@ -47,7 +47,7 @@ Compared on 2027-01-01 at da15da2e9, `effect` 4.0.0-rc.117 and 4.1.2, each progr
 | the same for `isMinLength`, `isMinSize`, `isMaxSize`, `isMinProperties`, `isMaxProperties` | loads | `RangeError` |
 | `S.Literal(Str.snakeToCamel("a_"))` | the module fails to load: `TypeError` | loads |
 | `S.Literal(Str.capitalize("\u{10428}x"))`, whose type is `"\u{10400}x"` | accepts only `"\u{10428}x"` | accepts only `"\u{10400}x"` |
-| `S.Number.annotate({ examples: Array.range(1, Infinity) })` | `RangeError` | `RangeError` |
+| `S.Number.annotate({ examples: Array.range(1, 1_099_511_627_776) })` | `RangeError` | `RangeError` |
 | `S.Literal(Str.trim("\u00a0a"))`, whose type is the text with the space | accepts only `"a"` | accepts only `"a"` |
 
 `toUpperCase` and `toLowerCase` give another text than their type for a letter that only Node or only TypeScript has in its table. `uncapitalize` differs between the releases in the same way as `capitalize`. `withArrayLengthConstraints`, which was in this table, is declared in neither release, so no typed program calls it. The wider condition of `Schema.Record` belongs to T-P6-802.
