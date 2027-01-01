@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 157 |
-| `claimed` | 16 |
+| `claimed` | 15 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1090 |
+| `done` | 1091 |
 | `dropped` | 37 |
 | **total** | **1318** |
 
@@ -1068,7 +1068,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-593](phases/P6-generality/tasks/T-P6-593-every-boundary-of-a-theorem-is-on-the-screen.md) | The screen of `verify` leaves out that the model may have stopped where Node goes on | process | S | ★ | — |  | `done` | obj-O9 |
 | [T-P6-594](phases/P6-generality/tasks/T-P6-594-the-recorder-reads-paths-behind-the-wall.md) | The recorder knows which file a program behind the wall read, so such a test can be taken from its record | process | M | ★ | T-P6-472, T-P6-479 |  | `done` | obj-O1 |
 | [T-P6-595](phases/P6-generality/tasks/T-P6-595-gate-readers-after-each-suite.md) | The gate asks for the readers of data files after each suite, not only at its end | process | S |  | — |  | `done` | obj-O7 |
-| [T-P6-596](phases/P6-generality/tasks/T-P6-596-what-the-body-of-a-predicate-proves.md) | A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption | front | S |  | T-P6-592 |  | `claimed` | obj-O1 |
+| [T-P6-596](phases/P6-generality/tasks/T-P6-596-what-the-body-of-a-predicate-proves.md) | A type predicate whose body proves it by `typeof` and a literal, or by `Array.isArray`, is no assumption | front | S |  | T-P6-592 |  | `done` | obj-O1 |
 | [T-P6-597](phases/P6-generality/tasks/T-P6-597-results-that-are-records-compared.md) | A function whose result is a record is compared with Node by its value, not only for whether it throws | drt | S |  | T-P6-573 |  | `done` | obj-O5 |
 | [T-P6-598](phases/P6-generality/tasks/T-P6-598-a-deep-value-needs-no-stack.md) | A value that is some hundred levels deep is compared like any other: no walk over a value uses the stack, and no run waits for a lost answer or ends in a stack overflow | process | M | ★ | — |  | `done` | obj-O2 |
 | [T-P6-599](phases/P6-generality/tasks/T-P6-599-no-test-is-lost-in-a-join.md) | What a join or a rebase loses, a test or a line of main, stands on a list that whoever rebases reads | process | M | ★ | — |  | `done` | obj-O7 |
