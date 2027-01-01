@@ -68,5 +68,5 @@ Accepted, with an entry in the report, as for `paths`; no refusal. `bundler` say
 - **Count:** of eleven projects (six of qadi, five from outside) only tempo has something new, its imports without an ending. Two recordings change, by the entry and the content hash alone.
 
 ### 2027-01-01T16:57Z · obj-O5 · review, and a new head by a rebase
-- **Review:** yes of a868d9042a7000864 for 10ddd1a8f. Since then only rebased, to 27ad42600, on the repaired head of T-P6-826. It lands with that and with T-P6-842, which answers his question about `fileKinds`.
+- **Review:** yes of a868d9042a7000864 for 10ddd1a8f. Since then only rebased, to e3900ee43, on the repaired head of T-P6-826. It lands with that and with T-P6-842, which answers his question about `fileKinds`.
 - **Known, small:** for a file with `require` beside `export` the way out says "with `import` and `export` alone". A `.cts` file also needs another ending, and a `.ts` in a folder of `"type": "commonjs"` another `type`.

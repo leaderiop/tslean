@@ -80,7 +80,7 @@ Who asks it: `lower/exports-object.ts` (whether an export is a member of an obje
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
 ### 2027-01-01T16:57Z · obj-O5 · the kind comes from the syntax under `preserve`
-- **Did:** under `preserve` `fileKinds` goes by what stands in the file, as the compiler does; a file with both forms is `unknown`. The four places that ask it did not change. Branch tsl/T-P6-842 = fdab2adbe, with T-P6-826 and T-P6-835 under it.
+- **Did:** under `preserve` `fileKinds` goes by what stands in the file, as the compiler does; a file with both forms is `unknown`. The four places that ask it did not change. Branch tsl/T-P6-842 = 4800c6175, with T-P6-826 and T-P6-835 under it.
 - **The two wrong programs** are refused, as under `module: commonjs`; each row runs Node.
 - **The table is complete** and a test: ten settings of `module`, three values of `type`, TypeScript and JavaScript. Left out are files that Node loads under none of them (`exports` in a `.mjs`, `import.meta` in a `.cts`).
 - **JavaScript by hand** under `preserve` in a `.mjs` counts as an ES module still; Node does not load it.
