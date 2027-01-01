@@ -3,7 +3,7 @@ id: T-P6-816
 title: "The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T10:01Z
 size: S
@@ -107,3 +107,14 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 - The second generator must now name its place. The old words, "in the queue", were also true of "next in the queue; measuring ...".
 - Both files green as a whole (91 and 65). Review: ab8aa09ce4c03d8c2, yes.
 - Regenerated artifacts: none
+
+### 2027-01-01T16:51Z · obj-O7-rev-421 (reviewer) · review → done (8b3707f1a)
+- **Read:** the whole change of the wall, the documents and CCR-EL-846. No finding is left. The files of the wall and its tests are the same in 8dc2a627f, where I gave my yes, and in 8b3707f1a.
+- **My first yes, for the documents (305e0adbb), missed a fault:** they changed component 013 without a change record. CCR-EL-846 names it now.
+- **Run by me on the wall:** 630 calls killed on two earlier heads, and no program went on; with the old wall 19 of 60 did. On 8dc2a627f `lean-wall-trial.test.ts` and `wall-arm-workflow.test.ts`, 60 green and 1 skipped, and the spec checks. I did not run the real `verify` on that head; the gate did.
+- **Run 53159914708 on GitHub, looked at by me:** four jobs green, x86-64 and AArch64, the real `verify` on both. It is of 5c2c694c0 and the job, so it does not cover what came after it in `adapter.ts` (6f3ac8247 on the author's branch). `wall-arm.yml` runs again after the push; until then that part was seen on x86-64 only.
+- **Gate of landing place 1 on fcb6efef2** (tree 23d58a8e5), 16:50 to 17:41 local time: green, 33 checks. cli 129 files, 3,169 tests and 1 skipped, with `lean-wall.test.ts` and `lean-wall-trial.test.ts` run and not reused; front 412 files, 24,087 tests; translate 468 files, 5,906 tests; drt 51 files, 1,114 tests and 1 skipped. The stress part of front is not in these numbers.
+- **Red first in that gate, green in its own repeat alone:** `tests/heavy-queue.test.ts`, the row of two generators, and `tests/pipe-11-lean-run.test.ts`, which waited for a real build in the same tree; its repair comes in a later round.
+- **8b3707f1a** is fcb6efef2 put on today's main; nothing outside `.plan` differs.
+- **Not in this merge: the repair of the row of the queue (a49ba44da).** The notes above say that the row is repaired; that commit follows in the next round, with a task of landing place 2. I read it, without a finding: the row is green with each reading slowed by 700 ms, and red when `mayStart` lets a second generator start. Until it lands the row can go red again on a machine under load.
+- **Not run:** `pnpm check` (the sentinel, §9.2); mutation tests.
