@@ -3,9 +3,9 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it, vi } from "vitest"
-import { canSpoil, DECLARED, declaredList, HELD, keysOf, startViews } from "../scripts/lib/declared-inputs.mjs"
-import { FIRST_RED, readRecord, redOutputsOf, SKIPPED, worktree } from "../scripts/lib/test-record.mjs"
-import { commit, DATA, environment, GIT, LEAF, linux, out, pathWithTools, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
+import { canSpoil, HELD, keysOf, startViews } from "../scripts/lib/declared-inputs.mjs"
+import { dropRecord, FIRST_RED, lookUp, MAX_AGE_MS, readRecord, redOutputsOf, SKIPPED, sharedPart, settingsOf, worktree } from "../scripts/lib/test-record.mjs"
+import { commit, DATA, environment, GIT, LEAF, linux, type Options, out, pathWithTools, put, REPO, root, shape, start as startAny, store, test, useRepository } from "./support/reuse-repository.ts"
 
 /**
  * The test files that have a key by a declaration (T-P6-409, scripts/lib/declared-inputs.mjs), in the small repository of the reuse. The
@@ -23,56 +23,9 @@ const at = (file: string, how: object) => ({ select: only(file), declared: { [fi
 const list = (...reads: string[]) => ({ reads: ["package.json", ...reads] })
 /** The one output of a red run that is kept. */
 const kept = () => readFileSync(path.join(redOutputsOf(store), readdirSync(redOutputsOf(store))[0]!), "utf8")
+/** As the full check of main does it: the run that makes a result proves its list too. */
+const start = (options: Options = {}) => startAny({ prove: true, ...options })
 const GREEN = { green: true, counts: { passed: 1, failed: 0, skipped: 0 } }
-
-describe("the declarations", () => {
-  it("are of test files that are there, and each path of a list too", () => {
-    const tree = worktree(REPO)
-    for (const [file, how] of Object.entries(DECLARED)) {
-      expect(existsSync(path.join(REPO, file)), file).toBe(true)
-      if ("reads" in how) expect(declaredList(REPO, tree, file, how).looks, file).toEqual(expect.arrayContaining([file, "scripts/run-check.mjs", "packages/cli/package.json"]))
-    }
-    const { looks } = declaredList(REPO, tree, "tests/test-reuse.test.ts", DECLARED["tests/test-reuse.test.ts"] as { reads: string[] })
-    for (const program of ["git", "systemd-run", "systemctl", "busctl"]) expect(looks.some((name) => name.endsWith(`/${program}`)), program).toBe(true)
-    expect(() => declaredList(REPO, tree, "tests/heavy-queue.test.ts", { reads: ["scripts/gone.mjs"] })).toThrow("scripts/gone.mjs is declared for tests/heavy-queue.test.ts and is not there")
-  })
-
-  it("name a script that a listed one starts by its place beside it: no import says so (red 980c474f0, T-P6-729)", async () => {
-    const tree = worktree(REPO)
-    // For the lanes of a complete check. These tests run `--tests-only`, `--vitest-only`, or one step of their own.
-    const never = ["scripts/lib/step-child.mjs"]
-    const missing = new Set<string>()
-    let started = 0
-    for (const [file, how] of Object.entries(DECLARED)) {
-      if (!("reads" in how)) continue
-      // What is only `there` is not loaded from here, so it starts nothing beside it. Its text is no input of this file either.
-      const { looks } = declaredList(REPO, tree, file, { reads: how.reads })
-      for (const script of looks.filter((name: string) => /^scripts\/.*\.mjs$/.test(name))) for (const [, to] of readFileSync(path.join(REPO, script), "utf8").matchAll(/import\.meta\.dirname, "([^"]+\.(?:mjs|c))"/g)) {
-        started += 1
-        const place = path.join(path.dirname(script), to!)
-        if (!looks.includes(place) && !never.includes(place)) missing.add(`${script} starts ${place}`)
-      }
-    }
-    expect(started).toBeGreaterThan(20)
-    expect([...missing]).toEqual([])
-  })
-
-  it("name a script with all that it imports, and no script that these tests never load (T-P6-622)", () => {
-    const tree = worktree(REPO)
-    const { looks } = declaredList(REPO, tree, "tests/heavy-queue.test.ts", { reads: ["scripts/run-check.mjs"] })
-    expect(looks).toEqual(expect.arrayContaining(["scripts/run-check.mjs", "scripts/lib/test-reuse.mjs", "scripts/lib/marks.mjs", "packages/cli/src/lean/toolchain.ts"]))
-    for (const [file, how] of Object.entries(DECLARED)) {
-      if (!("reads" in how)) continue
-      const list = declaredList(REPO, tree, file, how)
-      for (const other of ["scripts/lib/gate-rules.mjs", "scripts/tsl-census-generality.mjs", "scripts/check-steps/10-plan-lint.mjs"]) expect(list.looks, file).not.toContain(other)
-      expect(list.lists, file).not.toContain("scripts")
-      const ours = list.looks.filter((name) => /^packages\/(?:front|tsir)\/src\//.test(name))
-      // One makes the lists of all, the other runs Lean's cache through the support of packages/translate.
-      const needs: Record<string, RegExp> = { "tests/declared-inputs.test.ts": /./, "tests/test-reuse-answers.test.ts": /^packages\/tsir\// }
-      expect(ours.filter((name) => !needs[file]?.test(name)), `${file} is a test of the tools: it reads nothing of these packages (T-P6-720)`).toEqual([])
-    }
-  })
-})
 
 describe.runIf(linux)("what the system says about walls is in the key of who read the code of the wall and looked for its program (T-P6-823)", () => {
   const WALLED = "packages/p/src/wall.ts"
@@ -99,15 +52,6 @@ describe.runIf(linux)("what the system says about walls is in the key of who rea
     await start(how)
     writeFileSync(setting, "3")
     expect(shape(await start(how))).toMatchObject(reused)
-  })
-
-  it("the tests of the wall are among them, and each limit without which there is none", () => {
-    const file = "packages/cli/test/kept-library.test.ts"
-    const marks = (looks: string[]) => JSON.stringify(keysOf(worktree(REPO), "shared", undefined).marks({ file, looks, lists: [] }))
-    const wall = marks(["/usr/bin/bwrap", "packages/cli/src/lean/wall.ts"])
-    for (const name of ["user", "mnt", "pid", "net", "ipc", "uts", "cgroup"]) expect(wall).toContain(`max_${name}_namespaces`)
-    expect(marks(["packages/cli/src/lean/wall.ts"])).not.toContain("namespaces")
-    expect(marks(["/usr/bin/bwrap"])).not.toContain("namespaces")
   })
 })
 
@@ -173,7 +117,6 @@ describe.runIf(linux)("a reason that is waived", () => {
     expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [DATA] })
     expect(shape(await start(how))).toEqual({ vitest: [], reused: [], alone: [DATA] })
     expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining(SKIPPED) })
-    for (const [file, how] of Object.entries(DECLARED)) expect("waives" in how ? how.waives : [], file).not.toContain(SKIPPED)
   })
 
   it("waives no other one", async () => {
@@ -520,5 +463,109 @@ ${body}`)
       clear()
       expect(existsSync(view)).toBe(false)
     }, { timeout: 20_000, interval: 100 })
+  })
+})
+
+describe.runIf(linux && canSpoil())("a list written by hand that is not proved yet (T-P6-849)", () => {
+  const branch = (options: object) => startAny({ prove: false, ...options } as Options)
+  const filesOf = (ending: RegExp) => readdirSync(path.join(store, DATA.replaceAll("/", "__"))).filter((name) => ending.test(name))
+  const PROVED = /^[0-9a-f]{64}\.[0-9a-f]{64}\.json$/
+  const WAITS = /\.unproved\.json$/
+  /** The test notes each of its runs beside the repository, where no view lies over it. */
+  const noting = (body: string) => {
+    const notes = path.join(path.dirname(root), "runs")
+    test(DATA, `  fs.appendFileSync(${JSON.stringify(notes)}, "1")\n${body}`)
+    return () => (existsSync(notes) ? readFileSync(notes, "utf8").length : 0)
+  }
+  const how = at(DATA, list(FIXTURES)) as object
+  const short = at(DATA, list("packages/p/src/")) as object
+  const ASKS_ONLY = `  expect(fs.existsSync("${FIXTURES}in.json")).toBe(true)`
+
+  it("runs once; who wants its result makes the second run alone, and then everybody reuses it", async () => {
+    const runs = noting("  expect(1).toBe(1)")
+    expect(shape(await branch(how)).alone).toEqual([DATA])
+    expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([1, 0, 1])
+    put("packages/q/other.txt", "not declared")
+    expect(shape(await branch(how)).alone).toEqual([DATA])
+    expect(out).toContainEqual(expect.stringMatching(/ green at [0-9a-f]{40}(?: with changes)?, and \d+ms here a second time with nothing but its declared list/))
+    expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([2, 1, 0])
+    expect(shape(await branch(how))).toEqual({ vitest: [], reused: [DATA], alone: [] })
+    expect(runs()).toBe(2)
+  })
+
+  it("is not green for the reader of the worktrees on older commits, which share the store", async () => {
+    await branch(how)
+    // `lookUp` of test-record.mjs is that reader: the change did not touch it.
+    const tree = worktree(root)
+    const keyOf = keysOf(tree, sharedPart(root, environment()), settingsOf(tree), { [DATA]: list(FIXTURES) } as never)
+    const waiting = JSON.parse(readFileSync(path.join(store, DATA.replaceAll("/", "__"), filesOf(WAITS)[0]!), "utf8"))
+    expect(keyOf(waiting), "it asks for the same key").toBe(waiting.key)
+    expect(lookUp(store, DATA, tree, keyOf).record).toBeUndefined()
+    expect(readRecord(store, DATA)).toMatchObject({ key: null, none: expect.stringContaining("not proved yet") })
+  })
+
+  it("belongs to its key: with another text in a file of the list nothing is half proved", async () => {
+    const runs = noting("  expect(1).toBe(1)")
+    await branch(how)
+    put(`${FIXTURES}more.json`, "9\n")
+    await branch(how)
+    expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([2, 0, 2])
+  })
+
+  it("two that want the proof at once each run the test, and one whole record is left; a torn result is none", async () => {
+    const runs = noting("  expect(1).toBe(1)")
+    await branch(how)
+    const both = await Promise.all([branch(how), branch(how)])
+    expect(both.map((each) => shape(each).alone)).toEqual([[DATA], [DATA]])
+    expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([3, 1, 0])
+    expect(shape(await branch(how)).reused).toEqual([DATA])
+
+    put(`${FIXTURES}more.json`, "9\n")
+    await branch(how)
+    const place = path.join(store, DATA.replaceAll("/", "__"), filesOf(WAITS)[0]!)
+    const text = readFileSync(place, "utf8")
+    writeFileSync(place, text.slice(0, text.length / 2))
+    await branch(how)
+    expect([runs(), filesOf(PROVED).length], "the first run again").toEqual([5, 1])
+  })
+
+  it("whose proof is red: no key for anybody, the log names the run that was green, and vitest judges the file", async () => {
+    test(DATA, ASKS_ONLY)
+    commit("2")
+    expect(shape(await branch(short)).alone, "the spoiled file is there").toEqual([DATA])
+    const { commit: made } = JSON.parse(readFileSync(path.join(store, DATA.replaceAll("/", "__"), filesOf(WAITS)[0]!), "utf8"))
+    put("packages/q/other.txt", "not declared")
+    commit("3")
+    const reuse = await branch(short)
+    expect(shape(reuse)).toEqual({ vitest: [DATA], reused: [], alone: [] })
+    expect(out).toContainEqual(`test-reuse: A LIST BY HAND IS WRONG: ${DATA} is red with nothing but its declared list, so no result of it with these inputs is reused; its first run was at ${made} in ${root}`)
+    expect([filesOf(PROVED), filesOf(WAITS)]).toEqual([[], []])
+    expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([])
+    expect(shape(await branch(short)).vitest, "and not half proved the next time").toEqual([DATA])
+  })
+
+  it("is proved in the full check of main, which is red when the proof is red twice", async () => {
+    const runs = noting(ASKS_ONLY)
+    commit("2")
+    const main = (options: object) => startAny({ ofMain: true, ...options } as Options)
+    const reuse = await main(short)
+    expect(shape(reuse).vitest).toEqual([DATA])
+    expect(runs(), "the first run, and the second one twice").toBe(3)
+    expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([`${DATA} is red: its declared list in scripts/lib/declared-inputs.mjs is not proved, see above`])
+    const again = await main(short)
+    expect(shape(again).vitest, "what was remembered is no answer for main").toEqual([DATA])
+    expect(await again.settle(new Map([[DATA, GREEN]]))).toHaveLength(1)
+    expect(shape(await main(at(DATA, list(FIXTURES, "packages/p/src/")) as object)).alone).toEqual([DATA])
+    expect(filesOf(PROVED).length).toBe(1)
+  })
+
+  it("ends with the records of its file, and with its age", async () => {
+    const runs = noting("  expect(1).toBe(1)")
+    await branch(how)
+    await branch({ ...how, now: Date.now() + MAX_AGE_MS + 60_000 })
+    expect(runs(), "too old: a first run").toBe(2)
+    dropRecord(store, DATA)
+    await branch(how)
+    expect([runs(), filesOf(PROVED).length]).toEqual([3, 0])
   })
 })

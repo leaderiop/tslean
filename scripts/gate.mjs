@@ -412,6 +412,9 @@ const NOTHING_REUSED = /^test-reuse: every test file runs in vitest: (.*)$/m
 /** The line of a suite that ran files again whose inputs were on record, for the shell, the packages or a tool of this run (T-P6-737). */
 const ONLY_SHARED = /^test-reuse: (ONLY .*)$/gm
 
+/** The line of a suite whose second run of a test file showed that the list of its inputs is wrong (T-P6-849). The suite can be green all the same: vitest has judged the file. */
+const WRONG_LIST = /^test-reuse: (A LIST BY HAND IS WRONG: .*)$/gm
+
 /** Has what the check reads changed since `tree`, by a commit or an edit? A result is about the tree it began with, and is none then. */
 function movedSince(check, tree) {
   const edited = git(root, "status", "--porcelain", "-z", "--no-renames").split("\0").filter(Boolean).map((line) => line.slice(3))
@@ -471,6 +474,7 @@ async function runCheck(job, together = new Together()) {
   const again = forTheReader(name, () => whyAgain(job, before, readFileSync(fileOf(name, "log"), "utf8")))
   if (again !== null) say(again)
   for (const [, what] of readFileSync(fileOf(name, "log"), "utf8").matchAll(ONLY_SHARED)) say(`NO REUSE ${name}: ${what}`)
+  for (const [, what] of readFileSync(fileOf(name, "log"), "utf8").matchAll(WRONG_LIST)) say(`${name}: ${what}`)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))
   return moved ? "moved" : full ? null : ok
 }

@@ -8,7 +8,7 @@ import { MAX_START_LOAD } from "../scripts/lib/check-slots.mjs"
 import { startOf } from "../scripts/lib/memory-scope.mjs"
 import { fitsBeside, LEAST_WORKERS, limitHere, MOST_PASSED, roomOf, sizes, workersFor } from "../scripts/lib/file-memory.mjs"
 import { installedPackages } from "../scripts/lib/record-key.mjs"
-import { dailyReason, eachOf, isOfMain, FRESH_TESTS, NET_IS_OPEN, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
+import { CLEAR_MS, dailyReason, eachOf, isOfMain, FRESH_TESTS, NET_IS_OPEN, offReason, resultsOf, turnOn } from "../scripts/lib/test-reuse.mjs"
 import { AGAIN_MS, isOverdue, LATE_MS, noteWrong, readNet, writeNet } from "../scripts/lib/net.mjs"
 import { ALL, commit, DATA, dir, environment, GIT, git, green, LEAF, LEAN, linux, names, type Options, out, PACKAGE, pathWithTools, put, recorded, root, shape, start as startAs, store, test, useRepository } from "./support/reuse-repository.ts"
 import { outputOf } from "./support/run-command.mjs"
@@ -1090,13 +1090,29 @@ if (how === "one more") it("one more", () => {})
     })
   })
 
-  it("a check removes the records that are too old", async () => {
+  it("a check removes the records that are too old, once an hour (T-P6-849)", async () => {
     const old = path.join(store, "packages__p__test__gone.test.ts", "x.json")
-    mkdirSync(path.dirname(old), { recursive: true })
-    writeFileSync(old, "")
-    utimesSync(old, 1, 1)
-    await start({ select: () => false })
-    expect(existsSync(old)).toBe(false)
+    const age = () => {
+      mkdirSync(path.dirname(old), { recursive: true })
+      writeFileSync(old, "")
+      utimesSync(old, 1, 1)
+    }
+    const left = async () => {
+      await start({ select: () => false })
+      return existsSync(old)
+    }
+    age()
+    expect(await left()).toBe(false)
+    age()
+    expect(await left(), "done less than an hour ago").toBe(true)
+    const note = path.join(store, "cleared")
+    const before = (Date.now() - CLEAR_MS - 1000) / 1000
+    utimesSync(note, before, before)
+    expect(await left()).toBe(false)
+    // A clock that was put back: the note of the future does not stop it for ever.
+    age()
+    utimesSync(note, before + 3 * CLEAR_MS / 1000, before + 3 * CLEAR_MS / 1000)
+    expect(await left()).toBe(false)
   })
 
   it("a file OFF that nobody can read is off too", () => {

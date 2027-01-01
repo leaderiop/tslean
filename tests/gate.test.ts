@@ -72,6 +72,15 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(gate().out.match(/^gate: NO REUSE.*$/gm)).toEqual(["gate: NO REUSE b: ONLY the environment (TZ) differs: 80 files have a green record with the same inputs"])
   })
 
+  it("says in its own lines that a list by hand was shown to be wrong, however green the suite is (T-P6-849)", () => {
+    const { dir, gate } = world({ "a/x": "1", "b/x": "1" })
+    const line = "A LIST BY HAND IS WRONG: tests/t.test.ts is red with nothing but its declared list, so no result of it with these inputs is reused; its first run was at 1234 in /w"
+    writeFileSync(path.join(dir, "uses-b"), `test-reuse: ${line}\n  + test-reuse: ${line}`)
+    const { out } = gate()
+    expect(out.match(/^gate: .*A LIST BY HAND.*$/gm)).toEqual([`gate: b: ${line}`])
+    expect(out).toMatch(/^gate: green {2}b/m)
+  })
+
   it("says the most memory of a check beside its time, green or red, and nothing where the check does not say it (T-P6-709)", () => {
     const { dir, gate } = world({ "a/x": "1", "b/x": "1", "shared/x": "1" })
     const use = (who: string, most: number, limit: number) => `${who}: ${describeUse({ peak: most, held: 1 }, limit)}`

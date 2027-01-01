@@ -13,8 +13,8 @@
  * A LIST WRITTEN BY HAND CAN BE WRONG, so no run gives a key that does not prove it: the file runs in a view of the worktree in which
  * every tracked file outside its list is spoiled, every folder outside it has one name more, git is another, empty repository, and `.lake`
  * is empty (`startViews`). Is a path missing on the list, the run is red there, the file goes to vitest, and it has no key. A spoiled file is
- * still there, and a file that git ignores is not spoiled, so each time it runs a second time, in a view that has nothing but the list and the
- * installed packages. NOT SEEN is an answer that is the same without the file, with a spoiled one and with the right one, and other for a further
+ * still there, and a file that git ignores is not spoiled, so it runs a second time, in a view that has nothing but the list and the
+ * installed packages: before the result is reused, and not when it is made (T-P6-849, `unproved.mjs`). NOT SEEN is an answer that is the same without the file, with a spoiled one and with the right one, and other for a further
  * text; and a file outside the repository that `outside` does not name.
  *
  * A tool that compares the times of files with the clock is red under another date (`test-record-clock.mjs`). With `clock: true` that is no reason
@@ -106,12 +106,13 @@ export const DECLARED = {
     there: ["gate", "gate-together", "run-generators", "spec-changes", ...["file-time", "gate-paths", "gate-places", "gate-rebase", "handed-over", "left-files", "main-lock", "package-store", "required-tools", "spec-changes", "stress-lane"].map((name) => `lib/${name}`)].map((name) => `scripts/${name}.mjs`),
     clock: true,
   },
+  "tests/declared-inputs.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
   "tests/test-reuse-modules.test.ts": { reads: TOOLS, clock: true },
 }
 // It makes the list of each file that has one, so each path of these lists has to be there for it too, and asks of the others whether they are there.
 const LISTED = Object.keys(DECLARED).filter((file) => DECLARED[file].reads !== undefined)
-DECLARED["tests/declared-inputs.test.ts"] = { reads: [...new Set(LISTED.flatMap((file) => [file, ...DECLARED[file].reads]))], there: Object.keys(DECLARED).filter((file) => !LISTED.includes(file)), clock: true }
+DECLARED["tests/declarations.test.ts"] = { reads: [...new Set(LISTED.flatMap((file) => [file, ...DECLARED[file].reads]))], there: Object.keys(DECLARED).filter((file) => !LISTED.includes(file)), clock: true }
 
 /** Read outside the repository by git, pnpm and the shell. Of a traced file the tracer knows these. */
 const outside = (home = os.homedir()) => ["/etc/gitconfig", "/etc/gitattributes", "/etc/npmrc", "/etc/passwd", ...[".gitconfig", ".npmrc", ".config/git/config", ".config/git/ignore", ".config/git/attributes", ".config/pnpm/rc", ".config/pnpm/config.yaml"].map((name) => path.join(home, name))]
@@ -388,11 +389,17 @@ export function startViews(root, directory, textOf = () => SPOILED) {
   }
 }
 
+/** The record that a proof gives: the result of the first run, with its times, so that a mark or an age that ends that run ends the record too. */
+const ofFirst = (made, { key, startedAt, endedAt, root, commit }) => (made.key === key ? { ...made, startedAt, endedAt, root, commit } : { ...made, none: "an input changed after its first run", key: null })
+
 /**
  * Runs a file that is declared with `reads` in its view, and returns its record as `measure` does. A skipped test may be one that cannot
  * run in a view: then there is no key.
+ *
+ * `prove: false`: only the first run, and the record says that it is `unproved` (./unproved.mjs). `half`: such a result with these inputs, so only the second run is left. `twice`: a second run that is red
+ * is made once more, for who turns red by it. Of a red second run, `refutes` says whose first run it was.
  */
-async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, table, kills, limitMs, firstRed }) {
+async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, table, kills, limitMs, firstRed, prove = true, half = null, twice = false }) {
   const harm = harmSince(kills)
   // Before the view is made: it holds the texts of now, and a change after this moment ends the key.
   const startedAt = Date.now()
@@ -411,7 +418,9 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
     }
   }
   const none = []
-  let run = await inView({}, declared.clock !== true)
+  // The first run has proved its own list, and no other.
+  const first = half !== null && JSON.stringify([half.looks, half.lists]) === JSON.stringify([list.looks, list.lists]) ? half : null
+  let run = first === null ? await inView({}, declared.clock !== true) : { green: true, retried: 0, ms: first.ms, counts: first.counts, memory: first.memory }
   if (!run.green && declared.clock !== true && run.spent === null) {
     none.push(FIRST_RED)
     firstRed?.(firstRedOf(file, run))
@@ -420,19 +429,23 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   const read = { ...list, installed: [], seen: new Map(), startedAt }
   if (!run.green) return { file, red: run.output.slice(-4000), output: run.output, ending: endingOf(run), spent: run.spent, ms: run.ms, read }
   const { ms, counts } = run
-  const gone = await inView({ gone: true }, false)
+  const proves = prove || first !== null
+  const isProof = (one) => one.green && JSON.stringify(one.counts) === JSON.stringify(counts)
+  let gone = proves ? await inView({ gone: true }, false) : { green: true, spent: null, counts, retried: 0 }
+  if (twice && gone.spent === null && !isProof(gone)) gone = await inView({ gone: true }, false)
   // That it did not end, or left a process alive, says nothing about its list.
   if (gone.spent !== null) return { file, red: gone.output.slice(-4000), output: gone.output, ending: endingOf(gone), spent: gone.spent, ms: ms + gone.ms, read }
-  if (!gone.green || JSON.stringify(gone.counts) !== JSON.stringify(counts)) return { file, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ending: endingOf(gone), ms: ms + gone.ms, read }
+  if (!isProof(gone)) return { file, refutes: first ?? { root, commit: commitOf(root) }, red: `red without the files outside its declared list\n${gone.output.slice(-4000)}`, output: gone.output, ending: endingOf(gone), ms: ms + gone.ms, read }
   if (run.retried + gone.retried > 0) none.push("a test was green only at a later try")
   // The files beneath showed through, or files of the list were missing: neither run says what the list is worth.
   if (!whole) none.push("its view was changed while it ran")
   if (counts.skipped > 0) none.push("a test is skipped where the other files are spoiled")
   if (worktree(root).names("") !== names) none.push("the names in the root changed while it ran")
   const memory = Math.max(run.memory ?? 0, gone.memory ?? 0) || undefined
-  // `provedMs`: the second run holds a place as long as the first, so the output names it (T-P6-719).
+  // `provedMs`: the second run holds a place as the first one does, so the output names it (T-P6-719).
   const record = { file, counts, ms, provedMs: gone.ms, memory, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }
-  const keyed = record.none === null ? withKey(root, record, { shared, texts }, table) : record
+  const made = record.none === null ? withKey(root, record, { shared, texts }, table) : record
+  const keyed = made.key === null || (proves && first === null) ? made : first === null ? { ...made, unproved: true } : ofFirst(made, first)
   const harmed = harm() // the last question: every run is over
   return harmed === null ? keyed : { ...keyed, harmed }
 }

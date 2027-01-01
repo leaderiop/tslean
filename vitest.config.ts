@@ -718,6 +718,7 @@ export const SPAWNING_TESTS = [
   "tests/step-record.test.ts",
   "tests/stryker-lean-skip.test.ts",
   "tests/test-record.test.ts",
+  "tests/declarations.test.ts",
   "tests/declared-inputs.test.ts",
   "tests/test-reuse.test.ts",
   "tests/test-reuse-answers.test.ts",
