@@ -1,3 +1,4 @@
+import { matcherFunction } from "../adapters/effect-match.ts"
 import { realpathSync } from "node:fs"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { isAbsolute, relative } from "node:path"
@@ -1684,6 +1685,8 @@ interface FunctionHooks {
   readonly body: (params: TsirFunction["params"]) => LoweredStatements
   /** The parameters, where they are not those of the node: a derived class that writes no constructor takes its base's. */
   readonly parameters?: readonly Node[]
+  /** A parameter that no node writes: the value a `Match.type` is called with. */
+  readonly given?: TsirFunction["params"][number]
   /** The id of a local that the body declares by itself. */
   readonly reserved?: LocalId
   readonly result: TsirType
@@ -1712,6 +1715,11 @@ function lowerFunctionLikeBound(
     reserveLocalId(ctx, self.selfId)
     params.push({ id: self.selfId, name: "self", type: self.selfType })
     paramIds.push(self.selfId)
+  }
+  if (hooks?.given !== undefined) {
+    reserveLocalId(ctx, hooks.given.id)
+    params.push(hooks.given)
+    paramIds.push(hooks.given.id)
   }
   // Before the parameters: one that has its name gets another id, as beside the receiver of a method.
   if (hooks?.reserved !== undefined) reserveLocalId(ctx, hooks.reserved)
@@ -2007,6 +2015,15 @@ function lowerConstDeclarator(
       ctx.diagnostics.push(lowered)
       return [{ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] }]
     }
+    functions.push(lowered.function)
+    pushAll(externals, lowered.externals)
+    return [{ decl: id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) }]
+  }
+  // So is a `Match.type<T>().pipe(…)`, which is a `switch` over its one parameter.
+  const matcher = initializer === undefined ? undefined : matcherFunction(ctx, initializer, nameNode)
+  if (matcher !== undefined) {
+    const lowered = "code" in matcher ? matcher : lowerFunctionLike(ctx, initializer!, name, rel, undefined, isExported(statement), undefined, { ...matcher, parameters: [] })
+    if ("code" in lowered) return [{ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] }]
     functions.push(lowered.function)
     pushAll(externals, lowered.externals)
     return [{ decl: id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) }]

@@ -26,6 +26,12 @@ interface Place {
   readonly list?: CheckerType
 }
 
+/** What the place of a `Match` demands of the result of each arm (`adapters/effect-match.ts`): the checker infers each from the arm itself. */
+const ARMS = new WeakMap<Node, CheckerType>()
+
+/** The arm `fn` gives its result to a place of type `type`. */
+export const placeArm = (fn: Node, type: CheckerType): void => void ARMS.set(fn, type)
+
 const PLACES = new WeakMap<LowerContext, Map<Node, Place | undefined>>()
 
 /** The type demanded of `node` by the place of the call whose callback gives it, or a part of it, back; `undefined` for any other
@@ -105,6 +111,8 @@ function findPlace(ctx: LowerContext, node: Node, placeOf: (call: Node) => Check
     case SyntaxKind.ArrowFunction:
     case SyntaxKind.ReturnStatement: {
       const fn = parent.kind === SyntaxKind.ArrowFunction ? parent : functionAround(ctx, parent)
+      const arm = fn === undefined ? undefined : ARMS.get(fn)
+      if (arm !== undefined) return { own: arm }
       return fn === undefined ? undefined : resultOfCallback(ctx, fn, placeOf)
     }
     default:

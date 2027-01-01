@@ -324,6 +324,44 @@ Rows marked with no fixture use yet (§8) are part of the supported surface and
 carry the same normative force; their negative tests land with their first
 corpus use.
 
+### 4.1 `Match` as a `switch`
+
+A `Match` is read where it is exactly a `switch` over a tag or over literals, in each release that was compared (4.0.0-rc.117, 4.1.2, 4.2.3).
+It becomes the TSIR `switch` and has no Lean of its own.
+
+**Where.** `Match.type<T>().pipe(…)` as the value of a constant of a module, which is a function of one `T`; and `Match.value(x).pipe(…)`
+where its value is returned: after `return`, or as the body of an arrow function, an arm of another `Match` included. `x` is computed once, before
+the arms. Code that the model does not run cannot change such a constant, as it cannot change an arrow function.
+
+**Arms.** `Match.tagsExhaustive({ A: f, … })` as the only step, with an arm for each `_tag` of a union whose every member has one that is one text;
+or `Match.when(l, f)` and `Match.whenOr(l, …, f)`, with `Match.exhaustive` at the end, where each `l` is a text, a boolean, `null` or an integer
+written in place. `whenOr(...names, f)` is read where `names` is a constant written as a list of such literals `as const`. Each `f` is an arrow
+function written in place, with at most one parameter, a name without a type of its own.
+
+**What `Match` does**, the same in the three releases, which `scripts/effect-releases-programs.mjs` runs:
+
+- The first arm that fits gives the value, and the later patterns are not asked. The patterns and the functions are made first, in order.
+- A literal fits by `===`: `NaN` fits nothing, `-0` fits `0`, and `1` does not fit `"1"`. A tag is read through the prototype too.
+- A predicate in `when` fits where it gives exactly `true`, and inside an object pattern where it gives anything but exactly `false`. An absent key
+  fits no pattern, `undefined` neither.
+- `exhaustive`, `tagsExhaustive` and `valueTags` throw `effect/match/Match/exhaustive: absurd` for a value that no arm fits, and `orElseAbsurd`
+  throws `effect/Match/orElseAbsurd: absurd`. The type of the value rules this out; a value from a false claim is a model failure, as in a `switch`.
+- In `tags`, the key `1` fits the tag `1` and the tag `"1"`; `{ __proto__: f }` makes no arm, and `{ ["__proto__"]: f }` makes one.
+
+**Where the releases differ**, and no such form is read:
+
+| Form | 4.0.0-rc.117 | 4.1.2 | 4.2.3 |
+| --- | --- | --- | --- |
+| An array pattern that is longer than the value, its last one `Match.any` | fits | does not | does not |
+| A key of an object pattern that is not enumerable | compared | compared | left out |
+| An arm in `tags` that is `undefined` | `TypeError` | `TypeError` | goes on |
+| Further arguments of a `Match.type` function | reach `when` and `orElse` | reach them | do not |
+| The reads of a `_tag` that is a getter, by `tagsExhaustive` with three arms, for the third | 2 | 2 | 3 |
+
+**Refused**, `TSL-E401` with the reason: every other form, such as a function, an object or an array as a pattern, `tags`, `tag`, `orElse`,
+`orElseAbsurd`, `not`, `option`, `result`, `withReturnType`, `discriminatorsExhaustive`, `valueTags`, a spread of arms, an arm that is a name or a
+method, and a `Match` at any other place. A `_tag` that is a getter is refused as in a `switch` (`TSL-E310`).
+
 ## 5. Services and layers
 
 - **`Context.Service`** declares a service port. The port is a field of the

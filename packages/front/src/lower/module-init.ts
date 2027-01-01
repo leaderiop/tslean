@@ -16,6 +16,7 @@ import { earlyReads, filesThatNeverLoad, type EarlyRead } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf, within } from "./syntax-shape.ts"
 import { inertEvalCall } from "./written-names.ts"
+import { isMatcherFunction } from "../adapters/effect-match-place.ts"
 import { readFunctionAt, type ReadFunction } from "../adapters/effect.ts"
 import { KeyReads } from "./function-through-a-key.ts"
 import { PackageTypes, comesFromPackage } from "./package-types.ts"
@@ -3342,7 +3343,7 @@ class ModuleInitAnalysis {
         const name = (unit.node as unknown as { readonly name: Node }).name
         if (init !== undefined) {
           const bare = strip(init)
-          if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression) return this.hasExpandoProperties(name)
+          if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression || isMatcherFunction(this.adapter, bare)) return this.hasExpandoProperties(name)
         }
         return !this.believe(name, (type) => this.isPrimitive(type))
       }

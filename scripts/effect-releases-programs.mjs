@@ -458,6 +458,59 @@ export function handedPrograms() {
   )
 }
 
+// --- Match --------------------------------------------------------------------
+
+/** What the arms of `Match` do (EL-COMP-011 §4.1): a program, and what each release has to say; `undefined` where the releases differ. */
+const MATCHES = [
+  ["two arms fit, the first wins", '"first"', (M) => M.value("a").pipe(M.when(M.string, () => "first"), M.when("a", () => "second"), M.exhaustive)],
+  ["type: two arms fit", '"first"', (M) => M.type().pipe(M.when(M.string, () => "first"), M.when("a", () => "second"), M.exhaustive)("a")],
+  ["tag with three names", '["A", "B", "C", "else"]', (M) => ["A", "B", "C", "D"].map((_tag) => M.type().pipe(M.tag("A", "B", "C", (x) => x._tag), M.orElse(() => "else"))({ _tag }))],
+  ["a tag twice in one tag / in two arms", "[1, 1]", (M) => [M.value({ _tag: "A" }).pipe(M.tag("A", "A", () => 1), M.exhaustive), M.value({ _tag: "A" }).pipe(M.tag("A", () => 1), M.tag("A", () => 2), M.exhaustive)]],
+  ["tag and then tags with the same name", "1", (M) => M.value({ _tag: "A" }).pipe(M.tag("A", () => 1), M.tags({ A: () => 2 }), M.orElse(() => 3))],
+  ["tag of a value without _tag, null, a text", '["else", "else", "else", "else"]', (M) => [{}, null, "A", undefined].map((v) => M.value(v).pipe(M.tag("A", () => 1), M.orElse(() => "else")))],
+  ["tag read through the prototype", "1", (M) => M.value(Object.create({ _tag: "A" })).pipe(M.tag("A", () => 1), M.orElse(() => "else"))],
+  ["how often a getter _tag is read: by three arms of tag, and by tagsExhaustive of three", undefined, (M) => { let n = 0; const v = { get _tag() { n++; return "C" } }; M.value(v).pipe(M.tag("A", () => 1), M.tag("B", () => 1), M.tag("C", () => 1), M.exhaustive); const a = n; n = 0; M.value(v).pipe(M.tagsExhaustive({ A: () => 1, B: () => 1, C: () => 1 })); return [a, n] }],
+  ["when literal: NaN, 0 and -0, '1' and 1", '["no", "yes", "no", "yes", "yes", "yes"]', (M) => [[NaN, NaN], [0, -0], [1, "1"], [null, null], [undefined, undefined], [1n, 1n]].map(([p, v]) => M.value(v).pipe(M.when(p, () => "yes"), M.orElse(() => "no")))],
+  ["when: a predicate that gives 1", '"no"', (M) => M.value(3).pipe(M.when(() => 1, () => "yes"), M.orElse(() => "no"))],
+  ["when object: predicate returns 0 / undefined", '["yes", "yes"]', (M) => [M.value({ a: 1 }).pipe(M.when({ a: () => 0 }, () => "yes"), M.orElse(() => "no")), M.value({ a: 1 }).pipe(M.when({ a: () => undefined }, () => "yes"), M.orElse(() => "no"))]],
+  ["when object: an absent key against undefined", '"no"', (M) => M.value({}).pipe(M.when({ a: undefined }, () => "yes"), M.orElse(() => "no"))],
+  ["when object: nested, two keys", '"yes"', (M) => M.value({ a: { b: 1 }, c: 2 }).pipe(M.when({ a: { b: 1 }, c: M.number }, () => "yes"), M.orElse(() => "no"))],
+  ["when {}", '["yes", "yes", "no", "no"]', (M) => [{}, [], "a", null].map((v) => M.value(v).pipe(M.when({}, () => "yes"), M.orElse(() => "no")))],
+  ["when array longer than the value, with any", undefined, (M) => M.value([1]).pipe(M.when([1, M.any], () => "yes"), M.orElse(() => "no"))],
+  ["when array shorter than the value", '"yes"', (M) => M.value([1, 2]).pipe(M.when([1], () => "yes"), M.orElse(() => "no"))],
+  ["when object: a key that is not enumerable", undefined, (M) => M.value({ a: 1 }).pipe(M.when(Object.defineProperty({}, "a", { value: 2 }), () => "yes"), M.orElse(() => "no"))],
+  ["orElse gets the value; orElse of a type", "[7, 7]", (M) => [M.value(7).pipe(M.when(1, () => "x"), M.orElse((v) => v)), M.type().pipe(M.when(1, () => "x"), M.orElse((v) => v))(7)]],
+  ["orElse is not called when an arm fits", "0", (M) => { let n = 0; M.value(1).pipe(M.when(1, () => "x"), M.orElse(() => n++)); return n }],
+  ["exhaustive, value outside", "throws Error: effect/match/Match/exhaustive: absurd", (M) => M.value("z").pipe(M.when("a", () => 1), M.exhaustive)],
+  ["exhaustive of a type, value outside", "throws Error: effect/match/Match/exhaustive: absurd", (M) => M.type().pipe(M.when("a", () => 1), M.exhaustive)("z")],
+  ["tagsExhaustive, value outside", "throws Error: effect/match/Match/exhaustive: absurd", (M) => M.value({ _tag: "Z" }).pipe(M.tagsExhaustive({ A: () => 1 }))],
+  ["valueTags, value outside", "throws Error: effect/match/Match/exhaustive: absurd", (M) => M.valueTags({ _tag: "Z" }, { A: () => 1 })],
+  ["orElseAbsurd, value outside", "throws Error: effect/Match/orElseAbsurd: absurd", (M) => M.value("z").pipe(M.when("a", () => 1), M.orElseAbsurd)],
+  ["tagsExhaustive: tag toString / __proto__ / constructor outside", '["effect/match/Match/exhaustive: absurd", "effect/match/Match/exhaustive: absurd", "effect/match/Match/exhaustive: absurd"]', (M) => ["toString", "__proto__", "constructor"].map((_tag) => { try { return M.valueTags({ _tag }, { A: () => 1 }) } catch (e) { return e.message } })],
+  ["tags written { __proto__: f }", '"else"', (M) => { try { return M.value({ _tag: "__proto__" }).pipe(M.tags({ __proto__: () => 1 }), M.orElse(() => "else")) } catch (e) { return e.message } }],
+  ["tags written { ['__proto__']: f }", "1", (M) => M.value({ _tag: "__proto__" }).pipe(M.tags({ ["__proto__"]: () => 1 }), M.orElse(() => "else"))],
+  ["tags: an arm that is undefined", undefined, (M) => M.value({ _tag: "A" }).pipe(M.tags({ A: undefined }), M.orElse(() => "else"))],
+  ["tags: the number 1 and the tag '1'", '["yes", "yes"]', (M) => [1, "1"].map((_tag) => M.value({ _tag }).pipe(M.tags({ 1: () => "yes" }), M.orElse(() => "no")))],
+  ["tag '1' and the number 1", '"no"', (M) => M.value({ _tag: 1 }).pipe(M.tag("1", () => "yes"), M.orElse(() => "no"))],
+  ["value: the arm runs where it is reached", '["arm", "built", "end"]', (M) => { const l = []; const m = M.value("a").pipe(M.when("a", () => { l.push("arm"); return 1 })); l.push("built"); m.pipe(M.exhaustive); l.push("end"); return l }],
+  ["value: guards after the hit", "[]", (M) => { const l = []; M.value("a").pipe(M.when("a", () => 1), M.when(() => { l.push("guard"); return false }, () => 2), M.exhaustive); return l }],
+  ["value: the patterns and handlers are made first, all", '["subject", "make a", "make b", "run b"]', (M) => { const l = []; const h = (n) => (l.push("make " + n), () => { l.push("run " + n); return n }); M.value((l.push("subject"), "b")).pipe(M.when("a", h("a")), M.when("b", h("b")), M.exhaustive); return l }],
+  ["an arm that throws", "throws Error: mine", (M) => M.value("a").pipe(M.when("a", () => { throw new Error("mine") }), M.exhaustive)],
+  ["an arm throws and exhaustive is never called", "throws Error: mine", (M) => { M.value("a").pipe(M.when("a", () => { throw new Error("mine") })); return "no throw" }],
+  ["extra arguments of a type matcher reach when", undefined, (M) => M.type().pipe(M.when("a", (...x) => x.length), M.exhaustive)("a", 1, 2)],
+  ["extra arguments reach tags", "1", (M) => M.type().pipe(M.tags({ A: (...x) => x.length }), M.orElse(() => 0))({ _tag: "A" }, 1, 2)],
+  ["extra arguments reach orElse", undefined, (M) => M.type().pipe(M.orElse((...x) => x.length))("a", 1, 2)],
+  ["what an arm gets in tags: this", '"object A"', (M) => M.value({ _tag: "A" }).pipe(M.tagsExhaustive({ A() { return typeof this + " " + Object.keys(this ?? {}) } }))],
+  ["exhaustive with no arm", "throws Error: effect/match/Match/exhaustive: absurd", (M) => M.value("a").pipe(M.exhaustive)],
+  ["withReturnType, discriminator('kind')", "1", (M) => M.value({ kind: "k" }).pipe(M.withReturnType(), M.discriminator("kind")("k", () => 1), M.exhaustive)],
+  ["whenOr", '["ab", "ab", "else"]', (M) => ["a", "b", "c"].map((v) => M.value(v).pipe(M.whenOr("a", "b", () => "ab"), M.orElse(() => "else")))],
+  ["not", '["a", "not a"]', (M) => ["a", "b"].map((v) => M.value(v).pipe(M.not("a", () => "not a"), M.orElse(() => "a")))],
+]
+
+export function matchPrograms() {
+  return MATCHES.map(([what, expected, program]) => ({ name: "Match", text: `Match: ${what}`, ...(expected === undefined ? {} : { expected }), isIn: () => true, run: ({ Match }) => tried(() => shown(program(Match))) }))
+}
+
 // --- schemas ----------------------------------------------------------------
 
 const FIELD_NAMES = ["a", "b", "_tag", "0", "__proto__", "constructor"]

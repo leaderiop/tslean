@@ -52,8 +52,8 @@ The census's residual 69 `TSL-E103` declarations are classified:
   v0 dialect has no unknown — the refusal names the construct
   (`Schema.Unknown field — the v0 dialect has no unknown`). Standing
   limitation until an opaque/JSON model exists (P2).
-- **Match.type<>().pipe bodies**: refuse `TSL-E214` (object literal / lambda
-  forms) — Effect semantics stay in P5's lane.
+- **Match.type<>().pipe bodies**: Effect semantics, read where they are a
+  `switch` (EL-COMP-011 §4.1).
 - **annotation-site resolution gap**: at some schema-wrapped sites the
   remote type handle serves no `text`, so the alias/ids resolution misses
   and the union re-expands through checker constituents whose members hide

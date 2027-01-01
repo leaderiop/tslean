@@ -405,7 +405,7 @@ export const CODES = {
   "TSL-E401": {
     block: "adapters",
     title: "Effect API outside the admitted surface",
-    hint: "Use a row of EL-COMP-011 §4 in its data-first form (Effect.succeed, fail, sync, map, flatMap, catchTag, catch, result, option, gen, all over a tuple).",
+    hint: "Use a row of EL-COMP-011 §4 in its data-first form (Effect.succeed, fail, sync, map, flatMap, catchTag, catch, result, option, gen, all over a tuple), or a `Match` in the form of its §4.1.",
   },
   "TSL-E402": {
     block: "adapters",

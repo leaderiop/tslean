@@ -101,6 +101,12 @@ describe("effect-releases", () => {
     }
   })
 
+  it("finds an arm of `Match` that fits another value, in one release and in both (T-P6-825)", () => {
+    const { Match } = installed as { readonly Match: any }
+    const wrong = changed("Match", { whenOr: (...given: readonly unknown[]) => Match.when(given[0], given.at(-1)) })
+    for (const releases of [[installed, wrong], [wrong, wrong]]) expect(compareReleases(releases, { programs: 0 }).unknown.map(({ text }) => text)).toEqual(["Match: whenOr"])
+  })
+
   it("finds a schema that takes another value", () => {
     const wrong = changed("Schema", { NonEmptyArray: installed["Schema"].Array })
     expect(names(compareReleases([installed, wrong], { programs: 200 }).unknown)).toEqual(["a random schema"])

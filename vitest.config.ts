@@ -336,6 +336,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/flag-dependent-types.test.ts",
   "packages/translate/test/effect-callback-parameter.test.ts",
   "packages/translate/test/effect-row-flows.test.ts",
+  "packages/translate/test/effect-match.test.ts",
   "packages/translate/test/effect-callback-body.test.ts",
   "packages/translate/test/exact-prototype-keys.test.ts",
   "packages/translate/test/getter-of-a-variant.test.ts",

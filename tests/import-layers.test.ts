@@ -36,14 +36,14 @@ const LAYERS: Layers = {
   scope: { files: ["lower/context.ts", "lower/expr/lowered.ts", "lower/lowered-statements.ts"], below: ["values", "source", "types"] },
   questions: {
     files: [
-      "adapters/async.ts", "adapters/json.ts", "lower/call-flows.ts", "lower/claimed-results.ts", "lower/closure.ts", "lower/unknown-uses.ts",
+      "adapters/async.ts", "adapters/effect-match-place.ts", "adapters/json.ts", "lower/call-flows.ts", "lower/case-label.ts", "lower/claimed-results.ts", "lower/closure.ts", "lower/unknown-uses.ts",
       ...["absentable", "call-claims", "callback-place", "checker-types", "compound-assignment", "constant-value", "date-operand", "demanded-type", "eq", "from-entries", "landing", "lib-const", "lit", "member-sources", "member-symbols", "narrowing", "object-type", "open-record", "origins", "own-parameters", "present", "regex", "spread-merge", "syntax", "this", "to-string", "total-pure", "type-facts", "unknown-elements", "wider-record"].map((name) => `lower/expr/${name}.ts`),
     ],
     below: ["values", "source", "types", "ownership", "scope"],
   },
   expressions: {
     files: [
-      "adapters/await.ts", "adapters/effect.ts", "lower/default-params.ts", "lower/expr.ts", "lower/gen.ts", "lower/patterns.ts",
+      "adapters/await.ts", "adapters/effect-match.ts", "adapters/effect.ts", "lower/default-params.ts", "lower/expr.ts", "lower/gen.ts", "lower/patterns.ts",
       ...["arguments", "array", "assume-cast", "binary", "call", "class-members", "cond", "ext-call", "field", "index-read", "lambda", "lib-call", "lower", "math-call", "object", "str-concat", "type-test", "unary", "union-key", "var", "yield-star"].map((name) => `lower/expr/${name}.ts`),
     ],
     below: ["values", "source", "types", "ownership", "scope", "questions"],

@@ -929,7 +929,7 @@ export function elementWrite(xs: number[]): number { xs[0] = 1; return xs.length
 
 ### TSL-E401: Effect API outside the admitted surface
 
-Instead: Use a row of EL-COMP-011 §4 in its data-first form (Effect.succeed, fail, sync, map, flatMap, catchTag, catch, result, option, gen, all over a tuple).
+Instead: Use a row of EL-COMP-011 §4 in its data-first form (Effect.succeed, fail, sync, map, flatMap, catchTag, catch, result, option, gen, all over a tuple), or a `Match` in the form of its §4.1.
 
 ```ts
 export const e401 = (): Effect.Effect<never> => Effect.die("boom")

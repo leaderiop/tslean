@@ -9,6 +9,9 @@ import { saysAbsent, withItsTexts } from "./expr/unknown-elements.ts"
 import { isMaybeTextList } from "@ts-lean/tsir/builtins"
 import { recordWrittenValue } from "./receiver-mutation.ts"
 import { forAwaitRefusal } from "../adapters/async.ts"
+import { lowerReturnedMatch } from "../adapters/effect-match.ts"
+import { caseLabel } from "./case-label.ts"
+import type { LabelValue } from "./case-label.ts"
 import { completesNormally } from "../tsir-completion.ts"
 import type { LoweredStatements } from "./lowered-statements.ts"
 import { identifierText, isDiagnostic, refuseStmt, span, typeAt } from "./lowered-statements.ts"
@@ -510,6 +513,8 @@ function isSynthesized(ref: string): boolean {
 /** `return e` (or an expression body `=> e`): an update that is the whole
  * value runs first, and the temp holding its value is returned (T-P0-61). */
 function lowerReturnValue(ctx: LowerContext, expression: Node): LoweredStatements {
+  const matched = lowerReturnedMatch(ctx, skipParentheses(expression))
+  if (matched !== undefined) return matched
   const hoisted = lowerUpdateValue(ctx, expression)
   if (hoisted !== undefined && "code" in hoisted) return hoisted
   if (hoisted !== undefined) return [...hoisted.stmts, { k: "return", value: hoisted.value }]
@@ -797,8 +802,6 @@ function lowerSwitch(ctx: LowerContext, node: Node): LoweredStatements {
   }
 }
 
-type LabelValue = string | number | boolean | null
-
 /** The clauses of a `switch`, read into the TSIR's cases (tested in order, the first that holds the value runs) and its one
  * `default` slot (read after every case).
  *
@@ -853,36 +856,6 @@ function lowerSwitchCases(ctx: LowerContext, scrutinee: TsirExpr, clauses: reado
   if (labels.length > 0 || withDefault) close([])
   return [ { k: "switch", scrutinee, cases, default: defaults } ]
 }
-
-/** What a `case` expression says: the value the IR compares the scrutinee with, or the reason it says none. */
-type CaseLabel = { readonly value: LabelValue } | { readonly refusal: string }
-
-/** Case expressions must be literal values; anything else is a shape the IR's literal-match cannot represent.
- *
- * `case -1:` lowers to a prefix minus over the literal `1`, and JavaScript compares it with `===` like any literal, so a
- * minus over an INTEGER literal folds into the negative label (T-CHK-33, C09.33) and `-0` into the label 0 (`-0 === 0`).
- * The model compares an integer label with `JsNum` `==` (an `int` equals only the same `int`; `nan`, `frac` and the
- * infinities equal no `int`; the label 0 is compared with both zeros), which is `===` for every integer label, negative or not. A minus over anything else (a
- * constant, another minus, a sum) is not a literal; `NaN` and the infinities are names, not literals; a finite
- * non-integer is refused by name. */
-function caseLabel(ctx: LowerContext, node: Node): CaseLabel {
-  const lowered = lowerExpr(ctx, node)
-  if ("code" in lowered) return { refusal: NOT_A_LABEL }
-  const negated = lowered.k === "num" && lowered.op === "neg" && lowered.args.length === 1
-  const operand = negated ? lowered.args[0]! : lowered
-  if (operand.k !== "lit") return { refusal: NOT_A_LABEL }
-  const value = operand.value
-  if (value === null || typeof value === "string" || typeof value === "boolean") return negated ? { refusal: NOT_A_LABEL } : { value }
-  if (typeof value !== "number") return { refusal: NOT_A_LABEL }
-  // The model does not compare two fractions: JsNum.strictEq fails `nonIntegral`.
-  if (!Number.isInteger(value)) {
-    return { refusal: "a fractional number label cannot be compared exactly by the model (it does not compute with fractions) — compare with an integer or restructure the switch" }
-  }
-  return { value: negated && value !== 0 ? -value : value }
-}
-
-const NOT_A_LABEL =
-  "a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-` or `+`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
 
 // --- loops ------------------------------------------------------------------
 

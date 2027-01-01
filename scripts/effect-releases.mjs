@@ -8,6 +8,7 @@
  *
  *  - each function that the rule for schemas lists, with hard arguments: empty and broken texts, letters of two code units, `NaN`, the infinities, `-0`, double keys;
  *  - random effects out of the rows of EL-COMP-011 §4, against the model of them, and effects from outside with each kind of cause;
+ *  - what the arms of `Match` do (EL-COMP-011 §4.1);
  *  - random schemas out of the constructors of EL-COMP-011 §6, with values: whether it is one, decoded, encoded, and the text of the failure.
  *
  * Exit 0: nothing differs but what `KNOWN` and `KNOWN_OF_SCHEMAS` list. 1: something else differs, or a row is wrong. 2: usage.
@@ -16,9 +17,9 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { below } from "../tests/support/random.ts"
-import { causePrograms, effectModel, effectProgram, effectRun, handedPrograms, hardCalls, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
+import { causePrograms, effectModel, effectProgram, effectRun, handedPrograms, hardCalls, matchPrograms, schemaProgram, schemaRun, shown } from "./effect-releases-programs.mjs"
 
-const MODULES = ["Array", "Brand", "Cause", "Context", "Effect", "Function", "Option", "Record", "Result", "Schema", "SchemaGetter", "SchemaTransformation", "String", "Struct", "Tuple"]
+const MODULES = ["Array", "Brand", "Cause", "Context", "Effect", "Function", "Match", "Option", "Record", "Result", "Schema", "SchemaGetter", "SchemaTransformation", "String", "Struct", "Tuple"]
 
 /** A module that the releases have in different directories. */
 const MOVED = { HttpApiSchema: ["unstable/httpapi", "http-api"] }
@@ -40,6 +41,11 @@ export const KNOWN = [
   { text: /^String\.(un)?capitalize\("[\u{10400}\u{10428}]/u, answers: [/^"\u{10428}/u, /^"\u{10400}/u], why: "4.1.2 changes a first letter of two code units: the text has to be known, and of Latin letters" },
   { text: /^Effect\.(catch|catchTag|result|option) of an effect from outside that ends with (both|a failure, and its finalizer throws)$/, answers: [/^\{end: "ok"/, /^\{end: "several"/], why: "rc.117 handles a failure beside a defect, 4.1.2 keeps the defect: the report names the assumption of an effect from outside" },
   { text: /^Effect\.(map|flatMap) of an effect from outside that ends with a failure, and its finalizer throws$/, answers: [/^\{end: "several", value: \[\{end: "fail"/, /^\{end: "several", value: \[\{end: "die"/], why: "`Effect.ensuring`, which is no row, makes the failure a defect in 4.1.2: the same assumption" },
+  { text: /^Match: when array longer than the value/, answers: [/^"yes"$/, /^"no"$/], why: "rc.117 reads past the end of the value: no array is a pattern" },
+  { text: /^Match: when object: a key that is not enumerable$/, answers: [/^"no"$/, /^"yes"$/], why: "4.2.3 leaves out a key of the pattern that is not enumerable: no object is a pattern" },
+  { text: /^Match: tags: an arm that is undefined$/, answers: [/^throws TypeError/, /^"else"$/], why: "4.2.3 goes on where an arm is undefined: `tagsExhaustive` needs each arm written" },
+  { text: /^Match: extra arguments .* (when|orElse)$/, answers: [/^4$/, /^1$/], why: "4.2.3 hands on no further argument of the function: an arm has at most one parameter" },
+  { text: /^Match: how often a getter _tag is read/, answers: [/^\[3, 2\]$/, /^\[3, 3\]$/], why: "4.2.3 reads the tag once more: it is no getter" },
 ]
 
 /** The methods of objects and of lists, without `constructor`. */
@@ -92,7 +98,7 @@ export function compareReleases(releases, { programs = 1000, seed = 1 } = {}) {
     if (isRight && answers[0] === answers[1]) return
     different.push({ name, text, answers })
   }
-  for (const call of [...hardCalls(), ...causePrograms(), ...handedPrograms()]) {
+  for (const call of [...hardCalls(), ...causePrograms(), ...handedPrograms(), ...matchPrograms()]) {
     names.add(call.name)
     if (!releases.every((release) => call.isIn(release))) {
       // The function of one release only: no program of ours may call it in the other.
