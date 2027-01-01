@@ -30,6 +30,8 @@ touches:
   - "tests/mutation-scope.test.ts"
   - "tests/builtin-facts-guard.test.ts"
   - "vitest.config.ts"
+  - "packages/front/test/computed-key-of-a-class.test.ts"
+  - "packages/front/test/support/computed-keys.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
