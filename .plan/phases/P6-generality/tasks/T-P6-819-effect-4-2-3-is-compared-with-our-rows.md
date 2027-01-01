@@ -16,12 +16,14 @@ touches:
   - "packages/front/test/effect-release.test.ts"
   - "packages/cli/test/effect-release-report.test.ts"
   - "scripts/effect-releases.mjs"
+  - "tests/effect-releases.test.ts"
+  - "spec/changes/CCR-EL-836.md"
   - "spec/components/001-effect-adapter-matrix.md"
   - "spec/components/011-effect-adapter.md"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-836
 ---
 
 # T-P6-819 — effect 4.2.3 is compared with our rows, then pinned
