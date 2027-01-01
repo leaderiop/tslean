@@ -21,6 +21,8 @@ export type {
   IntrospectedKernel,
   IntrospectedStops,
   IntrospectedTheorem,
+  TheoremInput,
 } from "./introspect.ts"
+export { saidOfNothing } from "./says-nothing.ts"
 export { auditAndIntrospect, auditedLibraries, verdictProgram } from "./verdict.ts"
 export type { Verdict } from "./verdict.ts"

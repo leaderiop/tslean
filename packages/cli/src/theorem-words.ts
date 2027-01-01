@@ -20,7 +20,7 @@ export const BOUNDARY_WORDS: Readonly<Record<TheoremBoundary, string>> = {
 }
 
 export const ASSUMPTION_WORDS: Readonly<Record<AssumptionKind, string>> = {
-  realm: "the program runs as the model takes it to: nobody has changed the built-in objects, and nothing else runs meanwhile",
+  realm: "the program runs as the model takes it to",
   "realm-reliance": "an object, a `Date` or the time zone of the host is as described",
   cast: "an `as` tells the truth about its value",
   nonNull: "a value with `!` is neither null nor undefined",
@@ -127,19 +127,33 @@ export function mergedLines(command: string, theorems: readonly { readonly name:
  * layout; a space inside a text of the program is part of it. */
 export const oneLine = (printed: string): string => printed.replace(/\n */g, " ")
 
-/** How long a premise may be to stand in the row of its theorem, and how many of them do. */
-const SHORT_PREMISE = 80
-const MOST_PREMISES = 3
-/** What the row of a theorem says of its premises: how many there are, and the short ones (T-P6-848). What it assumes of code outside the model is no premise. */
-export function premisesText(hypotheses: readonly { readonly kind: string; readonly type: string }[]): string {
-  const premises = hypotheses.filter(({ kind }) => kind === "premise").map(({ type }) => oneLine(type))
-  if (premises.length === 0) return ""
-  const shown = premises.filter((type) => type.length <= SHORT_PREMISE).slice(0, MOST_PREMISES)
-  const left = premises.length - shown.length
-  const texts = [...shown.map((type) => `\`${type}\``), ...(left === 0 ? [] : [shown.length === 0 ? "see the report" : `and ${left} more in the report`])]
-  return ` · under ${premises.length} premise${premises.length === 1 ? "" : "s"}: ${texts.join(", ")}`
+/** How long a premise, or the type of an input, may be to stand in the row of its theorem. */
+const SHORT = 80
+/** What a theorem is given, and what of it never is there (`TheoremInput`, `never` of the report). */
+interface Given {
+  readonly hypotheses: readonly { readonly kind: string; readonly binder: string; readonly type: string }[]
+  readonly inputs?: readonly { readonly binder: string; readonly type: string; readonly premise: boolean }[]
+  readonly never?: number | null
 }
 
-/** One line for each theorem that says nothing, since an input or a premise of it never is there. */
-export const neverLines = (command: string, theorems: readonly { readonly name: string; readonly never?: { readonly binder: string; readonly type: string; readonly premise: boolean } }[]): string[] =>
-  theorems.flatMap(({ name, never }) => (never === undefined ? [] : [`${command}: theorem ${name} SAYS NOTHING: ${never.premise ? `its premise \`${oneLine(never.type)}\` never holds` : `there is no value for its input \`${never.binder} : ${oneLine(never.type)}\``}`]))
+/** What the row of a theorem says of what it is given: every input with its type, and every premise (T-P6-848). One that is too long for the row stands
+ * there by its name. What it assumes of code outside the model is no premise, and has an entry of its own. */
+export function givenText({ hypotheses, inputs = [] }: Given): string {
+  const outside = new Set(hypotheses.filter(({ kind }) => kind === "external").map(({ binder, type }) => `${binder}\0${type}`))
+  const given = inputs.filter(({ binder, type }) => !outside.has(`${binder}\0${type}`)).map((each) => ({ ...each, type: oneLine(each.type) }))
+  const byType = new Map<string, string[]>()
+  for (const { binder, type } of given.filter(({ premise }) => !premise)) byType.set(type, [...(byType.get(type) ?? []), binder])
+  const values = [...byType].map(([type, names]) => (type.length <= SHORT ? `\`${names.join(" ")} : ${type}\`` : `\`${names.join(" ")}\` (see the report)`))
+  const premises = given.filter(({ premise }) => premise).map(({ binder, type }) => (type.length <= SHORT ? `\`${type}\`` : `\`${binder}\` (see the report)`))
+  return `${values.length === 0 ? "" : ` · for every ${values.join(", ")}`}${premises.length === 0 ? "" : ` · under ${premises.length} premise${premises.length === 1 ? "" : "s"}: ${premises.join(", ")}`}`
+}
+
+/** One line for each theorem that says nothing, since nobody can give all its inputs and premises. */
+export function neverLines(command: string, theorems: readonly ({ readonly name: string } & Given)[]): string[] {
+  return theorems.flatMap(({ name, inputs = [], never }) => {
+    if (never === undefined) return []
+    const one = never === null ? undefined : inputs[never]
+    const why = one === undefined ? `its ${inputs.some(({ premise }) => premise) ? "premises" : "inputs"} can never hold together` : one.premise ? `its premise \`${oneLine(one.type)}\` can never hold` : `there is no value for its input \`${one.binder} : ${oneLine(one.type)}\``
+    return [`${command}: theorem ${name} SAYS NOTHING: ${why}`]
+  })
+}

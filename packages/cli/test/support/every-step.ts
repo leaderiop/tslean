@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect } from "vitest"
 import { validateReport } from "../../src/commands/verify.ts"
-import { premisesText } from "../../src/theorem-words.ts"
+import { givenText } from "../../src/theorem-words.ts"
 import { runInStore, tempDir, testStore, tsProject } from "./verify-run.ts"
 import type { Report } from "./verify-run.ts"
 import { jsonFrom } from "../../../../tests/support/command-file.ts"
@@ -73,7 +73,7 @@ function verify(store: string, source: string, proofs: string): Said {
   const level: Record<string, readonly [string, string | undefined]> = {}
   for (const t of theorems) {
     level[t.name.slice(2)] = [t.status, t.reason]
-    expect(text).toContain(`    ${t.name}: ${t.status}${t.reason === undefined ? "" : ` (${t.reason})`}${premisesText(t.hypotheses)} · rests on`)
+    expect(text).toContain(`    ${t.name}: ${t.status}${t.reason === undefined ? "" : ` (${t.reason})`}${givenText(t)} · rests on`)
     expect([digest.theorems[t.name], digest.reasons?.[t.name]]).toEqual([t.status, t.reason])
   }
   // Every other line that counts them says the same number.

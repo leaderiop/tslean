@@ -7,7 +7,7 @@ import type { TheoremEvidence } from "../claims.ts"
 import { FolderChanges, LeanToolchainError, LeanToolchainTimeout, NotCarried, giveUpKeptLibrary, withoutHash } from "../lean/index.ts"
 import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
 import type { WalledBuilds } from "../lean/walled-build.ts"
-import { FORBIDDEN_EXTENSIONS, compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, withFindings, workspaceMarks } from "../lean/judge.ts"
+import { FORBIDDEN_EXTENSIONS, compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, saidOfNothing, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
 import type { LeanInspection, LeanRun, LeanToolchain, Theirs, Wall } from "../lean/index.ts"
 import type { FileMarks, AuditFinding, IntrospectedTheorem, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
@@ -188,6 +188,18 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     }
     await yieldForSignal(signal)
     return read
+  }
+
+  /** `intro`, where each of the theorems `accepted` that says nothing says so. A run of Lean that gives no answer takes nothing away: no remark is made. */
+  const withRemarks = (intro: Introspection, accepted: readonly string[]): Introspection => {
+    let said: ReadonlyMap<string, number | null>
+    try {
+      said = saidOfNothing(tc, target.workspace, { root: layout.leanRoot, proofs: target.proofs!, names: accepted })
+    } catch (error) {
+      if (!(error instanceof LeanToolchainError)) throw error
+      return intro
+    }
+    return { ...intro, theorems: intro.theorems.map((t) => (said.has(t.name) ? { ...t, never: said.get(t.name)! } : t)) }
   }
 
   const asked = (translated: TranslatedLean, wanted: ReadonlySet<string> | null): Pick<IntrospectionRequest, "corpusNames" | "refused" | "root" | "followed"> => {
@@ -483,7 +495,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       return { ...step("audit", failures.length === 0 ? "pass" : "fail", `check-lean-axioms ${target.audits.map((a) => a.lib).join(" ")}: ${failures.length === 0 ? "clean" : `${failures.length} finding(s)`}`, failures), ...onlyOf("proofs", failures.map((f) => (owners.has(f) ? [owners.get(f)!] : null))) }
     },
     // 5. theorems.
-    theorems(_translated, built, before) {
+    async theorems(_translated, built, before) {
       const r = built.introspection
       if ("failure" in r) return step("theorems", "fail", `introspection failed: ${r.failure}`)
       const intro = r
@@ -500,6 +512,12 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const only = onlyOf("proofs", [...[...kernelFailure, ...missing].map(() => null), ...failures.map((f) => [f.theorem])])
       const steps = notPassed([...before, { step: "theorems", status, ...only }])
       const levels = intro.theorems.map((t) => judgeTheorem(evidence(t), steps).level)
+      // The verdict stands: what is asked now adds a remark to what the kernel accepted, in a process of its own (`never.ts`).
+      const accepted = intro.theorems.filter((t, i) => levels[i] !== "UNPROVEN" && t.inputs?.length !== 0).map((t) => t.name)
+      if (accepted.length > 0) {
+        introspection = withRemarks(intro, accepted)
+        await yieldForSignal(signal)
+      }
       const at = (level: (typeof levels)[number]): number => levels.filter((each) => each === level).length
       const kernel = intro.kernel.ok ? `kernel replay of ${intro.kernel.checked} declarations ok` : "kernel replay FAILED"
       const listed = target.proofs === null

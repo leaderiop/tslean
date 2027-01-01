@@ -936,10 +936,11 @@ library that the statement uses hold:
 
 `true` for a type that holds none is allowed, and `false` for one of these equalities whose
 values can hold such a one is not. A relation of the proof library that is no definition (an
-inductive one) is read by its constructors. **What is not seen:** the relations and functions of
-Lean and of another library that compare values inside: `xs ∈ [ys]`, `[ys].contains xs`,
-`l.Nodup`, `xs.Perm ys`, `Function.Injective f`, `Subsingleton α`. A theorem whose statement
-compares only by one of these has `equates: false`, and "equal" means the same in it. The printed report names these theorems in one line, in gate mode too, and
+inductive one) is read by its constructors. Lean and other libraries have relations and functions that compare values inside:
+`xs ∈ [ys]`, `[ys].contains xs`, `l.Nodup`, `xs.Perm ys`, `Function.Injective f`, `Subsingleton α`. They count too (T-P6-848): a
+constant that is not of the proof library, whose answer is a proposition or a truth value, counts where one of its type
+arguments can hold such values, and any constant that is given a way to compare them (`[BEq α]`, `[DecidableEq α]`). Of a membership only the
+type of the element counts. Those known to compare nothing are listed (`comparesNothing`: `Exists`, `List.isEmpty`, `Option.isSome` and others). The printed report names these theorems in one line, in gate mode too, and
 the list of the values stands once below it.
 
 **Kernel replay.** The built environment is not evidence on its own: a
@@ -1071,19 +1072,27 @@ Lean breaks a long proposition into lines. The id of its entry is one line: each
 line break with the indentation behind it is one space there, and two
 propositions whose texts are equal after that are told apart as above, by a number (T-P6-848).
 
-**What the screen says of premises (T-P6-848).** The row of a theorem says under how many
-premises it is proven, and writes out the first three that have at most 80
-characters; the report has all of them. An assumption on code outside the model is not among them: it stands with
-what the theorem rests on. Like the list of the report, the number does not count a premise that stands in
-a definition (`theorem t : Claim`) or in the conclusion.
+**What a theorem is given (T-P6-848).** `inputs` of a theorem lists all that whoever uses it gives, in the order of the
+statement: `{ binder, type, premise }` for each input, such as `i : Fin 0`, and each premise. The row of the theorem has them
+all: `for every `n m : Nat`, `i : Fin 3``, then `under 2 premises: …`. A type of more than 80 characters stands there by its
+name, and the report has it. An assumption on code outside the model is in `inputs` too, but in the row it stands with what
+the theorem rests on. A premise in a definition (`theorem t : Claim`) is not in the list.
 
-A theorem may say nothing, because an input or a premise of it never is there: `three = pure 5 → three = pure 4` where
-`three` gives 3, or anything about each `i : Fin 0`. Where Lean finds a proof of that from this one input or premise
-(`packages/cli/src/lean/never.ts`: it is closed and decidable, it says that two different constructors are equal, or its type
-has no value), the theorem has `never: { binder, type, premise }`, and a line says it, in gate mode too:
-`theorem T SAYS NOTHING: its premise … never holds`, or `there is no value for its input …`. The kernel has to accept the proof, on the axioms that a
-theorem may rest on. The theorem stays PROVEN and the verdict does not change. Without a proof nothing is said, so a silent
-report does not mean that the premises can hold, nor that they can hold together.
+**A theorem that says nothing (T-P6-848).** `three = pure 5 → three = pure 4` is true of any program where `three` gives 3, and so is
+anything about each `i : Fin 0`. When the verdict stands, Lean is asked about each theorem that the kernel accepted whether nobody
+can give all its inputs and premises (`packages/cli/src/lean/never.ts`). It looks for a proof of `False` from them alone: by what they
+say at once (two different constructors are equal, or the same one with different arguments, a closed and decidable
+proposition is false, a type has no value), by two
+equalities with one side in common, by arithmetic on whole numbers, and by these again after a value was taken apart, up to twelve
+times. The kernel has to accept the proof, on the axioms that a theorem may rest on. Then the theorem has `never`: the place in
+`inputs` of the one that never is there, or `null` where it takes more than one. A line says it, in gate mode too:
+`theorem T SAYS NOTHING: its premise … can never hold`, `there is no value for its input …`, or `its premises can never hold together`.
+
+The theorem stays PROVEN and the verdict does not change. The search is a process of its own, behind the same wall as what reads
+the proof library, and it is bounded for each theorem and for all of them. Where it finds nothing, or does not come to its end,
+nothing is said: a theorem without `never` was not shown to have premises that can hold. **Not looked for:** a conclusion that holds
+without the program (`… ∨ True`, `∃ f, …`). A proof of it says nothing of how much the theorem says, for that proof may be
+the very one that was wanted, so there is no exact rule.
 
 **Assumptions elsewhere in a statement (T-P6-454).** A statement can assume
 without a Prop binder: in a definition it is stated by (`theorem t : Claim`),

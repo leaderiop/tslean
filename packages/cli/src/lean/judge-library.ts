@@ -4,6 +4,7 @@ import { INSPECT_LEAN, JUDGE_MODULE } from "./inspect.ts"
 import { INTROSPECT_LEAN } from "./introspect.ts"
 import { sha256 } from "./judge-build.ts"
 import { AUDIT_LEAN, KERNEL_AUDIT_LEAN } from "./kernel-audit.ts"
+import { NEVER_LEAN } from "./never.ts"
 import { pinnedToolchain } from "./version.ts"
 
 /** The part of our programs that is the same in every run (T-P6-614). `lean/TsLeanJudge.lean` is this text, written by
@@ -14,7 +15,7 @@ export const JUDGE: LeanLibrary = {
   built: JUDGE_BUILT,
   // `introspect.ts` imports this file.
   get text() {
-    return `import Lean\n${INSPECT_LEAN}\n${KERNEL_AUDIT_LEAN}\n${AUDIT_LEAN}\n${INTROSPECT_LEAN}`
+    return `import Lean\n${INSPECT_LEAN}\n${KERNEL_AUDIT_LEAN}\n${AUDIT_LEAN}\n${INTROSPECT_LEAN}\n${NEVER_LEAN}`
   },
 }
 

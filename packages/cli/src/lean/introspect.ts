@@ -39,7 +39,6 @@ import { ANSWERS_LEAN } from "./answers.ts"
 import { JUDGE } from "./judge-library.ts"
 import { parseAudits } from "./kernel-audit.ts"
 import type { AuditFinding } from "./kernel-audit.ts"
-import { NEVER_LEAN } from "./never.ts"
 import { SHOWN_LEAN } from "./shown.ts"
 import { visible } from "./visible.ts"
 import type { LeanToolchain } from "./toolchain.ts"
@@ -93,7 +92,6 @@ export const askedLean = (proofLib: string | null, corpusNames: readonly string[
 /** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN`, `KERNEL_AUDIT_LEAN` and `AUDIT_LEAN` before it (`judge-library.ts`). */
 export const INTROSPECT_LEAN = `${SHOWN_LEAN}
 ${ANSWERS_LEAN}
-${NEVER_LEAN}
 open Lean Meta
 
 namespace TslVerifyIntrospect
@@ -504,7 +502,30 @@ def equalitySides (fn : Name) (args : Array Expr) : Option (List (Expr × Expr))
   | \`\`HEq, some t => some (sides 1 3 t (args[2]?.getD t))
   | _, _ => none
 
-/-- Does the statement hold an equality of two values that Node may tell apart although the model does not: \`=\`, \`≠\`, \`==\`, \`!=\` or \`HEq\`?
+/-- Relations and questions of Lean with a type among their arguments that compare no two values of it. -/
+def comparesNothing : NameSet := .ofList [\`\`Exists, \`\`Nonempty, \`\`Inhabited, \`\`Acc, \`\`WellFounded, \`\`List.Pairwise, \`\`List.all, \`\`List.any, \`\`List.isEmpty,
+  \`\`Array.all, \`\`Array.any, \`\`Array.isEmpty, \`\`Option.all, \`\`Option.any, \`\`Option.isSome, \`\`Option.isNone, \`\`Except.isOk, \`\`Except.toBool]
+
+/-- The types whose values \`fn args\`, which is no equality itself, may compare: those that a relation or a question of Lean or of another library is about
+(\`xs ∈ [ys]\`, \`l.Nodup\`), and those of which it is given a way to compare (\`[BEq α]\`). Which values it compares nobody reads, so a type that is there
+counts; of a membership only that of the element, since the list is no side of it. -/
+def typesCompared (env : Environment) (fn : Name) (args : Array Expr) : List Expr := Id.run do
+  let some ci := env.find? fn | return []
+  if comparesNothing.contains fn || inProofLib env fn || inLibraries env fn then return []
+  let asks := (bodyOf ci.type).isProp || (bodyOf ci.type).isConstOf \`\`Bool
+  let mut out := []
+  let mut type := ci.type
+  for (a, i) in args.zipIdx do
+    let .forallE _ t b _ := type.consumeMData | break
+    let t := (if t.isOutParam then t.appArg! else t).instantiateRev (args.extract 0 i)
+    if asks && t.isSort && !t.isProp && (fn != \`\`Membership.mem || i == 0) then out := a :: out
+    if let .app (.const c _) of := t then
+      if c == \`\`BEq || c == \`\`DecidableEq then out := of :: out
+    type := b
+  return out
+
+/-- Does the statement hold an equality of two values that Node may tell apart although the model does not: \`=\`, \`≠\`, \`==\`, \`!=\` or \`HEq\`, or a
+relation or a function of Lean that compares such values (\`typesCompared\`)?
 The definitions of the proof library that it uses are read too, and those of Lean are not. -/
 partial def equatesMerged (env : Environment) (statement : Expr) : Bool := Id.run do
   let mut seen : NameSet := {}
@@ -523,6 +544,7 @@ partial def equatesMerged (env : Environment) (statement : Expr) : Bool := Id.ru
         if let some fn := e.getAppFn.constName? then
           if let some sides := equalitySides fn e.getAppArgs then
             if sides.all fun (t, a) => canHoldMerged env (saidOf t a) then return true
+          else if (typesCompared env fn e.getAppArgs).any (canHoldMerged env) then return true
         work := e.getAppFn :: e.getAppArgs.toList ++ work
       | .lam _ t b _ | .forallE _ t b _ => work := t :: b :: work
       | .letE _ t v b _ => work := t :: v :: b :: work
@@ -872,16 +894,16 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     let axioms ← axiomsOf out n
     let mod := (moduleOf env n).map (·.toString) |>.getD ""
     let o := { o with theorem_ := n }
-    let (hyps, never) ← MetaM.run' <| forallTelescope ci.type fun xs body => do
+    let (hyps, given) ← MetaM.run' <| forallTelescope ci.type fun xs body => do
       let mut acc : Array Assumed := #[]
       for x in xs do
         let t ← inferType x
         if (← isProp t) || o.hits t then acc := acc.push (← assumed o (← x.fvarId!.getUserName) t)
-      let never ← (← TslNever.first? (axiomsOf out) xs).mapM fun x => do
+      let given ← xs.mapM fun x => do
         let t ← inferType x
         return Json.mkObj [("binder", Json.str (← x.fvarId!.getUserName).eraseMacroScopes.toString),
           ("type", Json.str (← TslInspect.shown t s!"a part of the statement of {n} that Lean cannot print")), ("premise", Json.bool (← isProp t))]
-      return (acc ++ (← assumptions o body), never.getD Json.null)
+      return (acc ++ (← assumptions o body), given)
     for h in hyps do
       if let (false, some c) := (h.externals.isEmpty, h.constant) then hypDefs := hypDefs.insert c
     let mut alike : Array (List (String × Json)) := #[]
@@ -909,7 +931,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
         ("constant", match h.constant with | some c => Json.str c.toString | none => Json.null),
         ("externals", strs h.externals),
         ("type", Json.str h.type)] ++ (match h.inside with | some c => [("inside", Json.str c.toString)] | none => []) ++ other))),
-      ("never", never),
+      ("inputs", Json.arr given),
       ("about", strs (reach env ci.type.getUsedConstants)),
       ("inNode", Json.bool inNode),
       ("equates", Json.bool (equatesMerged env ci.type)),
@@ -973,8 +995,8 @@ export interface IntrospectedHypothesis {
   readonly alike?: { readonly number: number; readonly theorem: string }
 }
 
-/** An input (`i : Fin 0`) or a premise that no caller can give. */
-export interface NeverThere {
+/** An input (`n : Nat`) or a premise of a statement, in its order. */
+export interface TheoremInput {
   readonly binder: string
   readonly type: string
   readonly premise: boolean
@@ -986,8 +1008,11 @@ export interface IntrospectedTheorem {
   readonly line: number
   readonly axioms: readonly string[]
   readonly hypotheses: readonly IntrospectedHypothesis[]
-  /** The first input or premise that never is there, as Lean proved (`never.ts`); `null`: no proof was found. An answer from before T-P6-848 has none. */
-  readonly never?: NeverThere | null
+  /** Everything that whoever uses the theorem gives, so that a reader sees `i : Fin 0`. An answer from before T-P6-848 has none. */
+  readonly inputs?: readonly TheoremInput[]
+  /** Nobody can give all of these, so the theorem says nothing (`says-nothing.ts`): the place of the one that never is there, or `null` where it takes
+   * more than one. Absent: nobody showed it. */
+  readonly never?: number | null
   readonly about: readonly string[]
   /** Every opaque constant the statement reaches, assumed or only mentioned. */
   readonly reaches: readonly string[]

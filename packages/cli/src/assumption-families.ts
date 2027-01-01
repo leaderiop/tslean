@@ -18,8 +18,19 @@ export interface AssumptionFamily {
   readonly noProgram?: string
 }
 
-/** The assumptions that spec 007 §10 numbers. */
-const REALMS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
+/** The assumptions that spec 007 §10 numbers, in the words of the screen: each says another thing, so the words of their kind would hide it (T-P6-848). */
+const REALMS = [
+  [1, "nothing, native code included, has changed the built-in objects"],
+  [2, "no object is a `Proxy`"],
+  [3, "no getter and no `valueOf` runs code when data is read"],
+  [4, "nothing else changes shared data while an `await` waits"],
+  [5, "the stack never gets full"],
+  [6, "the fields of an object are plain data of its own"],
+  [7, "a value typed `Date` is a real `Date` of this program"],
+  [8, "the time zone of the host does not change during the run"],
+  [9, "no text, list, map, set or `bigint` grows past the greatest size of the engine"],
+  [10, "the program runs in Node, not in a browser"],
+] as const
 /** The entry of the program on what a write changes whose target the source does not show. */
 export const UNSHOWN_ID = "a:realm.1.unshown"
 /** The one entry on the types that declaration files state (T-P6-554, EL-COMP-007 §9). */
@@ -46,14 +57,14 @@ export type LimitId = NonNullable<(typeof BOUNDARY_ENTRIES)[TheoremBoundary]> | 
 export const LIMIT_IDS: readonly LimitId[] = [...new Set<LimitId>([...Object.values(BOUNDARY_ENTRIES).filter((id) => id !== null), PROOF_BUILD_ID])]
 
 export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
-  ...REALMS.map((n): AssumptionFamily => ({ name: `realm.${n}`, kinds: ["realm"], id: new RegExp(`^a:realm\\.${n}$`), isModuleWide: true })),
-  { name: "a write whose target is not shown", kinds: ["realm"], id: /^a:realm\.1\.(?:(?<decl>.+)\.)?unshown$/, entry: UNSHOWN_ID },
-  { name: "a built-in handed to a package", kinds: ["realm"], id: /^a:realm\.1\.(?!unshown$).+\.(?!unshown$)[^.]+$/ },
-  { name: "await", kinds: ["realm"], id: /^a:realm\.4\.(?<decl>.+)$/ },
-  ...([[5, "a `catch`, or a `finally` that always leaves, never sees the error of a full stack"], [6, "the fields of an object are plain data of its own"], [7, "a value typed `Date` is a real `Date` of this program"], [8, "the time zone of the host does not change during the run"]] as const).map(
-    ([n, words]): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`), words }),
+  ...REALMS.map(([n, words]): AssumptionFamily => ({ name: `realm.${n}`, kinds: ["realm"], id: new RegExp(`^a:realm\\.${n}$`), isModuleWide: true, words })),
+  { name: "a write whose target is not shown", kinds: ["realm"], id: /^a:realm\.1\.(?:(?<decl>.+)\.)?unshown$/, entry: UNSHOWN_ID, words: "a write whose target the source does not show changes no built-in object" },
+  { name: "a built-in handed to a package", kinds: ["realm"], id: /^a:realm\.1\.(?!unshown$).+\.(?!unshown$)[^.]+$/, words: "a package changes no built-in object that it is handed" },
+  { name: "await", kinds: ["realm"], id: /^a:realm\.4\.(?<decl>.+)$/, words: REALMS[3][1] },
+  ...([5, 6, 7, 8] as const).map(
+    (n): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`), words: n === 5 ? "a `catch`, or a `finally` that always leaves, never sees the error of a full stack" : REALMS[n - 1]![1] }),
   ),
-  { name: "sequential", kinds: ["realm"], id: /^a:effect\.sequential\.(?<decl>.+)$/ },
+  { name: "sequential", kinds: ["realm"], id: /^a:effect\.sequential\.(?<decl>.+)$/, words: "an effect runs to its end, and no other fiber runs beside it" },
   { name: "files", kinds: ["external"], id: /^a:files\.1$/, isModuleWide: true },
   { name: "script-files", kinds: ["external"], id: /^a:script-files\.1$/, isModuleWide: true },
   { name: "declared-types", kinds: ["external"], id: /^a:declared-types\.1$/, isModuleWide: true },

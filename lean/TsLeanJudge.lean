@@ -1422,78 +1422,6 @@ def holdsInNode (w : World) (statement : Expr) : MetaM Bool :=
 
 end TslAnswers
 
-
-namespace TslNever
-open Lean Meta
-
-/-- How many values a search takes apart, and what it may cost (a tenth of what Lean gives a declaration). -/
-def parts : Nat := 12
-def work : Nat := 20000 * 1000
-
-/-- Closes `goal` by what its context says. A variable of `from_` is taken apart when the tactic finds nothing, and then what it held. -/
-partial def close (goal : MVarId) (from_ : List FVarId) : StateRefT Nat MetaM Bool := do
-  if ← goal.contradictionCore {} then return true
-  match from_ with
-  | [] => return false
-  | x :: rest =>
-    if (← get) == 0 then return false
-    modify (· - 1)
-    let saved ← Meta.saveState
-    let isApart ← goal.withContext do
-      let type ← whnfD (← x.getType)
-      let .const c _ := type.getAppFn | return false
-      let some (.inductInfo i) := (← getEnv).find? c | return false
-      if i.isRec && i.numIndices == 0 then return false
-      let some goals ← observing? (goal.cases x) | return false
-      for g in goals do
-        unless ← close g.mvarId (g.fields.toList.filterMap fun f => (g.subst.apply f).fvarId?) do return false
-      return true
-    if isApart then return true
-    saved.restore
-    close goal rest
-
-/-- The type of a proof that no `x` is there, whatever the variables are that its type speaks of. -/
-def claimOf (x : Expr) : MetaM Expr := do
-  let type ← instantiateMVars (← inferType x)
-  let mut state := collectFVars {} type
-  let mut i := 0
-  while i < state.fvarIds.size do
-    state := collectFVars state (← instantiateMVars (← state.fvarIds[i]!.getType))
-    i := i + 1
-  let before := (← getLCtx).getFVars.filter fun y => state.fvarSet.contains y.fvarId!
-  mkForallFVars (before.push x) (mkConst ``False)
-
-/-- Is there a proof that no `x` is there? `axiomsOf`: the axioms that a constant reaches. -/
-def never (axiomsOf : Name → CoreM (Array Name)) (x : Expr) : MetaM Bool := do
-  let claim ← claimOf x
-  let saved ← Meta.saveState
-  -- Nothing of the statement is in reach: the claim has all that it speaks of, and the tactic looks at each variable around it.
-  let found ← withLCtx {} {} <| tryCatchRuntimeEx
-    (do
-      let proof ← mkFreshExprMVar claim
-      let (given, goal) ← proof.mvarId!.intros
-      unless ← (close goal [given.back!]).run' parts do return none
-      return some (← instantiateMVars proof))
-    fun _ => return none
-  saved.restore
-  let some proof := found | return false
-  if proof.hasMVar || proof.hasFVar then return false
-  -- The kernel says that it is a proof of this.
-  let asked := mkApp (mkLambda `proof .default claim (mkBVar 0)) proof
-  if (Kernel.check (← getEnv) {} asked) matches .error _ then return false
-  for c in proof.getUsedConstants do
-    unless (← axiomsOf c).all TslKernelAudit.allowedAxioms.contains do return false
-  return true
-
-/-- The first of the inputs and premises `xs` that never is there. -/
-def first? (axiomsOf : Name → CoreM (Array Name)) (xs : Array Expr) : MetaM (Option Expr) :=
-  withCurrHeartbeats <| withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := work }) do
-    for x in xs do
-      if ← never axiomsOf x then return some x
-    return none
-
-end TslNever
-
 open Lean Meta
 
 namespace TslVerifyIntrospect
@@ -1904,7 +1832,30 @@ def equalitySides (fn : Name) (args : Array Expr) : Option (List (Expr × Expr))
   | ``HEq, some t => some (sides 1 3 t (args[2]?.getD t))
   | _, _ => none
 
-/-- Does the statement hold an equality of two values that Node may tell apart although the model does not: `=`, `≠`, `==`, `!=` or `HEq`?
+/-- Relations and questions of Lean with a type among their arguments that compare no two values of it. -/
+def comparesNothing : NameSet := .ofList [``Exists, ``Nonempty, ``Inhabited, ``Acc, ``WellFounded, ``List.Pairwise, ``List.all, ``List.any, ``List.isEmpty,
+  ``Array.all, ``Array.any, ``Array.isEmpty, ``Option.all, ``Option.any, ``Option.isSome, ``Option.isNone, ``Except.isOk, ``Except.toBool]
+
+/-- The types whose values `fn args`, which is no equality itself, may compare: those that a relation or a question of Lean or of another library is about
+(`xs ∈ [ys]`, `l.Nodup`), and those of which it is given a way to compare (`[BEq α]`). Which values it compares nobody reads, so a type that is there
+counts; of a membership only that of the element, since the list is no side of it. -/
+def typesCompared (env : Environment) (fn : Name) (args : Array Expr) : List Expr := Id.run do
+  let some ci := env.find? fn | return []
+  if comparesNothing.contains fn || inProofLib env fn || inLibraries env fn then return []
+  let asks := (bodyOf ci.type).isProp || (bodyOf ci.type).isConstOf ``Bool
+  let mut out := []
+  let mut type := ci.type
+  for (a, i) in args.zipIdx do
+    let .forallE _ t b _ := type.consumeMData | break
+    let t := (if t.isOutParam then t.appArg! else t).instantiateRev (args.extract 0 i)
+    if asks && t.isSort && !t.isProp && (fn != ``Membership.mem || i == 0) then out := a :: out
+    if let .app (.const c _) of := t then
+      if c == ``BEq || c == ``DecidableEq then out := of :: out
+    type := b
+  return out
+
+/-- Does the statement hold an equality of two values that Node may tell apart although the model does not: `=`, `≠`, `==`, `!=` or `HEq`, or a
+relation or a function of Lean that compares such values (`typesCompared`)?
 The definitions of the proof library that it uses are read too, and those of Lean are not. -/
 partial def equatesMerged (env : Environment) (statement : Expr) : Bool := Id.run do
   let mut seen : NameSet := {}
@@ -1923,6 +1874,7 @@ partial def equatesMerged (env : Environment) (statement : Expr) : Bool := Id.ru
         if let some fn := e.getAppFn.constName? then
           if let some sides := equalitySides fn e.getAppArgs then
             if sides.all fun (t, a) => canHoldMerged env (saidOf t a) then return true
+          else if (typesCompared env fn e.getAppArgs).any (canHoldMerged env) then return true
         work := e.getAppFn :: e.getAppArgs.toList ++ work
       | .lam _ t b _ | .forallE _ t b _ => work := t :: b :: work
       | .letE _ t v b _ => work := t :: v :: b :: work
@@ -2272,16 +2224,16 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     let axioms ← axiomsOf out n
     let mod := (moduleOf env n).map (·.toString) |>.getD ""
     let o := { o with theorem_ := n }
-    let (hyps, never) ← MetaM.run' <| forallTelescope ci.type fun xs body => do
+    let (hyps, given) ← MetaM.run' <| forallTelescope ci.type fun xs body => do
       let mut acc : Array Assumed := #[]
       for x in xs do
         let t ← inferType x
         if (← isProp t) || o.hits t then acc := acc.push (← assumed o (← x.fvarId!.getUserName) t)
-      let never ← (← TslNever.first? (axiomsOf out) xs).mapM fun x => do
+      let given ← xs.mapM fun x => do
         let t ← inferType x
         return Json.mkObj [("binder", Json.str (← x.fvarId!.getUserName).eraseMacroScopes.toString),
           ("type", Json.str (← TslInspect.shown t s!"a part of the statement of {n} that Lean cannot print")), ("premise", Json.bool (← isProp t))]
-      return (acc ++ (← assumptions o body), never.getD Json.null)
+      return (acc ++ (← assumptions o body), given)
     for h in hyps do
       if let (false, some c) := (h.externals.isEmpty, h.constant) then hypDefs := hypDefs.insert c
     let mut alike : Array (List (String × Json)) := #[]
@@ -2309,7 +2261,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
         ("constant", match h.constant with | some c => Json.str c.toString | none => Json.null),
         ("externals", strs h.externals),
         ("type", Json.str h.type)] ++ (match h.inside with | some c => [("inside", Json.str c.toString)] | none => []) ++ other))),
-      ("never", never),
+      ("inputs", Json.arr given),
       ("about", strs (reach env ci.type.getUsedConstants)),
       ("inNode", Json.bool inNode),
       ("equates", Json.bool (equatesMerged env ci.type)),
@@ -2357,3 +2309,135 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     report s!"TSL_DECL {(Json.mkObj ([("lean", Json.str s), ("present", Json.bool true), ("deps", strs deps), ("opaques", strs opaques), ("stops", stops)] ++ (match sharedAs ci with | some c => [("shape", Json.str c.toString)] | none => []))).compress}"
 
 end TslVerifyIntrospect
+
+
+namespace TslNever
+open Lean Meta
+
+/-- How many values one search takes apart; what one theorem may cost (a tenth of what Lean gives a declaration), and all of them together. -/
+def parts : Nat := 12
+def work : Nat := 20000 * 1000
+def workOfAll : Nat := 20 * work
+
+/-- `act`, or `false` with nothing changed when it throws or says so. -/
+def attempt (act : MetaM Bool) : MetaM Bool := do
+  let saved ← Meta.saveState
+  if ← tryCatchRuntimeEx act fun _ => return false then return true
+  saved.restore
+  return false
+
+/-- By arithmetic on whole numbers. -/
+def byArithmetic (goal : MVarId) : MetaM Bool := goal.withContext do
+  let mut facts : List Expr := []
+  for d in ← getLCtx do
+    if !d.isImplementationDetail && (← isProp d.type) then facts := d.toExpr :: facts
+  if facts.isEmpty then return false
+  Elab.Tactic.Omega.omega facts goal
+  return true
+
+/-- By what one fact says at once, or what it says of the arguments where both sides of an equality have the same constructor. -/
+def atOnce (goal : MVarId) : MetaM Bool := do
+  if ← attempt (goal.contradictionCore {}) then return true
+  attempt do
+    match ← injections goal with
+    | .solved => return true
+    | .subgoal inside .. => return (← attempt (inside.contradictionCore {})) || (← attempt (byArithmetic inside))
+
+/-- Two equalities with one side in common, whose other sides cannot be equal. -/
+def byTwoEqualities (goal : MVarId) : MetaM Bool := goal.withContext do
+  let mut sides : Array (Expr × Expr × Expr) := #[]
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    if let some (_, a, b) := (← instantiateMVars d.type).eq? then
+      sides := (sides.push (a, b, d.toExpr)).push (b, a, ← mkEqSymm d.toExpr)
+  for i in [0:sides.size] do
+    for j in [i + 1:sides.size] do
+      let ((a, b, p), (c, d, q)) := (sides[i]!, sides[j]!)
+      if a != c || b == d then continue
+      if ← attempt (do
+          let between ← mkEqTrans (← mkEqSymm p) q
+          let (_, next) ← (← goal.assert `between (← mkEq b d) between).intro1
+          atOnce next) then return true
+  return false
+
+/-- Closes `goal` by what its context says. A variable of `from_` is taken apart when nothing is found, and then what it held. -/
+partial def close (goal : MVarId) (from_ : List FVarId) : StateRefT Nat MetaM Bool := do
+  for way in [atOnce, byTwoEqualities, byArithmetic] do
+    if ← attempt (way goal) then return true
+  apart from_
+where
+  apart : List FVarId → StateRefT Nat MetaM Bool
+    | [] => return false
+    | x :: rest => do
+      if (← get) == 0 then return false
+      let saved ← Meta.saveState
+      let isApart ← goal.withContext do
+        let .const c _ := (← whnfD (← x.getType)).getAppFn | return false
+        let some (.inductInfo i) := (← getEnv).find? c | return false
+        -- A value of such a type says nothing of itself, and has another one inside.
+        if i.isRec && i.numIndices == 0 then return false
+        modify (· - 1)
+        let some goals ← observing? (goal.cases x) | return false
+        for g in goals do
+          let others := rest.filterMap fun f => (g.subst.apply (.fvar f)).fvarId?
+          unless ← close g.mvarId (g.fields.toList.filterMap (·.fvarId?) ++ others) do return false
+        return true
+      if isApart then return true
+      saved.restore
+      apart rest
+
+/-- Has the kernel accepted a proof that nobody can give all of `xs`, inputs and premises of a statement with the universe levels `levels`?
+`axiomsOf`: the axioms that a constant reaches. -/
+def never (axiomsOf : Name → CoreM (Array Name)) (levels : List Name) (xs : Array Expr) : MetaM Bool := do
+  let claim ← instantiateMVars (← mkForallFVars xs (mkConst ``False))
+  if claim.hasFVar || claim.hasMVar then return false
+  let saved ← Meta.saveState
+  -- Nothing of the statement is in reach but what the claim speaks of.
+  let found ← withLCtx {} {} <| tryCatchRuntimeEx
+    (do
+      let proof ← mkFreshExprMVar claim
+      let (given, goal) ← proof.mvarId!.intros
+      unless ← (close goal given.toList).run' parts do return none
+      return some (← instantiateMVars proof))
+    fun _ => return none
+  saved.restore
+  let some proof := found | return false
+  if proof.hasMVar || proof.hasFVar then return false
+  let decl := Declaration.thmDecl { name := `_tslNever, levelParams := levels, type := claim, value := proof }
+  if ((← getEnv).addDeclCore work.toUSize 0 decl none) matches .error _ then return false
+  for c in claim.getUsedConstants ++ proof.getUsedConstants do
+    unless (← axiomsOf c).all TslKernelAudit.allowedAxioms.contains do return false
+  return true
+
+/-- `x`, after those of `xs` that its type speaks of. -/
+def withWhatItNeeds (xs : Array Expr) (x : Expr) : MetaM (Array Expr) := do
+  let mut state := collectFVars {} (← instantiateMVars (← inferType x))
+  let mut i := 0
+  while i < state.fvarIds.size do
+    state := collectFVars state (← instantiateMVars (← state.fvarIds[i]!.getType))
+    i := i + 1
+  return (xs.filter fun y => state.fvarSet.contains y.fvarId!).push x
+
+/-- Reports each of the theorems `names` of which nobody can give all inputs and premises: with the place of the one that never is there, or with
+nothing where it takes more than one. -/
+def run (env : Environment) (names : Array Name) (report : String → IO Unit) : CoreM Unit := do
+  let here ← getEnv
+  let out := TslKernelAudit.outsideDecls env (← TslKernelAudit.toolchainModules env)
+  setEnv (← TslInspect.onlyBorneOut here env)
+  let start ← IO.getNumHeartbeats
+  for n in names do
+    if (← IO.getNumHeartbeats) - start > workOfAll then break
+    let some ci := env.find? n | continue
+    let search : CoreM (Option Json) := MetaM.run' <| forallTelescope ci.type fun xs _ => do
+      let cannot := never (TslVerifyIntrospect.axiomsOf out) ci.levelParams
+      if xs.isEmpty then return none
+      unless ← cannot xs do return none
+      for (x, i) in xs.zipIdx do
+        if ← cannot (← withWhatItNeeds xs x) then return some (toJson i)
+      return some Json.null
+    let found ← withCurrHeartbeats <| withReader (fun ctx => { ctx with openDecls := [], currNamespace := .anonymous, maxHeartbeats := work }) <|
+      tryCatchRuntimeEx search fun _ => return none
+    if let some one := found then
+      report s!"TSL_NEVER {(Json.mkObj [("theorem", Json.str n.toString), ("one", one)]).compress}"
+
+end TslNever
