@@ -385,42 +385,6 @@
       }
     },
     {
-      "id": "a:own-keys.hasKey.1",
-      "k": "external",
-      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
-      "span": {
-        "column": 23,
-        "end": 2167,
-        "file": "apps/unknown-questions.ts",
-        "line": 41,
-        "start": 2065
-      }
-    },
-    {
-      "id": "a:own-keys.hasToString.1",
-      "k": "external",
-      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:42; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
-      "span": {
-        "column": 28,
-        "end": 2295,
-        "file": "apps/unknown-questions.ts",
-        "line": 42,
-        "start": 2195
-      }
-    },
-    {
-      "id": "a:own-keys.hasUndefined.1",
-      "k": "external",
-      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
-      "span": {
-        "column": 29,
-        "end": 7939,
-        "file": "apps/unknown-questions.ts",
-        "line": 120,
-        "start": 7879
-      }
-    },
-    {
       "id": "a:own-keys.keysOf.1",
       "k": "external",
       "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `Object.keys` at apps/unknown-questions.ts:54; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
@@ -502,18 +466,6 @@
         "file": "apps/unknown-questions.ts",
         "line": 58,
         "start": 3560
-      }
-    },
-    {
-      "id": "a:own-keys.standardNames.1",
-      "k": "external",
-      "note": "own keys of a value from outside (EL-COMP-007 §10, ASSUMED): the parameter `v` can get to the `in` at apps/unknown-questions.ts:41; every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that",
-      "span": {
-        "column": 30,
-        "end": 2724,
-        "file": "apps/unknown-questions.ts",
-        "line": 48,
-        "start": 2658
       }
     },
     {
