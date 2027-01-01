@@ -735,7 +735,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "nonnull-type-parameter": ["typeSymbol", "typeText"],
   "false-any": ["symbolAt", "typeAt", "literalsAsKinds", "isAssignable", "shorthandValueSymbol"],
   "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "typeText", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures", "unionParts"],
-  "panic-schema-load": ["resolveAll", "symbolAt", "shorthandValueSymbol"],
+  "panic-schema-load": ["resolveAll", "symbolAt", "shorthandValueSymbol", "canonicalSymbol"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
