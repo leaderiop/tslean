@@ -41,6 +41,11 @@ touches:
   - "packages/translate/test/fixtures/rest-params-library/input.ts"
   - "packages/translate/test/fixtures/external-lossy-arguments/input.ts"
   - "packages/front/test/fixtures/external-lossy-arguments/input.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/block-lambda.test.ts"
+  - "packages/front/test/loud-emission-failures.test.ts"
+  - "packages/front/test/fixtures/loud-emission-failures/input.ts"
+  - "packages/translate/test/loud-emission-failures.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
