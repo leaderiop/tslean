@@ -519,10 +519,14 @@ Outside the Effect adapter's own modules, only a closed list of core seams
 reaches Effect: imports or re-exports an adapter module, spells an Effect
 model id (`pkg:effect/…`), also by a part that only such an id has
 (`/Context#Service`), or `TsLean.Lib.Effect`, spells an Effect adapter
-code (`TSL-E400`–`TSL-E405`), imports a binding named after Effect, or
-spells the string literal "Effect" (comments aside); each seam calls the
-adapter or reads a model id, and none recognises a source name. Only the
-front-end adapter names the `effect` package's declaration files; the
+code (`TSL-E400`–`TSL-E405`), imports a binding named after Effect,
+spells the string literal "Effect", or spells the name of the package
+(`name === "effect"`, `a:effect.…`) elsewhere than in an import (comments
+aside); each seam calls the adapter or reads a model id or the id of an
+assumption, and none recognises a source name, except
+`packages/front/src/types/brand.ts`, which looks for the file that declares
+`Brand`. Only it and the front-end adapter name the `effect` package's
+declaration files; the
 namespace `TsLean.Lib.Effect` is declared in its own module, no module of
 the foundational Lean library imports it (the umbrella `lean/TsLean.lean`
 builds it), and it imports only core modules.
@@ -544,6 +548,7 @@ of each): `packages/front/src/lower/expr/call.ts`,
 `packages/front/src/lower/module-init.ts`,
 `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`,
 `packages/front/src/types/structural.ts`, `packages/front/src/types/map-type.ts`,
+`packages/front/src/types/brand.ts`,
 `packages/front/src/ownership/external.ts`, `packages/front/src/no-prototype.ts`,
 `packages/front/src/predicate-uses.ts`, `packages/front/src/diagnostics.ts`,
 `packages/front/src/index.ts`, `packages/front/src/extract.ts`,
@@ -555,6 +560,7 @@ of each): `packages/front/src/lower/expr/call.ts`,
 `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`,
 `packages/tsir/src/flows.ts`, `packages/drt/src/tsrunner.ts`,
 `packages/drt/src/run.ts`, `packages/cli/src/key-order.ts`,
+`packages/cli/src/assumption-families.ts`,
 `packages/translate/src/operations.ts`.
 **Implication**: forecloses an ecosystem-specific dependency entering every
 verification path: an Effect node kind in TSIR, an Effect name test in a core

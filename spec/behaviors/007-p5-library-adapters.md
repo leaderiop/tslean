@@ -60,12 +60,15 @@ REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
   captured channel by channel and classified against the oracle's answer).
 REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   closed list of core seams, each of which calls the adapter or reads an
-  Effect model id and none of which recognises a source name. A source
+  Effect model id or the id of an assumption, and none of which recognises a
+  source name, except `packages/front/src/types/brand.ts`. A source
   reaches Effect when its code imports or re-exports an adapter module,
   spells an Effect model id (`pkg:effect/`), also by a part that only such an
   id has (`/Context#Service`), or `TsLean.Lib.Effect`, spells an Effect
   adapter code (`TSL-E400`..`TSL-E405`), imports a binding named after
-  Effect, or spells the string literal "Effect". The seams are:
+  Effect, spells the string literal "Effect", or spells the name of the
+  package (`name === "effect"`, `a:effect.…`) elsewhere than in an import. The
+  seams are:
   front end: `packages/front/src/lower/expr/call.ts` (a call whose origin is an Effect row is lowered or refused by the adapter,
   `lowerEffectCall`),
   `packages/front/src/lower/expr/field.ts` (so is a member reference, and a member of a data class outside its declared fields is refused by the adapter,
@@ -93,7 +96,10 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`
   and `packages/front/src/types/structural.ts` (a data class or a service tag
   is mapped, collected and registered by the adapter, not as a program
-  class), `packages/front/src/types/map-type.ts` (a type whose origin is an
+  class), `packages/front/src/types/brand.ts` (Effect's `Brand` says nothing of
+  a text; it is recognised here by the file that declares it, without the
+  adapter and its range of versions, T-P6-71),
+  `packages/front/src/types/map-type.ts` (a type whose origin is an
   Effect type is mapped by the adapter first, `mapEffectType`),
   `packages/front/src/ownership/external.ts` (R-External: an Effect operand
   is writable through its success and error channels, the row's contract,
@@ -138,7 +144,9 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   adapter's gate, `effectCaseArbitrary`, `captureEffect`, `classifyEffect`);
   CLI: `packages/cli/src/key-order.ts` (the order of the keys of an assumed
   object: what the read of a service gives, `pkg:effect/Context#Service`, can
-  come from the theorem that provides the service, T-P6-793).
+  come from the theorem that provides the service, T-P6-793),
+  `packages/cli/src/assumption-families.ts` (the list of the families of
+  assumptions has the adapter's `a:effect.sequential.<name>`).
   Adding a seam SHALL be a change of
   this behavior; recognising Effect by a source name is never one.
 REQUIREMENT: No module of the foundational Lean library SHALL import
