@@ -36,6 +36,7 @@ describe("the entry on the installed `effect`", () => {
 
   it.each([
     ["the release", [{ version: "4.0.0-rc.117", says: "has the code of the published release that our rows were written for, in every module that they reach" }], SAME],
+    ["a release that was compared later", [{ version: "4.1.2", says: "was compared with our rows on 2027-01-01" }], "the installed effect@4.1.2 was compared with our rows on 2027-01-01; we assume that it behaves as they say"],
     ["another copy", [{ version: "4.9.9", says: "is not a copy that we compared with our rows" }], OTHER],
     ["two copies", [{ version: "4.0.0-rc.117", says: "has the code of the published release that our rows were written for, in every module that they reach" }, { version: "4.9.9", says: "is not a copy that we compared with our rows" }], `${SAME}. ${OTHER}`],
     ["an older manifest", undefined, ENTRY.note],

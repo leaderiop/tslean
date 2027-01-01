@@ -158,7 +158,11 @@ describe("a program names the copy of Effect that its rows rely on", () => {
   })
 
   it("the version alone says nothing", async () => {
-    expect(await judged(projectOf({ files: { "a.ts": TWO }, packages: { effect: fork(PINNED) } }))).toMatchObject({ installedEffect: [{ version: PINNED, says: OTHER }], entries: [1] })
+    // 4.1.2 is not installed here: what its own copy says was seen by hand (T-P6-805).
+    expect([...COMPARED_RELEASES].map(([version, { says }]) => [version, says])).toEqual([[PINNED, SAME], ["4.1.2", "was compared with our rows on 2027-01-01"]])
+    for (const version of COMPARED_RELEASES.keys()) {
+      expect(await judged(projectOf({ files: { "a.ts": TWO }, packages: { effect: fork(version) } }))).toMatchObject({ installedEffect: [{ version, says: OTHER }], entries: [1] })
+    }
   })
 
   it("the release, in a folder of its name or of another one", async () => {

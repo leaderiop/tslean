@@ -40,9 +40,9 @@ Lean meaning is normative in [EL-COMP-011](011-effect-adapter.md).
    but the corpus suite must stay green; the merge gate proves it per commit.
    The version alone does not say that the code is the one that the rows were
    written for: a fork and a patched copy have it too. Nothing is refused for
-   that, and the report names the copy (T-P6-804, EL-COMP-011 §1). The one
-   release whose files it knows is `4.0.0-rc.117`; another is added after a
-   comparison of its code with the rows.
+   that, and the report names the copy (T-P6-804, EL-COMP-011 §1). It knows
+   the files of `4.0.0-rc.117`, for which the rows were written, and of `4.1.2`
+   (T-P6-805); another release is added after a comparison of its code with the rows.
 3. **Adding an adapter entry** (major bump): controlled change — CCR, the new
    major's recognition surface, a corpus app re-verified end-to-end (extract →
    ELIR golden → Lean golden → proof leg), and a matrix row here. The ELIR

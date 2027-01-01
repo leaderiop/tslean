@@ -46,12 +46,13 @@ version, never code: with a fork `effect@4.9.9` whose `map` ignores its function
 `a:installed-effect.1`, on each module with a result whose names lead there, through
 other modules too. The report says of each copy, with its version,
 either that it has the code of the published release that the rows were written for, in
-every module that they reach, or that it is not a copy that was compared with them. Nothing is refused for it.
+every module that they reach, or that it was compared with the rows on a day (`4.1.2`, below), or
+that it is not a copy that was compared with them. Nothing is refused for it.
 
 - *What is compared.* `package.json`, and by name and content each file that is no
   declaration and no source map in the folders that hold the code behind `dist/index.js` and
   behind `HttpApiSchema`, the one module with a row that `index.js` does not reach. For
-  `4.0.0-rc.117` these are 207 files and the others beside them. Every module that a
+  `4.0.0-rc.117` these are 207 files and the others beside them, for `4.1.2` 266. Every module that a
   row can be in is one of them. A file that is missing, added or changed makes it another
   copy. Declarations and the rest of `effect/unstable/…` are not compared, and no row is
   there: a copy that differs from the release only in those is called the same.
@@ -91,6 +92,35 @@ package (`dist/internal/`, `dist/unstable/`, `dist/testing/`) is no Effect
 module's and keeps the generic rules (unchanged by T-P5-15). In the new
 pipeline this refusal is the form of the legacy project-level gate E050
 (EL-COMP-001).
+
+**What was compared with effect 4.1.2** (T-P6-805). The rows were read from `4.0.0-rc.117`. On
+2027-01-01 the code of `4.1.2` was compared with it where a row or a listed function depends on it:
+
+- *Rows of §4, blocks of §3, ports and layers of §5.* Random programs out of these rows, and fixed
+  ones for defects, throwing handlers, deep programs, `Layer.succeed` and the classes of `Data`, ran
+  on both releases. Each ended as the model says, with the same calls in the same order.
+- *Schemas of §6.* Each function that §6 lists was called with hard arguments on both, and random
+  schemas were given values: whether it is one, decoded, encoded, and the text of the failure. Where
+  one release refuses what the other makes, §6 has the stricter condition.
+- *`HttpApiSchema.status`.* `4.1.2` keeps the number in an annotation of the key where `4.0.0-rc.117`
+  keeps it in one of the schema. 15 kinds of schema with one and with two numbers were given values
+  on both, alone, as a field and below other schemas: no difference but those below.
+- *Where they differ.* An Effect from outside that ends with a failure and a defect at once; a limit
+  that is not finite; an index signature with an optional value; a key that stands twice, or is an
+  enum; `snakeToCamel` of a text that ends in an underscore; the first letter of two code units in
+  `capitalize` and `uncapitalize`. The first is ruled out by an assumption of the report, the others
+  have a code.
+- *What no row reaches.* `Equal`, `Hash` and `Iterable` changed, and no row runs them for an Effect
+  that the program builds: V8 counted no call in any of these runs. They run for a cause with several
+  reasons, which the same assumption rules out. A call of them, and of a function that compares with
+  them such as `Array.contains`, is refused with TSL-E401. `Formatter` writes the texts of schemas,
+  and of it only `formatJson` changed, which no row calls. `SchemaRepresentation` is imported by
+  nothing but `effect` itself, and `Schema.toRepresentation` is refused.
+- *What was not compared.* The rest of `effect/unstable/…`, which lies beside the core modules in
+  `4.1.2`, and what two fibers do at once: no row is there.
+
+`scripts/effect-releases.mjs` makes the comparison of the rows and schemas again for any two
+releases, and ends with a fault for a difference that it does not know.
 
 ## 2. The carrier
 
