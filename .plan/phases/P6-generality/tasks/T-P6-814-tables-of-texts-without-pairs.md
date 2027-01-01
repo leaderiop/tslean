@@ -11,6 +11,7 @@ priority: normal
 depends_on: [T-P6-236]
 human_gate: null
 touches:
+  - "scripts/lib/tslean-imports.mjs"
   - "lean/TsLean.lean"
   - "lean/TsLean/DistinctTexts.lean"
   - "lean/TsLean/Map.lean"
