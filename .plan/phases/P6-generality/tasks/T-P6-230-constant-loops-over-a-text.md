@@ -18,6 +18,8 @@ touches:
   - "packages/translate/test/fixtures/constant-loops-over-a-text/**"
   - "fixtures/provenance/**"
   - "spec/changes/CCR-EL-816.md"
+  - "packages/translate/test/recorded/**"
+  - "vitest.config.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []

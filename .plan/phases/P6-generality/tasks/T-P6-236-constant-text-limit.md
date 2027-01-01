@@ -12,19 +12,21 @@ depends_on: [T-P6-222, T-P6-227, T-P6-234, T-P6-362]
 human_gate: null
 touches:
   - "packages/translate/src/model-run/costs.ts"
-  - "packages/translate/src/model-run/values.ts"
   - "packages/translate/src/model-run/expr/str-concat.ts"
-  - "lean/TsLean/String.lean"
-  - "packages/translate/test/constant-text-limit.test.ts"
-  - "packages/translate/test/fixtures/constant-text-limit/**"
   - "packages/translate/test/constant-long-text.test.ts"
   - "packages/translate/test/fixtures/constant-long-text/**"
   - "packages/translate/test/constant-from-plain-object.test.ts"
-  - "packages/translate/test/fixtures/constant-from-plain-object/**"
-  - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "fixtures/provenance/**"
   - "spec/changes/CCR-EL-817.md"
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/src/model-run/counters.ts"
+  - "packages/translate/src/model-run/number-text.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/expr/flat-chains.ts"
+  - "packages/translate/src/expr/str-concat.ts"
+  - "packages/translate/test/constant-kernel-budget.test.ts"
+  - "packages/translate/test/recorded/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
