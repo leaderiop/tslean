@@ -41,6 +41,9 @@ export interface FacadeCall {
   /** The program's declarations as the catalogue's forms read them (aliases followed, records' fields, enums): the same
    * resolver the front end's `selectForm` judged the call with (T-P5-10). */
   readonly types?: TypeResolver
+  /** The call stands in the text of a module constant, whose value Lean's kernel computes. A table of texts has a form there that does not compare every
+   * pair of keys (T-P6-814); a function keeps the plain form, which its proofs speak of. */
+  readonly inConstant?: boolean
   /** The Lean spelling of a type and of a record field's projection, from the declaration's naming scope. */
   readonly lean?: FacadeLean
 }
@@ -389,9 +392,10 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // T-P2-40, rejects). A map keyed by numbers
   // is built by the fallible `ofEntriesM` (two `frac` keys cannot be told apart, T-P1-21), as `Set.new:array` does.
   "Map.new:entries": {
-    names: ["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "_root_.List.map", "_root_.Prod.map", "_root_.id", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
+    names: ["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "TsLean.JsMap.ofTexts", "_root_.List.map", "_root_.Prod.map", "_root_.id", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR],
     emit: (call) => {
       const key = mapKey(call.resultType)
+      if (key === JS_KEY_STR && call.inConstant === true) return { fn: "TsLean.JsMap.ofTexts", monadic: false, args: [call.args[0]!] }
       const numeric = key === JS_KEY_NUM
       return { fn: numeric ? "TsLean.JsMap.ofEntriesM" : "TsLean.JsMap.ofEntries", monadic: numeric, args: [`(_root_.List.map (_root_.Prod.map ${key} _root_.id) ${call.args[0]})`] }
     },
@@ -502,7 +506,10 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Object.keys:record": partOfEntries("fst"),
   "Object.values:record": partOfEntries("snd"),
   "Object.hasOwn:record": { names: ["TsLean.JsMap.has", JS_KEY_STR], emit: (call) => ({ fn: "TsLean.JsMap.has", monadic: false, args: [call.args[0]!, `(${JS_KEY_STR} ${call.args[1]})`] }) },
-  "Object.fromEntries:record": pureFirst("TsLean.JsMap.fromEntries"),
+  "Object.fromEntries:record": {
+    names: ["TsLean.JsMap.fromEntries", "TsLean.JsMap.fromTexts"],
+    emit: (call) => ({ fn: call.inConstant === true ? "TsLean.JsMap.fromTexts" : "TsLean.JsMap.fromEntries", monadic: false, args: [...call.args] }),
+  },
   // `k in v` of an `unknown` value the checker narrowed to an object (T-P0-77): `TsLean.Unknown.hasProperty` (an own key, or
   // a key of `Object.prototype`), `none` where the carrier erased the answer (an array, an `other` object): a model failure
   // there, never a guess (the failure term is `convert.ts#NARROW_FAIL`'s, which this file may not import).
@@ -666,11 +673,12 @@ function primitiveConversionRow(name: string, byKind: { readonly [K in "num" | "
 
 function setConstructor(withArray: boolean): FacadeRow {
   return {
-    names: ["TsLean.JsSet.ofValues", "TsLean.JsSet.ofValuesM", ...(withArray ? ["_root_.List.map", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR] : [])],
+    names: ["TsLean.JsSet.ofValues", "TsLean.JsSet.ofValuesM", ...(withArray ? ["TsLean.JsSet.ofTexts", "_root_.List.map", JS_KEY_NUM, JS_KEY_BOOL, JS_KEY_STR] : [])],
     emit: (call) => {
       const key = setElemKey(call.resultType)
       const fn = key === JS_KEY_NUM ? "TsLean.JsSet.ofValuesM" : "TsLean.JsSet.ofValues"
       const first = call.args[0]
+      if (first !== undefined && key === JS_KEY_STR && call.inConstant === true) return { fn: "TsLean.JsSet.ofTexts", monadic: false, args: [first] }
       return { fn, monadic: key === JS_KEY_NUM, args: [first === undefined ? "[]" : `(_root_.List.map ${key} ${first})`] }
     },
   }

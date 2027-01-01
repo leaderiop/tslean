@@ -1,6 +1,7 @@
 import TsLean.Num
 import TsLean.String
 import TsLean.Array
+import TsLean.DistinctTexts
 import TsLean.Result
 /-!
 The v0 model of ECMAScript `Map` (and the shared key vocabulary) over
@@ -147,6 +148,33 @@ order, so a duplicated key keeps its first position while its value is
 overwritten — the instruction-1 rule. PURE: exact only for string/boolean keys and integral, NaN or infinite number keys; a `.num .frac` key must use `ofEntriesM` (see `JsKey.sameValueZero`). -/
 def ofEntries (xs : List (JsKey × α)) : JsMap α :=
   xs.foldl (fun acc p => set acc p.1 p.2) empty
+
+/-- `new Map(entries)` with keys that are texts: `ofEntries` (`ofTexts_eq`, for every list). Where the keys are all different the entries are the map, and
+Lean does not compare each key with those before it; a list with a key twice is built by `ofEntries`. -/
+def ofTexts (xs : List (JsString × α)) : JsMap α :=
+  bif DistinctTexts.allDifferent (xs.map (·.1.units.toList)) then ⟨xs.map fun p => (.str p.1, p.2)⟩ else ofEntries (xs.map fun p => (.str p.1, p.2))
+
+/-- `ofTexts` is `ofEntries`, whether a key stands there twice or not. -/
+theorem ofTexts_eq (xs : List (JsString × α)) : ofTexts xs = ofEntries (xs.map fun p => (.str p.1, p.2)) := by
+  unfold ofTexts
+  cases h : DistinctTexts.allDifferent (xs.map (·.1.units.toList)) with
+  | false => rfl
+  | true =>
+    have nd := DistinctTexts.allDifferent_nodup h
+    have go (ys acc : List (JsString × α)) (nd : ((acc ++ ys).map (·.1.units.toList)).Nodup) :
+        (ys.map fun p => (JsKey.str p.1, p.2)).foldl (fun m p => set m p.1 p.2) ⟨acc.map fun p => (.str p.1, p.2)⟩ = ⟨(acc ++ ys).map fun p => (.str p.1, p.2)⟩ := by
+      induction ys generalizing acc with
+      | nil => simp
+      | cons y ys ih =>
+        have fresh : has ⟨acc.map fun p => (JsKey.str p.1, p.2)⟩ (.str y.1) = false := by
+          simp only [has, List.any_map, List.any_eq_false, Function.comp, JsKey.sameValueZero]
+          intro z hz e
+          simp only [List.map_append, List.map_cons, List.nodup_append, List.mem_map] at nd
+          exact nd.2.2 _ ⟨z, hz, rfl⟩ _ (by simp; exact .inl rfl) (by rw [eq_of_beq e])
+        simp only [List.map_cons, List.foldl_cons]
+        rw [show set ⟨acc.map fun p => (JsKey.str p.1, p.2)⟩ (.str y.1) y.2 = ⟨(acc ++ [y]).map fun p => (.str p.1, p.2)⟩ by simp [set, fresh]]
+        rw [ih (acc ++ [y]) (by simpa using nd)]; simp
+    exact (go xs [] (by simpa using nd)).symm
 
 /-- `new Map(entries)` with the `frac` fault (§2): seeds by `setM`, failing as
 soon as two `frac` keys are compared. -/
@@ -341,6 +369,12 @@ property like any other (CreateDataProperty, never the `__proto__` setter). Pure
 pair, an object. -/
 def fromEntries (xs : List (JsString × α)) : JsMap α :=
   ⟨ownKeyOrder (ofEntries (xs.map (fun p => (JsKey.str p.1, p.2)))).entries⟩
+
+/-- `fromEntries` without a comparison of each key with those before it where all are different (see `ofTexts`). -/
+def fromTexts (xs : List (JsString × α)) : JsMap α := ⟨ownKeyOrder (ofTexts xs).entries⟩
+
+/-- `fromTexts` is `fromEntries`, whether a key stands there twice or not. -/
+theorem fromTexts_eq (xs : List (JsString × α)) : fromTexts xs = fromEntries xs := by rw [fromTexts, ofTexts_eq, fromEntries]
 
 /-- `fromEntries` builds a carrier in [[OwnPropertyKeys]] order, the order `ownEntries` reads. -/
 theorem fromEntries_ordered (xs : List (JsString × α)) : ownKeyOrder (fromEntries xs).entries = (fromEntries xs).entries :=

@@ -36,7 +36,17 @@ two `frac` keys are compared, and decide every other pair exactly. The pure
 forms are exact for string and boolean keys and for integral, NaN and infinite
 number keys, and MUST NOT be used with a key that may be `frac`: the
 translator emits `JsSet.ofValuesM` for a `Set` of numbers and the pure
-`ofValues` only for string and boolean sets.
+forms only for string and boolean sets.
+
+**Tables of texts in a module constant.** `JsMap.ofEntries`, `JsMap.fromEntries` and
+`JsSet.ofValues` compare each key with all keys before it, and Lean does that for every pair
+when it computes the value of a module constant. Where such a form stands in the text of a
+constant and its keys are strings, the translator emits `JsMap.ofTexts`, `JsMap.fromTexts` and
+`JsSet.ofTexts` instead (T-P6-814). They sort the keys once and look at neighbours: when all keys
+are different, the list is the result as it stands; when one comes twice, they are the plain forms.
+For every list they are equal to those (`ofTexts_eq`, `fromTexts_eq`), so every rule below holds for
+them unchanged, the order of insertion included. A function keeps the plain forms, also one that a
+constant calls.
 
 ## 2. `Map`
 
@@ -203,7 +213,7 @@ than the result's) keeps the opaque external, and an ES `Map` (whose `entries` i
 | `Object.keys:record` | `Object.keys(o)`, `o` a plain object, the result a list of strings (§20.1.2.18) | the first parts of `TsLean.JsMap.ownEntries o` (pure) |
 | `Object.values:record` | `Object.values(o)`, `o` a plain object, the result a list of `V` (§20.1.2.23) | the second parts of `TsLean.JsMap.ownEntries o` (pure) |
 | `Object.hasOwn:record` | `Object.hasOwn(o, k)`, `o` a plain object and `k` a string (§20.1.2.13) | `TsLean.JsMap.has o (JsKey.str k)` (pure) |
-| `Object.fromEntries:record` | `Object.fromEntries(xs)`, `xs` an array of `[string, V]` pairs, the result a plain object of `V` (§20.1.2.7) | `TsLean.JsMap.fromEntries xs` (pure: a later duplicate key overwrites the value at the first key's position; `__proto__` is an own key) |
+| `Object.fromEntries:record` | `Object.fromEntries(xs)`, `xs` an array of `[string, V]` pairs, the result a plain object of `V` (§20.1.2.7) | `TsLean.JsMap.fromEntries xs` (§1 for a constant; pure: a later duplicate key overwrites the value at the first key's position; `__proto__` is an own key) |
 
 The empty literal of `Object.fromEntries([])` (checker type `never[]`) is the empty list of the result's `[string, V]`
 pairs; with no context fixing the result's value type it stays refused (EL-COMP-008 `TSL-E116`).

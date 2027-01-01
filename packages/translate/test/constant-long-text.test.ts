@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { KEY_COST, WORK_BUDGET, reference, runConstant, unfolding } from "../src/model-run.ts"
+import { KEY_COST, SORTED_UNIT_COST, WORK_BUDGET, reference, runConstant, unfolding } from "../src/model-run.ts"
 import { TEXT_PIECE, TEXT_WHOLE, jsStringTerm, utf8Length } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
@@ -324,37 +324,38 @@ describe("the text a run goes through", () => {
     ["every", libCall("Array.every", arrayOf(x(5), x(3)), keep(local("s", STR))), b([5, 3])],
     ["a record, a list, a map and a set of texts", arrayOf(objectOf({ a: x(5) }), arrayOf(x(5)), mapOf("abc"), setOf("abc")), 0],
     // The keys, then what each shares with those before it: `ab` / `abc` 2, `b` nothing.
-    ["size of a map", field(mapOf("ab", "abc", "b"), "size"), b([2, 3, 1], 2 * KEY_COST)],
-    ["size of a set", field(setOf("ab", "abc", "b"), "size"), b([2, 3, 1], 2 * KEY_COST)],
+    ["size of a map", field(mapOf("ab", "abc", "b"), "size"), b([2, 3, 1], 4 * SORTED_UNIT_COST)],
+    ["size of a set", field(setOf("ab", "abc", "b"), "size"), b([2, 3, 1], 4 * SORTED_UNIT_COST)],
     ["size of a map of one key", field(mapOf("abc"), "size"), 0],
     ["Map#get of one key", libCall("Map.get", mapOf("abc"), lit("abd")), b([3, 3], 2 * KEY_COST)],
     ["Map#get of none", libCall("Map.get", mapOf(), lit("abd")), 0],
     ["Object.entries of one key", libCall("Object.entries:record", null, objectFrom("abc")), b(3)],
     ["Object.fromEntries", objectFrom("ab", "abc"), 0],
     // Then the key sought, and what it shares with each: 2 and 2.
-    ["Map#get", libCall("Map.get", mapOf("ab", "abc", "b"), lit("abd")), b([2, 3, 1, 3], 6 * KEY_COST)],
-    ["Set#has", libCall("Set.has", setOf("ab", "abc", "b"), lit("abd")), b([2, 3, 1, 3], 6 * KEY_COST)],
-    ["Object.entries", libCall("Object.entries:record", null, objectFrom("ab", "abc", "b")), b([2, 3, 1], 2 * KEY_COST)],
-    ["a spread of a set", spreadItems({ spread: setOf("ab", "abc", "b") }), b([2, 3, 1], 2 * KEY_COST)],
+    ["Map#get", libCall("Map.get", mapOf("ab", "abc", "b"), lit("abd")), b([2, 3, 1, 3], 4 * SORTED_UNIT_COST + 4 * KEY_COST)],
+    ["Set#has", libCall("Set.has", setOf("ab", "abc", "b"), lit("abd")), b([2, 3, 1, 3], 4 * SORTED_UNIT_COST + 4 * KEY_COST)],
+    ["Object.entries", libCall("Object.entries:record", null, objectFrom("ab", "abc", "b")), b([2, 3, 1], 4 * SORTED_UNIT_COST)],
+    ["a spread of a set", spreadItems({ spread: setOf("ab", "abc", "b") }), b([2, 3, 1], 4 * SORTED_UNIT_COST)],
   ] as const)("%s", (_name, e, expected) => {
     expect(reads(e as TsirExpr)).toBe(expected)
   })
   it("a plain object: its keys, and the key read", () => {
     const o = constOf("O", objectFrom("ab", "abc", "b"), PLAIN)
-    expect(reads(index(global("O", PLAIN), lit("abd"), option(NUM)), [o])).toBe(b([2, 3, 1, 3], 6 * KEY_COST))
-    expect(reads(field(global("O", PLAIN), "b", option(NUM)), [o])).toBe(b([2, 3, 1, 1], 3 * KEY_COST))
+    expect(reads(index(global("O", PLAIN), lit("abd"), option(NUM)), [o])).toBe(b([2, 3, 1, 3], 4 * SORTED_UNIT_COST + 4 * KEY_COST))
+    expect(reads(field(global("O", PLAIN), "b", option(NUM)), [o])).toBe(b([2, 3, 1, 1], 4 * SORTED_UNIT_COST + KEY_COST))
   })
   it("a statement: `if`, `switch`, `for…of` over a set", () => {
     const run = (stmts: Parameters<typeof fnOf>[1]): number | string => reads(call("f"), [], [fnOf("f", stmts, {}, NUM)])
     expect(run([ifOf(x(5), [ret(lit(1))]), ret(lit(0))])).toBe(b(5))
     const clause = (value: string) => ({ match: { k: "labels", values: [value] }, body: [ret(lit(1))] })
     expect(run([stmt({ k: "switch", scrutinee: x(5), cases: [clause("abc"), clause("xxxxx"), clause("zz")], default: null }), ret(lit(0))])).toBe(b([5, 3, 5, 5]))
+    // In a function the table keeps the form that compares every pair.
     expect(run([forOf("s", setOf("ab", "abc"), []), ret(lit(0))])).toBe(b([2, 3], 2 * KEY_COST))
   })
   it("a map or a set is read once, a text each time", () => {
     const M = constOf("M", mapOf("ab", "abc"), MAP)
     const get = libCall("Map.get", global("M", MAP), lit("z"))
-    expect(reads(arrayOf(get, get, get), [M])).toBe(b([2, 3, 1, 1, 1], 2 * KEY_COST))
+    expect(reads(arrayOf(get, get, get), [M])).toBe(b([2, 3, 1, 1, 1], 4 * SORTED_UNIT_COST))
     const one = constOf("M", mapOf("abc"), MAP)
     expect(reads(arrayOf(field(global("M", MAP), "size"), get, get), [one])).toBe(b([3, 1, 1]))
     expect(reads(arrayOf(field(x(5), "length"), field(x(5), "length")))).toBe(b([5, 5]))

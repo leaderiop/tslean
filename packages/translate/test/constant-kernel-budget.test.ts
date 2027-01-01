@@ -7,7 +7,7 @@ import { COMPUTED_WEIGHT, CONTAINER_WEIGHT, literalWeight } from "../src/literal
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import {
   ARGUMENT_COST, ARGUMENT_DEPTH, BIND_COST, BLOCK_DEPTH, BRANCH_DEPTH, BUILD_DEPTH, DEFER_DEPTH, DEPTH_BUDGET, DIGIT_COST, ELEMENT_COST, ENTRY_COST, FIELD_DEPTH, FRAME_DEPTH,
-  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, unfolding, REFERENCE, reference, runConstant,
+  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, SORTED_KEY_COST, SORTED_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, unfolding, REFERENCE, reference, runConstant,
 } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
@@ -123,9 +123,9 @@ const FORMS: readonly { readonly name: string; readonly expr: (n: number) => str
   { name: "mapped", expr: (n) => `${nums(n)}.map((x) => x + 1).length + 1`, within: 700, past: 2700, budget: "steps" },
   { name: "nested", expr: (n) => `pairs(${nums(n)})`, within: 30, past: 70, budget: "steps" },
   { name: "numberSet", expr: (n) => `new Set(${nums(n)}).size + 1`, within: 129, past: 130, budget: "steps", edge: true },
-  { name: "textSet", expr: (n) => `new Set(${words(n)}).size + 1`, within: 60, past: 160, budget: "steps" },
-  { name: "mapRead", expr: (n) => `(new Map(${entries(n)}).get("k0") ?? 0) + 1`, within: 60, past: 160, budget: "steps" },
-  { name: "objectRead", expr: (n) => `(Object.fromEntries(${entries(n)})["k0"] ?? 0) + 1`, within: 60, past: 160, budget: "steps" },
+  { name: "textSet", expr: (n) => `new Set(${words(n)}).size + 1`, within: 300, past: 500, budget: "deep" },
+  { name: "mapRead", expr: (n) => `(new Map(${entries(n)}).get("k0") ?? 0) + 1`, within: 300, past: 600, budget: "deep" },
+  { name: "objectRead", expr: (n) => `(Object.fromEntries(${entries(n)})["k0"] ?? 0) + 1`, within: 300, past: 600, budget: "deep" },
   { name: "sortedNumbers", expr: (n) => `(${nums(n)}.toSorted()[2] ?? 0) + 1`, within: 60, past: 160, budget: "steps" },
   { name: "sortedTexts", expr: (n) => `(${words(n)}.toSorted()[1] ?? "").length + 1`, within: 200, past: 500, budget: "steps" },
   { name: "sortedBy", expr: (n) => `(${nums(n)}.toSorted((a, b) => b - a)[0] ?? 0) + 1`, within: 12, past: 30, budget: "steps" },
@@ -165,7 +165,7 @@ function source(size: "within" | "past", more: readonly string[]): string {
     "const NUMS: ReadonlyArray<number> = [...PART0, ...PART1, ...PART2]",
     `const WORDS4: ReadonlyArray<string> = [${spread(400).map((x) => `"k${x}"`).join(", ")}]`,
     size === "within" ? "const WORDS: ReadonlyArray<string> = WORDS4" : `const WORDS: ReadonlyArray<string> = [${Array(8).fill("...WORDS4").join(", ")}]`,
-    `const PAIRS: ReadonlyArray<readonly [string, number]> = [${spread(400).map((x) => `["k${x}", ${x + 7}]`).join(", ")}]`,
+    `const PAIRS: ReadonlyArray<readonly [string, number]> = [${spread(size === "within" ? 400 : 600).map((x) => `["k${x}", ${x + 7}]`).join(", ")}]`,
     "export function sum(xs: ReadonlyArray<number>): number {",
     "  let t = 0",
     "  for (const x of xs) {",
@@ -425,15 +425,16 @@ describe("the steps a run counts", () => {
     expect(work(value)).toBe(expected)
   })
 
-  it("the size of a map of texts: its keys, compared with those before and with a second look where one comes back", () => {
+  it("the size of a map of texts: its keys, sorted once, and compared with those before only where one comes back", () => {
     const size = (...keys: readonly string[]): TsirExpr => field({ ...libCall("Map.new:entries", null, pairs(...keys)), type: MAP } as TsirExpr, "size")
     const built = (n: number): number => 2 * N + B + pairList(n)
-    expect(work(size("ab", "ac", "b"))).toBe(built(3) + 3 * E + 2 * unfolding(2) + unfolding(1) + 3 * TEXT_KEY_COST + KEY_COST)
-    expect(work(size("ab", "c", "ab"))).toBe(built(3) + 2 * E + 2 * unfolding(2) + unfolding(1) + 2 * TEXT_KEY_COST + 2 * TEXT_KEY_COST + 2 * KEY_COST)
+    expect(work(size("ab", "ac", "b"))).toBe(built(3) + 3 * E + 2 * unfolding(2) + unfolding(1) + 5 * SORTED_KEY_COST + 2 * SORTED_UNIT_COST)
+    // The sort ends where the two stand side by side.
+    expect(work(size("ab", "c", "ab"))).toBe(built(3) + 2 * E + 2 * unfolding(2) + unfolding(1) + 3 * SORTED_KEY_COST + 4 * SORTED_UNIT_COST + 4 * TEXT_KEY_COST + 2 * KEY_COST)
   })
   it("[...m] and [...s]: the keys of the collection, which is built whole", () => {
     const [map, set] = [libCall("Map.new:entries", null, pairs("ab", "ac", "b")), libCall("Set.new:array", null, arrayOf(lit("ab"), lit("ac"), lit("b")))]
-    const keys = 2 * unfolding(2) + unfolding(1) + 3 * TEXT_KEY_COST + KEY_COST
+    const keys = 2 * unfolding(2) + unfolding(1) + 5 * SORTED_KEY_COST + 2 * SORTED_UNIT_COST
     expect(work(spreadItems({ spread: map }))).toBe(2 * N + B + pairList(3) + keys)
     expect(work(spreadItems({ spread: set }))).toBe(2 * N + B + list(3) + keys)
   })

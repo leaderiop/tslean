@@ -42,6 +42,9 @@ export const ELEMENT_COST = 2
 /** Two keys compared, beside the units they share ({@link KEY_COST}): two numbers (`JsKey.sameValueZeroM`), two texts or booleans. */
 export const NUMBER_KEY_COST = 9
 export const TEXT_KEY_COST = 7
+/** Two texts compared in the sort of a table of keys (`TsLean.DistinctTexts`), and a unit they share. */
+export const SORTED_KEY_COST = 7
+export const SORTED_UNIT_COST = 2
 /** An entry of a plain object: its key told from an array index. */
 export const ENTRY_COST = 20
 /** A digit of a number that is written as a text, and one of a text that is read as a number, beside the text itself ({@link unfolding}). */

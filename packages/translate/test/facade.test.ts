@@ -40,6 +40,7 @@ function call(form: FormId, over: Partial<FacadeCall> & { readonly argc?: number
     args,
     bareArgs: over.bareArgs ?? args.map((a) => a.slice(1, -1)),
     receiverType: over.receiverType ?? null,
+    inConstant: over.inConstant ?? false,
     argTypes: over.argTypes ?? args.map(() => NUM),
     resultType: over.resultType ?? NUM,
   }
@@ -289,15 +290,20 @@ describe("per-form emission (no Lean)", () => {
     expect(emit(call("Set.new:copy", { args: ["(s)"], resultType: setOf(NUM) }))).toEqual({ fn: "TsLean.JsSet.copy", monadic: false, args: ["(s)"] })
   })
 
-  it("new Map(entries) maps the key over the pairs by the result's key kind; number keys use the fallible ofEntriesM", () => {
+  it("new Map(entries) maps the key over the pairs by the result's key kind; number keys use the fallible ofEntriesM, strings in the text of a constant ofTexts", () => {
     const pairs = (key: string): string => `(_root_.List.map (_root_.Prod.map ${key} _root_.id) (xs))`
     expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(STR, NUM) }))).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [pairs("TsLean.JsKey.str")] })
+    expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(STR, NUM), inConstant: true }))).toEqual({ fn: "TsLean.JsMap.ofTexts", monadic: false, args: ["(xs)"] })
+    for (const key of [BOOL, NUM]) expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(key, NUM), inConstant: true }))).toEqual(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(key, NUM) })))
     expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(BOOL, STR) }))).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [pairs("TsLean.JsKey.bool")] })
     expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(NUM, STR) }))).toEqual({ fn: "TsLean.JsMap.ofEntriesM", monadic: true, args: [pairs("TsLean.JsKey.num")] })
   })
 
   it("new Set(xs) maps the key over the list, by the result's element kind", () => {
     expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(STR) }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.str (xs))"] })
+    expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(STR), inConstant: true }))).toEqual({ fn: "TsLean.JsSet.ofTexts", monadic: false, args: ["(xs)"] })
+    for (const key of [BOOL, NUM]) expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(key), inConstant: true }))).toEqual(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(key) })))
+    expect(emit(call("Set.new", { args: [], resultType: setOf(STR), inConstant: true }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["[]"] })
     expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(BOOL) }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.bool (xs))"] })
     expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(NUM) }))).toEqual({ fn: "TsLean.JsSet.ofValuesM", monadic: true, args: ["(_root_.List.map TsLean.JsKey.num (xs))"] })
   })

@@ -29,7 +29,7 @@ export function* evalLibCall(run: Run, e: Extract<TsirExpr, { readonly k: "libCa
   if (row.looks === "arguments") run.unread = 0
   if (row.looks !== "receiver") run.deferred = Math.max(run.deferred, listed)
   run.within()
-  const call = new ReferenceCall(run, form, receiver, args, fr, at(e), e.type)
+  const call = new ReferenceCall(run, form, receiver, args, fr, at(e), e.type, !("params" in scope.home))
   const v = "answer" in row ? row.answer(call) : yield* row.calls(call)
   run.defer(row.nests)
   return v

@@ -22,8 +22,10 @@ export class ReferenceCall {
   readonly where: string
   /** The type of the call: on an optional chain, with the chain's `undefined`. */
   readonly type: TsirType
+  /** The call stands in the text of a module constant, not of a function (`facade.ts#FacadeCall.inConstant`). */
+  readonly inConstant: boolean
 
-  constructor(run: Run, form: FormId, receiver: Value, args: readonly Value[], fr: Frame, where: string, type: TsirType) {
+  constructor(run: Run, form: FormId, receiver: Value, args: readonly Value[], fr: Frame, where: string, type: TsirType, inConstant: boolean) {
     this.run = run
     this.form = form
     this.receiver = receiver
@@ -31,6 +33,7 @@ export class ReferenceCall {
     this.fr = fr
     this.where = where
     this.type = type
+    this.inConstant = inConstant
   }
 
   /** `v`, an element a callback kept, at the `type` the call gives it: when the callback is a type predicate the emission

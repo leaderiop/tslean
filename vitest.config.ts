@@ -483,6 +483,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/string-or-date-union.test.ts",
   "packages/translate/test/string-relational-comparison.test.ts",
   "packages/translate/test/switch-default-only.test.ts",
+  "packages/translate/test/table-of-texts.test.ts",
   "packages/translate/test/throw-values.test.ts",
   "packages/translate/test/thrown-dictionary.test.ts",
   "packages/translate/test/translation.test.ts",

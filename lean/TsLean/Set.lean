@@ -74,6 +74,33 @@ rule. PURE: exact only for string/boolean keys and integral, NaN or infinite num
 def ofValues (xs : List JsKey) : JsSet :=
   xs.foldl add empty
 
+/-- `new Set(values)` of texts: `ofValues` (`ofTexts_eq`, for every list), without a comparison of each text with those before it where all are
+different (see `JsMap.ofTexts`). -/
+def ofTexts (xs : List JsString) : JsSet :=
+  bif DistinctTexts.allDifferent (xs.map (·.units.toList)) then ⟨xs.map .str⟩ else ofValues (xs.map .str)
+
+/-- `ofTexts` is `ofValues`, whether a text stands there twice or not. -/
+theorem ofTexts_eq (xs : List JsString) : ofTexts xs = ofValues (xs.map .str) := by
+  unfold ofTexts
+  cases h : DistinctTexts.allDifferent (xs.map (·.units.toList)) with
+  | false => rfl
+  | true =>
+    have nd := DistinctTexts.allDifferent_nodup h
+    have go (ys : List JsString) (acc : List JsString) (nd : ((acc ++ ys).map (·.units.toList)).Nodup) :
+        (ys.map JsKey.str).foldl add ⟨acc.map .str⟩ = ⟨(acc ++ ys).map .str⟩ := by
+      induction ys generalizing acc with
+      | nil => simp
+      | cons y ys ih =>
+        have fresh : has ⟨acc.map .str⟩ (.str y) = false := by
+          simp only [has, List.any_map, List.any_eq_false, Function.comp, JsKey.sameValueZero]
+          intro z hz e
+          simp only [List.map_append, List.map_cons, List.nodup_append, List.mem_map] at nd
+          exact nd.2.2 _ ⟨z, hz, rfl⟩ _ (by simp; exact .inl rfl) (by rw [eq_of_beq e])
+        simp only [List.map_cons, List.foldl_cons]
+        rw [show add ⟨acc.map .str⟩ (.str y) = ⟨(acc ++ [y]).map .str⟩ by simp [add, fresh]]
+        rw [ih (acc ++ [y]) (by simpa using nd)]; simp
+    exact (go xs [] (by simpa using nd)).symm
+
 /-- `new Set(values)` with the `frac` fault (§3): seeds by `addM`, failing as
 soon as two `frac` keys are compared (JavaScript would tell `0.5` from `0.7`;
 the model does not compare them). This is the form the translator emits for a `Set` of

@@ -163,7 +163,7 @@ describe("keys of sets and maps", () => {
     expect(emit("Set.new:array", { receiver: null, args: ["xs"], resultType: set(BOOL) })).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.bool xs)"] })
     expect(emit("Set.new:array", { receiver: null, args: ["xs"], resultType: NUM })).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.str xs)"] })
     expect(FACADE["Set.new"].names).toEqual(["TsLean.JsSet.ofValues", "TsLean.JsSet.ofValuesM"])
-    expect(FACADE["Set.new:array"].names).toEqual(["TsLean.JsSet.ofValues", "TsLean.JsSet.ofValuesM", "_root_.List.map", "TsLean.JsKey.num", "TsLean.JsKey.bool", "TsLean.JsKey.str"])
+    expect(FACADE["Set.new:array"].names).toEqual(["TsLean.JsSet.ofValues", "TsLean.JsSet.ofValuesM", "TsLean.JsSet.ofTexts", "_root_.List.map", "TsLean.JsKey.num", "TsLean.JsKey.bool", "TsLean.JsKey.str"])
   })
   it("new Map(entries) wraps each key in the result's key type; numbers use the fallible ofEntriesM", () => {
     const entries = (key: string): string => `(_root_.List.map (_root_.Prod.map ${key} _root_.id) es)`
@@ -171,7 +171,7 @@ describe("keys of sets and maps", () => {
     expect(emit("Map.new:entries", { receiver: null, args: ["es"], resultType: map(BOOL) })).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [entries("TsLean.JsKey.bool")] })
     expect(emit("Map.new:entries", { receiver: null, args: ["es"], resultType: map(STR) })).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [entries("TsLean.JsKey.str")] })
     expect(emit("Map.new:entries", { receiver: null, args: ["es"], resultType: set(NUM) })).toEqual({ fn: "TsLean.JsMap.ofEntries", monadic: false, args: [entries("TsLean.JsKey.str")] })
-    expect(FACADE["Map.new:entries"].names).toEqual(["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "_root_.List.map", "_root_.Prod.map", "_root_.id", "TsLean.JsKey.num", "TsLean.JsKey.bool", "TsLean.JsKey.str"])
+    expect(FACADE["Map.new:entries"].names).toEqual(["TsLean.JsMap.ofEntries", "TsLean.JsMap.ofEntriesM", "TsLean.JsMap.ofTexts", "_root_.List.map", "_root_.Prod.map", "_root_.id", "TsLean.JsKey.num", "TsLean.JsKey.bool", "TsLean.JsKey.str"])
   })
   it("copying a Map or a Set is the identity copy, pure", () => {
     expect(emit("Map.new:copy", { receiver: null, args: ["m"] })).toEqual({ fn: "TsLean.JsMap.copy", monadic: false, args: ["m"] })

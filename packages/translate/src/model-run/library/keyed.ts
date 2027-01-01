@@ -1,4 +1,4 @@
-import { ENTRY_COST, KEY_COST, READ_DEPTH, SEED_DEPTH, SETTLED, TEST_DEPTH } from "../costs.ts"
+import { ENTRY_COST, KEY_COST, READ_DEPTH, SEED_DEPTH, SETTLED, SORTED_KEY_COST, SORTED_UNIT_COST, TEST_DEPTH } from "../costs.ts"
 import { keyCost } from "../counters.ts"
 import type { Answer, ReferenceCall } from "./call.ts"
 import type { Run } from "../run.ts"
@@ -30,6 +30,22 @@ class Seeds implements Seeding {
     if (isNum(key)) this.run.spend(times * keyCost(key))
     else this.compares += times * keyCost(key)
   }
+  /** All keys are there, of a table in the text of a constant. Lean sorts those that are texts and looks at neighbours (`TsLean.DistinctTexts`). Where all are different, nothing else is
+   * compared; where one comes twice, it compares each with those before it after that. It asks for the sorted keys one by one, so it stops at the first that
+   * stands beside its equal. */
+  sorted(): void {
+    if (this.texts.length < 2) return
+    if (new Set(this.texts).size === this.texts.length) this.compares = this.shared = 0
+    const before = (a: string, b: string): boolean => {
+      this.compares += SORTED_KEY_COST
+      this.shared += SORTED_UNIT_COST * sharedPrefix(a, b)
+      return a < b
+    }
+    let lists: Iterator<string>[] = this.texts.map((text) => [text].values())
+    while (lists.length > 1) lists = lists.flatMap((list, i) => (i % 2 === 1 ? [] : i + 1 < lists.length ? [merged(list, lists[i + 1]!, before)] : [list]))
+    let last = lists[0]!.next()
+    for (let next = lists[0]!.next(); next.done !== true && before(last.value as string, next.value); next = lists[0]!.next()) last = next
+  }
   /** Where `key` is among the keys `held`, or -1. */
   find(held: readonly Value[], key: Value): number {
     if (typeof key === "string") this.texts.push(key)
@@ -39,6 +55,22 @@ class Seeds implements Seeding {
       return keyEq(k, key)
     })
   }
+}
+
+/** The keys of two sorted lists in their order, each found when it is asked for. */
+function* merged(a: Iterator<string>, b: Iterator<string>, before: (a: string, b: string) => boolean): Generator<string, undefined> {
+  let [x, y] = [a.next(), b.next()]
+  while (x.done !== true || y.done !== true) {
+    if (y.done === true || (x.done !== true && before(x.value, y.value))) {
+      yield x.value as string
+      x = a.next()
+    }
+    else {
+      yield y.value
+      y = b.next()
+    }
+  }
+  return undefined
 }
 
 export function setHasRow(call: ReferenceCall): Value {
@@ -60,6 +92,7 @@ export function setOfArrayRow(call: ReferenceCall): Value {
     seeding.seeds(key)
     if (seeding.find(out, key) < 0) out.push(canonicalKey(key))
   }
+  if (call.inConstant) seeding.sorted()
   return { k: "set", a: out, seeded: seeding }
 }
 
@@ -151,5 +184,6 @@ function mapOfPairs(call: ReferenceCall, form: string): MapV {
     }
     else entries.push([canonicalKey(pair.a[0]), pair.a[1]])
   }
+  if (call.inConstant) seeding.sorted()
   return { k: "map", e: entries, seeded: seeding }
 }

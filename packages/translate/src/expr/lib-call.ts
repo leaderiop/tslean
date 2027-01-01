@@ -84,6 +84,7 @@ export function emitLibCall(expr: Extract<TsirExpr, { readonly k: "libCall" }>, 
       argTypes: expr.args.map((a) => a.type),
       resultType: rowResult,
       argExprs: expr.args,
+      inConstant: !("params" in ctx.names.source),
       types: { ...types, tags: (type) => recordTags(type, ctx) },
       lean: { type: (type) => tyOf(type, ctx), field: projName, fresh: (base) => ctx.names.fresh(base) },
     })
