@@ -100,3 +100,6 @@ No root, no mount option, no change of the file system itself.
 - **Whole suites by the gate's own lines,** 2026-12-30 04:00 to 2027-01-01 05:57: processor time of cli 5,503 to 9,470 s in the ordinary folders and 6,249, 6,984, 8,434 and 8,005 s in the new place; of front 5,221 to 6,582 s and 5,521, 5,875, 6,290 and 5,794 s. Nothing beyond the spread. The clock of these lines contains the wait in the queue (up to 1,935 s), so it is no measure here.
 - **The next waiting place:** at 05:58, load 69 to 83, 0.01 threads waited at any moment in all worktrees, `~/.cache/tslean` and `.git` together (2026-12-31 23:17, load 128: 13.6). Neither of the two has become one.
 - **Not shown:** a comparison at the same load of 128.
+
+### 2027-01-01T05:07Z · a091-successor-2 (obj-O3) · the task ends without its third step (done stays done)
+By decision of the coordinator, with the numbers above as the reason: place 2 and the folder of main's check are not moved. New worktrees stay subvolumes of their own. Both old folders stay.

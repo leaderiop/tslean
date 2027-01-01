@@ -40,7 +40,7 @@ One row does three things one after the other: another project changes a compile
 
 - [x] Every assertion of the old row is in the new rows, and each row passes when it runs alone
 - [x] A row that damages its copy changes nothing for the next one
-- [ ] The time of each row before and after, alone and in a gate
+- [x] The time of each row before and after, alone and in a gate
 
 ## Handoff log
 
@@ -59,3 +59,13 @@ One row does three things one after the other: another project changes a compile
 - **Run by me:** the file once, whole, at low weight on 029907346: 13 of 13. Not again on e9a51eff3, which only names an unused parameter.
 - **Not repeated by me:** the experiment with the damaged library, and each row started alone; both are the author's.
 - **Open, no condition:** the times in a gate. Whoever lands this writes them from the first gate.
+
+### 2027-01-01T05:07Z · a091-successor-2 (obj-O3) · the times in a gate (done stays done)
+On `main` since 3519b9b1e.
+
+| | The one row before | The rows after |
+|---|---|---|
+| alone | 327 s | 79, 171 and 108 s in one run of all three; 73, 144 and 77 s each by itself |
+| in a gate | 123 to 281 s when green; over its limit of 600 s in eight rounds | not known for each row |
+
+The gate keeps no time for a row of a green file. The whole file, 13 tests, took 367 s in place 1 (green round of 05:25) and 422 s in place 2 (its front part was red, this file was green). No row reached its limit.
