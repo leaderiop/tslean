@@ -27,7 +27,8 @@ export const CONFIG_ROWS = "vitest.config.ts, rows only"
  *   trial?: { tests: readonly string[], reads: readonly string[] }, early?: (since: number) => Command }} Check
  */
 
-/** A long check of the first stage whose result is one for the whole. The `-first` part of a suite keeps one for each test file, so the next head runs only what its change can affect (T-P6-856). */
+/** A long check of the first stage whose result is one for the whole. The `-first` part of a suite keeps one for each test file, so the next head runs only what its change can affect (T-P6-856).
+ * @param {Pick<Check, "name" | "stage" | "leads">} check */
 export const givesOneResult = ({ name, stage, leads = false }) => leads || (stage === 1 && !name.endsWith("-first"))
 
 /** The command of `run` without its place in the queue, for a process that holds one. */
