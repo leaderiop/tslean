@@ -193,6 +193,7 @@ export const SOURCE_ROWS = new Map([
   ["tests/random-numbers.test.ts", ["each draws from", "makes no case, and each file that may write it does"]],
   ["tests/step-lanes.test.ts", ["those that build with Lake have no lane"]],
   ["tests/step-record.test.ts", ["the code that makes the hash", "are these", "every variable its declared code reads is hashed", "every declared path exists, and what the declared code imports is declared"]],
+  ["tests/test-reuse-commands.test.ts", ["the whole check alone tells the reuse that it ended green"]],
   ["tests/test-variables.test.ts", ["each variable that one of our sources reads"]],
   ["tests/tslean-imports.test.ts", ["loads every file of the library but its tests and examples"]],
 ])

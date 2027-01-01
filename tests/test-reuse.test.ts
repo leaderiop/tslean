@@ -784,11 +784,14 @@ describe.runIf(linux)("a run without reuse", () => {
     without.delete(LEAF)
     expect(await isFull(without), "a file did not run").toBe(false)
     expect(out.at(-1)).toContain("the net is NOT FULL: 1 files did not run; ")
-    expect(await isFull(green(), { red: true }), "red for no file's sake").toBe(false)
-    await recorded()
-    dropRecord(store, LEAF)
+    // Here and in the next one no file holds the net open, so only the guard that is meant says no.
     expect(await isFull(green(), {}, () => commit("another")), "on two commits").toBe(false)
-    expect(out.at(-1)).toContain("the net is NOT FULL: the commit changed while it ran; ")
+    expect(out.at(-1)).toContain("the net is NOT FULL: the commit changed while it ran; 0 files were not compared")
+    const red = new Map([...green(), [LEAF, { green: false, counts: { passed: 0, failed: 1, skipped: 0 } }]])
+    expect(await isFull(red, { red: true }), "a file without a record is red").toBe(false)
+    expect(out.at(-1)).toContain("the net is NOT FULL: the run is red; 0 files were not compared")
+    // This one lets no record count any more.
+    expect(await isFull(green(), { red: true }), "red for no file's sake").toBe(false)
   })
 
   it("a file that was green only in the repeat keeps the time of its last comparison: the net is full while that is within 30 hours (T-P6-817)", async () => {
