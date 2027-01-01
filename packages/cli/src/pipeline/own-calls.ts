@@ -4,27 +4,45 @@
  * of its own over an instrumented copy, and the arguments of each call of each function are kept, whoever made it: the test or, on its way,
  * another function of the project. Nobody chooses among them: the first {@link MOST} different ones of a function are taken, in the order
  * of the files' names and of the calls. What a test expects is not looked at.
+ *
+ * A test gets its packages as one stand-in that answers everything and is no value of any type, but for two that only compute and that the
+ * arguments are made with: `effect` and `fast-check`, which are taken from the project (T-P6-831). What a test of effect returns only says what
+ * to do, so it is run, under the test clock of effect: no sleep waits.
  */
 import { Buffer } from "node:buffer"
 import { execFile } from "node:child_process"
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { deserialize } from "node:v8"
 import type { DrtFunction } from "@ts-lean/drt"
 
 /** The most different argument lists that are kept of one function. */
 export const MOST = 200
-const LIMIT_MS = 120_000
+const LIMIT_MS = 600_000
+/** Node itself refuses the tests, and the packages that they get, a write to any file but the result, a program and a worker, and from Node 25 on the network. */
+const WITHOUT_RIGHTS = [(process as unknown as { readonly allowedNodeEnvironmentFlags: ReadonlySet<string> }).allowedNodeEnvironmentFlags.has("--permission") ? "--permission" : "--experimental-permission", "--allow-fs-read=*"]
+/** The most calls of one function that are looked at: most of them are the same again. */
+const LOOKED_AT = 50 * MOST
 /** The moment at which every test runs, but for one that sets another. */
 const NOW = Date.UTC(2024, 0, 15, 12)
 
 export interface OwnCalls {
   /** By the key of the function: the argument lists, one value for each parameter. */
   readonly calls: ReadonlyMap<string, readonly (readonly unknown[])[]>
+  /** By the key of the function: how many of the calls looked at could not be copied out of the tests, by reason. */
+  readonly lost: ReadonlyMap<string, Readonly<Record<string, number>>>
   /** The test files that ran, and those that could not be loaded to their end, by their path in the project. */
   readonly files: number
   readonly unread: readonly string[]
+  /** The modules for which the tests got the stand-in, and how many functions that were handed to a test framework ended with an error, so that no call behind it
+   * was made: also where a test expects one, unless it says so by `expect`. */
+  readonly standIns: readonly string[]
+  readonly stopped: number
 }
+
+/** The cap is said with its two numbers wherever the calls behind it are counted. */
+const AFTER_FIRST = `not looked at, after the first ${String(MOST)} different or ${LOOKED_AT.toLocaleString("en")} calls`
+const TOO_DEEP = "too deep or too large to be copied"
 
 const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u
 
@@ -33,9 +51,10 @@ const RECORDER = String.raw`"use strict"
 const { serialize } = require("node:v8")
 const { writeFileSync } = require("node:fs")
 const Module = require("node:module")
-const { join } = require("node:path")
-const [, , root, listed, out] = process.argv
-const { files, most, now } = JSON.parse(require("node:fs").readFileSync(listed, "utf8"))
+const { join, sep } = require("node:path")
+const TOO_DEEP = ${JSON.stringify(TOO_DEEP)}
+const [, , root, listed, out, project] = process.argv
+const { files, most, lookedAt, afterFirst, now } = JSON.parse(require("node:fs").readFileSync(listed, "utf8"))
 
 const HostDate = Date
 let clock = now
@@ -47,17 +66,28 @@ globalThis.Date = new Proxy(HostDate, {
 HostDate.prototype.constructor = globalThis.Date
 Math.random = () => 0.5
 
+// What is not there is not needed: then the tests get the stand-in.
+const inProject = (request) => { try { return Module.createRequire(join(project, "package.json")).resolve(request) } catch { return undefined } }
+const effect = (() => {
+  const [Effect, Clock] = ["effect/Effect", "effect/testing/TestClock"].map(inProject)
+  try { return Effect === undefined || Clock === undefined ? undefined : { Effect: require(Effect), layer: () => require(Clock).layer() } } catch { return undefined }
+})()
+
 const kept = new Map()
 const wrapped = new WeakSet()
 globalThis.__tslOwn = (key, given) => {
   if (typeof given !== "function" || wrapped.has(given)) return given
-  if (!kept.has(key)) kept.set(key, { looked: 0, texts: new Set() })
+  if (!kept.has(key)) kept.set(key, { looked: 0, texts: new Set(), lost: {} })
   const of = kept.get(key)
+  const lose = (why) => { of.lost[why] = (of.lost[why] ?? 0) + 1 }
   const own = new Proxy(given, { apply(target, self, args) {
-    if (of.texts.size < most && of.looked < 50 * most) {
+    if (of.texts.size >= most || of.looked >= lookedAt) lose(afterFirst)
+    else {
       of.looked += 1
-      // What cannot be copied (a function, a symbol) cannot be given to the model either.
-      try { of.texts.add(serialize([...args]).toString("base64")) } catch {}
+      // What cannot be copied cannot be given to the model either.
+      try { of.texts.add(serialize([...args]).toString("base64")) } catch (failure) {
+        lose(failure instanceof RangeError ? TOO_DEEP : holdsStandIn(args) ? "holds a stand-in for a package that the recording does not load" : "holds what cannot be copied, as a function or a symbol")
+      }
     }
     return Reflect.apply(target, self, args)
   } })
@@ -65,11 +95,24 @@ globalThis.__tslOwn = (key, given) => {
   return own
 }
 
-const run = (f, args) => {
+// A framework runs the tests when the file has been read to its end, so a constant may stand below the test that reads it.
+let later = []
+const atEnd = (job) => { if (later === undefined) job(); else later.push(job) }
+let stopped = 0
+const run = (f, args, expected = false) => {
+  const reading = later !== undefined
+  const again = (failure) => {
+    if (reading && failure instanceof ReferenceError) atEnd(() => run(f, args, expected))
+    else if (!expected) stopped += 1
+  }
   try {
     const got = f(...args)
-    if (got instanceof Promise) got.catch(() => {})
-  } catch {}
+    if (got instanceof Promise) got.catch(again)
+    else if (effect?.Effect.isEffect(got)) {
+      const { scoped, provide, runPromiseExit } = effect.Effect
+      atEnd(() => { void runPromiseExit(scoped(provide(got, effect.layer()))).then((end) => { if (end._tag === "Failure") stopped += 1 }) })
+    }
+  } catch (failure) { again(failure) }
 }
 const each = (table) => (_, f) => { if (Array.isArray(table) && typeof f === "function") for (const row of table) run(f, Array.isArray(row) ? row : [row]) }
 const clocks = { setSystemTime: (at) => { clock = new HostDate(at).getTime() }, useRealTimers: () => { clock = now } }
@@ -84,12 +127,34 @@ const anything = new Proxy(function () {}, {
   },
   construct: () => anything,
 })
-const expect = new Proxy(function () {}, { get: (_, key) => anything[key], apply: (_, __, [x]) => { if (typeof x === "function") run(x, []); return anything } })
+const expect = new Proxy(function () {}, { get: (_, key) => anything[key], apply: (_, __, [x]) => { if (typeof x === "function") run(x, [], true); return anything } })
 for (const name of ["describe", "it", "test", "expect", "beforeEach", "afterEach", "beforeAll", "afterAll", "vi", "jest", "Deno"]) globalThis[name] = name === "expect" ? expect : anything
+const holdsStandIn = (args) => {
+  const met = new Set()
+  const open = [args]
+  while (open.length > 0) {
+    const x = open.pop()
+    if (x === anything) return true
+    if (typeof x !== "object" || x === null || met.has(x)) continue
+    met.add(x)
+    for (const part of x instanceof Map ? [...x].flat() : x instanceof Set ? x : Object.values(Object.getOwnPropertyDescriptors(x)).map((d) => d.value)) open.push(part)
+  }
+  return false
+}
 // Of Node's modules a test gets those that only compute: a pinned test writes no file, starts no program and opens no connection here.
 const COMPUTES = /^(?:node:)?(?:path|util|url|buffer|querystring|string_decoder|events)(?:\/|$)/
 const load = Module._load
-Module._load = (request, ...rest) => (/^\.{0,2}\//.test(request) || COMPUTES.test(request) ? load(request, ...rest) : anything)
+const standIns = new Set()
+const ARGUMENTS = /^(?:effect|fast-check)(?:\/|$)/
+const inCopy = root + sep
+Module._load = (request, parent, ...rest) => {
+  // A path, a module that only computes, and what a package that was really loaded needs itself.
+  if (/^(?:\/|\.{1,2}(?:\/|$))/.test(request) || COMPUTES.test(request) || parent?.filename?.startsWith(inCopy) === false) return load(request, parent, ...rest)
+  const path = ARGUMENTS.test(request) ? inProject(request) : undefined
+  if (path !== undefined) return load(path, parent, ...rest)
+  standIns.add(request)
+  return anything
+}
 for (const name of ["fetch", "WebSocket", "EventSource"]) globalThis[name] = anything
 for (const name of ["getBuiltinModule", "binding", "dlopen", "kill", "exit", "abort"]) process[name] = anything
 
@@ -99,11 +164,15 @@ process.on("uncaughtException", () => {})
 for (const file of files) {
   clock = now
   process.env.TZ = "UTC"
+  later = []
   try { require(join(root, file)) } catch { unread.push(file) }
+  const jobs = later
+  later = undefined
+  for (const job of jobs) job()
 }
 // Node says so when nothing is left that could still go on: every test has ended, or waits for what never comes. No clock decides it, so a
 // loaded machine loses no call; a test that never comes to rest is stopped by the caller's limit, and that is an error.
-process.once("beforeExit", () => { writeFileSync(out, JSON.stringify({ unread, calls: [...kept].map(([key, { texts }]) => [key, [...texts]]) })) })
+process.once("beforeExit", () => { writeFileSync(out, JSON.stringify({ unread, standIns: [...standIns].sort(), stopped, calls: [...kept].map(([key, { texts, lost }]) => [key, [...texts], lost]) })) })
 `
 
 const exec = (file: string, args: readonly string[], options: { readonly cwd: string; readonly env?: Readonly<Record<string, string>>; readonly timeout?: number }): Promise<{ readonly error: Error | null; readonly text: string }> =>
@@ -134,7 +203,7 @@ const atParameters = (fn: DrtFunction, args: readonly unknown[]): unknown[] =>
 /** The calls that the tests under `sources` make of `functions`. `work`: an empty folder. A member of a class is not among them. */
 export async function ownCalls({ tsconfig, sources, repository, work, functions, limitMs = LIMIT_MS }: { readonly tsconfig: string; readonly sources: string; readonly repository: string; readonly work: string; readonly functions: readonly DrtFunction[]; readonly limitMs?: number }): Promise<OwnCalls> {
   const tests = testsIn(sources).sort()
-  if (tests.length === 0) return { calls: new Map(), files: 0, unread: [] }
+  if (tests.length === 0) return { calls: new Map(), lost: new Map(), files: 0, unread: [], standIns: [], stopped: 0 }
   const root = join(work, "js")
   const config = join(work, "tsconfig.json")
   const compilerOptions = { noEmit: false, noCheck: true, outDir: root, rootDir: sources, module: "commonjs", moduleResolution: "bundler", rewriteRelativeImportExtensions: true, target: "es2024", types: [] }
@@ -154,15 +223,32 @@ export async function ownCalls({ tsconfig, sources, repository, work, functions,
     const key = JSON.stringify(f.key)
     const exported = JSON.stringify(f.exportName ?? f.name)
     const local = f.name !== "default" && IDENTIFIER.test(f.name) ? `try { ${f.name} = __tslOwn(${key}, ${f.name}) } catch {}\n` : ""
-    writeFileSync(file, `${text}\n${local}${f.exported ? `if (Object.getOwnPropertyDescriptor(exports, ${exported})?.writable) exports[${exported}] = __tslOwn(${key}, exports[${exported}])\n` : ""}`)
+    // A constant takes no other value, and only as a variable is a function that it holds recorded inside its own module.
+    const open = local === "" ? text : text.replace(new RegExp(`^const (?=${f.name.replaceAll("$", "\\$")}\\b)`, "m"), "let ")
+    writeFileSync(file, `${open}\n${local}${f.exported ? `if (Object.getOwnPropertyDescriptor(exports, ${exported})?.writable) exports[${exported}] = __tslOwn(${key}, exports[${exported}])\n` : ""}`)
   }
   const [recorder, listed, out] = [join(work, "record.cjs"), join(work, "files.json"), join(work, "calls.json")]
   writeFileSync(recorder, RECORDER)
-  writeFileSync(listed, JSON.stringify({ files: tests.map(inCopy), most: MOST, now: NOW }))
-  const { error, text } = await exec(process.execPath, [recorder, root, listed, out], { cwd: root, env: { TZ: "UTC" }, timeout: limitMs })
+  writeFileSync(listed, JSON.stringify({ files: tests.map(inCopy), most: MOST, lookedAt: LOOKED_AT, afterFirst: AFTER_FIRST, now: NOW }))
+  const { error, text } = await exec(process.execPath, [...WITHOUT_RIGHTS, `--allow-fs-write=${out}`, recorder, root, listed, out, dirname(resolve(tsconfig))], { cwd: root, env: { TZ: "UTC" }, timeout: limitMs })
   const written = textOf(out)
   if (error !== null || written === undefined) throw new Error(`the calls of the tests of ${tsconfig} were not recorded: ${text.split("\n")[0] || error?.message || "no result"}`)
-  const got = JSON.parse(written) as { readonly unread: readonly string[]; readonly calls: readonly (readonly [string, readonly string[]])[] }
-  const calls = new Map(got.calls.map(([key, texts]) => [key, texts.map((t) => atParameters(byKey.get(key)!, deserialize(Buffer.from(t, "base64")) as unknown[]))] as const))
-  return { calls, files: tests.length, unread: got.unread.map((file) => file.replace(/\.js$/, ".ts")) }
+  const got = JSON.parse(written) as { readonly unread: readonly string[]; readonly standIns: readonly string[]; readonly stopped: number; readonly calls: readonly (readonly [string, readonly string[], Readonly<Record<string, number>>])[] }
+  const calls = new Map<string, unknown[][]>()
+  const lost = new Map<string, Record<string, number>>()
+  for (const [key, texts, why] of got.calls) {
+    const read: unknown[][] = []
+    let deep = 0
+    for (const t of texts) {
+      // To read a copy takes more of the stack than to make it.
+      try { read.push(atParameters(byKey.get(key)!, deserialize(Buffer.from(t, "base64")) as unknown[])) } catch (failure) {
+        if (!(failure instanceof RangeError)) throw failure
+        deep += 1
+      }
+    }
+    calls.set(key, read)
+    const left = deep === 0 ? why : { ...why, [TOO_DEEP]: (why[TOO_DEEP] ?? 0) + deep }
+    if (Object.keys(left).length > 0) lost.set(key, left)
+  }
+  return { calls, lost, files: tests.length, unread: got.unread.map((file) => file.replace(/\.js$/, ".ts")), standIns: got.standIns, stopped: got.stopped }
 }

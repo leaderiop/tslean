@@ -432,6 +432,13 @@ function* jsonOf(v: TslValue): Walk<unknown> {
 export const STACK_LIMIT = "Maximum call stack size exceeded"
 export const isStackLimit = (failure: unknown): failure is RangeError => failure instanceof RangeError && failure.message === STACK_LIMIT
 
+/** Why a value that holds itself has no encoding: written out, it has no end. */
+export const CYCLIC = "a cyclic value has no tsl-value/0 encoding"
+/** The most parts (numbers, texts, lists, records, ...) of one value that are written. An object that is there twice is written twice, so 40 levels that each
+ * hold the next one twice would be 2^40 parts. At this limit an encoding takes about 1 GB (T-P6-831). */
+export const PART_LIMIT = 4_000_000
+export const TOO_MANY_PARTS = "the value has more parts than are written out, each shared one counted wherever it stands"
+
 /** `JSON.stringify(data)` for plain data of any depth: that of Node 22 ends in a stack overflow at some 1,400 records, each in the one before
  * (T-P6-598). `data` is no cycle, holds no `toJSON`, and is itself no `undefined`. */
 export function jsonText(data: unknown): string {
@@ -688,7 +695,7 @@ type DeclOutcome = { readonly refused: string } | { readonly ok: true }
 interface DeclDep { readonly id: string; readonly wrap: (why: string) => string }
 interface Mismatch { readonly path: string; readonly reason: string; readonly outside?: true }
 
-export function valueCodec(types: TypeTable): ValueCodec {
+export function valueCodec(types: TypeTable, partLimit: number = PART_LIMIT): ValueCodec {
   const formMemo = new WeakMap<object, FormOutcome>()
   const tuples = new Map<TsirType, FormOutcome>()
   const scanned = new WeakMap<DeclDep[], Map<TsirType, FormOutcome>>()
@@ -977,7 +984,27 @@ export function valueCodec(types: TypeTable): ValueCodec {
     throw new TslValueError(reason, path)
   }
 
+  /** The objects that the part now encoded is in, and how many parts are written: of one walk, which starts at {@link fresh}. */
+  let above = new Set<object>()
+  let written = 0
+  const fresh = <T>(walk: Walk<T>): T => {
+    above = new Set()
+    written = 0
+    return walked(walk)
+  }
+  const count = (path: string): void => {
+    written += 1
+    if (written > partLimit) fail(TOO_MANY_PARTS, path)
+  }
+  /** Before the parts of `x` are encoded; `above.delete(x)` after them. */
+  const enter = (x: object, path: string): void => {
+    if (above.has(x)) fail(CYCLIC, path)
+    above.add(x)
+    count(path)
+  }
+
   const keyAt = (x: unknown, kf: KeyForm, path: string): TslValue => {
+    count(path)
     if (typeof x !== "string" && typeof x !== "boolean" && typeof x !== "number") {
       return fail(`a map/set key must be a primitive (number, string or boolean), got ${describeJs(x)}`, path)
     }
@@ -986,8 +1013,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
     return key
   }
 
-  /** `above`: the objects that `x` is in. */
-  const encodeUntypedAt = function* (x: unknown, path: string, above: Set<object>): Walk<TslValue> {
+  const encodeUntypedAt = function* (x: unknown, path: string): Walk<TslValue> {
+    if (typeof x !== "object" || x === null) count(path)
     if (x === undefined) return { k: "undef" }
     if (typeof x === "number") return encodeNumber(x)
     if (typeof x === "string") return { k: "str", value: x }
@@ -997,9 +1024,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (typeof x === "function") return fail(FORM_REFUSALS.fn, path)
     if (typeof x !== "object") return fail(`a ${typeof x} is outside the model`, path)
     if (isDate(x)) return fail(FORM_REFUSALS.date, path)
-    if (above.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
-    above.add(x)
-    const at = (part: unknown, where: string): Walk<TslValue> => deeper(encodeUntypedAt(part, `${path}${where}`, above))
+    enter(x, path)
+    const at = (part: unknown, where: string): Walk<TslValue> => deeper(encodeUntypedAt(part, `${path}${where}`))
     let out: TslValue
     if (Array.isArray(x)) {
       const items: TslValue[] = []
@@ -1025,24 +1051,24 @@ export function valueCodec(types: TypeTable): ValueCodec {
   /** A value typed `unknown` (T-P6-412), as `TsLean.Unknown` holds it: a primitive, `null`, an array, or a plain object with its own
    * enumerable string keys in [[OwnPropertyKeys]] order. Anything else (a function, a symbol, a bigint, a `Date`, a `Map`, a class
    * instance, an object without a prototype, of which `"toString" in x` is false) is refused by name. An object that is there twice is written twice: the carrier has no identity. */
-  const encodeUnknownAt = function* (x: unknown, path: string, above: Set<object>): Walk<TslValue> {
+  const encodeUnknownAt = function* (x: unknown, path: string): Walk<TslValue> {
+    if (typeof x !== "object" || x === null) count(path)
     if (x === undefined) return { k: "undef" }
     if (x === null) return { k: "null" }
     if (typeof x === "number") return encodeNumber(x)
     if (typeof x === "string") return { k: "str", value: x }
     if (typeof x === "boolean") return { k: "bool", value: x }
     if (typeof x !== "object") return fail(FORM_REFUSALS.other(`a ${typeof x}`), path)
-    if (above.has(x)) return fail("a cyclic value has no tsl-value/0 encoding", path)
-    above.add(x)
+    enter(x, path)
     let out: TslValue
     if (Array.isArray(x)) {
       const items: TslValue[] = []
-      for (let i = 0; i < x.length; i += 1) items.push(yield* deeper(encodeUnknownAt(x[i], `${path}[${i}]`, above)))
+      for (let i = 0; i < x.length; i += 1) items.push(yield* deeper(encodeUnknownAt(x[i], `${path}[${i}]`)))
       out = { k: "arr", items }
     } else {
       if (Object.getPrototypeOf(x) !== Object.prototype) return fail(FORM_REFUSALS.other(notPlain(x)), path)
       const entries: (readonly [TslValue, TslValue])[] = []
-      for (const k of Object.keys(x)) entries.push([{ k: "str", value: k }, yield* deeper(encodeUnknownAt((x as Record<string, unknown>)[k], `${path}[${entries.length}].value`, above))])
+      for (const k of Object.keys(x)) entries.push([{ k: "str", value: k }, yield* deeper(encodeUnknownAt((x as Record<string, unknown>)[k], `${path}[${entries.length}].value`))])
       out = { k: "map", entries }
     }
     above.delete(x)
@@ -1066,6 +1092,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (x === null || typeof x !== "object" || Array.isArray(x) || isDate(x)) return fail(`expected a ${decl.name} record, got ${describeJs(x)}`, path)
     const o = x as Record<string, unknown>
     const pairs: (readonly [string, TslValue])[] = []
+    enter(o, path)
     for (const f of decl.fields) {
       if (!(f.name in o)) {
         if (!f.optional) return fail(`record ${decl.name} is missing required field ${f.name}`, path)
@@ -1075,11 +1102,13 @@ export function valueCodec(types: TypeTable): ValueCodec {
       const at = `${path}.${f.name}`
       pairs.push([f.name, isLeafType(ty) ? encodeLeaf(o[f.name], ty, at) : yield* deeper(encodeAtPath(o[f.name], ty, at, EMPTY_TYPES))])
     }
+    above.delete(o)
     return { k: "rec", fields: pairs }
   }
 
   /** `x` at a type that holds no other. */
   const encodeLeaf = (x: unknown, ty: LeafType, path: string): TslValue => {
+    count(path)
     switch (ty.k) {
       case "num":
         if (typeof x !== "number") return fail(`expected a number, got ${describeJs(x)}`, path)
@@ -1114,14 +1143,18 @@ export function valueCodec(types: TypeTable): ValueCodec {
       case "array": {
         if (!Array.isArray(x)) return fail(`expected an array, got ${describeJs(x)}`, path)
         const items: TslValue[] = []
+        enter(x, path)
         for (let i = 0; i < x.length; i += 1) items.push(isLeafType(ty.elem) ? encodeLeaf(x[i], ty.elem, `${path}[${i}]`) : yield* deeper(encodeAtPath(x[i], ty.elem, `${path}[${i}]`, EMPTY_TYPES)))
+        above.delete(x)
         return { k: "arr", items }
       }
       case "tuple": {
         if (!Array.isArray(x)) return fail(`expected a tuple, got ${describeJs(x)}`, path)
         if (x.length !== ty.elems.length) return fail(`expected a tuple of ${ty.elems.length}, got ${x.length} elements`, path)
         const items: TslValue[] = []
+        enter(x, path)
         for (const t of ty.elems) items.push(isLeafType(t) ? encodeLeaf(x[items.length], t, `${path}[${items.length}]`) : yield* deeper(encodeAtPath(x[items.length], t, `${path}[${items.length}]`, EMPTY_TYPES)))
+        above.delete(x)
         return { k: "arr", items }
       }
       case "option": {
@@ -1141,13 +1174,17 @@ export function valueCodec(types: TypeTable): ValueCodec {
           const kf = keyFormOf(ty.key)
           const o = x as Record<string, unknown>
           const entries: (readonly [TslValue, TslValue])[] = []
+          enter(o, path)
           for (const k of Object.keys(o)) entries.push([keyAt(k, kf, `${path}[${entries.length}].key`), isLeafType(ty.value) ? encodeLeaf(o[k], ty.value, `${path}[${entries.length}].value`) : yield* deeper(encodeAtPath(o[k], ty.value, `${path}[${entries.length}].value`, EMPTY_TYPES))])
+          above.delete(o)
           return { k: "map", entries }
         }
         if (!(x instanceof Map)) return fail(`expected a Map, got ${describeJs(x)}`, path)
         const kf = keyFormOf(ty.key)
         const entries: (readonly [TslValue, TslValue])[] = []
+        enter(x, path)
         for (const [k, v] of x) entries.push([keyAt(k, kf, `${path}[${entries.length}].key`), isLeafType(ty.value) ? encodeLeaf(v, ty.value, `${path}[${entries.length}].value`) : yield* deeper(encodeAtPath(v, ty.value, `${path}[${entries.length}].value`, EMPTY_TYPES))])
+        above.delete(x)
         const dup = duplicateKey(entries.map(([k]) => k))
         if (dup !== undefined) return fail("duplicate map key (SameValueZero)", `${path}[${dup}].key`)
         return { k: "map", entries }
@@ -1162,7 +1199,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
       }
       case "lib": case "opaque":
         if (isDateMember(ty)) return isDate(x) ? encodeDate(x) : fail(`expected a Date, got ${describeJs(x)}`, path)
-        return yield* deeper(isUnknownType(ty) ? encodeUnknownAt(x, path, new Set()) : encodeUntypedAt(x, path, new Set()))
+        return yield* deeper(isUnknownType(ty) ? encodeUnknownAt(x, path) : encodeUntypedAt(x, path))
       case "ref": {
         const r = types.resolve(ty)
         if (r.k === "unresolved") return fail(unresolvedText(r), path)
@@ -1485,7 +1522,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
 
   /** Where `encodeAt` lists the `void` places that hold a value; `undefined`: such a value has no encoding. */
   let dropping: string[] | undefined
-  const encode = (x: unknown, ty: TsirType): TslValue => walked(encodeAtPath(x, ty, "$", EMPTY_TYPES))
+  const encode = (x: unknown, ty: TsirType): TslValue => fresh(encodeAtPath(x, ty, "$", EMPTY_TYPES))
 
   return {
     types,
@@ -1504,7 +1541,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         dropping = undefined
       }
     },
-    encodeUntyped: (x) => walked(encodeUntypedAt(x, "$", new Set())),
+    encodeUntyped: (x) => fresh(encodeUntypedAt(x, "$")),
     decode(v, ty, records) {
       const out = checked(v, ty)
       if ("path" in out) throw new TslValueError(out.reason, out.path)

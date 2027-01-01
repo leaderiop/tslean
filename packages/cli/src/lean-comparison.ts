@@ -1,4 +1,5 @@
 import type { LeanReplay } from "@ts-lean/smt"
+import { PART_LIMIT } from "@ts-lean/tsir"
 
 /** What the terminal says of the comparison with Lean (EL-COMP-010 §7): how many of the replayed counterexamples Lean was compared
  * on, and for the others why not and what to do. `analyze` prints it beside its result and `report` beside the verdict: a side that
@@ -40,6 +41,8 @@ function notCompared(lean: LeanReplay): { readonly why: string; readonly todo: s
           return { why: "Lean gave no answer in time", todo: "The input may have no end, or the machine is busy: run it again" }
         case "node-stack":
           return { why: "Node ran out of its call stack", todo: "The Lean model has no such limit, so there is nothing to compare" }
+        case "node-size":
+          return { why: `what Node gave has more than ${PART_LIMIT.toLocaleString("en-US")} parts`, todo: "Values of that size are not written out to be compared: take a smaller input" }
         case "error-message":
           return { why: "both sides throw the same kind of error, and the Lean model does not have its message", todo: "Catch the error in the function to have what it does then compared" }
         case "lean-depth":

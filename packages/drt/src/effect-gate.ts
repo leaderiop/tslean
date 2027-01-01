@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, jsonText, reportedText, toJson } from "@ts-lean/tsir"
+import { TOO_MANY_PARTS, TslValueError, jsonText, reportedText, toJson } from "@ts-lean/tsir"
 import type { EncodeResult, TslValue, TsirType, ValueCodec } from "@ts-lean/tsir"
 import { calledWith } from "./as-called.ts"
 import { arbitraryFor } from "./arbitrary.ts"
@@ -316,6 +316,7 @@ export function captureEffect(fn: DrtFunction & { readonly effect: DrtEffect }, 
     for (let j = 0; j < op.params.length; j += 1) {
       const at = `$port${i}.arg${j}`
       const encoded = codec.encodeAt(call.args[j], op.params[j]!)
+      if (!encoded.ok && encoded.reason === TOO_MANY_PARTS) return { k: "other", node: { k: "size" }, calls }
       if (!encoded.ok) return { k: "other", node: { k: "unencodable", what: "result", message: `${at} (${call.key}.${call.op}): ${encoded.path.replace(/^\$/, at)}: ${encoded.reason}` }, calls }
       const mismatch = codec.inhabits(encoded.value, op.params[j]!)
       if (mismatch !== null) return { k: "other", node: { k: "unencodable", what: "result", message: `${at} (${call.key}.${call.op}): ${mismatch}` }, calls }
@@ -432,6 +433,7 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
   if (lean.k === "timeout") return { bucket: "outside", reason: "div?" }
   if (lean.k === "crash") return { bucket: "outside", reason: "crash" }
   if (node.k === "other" && node.node.k === "stack") return { bucket: "outside", reason: "node-stack" }
+  if (node.k === "other" && node.node.k === "size") return { bucket: "outside", reason: "node-size" }
   // 3. The model called a port with an argument list Node did not use: every operation of the script is
   //    argument-checked, so this is a divergence of the port-call arguments (§7.6 Decision 2), whatever Node did.
   //    A Node side that gave no answer in time told no calls: then the difference is that it has no end.
@@ -486,6 +488,7 @@ export function describeEffectNode(node: EffectNode): string {
   if (node.k === "other") {
     switch (node.node.k) {
       case "stack": return "RangeError: call stack exhausted"
+      case "size": return "(more parts than are written out: not compared)"
       // Never built for an Effect run: an Effect function that reads the clock has no oracle entry (`EFFECT_CLOCK`, T-P6-60).
       case "clock": return "the run read the host clock"
       case "timeout": return `timeout after ${node.node.ms} ms`

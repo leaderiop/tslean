@@ -92,7 +92,11 @@
         ],
         "tests": {
           "files": 24,
-          "unread": []
+          "unread": [],
+          "standIns": [
+            "@std/assert"
+          ],
+          "stopped": 34
         },
         "functions": {
           "endToEnd": 13,
@@ -313,7 +317,11 @@
             "threw": 0,
             "own": {
               "cases": 61,
-              "returned": 61
+              "returned": 61,
+              "same": 6,
+              "left": {
+                "not of the parameters' types": 1
+              }
             },
             "answers": 3,
             "outside": {},
@@ -328,7 +336,11 @@
             "threw": 0,
             "own": {
               "cases": 40,
-              "returned": 40
+              "returned": 40,
+              "same": 5,
+              "left": {
+                "not of the parameters' types": 1
+              }
             },
             "answers": 3,
             "outside": {
@@ -345,7 +357,8 @@
             "threw": 156,
             "own": {
               "cases": 46,
-              "returned": 46
+              "returned": 46,
+              "same": 82
             },
             "answers": 3,
             "outside": {
@@ -362,7 +375,8 @@
             "threw": 0,
             "own": {
               "cases": 16,
-              "returned": 16
+              "returned": 16,
+              "same": 10
             },
             "answers": 2,
             "outside": {
@@ -390,7 +404,8 @@
             "threw": 0,
             "own": {
               "cases": 99,
-              "returned": 99
+              "returned": 99,
+              "same": 80
             },
             "answers": 2,
             "outside": {},
@@ -405,7 +420,10 @@
             "threw": 947,
             "own": {
               "cases": 200,
-              "returned": 199
+              "returned": 199,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 2386
+              }
             },
             "answers": 15,
             "outside": {
@@ -439,7 +457,11 @@
             "threw": 0,
             "own": {
               "cases": 167,
-              "returned": 0
+              "returned": 0,
+              "same": 33,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 365
+              }
             },
             "answers": 0,
             "outside": {
@@ -457,7 +479,8 @@
             "threw": 0,
             "own": {
               "cases": 3,
-              "returned": 0
+              "returned": 0,
+              "same": 18
             },
             "answers": 0,
             "outside": {
@@ -475,7 +498,8 @@
             "threw": 0,
             "own": {
               "cases": 63,
-              "returned": 0
+              "returned": 0,
+              "same": 6
             },
             "answers": 1,
             "outside": {
@@ -493,7 +517,8 @@
             "threw": 0,
             "own": {
               "cases": 53,
-              "returned": 0
+              "returned": 0,
+              "same": 1
             },
             "answers": 0,
             "outside": {
@@ -511,7 +536,8 @@
             "threw": 0,
             "own": {
               "cases": 14,
-              "returned": 0
+              "returned": 0,
+              "same": 2
             },
             "answers": 1,
             "outside": {
@@ -612,7 +638,11 @@
         ],
         "tests": {
           "files": 70,
-          "unread": []
+          "unread": [],
+          "standIns": [
+            "vitest"
+          ],
+          "stopped": 1
         },
         "functions": {
           "endToEnd": 58,
@@ -643,7 +673,10 @@
             "threw": 313,
             "own": {
               "cases": 200,
-              "returned": 199
+              "returned": 199,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 1067
+              }
             },
             "answers": 307,
             "outside": {
@@ -823,7 +856,8 @@
             "threw": 330,
             "own": {
               "cases": 10,
-              "returned": 9
+              "returned": 9,
+              "same": 1
             },
             "answers": 186,
             "outside": {
@@ -1004,7 +1038,8 @@
             "threw": 0,
             "own": {
               "cases": 16,
-              "returned": 16
+              "returned": 16,
+              "same": 11
             },
             "answers": 2,
             "outside": {},
@@ -1105,7 +1140,8 @@
             "threw": 0,
             "own": {
               "cases": 32,
-              "returned": 0
+              "returned": 0,
+              "same": 1
             },
             "answers": 0,
             "outside": {
@@ -1239,7 +1275,8 @@
             "threw": 0,
             "own": {
               "cases": 12,
-              "returned": 0
+              "returned": 0,
+              "same": 17
             },
             "answers": 0,
             "outside": {
@@ -1284,7 +1321,11 @@
             "threw": 301,
             "own": {
               "cases": 198,
-              "returned": 197
+              "returned": 197,
+              "same": 2,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 122745
+              }
             },
             "answers": 404,
             "outside": {
@@ -1326,7 +1367,10 @@
             "threw": 0,
             "own": {
               "cases": 200,
-              "returned": 198
+              "returned": 198,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 1082
+              }
             },
             "answers": 189,
             "outside": {
@@ -1365,7 +1409,8 @@
             "threw": 317,
             "own": {
               "cases": 1,
-              "returned": 1
+              "returned": 1,
+              "same": 1
             },
             "answers": 146,
             "outside": {
@@ -1404,7 +1449,8 @@
             "threw": 333,
             "own": {
               "cases": 9,
-              "returned": 9
+              "returned": 9,
+              "same": 1
             },
             "answers": 115,
             "outside": {
@@ -1443,7 +1489,8 @@
             "threw": 312,
             "own": {
               "cases": 1,
-              "returned": 1
+              "returned": 1,
+              "same": 1
             },
             "answers": 176,
             "outside": {
@@ -1524,7 +1571,8 @@
             "threw": 432,
             "own": {
               "cases": 7,
-              "returned": 1
+              "returned": 1,
+              "same": 1
             },
             "answers": 2,
             "outside": {
@@ -1648,7 +1696,10 @@
             "threw": 422,
             "own": {
               "cases": 200,
-              "returned": 198
+              "returned": 198,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 15798
+              }
             },
             "answers": 44,
             "outside": {
@@ -1687,7 +1738,11 @@
             "threw": 0,
             "own": {
               "cases": 199,
-              "returned": 199
+              "returned": 199,
+              "same": 1,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 39
+              }
             },
             "answers": 561,
             "outside": {},
@@ -1720,7 +1775,8 @@
             "threw": 0,
             "own": {
               "cases": 34,
-              "returned": 7
+              "returned": 7,
+              "same": 6
             },
             "answers": 147,
             "outside": {
@@ -1843,7 +1899,10 @@
             "threw": 435,
             "own": {
               "cases": 200,
-              "returned": 51
+              "returned": 51,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 2802
+              }
             },
             "answers": 9,
             "outside": {
@@ -1982,7 +2041,8 @@
             "threw": 310,
             "own": {
               "cases": 4,
-              "returned": 4
+              "returned": 4,
+              "same": 1
             },
             "answers": 218,
             "outside": {
@@ -2021,7 +2081,8 @@
             "threw": 301,
             "own": {
               "cases": 4,
-              "returned": 4
+              "returned": 4,
+              "same": 1
             },
             "answers": 232,
             "outside": {
@@ -2060,7 +2121,8 @@
             "threw": 419,
             "own": {
               "cases": 8,
-              "returned": 2
+              "returned": 2,
+              "same": 1
             },
             "answers": 2,
             "outside": {
@@ -2177,7 +2239,8 @@
             "threw": 440,
             "own": {
               "cases": 1,
-              "returned": 0
+              "returned": 0,
+              "same": 1
             },
             "answers": 0,
             "outside": {
@@ -2216,7 +2279,8 @@
             "threw": 452,
             "own": {
               "cases": 1,
-              "returned": 0
+              "returned": 0,
+              "same": 1
             },
             "answers": 0,
             "outside": {
@@ -2255,7 +2319,10 @@
             "threw": 0,
             "own": {
               "cases": 200,
-              "returned": 200
+              "returned": 200,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 1109
+              }
             },
             "answers": 2,
             "outside": {},
@@ -2315,7 +2382,8 @@
             "threw": 319,
             "own": {
               "cases": 2,
-              "returned": 2
+              "returned": 2,
+              "same": 1
             },
             "answers": 219,
             "outside": {
@@ -2354,7 +2422,8 @@
             "threw": 324,
             "own": {
               "cases": 2,
-              "returned": 2
+              "returned": 2,
+              "same": 1
             },
             "answers": 214,
             "outside": {
@@ -2393,7 +2462,11 @@
             "threw": 301,
             "own": {
               "cases": 198,
-              "returned": 198
+              "returned": 198,
+              "same": 2,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 5222
+              }
             },
             "answers": 5,
             "outside": {
@@ -2432,7 +2505,11 @@
             "threw": 340,
             "own": {
               "cases": 197,
-              "returned": 197
+              "returned": 197,
+              "same": 3,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 5228
+              }
             },
             "answers": 332,
             "outside": {
@@ -2471,7 +2548,8 @@
             "threw": 313,
             "own": {
               "cases": 3,
-              "returned": 3
+              "returned": 3,
+              "same": 1
             },
             "answers": 130,
             "outside": {
@@ -2510,7 +2588,8 @@
             "threw": 0,
             "own": {
               "cases": 79,
-              "returned": 0
+              "returned": 0,
+              "same": 6
             },
             "answers": 0,
             "outside": {
@@ -2822,7 +2901,8 @@
             "threw": 332,
             "own": {
               "cases": 3,
-              "returned": 3
+              "returned": 3,
+              "same": 1
             },
             "answers": 127,
             "outside": {
@@ -3032,7 +3112,8 @@
             "threw": 321,
             "own": {
               "cases": 4,
-              "returned": 4
+              "returned": 4,
+              "same": 1
             },
             "answers": 135,
             "outside": {
@@ -3077,7 +3158,11 @@
             "threw": 309,
             "own": {
               "cases": 199,
-              "returned": 199
+              "returned": 199,
+              "same": 1,
+              "left": {
+                "not looked at, after the first 200 different or 10,000 calls": 44413
+              }
             },
             "answers": 161,
             "outside": {
@@ -3122,7 +3207,8 @@
             "threw": 320,
             "own": {
               "cases": 9,
-              "returned": 9
+              "returned": 9,
+              "same": 1
             },
             "answers": 5,
             "outside": {
@@ -3161,7 +3247,8 @@
             "threw": 314,
             "own": {
               "cases": 1,
-              "returned": 1
+              "returned": 1,
+              "same": 1
             },
             "answers": 78,
             "outside": {
@@ -3200,7 +3287,8 @@
             "threw": 311,
             "own": {
               "cases": 1,
-              "returned": 1
+              "returned": 1,
+              "same": 1
             },
             "answers": 72,
             "outside": {
@@ -3319,7 +3407,11 @@
         ],
         "tests": {
           "files": 58,
-          "unread": []
+          "unread": [],
+          "standIns": [
+            "@jest/globals"
+          ],
+          "stopped": 69
         },
         "functions": {
           "endToEnd": 5,
@@ -3348,6 +3440,15 @@
             "cases": 1000,
             "returned": 1000,
             "threw": 0,
+            "own": {
+              "cases": 0,
+              "returned": 0,
+              "same": 1,
+              "left": {
+                "holds what cannot be copied, as a function or a symbol": 32,
+                "not of the parameters' types": 28
+              }
+            },
             "answers": 1,
             "outside": {},
             "differing": 0,
@@ -3510,6 +3611,11 @@
             "cases": 1000,
             "returned": 840,
             "threw": 0,
+            "own": {
+              "cases": 0,
+              "returned": 0,
+              "same": 8
+            },
             "answers": 38,
             "outside": {
               "fail:nonIntegral": 109,

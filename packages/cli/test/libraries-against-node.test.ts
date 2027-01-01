@@ -1,5 +1,5 @@
 // T-P6-314 (EL-COMP-009 §8.8): a foreign project is compared with Node, value by value. Real `tsc`, real Lean, a real library.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -163,8 +163,9 @@ describe("lib", () => {
   }
 
   it("are taken as they were made, by the tests and by another function, each once and in their order", { timeout: 120000 }, async () => {
-    const { calls, files, unread } = await record()
-    expect([files, unread]).toEqual([2, ["src/broken_test.ts"]])
+    const { calls, files, unread, standIns, stopped } = await record()
+    // A test that fails has made no call after it: it is counted, and a function that should throw is not.
+    expect([files, unread, standIns, stopped]).toEqual([2, ["src/broken_test.ts"], ["@some/package", "vitest"], 2])
     const of = (name: string) => calls.get(`v:src/lib.ts#${name}`)
     expect(of("minutes")).toEqual([["+01:00"], ["no"], ["+02:00"], ["+03:00"], [5], ["-12:30"]])
     expect(of("inner")).toEqual([["+01:00", 1], ["+02:00", 1], ["+03:00", 1], ["-12:30", 1]])
@@ -174,8 +175,9 @@ describe("lib", () => {
     expect(of("never") ?? []).toEqual([])
   })
 
-  const ownOf = (test: string, limitMs?: number) => {
+  const ownOf = (test: string, limitMs?: number, effect = false) => {
     const [sources, work] = [fresh(), fresh()]
+    if (effect) symlinkSync(join(REPO, "node_modules"), join(sources, "node_modules"))
     const tsconfig = projectIn(sources, { "lib.ts": "export const n = (x: unknown): number => (x === 0 ? 0 : 1)\n", "lib.test.ts": test })
     return { sources, own: ownCalls({ tsconfig, sources, repository: REPO, work, functions: [fn({ key: "v:src/lib.ts#n", module: "src/lib.ts", name: "n", exported: true, params: [NUM] })], ...(limitMs === undefined ? {} : { limitMs }) }) }
   }
@@ -216,6 +218,106 @@ it("x", async () => {
     expect(readdirSync(join(sources, "src"))).not.toContain("written")
   })
 
+  it("that cannot be copied out of the tests are counted, by reason (T-P6-831)", { timeout: 120000 }, async () => {
+    const { calls, lost } = await ownOf(`import { it } from "vitest"
+import { make } from "a-package"
+import { n } from "./lib"
+it("x", () => {
+  n(1)
+  n(() => 1)
+  n(Symbol("x"))
+  n([{ of: new Map([["a", make("x")]]) }])
+  let deep: unknown = 0
+  for (let i = 0; i < 200_000; i++) deep = [deep]
+  n(deep)
+  const self: { self?: unknown } = {}
+  self.self = self
+  n(self)
+})
+`).own
+    const [one, held] = calls.get("v:src/lib.ts#n")!.map(([x]) => x as { readonly self?: unknown })
+    expect([one, held!.self === held, calls.get("v:src/lib.ts#n")!.length]).toEqual([1, true, 2])
+    expect(lost).toEqual(new Map([["v:src/lib.ts#n", { "holds what cannot be copied, as a function or a symbol": 2, "holds a stand-in for a package that the recording does not load": 1, "too deep or too large to be copied": 1 }]]))
+  })
+
+  it("of a function that is called often are the first 200 different ones, and the others are counted (T-P6-831)", { timeout: 120000 }, async () => {
+    const { calls, lost } = await ownOf('import { it } from "vitest"\nimport { n } from "./lib"\nit("x", () => { for (let i = 0; i < 250; i++) { n(i); n(0) } })\n').own
+    expect(calls.get("v:src/lib.ts#n")).toHaveLength(200)
+    expect(lost.get("v:src/lib.ts#n")).toEqual({ "not looked at, after the first 200 different or 10,000 calls": 101 })
+  })
+
+  const WITH_EFFECT = `import { it } from "@effect/vitest"
+import { Effect, Option } from "effect"
+import { n } from "./lib"
+it.effect("x", () => Effect.gen(function* () {
+  yield* Effect.sleep("2 hours").pipe(Effect.forkScoped)
+  n(yield* Effect.succeed(7))
+  n(Option.some(below).value)
+  yield* Effect.acquireRelease(Effect.void, () => Effect.sync(() => { n(9) }))
+}))
+it("y", () => { n(below + 1) })
+it("z", async () => { n(below + 2) })
+it.effect("fails", () => Effect.die("no"))
+const below = 20
+`
+  it("that a test of effect makes are taken: what it returns is run, and no sleep waits (T-P6-831)", { timeout: 120000 }, async () => {
+    const { calls, lost, unread, standIns, stopped } = await ownOf(WITH_EFFECT, 60_000, true).own
+    expect([standIns, stopped]).toEqual([["@effect/vitest"], 1])
+    expect([calls.get("v:src/lib.ts#n")!.flat().sort(), [...lost], unread]).toEqual([[20, 21, 22, 7, 9], [], []])
+  })
+
+  it("come from tests that Node gives no right to write, to start a program or a worker, or to open a connection (T-P6-831)", { timeout: 120000 }, async () => {
+    // `import()` of text goes past the stand-ins, to the real modules.
+    const { own } = ownOf(`import { it } from "vitest"
+import { n } from "./lib"
+declare const __filename: string
+it("x", async () => {
+  const tried = async (name: string, f: string, ...args: unknown[]) => {
+    try {
+      const real = await eval("import(name)")
+      real[f](...args)
+      n(name + " done")
+    } catch (e) { n(name + " " + (e as { code?: string }).code) }
+  }
+  await tried("node:fs", "readFileSync", __filename)
+  await tried("node:fs", "writeFileSync", __filename + ".written", "x")
+  await tried("node:child_process", "execFileSync", "true")
+})
+`)
+    expect((await own).calls.get("v:src/lib.ts#n")).toEqual([["node:fs done"], ["node:fs ERR_ACCESS_DENIED"], ["node:child_process ERR_ACCESS_DENIED"]])
+  })
+
+  it("that a module makes of its own constants are taken too (T-P6-831)", { timeout: 120000 }, async () => {
+    const [sources, work] = [fresh(), fresh()]
+    const tsconfig = projectIn(sources, {
+      "lib.ts": "const inner = (n: number): number => n + 1\nexport const outer = (n: number): number => inner(n * 2)\nexport const through = (n: number): number => outer(n)\n",
+      "lib.test.ts": 'import { it } from "vitest"\nimport { through } from "./lib"\nit("x", () => { through(4) })\n',
+    })
+    const names = ["inner", "outer", "through"]
+    const { calls } = await ownCalls({ tsconfig, sources, repository: REPO, work, functions: names.map((name) => fn({ key: name, module: "src/lib.ts", name, exported: name !== "inner", params: [NUM] })) })
+    expect(names.map((name) => calls.get(name))).toEqual([[[8]], [[4]], [[4]]])
+  })
+
+  it("a record that holds itself ends no run: it is left out and told, and the other calls are compared (T-P6-831)", { timeout: 600000 }, async () => {
+    const r = await compare(projectIn(fresh(), {
+      "lib.ts": "export interface Tree { readonly v: number; readonly below: readonly Tree[] }\nexport const kids = (t: Tree): readonly Tree[] => t.below\nexport const twice = (f: (n: number) => number): number => f(f(1))\n",
+      "lib.test.ts": `import { it } from "vitest"
+import { kids, twice, type Tree } from "./lib"
+it("x", () => {
+  const below: Tree[] = []
+  const loop: Tree = { v: 1, below }
+  below.push(loop)
+  kids(loop)
+  kids({ v: 1234.5, below: [] })
+  twice((n) => n + 1)
+})
+`,
+    }))
+    expect(r.trouble).toEqual([])
+    expect(of(r, "kids")).toMatchObject({ verdict: "equal", own: { cases: 1, returned: 1, left: { "a value holds itself": 1 } } })
+    expect(of(r, "twice")!.own).toEqual({ cases: 0, returned: 0, left: { "holds what cannot be copied, as a function or a symbol": 1 } })
+  })
+
   it("are cases of the comparison, but for one that the type does not hold, and a mistake that only they meet is found", { timeout: 600000 }, async () => {
     const text = "x".repeat(41)
     const tsconfig = projectIn(fresh(), {
@@ -223,8 +325,8 @@ it("x", async () => {
       "lib.test.ts": `import { it } from "vitest"\nimport { seconds } from "./lib"\nit("x", () => { seconds("${text}"); seconds("${text}"); seconds(1 as never) })\n`,
     })
     const r = await compare(tsconfig)
-    expect([r.trouble, r.tests]).toEqual([[], { files: 1, unread: [] }])
-    expect(of(r, "seconds")).toMatchObject({ verdict: "equal", cases: 101, returned: 101, own: { cases: 1, returned: 1 } })
+    expect([r.trouble, r.tests]).toEqual([[], { files: 1, unread: [], standIns: ["vitest"], stopped: 0 }])
+    expect(of(r, "seconds")).toMatchObject({ verdict: "equal", cases: 101, returned: 101, own: { cases: 1, returned: 1, left: { "not of the parameters' types": 1 } } })
     const wrong = of(await compare(tsconfig, withMistake("TsLeanProject/Src/Lib.lean", "(TsLean.JsNum.int 9)", "(TsLean.JsNum.int 8)")), "seconds")
     expect(wrong).toMatchObject({ verdict: "different", differing: 1, own: { cases: 1, returned: 0 }, reason: `smallest input found: ["${text}"]` })
   })

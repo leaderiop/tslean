@@ -1,4 +1,4 @@
-import { fitted, fromJson, isStackLimit, jsonText, minOf, pushAll, reportedData, reportedJson, reportedText, STACK_LIMIT, toJson, TslValueError } from "@ts-lean/tsir"
+import { CYCLIC, fitted, fromJson, isStackLimit, jsonText, minOf, pushAll, reportedData, reportedJson, reportedText, STACK_LIMIT, toJson, TOO_MANY_PARTS, TslValueError } from "@ts-lean/tsir"
 import type { DeclaredValues, EncodeResult, TsirType, TslValue, ValueCodec, ValuePlace } from "@ts-lean/tsir"
 import { spawn } from "node:child_process"
 import * as fc from "fast-check"
@@ -165,6 +165,8 @@ export interface DrtOptions {
   /** Argument lists that a function is given besides the drawn ones, by its key (T-P6-632): calls that somebody made of it. One that does not
    * fit the parameters, or repeats another case, is left out. Not read of an Effect function, of a member of a class, or of a function that takes one. */
   readonly given?: ReadonlyMap<string, readonly (readonly unknown[])[]>
+  /** By the key of the function: how many more calls somebody made of it that could not be given, by reason. The report counts them as left out. */
+  readonly notGiven?: ReadonlyMap<string, Readonly<Record<string, number>>>
   /** Parallel lanes (an oracle process and module workers each). Results do
    * not depend on it. */
   readonly jobs?: number
@@ -726,7 +728,7 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   if (fn.readsClock === true && "clockRead" in outcome && outcome.clockRead === true) return { k: "clock" }
   /** What does not encode has left its declared type, unless the stack was too short to look: that says nothing about the program (T-P6-598).
    * Only for the reasons of the codec: a message of the worker may be a text of the program. */
-  const unencodable = (what: "result" | "thrown" | "post", message: string): NodeCapture => (message.endsWith(STACK_LIMIT) ? { k: "stack" } : { k: "unencodable", what, message })
+  const unencodable = (what: "result" | "thrown" | "post", message: string): NodeCapture => (message.endsWith(STACK_LIMIT) ? { k: "stack" } : message.endsWith(TOO_MANY_PARTS) ? { k: "size" } : { k: "unencodable", what, message })
   switch (outcome.k) {
     case "timeout": return { k: "timeout", ms: outcome.ms }
     case "stack": return { k: "stack" }
@@ -742,9 +744,6 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   const r = { value: outcome.k === "returned" ? outcome.value : outcome.thrown.k === "value" ? outcome.thrown.value : undefined, args: outcome.argsAfter }
   const thrown = outcome.k === "threw"
   const instances = outcome.erased.filter((e) => recordClassInstance(e, fn, r, thrown, codec))
-  const bigints: string[] = []
-  if (r.value !== undefined) bigintPaths(r.value, thrown ? "$<thrown>" : "$", bigints, 0)
-  r.args.forEach((a, i) => bigintPaths(a, `$arg${i}`, bigints, 0))
   const violations: string[] = []
   // The `void` places that hold a value (T-P6-262): the model holds none there, so nothing is compared at or inside them.
   const dropped: string[] = outcome.k === "returned" && outcome.dropped === true ? ["$"] : []
@@ -778,20 +777,29 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   // `shape` violation, because the model has no post-state for it.
   const declared = new Set(fn.mutatesParams)
   const post: TslValue[] = []
+  /** The arguments that now hold themselves: no walk over them ends. */
+  const endless = new Set<number>()
+  let tooLarge = false
   fn.params.forEach((p, i) => {
     const after = r.args?.[i]
-    const extra = undeclaredFields(after, p, codec.types, `$arg${i}`)
+    const encoded = codec.encodeAt(after, p, declared.has(i) ? [] : undefined)
+    if (!encoded.ok && encoded.reason === TOO_MANY_PARTS) {
+      tooLarge = true
+      return
+    }
+    if (!encoded.ok && encoded.reason === CYCLIC) endless.add(i)
+    const extra = endless.has(i) ? [] : undeclaredFields(after, p, codec.types, `$arg${i}`)
     if (declared.has(i)) {
       pushAll(violations, extra)
       return
     }
     let changed: string | null = null
-    const encoded = codec.encodeAt(after, p)
     if (!encoded.ok) changed = `it no longer encodes (${encoded.path}: ${encoded.reason})`
     else if (canonical(encoded.value) !== canonical(c.args[i]!)) changed = "its encoding changed"
     if (changed !== null) violations.push(`$arg${i}: argument mutated by the call (${changed}); the model has no post-state for it`)
     pushAll(violations, extra)
   })
+  if (tooLarge) return { k: "size" }
   for (const i of [...declared].sort((a, b) => a - b)) {
     const type = fn.params[i]
     if (type === undefined) continue
@@ -801,6 +809,10 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     post.push(encoded.value)
     pushAll(dropped, paths.map((p) => p.replace(/^\$/, () => `$arg${i}`)))
   }
+  // After the encodings: a value that has one is no cycle and has an end within the limit, and the others have given up by now or are left out.
+  const bigints: string[] = []
+  if (r.value !== undefined) bigintPaths(r.value, thrown ? "$<thrown>" : "$", bigints, 0)
+  r.args.forEach((a, i) => { if (!endless.has(i)) bigintPaths(a, `$arg${i}`, bigints, 0) })
   const facts = [
     ...outcome.erased.filter((e) => !instances.includes(e) && !insideDropped(e.path, dropped)).map(erasedText),
     ...bigints.filter((text) => !insideDropped(text.slice(0, text.lastIndexOf(": ")), dropped)),
@@ -1024,18 +1036,50 @@ export function generateCases(fn: DrtFunction, seed: number, n: number, codec: V
   return samples.map((raw, i) => caseOf(fn, raw, i, codec))
 }
 
-/** The cases of `opts.given` for `fn`, numbered after the drawn ones. */
-function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions): DrtCase[] {
-  if (isEffectFunction(fn) || fn.made !== undefined || (fn.callbacks ?? []).length > 0 || !hasInputs(fn)) return []
+/** Why a call that was given is no case (T-P6-831). */
+export const LEFT_OUT = {
+  made: "the run makes a part of its inputs itself",
+  type: "not of the parameters' types",
+  cyclic: "a value holds itself",
+  size: "too large to be written out",
+} as const
+/** The characters of all requests that are made of the calls given for one function: they are held until the last one is answered. */
+const GIVEN_TEXT = 64_000_000
+
+/** The cases of `opts.given` for `fn`, numbered after the drawn ones, how many calls are equal to another case, and how many are none, by reason. */
+function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions): { readonly cases: readonly DrtCase[]; readonly same: number; readonly left: Readonly<Record<string, number>> } {
+  const given = opts.given?.get(fn.key) ?? []
+  const left: Record<string, number> = { ...opts.notGiven?.get(fn.key) }
+  const leave = (reason: string, n = 1): void => { left[reason] = (left[reason] ?? 0) + n }
+  // Without inputs every call is the one case that is drawn.
+  if (given.length === 0 || !hasInputs(fn)) return { cases: [], same: given.length, left }
+  if (isEffectFunction(fn) || fn.made !== undefined || (fn.callbacks ?? []).length > 0) {
+    leave(LEFT_OUT.made, given.length)
+    return { cases: [], same: 0, left }
+  }
   const met = new Set(drawn.map((c) => c.request))
   const out: DrtCase[] = []
-  for (const args of opts.given?.get(fn.key) ?? []) {
+  let text = 0
+  let same = 0
+  for (const args of given) {
     const c = makeCase(fn, args, drawn.length + out.length, opts.codec)
-    if (c.illTyped || met.has(c.request)) continue
+    if (c.illTyped) {
+      leave(c.illTypedReason!.endsWith(CYCLIC) ? LEFT_OUT.cyclic : c.illTypedReason!.endsWith(TOO_MANY_PARTS) ? LEFT_OUT.size : LEFT_OUT.type)
+      continue
+    }
+    if (met.has(c.request)) {
+      same += 1
+      continue
+    }
+    if (text + c.request.length > GIVEN_TEXT) {
+      leave(LEFT_OUT.size)
+      continue
+    }
+    text += c.request.length
     met.add(c.request)
     out.push(c)
   }
-  return out
+  return { cases: out, same, left }
 }
 
 const CHUNK = 2000
@@ -1068,7 +1112,8 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     return `no generator: ${why}`
   }
   const drawn = cases.length
-  pushAll(cases, givenCases(fn, cases, opts))
+  const given = givenCases(fn, cases, opts)
+  pushAll(cases, given.cases)
   let givenOk = 0
   const texts = new Map<number, string>()
   const answers = new Set<string>()
@@ -1171,7 +1216,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     key: fn.key,
     seed,
     cases: cases.length,
-    ...(cases.length === drawn ? {} : { given: { cases: cases.length - drawn, ok: givenOk } }),
+    ...(cases.length === drawn && given.same === 0 && Object.keys(given.left).length === 0 ? {} : { given: { cases: cases.length - drawn, ok: givenOk, ...(given.same === 0 ? {} : { same: given.same }), ...(Object.keys(given.left).length === 0 ? {} : { left: given.left }) } }),
     ...(opts.countAnswers === true && !isEffectFunction(fn) ? { answers: answers.size } : {}),
     distinctInputs: new Set(cases.map((c) => c.request)).size,
     ok,

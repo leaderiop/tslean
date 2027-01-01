@@ -443,6 +443,15 @@ The comparator applies these equivalences, and only these, when it compares an
   and bears some 1,200 to 2,400 records, each in the one before, by the version
   of Node. Our own walks over a value use no stack, so no depth is a
   divergence, a harness defect or a wait.
+- **A value that has no end when it is written out** (T-P6-831). The encoding is
+  a tree: an object that is there twice is written twice. So an object that holds
+  itself has no encoding, at its type as without one, and a value of more than
+  4,000,000 parts (`PART_LIMIT`: each number, text, key, list and record
+  counts, wherever it stands) has none either: 40 levels that each hold the next
+  one twice would be 2^40. As an argument such a value is no case. As what Node
+  gave, a value that holds itself has left its declared type, which is a
+  difference; one with too many parts is not known, and the case is `outside`
+  (`node-size`).
 - Lean writes the first 10,000 levels of a value (`TslValue.toJson`), and
   `null` for what lies at the next one. That `null`, at that place only, says
   that the value there is not known; a `null` anywhere else is a protocol
@@ -669,7 +678,7 @@ its instances not exported, listed as not run like any such declaration.
 | Bucket | When | Gate |
 | --- | --- | --- |
 | `agree` | both sides completed the same way (`ok`/`ok`, `throw`/`throw`) with values equal under §8.2 and, for a backward-mode declaration, the post-state of every declared-mutated parameter equal under §8.2, and Node showed nothing §8.3 lists; for an Effect function, both runs on the same channel (`success`/`success`, `failure`/`failure`, `defect`/`defect`, or `throw`/`throw` before an Effect exists) with values equal under §8.2 (*Effect functions*, below) | counted |
-| `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered with a value of more levels than it writes and nothing differs in those it wrote (`lean-depth`, §7.4); or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4); or Node's run read the host clock (`clock-read`, *Clock reads*, below) | counted, never a pass; a count above the outside pin fails (§8.6) |
+| `outside` | the Lean answer is `fail`, `none`, no answer within the timeout (`div?`) or a dead process (`crash`), whatever Node did; or Lean answered with a value of more levels than it writes and nothing differs in those it wrote (`lean-depth`, §7.4); or Lean answered and Node exhausted its call stack (`RangeError: Maximum call stack size exceeded`, §7.4), or gave a value of more parts than are written out (`node-size`, §7.4); or Node's run read the host clock (`clock-read`, *Clock reads*, below) | counted, never a pass; a count above the outside pin fails (§8.6) |
 | `divergence` | any other outcome pair: `ok`/`throw` either way; unequal values; a JavaScript `Error` object thrown by Node (the model has no Error value, so it equals no Lean value); a Node call that does not finish while Lean answers; a Node result, thrown value or post-state with no `tsl-value/0` form at its declared type; equal values whose post-state of a declared-mutated parameter differs (`post/ok`, `post/throw`, §8.2); equal values with a §8.3 observation; for an Effect function, the two runs on different channels, unequal values on one channel, or an `unscripted` answer naming a declared operation (below) | fails |
 | `harness` | the oracle answered `error`, or a line that is not one of the §7.2 shapes; the Node runner could not run the call (module load, missing export), or gave up a call or a settle whose worker was not seen to use its budget (§8.5); the sample does not inhabit its declared types; an oracle answer whose post-state does not match what the declaration declares (below); an Effect run answer (`success`, `failure`, `defect`, `unscripted`) to a plain request; for an Effect function, the harness rows below | fails |
 
@@ -775,7 +784,7 @@ recorded a call of an operation no stub binds; the oracle answered `ok`,
 §7.6); and an `{"unscripted"}` answer that names no operation of the services
 record (a gap in the script the harness built, §7.2). This last row alone is
 judged after the `outside` row, with the `unscripted` kind above: when Node
-exhausted its call stack, the case is `outside` (`node-stack`), not `harness`.
+exhausted its call stack or gave a value too large to be written out, the case is `outside` (`node-stack`, `node-size`), not `harness`.
 
 *What is judged outside.* Whether the input is outside the model, which the
 oracle must answer alike (`{"fail": "input:nonIntegral"}`, §7.4), is judged
@@ -1645,9 +1654,21 @@ process of its own with a fixed clock and a test framework that only calls what
 it is given. It keeps the arguments of each call of a module-level function, by the
 test or by another function of the library: the first 200 different lists, in the order of the files
 and of the calls. The recording ends when nothing is left that could still go on, never by a clock; a test that
-does not come to rest is an error. Of Node's modules a test gets those that only compute (`path`, `util`, ...). Nobody chooses among them, and what a test expects is not
-read. The run takes them as cases beside the drawn ones (`DrtOptions.given`); a list that does not
-have the types of the parameters is no case. A test file that cannot be loaded to its end is named in the report.
+does not come to rest is an error. Of Node's modules a test gets those that only compute (`path`, `util`, ...). Of packages it
+gets `effect` and `fast-check` as the project has them, since the arguments are made with them, and for any other a stand-in that answers
+everything; an argument that holds it is no input of a caller. What a test of `effect` returns only says what to do, so it is run, under the test clock of
+`effect`, where no sleep waits (T-P6-831). Nobody chooses among them, and what a test expects is not
+read. The run takes them as cases beside the drawn ones (`DrtOptions.given`). A call is no case, and is **left out**
+with its reason and counted for its function (`own.left`, T-P6-831), when it does not have the types of the parameters, when a value in
+it holds itself, when it or the calls of its function together are too large to be written out (§7.4; 64,000,000 characters of requests), when the
+run makes a part of the function's inputs itself (a function that is handed in, the replies of a port), and when it could not be copied out
+of the test (a function, a symbol, a stand-in, a value too deep for Node's structured clone: some 2,400 to 4,800 levels), and when it came
+after the first 200 different ones or the first 10,000 of its function, two numbers that the reason names. The report has the sum of each reason (`totals.left`), and the last
+lines of a run say it. One that is equal to another case was compared with it and is counted as such (`own.same`). A function of whose own calls none was compared
+is equal **on drawn values only**, and the report names it with that. The modules that got the stand-in are named too, with how many functions that
+were handed to the test framework ended with an error, since what they would have called after it is not known. Node runs the tests without
+the right to write any file but the result, to start a program or a worker, or, from Node 25 on, to open a connection, which holds for the
+packages too. A test file that cannot be loaded to its end is named in the report.
 
 **The zone** (T-P6-632). A project that reads local time (realm.8, EL-COMP-007 §10) is
 run three times: in UTC, in `Europe/Paris`, which has summer time, and in `Asia/Kolkata`,

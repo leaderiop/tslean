@@ -536,6 +536,7 @@ describe("T-P5-11: the Node capture and the classification of an Effect case", (
     expect(classifyEffect(fn, c, null, ok, lean({ fail: "unsafeNumber" }), codec)).toEqual({ bucket: "outside", reason: "fail:unsafeNumber" })
     expect(classifyEffect(fn, c, null, ok, lean({ none: "external" }), codec)).toEqual({ bucket: "outside", reason: "none:external" })
     expect(classifyEffect(fn, c, null, { k: "other", node: { k: "stack" } }, lean({ success: userJson }), codec)).toEqual({ bucket: "outside", reason: "node-stack" })
+    expect(classifyEffect(fn, c, null, { k: "other", node: { k: "size" } }, lean({ success: userJson }), codec)).toEqual({ bucket: "outside", reason: "node-size" })
     expect(classifyEffect(fn, c, null, { k: "other", node: { k: "timeout", ms: 5 } }, lean({ success: userJson }), codec)).toMatchObject({ bucket: "divergence", kind: "timeout/success" })
     // Without an answer of Node its port calls are not known: any call of the model is answered `unscripted`, and that
     // Node has no end is the difference. When Node did answer, whatever it was, the call is the difference (T-P6-408).

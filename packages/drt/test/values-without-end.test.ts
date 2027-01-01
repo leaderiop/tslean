@@ -1,0 +1,104 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { typeTable, valueCodec, type TsirType, type TsirTypeDecl, type TypeId } from "@ts-lean/tsir"
+import { classify } from "../src/compare.ts"
+import { LEFT_OUT, captureNode, makeCase, runDrt, signatureOf, type DrtFunction, type DrtOptions } from "../src/run.ts"
+import type { TsOutcome } from "../src/tsrunner.ts"
+
+/* T-P6-831: a project's own test gave a function a record that holds itself. Written out at its type it has no end, and the run of the whole
+ * project ended without memory and without a word on any function. */
+
+const execPath = (process as unknown as { execPath: string }).execPath
+const TREE: TsirType = { k: "ref", decl: "t:m#Tree" as TypeId }
+const types = typeTable([{ k: "record", id: "t:m#Tree" as TypeId, name: "Tree", exact: true, fields: [{ name: "v", type: { k: "num" }, optional: false }, { name: "below", type: { k: "array", elem: TREE, readonly: true }, optional: false }] } as unknown as TsirTypeDecl])
+// So low that a walk which does not see the cycle ends as well, with the other reason.
+const codec = valueCodec(types, 1000)
+interface Tree { readonly v: number; readonly below: Tree[] }
+const leaf = (v: number): Tree => ({ v, below: [] })
+const loop = (): Tree => {
+  const x = leaf(1)
+  x.below.push(x)
+  return x
+}
+const twice = (levels: number): Tree => {
+  let x = leaf(0)
+  for (let i = 0; i < levels; i += 1) x = { v: i, below: [x, x] }
+  return x
+}
+
+const PROGRAM = "export const top = (x) => x.v\nexport const big = (n) => { let x = { v: 0, below: [] }; for (let i = 0; i < 12; i++) x = { v: i, below: [x, x] }; return x }\n"
+const ORACLE = `
+import { createInterface } from "node:readline"
+for await (const line of createInterface({ input: process.stdin })) {
+  const { fn, args } = JSON.parse(line)
+  console.log(fn.endsWith("#top") ? JSON.stringify({ ok: args[0].rec[0][1] }) : fn.endsWith("#big") ? '{"ok":{"rec":[["v",{"int":"0"}],["below",{"arr":[]}]]}}' : JSON.stringify({ error: "unknown function " + fn }))
+}
+`
+let dir: string
+let path: string
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "tsl-endless-"))
+  path = join(dir, "m.mjs")
+  writeFileSync(path, PROGRAM)
+  writeFileSync(join(dir, "oracle.mjs"), ORACLE)
+})
+afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+const fnOf = (name: string, more: Partial<DrtFunction> = {}): DrtFunction => ({
+  key: `v:m.mjs#${name}`, module: "m.mjs", name, kind: "function", exported: true, params: [TREE], result: { k: "num" }, throws: null, refused: null, modulePath: path, mutatesParams: [], mutatesCaptures: false, async: false, ...more,
+})
+const drt = (fn: DrtFunction, given?: DrtOptions["given"]) =>
+  runDrt({ functions: [fn], codec, oracle: { command: execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, modules: [], seed: 1, casesPerFunction: 5, timeoutMs: 20_000, profile: "test", ...(given === undefined ? {} : { given }) })
+
+describe("calls that are given to a function", { timeout: 50_000 }, () => {
+  it("what cannot be written out is no case, and is counted by its reason; the others are compared", async () => {
+    const report = await drt(fnOf("top"), new Map([["v:m.mjs#top", [[leaf(1234.5)], [loop()], [twice(40)], [{ v: "a", below: [] }], [leaf(1234.5)], [loop()], [leaf(77.25)]]]]))
+    expect(report.verdict).toBe("pass")
+    expect(report.functions[0]).toMatchObject({ cases: 7, ok: 7, given: { cases: 2, ok: 2, same: 1, left: { [LEFT_OUT.cyclic]: 2, [LEFT_OUT.size]: 1, [LEFT_OUT.type]: 1 } } })
+  })
+
+  it("that could not even be given are counted with them, in the totals too", async () => {
+    const fn = fnOf("top")
+    const opts = { functions: [fn], codec, oracle: { command: execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, modules: [], seed: 1, casesPerFunction: 5, timeoutMs: 20_000, profile: "test" }
+    const report = await runDrt({ ...opts, given: new Map([[fn.key, [[loop()]]]]), notGiven: new Map([[fn.key, { "a symbol": 4, [LEFT_OUT.cyclic]: 2 }]]) })
+    expect(report.functions[0]!.given).toEqual({ cases: 0, ok: 0, left: { "a symbol": 4, [LEFT_OUT.cyclic]: 3 } })
+    expect(report.totals.left).toEqual({ "a symbol": 4, [LEFT_OUT.cyclic]: 3 })
+    expect((await runDrt(opts)).totals).not.toHaveProperty("left")
+    expect((await runDrt({ ...opts, functions: [fnOf("top", { callbacks: [{ param: 0, arity: 1, takes: null, drops: true, optional: true, objects: true, writes: [{ arg: 0 }] }] } as unknown as Partial<DrtFunction>)], given: new Map([[fn.key, [[leaf(1)], [leaf(2)]]]]) })).totals.left).toEqual({ [LEFT_OUT.made]: 2 })
+  })
+
+  it("that are all left out are still told, and none is told where none was given or left", async () => {
+    expect((await drt(fnOf("top"), new Map([["v:m.mjs#top", [[loop()]]]]))).functions[0]).toMatchObject({ cases: 5, given: { cases: 0, ok: 0, left: { [LEFT_OUT.cyclic]: 1 } } })
+    expect((await drt(fnOf("top"))).functions[0]).not.toHaveProperty("given")
+    expect((await drt(fnOf("top"), new Map([["v:m.mjs#top", [[leaf(9.5)]]]]))).functions[0]!.given).toEqual({ cases: 1, ok: 1 })
+  })
+})
+
+describe("what Node gives back", () => {
+  let fn: DrtFunction
+  beforeAll(() => { fn = fnOf("big", { params: [{ k: "num" }], result: TREE }) })
+  const back = (over: object): TsOutcome => ({ k: "returned", value: leaf(0), argsAfter: [1], erased: [], ...over }) as unknown as TsOutcome
+  const ok = { k: "ok", value: codec.encode(leaf(0), TREE) } as const
+
+  it("with more parts than are written out is outside the model, and no difference", { timeout: 50_000 }, async () => {
+    const node = captureNode(fn, makeCase(fn, [1], 0, codec), back({ value: twice(40) }), codec)
+    expect(node).toEqual({ k: "size" })
+    expect(classify(node, ok, signatureOf(fn), types)).toEqual({ bucket: "outside", reason: "node-size" })
+    expect((await drt(fn)).totals).toMatchObject({ divergences: 0, harness: 0, outside: { "node-size": 5 } })
+  })
+
+  it("that holds itself has left its type: a difference", () => {
+    const node = captureNode(fn, makeCase(fn, [1], 0, codec), back({ value: loop() }), codec)
+    expect(classify(node, ok, signatureOf(fn), types)).toMatchObject({ bucket: "divergence", kind: "unencodable/ok" })
+  })
+
+  it.each([[[]], [[0]]] as readonly (readonly [readonly number[]])[])("an argument that holds itself after the call is told (written: %j)", (mutatesParams) => {
+    const g = fnOf("top", { mutatesParams: [...mutatesParams] })
+    const node = captureNode(g, makeCase(g, [leaf(1)], 0, codec), back({ value: 1, argsAfter: [loop()] }), codec)
+    if (mutatesParams.length === 0) expect(node).toMatchObject({ k: "ok", violations: [expect.stringContaining("$arg0: argument mutated by the call (it no longer encodes ($.below[0]: a cyclic value has no")] })
+    else expect(node).toMatchObject({ k: "unencodable", what: "post" })
+    expect(captureNode(g, makeCase(g, [leaf(1)], 0, codec), back({ value: 1, argsAfter: [twice(40)] }), codec)).toEqual({ k: "size" })
+  })
+})

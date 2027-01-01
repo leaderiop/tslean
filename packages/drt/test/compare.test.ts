@@ -289,6 +289,7 @@ describe("classify: four buckets, never a hidden mismatch", () => {
       expect(label({ k: "timeout", ms: 5 }, lean as LeanAnswer)).toBe(`outside:${reason}`)
     }
     expect(label({ k: "stack" }, okLean({ int: "1" }))).toBe("outside:node-stack")
+    expect(label({ k: "size" }, okLean({ int: "1" }))).toBe("outside:node-size")
   })
 
   it("oracle request errors, protocol violations and runner errors are harness failures", () => {

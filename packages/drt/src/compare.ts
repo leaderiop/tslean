@@ -104,6 +104,8 @@ export type NodeCapture =
   /** The engine's own call-stack limit (`RangeError: Maximum call stack size
    * exceeded`), in the program or where Node passes a deep value between two threads (T-P6-598): not ECMAScript semantics (EL-COMP-009 §7.4). */
   | { readonly k: "stack" }
+  /** What Node gave has more parts than are written out (`PART_LIMIT`, T-P6-831): nothing is known of it. */
+  | { readonly k: "size" }
   /** The run of a declaration whose model reads the clock read the host's (`new Date()`, `Date.now()`; H-18, T-P6-60). */
   | { readonly k: "clock" }
   | { readonly k: "timeout"; readonly ms: number }
@@ -386,6 +388,7 @@ export type OutsideReason =
   | "div?"
   | "crash"
   | "node-stack"
+  | "node-size"
   | "lean-depth"
   | typeof ERROR_MESSAGE
   | typeof CLOCK_READ
@@ -556,6 +559,7 @@ function classifyWritten(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (lean.k === "crash") return { bucket: "outside", reason: "crash" }
   // 3. Lean answered a value or a thrown value.
   if (node.k === "stack") return { bucket: "outside", reason: "node-stack" }
+  if (node.k === "size") return { bucket: "outside", reason: "node-size" }
   if (node.k === "timeout") return { bucket: "divergence", kind: lean.k === "ok" ? "timeout/ok" : "timeout/throw", detail: `Node did not finish within ${node.ms} ms; Lean answered ${lean.k} ${show(lean.value)}` }
   if (node.k === "unencodable") return { bucket: "divergence", kind: lean.k === "ok" ? "unencodable/ok" : "unencodable/throw", detail: `the Node ${node.what} leaves its declared type (${node.message}); Lean answered ${lean.k} ${show(lean.value)}` }
   if (node.k === "error") {

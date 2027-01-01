@@ -16,12 +16,12 @@ const LIB = {
   againstNode: {
     seed: 1,
     casesPerFunction: 4,
-    tests: { files: 3, unread: ["b_test.ts"] },
+    tests: { files: 3, unread: ["b_test.ts"], standIns: ["vitest"], stopped: 2 },
     readsLocalTime: false,
     zones: [] as { name: string; trouble: string[]; declarations: object[] }[],
     trouble: [] as string[],
     declarations: [
-      compared("v:a.ts#f", "function", "equal", { returned: 30, threw: 7, own: { cases: 2, returned: 1 }, outside: { "none:external": 3 } }),
+      compared("v:a.ts#f", "function", "equal", { returned: 30, threw: 7, own: { cases: 2, returned: 1, same: 5, left: { "a value holds itself": 3, "too large | wide": 1 } }, outside: { "none:external": 3 } }),
       compared("v:a.ts#few", "function", "equal", { returned: 29, threw: 11 }),
       compared("v:a.ts#same", "function", "equal", { returned: 40, answers: 1 }),
       compared("v:a.ts#g", "function", "different", { returned: 39, differing: 1, reason: "smallest input found: [0]" }),
@@ -47,10 +47,10 @@ describe("the end-to-end values compared with Node", () => {
 
   it("the line and the page give the counts, the cases of each function, and each reason", () => {
     const census = censusOf(LIB)
-    expect(againstNodeLine(census)).toBe("compared with Node: 2 of the 9 values end to end (1 of 8 functions, 1 of 1 constants); of the 40 cases of these functions in UTC, 30 gave an equal value, in 7 both sides threw the same, and 3 are outside the model; 2 weakly compared (fewer than 30 equal values, or one answer in all of them), 1 differ, 1 only threw, 1 ran with every case outside the model, 2 were not run")
+    expect(againstNodeLine(census)).toBe("compared with Node: 2 of the 9 values end to end (1 of 8 functions, 1 of 1 constants); of the 40 cases of these functions in UTC, 30 gave an equal value, in 7 both sides threw the same, and 3 are outside the model; 2 weakly compared (fewer than 30 equal values, or one answer in all of them), 1 differ, 1 only threw, 1 ran with every case outside the model, 2 were not run; 4 calls of the libraries' own tests were not compared (the table says why)")
     const page = renderAgainstNode(census)
     expect(page).toContain("| l@1 | 8 | 1 | 2 | 1 | 1 | 1 | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |")
-    expect(page).toContain("| `a.ts#f` | equal | 40 | 30 | 2 | 1 of 2 | 7 | 0 | none:external: 3 |")
+    expect(page).toContain("| `a.ts#f` | equal | 40 | 30 | 2 | 1 of 2; 5 equal to another case; 3 left out: a value holds itself; 1 left out: too large \\| wide | 7 | 0 | none:external: 3 |")
     expect(page).toContain("| `a.ts#few` | weak | 40 | 29 |")
     expect(page).toContain("| `a.ts#same` | weak | 40 | 40 | 1 |")
     expect(page).toContain("| l@1 | UTC | 1 | 40 | 30 | 7 | 3 |")
@@ -58,9 +58,15 @@ describe("the end-to-end values compared with Node", () => {
     expect(page).toContain("| `a.ts#g` | different | 40 | 39 | 2 | none | 0 | 1 | 0 |")
     expect(page).toContain("the calls of 3 test files of the library.")
     expect(page).toContain("Test files that could not be loaded to their end: `b_test.ts`.")
+    expect(page).toContain("the tests got a stand-in, and a call that holds it is no call of a user: `vitest`. Functions handed to the test framework that ended with an error, some as the test wants it: 2.")
+    expect(page).not.toContain("Equal on drawn values only")
     expect(page).toContain("Compared on the fewest values: `a.ts#f` (30 of 40).")
     expect(page).toContain("Constants, one case each: `a.ts#K`.")
     expect(page).toContain("- **1**, no oracle: a `Date`: `a.ts#none`")
+    const own = (over: object | undefined) => renderAgainstNode(censusOf({ ...LIB, againstNode: { ...LIB.againstNode, declarations: [compared("v:a.ts#f", "function", "equal", { returned: 40, ...(over === undefined ? {} : { own: { cases: 0, returned: 0, ...over } }) })] } }))
+    expect(own({ left: { "a symbol": 3 } })).toContain("Equal on drawn values only, since no call of the library's own tests could be compared: `a.ts#f` (every call was left out).")
+    expect(own(undefined)).toContain("`a.ts#f` (no test calls it).")
+    expect(own({ same: 1 })).not.toContain("Equal on drawn values only")
   })
 })
 

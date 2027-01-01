@@ -40,8 +40,9 @@ export interface FunctionReport {
   readonly key: string
   readonly seed: number
   readonly cases: number
-  /** Of these, how many were given and not drawn ({@link DrtOptions.given}), and how many of them agreed on a value. Absent: none was given. */
-  readonly given?: { readonly cases: number; readonly ok: number }
+  /** Of these, how many were given and not drawn ({@link DrtOptions.given}), and how many of them agreed on a value. `same`: how many
+   * more are equal to another case, so that they were compared with it. `left`: how many are no case, by reason. Absent: none was given. */
+  readonly given?: { readonly cases: number; readonly ok: number; readonly same?: number; readonly left?: Readonly<Record<string, number>> }
   /** How many different answers the cases in `ok` gave: the result, and what the call left in the arguments it writes. Only with {@link DrtOptions.countAnswers},
    * and of no Effect function. */
   readonly answers?: number
@@ -168,6 +169,8 @@ export interface DrtReport {
     readonly divergences: number
     readonly flaky: number
     readonly harness: number
+    /** The sums of `FunctionReport.given.left`: calls that somebody made and that were not compared. Absent: none. */
+    readonly left?: Readonly<Record<string, number>>
   }
   readonly functions: readonly FunctionReport[]
   readonly notRun: readonly NotRun[]
@@ -276,6 +279,7 @@ export const describeNode = (n: NodeCapture): string => {
     case "throw": return `throw ${JSON.stringify(reportedJson(n.value))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}${gotText(n.got)}`
     case "error": return `threw ${n.error.ctor}: ${JSON.stringify(reportedText(n.error.message))}${postText(n.post)}${n.violations.length > 0 ? ` [${n.violations.join("; ")}]` : ""}${gotText(n.got)}`
     case "stack": return "RangeError: call stack exhausted"
+    case "size": return "(more parts than are written out: not compared)"
     case "clock": return "(the run read the host clock: not compared)"
     case "timeout": return `timeout after ${n.ms} ms`
     case "unencodable": return `unencodable ${n.what}: ${n.message}`
@@ -336,6 +340,8 @@ export function finalizeReport(
   const mayHaveRunAsEs = [...new Set(perhaps)].filter((file) => !ranAsEs.includes(file)).sort()
   const outside = new Map<string, number>()
   for (const f of functions) for (const [r, c] of Object.entries(f.outside)) outside.set(r, (outside.get(r) ?? 0) + c)
+  const left = new Map<string, number>()
+  for (const f of functions) for (const [r, c] of Object.entries(f.given?.left ?? {})) left.set(r, (left.get(r) ?? 0) + c)
   const sum = (pick: (f: FunctionReport) => number): number => functions.reduce((a, f) => a + pick(f), 0)
   const warnings: string[] = []
   for (const f of functions) {
@@ -364,6 +370,7 @@ export function finalizeReport(
     divergences: sum((f) => f.divergences),
     flaky,
     harness: harness.length,
+    ...(left.size === 0 ? {} : { left: sortedRecord(left) }),
   }
   // A `fault` divergence belongs to no case, so the case counts stay as they were and the record itself fails the gate.
   const pass = divergences.length === 0 && totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + sum((f) => f.harness)

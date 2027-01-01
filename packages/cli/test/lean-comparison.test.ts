@@ -35,6 +35,7 @@ describe("leanComparisonLines", () => {
     ["a dead program", { k: "outside", reason: "crash" }, /started and died/],
     ["no answer in time", { k: "outside", reason: "div?" }, /no answer in time/],
     ["Node's stack", { k: "outside", reason: "node-stack" }, /Node ran out of its call stack/],
+    ["a value too large to write out", { k: "outside", reason: "node-size" }, /more than 4,000,000 parts/],
     ["outside the model", { k: "outside", reason: "fail:nonIntegral" }, /one side gave no value to compare \(fail:nonIntegral\)/],
     ["no judgement", { k: "harness", detail: "x" }, /could not be judged/],
   ])("%s: not compared, with the cause and what to do", (_, lean, said) => {
