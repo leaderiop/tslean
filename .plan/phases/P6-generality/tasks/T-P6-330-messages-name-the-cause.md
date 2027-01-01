@@ -167,6 +167,7 @@ touches:
   - "scripts/lib/gate-rules.mjs"
   - "packages/translate/test/recorded/b06794294fbdb00f3b126074354c658984fdcaf41c84c9aea1231cec65e83931.json.gz"
   - "packages/translate/test/recorded/f3ccc5088e9d91d39d84849f8699f499f37843ed7d504cbfbc3f07a304eace5d.json.gz"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -241,3 +242,6 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 
 ### 2027-01-01T03:31Z · obj-O1-rev-430 · touches + two recordings
 - The branch stands on T-P6-801 and T-P6-339 now; two recordings of its base hold replaced messages.
+
+### 2027-01-01T05:34Z · obj-O1-rev-430 · touches + the list of the panic sweep
+- The read that lists the types of key in TSL-E104 only writes a message; the sweep names it in `BARE` and `SWEEP`. Found by the gate of landing place 1.
