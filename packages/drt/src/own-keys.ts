@@ -1,4 +1,4 @@
-import { isUnknownType } from "@ts-lean/tsir"
+import { isUnknownType, pushAll } from "@ts-lean/tsir"
 import type { TsirType, TypeTable } from "@ts-lean/tsir"
 
 /* T-P6-839: own keys that a caller's value can have and a request cannot say. A list of Node may have more keys than its elements (`"a".match(/a/)`
@@ -32,13 +32,13 @@ export function holdsOpenObject(params: readonly TsirType[], types: TypeTable): 
     if (isUnknownType(type) || (type.k === "map" && type.plain === true)) return true
     if (type.k === "option") open.push(type.some)
     else if (type.k === "array" || type.k === "set") open.push(type.elem)
-    else if (type.k === "tuple") open.push(...type.elems)
+    else if (type.k === "tuple") pushAll(open, type.elems)
     else if (type.k === "map") open.push(type.value)
     else if (type.k === "ref" && !met.has(type.decl)) {
       met.add(type.decl)
       const decl = types.decl(type.decl)
       if (decl?.k === "alias") open.push(decl.target)
-      else if (decl?.k === "record") open.push(...decl.fields.map((field) => field.type))
+      else if (decl?.k === "record") pushAll(open, decl.fields.map((field) => field.type))
     }
   }
   return false

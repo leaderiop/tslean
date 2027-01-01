@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { typeTable, valueCodec } from "@ts-lean/tsir"
+import { typeTable, UNKNOWN_TYPE, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import { calledWith, inputSituations, shareEqual } from "../src/as-called.ts"
 import { effectCall, makeEffectCase } from "../src/effect-gate.ts"
+import { hiddenKeys, holdsOpenObject } from "../src/own-keys.ts"
 import { makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
 
@@ -221,5 +222,31 @@ describe("what an input holds is counted", () => {
     expect(of({ a: undefined })).toEqual(["undefined-key"])
     expect(of(new Map([["a", undefined]]))).toEqual(["undefined-key"])
     expect([...inputSituations([{ k: "variant", tag: "A", value: { k: "rec", fields: [["a", { k: "undef" }]] } }])]).toEqual(["undefined-key"])
+  })
+})
+
+describe("hidden keys (T-P6-839): the way through the types, which says whether a case may have one, and the way through the values, which gives it, are the same", () => {
+  const dictionary: TsirType = { k: "map", key: { k: "str" }, value: num, plain: true }
+  const ref = (id: string): TsirType => ({ k: "ref", decl: id as TypeId })
+  const record = (id: string, type: TsirType) => ({ k: "record", id: id as TypeId, name: id.slice(4), fields: [{ name: "d", type, optional: false, readonly: true }] }) as unknown as TsirTypeDecl
+  const types = typeTable([Box, record("t:m#Holder", dictionary), { k: "alias", id: "t:m#Alias" as TypeId, name: "Alias", target: dictionary } as unknown as TsirTypeDecl])
+  const at = { a: 1 }
+
+  it.each<[string, TsirType, unknown, boolean]>([
+    ["a dictionary", dictionary, at, true],
+    ["an unknown", UNKNOWN_TYPE, at, true],
+    ["an option", { k: "option", some: dictionary, none: "undef" }, at, true],
+    ["a list", { k: "array", elem: dictionary, readonly: true }, [at], true],
+    ["a tuple", { k: "tuple", elems: [num, dictionary], readonly: true } as TsirType, [1, at], true],
+    ["a set", { k: "set", elem: dictionary, readonly: true } as TsirType, new Set([at]), true],
+    ["a map", { k: "map", key: num, value: dictionary }, new Map([[1, at]]), true],
+    ["an alias", ref("t:m#Alias"), at, true],
+    ["a record", ref("t:m#Holder"), { d: at }, true],
+    ["a record without one", box, { n: 1 }, false],
+    ["a list of numbers", { k: "array", elem: num, readonly: true }, [1], false],
+    ["a map of numbers", { k: "map", key: { k: "str" }, value: num }, new Map([["a", 1]]), false],
+  ])("%s", (_name, type, value, holds) => {
+    expect(holdsOpenObject([num, type], types)).toBe(holds)
+    expect(hiddenKeys([0, value], [num, type], types, ["k"])).toEqual(holds ? [{ of: at, names: ["k"], value: 2 }] : [])
   })
 })
