@@ -129,13 +129,14 @@ Every shell snippet in this protocol and in `.tasks/README.md` is run as a scrip
 1. Create an isolated worktree and branch named after the task:
 
    ```sh
-   git worktree add ../tsl-T-P0-04 -b tsl/T-P0-04-origin-registry main
+   # the folder (on btrfs a subvolume of its own, so that it does not wait for the locks of all other worktrees), the branch and the packages (T-P6-797)
+   node scripts/new-worktree.mjs ../tsl-T-P0-04 -b tsl/T-P0-04-origin-registry main
    cd ../tsl-T-P0-04
-   # each worktree needs its own node_modules
-   pnpm install --offline --frozen-lockfile
    # and its own .lake build (first build is slow)
    ~/.elan/bin/lake build
    ```
+
+   After a change of the lock file run `node scripts/new-worktree.mjs --packages` in it, and not `pnpm install`: in a subvolume that one stops, or with `CI` set makes a second store. Such a worktree is a device of its own. A new file that is renamed into it is made beside its target, never in `.git`, `~/.cache` or `/tmp`. The worktrees made before T-P6-797 stay as they are.
 
    **Never run `pnpm check` in the primary checkout.** Others commit to `main` while it runs, so it would judge no single commit, and a generator that it asks for would write there, which dirties `main` and blocks claims. Run it in your worktree.
 
