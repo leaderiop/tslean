@@ -95,3 +95,6 @@ D-31: no feature that widens the accepted code is merged before this gate. A per
 
 ### 2027-01-01T19:59Z · obj-O9 · plan amendment (PROTOCOL §6.3)
 - `depends_on` += T-P6-861, a false theorem found beside T-P6-859: a package hands on a function of its own under the name of one of Effect.
+
+### 2027-01-01T20:26Z · obj-O1 · plan amendment (PROTOCOL §6.3)
+- `depends_on` += T-P6-860: a file that Node does not load is refused, also where a comment hides the error of TypeScript, and where TypeScript has none (finding G0-10 of the study).
