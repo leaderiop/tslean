@@ -3,7 +3,7 @@ id: T-P6-798
 title: "Two rows about the gate wait until the gate has kept a result, and a mutant is never lost in a folder that cannot be written"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T01:12Z
 size: S
@@ -44,7 +44,16 @@ No script changes.
 
 ## Acceptance
 
-- [ ] With a longer time between the line and the end of a check, the old rows are red and the new ones green
-- [ ] The row for hand-mutants is red when the start version is removed before the file is back
+- [x] With a longer time between the line and the end of a check, the old rows are red and the new ones green
+- [x] The row for hand-mutants is red when the start version is removed before the file is back
 
 ## Handoff log
+
+### 2027-01-01T01:29Z · a091-successor-2 (obj-O3) · claimed → review
+- **Did:** the world of the gate tests has `kept(name)`, for `after`: the gate has kept the green result of that check. The two rows wait for it and no longer for the line `end <name>`. One row more for hand-mutants. No script changed.
+- **The fault of the old rows, shown:** with 1.5 s between that line and the end of the processes `a` and `b`, the old rows are red, the first one as it was seen (`plan` and `a` start where only `plan` is expected), the new ones green. The delay is not in the branch.
+- **The row for hand-mutants:** the folder of the file is set to 0555 after the runner and its guard were killed. The next run ends with EACCES and does not count, the changed file is as it was, and the record has the start version. With the folder as before, the run after it puts the file back. It is red when `restore` removes the start version before the file is back.
+- **Seen on the way:** the run that ends with EACCES leaves an empty record of its own, which the next run removes.
+- **Checks on 451cd1eee:** all quick checks, the 13 files that use these worlds (539 passed) and the readers: exit 0.
+- **Not run:** a whole gate; `pnpm check`.
+- **Next:** the review by obj-O7-rev-421.
