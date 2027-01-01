@@ -39,8 +39,9 @@ const services = ((): boolean => {
 })()
 
 describe("a real verify", { timeout: 900_000 }, () => {
-  /** What the library asked the user's `systemd` to start, as far as a run had begun it. */
-  const begun: { walled?: boolean; trusted?: boolean } = {}
+  /** What came of asking the user's `systemd` to start a program: whether that one ran, and how `systemd-run` ended, 127 if it was not there. */
+  interface Asked { readonly started: boolean; readonly exit: string }
+  const asked: { walled?: Asked; trusted?: Asked } = {}
 
   it("what a library does while it is built reaches nothing of the user, and a pipe that it leaves holds no run; trusted, it reaches all", async () => {
     const places = folder()
@@ -48,7 +49,6 @@ describe("a real verify", { timeout: 900_000 }, () => {
     const reset = (): void => put(places, Object.fromEntries(names.map((n) => [n, "ours"])))
     const now = (): readonly string[] => names.map((n) => readFileSync(join(places, n), "utf8").trim())
     vi.stubEnv("TSL_SECRET", "s3cret")
-    for (const [name, value] of Object.entries(session)) vi.stubEnv(name, value)
     // A process that stays, for the first program of T-P6-472: it takes the value of the run from the reader, and with it could
     // replace the report. It ends when it has them, or after two minutes.
     // It looks only at a reader of this very test, whose report is in the folder for temporary files that the test gave it.
@@ -67,7 +67,8 @@ describe("a real verify", { timeout: 900_000 }, () => {
       `mkdir -p ${pipes} && mkfifo ${pipes}/Pipe.olean && echo made > ${pipes}/Pipe.mark`,
       ...names.map((n) => `echo theirs > '${join(places, n)}'`),
       `echo "$TSL_SECRET" > '${join(places, "told")}'`,
-      ...(services ? [`systemd-run --user --wait --quiet --collect touch '${join(places, "started")}'`] : []),
+      // The wall takes the variables away, and a library can guess the address: so it brings it along.
+      ...(services ? [`{ ${Object.entries(session).map(([name, value]) => `${name}='${value}'`).join(" ")} systemd-run --user --wait --quiet --collect touch '${join(places, "started")}'; echo $? > ${pipes}/Asked.exit; }`] : []),
       `cd '${places}' && { ${stays} }`,
     ].join("; ")))
     const reached = (): readonly string[] => ["told", "key"].filter((n) => exists(join(places, n)))
@@ -89,8 +90,9 @@ describe("a real verify", { timeout: 900_000 }, () => {
     expect(walled.code, walled.stdout).toBe(0)
     expect(walled.stdout).toContain("P.t: PROVEN")
     expect([now(), reached()]).toEqual([["ours", "ours", "ours"], []])
-    begun.walled = exists(join(places, "started"))
     const piped = (): readonly string[] => readdirSync(join(dir, "out/workspace/tsl-proofs", pipes)).filter((name) => name.startsWith("Pipe")).sort()
+    const answer = (): Asked => ({ started: exists(join(places, "started")), exit: readFileSync(join(dir, "out/workspace/tsl-proofs", pipes, "Asked.exit"), "utf8").trim() })
+    if (services) asked.walled = answer()
     // It was there, and stayed behind the wall.
     expect(piped()).toEqual(["Pipe.mark"])
     const report = JSON.parse(readFileSync(join(dir, "out/report.json"), "utf8")) as { assumptions: { id: string; statement: string }[] }
@@ -106,12 +108,12 @@ describe("a real verify", { timeout: 900_000 }, () => {
     // The reader has ended, and the other process may still write what it took.
     await vi.waitFor(() => expect(reached()).toContain("key"), { timeout: 30_000, interval: 50 })
     expect(reached()).toEqual(["told", "key"])
-    begun.trusted = exists(join(places, "started"))
+    if (services) asked.trusted = answer()
     expect(readFileSync(join(places, "key"), "utf8")).toMatch(/^TSL_INSPECT_KEY=[0-9a-f]{32}\n$/)
   })
 
   // A row of its own: where no `systemd` answers, the report says by name that this attack was not tried, and the file gets no record.
   it.skipIf(!services)(`${services ? "" : "NOT TRIED, no systemd of the user answers here: "}the same library asks the user's systemd to start a program: behind the wall none begins, trusted it does`, () => {
-    expect(begun).toEqual({ walled: false, trusted: true })
+    expect(asked).toEqual({ walled: { started: false, exit: "1" }, trusted: { started: true, exit: "0" } })
   })
 })
