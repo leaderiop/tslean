@@ -73,6 +73,8 @@ export interface VerifyEvidence {
   /** How Lean got the program that audits: from the file that the repository has compiled, or from its text (`judge-build.ts`). `null`:
    * nothing was read. One run of Lean from the text is enough for `text`. */
   readonly auditProgram: "compiled" | "text" | null
+  /** How the compiled files of `TsLean` are known, when not by the committed hashes alone (`own-library.ts`). `changed`: by their traces only. */
+  readonly ownLibrary: "built again" | "changed" | null
   /** The exit-2 refusal: nothing was checked (the project was refused, or the corpus' TSIR could not be read). */
   readonly refused: boolean
 }
@@ -161,6 +163,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
   /** Each removes compiled files that stay for the next run, once code of others is about to be built beside them without a wall. */
   const giveUp: (() => void)[] = []
   let auditProgram: VerifyEvidence["auditProgram"] = null
+  let ownLibrary: VerifyEvidence["ownLibrary"] = null
   let modulesBuilt: ReadonlyMap<string, ModuleBuild> | null = null
   let index = indexMaps([], new Map())
   /** The declarations with an annotation that was not read, where the failure of the extraction is about these alone. */
@@ -321,6 +324,22 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         // leave compiled files that the next build takes for its own.
         if (gaveUp.size > 0) break
       }
+      // The judge opens the compiled files of TsLean itself, so each is known before that, and not by its trace alone (T-P6-474). Asked once, and before
+      // the code of a proof library of others runs: what that code changes is found by the marks.
+      let asked = false
+      let known = true
+      const knowOurs = async (): Promise<void> => {
+        if (asked || gaveUp.size > 0 || toolchain.ownLibrary === undefined) return
+        asked = true
+        const said = await toolchain.ownLibrary(target.repository, signal === undefined ? {} : { signal }).catch((error: unknown) => {
+          if (signal?.aborted === true || !(error instanceof LeanToolchainError)) throw error
+          return { problem: lakeCallProblem("the comparison of the compiled files of TsLean with its sources", error) }
+        })
+        if ("problem" in said) {
+          known = false
+          failures.push({ message: said.problem, lean: null, theorem: null, ts: [] })
+        } else if (said.is !== "committed") ownLibrary = said.is
+      }
       let library = carrier === null || failures.length > 0 ? null : (target.ownProofs?.plan().theirs ?? null)
       if (foreign !== null && failures.length === 0) {
         const plan = foreign.plan()
@@ -333,7 +352,8 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         tc = { ...reader, inspect: (workspace, program) => reader.inspect(workspace, program, { folders: ownFolders, ...(readBehind === null ? {} : { wall: readBehind, reads: ownFolders }) }), ...(toolchain.moduleFolders === undefined ? {} : { moduleFolders: () => folders }) }
         await oursBuilt(plan.ours)
         mark()
-        if (wall === null) {
+        await knowOurs()
+        if (wall === null && failures.length === 0) {
           // What was built up to here has read the compiled files of the repository. From here on this run gives them up itself.
           const disturbed = deps.disturbed?.() ?? null
           // The store too, whether this run uses it or not: the code can write there.
@@ -351,6 +371,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
           if (run === null || run.exit !== 0) break
         }
       }
+      await knowOurs()
       const passed = failures.length === 0
       const targets = [...target.builds.flatMap((b) => b.targets), ...(foreign === null ? [] : [target.proofs!])]
       const how = foreign === null ? "" : wall === null ? " (the code of the proofs ran with your rights: --trust-proof-build)" : " (the code of the proofs ran behind a wall)"
@@ -360,7 +381,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         const missing = foreign !== null ? notCopied(failures.map((f) => f.message)) : null
         if (missing !== null) failures.push({ message: missing, lean: null, theorem: null, ts: [] })
         const ok = [...translated.leanModules.values()].filter((name) => modulesBuilt?.get(name) === "built")
-        if (ok.length === 0) return step("build", "fail", detail, failures)
+        if (ok.length === 0 || !known) return step("build", "fail", detail, failures)
         introspection = await introspected(translated, { proofs: null, imports: ok })
         if ("failure" in introspection) failures.push({ message: `introspection of the built modules failed: ${introspection.failure}`, lean: null, theorem: null, ts: [] })
         return step("build", "fail", detail, failures)
@@ -513,6 +534,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       ? `nothing is kept for the next run: ${nothingKept}`
       : builds == null || builds.unkept.size === 0 ? null : `not kept for the next run: ${[...builds.unkept].map(([name, why]) => `${name} (${why})`).join(", ")}`,
     auditProgram,
+    ownLibrary,
     refused: steps[0].value === null && translation === null,
   }
 }

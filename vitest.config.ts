@@ -113,6 +113,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/proven-needs-extraction.test.ts",
   "packages/cli/test/every-name-has-an-owner.test.ts",
   "packages/cli/test/lean-judge-build.test.ts",
+  "packages/cli/test/lean-own-library.test.ts",
   "packages/cli/test/lean-scenarios.test.ts",
   "packages/cli/test/lean-toolchain.test.ts",
   "packages/cli/test/library-takes-no-part-cli.test.ts",

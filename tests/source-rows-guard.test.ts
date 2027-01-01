@@ -17,6 +17,7 @@ const LATER: Readonly<Record<string, readonly (readonly [string, string])[]>> = 
   "packages/cli/test/every-name-has-an-owner.test.ts": [["the same of what Lean made of the corpus", "it builds the corpus and asks Lean for the names in it"], ["and of a program for which the translator makes types of its own", "it runs the whole pipeline twice"]],
   "packages/cli/test/lean-compiled-files.test.ts": [["the hash is the one that Lake writes", "it reads what Lake built"]],
   "packages/cli/test/lean-judge-build.test.ts": [["is its text, and the committed hash", "it starts Lean"]],
+  "packages/cli/test/lean-own-library.test.ts": [["name every module of the library", "it reads what Lake built"]],
   "packages/cli/test/verify.test.ts": [["--check on the committed corpus exits 0", "it runs the whole pipeline"]],
   "packages/drt/test/helper-ends.test.ts": [["a descendant of any depth is killed, found by", "it starts the program whose text it reads"]],
   "packages/front/test/construct-coverage.test.ts": [["has a program, or the reason why there is none", "it extracts the program of each code"]],

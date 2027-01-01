@@ -6,6 +6,7 @@
 export { resolveLake, toolchainHint, LeanToolchainMissing } from "./discovery.ts"
 export type { LakeBinary } from "./discovery.ts"
 export { NotCarried } from "./carry.ts"
+export { ownBuilt } from "./own-library.ts"
 export { processToolchain, LeanToolchainError, LeanToolchainTimeout } from "./toolchain.ts"
 export type { NoWall, Wall } from "./wall.ts"
 export type { InspectOptions, Theirs } from "./adapter.ts"

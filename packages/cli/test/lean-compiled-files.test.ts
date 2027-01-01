@@ -98,9 +98,10 @@ it("ts-lean verify with a file of TsLean that another source gave: it does not p
   const run = verify()
   expect(run.code, run.stdout + run.stderr).toBe(1)
   expect(run.stdout).toContain("verify: verdict fail")
-  expect(run.stdout).toContain("P.t: UNPROVEN (nothing is established: the step audit failed) · rests on")
+  // Nothing was asked of Lean: the library is known to be another one before that (T-P6-474).
+  expect(run.stdout).toContain("verify: build: fail")
   expect(run.stdout).not.toContain("P.t: PROVEN")
-  expect(run.stdout).toContain(`${NUM}.olean is not the file that the build of TsLean.Num made`)
+  expect(run.stdout).toContain(`${NUM}.olean is not what Lean makes of its source, whatever the trace beside it says`)
   // What it says to do, and then the proof fails by itself.
   const folder = / Remove (.*), then start verify again/.exec(run.stdout)?.[1] ?? ""
   expect(folder.endsWith(".lake/build"), folder).toBe(true)
@@ -108,5 +109,5 @@ it("ts-lean verify with a file of TsLean that another source gave: it does not p
   const again = verify()
   expect(again.code, again.stdout + again.stderr).toBe(1)
   expect(again.stdout).toContain("verify: build: fail")
-  expect(again.stdout).not.toContain("is not the file that the build of")
+  expect(again.stdout).not.toContain("is not what Lean makes of its source")
 })

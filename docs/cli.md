@@ -123,7 +123,9 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   Lean loaded, outside the Lean toolchain, with the hash that its build wrote beside it. A damaged file, or one that
   another source gave, fails the audit step, which names the folder to remove. **This finds
   damage and stray changes. It does not find a change by somebody, or by a program, that
-  writes the hash beside the file as well.** It also does not find what was built from a
+  writes the hash beside the file as well.** For the compiled files of `TsLean` it does, since T-P6-474: their
+  hashes are committed, and where one differs `verify` builds `TsLean` again in a folder of its own and compares. When you changed
+  the sources of `TsLean` there is no hash, and `verify` says so after the verdict. It also does not find what was built from a
   wrong file and stayed, once somebody put only that one file right: so remove the whole
   folder that the message names. `drt` and `analyze` ask a compiled
   program, `tsl-oracle`, what Lean answers. They compare it in the same way, with the files

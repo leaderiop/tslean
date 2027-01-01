@@ -533,7 +533,7 @@ function importedNames(source: string): readonly string[] {
  * anything that is not a generator.
  */
 const SCRIPT_ALLOWED: readonly { file: string; reason: string; checkMode: RegExp }[] = [
-  { file: "scripts/gen-judge.mjs", reason: "writes a generated artifact by design, D-11 (lean/TsLeanJudge.lean and packages/cli/src/lean/judge-built.ts, the hash of what Lean makes of it; --check builds it again and compares both)", checkMode: /process\.argv\.includes\("--check"\)/ },
+  { file: "scripts/gen-judge.mjs", reason: "writes a generated artifact by design, D-11 (lean/TsLeanJudge.lean, and packages/cli/src/lean/judge-built.ts and repository-built.ts, the hashes of what Lean makes of it and of TsLean; --check builds them again and compares)", checkMode: /process\.argv\.includes\("--check"\)/ },
   { file: "scripts/gen-lean-tokens.mjs", reason: "writes a generated artifact by design, D-11 (packages/translate/src/lean-tokens.ts; no flag writes it, --check is the staleness gate)", checkMode: /process\.argv\.includes\("--check"\)/ },
   { file: "scripts/lean-scenarios.mjs", reason: "writes a generated artifact by design, D-11 (--write re-records packages/cli/test/fixtures/lean/*.json; --check replays them)", checkMode: /mode === "--check"/ },
 ]

@@ -12,6 +12,7 @@ import type { LakeBinary } from "./discovery.ts"
 import { helperEnded, watchedCommand } from "./helper-watch.ts"
 import { INSPECT_ENV, programFile, readReport } from "./inspect.ts"
 import { compiledLibrary } from "./judge-build.ts"
+import { ownLibrary } from "./own-library.ts"
 import { isRelease, pinnedToolchain } from "./version.ts"
 import { openWall } from "./wall.ts"
 import type { Walled } from "./wall.ts"
@@ -65,6 +66,7 @@ export function processToolchain(lake: LakeBinary, options: CallOptions = {}): L
       },
     }),
     compiled: (repository, library, { signal } = {}) => compiledLibrary(starter, repository, library, signal),
+    ownLibrary: (repository, options = {}) => ownLibrary(starter, repository, options),
     async carrier(repository, options = {}) {
       const { exit, diagnostics, lines } = await starter.buildAsync!(repository, [CARRIER], options)
       const program = join(repository, ".lake/build/bin", CARRIER)

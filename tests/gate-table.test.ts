@@ -36,6 +36,9 @@ describe("the table (T-P6-385)", () => {
 
   it("the text of the compiled audit program alone asks for the test that builds it and compares the hash (T-P6-614)", () => {
     expect(names("lean/TsLeanJudge.lean")).toContain("compiled-judge")
+    // It also holds the committed hashes of TsLean against its sources: a change without new hashes is red there (T-P6-474).
+    for (const file of ["lean/TsLean.lean", "lean/TsLean/Num.lean", "lean/TsLean/Lib/Date.lean"]) expect(names(file), file).toContain("compiled-judge")
+    expect(JSON.stringify(CHECKS.find(({ name }) => name === "compiled-judge")!.run)).toContain("packages/cli/test/lean-own-library.test.ts")
     expect(names("packages/cli/src/lean/judge-built.ts")).toContain("cli-suite")
   })
 

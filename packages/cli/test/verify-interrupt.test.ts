@@ -38,7 +38,7 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     const pids = join(dir, "pids")
     const lake = join(dir, "lake")
     const hang = `trap '' TERM\necho $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`
-    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then\n${hangVersion ? hang : ""}echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\n[ "$(pwd -P)" != '${realpathSync(REPO)}' ] || exit 1\n${hang}`)
+    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then\n${hangVersion ? hang : ""}echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\n[ "$(pwd -P)" != '${realpathSync(REPO)}' ] || { [ "$2" = tsl-carry ]; exit; }\n${hang}`)
     return { lake: withLean(lake), pids }
   }
   /** A lake whose version check answers, whose `lake build` passes, and whose `lake env lean <file>` (the theorem

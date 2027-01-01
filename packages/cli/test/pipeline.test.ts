@@ -991,6 +991,41 @@ describe("runVerifyPipeline: every build of the target counts (T-PIPE-08, mutant
     expect(evidence.steps[2]!.failures).toEqual([])
     expect(calls.slice(0, 3)).toEqual([`build ${root} TsLeanCorpus`, `build ${lakeRoot} Proofs`, `inspect ${lakeRoot} introspection`])
   })
+
+  describe("the compiled files of TsLean, which Lean opens for the audit (T-P6-474)", () => {
+    /** One generated module, which was built; `proofs`: the answer of the other build. */
+    const asked = async (own: LeanToolchain["ownLibrary"], proofs: LeanRun) => {
+      const { target } = twoBuilds()
+      const { calls, toolchain } = recording([run(0), proofs])
+      const translated = await target.translate(null, new Map())
+      const one = { ...target, translate: () => ({ ...translated, value: { ...translated.value!, leanModules: new Map([["m.ts", "TsLeanCorpus.M"]]), leanImports: new Map([["TsLeanCorpus.M", []]]) } }) }
+      const { steps, ownLibrary } = await runVerifyPipeline(one, { toolchain: { ...toolchain, ownLibrary: own! } })
+      return { steps, ownLibrary, inspected: calls.filter((c) => c.startsWith("inspect")).length }
+    }
+    const another = async () => ({ problem: "it is another one" })
+    const broken = run(1, ["proof library broke"])
+
+    it("are not the ones of its sources: the build step fails, and Lean is asked nothing", async () => {
+      const { steps, inspected } = await asked(another, run(0))
+      expect([steps[2]!.status, messages(steps), inspected]).toEqual(["fail", ["it is another one"], 0])
+    })
+
+    it("could not be compared: that is a failure too, with its reason", async () => {
+      const { steps, inspected } = await asked(() => Promise.reject(new LeanToolchainError("no space", ["lake"])), run(0))
+      expect([steps[2]!.status, messages(steps), inspected]).toEqual(["fail", [expect.stringContaining("no space")], 0])
+    })
+
+    it("nor when the proofs do not build either: what is said of the modules that do would come from it", async () => {
+      expect((await asked(async () => ({ is: "committed" }), broken)).inspected).toBeGreaterThan(0)
+      const { steps, inspected } = await asked(another, broken)
+      expect([steps[2]!.status, messages(steps), inspected]).toEqual(["fail", ["proof library broke", "it is another one"], 0])
+    })
+
+    it("have no hash, or were built a second time: the run says it, and says nothing otherwise", async () => {
+      const known = async (is: "committed" | "built again" | "changed") => (await asked(async () => ({ is }), run(0))).ownLibrary
+      expect([await known("committed"), await known("changed"), await known("built again")]).toEqual([null, "changed", "built again"])
+    })
+  })
 })
 
 describe("projectTarget: usage problems are WorkspaceProblems, nothing written", () => {

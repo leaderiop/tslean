@@ -465,6 +465,7 @@ export interface BuildContext {
   /** How the proofs of others were built; `null` when none were. */
   readonly proofBuild: VerifyEvidence["proofBuild"]
   readonly auditProgram?: VerifyEvidence["auditProgram"]
+  readonly ownLibrary?: VerifyEvidence["ownLibrary"]
   /** The proof library, or `null` when a project is verified without one. */
   readonly proofs: string | null
   /** The verified project (default: the repository corpus). */
@@ -827,6 +828,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
         }
       })(),
       ...(ctx.auditProgram === undefined || ctx.auditProgram === null ? {} : { auditProgram: ctx.auditProgram }),
+      ...(ctx.ownLibrary === undefined || ctx.ownLibrary === null ? {} : { ownLibrary: ctx.ownLibrary }),
       proofLibrary: ctx.proofs,
       modules: [...ctx.modules].map((m) => ({ path: m.path, tsirHash: moduleHash(m) })).sort((a, b) => byString(a.path, b.path)),
       claimLevels: CLAIM_LEVEL_DEFINITIONS,
@@ -969,8 +971,9 @@ export function validateReport(report: unknown): string[] {
   if (lost !== undefined && !(Array.isArray(lost) && lost.length > 0 && lost.every((key) => typeof key === "string"))) problems.push("report.unplacedDivergences: not a list of keys")
   if (report.format !== REPORT_FORMAT) problems.push(`report.format: ${JSON.stringify(report.format)} is not ${REPORT_FORMAT}`)
   oneOf("report.verdict", report.verdict, ["pass", "fail"])
-  if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "modules", "claimLevels"], ["auditProgram"])) {
+  if (keys("report.project", report.project, ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain", "proofLibrary", "modules", "claimLevels"], ["auditProgram", "ownLibrary"])) {
     if (report.project.auditProgram !== undefined) oneOf("report.project.auditProgram", report.project.auditProgram, ["compiled", "text"])
+    if (report.project.ownLibrary !== undefined) oneOf("report.project.ownLibrary", report.project.ownLibrary, ["built again", "changed"])
     for (const k of ["tsconfig", "sourceRoot", "scope", "tsirSchemaVersion", "tsirProducedVersion", "leanToolchain"]) str(`report.project.${k}`, report.project[k])
     // A project verified without a proof library states it (`null`).
     if (report.project.proofLibrary !== null) str("report.project.proofLibrary", report.project.proofLibrary)
@@ -1234,6 +1237,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   const withoutLean = s.extractionRefused! + s.translationRefused!
   const onlyOf = report.verdict !== "pass" || withoutLean === 0 ? "" : `; ${withoutLean} of ${s.declarations} declarations were refused, and nothing is claimed of them`
   lines.push(`verify: verdict ${String(report.verdict)}${refutedCount === 0 ? "" : `: Node refutes what ${refutedCount} of ${s.theorems} theorems rest on`}${unplaced.length === 0 ? "" : `: ${unplaced.length} divergences of the DRT report have no function here (above)`}${report.verdict === "pass" && exitCode(report, gate) !== 0 ? ", but --gate fails: Node refutes a function (above)" : ""}${underTrust === undefined ? "" : ` UNDER THE ASSUMPTION ${underTrust.id}: ${underTrust.statement}`}${onlyOf}`)
+  if ((report.project as { readonly ownLibrary?: string }).ownLibrary === "changed") lines.push("verify: THE SOURCES OF TsLean, OR ITS LEAN, ARE NOT THE RELEASED ONES: what is proven holds of the library that lies here, and its compiled files were compared by their traces only. Who changes it runs `node scripts/gen-judge.mjs`")
   return lines.join("\n")
 }
 
@@ -1287,7 +1291,7 @@ export function reportDigest(text: string): unknown {
     readonly theorems: readonly { readonly name: string; readonly status: string; readonly reason?: string }[]
     readonly assumptions: readonly { readonly id: string; readonly kind: string }[]
   }
-  const counted = text.replace(/^    "auditProgram": "[a-z]+",\n/m, "")
+  const counted = text.replace(/^    "auditProgram": "[a-z]+",\n/m, "").replace(/^    "ownLibrary": "built again",\n/m, "")
   const reasons = report.theorems.flatMap((t) => (t.reason === undefined ? [] : [[t.name, t.reason] as const]))
   const bytes = new TextEncoder().encode(counted).length
   return {
@@ -1307,7 +1311,7 @@ export function evidenceContext(root: string, target: Pick<VerifyTarget, "layout
   const intro = evidence.introspection !== null && !("failure" in evidence.introspection) ? evidence.introspection : null
   // The corpus' DRT evidence is its committed PR report (T-P5-12); a project has none.
   const drt = target.layout === CORPUS.layout ? { report: DRT_EVIDENCE, doc: readJson(join(root, DRT_EVIDENCE)) } : null
-  return { root, lakeRoot: target.workspace, proofBase: target.foreign?.base ?? target.workspace, proofBuild: evidence.proofBuild, auditProgram: evidence.auditProgram, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, drt }
+  return { root, lakeRoot: target.workspace, proofBase: target.foreign?.base ?? target.workspace, proofBuild: evidence.proofBuild, auditProgram: evidence.auditProgram, ownLibrary: evidence.ownLibrary, proofs: target.proofs, layout: target.layout, manifest: evidence.manifest, modules: evidence.modules, maps: evidence.maps, leanModules: evidence.leanModules, operations: evidence.operations, moduleBuilds: evidence.moduleBuilds, intro, drt }
 }
 
 /** The open failures, by task, of the two suites of false statements; the plan is not asked here (T-P6-320). */

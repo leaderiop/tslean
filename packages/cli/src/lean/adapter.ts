@@ -5,6 +5,7 @@ import { delimiter, dirname, join } from "node:path"
 import type { LakeBinary } from "./discovery.ts"
 import { HELD, WAITING, lockedBy } from "./build-lock.ts"
 import { parseLeanDiagnostics } from "./diagnostics.ts"
+import type { OwnLibrary } from "./own-library.ts"
 import type { NoWall, Place, Wall } from "./wall.ts"
 
 /** The `LeanToolchain` port (D-07): the four things anything in this
@@ -129,6 +130,8 @@ export interface LeanToolchain extends LeanStarter {
   /** The program that carries the declarations of a proof library over, built in `repository` and held against its trace. An adapter
    * without it starts no process. */
   carrier?(repository: string, options?: { readonly signal?: AbortSignal }): Promise<string>
+  /** Whether the compiled files of `TsLean` in `repository` are those of its sources (`own-library.ts`). */
+  ownLibrary?(repository: string, options?: { readonly signal?: AbortSignal }): Promise<OwnLibrary>
 }
 
 /** Thrown only when the tool gave no answer: a spawn error, a signal that ended lake or the `lean` it ran, or

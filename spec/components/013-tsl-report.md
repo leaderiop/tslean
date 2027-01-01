@@ -761,10 +761,22 @@ term at most 2^20 bits, and a list of arguments, fields or entries fewer than 2^
 Lean's `Std` (489 modules) about 20 s.
 
 *What is still trusted.* The kernel of Lean and its toolchain; `tsl-carry take`, and the programs
-below; the wall; and `TsLean` and the generated library, which are opened directly, each file held against its trace. That of a project is built by the same
+below; the wall; and `TsLean` and the generated library, which are opened directly: the files of `TsLean` are held
+against committed hashes (next paragraph), those of the generated library against their traces. That of a project is built by the same
 run, before any code of others. `tsl-carry` is built by Lake like `tsl-oracle`, and held against its trace before it is asked. Code that ran with the rights of the user before
 `verify` began (in an editor, in a build by hand, as a package of `npm`) could have changed each of these, and
 nothing in `verify` can find that out.
+
+*The compiled files of `TsLean`.* `packages/cli/src/lean/repository-built.ts` has, for each module of `TsLean`, the SHA-256 of its
+source and of the compiled file that Lean makes of it, the same in every folder. `verify` compares them before the audit opens a file. Where
+a compiled file has other bytes, `verify` builds `TsLean` from its sources in a folder of its own, which takes
+about 45 s of processor time, and the file has to be the one of that build; if it is not, the build step fails and nothing is
+audited. So a file that was replaced together with its trace is found, and a machine on which Lean makes other bytes is
+slower and gets the same answer; `project.ownLibrary` is then `built again`. When the sources or the version of Lean are not the committed ones, because
+somebody is changing `TsLean`, no hash tells anything, and whoever changes the library is its author: the files are held against their
+traces only, `project.ownLibrary` is `changed`, and the screen says so after the verdict. The key is missing when the hashes were enough. This comparison comes before
+the code of a proof library runs. `node scripts/gen-judge.mjs` writes the hashes; who changes `TsLean` runs it, and the
+full check and the gate of a landing are red without it (`packages/cli/test/lean-own-library.test.ts`).
 
 **The programs themselves (T-P6-614).** What they have in common is one text
 (`packages/cli/src/lean/judge-library.ts`), about 2,000 lines, which Lean takes
@@ -1668,8 +1680,8 @@ than `tsl-report/1`: a `tsl-report/0` document is answered with `report.format:
 verify`, and nothing else of it is read. `verify` validates the report
 before writing it and fails without writing it otherwise.
 The digest (`--digest`, format `tsl-report-digest/0`) of a report is its
-sha256 and byte size, both without the line `project.auditProgram` (equal
-digests mean reports that are byte-identical but for it), and its
+sha256 and byte size, both without the line `project.auditProgram` and without a `project.ownLibrary` that is `built again` (equal
+digests mean reports that are byte-identical but for these), and its
 claim-level content in reviewable form: the verdict, the step statuses, the
 summary, every theorem's status, its reason where it has one (`reasons`, §3), and the register's ids with their kinds.
 `packages/cli/test/verify.test.ts` compares the digest of the corpus report

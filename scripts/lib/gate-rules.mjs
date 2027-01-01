@@ -517,9 +517,9 @@ export const CHECKS = [
     why: "The suite of a package the change touches; it is built on packages/tsir and the Lean library, and 260 of its test files start Lean through packages/cli/src/lean. (Red db14dcb31, an import cycle that failed in some load orders only, could be green here.)",
   },
   {
-    name: "compiled-judge", seconds: 45, builds: true, when: ["lean/TsLeanJudge.lean"], reads: ["packages/cli/src/lean/", "lakefile.toml", "lean-toolchain"],
-    run: [queued(vitest("packages/cli/test/lean-judge-build.test.ts"))], within: "cli-suite",
-    why: "The committed hash is that of our own audit program built from the committed text. With another one verify reads the text, so nothing else is red (T-P6-614).",
+    name: "compiled-judge", seconds: 45, builds: true, when: ["lean/TsLeanJudge.lean", "lean/TsLean.lean", "lean/TsLean/"], reads: ["packages/cli/src/lean/", "lakefile.toml", "lean-toolchain"],
+    run: [queued(vitest("packages/cli/test/lean-judge-build.test.ts", "packages/cli/test/lean-own-library.test.ts"))], within: "cli-suite",
+    why: "The committed hash is that of our own audit program built from the committed text. With another one verify reads the text, so nothing else is red (T-P6-614). So it is with the compiled files of TsLean, which verify then holds against their traces only (T-P6-474).",
   },
   {
     name: "carrier", seconds: 150, builds: true, when: ["lean/TsLeanCarry.lean", "lean/TsLeanCarry/"], reads: ["packages/cli/src/", "lakefile.toml", "lean-toolchain"],
@@ -610,8 +610,8 @@ const strip = (script) => ["node", "--experimental-strip-types", script]
 const CORPUS_CODE = [TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/"]
 /** What in the digest of the corpus report claims nothing (PROTOCOL §8 R3): the size and the sum of the report move with every line of it. */
 const NO_CLAIM = /^\s*"(?:bytes|sha256)":/
-/** The hashes of `judge-built.ts`: they follow from the text beside them, and `compiled-judge` holds them against a build of it. */
-const NO_CLAIM_OF_A_HASH = /^\s*(?:text|olean): "[0-9a-f]{64}",$/
+/** The hashes of `judge-built.ts` and `repository-built.ts`: they follow from the sources, and `compiled-judge` holds them against a build of these. */
+const NO_CLAIM_OF_A_HASH = /^\s*(?:(?:text|olean): "[0-9a-f]{64}"|"TsLean[\w.]*": \{ source: "[0-9a-f]{64}", olean: "[0-9a-f]{64}" \}),$/
 /**
  * The commands that write files which a check makes again and compares, in the order in which one reads what another wrote (T-P6-443):
  * scripts/gate-together.mjs and scripts/run-generators.mjs run them on the joined tree before it is judged. `check` is the one that compares.
@@ -628,7 +628,7 @@ export const MAKERS = [
   { check: "static-steps", reads: ["fixtures/golden/tsir/", TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLeanCorpus/", null], ["lean/TsLeanCorpus.lean", null]], run: strip("scripts/gen-corpus-lean.mjs") },
   { check: "emission", reads: ["packages/translate/test/fixtures/loops/", FRONT, TRANSLATE, ...CORPUS_CODE], writes: [["lean/TsLean/Examples/EmittedLoops.lean", null]], run: strip("scripts/gen-loop-examples.mjs") },
   { check: "library", reads: ["scripts/grids/", ...GRIDS_LOAD, "packages/drt/src/zones.ts", "packages/translate/test/fixtures/date-local-time/"], writes: [["lean/TsLean/Tests/Grid*.lean", null]], run: strip("scripts/gen-lean-grids.mjs") },
-  { check: "compiled-judge", reads: ["packages/cli/src/lean/", "lean-toolchain", "lakefile.toml"], writes: [["lean/TsLeanJudge.lean", null], ["packages/cli/src/lean/judge-built.ts", NO_CLAIM_OF_A_HASH]], run: strip("scripts/gen-judge.mjs") },
+  { check: "compiled-judge", reads: ["packages/cli/src/lean/", "lean/TsLean.lean", "lean/TsLean/", "lean-toolchain", "lakefile.toml"], writes: [["lean/TsLeanJudge.lean", null], ["packages/cli/src/lean/judge-built.ts", NO_CLAIM_OF_A_HASH], ["packages/cli/src/lean/repository-built.ts", NO_CLAIM_OF_A_HASH]], run: strip("scripts/gen-judge.mjs") },
   { check: "translate-suite", reads: ["lean-toolchain", "lakefile.toml", "lean/TsLean.lean", "lean/TsLean/", "lean/TsLeanCorpus/External.lean", "lean/TsLeanCorpus/Shapes.lean", LEAN_RUNNER, "scripts/lib/lean-run.mjs"], writes: [["packages/translate/src/lean-tokens.ts", null]], run: strip("scripts/gen-lean-tokens.mjs") },
   { check: "recorded-tsir", reads: ["packages/translate/test/", FRONT, TSIR], writes: [["packages/translate/test/recorded/", null]], run: queued(QUEUED_GENERATORS.recordedTsir) },
   { check: "digest", reads: [...ON_THE_CORPUS, "proof/", "fixtures/golden/tsir/"], writes: [["packages/cli/test/golden/corpus.report.digest.json", NO_CLAIM], [".reports/tsl/verify/report.json", true]], run: queued(QUEUED_GENERATORS.digest) },
