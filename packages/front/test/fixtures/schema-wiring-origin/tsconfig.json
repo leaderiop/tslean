@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "files": ["through.ts", "effects.ts", "own.ts", "own-class.ts", "own-import.ts"]
+  "files": ["through.ts", "effects.ts", "own.ts", "own-class.ts", "own-import.ts", "runs.ts"]
 }

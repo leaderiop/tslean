@@ -5,7 +5,8 @@ import { declarationPackage } from "../origin.ts"
 import { areaEntries } from "../registry/effect.ts"
 import { admitsPackageVersion, packageRangeOf } from "../registry/index.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
-import { certain, CheckerPanicError, SyntaxKind } from "../tsapi.ts"
+import { bindingKind, certain, CheckerPanicError, SyntaxKind } from "../tsapi.ts"
+import { children, isFunctionLike, startsAbove, strip } from "../lower/syntax-shape.ts"
 import type { CheckerType, TypeMapContext } from "../types/context.ts"
 import { mapType } from "../types/context.ts"
 import { registerAnonymousRecord } from "../types/naming.ts"
@@ -169,20 +170,6 @@ function effectTypeName(adapter: CheckerAdapter, type: CheckerType): (EffectName
   return own === undefined ? undefined : { ...own, alias: false }
 }
 
-/** The property that makes an object a schema of Effect; `Schema.isSchema` asks for the same key. */
-const SCHEMA_KEY = "~effect/Schema/Schema"
-
-/** Whether the value of `node` is an Effect schema (T-P6-288): its type and the property {@link SCHEMA_KEY} are both declared in Effect's `Schema` module. No name
- * of the program is read, so an import under another name, a file of the project that hands the module on, a chain of calls and a constant that holds a schema are
- * all one case, and an object of the program named `Schema` is none. Nor is a function of that module (`Schema.is(S)`), a decoded value, or an object
- * that only holds the members of a schema among its own. */
-export function isSchemaAt(adapter: CheckerAdapter, node: Node): boolean {
-  const type = certain(() => adapter.typeAt(node))
-  if (type === undefined) return false
-  const isOfSchema = (symbol: SymbolRef | undefined): boolean => effectNameOfSymbol(adapter, symbol)?.module === "schema"
-  return isOfSchema(certain(() => adapter.typeSymbol(type))) && isOfSchema(certain(() => adapter.propertyNamed(type, SCHEMA_KEY)))
-}
-
 /** A stable identity for the NAMED declaration a type names:
  * `<decl path>#<name>`. Anonymous types (`__type`, `__object`) have none: two
  * type literals of one file would otherwise share it. */
@@ -200,6 +187,151 @@ const isNever = (adapter: CheckerAdapter, type: CheckerType): boolean => adapter
 /** The members of a union type; undefined when the type is not a union. */
 function unionMembers(adapter: CheckerAdapter, type: CheckerType): readonly CheckerType[] | undefined {
   return adapter.typeFacts(type).has("union") ? certain(() => adapter.unionParts(type)) : undefined
+}
+
+// --- schema wiring (EL-COMP-011 §6, T-P6-288) -------------------------------
+
+/** The property that makes an object a schema of Effect; `Schema.isSchema` asks for the same key. */
+const SCHEMA_KEY = "~effect/Schema/Schema"
+
+/** Whether a constant with this initializer only carries type definitions: its value is an Effect schema, and making it runs no code but Effect's and what a
+ * function of the program that gives one expression says. A constant whose initializer may do more, as throw while the module loads, is no wiring: it is lowered,
+ * and so refused with a code. */
+export const isSchemaWiring = (adapter: CheckerAdapter, initializer: Node): boolean => isSchemaAt(adapter, initializer) && isQuiet(adapter, initializer, [initializer])
+
+/** Whether the value of `node` is an Effect schema: its type and the property {@link SCHEMA_KEY} are both declared in Effect's `Schema` module. No name of the
+ * program is read, so an import under another name, a file of the project that hands the module on, a chain of calls and a constant that holds a schema are
+ * all one case, and an object of the program named `Schema` is none. Nor is a function of that module (`Schema.is(S)`), a decoded value, or an object
+ * that only holds the members of a schema among its own. */
+function isSchemaAt(adapter: CheckerAdapter, node: Node): boolean {
+  const type = certain(() => adapter.typeAt(node))
+  if (type === undefined) return false
+  const isOfSchema = (symbol: SymbolRef | undefined): boolean => effectNameOfSymbol(adapter, symbol)?.module === "schema"
+  return isOfSchema(certain(() => adapter.typeSymbol(type))) && isOfSchema(certain(() => adapter.propertyNamed(type, SCHEMA_KEY)))
+}
+
+/** The expressions that do nothing but combine the values of their parts. Every other kind may run code of the program. */
+const COMBINES: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.ObjectLiteralExpression, SyntaxKind.PropertyAssignment, SyntaxKind.ShorthandPropertyAssignment, SyntaxKind.ComputedPropertyName, SyntaxKind.ArrayLiteralExpression,
+  SyntaxKind.SpreadElement, SyntaxKind.SpreadAssignment, SyntaxKind.ConditionalExpression, SyntaxKind.PropertyAccessExpression, SyntaxKind.ElementAccessExpression,
+  SyntaxKind.Identifier, SyntaxKind.PrivateIdentifier, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral, SyntaxKind.BigIntLiteral,
+  SyntaxKind.RegularExpressionLiteral, SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.NullKeyword, SyntaxKind.QuestionToken, SyntaxKind.ColonToken, SyntaxKind.QuestionDotToken,
+])
+
+/** The functions of Effect's `Schema` modules that run a function they are given at once. The others keep it for the decoding (`suspend`, `makeFilter`). */
+const RUNS_ITS_ARGUMENT: ReadonlySet<string> = new Set(["mapFields", "mapElements", "mapMembers"])
+
+/** Evaluating `node` runs no code of the program but that of `isQuietFunction`. `within`: the initializer, and the functions whose bodies are being read from there. */
+function isQuiet(adapter: CheckerAdapter, node: Node, within: readonly Node[]): boolean {
+  const at = strip(node)
+  // A function that is only made runs nothing.
+  if (isFunctionLike(at)) return true
+  if (at.kind === SyntaxKind.CallExpression) return isQuietCall(adapter, at, within)
+  if (at.kind === SyntaxKind.PrefixUnaryExpression) {
+    const { operator, operand } = n(at) as unknown as { readonly operator: SyntaxKind; readonly operand: Node }
+    return operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken && operand.kind === SyntaxKind.NumericLiteral
+  }
+  if (!COMBINES.has(at.kind)) return false
+  return !runsAMember(adapter, at) && !isReadEarly(adapter, at, within) && children(at).every((child) => isQuiet(adapter, child, within))
+}
+
+/** A name in the body of a function that the initializer calls, whose constant or class stands below the initializer: reading it throws. TypeScript says so only of
+ * a name in the initializer itself. */
+function isReadEarly(adapter: CheckerAdapter, name: Node, [initializer, ...bodies]: readonly Node[]): boolean {
+  if (bodies.length === 0 || name.kind !== SyntaxKind.Identifier) return false
+  const symbol = certain(() => adapter.symbolAt(name))
+  const declarations = symbol === undefined ? [] : certain(() => adapter.declarationsOf(symbol))
+  return declarations.some((d) => (d.kind === SyntaxKind.VariableDeclaration || d.kind === SyntaxKind.ClassDeclaration) && startsAbove(initializer!, d))
+}
+
+/** A getter that `x.y` or `{ ...x }` reads, and the iterator of `[...x]`, are code. */
+function runsAMember(adapter: CheckerAdapter, node: Node): boolean {
+  const isGetter = (symbol: SymbolRef | undefined): boolean => symbol === undefined || adapter.symbolFacts(symbol).has("getAccessor")
+  const typeOf = (part: Node): CheckerType | undefined => certain(() => adapter.typeAt(part))
+  switch (node.kind) {
+    case SyntaxKind.PropertyAccessExpression:
+      return isGetter(certain(() => adapter.symbolAt(n(node)["name"] as Node)))
+    case SyntaxKind.ElementAccessExpression:
+      return isGetter(keyedMember(adapter, node))
+    case SyntaxKind.SpreadAssignment: {
+      const type = typeOf(n(node)["expression"] as Node)
+      return type === undefined || certain(() => adapter.properties(type)).some(isGetter)
+    }
+    case SyntaxKind.SpreadElement: {
+      const type = typeOf(n(node)["expression"] as Node)
+      return type === undefined || !["array", "tuple"].some((fact) => adapter.typeFacts(type).has(fact as "array"))
+    }
+    default:
+      return false
+  }
+}
+
+/** The member that `x["y"]` reads, when the key is written out. */
+function keyedMember(adapter: CheckerAdapter, access: Node): SymbolRef | undefined {
+  const { expression, argumentExpression: key } = n(access) as unknown as { readonly expression: Node; readonly argumentExpression: Node }
+  const name = stringLiteral(adapter, key)
+  const type = name === undefined ? undefined : certain(() => adapter.typeAt(expression))
+  return type === undefined ? undefined : certain(() => adapter.propertyNamed(type, name!))
+}
+
+/** The functions of Effect's `Schema` module that check a value at once, and throw for a wrong one. Where the result is a schema (`Schema.make(ast)`) nothing is checked. */
+const CHECKS_NOW = /^make$|Sync$|^asserts/
+
+function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[]): boolean {
+  const { expression, arguments: given } = n(call) as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+  if (!given.every((argument) => isQuiet(adapter, argument, within))) return false
+  const callee = strip(expression)
+  const name = calledName(adapter, call)
+  if (name === undefined) return isQuietFunction(adapter, callee, within)
+  const isOfSchema = name.module.startsWith("schema")
+  if (isOfSchema && CHECKS_NOW.test(name.name) && !isSchemaAt(adapter, call)) return false
+  const keeps = isOfSchema && !RUNS_ITS_ARGUMENT.has(name.name)
+  // The callee holds the calls before this one: `Schema.Struct(…).pipe(…)`.
+  return isQuiet(adapter, callee, within) && (keeps || given.every((argument) => isQuietToRun(adapter, argument, within)))
+}
+
+/** The function of Effect that a call calls; of `Schema.declareConstructor<T>()(…)`, which calls what a function of Effect gave, that function. */
+function calledName(adapter: CheckerAdapter, call: Node): EffectName | undefined {
+  const callee = strip(n(call)["expression"] as Node)
+  if (callee.kind === SyntaxKind.CallExpression) return calledName(adapter, callee)
+  return callee.kind === SyntaxKind.ElementAccessExpression ? effectNameBehind(adapter, keyedMember(adapter, callee)) : effectNameAt(adapter, callee)
+}
+
+/** What is handed to a function that may run it: a value or a function of Effect, a quiet function, or a literal that holds nothing else. */
+function isQuietToRun(adapter: CheckerAdapter, argument: Node, within: readonly Node[]): boolean {
+  const at = strip(argument)
+  if (at.kind === SyntaxKind.CallExpression) return calledName(adapter, at) !== undefined
+  if (at.kind === SyntaxKind.PropertyAssignment) return isQuietToRun(adapter, n(at)["initializer"] as Node, within)
+  if (at.kind === SyntaxKind.ObjectLiteralExpression || at.kind === SyntaxKind.ArrayLiteralExpression) return children(at).every((child) => isQuietToRun(adapter, child, within))
+  if (at.kind === SyntaxKind.StringLiteral || at.kind === SyntaxKind.NumericLiteral) return true
+  return ((at.kind === SyntaxKind.Identifier || at.kind === SyntaxKind.PropertyAccessExpression) && effectNameAt(adapter, at) !== undefined) || isQuietFunction(adapter, at, within)
+}
+
+/** A function of the program, at its place or by its name, that only gives one quiet expression. */
+function isQuietFunction(adapter: CheckerAdapter, callee: Node, within: readonly Node[]): boolean {
+  const declared = isFunctionLike(callee) ? callee : declaredFunction(adapter, callee)
+  if (declared === undefined || within.includes(declared) || n(declared)["asteriskToken"] !== undefined || hasModifier(declared, SyntaxKind.AsyncKeyword)) return false
+  const { parameters, body } = n(declared) as unknown as { readonly parameters?: readonly Node[]; readonly body?: Node }
+  const isPlain = parameters?.every((parameter) => n(parameter)["initializer"] === undefined && (n(parameter)["name"] as Node).kind === SyntaxKind.Identifier) === true
+  const given = body?.kind === SyntaxKind.Block ? onlyReturn(body) : body
+  return isPlain && given !== undefined && isQuiet(adapter, given, [...within, declared])
+}
+
+function onlyReturn(block: Node): Node | undefined {
+  const statements = n(block)["statements"] as readonly Node[]
+  return statements.length === 1 && statements[0]!.kind === SyntaxKind.ReturnStatement ? (n(statements[0]!)["expression"] as Node | undefined) : undefined
+}
+
+/** The one function that a name of the program stands for: `function f`, or `const f = (…) => …`. */
+function declaredFunction(adapter: CheckerAdapter, name: Node): Node | undefined {
+  if (name.kind !== SyntaxKind.Identifier) return undefined
+  const symbol = certain(() => adapter.symbolAt(name))
+  const declarations = symbol === undefined ? [] : certain(() => adapter.declarationsOf(certain(() => adapter.canonicalSymbol(symbol))))
+  const [declaration] = declarations
+  if (declarations.length !== 1 || declaration === undefined) return undefined
+  if (declaration.kind === SyntaxKind.FunctionDeclaration) return declaration
+  const initializer = declaration.kind === SyntaxKind.VariableDeclaration && bindingKind(declaration.parent) === "const" ? (n(declaration)["initializer"] as Node | undefined) : undefined
+  return initializer !== undefined && isFunctionLike(strip(initializer)) ? strip(initializer) : undefined
 }
 
 // --- services (EL-COMP-011 §5) ----------------------------------------------

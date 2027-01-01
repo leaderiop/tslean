@@ -31,7 +31,7 @@ import { elideVisitedSets } from "./visited-set.ts"
 import { lowerOpaqueCall } from "./call-flows.ts"
 import { isAmbientStatement, isInstantiatedNamespace, loaderAt, moduleInitJudgement, moduleInitRefusals, presentDeclarations, unverifiedWriters, type KeyedReads, type ModuleInitInputs } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
-import { dataClassOf, isSchemaAt, LAYER_TYPE, serviceTable } from "../adapters/effect-types.ts"
+import { dataClassOf, isSchemaWiring, LAYER_TYPE, serviceTable } from "../adapters/effect-types.ts"
 import { asyncFunctionRefusal, asyncResultType, isAsyncFunction, withAsyncFrame } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -1940,8 +1940,9 @@ function lowerConstDeclarator(
     }
   }
   // Schema wiring (T-P1-16): a constant that holds an Effect schema carries TYPE definitions, and the type mapper owns them. It gives no value IR, so
-  // it is `typeOnly` and not refused for the library's callee. What it holds decides, never what the program calls the module (T-P6-288).
-  if (initializer !== undefined && isSchemaAt(ctx.adapter, initializer)) return [{ decl: id, status: "typeOnly", codes: [] }]
+  // it is `typeOnly` and not refused for the library's callee. What it holds decides, never what the program calls the module, and making it must run nothing
+  // that the model would have to know (T-P6-288).
+  if (initializer !== undefined && isSchemaWiring(ctx.adapter, initializer)) return [{ decl: id, status: "typeOnly", codes: [] }]
   // Arrow-function consts are FUNCTIONS in the IR (T-P0-08): the const binding is the function's name, not a constant value.
   // So is one declared at a type that admits `undefined` or `null` too: each read of it has the function's type (`expr/var.ts`, T-P6-353).
   if (initializer !== undefined && functionInitializer(declaration) !== undefined) {

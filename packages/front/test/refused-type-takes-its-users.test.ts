@@ -88,10 +88,10 @@ describe("an accepted declaration is in the program, or stands for types that ar
     expect(at).toEqual([expect.stringContaining("class Failure: TSL-E122 is generic")])
   })
 
-  it("a function that uses a Schema constant says that it has no value, not that it is a defect", async () => {
+  it("a function that uses a test made from a schema says that the test is refused, not that it is a defect (a constant without a code before T-P6-288)", async () => {
     const { program } = await load()
     expect(program.diagnostics.filter((d) => d.message.includes(": ask uses ")).map((d) => d.message.slice(d.message.indexOf("ask uses ")))).toEqual([
-      `ask uses v:${ROWS}/schema.ts#isLabel, and it is a Schema or service declaration, which has no value in the program`,
+      `ask uses v:${ROWS}/schema.ts#isLabel, and it is refused (TSL-E401)`,
     ])
   })
 

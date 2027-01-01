@@ -411,7 +411,6 @@ const DOCUMENTED: Readonly<Record<string, readonly string[]>> = {
   // through and extract; `valueRefKind` meets its next refusal, the `void` of its exhaustiveness check.
   "v:apps/matcher-union.ts#valueRefKind": ["TSL-E203"],
   "v:apps/schema-alias-widening.ts#segmentBrand": ["TSL-E401"],
-  "v:apps/schema-alias-widening.ts#RoleName": ["TSL-E107"],
   "v:apps/schema-struct-widening.ts#segmentBrand": ["TSL-E401"],
   "v:apps/signature-history.ts#SignatureHistoryNone": ["TSL-E402"],
   "v:apps/signature-history.ts#signatureHistoryFromSignatures": ["TSL-E402"],
