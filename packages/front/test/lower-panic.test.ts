@@ -92,6 +92,8 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
     const [USER, NAMED, ANONYMOUS] = ["t:m#User", "t:m#Named", "t:m#RecordV-0123456789ab"]
     const V = { name: "v", type: { k: "str" }, optional: false }
     const W = { name: "w", type: { k: "num" }, optional: false }
+    // The brand of a record (`Brand.Brand<"Id">`) is a field of it.
+    const branded = (tag: string): object => ({ name: "~effect/Brand", type: { k: "ref", decl: `t:m#Record${tag}-ba9876543210` }, optional: false })
     const record = (id: string, fields: readonly object[], more: object = {}): [string, string] => [id, JSON.stringify({ k: "record", id, name: id.split("#")[1], fields, exact: true, ...more })]
     const user = (decl: string, more: object = {}): [string, string] => record(USER, [{ name: "held", type: { k: "ref", decl }, optional: false, ...more }])
     const union = (id: string): [string, string] => [id, JSON.stringify({ k: "union", id, name: id.split("#")[1], tagField: "kind", variants: [] })]
@@ -109,6 +111,8 @@ describe("a contained checker panic never accepts what the lowering refuses (T-C
       ["a field of another name", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, { ...W, name: "x" }]))],
       ["a field less", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V]))],
       ["a field more", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, W, { ...W, name: "x" }]))],
+      ["the brand lost", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, W])), ran(accepted, user(NAMED), record(NAMED, [V, W, branded("Id")]))],
+      ["another brand", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, W, branded("Key")])), ran(accepted, user(NAMED), record(NAMED, [V, W, branded("Id")]))],
       ["another order of the fields", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [W, V]))],
       ["a field that is optional", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, { ...W, optional: true }]))],
       ["a field that admits undefined", ran(refusing, user(ANONYMOUS), record(ANONYMOUS, [V, { ...W, admitsUndefined: true }]))],

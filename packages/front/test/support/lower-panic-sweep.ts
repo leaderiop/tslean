@@ -370,7 +370,8 @@ export function differences(a: Run, b: Run): string[] {
 const ANONYMOUS = /-[0-9a-f]{12}$/
 
 /** An anonymous object type with the fields of one record that the program names is given that record. When the panic refuses the record, the
- * type is a record of its own with the same fields: no value changes. Says so of a name of the unfaulted run and one of the faulted run,
+ * type is a record of its own with the same fields: no value changes. The same goes for a type that writes the name of the record itself
+ * (`{ readonly h: Pt }`). Says so of a name of the unfaulted run and one of the faulted run,
  * and of nothing else: the named record was accepted and is refused now, the other one is anonymous and new, and the two are written the
  * same but for their names, so with the same fields, in the same order, each as optional as it was. */
 function movedToAnonymous(base: Run, faulty: Run): (named: unknown, anonymous: unknown) => boolean {
