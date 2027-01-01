@@ -20,6 +20,9 @@ touches:
   - "tests/heavy-queue.test.ts"
   - "tests/heavy-guards.test.ts"
   - "tests/heavy-killed.test.ts"
+  - "packages/cli/test/support/lean-replay.ts"
+  - "packages/cli/test/analyze-lean-replay.test.ts"
+  - "packages/cli/test/analyze-lean-replay-build.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
@@ -108,3 +111,11 @@ The suites were not faster, and the full check beside them ran 66 % longer, a pa
 - **In a round:** 115 to 240 s of the 7,200 s of a round that runs all cli tests, so at most 3.3 %. An average round of 2026-12-31 ran about 2,580 s of tests, a quarter of all cli tests (10,764 s): at most about 60 s.
 - **Not measured:** the starts of our scripts in the tests of the other suites. For 300 s they would have to save about a sixth of all processor time of an average round.
 - **So it is not built.** Whether the record of what a test read stays the same with a cache was not tried.
+
+### 2027-01-01T11:04Z · a091-successor-2 · note, the task stays done: a repair for tests that waited for a build of their gate
+- **What happened:** in place 1's gate for T-P6-805 three rows of `analyze-lean-replay-build.test.ts` were ended at 100 s. They waited for the gate's own `lake build TsLean.Tests`. No expectation had failed.
+- **Cause:** the rows put a script in the place of `lake`. Asked with `--no-build` what is missing, it named nothing, so the command line had to wait for the lock of the repository. The real lake names only modules of the generated workspace, and its build takes no lock of the repository.
+- **Repair (branch tsl/T-P6-799-lake, ff743ea52):** the script answers with the text of Lean 4.34.0; the comment says how to get that text again. In `analyze-lean-replay.test.ts` the analysis of the whole corpus runs before the rows, as `sharedLean` does: its oracle is built in the repository itself, so it has to wait there, and did in a red run of 2026-12-31.
+- **Rows:** two new ones on a repository of their own whose lock the row holds. With the answer of lake the build does not wait. With an answer that names nothing it waits, which its own message proves, and goes on when the lock is free. With the old answer the first is red.
+- **Proof:** both files with the lock of the worktree held for 200 s by another process: 32 tests green. No limit is raised and no row dropped.
+- Evidence: ff743ea52
