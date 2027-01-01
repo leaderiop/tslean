@@ -1,0 +1,86 @@
+---
+id: T-P6-804
+title: "No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork whose `map` ignores its function is extracted with the normal rows"
+phase: P6
+lane: front
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-01T05:03Z
+size: M
+priority: critical-path
+depends_on: [T-P6-802, T-P6-803]
+human_gate: null
+touches:
+  - "packages/front/src/adapters/effect-release.ts"
+  - "packages/front/src/adapters/effect-types.ts"
+  - "packages/front/src/adapters/effect.ts"
+  - "packages/front/src/extract.ts"
+  - "packages/front/test/effect-release.test.ts"
+  - "packages/front/test/t-p5-15-effect-version-policy.test.ts"
+  - "packages/front/test/t-p5-17-effect-sequential-assumption.test.ts"
+  - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/test/effect-release-report.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/golden/tsir/**"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - ".plan/mutation-scope.json"
+  - "vitest.config.ts"
+  - "spec/components/001-effect-adapter-matrix.md"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/components/013-tsl-report.md"
+  - "spec/CHANGES.md"
+  - "spec/changes/CCR-EL-814.md"
+kpis: []
+adrs: []
+evidence: []
+ccr: CCR-EL-814
+---
+
+# T-P6-804 — The report names the installed copy of `effect` that its rows rely on
+
+> **Filed 2027-01-01 under PROTOCOL §16** (O6) by obj-O6, on the order of the coordinator. Found by obj-O7-rev-421 in the work on the seams of Effect (T-P6-793).
+
+## Goal
+
+Every program that uses an Effect row names the assumption that the installed `effect` behaves as the rows say, with the version found, and says whether that copy has the files of the release that the rows were written for. Nothing is refused for it.
+
+## Why
+
+The adapter knows Effect by the name and the version range of the package. `effect@4.9.9` from a fork, whose `map` ignores its function, is inside the range. `export const two = (n: number) => Effect.map(Effect.succeed(n), (x) => x + 1)` is modelled as `n + 1`, Node gives `n`, and no assumption covers the difference.
+
+## Decided by the coordinator
+
+- Only 4.0.0-rc.117 is pinned. No record shows that anybody read a whole release, so no sentence says "read".
+- Same content: "the installed effect@4.0.0-rc.117 has the files of the published release that our rows were written for; we assume that it behaves as they say".
+- Anything else, a missing or an extra file included: "the installed effect@4.9.9 is not a copy that we compared with our rows; we assume that it behaves as they say".
+- What counts: the 203 files behind `dist/index.js`, and package.json. They are read once per process, and only for a program with an Effect row.
+- The part that changes with the version stands in one field, not in many sentences.
+- It lands last in a round.
+
+## Measured before the work
+
+- The installed copy is the published one: all 2,546 files have the digests of pnpm's own record, whose name is the integrity hash of the lockfile.
+- All 139 modules `dist/<Module>.js` are behind `index.js`, `effect/Schema` too. Most files of `effect/unstable/…` are not; no row matches a declaration there (EL-COMP-011 §1).
+- Reading and hashing the 203 files: 4 to 8 ms, about 61 ms with a cold disk, on a loaded machine.
+- 9 goldens and 29 of 969 recordings name an Effect row.
+
+## Plan
+
+1. A file of its own holds the digest of the release and compares a package folder with it.
+2. The copy compared is the one whose declarations were recognised, also in a folder of another name; two copies in a program are both named.
+3. One entry for a program, in the register of the report, with its family and a program that breaks it.
+4. The spec says what is compared and what is not.
+
+## Acceptance criteria
+
+- [ ] `npx vitest run packages/front/test/effect-release.test.ts packages/cli/test/effect-release-report.test.ts` → exit 0: the fork, a patched file, a missing file, an extra file, another version, an alias and two copies have the second sentence, the installed release has the first, and a program without an Effect row has neither and reads none of the files
+- [ ] No program is refused or lost by it, and its TSIR is the same apart from the entry and the version field
+- [ ] The time of the comparison is measured in an `extract`, warm and cold
+- [ ] Hand-applied mutants of the comparison are killed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

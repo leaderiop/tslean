@@ -317,6 +317,8 @@ Found on the way (one line each: the program, what happens, what should happen):
 **Done when:** No accepted program is rejected by Lean. Ends with gate T-P6-332.
 
 Cases:
+- T-P6-804 — No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork of it is extracted with the normal rows (critical-path, after T-P6-802 and T-P6-803)
+- T-P6-805 — effect 4.1.2, which qadi uses, was never compared with our rows (critical-path, after T-P6-804)
 - T-P6-256 — A list literal of some 1000 to 3000 elements is emitted and rejected by Lean (`maximum recursion depth`)
 - T-P6-273 — A type of some 250 members, or a term nested to the limit of the source, is emitted and rejected by Lean
 - T-P6-276 — A local named `rec` (`const rec = r.n`) is emitted `let rec := …`, which Lean reads as a recursive definition: Lean rejects the module
