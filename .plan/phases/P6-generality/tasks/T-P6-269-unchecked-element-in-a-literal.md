@@ -3,7 +3,7 @@ id: T-P6-269
 title: "With `noUncheckedIndexedAccess` off, an element inside a literal or a conditional at a place typed `T | undefined` is refused TSL-E246"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O5
 claimed_at: 2027-01-01T03:07Z
 size: S
@@ -75,9 +75,9 @@ One thing is harder than at `unknown`: a place declared as a union is narrowed b
 2. Extend the question of `landsUnread` from `unknown` to a type that admits `undefined`. Keep refused a position whose declared type is a union that the stored value narrows.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/unchecked-element-in-a-literal.test.ts packages/translate/test/unchecked-element-in-a-literal.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted, over a list with the element and one without
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/unchecked-element-in-a-literal.test.ts packages/translate/test/unchecked-element-in-a-literal.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows for each form that is admitted, over a list with the element and one without
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -95,3 +95,16 @@ One thing is harder than at `unknown`: a place declared as a union is narrowed b
 ### 2027-01-01T03:07Z · obj-O5 · claimed
 - By order of the coordinator, on 4180aaa0a, the landing head of T-P6-346 + 347. First whether each form still is refused.
 - The same branch takes the two rows that T-P6-346 owes, and the two messages of `OBJECTIVES.md` O5 (TSL-E118, TSL-E512) unless they touch too many recordings.
+
+### 2027-01-01T03:45Z · obj-O5 · handoff
+- **Still there on 4180aaa0a** for each form of the task but a function body. Source commit be649718f, on the landing head of T-P6-346 + 347.
+- **The rule** (`landsAbsent`, `front/src/lower/expr/landing.ts`): an index read inside a literal or a conditional is the option of the element where its place is typed `T | undefined` and nothing reads the checker's own type of what holds it. What holds it was already lowered at the type of the place (`LANDED`).
+- **Still refused:** a literal at a union of which a member that it fits says that the value is there (`{ v: string } | { v: undefined }`; a tag excludes a member); a conditional alone at an assignment or a module constant; a literal that a pattern destructures; the value of an assignment; a type parameter's argument; below a `satisfies` or an `as const`; beside a `??`.
+- **Beyond the task:** `const o: string | undefined = b ? xs[0] : "d"` inside a function is taken too. T-P6-90 judges each use of the name, so `o ?? "none"` is accepted and `o.length` is refused.
+- **Tests:** 31 functions are byte for byte the TSIR of the flag on; 23 declarations are refused; 32 functions times 3 lists give Node's value in Lean. Two old rows of `unchecked-index-names` (`item`, `shorthand`) moved from refused to accepted.
+- **Hand mutants:** 17, none survives. Three, on the declaration case, ran on the final source; the others ran before that case was widened. "The tag in an optional field counts" (`union-merge.ts`) leaves the test green, since the test reads a recording; extracting the fixture again shows `optionalTag` accepted, so the freshness check of the recordings should catch it (that check was not run with the mutant).
+- **Owed for T-P6-346:** the constant that gives the tag twice (`constantTwice`) and the tag in an optional field (`optionalTag`).
+- **Messages:** TSL-E118 for types of a cycle of modules says "put the types of the cycle in one module" (one recording). The TSL-E512 beside it no longer happens: both records are one shape, and Lean gives Node's value. That was tried for interfaces, not for unions.
+- **Run:** type check; static-steps, documents, guards, source-readers, source-rows, test-lists green; 610 recordings fresh; goldens and corpus byte-identical. plan-state is red only for the 48 files of the base that are not on main. static-steps, guards, source-rows, test-lists and the recordings ran on 2b1cbd042, which differs from be649718f by two file names in `fixtures/provenance/` and one line of `vitest.config.ts`.
+- **Not run:** the whole suites, the censuses, `pnpm check`. They are left to the gate (§9.2).
+- **Found, not repaired, loud:** `async (): Promise<string | undefined> => xs[0]` and a place typed `T | null | undefined` are refused TSL-E246 for a direct read too.
