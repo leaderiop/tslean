@@ -10,6 +10,7 @@
 
 Cases:
 - T-P6-801 — A library function that hands out a part of a schema is not quiet: `Struct.get("make")` runs code of the program at load without a word (after T-P6-288)
+- T-P6-802 — A constant that only carries a schema can hide that its module fails to load: an import cycle, a schema that Effect refuses to make, a getter or an iterator that the type hides (after T-P6-801)
 - T-P6-513 — A result rests only on compiled files that this run made: shipped ones prove a false statement on main (before T-P6-472)
 - T-P6-515 — A run with `--lake-root` builds every package from its sources in a folder of its own (after T-P6-513, before T-P6-472)
 - T-P6-472 — The build of a proof library is shut off where the system offers it, and what a build ran is known from what Lean elaborated: code of a library can stay behind and replace the report, and a macro runs code that the audit does not find
