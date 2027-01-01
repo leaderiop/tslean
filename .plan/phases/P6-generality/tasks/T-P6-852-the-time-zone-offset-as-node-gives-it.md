@@ -39,6 +39,7 @@ touches:
   - spec/components/005-tsir-v0.md
   - .reports/tsl/verify/report.json
   - packages/cli/test/golden/corpus.report.digest.json
+  - .reports/tsl/drt/pr.json
 kpis: [TSL-S2]
 adrs: []
 evidence: []
