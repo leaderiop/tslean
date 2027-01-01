@@ -74,7 +74,7 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
 
   it("says in its own lines that a list by hand was shown to be wrong, however green the suite is (T-P6-849)", () => {
     const { dir, gate } = world({ "a/x": "1", "b/x": "1" })
-    const line = "A LIST BY HAND IS WRONG: tests/t.test.ts is red with nothing but its declared list, so no result of it with these inputs is reused; its first run was at 1234 in /w"
+    const line = "A LIST BY HAND IS WRONG: tests/t.test.ts is green in vitest, and red where nothing but its declared list is as it is: its output names a/x, not on the list"
     writeFileSync(path.join(dir, "uses-b"), `test-reuse: ${line}\n  + test-reuse: ${line}`)
     const { out } = gate()
     expect(out.match(/^gate: .*A LIST BY HAND.*$/gm)).toEqual([`gate: b: ${line}`])

@@ -15,7 +15,7 @@
  *
  * Of the files that run alone, the next one starts only when the memory it took the last time fits beside that of those that run (`file-memory.mjs`, T-P6-587).
  *
- * The test files of the tools have a key by a declaration (`declared-inputs.mjs`). Their green result waits for the proof of it until somebody wants to reuse it, or the full check of main runs the file (`unproved.mjs`).
+ * The test files of the tools have a key by a declaration (`declared-inputs.mjs`). It is proved when somebody wants to reuse their green result, or when the full check of main runs the file (`unproved.mjs`).
  *
  * A file that was red alone is RED, and does not run a second time, when none of these can be the reason: with the same text it was green
  * alone before, with a key, and the load stayed below the guard. The next check asks vitest about it all the same: the code it tests may
@@ -95,8 +95,8 @@ export const MIN_FOR_MODULES = 8
 const RED_ALONE = "red alone"
 
 /** Why such a file has no key. In the check of main this reason is no answer: that check asks again and stays red until the list is right. */
-const REFUTED = "green in vitest, red with nothing but its declared list"
-/** Begins the line about a second run that was red. scripts/gate.mjs looks for it and says it in its own lines. */
+const LIST_REFUTED = "green in vitest, red with every file outside its declared list spoiled"
+/** Begins the line about a list whose proof was red while vitest called the file green. scripts/gate.mjs looks for it and says it in its own lines. */
 const LIST_IS_WRONG = "test-reuse: A LIST BY HAND IS WRONG: "
 
 const OFF = "OFF"
@@ -255,7 +255,7 @@ export async function eachOf(items, jobs, work, fits = () => true) {
  * - `endsGreen()`: of a run without reuse, to call when the whole check ends with 0. Only then does a complete check of main fill the net (T-P6-817).
  *
  * `sayMs`: how often the log names what runs; `loadNow` and `kills`: another load and another count of the processes ended for memory, for the tests. `memoryLimit`: the GiB this run may take, or null. `fresh` is why nothing may be reused, or null; `ofMain` that this is the check of a commit of main; `always` are files that go to vitest.
- * `prove`: a file with a list by hand runs twice, and its result is a record at once; that is so in a check of main. Without it the second run waits until somebody wants the result (`unproved.mjs`).
+ * `prove`: each file with a list by hand that has to run makes the proof of its list, and its result is a record at once; that is so in a check of main. Without it such a file runs once, as in vitest, and the next who finds that result makes the proof (`unproved.mjs`).
  *
  * @typedef {{ passed: number, failed: number, skipped: number }} Counts
  * @param {{
@@ -497,7 +497,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     } else if (none !== undefined && newest?.ms > 0 && none !== RED_ALONE && !inView(file) && !none.split("; ").some((reason) => NOT_ALONE.includes(reason))) {
       // Red now, it is as red as one with a key: the way it runs alone is no reason.
       todo.push({ file, ms: newest.ms, ...(isChance(none) ? {} : { plain: none }) })
-    } else if (none !== undefined && none !== RED_ALONE && !(ofMain && spoils && none.startsWith(REFUTED))) {
+    } else if (none !== undefined && none !== RED_ALONE && !(ofMain && spoils && none.startsWith(LIST_REFUTED))) {
       vitest.push(file)
       log(` > |${files.get(file).project}| ${file} runs in vitest: ${none}`)
     } else if (inView(file) && !spoils) {
@@ -518,8 +518,6 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   const unshared = []
   /** The results of first runs that this check has proved: records now, or about to be. */
   const proved = []
-  /** Whose second run was red, with what its output says about the list. */
-  const refuted = new Map()
   const load = sampleLoad(loadNow)
   // The key of a record names the packages and tools found at the start. Records are kept only after a second look, at most KEEP_MS
   // later, says that these are still the same: `pnpm install` beside a check must leave no record of a mixture.
@@ -571,7 +569,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
   }
   const run = async ({ file, plain, half = null }) => {
     running.set(file, Date.now())
-    const once = plain !== undefined ? () => runPlain(file, plain).catch((error) => ({ red: error.message })) : () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, firstRed, limitMs: limitOf(longestOf(file)), declared, modules, prove, half, twice: ofMain, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
+    const once = plain !== undefined ? () => runPlain(file, plain).catch((error) => ({ red: error.message })) : () => measureFile({ root, file, settings: files.get(file), shared, texts, tracer, env, signal, kills, again: false, firstRed, limitMs: limitOf(longestOf(file)), declared, modules, prove: prove || half !== null, real: half?.counts, twice: ofMain || half !== null, views: () => (views ??= startViews(root, directory)) }).catch((error) => ({ red: error.message }))
     const record = await once()
     const since = running.get(file)
     const took = Date.now() - since
@@ -579,13 +577,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     if (front.delete(file) && front.size === 0) log(`test-reuse: the changed files at the front had their results ${Math.round((Date.now() - firstAt) / 1000)} s after the first file began`)
     signal?.throwIfAborted()
     const { output = record.red } = record
-    if (record.refutes !== undefined) {
-      if (half !== null) removeUnproved(directory, half)
-      const { missing } = record.refutes
-      const says = missing === null ? "its output names no file that the list does not have" : `its output names ${missing}, not on the list`
-      refuted.set(file, says)
-      log(`${LIST_IS_WRONG}${file} is red with nothing but its declared list: ${says}. No result of it with these inputs is reused; its first run was at ${record.refutes.commit} in ${record.refutes.root}`)
-    }
+    if (record.red !== undefined && half !== null) removeUnproved(directory, half)
     if (record.red !== undefined) {
       // It says nothing about the green runs on record: those had other inputs, or this one would not have run.
       const loads = loadsDuring(load.samples, [since, since + took])
@@ -597,9 +589,9 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
         writeRecord(directory, { file, counts: {}, ms: took, startedAt: since, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: RED_ALONE, key: null, looks: [file], lists: [] })
         return
       }
-      redAlone.set(file, { kept, took, read: record.read ?? null })
+      redAlone.set(file, { kept, took, read: record.read ?? null, unlisted: record.unlisted, half })
       vitest.push(file)
-      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${inView(file) ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record)}`)
+      log(` > |${files.get(file).project}| ${file} runs in vitest: it was red alone after ${took}ms${kept}${record.unlisted !== undefined ? ", with every file outside its declared list spoiled" : ""}: ${failureIn(record)}`)
       return
     }
     if (buildsUnshared(root, record)) {
@@ -610,7 +602,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     // A key that is lost by chance each time costs a traced run in every check: the count shows it.
     const last = found.get(file)?.known
     if (record.none !== null && isChance(record.none)) record.lost = 1 + (last !== undefined && last.none !== null && isChance(last.none) ? (last.lost ?? 1) : 0)
-    if (half !== null && record.none === null && record.unproved !== true) proved.push(half)
+    if (half !== null && record.none === null) proved.push(half)
     if (plain === undefined) waiting.push(Object.assign(record, { asks: asksOf(tree, file) }))
     if (record.provedMs !== undefined) proofs.push(record.provedMs)
     if (Date.now() - keptAt > KEEP_MS) keep()
@@ -618,7 +610,7 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     const before = peakOf(file)
     size.learn(file, record.memory)
     if (hasGrown(record.memory, before)) log(`test-reuse: MEMORY: ${file} took ${record.memory} MiB at its peak, ${before} MiB the last time`)
-    line(file, record.counts, `${half !== null && record.startedAt === half.startedAt ? `green at ${half.commit}, and ${Math.round(record.provedMs)}ms here` : `${Math.round(record.ms)}ms alone${record.provedMs === undefined ? "" : `, and ${Math.round(record.provedMs)}ms`}`}${record.provedMs === undefined ? "" : " a second time with nothing but its declared list"}${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}${record.lost > 1 ? ` (${record.lost} runs in a row have lost it for such a reason)` : ""}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
+    line(file, record.counts, `${Math.round(record.ms)}ms alone${record.provedMs === undefined ? "" : `, and ${Math.round(record.provedMs)}ms a second time with nothing but its declared list`}${record.memory === undefined ? "" : `, ${record.memory} MiB`}${record.none === null ? "" : `, no key: ${record.none}${record.lost > 1 ? ` (${record.lost} runs in a row have lost it for such a reason)` : ""}`}${record.harmed === undefined ? "" : `, no record: ${record.harmed}`}`)
   }
   const traced = todo.filter(({ plain }) => plain === undefined)
   const prepare = async () => {
@@ -669,14 +661,20 @@ export async function startReuse({ root, directory, jobs, env = process.env, sel
     reused,
     alone,
     settle: async (results) => {
+      const refuted = []
       // Not red twice: a run alone is no measure for this file until something changes that it read.
-      for (const [file, { kept, took, read }] of redAlone) {
+      for (const [file, { kept, took, read, unlisted, half }] of redAlone) {
         // A file whose worker died is "passed" in the report of vitest, without a test that ran.
         if (read === null || results?.get(file)?.green !== true || !(results.get(file).counts.passed > 0)) continue
-        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, aloneMs: took, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${refuted.has(file) ? `${REFUTED}: scripts/lib/declared-inputs.mjs` : inView(file) ? "green in vitest, red with every file outside its declared list spoiled: scripts/lib/declared-inputs.mjs" : "red alone, green in vitest"}${kept}`, key: null, ...read, ...declaredMark(file, declared) })
+        if (unlisted !== undefined) {
+          const says = `${file} is green in vitest, and red where nothing but its declared list is as it is: its output names ${unlisted ?? "no file that the list does not have"}${unlisted === null ? "" : ", not on the list"}`
+          if (ofMain) refuted.push(`${says}. The list is in scripts/lib/declared-inputs.mjs`)
+          log(`${LIST_IS_WRONG}${says}. Nobody reuses a result of it with these inputs${half === null ? "" : `; who asked had the one of ${half.commit} in ${half.root}`}`)
+        }
+        writeRecord(directory, { file, counts: results.get(file).counts, ms: 0, aloneMs: took, startedAt: now, endedAt: Date.now(), root, commit: commitOf(root), self: tree.state(file), none: `${unlisted !== undefined ? `${LIST_REFUTED}: scripts/lib/declared-inputs.mjs` : "red alone, green in vitest"}${kept}`, key: null, ...read, ...declaredMark(file, declared) })
       }
       if (broken) return ["the shared modules changed during the run, so no result of a file that ran alone counts: run it again"]
-      return [...(ofMain ? [...refuted].map(([file, says]) => `${file} is red with nothing but its declared list in scripts/lib/declared-inputs.mjs: ${says}`) : []), ...red.map((file) => `${file} is red: it failed alone, see above`), ...unshared.map((file) => `${file} is red: it does not use ${SHARED_LEAN}, see above`)]
+      return [...refuted, ...red.map((file) => `${file} is red: it failed alone, see above`), ...unshared.map((file) => `${file} is red: it does not use ${SHARED_LEAN}, see above`)]
     },
   }
 }

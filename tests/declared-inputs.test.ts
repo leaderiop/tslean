@@ -480,16 +480,16 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
   const how = at(DATA, list(FIXTURES)) as object
   const short = at(DATA, list("packages/p/src/")) as object
 
-  it("runs once; who wants its result makes the second run alone, and then everybody reuses it", async () => {
+  it("runs once; who wants its result makes the two runs of the proof, and then everybody reuses it", async () => {
     const runs = noting("  expect(1).toBe(1)")
     expect(shape(await branch(how)).alone).toEqual([DATA])
     expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([1, 0, 1])
     put("packages/q/other.txt", "not declared")
     expect(shape(await branch(how)).alone).toEqual([DATA])
-    expect(out).toContainEqual(expect.stringMatching(/ green at [0-9a-f]{40}(?: with changes)?, and \d+ms here a second time with nothing but its declared list/))
-    expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([2, 1, 0])
+    expect(out).toContainEqual(expect.stringMatching(/ \d+ms alone, and \d+ms a second time with nothing but its declared list/))
+    expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([3, 1, 0])
     expect(shape(await branch(how))).toEqual({ vitest: [], reused: [DATA], alone: [] })
-    expect(runs()).toBe(2)
+    expect(runs()).toBe(3)
   })
 
   it("is not green for the reader of the worktrees on older commits, which share the store", async () => {
@@ -525,8 +525,8 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
       child.stdout.on("data", (chunk) => (text += chunk))
       child.on("close", () => resolve(text))
     })
-    for (const text of await Promise.all([one(), one()])) expect(text).toMatch(new RegExp(` green at [^\\n]* a second time with nothing but its declared list[^]*\\nALONE ${DATA}\\n$`))
-    expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([3, 1, 0])
+    for (const text of await Promise.all([one(), one()])) expect(text).toMatch(new RegExp(` and \\d+ms a second time with nothing but its declared list[^]*\\nALONE ${DATA}\\n$`))
+    expect([runs(), filesOf(PROVED).length, filesOf(WAITS).length]).toEqual([5, 1, 0])
     expect(shape(await branch(how)).reused).toEqual([DATA])
 
     put(`${FIXTURES}more.json`, "9\n")
@@ -535,11 +535,10 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
     const text = readFileSync(place, "utf8")
     writeFileSync(place, text.slice(0, text.length / 2))
     await branch(how)
-    expect([runs(), filesOf(PROVED).length], "the first run again").toEqual([5, 1])
+    expect([runs(), filesOf(PROVED).length], "the first run again").toEqual([7, 1])
     writeFileSync(place, readFileSync(place, "utf8").replace('"passed":1', '"passed":2'))
     await branch(how)
-    expect([runs(), filesOf(PROVED).length], "and after another number in it").toEqual([6, 1])
-    expect(out.join("\n")).not.toContain("A LIST BY HAND IS WRONG")
+    expect([runs(), filesOf(PROVED).length], "and after another number in it").toEqual([8, 1])
   })
 
   it("whose proof is red: no key for anybody, the log names the run that was green, and vitest judges the file", async () => {
@@ -551,10 +550,20 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
     commit("3")
     const reuse = await branch(short)
     expect(shape(reuse)).toEqual({ vitest: [DATA], reused: [], alone: [] })
-    expect(out).toContainEqual(`test-reuse: A LIST BY HAND IS WRONG: ${DATA} is red with nothing but its declared list: its output names no file that the list does not have. No result of it with these inputs is reused; its first run was at ${made} in ${root}`)
     expect([filesOf(PROVED), filesOf(WAITS)]).toEqual([[], []])
     expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([])
+    expect(out).toContainEqual(`test-reuse: A LIST BY HAND IS WRONG: ${DATA} is green in vitest, and red where nothing but its declared list is as it is: its output names no file that the list does not have. Nobody reuses a result of it with these inputs; who asked had the one of ${made} in ${root}`)
     expect(shape(await branch(short)).vitest, "and not half proved the next time").toEqual([DATA])
+  })
+
+  it("does not make a red test green: what a spoiled file hides is seen in the worktree (the review of T-P6-849)", async () => {
+    test(DATA, `  expect(fs.readFileSync("${FIXTURES}in.json", "utf8")).not.toMatch(/^[0-9]/)`)
+    commit("red, and the list does not have the file")
+    const reuse = await branch(short)
+    expect(shape(reuse)).toEqual({ vitest: [DATA], reused: [], alone: [] })
+    expect(existsSync(path.join(store, DATA.replaceAll("/", "__"))), "no result of any kind").toBe(false)
+    expect(await reuse.settle(new Map([[DATA, { green: false, counts: { passed: 0, failed: 1, skipped: 0 } }]]))).toEqual([])
+    expect(out.join("\n"), "a red test says nothing about the list").not.toContain("A LIST BY HAND IS WRONG")
   })
 
   it("is proved in the full check of main, which is red when the proof is red twice", async () => {
@@ -565,7 +574,7 @@ describe.runIf(linux && canSpoil())("a list written by hand that is not proved y
     const reuse = await main(short)
     expect(shape(reuse).vitest).toEqual([DATA])
     expect(runs(), "the first run, and the second one twice").toBe(3)
-    expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([`${DATA} is red with nothing but its declared list in scripts/lib/declared-inputs.mjs: its output names ${FIXTURES}in.json, not on the list`])
+    expect(await reuse.settle(new Map([[DATA, GREEN]]))).toEqual([`${DATA} is green in vitest, and red where nothing but its declared list is as it is: its output names ${FIXTURES}in.json, not on the list. The list is in scripts/lib/declared-inputs.mjs`])
     const again = await main(short)
     expect(shape(again).vitest, "what was remembered is no answer for main").toEqual([DATA])
     expect(await again.settle(new Map([[DATA, GREEN]]))).toHaveLength(1)
