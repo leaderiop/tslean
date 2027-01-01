@@ -5,11 +5,11 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { createRequire } from "node:module"
+import { fractions } from "../../../support/random.ts"
 const repo = path.resolve(import.meta.dirname, "../../../..")
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i < 0 ? d : Number(process.argv[i + 1]) }
 const N = arg("--n", 1000)
-let state = arg("--seed", 1) >>> 0
-const rnd = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32 }
+const rnd = fractions(arg("--seed", 1))
 const int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1))
 const pick = (xs) => xs[int(0, xs.length - 1)]
 const out = path.join(repo, ".tmp/real-js")

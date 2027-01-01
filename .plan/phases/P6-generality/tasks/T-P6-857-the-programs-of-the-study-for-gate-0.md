@@ -62,6 +62,7 @@ The study found eight ways (G0-1 to G0-8) in which a PROVEN theorem is false in 
 - Regenerated artifacts: unchanged
 - Flakes: none in the tests of this task
 - Evidence: `.tmp/all-857c.log` in the worktree, not committed
+- Changed after that run, by the rules of the repository: `real/check.mjs` draws from `tests/support/random.ts`, and the program of `t36` takes the number as a parameter, not from a variable of the shell. Both ran again alone, with the same result.
 - Deviations: (1) the folder is `tests/fixtures/gate0/` and not `gate0/`: the gate knows that place, a new folder at the top would start every check. (2) The files with calls end in `.spec.ts`, since vitest takes `tests/**/*.test.ts`.
 - Open: each row of `OPEN` until its repair lands. T-P6-839 turned three rows of `t06` green; they may leave `OPEN` for `NAMED`. `tests/test-record.test.ts` has 23 red tests, 17 of them about mounts, in this worktree; the one that I ran on main's head, in this same worktree, is red there too.
 - Next: a repair runs `all.mjs --part <unit>` and changes the `words` of its rows in its own branch.
