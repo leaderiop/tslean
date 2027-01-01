@@ -26,6 +26,7 @@ touches:
   - "tests/declared-inputs.test.ts"
   - "tests/heavy-queue.test.ts"
   - "tests/vitest-projects.test.ts"
+  - "tests/gate-readers.test.ts"
 kpis: []
 adrs: []
 evidence: []
