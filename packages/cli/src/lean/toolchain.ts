@@ -18,7 +18,8 @@ export { LeanToolchainError, LeanToolchainTimeout } from "./adapter.ts"
 export type { InspectProgram, LeanDiagnostic, LeanInspection, LeanLibrary, LeanProgram, LeanRun, LeanStarter, LeanToolchain } from "./adapter.ts"
 
 /** The production adapter: every call is on the list of the watchdog (T-P6-391), so lake and the `lean` processes it starts
- * end with this process at once, however it ends, or plainly where there is no watchdog. */
+ * end with this process at once, however it ends, or plainly where there is no watchdog. What is behind a wall has a session of its own and
+ * ends with its call (`wall.ts`). */
 export function processToolchain(lake: LakeBinary, options: CallOptions = {}): LeanToolchain {
   const { starter, run, runAsync } = callsOver({ start: watchedCommand, ended: helperEnded }, lake, options)
   const leans = new Map<string, string>()

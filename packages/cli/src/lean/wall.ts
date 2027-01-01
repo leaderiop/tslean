@@ -1,6 +1,6 @@
 import { lstatSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { arch, tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { findProgram, onLinux } from "./adapter.ts"
 
 /** A wall around code that is not ours (T-P6-472). To build a proof library runs its code, and to read its compiled files
@@ -10,6 +10,7 @@ import { findProgram, onLinux } from "./adapter.ts"
  * the folders that a call names, and into a `/tmp` that is gone afterwards. It has no network, no `/run` with the services
  * of the system and of the user, no keyring of the kernel, and no environment but the one it is given. No process of it is
  * left when the call returns: it is the first one of its namespace itself, and the system tells its end once all the others are gone.
+ * When the call dies in any other way, at any time, they end too ({@link HOLD}).
  *
  * `bwrap` makes the wall. Whether a system allows all this is tried, never guessed: {@link openWall} runs a probe behind
  * the very wall it gives. */
@@ -66,8 +67,6 @@ const SYSTEM = ["/usr", "/bin", "/lib", "/lib32", "/lib64", "/nix/store", "/etc/
 /** What the wall itself puts there. */
 const MADE = ["/proc", "/dev", "/tmp"]
 const HOME = "/home/build"
-/** The environment of the program that builds the wall. */
-const OUTSIDE = { PATH: "/usr/bin:/bin" }
 const NAMESPACES = ["user", "mnt", "pid", "net", "ipc", "uts"]
 
 /** The calls to the keyrings of the kernel (`add_key`, `request_key`, `keyctl`) are refused, as is every call of another
@@ -174,9 +173,33 @@ export const FORBIDDEN: Readonly<Partial<Record<string, readonly ForbiddenCall[]
  * a disassembler: until somebody has run the tests of the wall there, it has no wall. */
 const SHOWN_ON: ReadonlySet<string> = new Set(["x64"])
 
+/** The first process of the outer namespace, which ends all that is behind the wall when the call dies (T-P6-816). It waits for the end of a pipe
+ * that only the call can write to. The system closes that end however the call dies, this shell ends, and with the first process of a namespace
+ * the system ends all others in it, those of the namespaces inside too. No number and no name of a process is used for it.
+ *
+ * `--die-with-parent` of `bwrap` is not enough: it is a signal that the kernel forgets when a program starts with another AppArmor profile, and
+ * the profile for `bwrap` of Ubuntu 26.04 gives each program behind a wall another one. Everywhere it comes too late when `bwrap` is killed
+ * while it makes the wall. What `bwrap` tells of itself goes to 3, and `ready` to 7. 4 reads the same pipe: without a reader `bwrap` would be stopped, and its child wait for good. */
+const HOLD = "echo ready >&7; exec 4<&- 7>&-; while read -r _; do :; done"
+/** What becomes `bwrap` in the outer namespace has the pipe no more, so nothing behind the wall can keep it open. */
+const INSIDE = 'exec 4<&- 5>&- 6<&-; exec "$@"'
 /** Hands the filter over as descriptor 9 and the arguments of the wall as descriptor 8, and closes what the caller has open besides. The
- * program behind the wall reads its command line in `/proc/1/cmdline`, and that names no folder of the user then. */
-const WITH_FILTER = 'exec 9<"$1" 8<"$2" 3>&- 4>&-; shift 2; exec "$@"'
+ * program behind the wall reads its command line in `/proc/1/cmdline`, and that names no folder of the user then.
+ *
+ * Then it makes the outer namespace and becomes `nsenter`, which starts the wall in it. The pipe (5: this end, 6: the end of {@link HOLD}) has a name
+ * only until both are open. The namespace is the one that `bwrap` names, whatever has the number of its process by then. It has no network, as the
+ * wall: so a system that refuses a wall says here why, as it would there. */
+const START = `exec 9<"$1" 8<"$2" 3>&- 4>&-
+mkfifo "$2.end" && exec 7<>"$2.end" 6<"$2.end" 5>"$2.end" 7>&- && rm "$2.end" || exit 1
+told=$("$7" --unshare-user --unshare-pid --unshare-net --as-pid-1 --ro-bind / / --info-fd 3 -- "$3" -c "$5" tsl-wall-hold <&6 3>&1 7>&1 4</proc/self/fd/3 >/dev/null 5>&- 6<&- 8<&- 9<&- &)
+case $told in *ready) ;; *) exit 1;; esac
+pid=\${told#*'"child-pid": '} space=\${told#*'"pid-namespace": '}
+exec 6<"/proc/\${pid%%[!0-9]*}/ns/user" 4<"/proc/\${pid%%[!0-9]*}/ns/pid" || exit 1
+[ "$(readlink /proc/self/fd/4)" = "pid:[\${space%%[!0-9]*}]" ] || { echo "the outer namespace is gone" >&2; exit 1; }
+sh=$3 nsenter=$4 inside=$6; shift 6
+exec "$nsenter" --user=/proc/self/fd/6 --pid=/proc/self/fd/4 --preserve-credentials "$sh" -c "$inside" tsl-wall-inside "$@"`
+/** What {@link START} needs besides `bwrap`: of util-linux and of coreutils. `setpriv` ends the call with the thread that started it. */
+const HELPERS = ["setpriv", "nsenter", "mkfifo", "readlink", "rm"]
 
 /** What the program behind the wall can say of itself: whether it can write into each folder that is only read and into the
  * one that it may write, what is mounted there, its number and namespaces, and what each forbidden call answers. Those programs are started
@@ -211,6 +234,12 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   const [bwrap, sh] = ["bwrap", "sh"].map(findProgram)
   if (bwrap == null) return { reason: "the program bwrap (package bubblewrap) is not installed" }
   if (sh == null) return { reason: "there is no sh" }
+  const helpers = HELPERS.map((name) => [name, findProgram(name)] as const)
+  const missing = helpers.filter(([, path]) => path === null).map(([name]) => name)
+  if (missing.length > 0) return { reason: `nothing would end the program behind it when the run is stopped: ${missing.join(", ")} (packages util-linux and coreutils) not found` }
+  const [setpriv, nsenter] = helpers.map(([, path]) => path!) as [string, string]
+  /** The environment of the program that builds the wall. */
+  const outside = { PATH: [...new Set(["/usr/bin", "/bin", ...helpers.map(([, path]) => dirname(path!))])].join(":") }
   const calls = FORBIDDEN[arch()]
   if (calls === undefined) return { reason: `its filter of calls knows x86-64 and AArch64, and this is ${arch()}` }
   if (!SHOWN_ON.has(arch())) return { reason: `the programs that try its filter of calls were never run on a machine like this one (${arch()}), so nothing shows that it holds here` }
@@ -223,7 +252,7 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   /** The arguments of `bwrap` for one call. `--as-pid-1`: otherwise a process of bwrap is the first one behind the wall. It shows its
    * environment, with the folder where it was started, and bwrap tells the end of the program while others still write. */
   const argsOf = (given: Readonly<Record<string, string>>, placed: readonly Place[], cwd: string): readonly string[] => [
-    "--unshare-all", "--as-pid-1", "--die-with-parent", "--new-session", "--clearenv", "--seccomp", "9",
+    "--unshare-all", "--as-pid-1", "--new-session", "--clearenv", "--seccomp", "9",
     ...Object.entries(given).flatMap(([name, value]) => ["--setenv", name, value]),
     ...SYSTEM.flatMap((path) => ["--ro-bind-try", path, path]),
     // The names of the keys that the kernel holds for the user are in /proc/keys.
@@ -233,16 +262,16 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   ]
   const environment = (env: Readonly<Record<string, string>>): Readonly<Record<string, string>> => ({ PATH: "/usr/bin:/bin", HOME, TMPDIR: "/tmp", LANG: "C.UTF-8", ...env })
   const wall: Wall = {
-    rules: JSON.stringify([argsOf(environment({}), [], ""), FILTER, WITH_FILTER]),
+    rules: JSON.stringify([argsOf(environment({}), [], ""), FILTER, START, HOLD, INSIDE]),
     start(command, args, { cwd, places, writes = [], reads: also = [], env = {} }) {
       const itself = (writes: boolean) => (path: string): Place => ({ from: path, to: path, writes })
       const placed = places?.map((each) => ({ ...each, from: realpathSync(each.from) })) ?? [...real([...reads, ...also]).map(itself(false)), ...real(writes).map(itself(true))]
       const list = join(own, `args-${(started += 1)}`)
       writeFileSync(list, argsOf(environment(env), placed, places === undefined ? realpathSync(cwd) : cwd).map((each) => `${each}\0`).join(""), "utf8")
       return {
-        path: sh,
-        args: ["-c", WITH_FILTER, "tsl-wall", filter, list, bwrap, "--args", "8", "--", command, ...args],
-        env: OUTSIDE,
+        path: setpriv,
+        args: ["--pdeathsig", "KILL", sh, "-c", START, "tsl-wall", filter, list, sh, nsenter, HOLD, INSIDE, bwrap, "--args", "8", "--", command, ...args],
+        env: outside,
       }
     },
     close: () => rmSync(own, { recursive: true, force: true }),
