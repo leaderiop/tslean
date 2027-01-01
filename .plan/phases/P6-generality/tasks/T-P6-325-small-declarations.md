@@ -3,7 +3,7 @@ id: T-P6-325
 title: "Five harmless declarations are refused: a constructor default, an anonymous default function, a local type, a module `let` nobody writes, a reserved file name"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O1-rev-430
 claimed_at: 2026-12-31T18:36Z
 size: M
@@ -148,3 +148,15 @@ let limit = 10                          // never written: E231
 
 ### 2027-01-01T04:15Z · obj-O1-rev-430 · touches + the analysis of module state
 - `module-init.ts`: it calls a default export without a name `default`, as its declaration is called. Found at landing place 1, with a crash of T-P6-511 that the joined tree showed.
+
+### 2027-01-01T04:59Z · obj-O6 · reviewed, done (on 58a7861ff)
+- **No finding.** The source is the patches that I read: same `git patch-id` in the joined tree as at f2550acd4, and the one commit after it, on the name `default` in the analysis of module state.
+- **A module `let`:** more than 16 further forms of a write, `eval` in five forms and writes from other files are refused, and their readers with them. Of 16 pairs of a `let` and its `const` twin, 15 have the same outcome; `let x = null` is refused where the `const` is extracted, which is the safe side. 14 pairs give the value of Node; one gives no value in my probe, for the `let` and the `const` alike, and I did not look for the cause.
+- **Constructors, `default`, local types and names of files:** each program that I tried gives the value of Node, or is refused.
+- **The name `default`:** 12 small files before and after. No outcome or code moved, only the texts. The new row is red without the line.
+- **qadi:** `permissionProvenance` (TSL-E214) and `diffTraces` (TSL-E118) are refused for the reason that comes next, and that is right.
+- **Mutants:** ten of mine, all killed, on 6dc150599, and not run again on the last source.
+- **Not closed here:** `exports.n = 2` in a CommonJS file, the stated gap of T-P6-609.
+- **From the gate of landing place 1 on 58a7861ff, not run by me; I read its records and logs:** all 32 checks green. Whole `front` 23,148 tests in 393 files, `translate` 5,856 in 458, `tsir` 2,711 in 62; `cli` and `drt` whole are green too.
+- **The recordings that were made again for the joined tree** (9833c7ba9, 58a7861ff) I did not read; the gate's `recorded-tsir` is green.
+- `pnpm check` is left to the sentinel (PROTOCOL §9.2).

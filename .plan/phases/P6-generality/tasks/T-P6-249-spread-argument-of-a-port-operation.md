@@ -3,7 +3,7 @@ id: T-P6-249
 title: "A spread argument of a port operation with a rest parameter (`port.op(...xs)`) is refused TSL-E214"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T22:48Z
 size: S
@@ -108,3 +108,14 @@ is refused TSL-E214. `lowerPortOperation` (`adapters/effect.ts`) lowers each arg
 - **Recordings:** `record-tsir --all` wrote two, `port-operation-argument` (the one conflict) and `port-operation-spread`. The first differs from its base by as many lines as before the rebase.
 - **Run on this head:** type check, the touched tests, `vitest-projects` and `gates-on-the-repository`, all green.
 - **Whole suites:** tsir 2,708 passed, 62 files, on 6ad45726f before the rebase. front and translate are run by the gate of landing place 1, as agreed with the coordinator.
+
+### 2027-01-01T04:59Z · obj-O6 · reviewed, done (on 58a7861ff)
+- **No finding.** The source is the patch that I read: same `git patch-id` in the joined tree as at 2e0fc4f61.
+- **The entry of the contract:** I tried 34 calls, each on a port of its own. It is there wherever a handler could write something that the list holds, and missing only for numbers, strings, an alias of a number and an empty list. For a list of a union of string literals it is written although it is not needed. If it were missing, the call would be refused by R-External, so that would not be silent.
+- **The packing:** sets, two spreads, a spread of a choice, and omitted and fixed parameters before the list have the right items, and Lean accepts each that is emitted. I found no reader of the old form in `cli`, `drt` or `smt`.
+- **Run by me on 6ad45726f:** both new tests and five related files, 95 of 95.
+- **The repaired row of `literal-of-many-elements`** (38f7bf1d2) is read and right; I did not run it.
+- **Still refused, and not of this task as I read the code:** `p["op"](…)`, `(p.op)(…)` and `(c ? p.a : p.b)(…)`, TSL-E214. I did not try them on main.
+- **From the gate of landing place 1 on 58a7861ff, not run by me; I read its records and logs:** all 32 checks green. Whole `front` 23,148 tests in 393 files, `translate` 5,856 in 458, `tsir` 2,711 in 62; `cli` and `drt` whole are green too.
+- **The recordings that were made again for the joined tree** (9833c7ba9, 58a7861ff) I did not read; the gate's `recorded-tsir` is green.
+- `pnpm check` is left to the sentinel (PROTOCOL §9.2).
