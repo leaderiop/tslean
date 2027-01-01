@@ -28,12 +28,12 @@ const twice = (levels: number): Tree => {
   return x
 }
 
-const PROGRAM = "export const top = (x) => x.v\nexport const big = (n) => { let x = { v: 0, below: [] }; for (let i = 0; i < 12; i++) x = { v: i, below: [x, x] }; return x }\n"
+const PROGRAM = "export const top = (x) => x.v\nexport const first = (x) => x.length\nexport const big = (n) => { let x = { v: 0, below: [] }; for (let i = 0; i < 12; i++) x = { v: i, below: [x, x] }; return x }\n"
 const ORACLE = `
 import { createInterface } from "node:readline"
 for await (const line of createInterface({ input: process.stdin })) {
   const { fn, args } = JSON.parse(line)
-  console.log(fn.endsWith("#top") ? JSON.stringify({ ok: args[0].rec[0][1] }) : fn.endsWith("#big") ? '{"ok":{"rec":[["v",{"int":"0"}],["below",{"arr":[]}]]}}' : JSON.stringify({ error: "unknown function " + fn }))
+  console.log(fn.endsWith("#top") ? JSON.stringify({ ok: args[0].rec[0][1] }) : fn.endsWith("#first") ? JSON.stringify({ ok: { int: String(args[0].str?.length ?? args[0].length) } }) : fn.endsWith("#big") ? '{"ok":{"rec":[["v",{"int":"0"}],["below",{"arr":[]}]]}}' : JSON.stringify({ error: "unknown function " + fn }))
 }
 `
 let dir: string
@@ -78,6 +78,19 @@ describe("calls that are given to a function", { timeout: 50_000 }, () => {
     expect((await drt(fn, new Map([[fn.key, [exact!]]]))).totals).not.toHaveProperty("inexact")
   })
 
+  it("that have a field which the type does not declare are not exactly the input, at any depth", async () => {
+    let deep: unknown = { ...leaf(1), extra: 1 }
+    for (let i = 0; i < 200; i += 1) deep = { v: i, below: [deep] }
+    const given = new Map([["v:m.mjs#top", [[leaf(1234.5)], [{ ...leaf(77.25), extra: 1 }], [deep]]]])
+    expect((await drt(fnOf("top"), given)).functions[0]!.given).toEqual({ cases: 3, ok: 3, inexact: 2 })
+  })
+
+  it("are taken until their requests together are too long to be held", async () => {
+    const text: TsirType = { k: "str" }
+    const report = await drt(fnOf("first", { params: [text] }), new Map([["v:m.mjs#first", ["a", "b", "c"].map((x) => [x.repeat(x === "c" ? 5 : 33_000_000)])]]))
+    expect(report.functions[0]!.given).toMatchObject({ cases: 2, ok: 2, left: { [LEFT_OUT.size]: 1 } })
+  })
+
   it("that are all left out are still told, and none is told where none was given or left", async () => {
     expect((await drt(fnOf("top"), new Map([["v:m.mjs#top", [[loop()]]]]))).functions[0]).toMatchObject({ cases: 5, given: { cases: 0, ok: 0, left: { [LEFT_OUT.cyclic]: 1 } } })
     expect((await drt(fnOf("top"))).functions[0]).not.toHaveProperty("given")
@@ -108,6 +121,52 @@ describe("what Node gives back", () => {
     const node = captureNode(g, makeCase(g, [leaf(1)], 0, codec), back({ value: 1, argsAfter: [loop()] }), codec)
     if (mutatesParams.length === 0) expect(node).toMatchObject({ k: "ok", violations: [expect.stringContaining("$arg0: argument mutated by the call (it no longer encodes ($.below[0]: a cyclic value has no")] })
     else expect(node).toMatchObject({ k: "unencodable", what: "post" })
-    expect(captureNode(g, makeCase(g, [leaf(1)], 0, codec), back({ value: 1, argsAfter: [twice(40)] }), codec)).toEqual({ k: "size" })
+  })
+
+  it("an argument that is too large after the call was changed by it: a difference where the program does not declare that it writes it, else not known", () => {
+    const at = (mutatesParams: number[], over: object, params: readonly TsirType[] = [TREE, { k: "num" }]) => {
+      const g = fnOf("top", { params: [...params], mutatesParams })
+      const node = captureNode(g, makeCase(g, [leaf(1), 1], 0, codec), back({ value: 1, ...over }), codec)
+      return classify(node, { k: "ok", value: codec.encode(1, { k: "num" }), ...(mutatesParams.length === 0 ? {} : { post: [] }) } as never, signatureOf(g), types)
+    }
+    const tree = expect.stringContaining("$arg0: argument mutated by the call (it no longer encodes") as string
+    const number = expect.stringContaining("$arg1: argument mutated by the call (its encoding changed)") as string
+    expect(at([], { argsAfter: [twice(40), 1] })).toMatchObject({ bucket: "divergence", kind: "shape", detail: tree })
+    expect(at([], { argsAfter: [twice(40), 2] })).toMatchObject({ bucket: "divergence", kind: "shape", detail: number })
+    expect(at([0], { argsAfter: [twice(40), 1] })).toEqual({ bucket: "outside", reason: "node-size" })
+    expect(at([0], { argsAfter: [twice(40), 2] })).toMatchObject({ bucket: "divergence", kind: "shape", detail: number })
+  })
+
+  it("a change that is certain is told beside a result or a thrown value that is too large", () => {
+    for (const [result, over] of [[TREE, { value: twice(40) }], [TREE, { k: "threw", thrown: { k: "value", value: twice(40) } }]] as const) {
+      const g = fnOf("top", { params: [{ k: "num" }], result })
+      expect(captureNode(g, makeCase(g, [1], 0, codec), back({ ...over, argsAfter: [2] }), codec)).toMatchObject({ k: "size", violations: [expect.stringContaining("$arg0: argument mutated")] })
+      expect(captureNode(g, makeCase(g, [1], 0, codec), back(over), codec)).toEqual({ k: "size" })
+    }
+  })
+
+  it("the walks over a field that the type does not declare end, and name every bigint that they come to", () => {
+    const [a, b] = [{}, {}] as Record<string, unknown>[]
+    Object.assign(a!, { a, b, big: 1n })
+    Object.assign(b!, { a, b })
+    const named = (extra: unknown): readonly string[] => (captureNode(fn, makeCase(fn, [1], 0, codec), back({ value: { ...leaf(0), extra } }), codec) as { violations: readonly string[] }).violations
+    expect(named(a)).toEqual(["$.extra.big: a bigint value"])
+    expect(named(twice(60))).toEqual([])
+    const shared = { n: 5n }
+    expect(named([shared, shared])).toEqual(["$.extra[0].n: a bigint value", "$.extra[1].n: a bigint value"])
+    // What was too deep to be looked at from one place is looked at from a higher one.
+    let chain: unknown = shared
+    for (let i = 0; i < 40; i += 1) chain = [chain]
+    let low: unknown = chain
+    for (let i = 0; i < 30; i += 1) low = [low]
+    expect(named([low, chain])).toEqual([`$.extra[1]${"[0]".repeat(40)}.n: a bigint value`])
+  })
+
+  it("an argument that has left its type is not walked for its fields: it may have no end behind the place that did", () => {
+    const x = { v: "text", below: [] as unknown[] }
+    x.below.push(x, x)
+    const g = fnOf("top")
+    const node = captureNode(g, makeCase(g, [leaf(1)], 0, codec), back({ value: 1, argsAfter: [x], erased: [{ path: "$arg0.below[0]", what: "instance", detail: "Tree" }] }), codec)
+    expect(node).toMatchObject({ k: "ok", violations: ["$arg0.below[0]: an instance of Tree (the model has plain values only)", expect.stringContaining("$arg0: argument mutated")] })
   })
 })

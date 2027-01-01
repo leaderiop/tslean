@@ -92,25 +92,30 @@ const losesSomething = (args) => {
     if (typeof x !== "object" || x === null || met.has(x)) continue
     met.add(x)
     const proto = Object.getPrototypeOf(x)
+    if (!Object.isExtensible(x)) return true
     if (CLOSED.has(proto)) {
-      // A view or a boxed text has its parts as own keys.
-      if (!ArrayBuffer.isView(x) && !(x instanceof String) && Reflect.ownKeys(x).length > 0) return true
+      // A view and a boxed text have their parts as own keys, and the text its length.
+      const parts = ArrayBuffer.isView(x) ? x.length ?? 0 : x instanceof String ? x.length + 1 : 0
+      if (Reflect.ownKeys(x).length > parts) return true
+      if (ArrayBuffer.isView(x) && x.byteLength < x.buffer.byteLength) return true
       if (x instanceof Map) for (const [k, v] of x) open.push(k, v)
       else if (x instanceof Set) for (const v of x) open.push(v)
       continue
     }
-    if (!OPEN.has(proto) || !Object.isExtensible(x)) return true
+    if (!OPEN.has(proto)) return true
     for (const key of Reflect.ownKeys(x)) {
-      if (key === "length" && Array.isArray(x)) continue
       const own = Object.getOwnPropertyDescriptor(x, key)
-      if (typeof key === "symbol" || !own.enumerable || !("value" in own)) return true
+      if (typeof key === "symbol" || own.writable !== true) return true
+      if (key === "length" && Array.isArray(x)) continue
+      if (!own.enumerable || !own.configurable) return true
       open.push(own.value)
     }
   }
   return false
 }
 
-const sumOf = (data) => createHash("sha256").update(data).digest("base64")
+// Of a text its units: as UTF-8 every half of a pair that stands alone would be one and the same.
+const sumOf = (data) => createHash("sha256").update(data, "utf16le").digest("base64")
 // What tells two copies apart: their values. Their bytes do not, for the engine writes one value in several ways, by how it holds it just then.
 const valueOf = (args) => {
   const met = new Map()
@@ -134,7 +139,7 @@ const valueOf = (args) => {
       else if (x instanceof ArrayBuffer) said.push(kind + Buffer.from(x).toString("hex"))
       else if (x instanceof HostDate) said.push(kind + x.getTime())
       else if (x instanceof RegExp) said.push(kind + x)
-      else if (x instanceof Error) { said.push(kind); open.push(x.message, x.name) }
+      else if (x instanceof Error) { const more = Object.hasOwn(x, "cause"); said.push(kind + more); open.push(x.message, x.name); if (more) open.push(x.cause) }
       else if (x instanceof Number || x instanceof String || x instanceof Boolean || x instanceof BigInt) { said.push(kind); open.push(x.valueOf()) }
       else {
         const keys = Object.keys(x)

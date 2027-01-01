@@ -451,7 +451,9 @@ The comparator applies these equivalences, and only these, when it compares an
   one twice would be 2^40. As an argument such a value is no case. As what Node
   gave, a value that holds itself has left its declared type, which is a
   difference; one with too many parts is not known, and the case is `outside`
-  (`node-size`).
+  (`node-size`). What is certain beside it stays a difference (`shape`): an
+  argument that the function is not declared to write had an encoding when it was
+  given, so one that is too large after the call was changed by it.
 - Lean writes the first 10,000 levels of a value (`TslValue.toJson`), and
   `null` for what lies at the next one. That `null`, at that place only, says
   that the value there is not known; a `null` anywhere else is a protocol
@@ -1665,8 +1667,9 @@ run makes a part of the function's inputs itself (a function that is handed in, 
 of the test (a function, a symbol, a stand-in, a value of more than 1,000 levels: where Node's own copy ends depends on the code around it and on its release, at some 2,400 to 4,800, and in a worker earlier), and when it came
 after the first 200 different ones or the first 10,000 of its function, two numbers that the reason names. The report has the sum of each reason (`totals.left`), and the last
 lines of a run say it. One that is equal to another case was compared with it and is counted as such (`own.same`). Node's structured clone drops
-without a word the class of an object, a symbol key, a hidden property, an accessor, the fields of an error, and that an object cannot be changed. Both sides
-get the same copy, so the comparison holds, for the copy: such a call is counted as **compared on a copy that is not exactly the input**
+without a word the class of an object, a symbol key, a hidden property, an accessor, the fields of an error, that an object or a property cannot be changed,
+and the rest of the memory that a view shows a part of. The encoding at the parameter's type leaves out a field that the type does not declare. Both sides
+get the same rest, so the comparison holds, for the copy: such a call is counted as **compared on a copy that is not exactly the input**
 (`own.inexact`, `totals.inexact`), unless the tests make the same call exactly too. A function of whose own calls none was compared
 is equal **on drawn values only**, and the report names it with that. The modules that got the stand-in are named too, with how many functions that
 were handed to the test framework ended with an error, since what they would have called after it is not known. Node runs the tests without

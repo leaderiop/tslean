@@ -140,6 +140,21 @@ describe("a value that has no end when it is written out (T-P6-831)", () => {
     for (const ty of [ref("Tree"), UNKNOWN_TYPE, opaque]) expect(few.encodeAt(twice(40), ty), ty.k).toMatchObject({ ok: false, reason: TOO_MANY_PARTS })
   })
 
+  it("a tuple, a map, a plain object, a set or a record that stands twice beside itself does not hold itself", () => {
+    const num: TsirType = { k: "num" }
+    const str: TsirType = { k: "str" }
+    for (const [ty, x] of [
+      [{ k: "tuple", elems: [num] }, [1]],
+      [{ k: "map", key: str, value: num }, new Map([["a", 1]])],
+      [{ k: "map", key: str, value: num, plain: true }, { a: 1 }],
+      [{ k: "set", elem: num }, new Set([1])],
+      [{ k: "array", elem: num }, [1]],
+      [ref("Tree"), { v: 1, below: [] }],
+      [UNKNOWN_TYPE, [{ a: [1] }]],
+      [opaque, new Map([["a", new Set([1])]])],
+    ] as unknown as readonly (readonly [TsirType, unknown])[]) expect(few.encodeAt([x, x], { k: "array", elem: ty, readonly: true } as TsirType), ty.k).toMatchObject({ ok: true })
+  })
+
   it.each([
     ["records, lists and numbers", ref("Tree"), { v: 1, below: [{ v: 2, below: [] }] }, 6],
     ["a list of numbers", { k: "array", elem: { k: "num" } }, [1, 2, 3], 4],

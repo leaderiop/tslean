@@ -256,6 +256,14 @@ const all: Record<string, unknown> = {
   within: new Map([["k", new Set([[new Box()]])]]),
   plain: { a: 7, b: [1, , { c: undefined }], d: new Date(0), e: new Map([["k", new Set([1n])]]), f: new Uint8Array(2), g: Object("s") },
   listed: Object.assign([1], { extra: 1 }),
+  readOnly: Object.defineProperty({ a: 8 }, "r", { value: 1, enumerable: true, configurable: true }),
+  kept: Object.defineProperty({ a: 8 }, "r", { value: 2, enumerable: true, writable: true }),
+  fixed: Object.defineProperty([8], "length", { writable: false }),
+  frozenMap: Object.freeze(new Map([[3, 4]])),
+  typed: Object.assign(new Uint8Array(2), { more: 1 }),
+  boxed: Object.assign(Object("s"), { more: 1 }),
+  part: new Uint8Array(new ArrayBuffer(8), 2, 2),
+  seen: new DataView(new ArrayBuffer(8), 2),
 }
 it("x", () => {
   for (const [name, x] of Object.entries(all)) n(name, x)
@@ -266,8 +274,17 @@ it("x", () => {
 })
 `).own
     const named = calls.get("v:src/lib.ts#n")!
-    expect(named).toHaveLength(13)
+    expect(named).toHaveLength(21)
     expect(named.filter((args) => !inexact.has(args)).map((args) => (args[0] as string))).toEqual(["plain", "listed", "both", "again"])
+  })
+
+  it("differ by a half of a pair that stands alone, and by what caused an error (T-P6-831)", { timeout: 120000 }, async () => {
+    const { calls } = await ownOf(`import { it } from "vitest"
+import { n } from "./lib"
+const all: unknown[] = ["\\ud800", "\\ud801", "\\ufffd", { "\\ud800": 1 }, { "\\ud801": 1 }, new Error("e"), new Error("e", { cause: undefined }), new Error("e", { cause: 1 }), new Error("e", { cause: 2 })]
+it("x", () => { for (const x of [...all, ...all]) n(x) })
+`).own
+    expect(calls.get("v:src/lib.ts#n")).toHaveLength(9)
   })
 
   it("are taken down to 1,000 levels, wherever Node's own copy ends (T-P6-831)", { timeout: 120000 }, async () => {

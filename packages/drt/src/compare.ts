@@ -104,8 +104,9 @@ export type NodeCapture =
   /** The engine's own call-stack limit (`RangeError: Maximum call stack size
    * exceeded`), in the program or where Node passes a deep value between two threads (T-P6-598): not ECMAScript semantics (EL-COMP-009 §7.4). */
   | { readonly k: "stack" }
-  /** What Node gave has more parts than are written out (`PART_LIMIT`, T-P6-831): nothing is known of it. */
-  | { readonly k: "size" }
+  /** What Node gave has more parts than are written out (`PART_LIMIT`, T-P6-831): nothing is known of it. `violations`: what is certain all the same, as an
+   * argument that the call changed; absent: nothing. */
+  | { readonly k: "size"; readonly violations?: readonly string[] }
   /** The run of a declaration whose model reads the clock read the host's (`new Date()`, `Date.now()`; H-18, T-P6-60). */
   | { readonly k: "clock" }
   | { readonly k: "timeout"; readonly ms: number }
@@ -534,6 +535,10 @@ function classifyError(node: Extract<NodeCapture, { readonly k: "error" }>, lean
 
 const leftOut = (node: { readonly dropped?: readonly string[] }): { readonly dropped?: true } => (node.dropped === undefined ? {} : { dropped: true })
 
+/** What is said of a value of Node that is not written out, where Lean answered. */
+export const tooLarge = ({ violations }: Extract<NodeCapture, { readonly k: "size" }>): Verdict =>
+  violations === undefined ? { bucket: "outside", reason: "node-size" } : { bucket: "divergence", kind: "shape", detail: violations.join("; ") }
+
 /** Put one case in exactly one bucket (EL-COMP-009 §8). What Lean wrote of a value that is too deep for it is compared like any other; only when
  * nothing differs there is the case outside, since the rest is not known (T-P6-598). */
 export function classify(node: NodeCapture, lean: LeanAnswer, sig: CompareSignature, types: TypeTable): Verdict {
@@ -559,7 +564,7 @@ function classifyWritten(node: NodeCapture, lean: LeanAnswer, sig: CompareSignat
   if (lean.k === "crash") return { bucket: "outside", reason: "crash" }
   // 3. Lean answered a value or a thrown value.
   if (node.k === "stack") return { bucket: "outside", reason: "node-stack" }
-  if (node.k === "size") return { bucket: "outside", reason: "node-size" }
+  if (node.k === "size") return tooLarge(node)
   if (node.k === "timeout") return { bucket: "divergence", kind: lean.k === "ok" ? "timeout/ok" : "timeout/throw", detail: `Node did not finish within ${node.ms} ms; Lean answered ${lean.k} ${show(lean.value)}` }
   if (node.k === "unencodable") return { bucket: "divergence", kind: lean.k === "ok" ? "unencodable/ok" : "unencodable/throw", detail: `the Node ${node.what} leaves its declared type (${node.message}); Lean answered ${lean.k} ${show(lean.value)}` }
   if (node.k === "error") {
@@ -607,8 +612,25 @@ interface RecordPart {
  * `onDate` gets the path of every `Date` at a type that says it is one. A part the type does not guide (a `lib`, opaque or function type, a union whose tag names no variant) is not entered. */
 function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: string, onDate?: (at: string) => void): RecordPart[] {
   const out: RecordPart[] = []
-  const walk = (v: unknown, t: TsirType | null, at: string, depth: number): void => {
-    if (depth > 64 || v === null || typeof v !== "object") return
+  walkRecords(x, ty, types, { start: path, levels: 64, step: (at, step) => at + step, onPart: (part) => { out.push(part) }, onDate })
+  return out
+}
+
+/** Whether a record-typed part of `x`, at any depth, holds an own field that its type does not declare: what is read of `x` at `ty` is then less than `x` (T-P6-831).
+ * `x` has an encoding at `ty`; any other may have no end. */
+export function holdsUndeclared(x: unknown, ty: TsirType, types: TypeTable): boolean {
+  let found = false
+  walkRecords(x, ty, types, { start: "", levels: Number.POSITIVE_INFINITY, step: () => "", onPart: ({ value, allowed }) => { found ||= Object.keys(value).some((key) => !allowed.has(key)) } })
+  return found
+}
+
+/** The walk of {@link recordParts}: `step` makes the path of a part of the one it is in, `levels` is how deep it goes. */
+function walkRecords(x: unknown, ty: TsirType | null, types: TypeTable, { start, levels, step, onPart, onDate }: { readonly start: string; readonly levels: number; readonly step: (at: string, step: string) => string; readonly onPart: (part: RecordPart) => void; readonly onDate?: ((at: string) => void) | undefined }): void {
+  const open: (readonly [unknown, TsirType | null, string, number])[] = [[x, ty, start, 0]]
+  let parts: (readonly [unknown, TsirType | null, string, number])[] = []
+  const visit = (v: unknown, t: TsirType | null, at: string, depth: number): void => {
+    const walk = (part: unknown, type: TsirType | null, here: string): void => { parts.push([part, type, here, depth + 1]) }
+    if (depth > levels || v === null || typeof v !== "object") return
     const { ty: r, decl } = resolveGuide(t, { types })
     if (r === null) return
     if (isDate(v) && r.k !== "option") {
@@ -616,18 +638,18 @@ function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: st
       return
     }
     if (structural(r)) return
-    if (r.k === "option") return walk(v, r.some, at, depth + 1)
+    if (r.k === "option") return walk(v, r.some, at)
     if (Array.isArray(v)) {
-      if (r.k === "array") v.forEach((e, i) => walk(e, r.elem, `${at}[${i}]`, depth + 1))
-      else if (r.k === "tuple") v.forEach((e, i) => walk(e, r.elems[i] ?? null, `${at}[${i}]`, depth + 1))
+      if (r.k === "array") v.forEach((e, i) => walk(e, r.elem, step(at, `[${i}]`)))
+      else if (r.k === "tuple") v.forEach((e, i) => walk(e, r.elems[i] ?? null, step(at, `[${i}]`)))
       return
     }
     if (v instanceof Map) {
-      if (r.k === "map") [...v].forEach(([k, e], i) => { walk(k, r.key, `${at}<key #${i}>`, depth + 1); walk(e, r.value, `${at}<value #${i}>`, depth + 1) })
+      if (r.k === "map") [...v].forEach(([k, e], i) => { walk(k, r.key, step(at, `<key #${i}>`)); walk(e, r.value, step(at, `<value #${i}>`)) })
       return
     }
     if (v instanceof Set) {
-      if (r.k === "set") [...v].forEach((e, i) => walk(e, r.elem, `${at}{#${i}}`, depth + 1))
+      if (r.k === "set") [...v].forEach((e, i) => walk(e, r.elem, step(at, `{#${i}}`)))
       return
     }
     const o = v as Record<string, unknown>
@@ -636,7 +658,7 @@ function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: st
     // (`tsrunner.ts` `visit`). `Object.keys` and a read of an own key only: a `__proto__` or `constructor` key is the own
     // property, never the prototype's.
     if (r.k === "map" && r.plain === true) {
-      for (const key of Object.keys(o)) walk(o[key], r.value, `${at}.${key}`, depth + 1)
+      for (const key of Object.keys(o)) walk(o[key], r.value, step(at, `.${key}`))
       return
     }
     let held = recordDeclOf(decl, types)
@@ -649,11 +671,15 @@ function recordParts(x: unknown, ty: TsirType | null, types: TypeTable, path: st
     }
     if (held === undefined) return
     // A variant's record leaves its tag out, and the value has it, also where it is read at the variant alone (T-P6-352).
-    out.push({ at, value: o, record: held, allowed: new Set([...tagsLeftOut(held, types).map((tag) => tag.field), ...held.fields.map((f) => f.name)]) })
-    for (const f of held.fields) if (f.name in o) walk(o[f.name], f.type, `${at}.${f.name}`, depth + 1)
+    onPart({ at, value: o, record: held, allowed: new Set([...tagsLeftOut(held, types).map((tag) => tag.field), ...held.fields.map((f) => f.name)]) })
+    for (const f of held.fields) if (f.name in o) walk(o[f.name], f.type, step(at, `.${f.name}`))
   }
-  walk(x, ty, path, 0)
-  return out
+  for (let next = open.pop(); next !== undefined; next = open.pop()) {
+    visit(...next)
+    // The parts of one value come before what stands after it.
+    for (let i = parts.length - 1; i >= 0; i -= 1) open.push(parts[i]!)
+    parts = []
+  }
 }
 
 /** Undeclared own fields of record-typed parts of a (structured-cloned) Node

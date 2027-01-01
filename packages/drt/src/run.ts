@@ -7,7 +7,7 @@ import { argumentsArbitrary, DEPTH_LIMIT, shallowerDepth } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
 import { CALL_SITUATIONS, calledWith, inputSituations, notComparedOf } from "./as-called.ts"
 import type { CallSituation, InputSituation } from "./as-called.ts"
-import { classify, parseLeanLine, recordClassPaths, undeclaredFields } from "./compare.ts"
+import { classify, holdsUndeclared, parseLeanLine, recordClassPaths, undeclaredFields } from "./compare.ts"
 import type { CompareSignature, DivergenceKind, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 import { argumentCheckedScript, captureEffect, classifyEffect, defaultScript, describeEffectNode, effectCall, effectCaseArbitrary, effectRequest, isEffectCase, isNever, makeEffectCase, requiredData } from "./effect-gate.ts"
 import type { DrtEffect, EffectCase, EffectSample } from "./effect-gate.ts"
@@ -658,20 +658,29 @@ export const erasedText = (e: Erased): string => {
 /** Where a bigint sits inside a value the runner returned (the runner lets bigint through the clone and does not
  * judge it, D-06; the model has no tsl-value form for it, so the report names each position). The walk is over the
  * structured CLONE the parent received: it holds plain objects, arrays, Maps and Sets only (no class prototypes,
- * accessors or symbol keys survive the clone), so a bigint field of a class instance is named too. It is NOT the old
+ * accessors or symbol keys survive the clone), and it ends on any of them: one that holds itself, or one part at many places (T-P6-831). So a bigint field of a class instance is named too. It is NOT the old
  * worker's text exactly (deviation 5b): the bigint lines come after the erased facts, and the nine-line cap is per list. */
-function bigintPaths(v: unknown, path: string, out: string[], depth: number): void {
+function bigintPaths(v: unknown, path: string, out: string[], depth = 0, met = new Map<object, number>()): void {
   if (depth > 64 || out.length > 8) return
   if (typeof v === "bigint") {
     out.push(`${path}: a bigint value`)
     return
   }
   if (v === null || typeof v !== "object") return
+  // Walked from here or from a higher level, and nothing was found in it: not once more.
+  if ((met.get(v) ?? Number.POSITIVE_INFINITY) <= depth) return
+  met.set(v, depth)
+  const before = out.length
+  bigintsIn(v, path, out, depth + 1, met)
+  if (out.length > before) met.delete(v)
+}
+
+function bigintsIn(v: object, path: string, out: string[], depth: number, met: Map<object, number>): void {
   if (v instanceof Map) {
     let i = 0
     for (const [k, x] of v as Map<unknown, unknown>) {
-      bigintPaths(k, `${path}<key #${i}>`, out, depth + 1)
-      bigintPaths(x, `${path}<value #${i}>`, out, depth + 1)
+      bigintPaths(k, `${path}<key #${i}>`, out, depth, met)
+      bigintPaths(x, `${path}<value #${i}>`, out, depth, met)
       i += 1
     }
     return
@@ -679,17 +688,17 @@ function bigintPaths(v: unknown, path: string, out: string[], depth: number): vo
   if (v instanceof Set) {
     let i = 0
     for (const x of v as Set<unknown>) {
-      bigintPaths(x, `${path}{#${i}}`, out, depth + 1)
+      bigintPaths(x, `${path}{#${i}}`, out, depth, met)
       i += 1
     }
     return
   }
   if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i += 1) bigintPaths(v[i], `${path}[${i}]`, out, depth + 1)
+    for (let i = 0; i < v.length; i += 1) bigintPaths(v[i], `${path}[${i}]`, out, depth, met)
     return
   }
   for (const key of Object.keys(v)) {
-    bigintPaths((v as Record<string, unknown>)[key], `${path}.${key}`, out, depth + 1)
+    bigintPaths((v as Record<string, unknown>)[key], `${path}.${key}`, out, depth, met)
   }
 }
 
@@ -745,33 +754,47 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   const error = outcome.k === "threw" && outcome.thrown.k === "error" ? outcome.thrown.error : null
   const r = { value: outcome.k === "returned" ? outcome.value : outcome.thrown.k === "value" ? outcome.thrown.value : undefined, args: outcome.argsAfter }
   const thrown = outcome.k === "threw"
-  const instances = outcome.erased.filter((e) => recordClassInstance(e, fn, r, thrown, codec))
+  /** The places, the result and the arguments, whose value has no encoding at its type: no walk over one of them is known to end. */
+  const unwritten = new Set<string>()
+  const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
   const violations: string[] = []
   // The `void` places that hold a value (T-P6-262): the model holds none there, so nothing is compared at or inside them.
   const dropped: string[] = outcome.k === "returned" && outcome.dropped === true ? ["$"] : []
-  const ty = thrown ? (fn.throws === "opaque" || fn.throws === null ? null : fn.throws) : fn.result
   // Typed where the declaration guides; structural exactly where it does not (an opaque or non-throwing
   // `throws`, `ty === null`): forcing a type there would reject a correct translation.
   // An Error has no value to encode (the placeholder is never read on that path): the comparator reads the error itself.
   let value: TslValue = { k: "undef" }
+  const root = thrown ? "$<thrown>" : "$"
+  let tooLarge = false
   if (error === null) {
     if (ty === null) {
       try {
         value = codec.encodeUntyped(r.value)
       } catch (failure) {
-        return unencodable(thrown ? "thrown" : "result", failure instanceof Error ? failure.message : String(failure))
+        if (!(failure instanceof TslValueError) || failure.reason !== TOO_MANY_PARTS) return unencodable(thrown ? "thrown" : "result", failure instanceof Error ? failure.message : String(failure))
+        tooLarge = true
+        unwritten.add(root)
       }
     } else {
       const paths: string[] = []
       const encoded = encodeValue(r.value, ty, paths)
-      if (!encoded.ok) return unencodable(thrown ? "thrown" : "result", `${encoded.path}: ${encoded.reason}`)
-      value = encoded.value
-      pushAll(dropped, paths.map((p) => p.replace(/^\$/, () => (thrown ? "$<thrown>" : "$"))))
+      if (encoded.ok) {
+        value = encoded.value
+        pushAll(dropped, paths.map((p) => p.replace(/^\$/, () => root)))
+      } else if (encoded.reason === TOO_MANY_PARTS) {
+        tooLarge = true
+        unwritten.add(root)
+      } else return unencodable(thrown ? "thrown" : "result", `${encoded.path}: ${encoded.reason}`)
     }
+  }
+  const encodedArgs = fn.params.map((p, i) => codec.encodeAt(r.args?.[i], p, fn.mutatesParams.includes(i) ? [] : undefined))
+  encodedArgs.forEach((e, i) => { if (!e.ok) unwritten.add(`$arg${i}`) })
+  const instances = outcome.erased.filter((e) => !unwritten.has(/^\$(?:<thrown>|arg\d+)?/.exec(e.path)?.[0] ?? "") && recordClassInstance(e, fn, r, thrown, codec))
+  if (error === null && !tooLarge) {
     // T-P6-69: in the result and the thrown value only an admitted class's instance is held to its record's keys; a plain
     // object at a declared plain record type may hold more (`undeclaredFields`, EL-COMP-009 §8.3). An argument after the
     // call still is, below: a key there that its type does not declare was written by the call, and no post-state holds it.
-    pushAll(violations, undeclaredFields(r.value, ty, codec.types, thrown ? "$<thrown>" : "$", new Set(instances.map((e) => e.path))))
+    pushAll(violations, undeclaredFields(r.value, ty, codec.types, root, new Set(instances.map((e) => e.path))))
   }
   // Post-state (ADR-EL-012, ADR-EL-014). A parameter the effect summary declares mutated is encoded at its type,
   // on the return AND on the throw path (JavaScript preserves a partial mutation): the oracle answers it and the
@@ -779,19 +802,11 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
   // `shape` violation, because the model has no post-state for it.
   const declared = new Set(fn.mutatesParams)
   const post: TslValue[] = []
-  /** The arguments that now hold themselves: no walk over them ends. */
-  const endless = new Set<number>()
-  let tooLarge = false
   fn.params.forEach((p, i) => {
-    const after = r.args?.[i]
-    const encoded = codec.encodeAt(after, p, declared.has(i) ? [] : undefined)
-    if (!encoded.ok && encoded.reason === TOO_MANY_PARTS) {
-      tooLarge = true
-      return
-    }
-    if (!encoded.ok && encoded.reason === CYCLIC) endless.add(i)
-    const extra = endless.has(i) ? [] : undeclaredFields(after, p, codec.types, `$arg${i}`)
+    const encoded = encodedArgs[i]!
+    const extra = encoded.ok ? undeclaredFields(r.args?.[i], p, codec.types, `$arg${i}`) : []
     if (declared.has(i)) {
+      if (!encoded.ok && encoded.reason === TOO_MANY_PARTS) tooLarge = true
       pushAll(violations, extra)
       return
     }
@@ -801,7 +816,8 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     if (changed !== null) violations.push(`$arg${i}: argument mutated by the call (${changed}); the model has no post-state for it`)
     pushAll(violations, extra)
   })
-  if (tooLarge) return { k: "size" }
+  // An argument that is not declared as written had an encoding when it was given: one that has none now was changed, also where it has become too large.
+  if (tooLarge) return violations.length === 0 ? { k: "size" } : { k: "size", violations }
   for (const i of [...declared].sort((a, b) => a - b)) {
     const type = fn.params[i]
     if (type === undefined) continue
@@ -811,10 +827,9 @@ export function captureNode(fn: DrtFunction, c: DrtCase, outcome: TsOutcome, cod
     post.push(encoded.value)
     pushAll(dropped, paths.map((p) => p.replace(/^\$/, () => `$arg${i}`)))
   }
-  // After the encodings: a value that has one is no cycle and has an end within the limit, and the others have given up by now or are left out.
   const bigints: string[] = []
-  if (r.value !== undefined) bigintPaths(r.value, thrown ? "$<thrown>" : "$", bigints, 0)
-  r.args.forEach((a, i) => { if (!endless.has(i)) bigintPaths(a, `$arg${i}`, bigints, 0) })
+  if (r.value !== undefined) bigintPaths(r.value, root, bigints)
+  r.args.forEach((a, i) => { bigintPaths(a, `$arg${i}`, bigints) })
   const facts = [
     ...outcome.erased.filter((e) => !instances.includes(e) && !insideDropped(e.path, dropped)).map(erasedText),
     ...bigints.filter((text) => !insideDropped(text.slice(0, text.lastIndexOf(": ")), dropped)),
@@ -1065,12 +1080,13 @@ function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions
   let same = 0
   let inexact = 0
   for (const args of given) {
-    const loses = opts.givenInexact?.has(args) === true ? 1 : 0
     const c = makeCase(fn, args, drawn.length + out.length, opts.codec)
     if (c.illTyped) {
       leave(c.illTypedReason!.endsWith(CYCLIC) ? LEFT_OUT.cyclic : c.illTypedReason!.endsWith(TOO_MANY_PARTS) ? LEFT_OUT.size : LEFT_OUT.type)
       continue
     }
+    // A field that the type does not declare is not in the request, and both sides run without it.
+    const loses = opts.givenInexact?.has(args) === true || fn.params.some((p, i) => holdsUndeclared(args[i], p, opts.codec.types)) ? 1 : 0
     if (met.has(c.request)) {
       same += 1
       inexact += loses

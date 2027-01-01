@@ -4,7 +4,7 @@ import type { EncodeResult, TslValue, TsirType, ValueCodec } from "@ts-lean/tsir
 import { calledWith } from "./as-called.ts"
 import { arbitraryFor } from "./arbitrary.ts"
 import type { LiteralPools } from "./arbitrary.ts"
-import { classify, recordClassPaths, stuckText } from "./compare.ts"
+import { classify, recordClassPaths, tooLarge, stuckText } from "./compare.ts"
 import type { CompareSignature, DivergenceKind, EffectChannel, LeanAnswer, NodeCapture, Verdict } from "./compare.ts"
 import { encodeEffectChannel } from "./effect.ts"
 import type { EffectCall, EffectOutcome, PortStub, StubReply } from "./effect.ts"
@@ -433,7 +433,7 @@ export function classifyEffect(fn: DrtFunction & { readonly effect: DrtEffect },
   if (lean.k === "timeout") return { bucket: "outside", reason: "div?" }
   if (lean.k === "crash") return { bucket: "outside", reason: "crash" }
   if (node.k === "other" && node.node.k === "stack") return { bucket: "outside", reason: "node-stack" }
-  if (node.k === "other" && node.node.k === "size") return { bucket: "outside", reason: "node-size" }
+  if (node.k === "other" && node.node.k === "size") return tooLarge(node.node)
   // 3. The model called a port with an argument list Node did not use: every operation of the script is
   //    argument-checked, so this is a divergence of the port-call arguments (§7.6 Decision 2), whatever Node did.
   //    A Node side that gave no answer in time told no calls: then the difference is that it has no end.
