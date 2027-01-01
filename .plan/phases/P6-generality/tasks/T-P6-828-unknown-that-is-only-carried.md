@@ -74,3 +74,7 @@ To the repair of drt (condition 2) belongs what the recorder of T-P6-831 loses: 
 2. The handoff gives the new number of qadi and says what was wrong in the estimate.
 
 ## Handoff
+- **First step, the repair of drt (obj-O7; written, not committed yet).**
+  - **What was lost:** the `message` of an error of effect whenever it is given, and its `cause` when it is truthy. Both are hidden properties, and `asRecords` and the recorder read only the visible ones. Now one reader serves both (`DATA_RECORDS_SOURCE`).
+  - **Was a program compared as equal although only these fields differed?** None was found. Every `new` of a data class is refused (`TSL-E205`), and the values that drt draws are plain records. The rows with a typed `cause` and a typed `message` give the same bytes before and after.
+  - **qadi's recording:** 10,895 different calls, 1,275 of them not exactly the input; T-P6-831 had 10,750 and 1,129. The new ones are calls with errors that were one call before, because their fields were lost. Both totals are from before the fixed limit of 1,000 levels (T-P6-831, 8916666b8: 10,785 in place of 10,750), which comes here with the rebase.
