@@ -8,7 +8,7 @@ owner: obj-O9
 claimed_at: 2027-01-01T06:23Z
 size: S
 priority: normal
-depends_on: [T-P6-243, T-P6-258]
+depends_on: [T-P6-243, T-P6-258, T-P6-806]
 human_gate: null
 touches:
   - "packages/tsir/src/flows.ts"
@@ -32,6 +32,9 @@ touches:
   - "packages/translate/test/recorded/**"
   - "fixtures/provenance/*effect-row-flows*"
   - "vitest.config.ts"
+  - "scripts/effect-releases.mjs"
+  - "scripts/effect-releases-programs.mjs"
+  - "tests/effect-releases.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
