@@ -3,7 +3,7 @@ id: T-P6-474
 title: 'The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved'
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2027-01-01T16:24Z
 size: L
@@ -123,3 +123,30 @@ Paused by the coordinator on 2026-12-29; not to be claimed before the user decid
 - The repository's own proofs go the same way, so that there is one way and not two.
 - An equation lemma that Lean makes again in another module is no redeclaration, as the judge has it: the same statement, and its own proof goes through the kernel.
 - `drt` and `analyze` open no compiled file of a proof library: only `verify` can be given one.
+
+### 2027-01-01T19:48Z · obj-O9 · claimed → review
+- Did, in two commits:
+  1. `lean/TsLeanCarry*`, the program `tsl-carry`, and `packages/cli/src/lean/carry.ts`. `give` opens the compiled files of a proof library behind the wall and writes the declarations as plain data. After it has ended, `take` writes compiled files of its own from that data, in a folder that did not exist before. The judge is unchanged, opens these and ours, and has no folder of the library where it looks. Our own proofs go the same way, without the wall.
+  2. `packages/cli/src/lean/own-library.ts` and `repository-built.ts`: each compiled file of `TsLean` is held against a committed SHA-256 before the code of a proof library runs and before Lean opens it. With other bytes, `TsLean` is built anew in a folder of its own and compared. With other SOURCES there is no hash: `project.ownLibrary` is `changed`, the screen says so after the verdict, and `compiled-judge` is red in the gate and in the full check.
+- Acceptance:
+  - Changed words over a range of places of a compiled file: done locally, by agreement with the coordinator, and not in the repository. Each run ended with the right answer or with a failed step.
+  - Readers that crash, hang, write another form, or write a true form with a false claim: `packages/cli/test/lean-carry.test.ts`. The form, field by field: `lean-carry-form.test.ts`.
+  - What is trusted: EL-COMP-013 §1.2 and §3, `docs/cli.md`, CCR-EL-499.
+  - `pnpm check`: left to the sentinel.
+- Runs, one batch at a time: 34 near test files, 979 rows, 4 red, all four from this change and repaired; then these files again with five others, 215 rows green; then 176 rows green with the last rows; then 13 further files that start `verify`, 954 rows green, twice.
+- The time, processor seconds on a busy machine:
+  - 13 test files that start `verify`, before and after in two pairs: 1045 and 902 before, 939 and 1013 after. No rise can be seen; equal runs differ by 14 %.
+  - The new test files take about 90 s: 12, 68 and 8, and the last has two rows more since.
+  - `verify` of our corpus, three pairs, without the second commit's comparison: 51 before, 55 after. Of these four seconds the work of `give` and `take` is about 1.5: reading 47 modules and writing 3.3 MB, reading that strictly and writing the new files. The trace check of these modules, which now comes before too, takes 0.2. The rest is system time, which differs by as much between equal runs. A start of `tsl-carry` takes 0.03 s, so there is no start worth saving.
+  - A build of our proofs from the sources in a fresh folder: 8.4.
+- Tree: abdc3c00548a54ff260973552e5b0a342fc38e5d; head b0c7e12c4a727c1a297a247d730f996b031e5deb; base fd3cecb33
+- Baseline-only: no
+- Probes: 7 by hand, 7 killed: the order of the check of TsLean, a refused file opened on the failure path, a lost declaration, a missing module, the compared hash, changed sources, the list of wrong files
+- Regenerated artifacts: `.reports/tsl/verify/report.json` and its digest: one line, the detail of the build step. `repository-built.ts` is new and made by `scripts/gen-judge.mjs`.
+- Flakes: none
+- Deviations:
+  1. Changed sources of `TsLean` are not built anew in each `verify` (45 s). Accepted by the coordinator.
+  2. An equation lemma that Lean makes again in another module is no redeclaration, as the judge has it. Accepted by the coordinator.
+- What stays open, and the documents say it: the line and the module of a declaration and the number of entries of an extension are the giver's word. Where a macro hides `@[implemented_by]` in the source and the giver's count is wrong too, nobody says that the library has it. No theorem rests on that, and no code of the library runs.
+- Open: T-P6-854, a second kernel.
+- Next: the review, by ab8aa09ce4c03d8c2. Who changes `TsLean` runs `node scripts/gen-judge.mjs`.
