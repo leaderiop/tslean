@@ -3050,7 +3050,7 @@
         {
           "decl": "v:packages/core/src/Role.ts#permissionProvenance",
           "codes": [
-            "TSL-E230"
+            "TSL-E214"
           ]
         },
         {
@@ -3624,7 +3624,7 @@
         {
           "decl": "v:packages/core/src/TraceDiff.ts#diffTraces",
           "codes": [
-            "TSL-E230"
+            "TSL-E118"
           ]
         },
         {
@@ -3862,11 +3862,11 @@
       },
       {
         "code": "TSL-E214",
-        "count": 13
+        "count": 14
       },
       {
         "code": "TSL-E230",
-        "count": 12
+        "count": 10
       },
       {
         "code": "TSL-E305",
@@ -3925,15 +3925,15 @@
         "count": 2
       },
       {
+        "code": "TSL-E118",
+        "count": 2
+      },
+      {
         "code": "TSL-E121",
         "count": 2
       },
       {
         "code": "TSL-E100",
-        "count": 1
-      },
-      {
-        "code": "TSL-E118",
         "count": 1
       },
       {
@@ -4524,8 +4524,8 @@
         "newRefusedCodes": [
           "TSL-E122",
           "TSL-E213",
+          "TSL-E214",
           "TSL-E217",
-          "TSL-E230",
           "TSL-E251"
         ]
       },
@@ -4632,7 +4632,7 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E230",
+          "TSL-E118",
           "TSL-E401"
         ]
       },

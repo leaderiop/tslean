@@ -30,7 +30,7 @@
       {
         "step": "translate",
         "status": "pass",
-        "detail": "73 modules (TSIR tsir/0.21, strict decoder), 820 declarations translated, 0 refused by the translator; 185 files written under TsLeanQadi"
+        "detail": "73 modules (TSIR tsir/0.21, strict decoder), 821 declarations translated, 0 refused by the translator; 185 files written under TsLeanQadi"
       },
       {
         "step": "build",
@@ -45,7 +45,7 @@
       {
         "step": "theorems",
         "status": "pass",
-        "detail": "no proof library: 0 theorems, nothing is claimed; 820 of 820 translated declarations in the built environment; kernel replay of 0 declarations ok"
+        "detail": "no proof library: 0 theorems, nothing is claimed; 821 of 821 translated declarations in the built environment; kernel replay of 0 declarations ok"
       }
     ]
   },
@@ -77,11 +77,11 @@
     "proven": 0,
     "e2eRate": 0.1156,
     "synthesizedTypes": {
-      "total": 594,
-      "translated": 594,
+      "total": 595,
+      "translated": 595,
       "translationRefused": 0,
       "translationAbsent": 0,
-      "leanChecked": 594,
+      "leanChecked": 595,
       "leanFailed": 0,
       "leanBlocked": 0
     },
@@ -118,16 +118,16 @@
         "count": 19
       },
       {
+        "code": "TSL-E214",
+        "count": 16
+      },
+      {
         "code": "TSL-E251",
         "count": 16
       },
       {
-        "code": "TSL-E214",
-        "count": 15
-      },
-      {
         "code": "TSL-E230",
-        "count": 15
+        "count": 13
       },
       {
         "code": "TSL-E244",
@@ -186,15 +186,15 @@
         "count": 2
       },
       {
+        "code": "TSL-E118",
+        "count": 2
+      },
+      {
         "code": "TSL-E121",
         "count": 2
       },
       {
         "code": "TSL-E100",
-        "count": 1
-      },
-      {
-        "code": "TSL-E118",
         "count": 1
       },
       {
@@ -7080,7 +7080,7 @@
       "decl": "v:src/Role.ts#permissionProvenance",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E230"
+        "TSL-E214"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7791,7 +7791,7 @@
       "decl": "v:src/TraceDiff.ts#diffTraces",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E230"
+        "TSL-E118"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -11192,6 +11192,11 @@
     },
     {
       "decl": "t:src/TraceDiff.ts#EnumChildCountChangedFieldsChangedLabelChangedObligationsChanged-e81aeec9c54d",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/TraceDiff.ts#RecordAAtB-341deece8275",
       "translation": "translated",
       "lean": "lean-checked"
     },
