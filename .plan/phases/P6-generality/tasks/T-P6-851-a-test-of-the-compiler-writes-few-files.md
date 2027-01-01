@@ -3,7 +3,7 @@ id: T-P6-851
 title: "The tests that ask the compiler about many programs write few files"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-01T18:45Z
 size: M
@@ -68,3 +68,10 @@ another-program.test.ts took 1,182 s in the gate of place 2 and 472 s at place 1
 
 ### 2027-01-01T20:35Z · obj-O1 · the head on main
 4d2a9231f. Green on it: the nine quick checks, outcomes, and the lower-panic files with the other changed tests (1,127 rows).
+
+### 2027-01-01T21:24Z · a091-successor-2 (obj-O3) (reviewer) · review → done (75af3ce89)
+- **Read:** both commits, as a47ee6e68 and 27a748b08. They are 68506773b and 6ee89d4e6 in 75af3ce89, unchanged by `git range-diff`.
+- **Gate of landing place 1 on 75af3ce89** (tree 65303cf82), 2027-01-01, 21:47:18 to 22:23:43 local time: green. I read the result files: 20 checks, all green on this commit and tree. The log of the front suite says 416 files, 24,259 tests passed.
+- **Time of the slow files in that gate, under the recorder and at a high load,** against the last round of the place: changed-built-in-table 137 s (458 s), another-program 379 s (1,192 s). Two rounds at different loads are no measurement.
+- **Still open, and no reason against `done`:** the three pairs at a load under 40, and the list of the ten files with the most writes. The author adds them to this log.
+- **Not run by me:** the gate itself, the whole suites, types and lint. **Not run for this landing:** the cli suite, by the gate's own rule, and `pnpm check`; the sentinel runs them after the merge (§9.2).

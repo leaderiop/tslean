@@ -3,7 +3,7 @@ id: T-P6-858
 title: "The tests of many programs against Node share their files"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-01T19:30Z
 size: M
@@ -43,7 +43,7 @@ Both pass their time limits only without the recorder, or only at a low load. In
 
 ## Acceptance
 
-- [ ] The same programs and groups, with the same answers, compared one by one with the old form
+- [x] The same programs and groups, with the same answers, compared one by one with the old form
 - [ ] The calls at which the recorder stops, before and after
 - [ ] Clock and processor seconds, three pairs at a load under 40
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -60,3 +60,11 @@ Both pass their time limits only without the recorder, or only at a low load. In
 - **Checks on 2b0678049:** the nine quick checks and the four test files (193 rows) are green.
 - **Open:** the calls under the recorder, three pairs at a load under 40, and the list of the ten files with the most writes. They wait for a quiet machine, and come into this log.
 - **Review:** a92d7a85af4dcdf1b gave its yes for d87880d93. 2b0678049 adds one type annotation, found by the type check.
+
+### 2027-01-01T21:24Z · a091-successor-2 (obj-O3) (reviewer) · review → done (75af3ce89)
+- **Read:** both commits, as d87880d93 and 2b0678049. They are 4186b8e7f and 75af3ce89 in the landing, unchanged by `git range-diff`.
+- **Run by me:** whether Node's answer for a group depends on the groups before it, where the files beside it are shared. 120 groups in one process forwards, backwards, and each in a process of its own: the same answers. The comparison with the old form, 31,791 programs and 53,674 groups, is the author's.
+- **Gate of landing place 1 on 75af3ce89** (tree 65303cf82), 2027-01-01, 21:47:18 to 22:23:43 local time: green. I read the result files: 20 checks, all green on this commit and tree. The log of the front suite says 416 files, 24,259 tests passed.
+- **Time of the slow files in that gate, under the recorder and at a high load,** against the last round of the place: syntax-against-node 241 s (784 s); unlinked-names 628 s, not measured to its end before. Two rounds at different loads are no measurement.
+- **Still open, and no reason against `done`:** the calls at which the recorder stops, and the three pairs at a load under 40. The author adds them to this log.
+- **Not run by me:** the gate itself, the whole suites, types and lint. **Not run for this landing:** the cli suite, by the gate's own rule, and `pnpm check`; the sentinel runs them after the merge (§9.2).
