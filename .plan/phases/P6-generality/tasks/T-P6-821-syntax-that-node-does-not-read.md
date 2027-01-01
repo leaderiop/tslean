@@ -17,6 +17,7 @@ touches:
   - "packages/front/src/declared-twice.ts"
   - "packages/front/src/diagnostics.ts"
   - "packages/front/src/node-syntax.ts"
+  - "packages/front/src/lower/syntax-shape.ts"
   - "packages/front/src/project.ts"
   - "packages/front/test/node-syntax.test.ts"
   - "packages/front/test/another-program.test.ts"
