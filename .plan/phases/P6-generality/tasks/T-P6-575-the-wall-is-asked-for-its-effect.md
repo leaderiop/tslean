@@ -17,6 +17,8 @@ touches:
   - "packages/cli/test/lean-wall.test.ts"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-828.md"
+  - "docs/cli.md"
+  - "docs/getting-started.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
