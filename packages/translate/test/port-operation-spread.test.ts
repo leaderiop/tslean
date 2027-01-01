@@ -7,6 +7,7 @@ import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { portGuard, presentOperations } from "./support/port-run.ts"
 import type { Args, Call } from "./support/port-run.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { recordings } from "./support/recorded-tsir.ts"
 
 const recorded = recordings(import.meta.url)
@@ -79,7 +80,7 @@ describe("a spread argument of a port operation (T-P6-249)", () => {
       // Control: the port answers only to the whole list Node passed.
       const [name, args] = cases.find(([, given]) => given.some((v) => Array.isArray(v) && v.length > 1))!
       const rejected = await lean([...head, guard(name, args, (call) => ({ ...call, args: call.args.slice(0, -1) }))].join("\n"), { name: "PortSpreadControl", runTimeoutMs: 600000 })
-      expect(rejected.output).toContain("did not evaluate to `true`")
+      expectRejected(rejected, FALSE_GUARD)
     })
   }
 })
