@@ -3,7 +3,7 @@ id: T-P6-823
 title: "A key for the dear tests where the machine cannot change their result"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T11:30Z
 size: S
@@ -14,6 +14,8 @@ touches:
   - "tests/recorded-tsir-faults.test.ts"
   - "scripts/lib/declared-inputs.mjs"
   - "tests/declared-inputs.test.ts"
+  - "packages/cli/test/helper-ends.test.ts"
+  - "packages/cli/test/lean-wall-reach.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -41,9 +43,9 @@ No row is dropped, and no limit is raised.
 
 ## Acceptance
 
-- [ ] Each waiver: the program that asks, and a row with two answers
-- [ ] The two tests of the wall: what of the machine is in their key, or why they keep running
-- [ ] Price a day before and after, in the handoff
+- [x] Each waiver: the program that asks, and a row with two answers
+- [x] The two tests of the wall: what of the machine is in their key, or why they keep running
+- [x] Price a day before and after, in the handoff
 - [ ] A second count three days after the landing
 
 The price and the second count cover the tests of T-P6-822 too.
@@ -53,3 +55,21 @@ The price and the second count cover the tests of T-P6-822 too.
 ### 2027-01-01T12:49Z · a091-successor-2 · two forms of a faster tracer, tried in a private copy and left
 - **No second stop for a path that was already looked at in the same way:** about 30 s of processor of 340 in kept-library. Left: another process can make and remove the path between the look of the tracer and the call, and then no record says what the program saw.
 - **The tracer asks the question itself and gives the program that answer:** no such moment, but a fault would hand a program a wrong answer, and for 300,000 looks the gain was within the noise. The recorder only watches; that stays a rule (coordinator).
+
+### 2027-01-01T13:53Z · a091-successor-2 (obj-O3) · claimed → review (code 918f93f22)
+- **Four files get a key by a waiver** ("lists the processes of the machine"). Who asks, and the row with two answers:
+
+| File | Who asks | Row |
+|---|---|---|
+| `tests/recorded-tsir-faults.test.ts` | the global setup of the vitest that `scripts/record-tsir.mjs` starts (`scripts/lib/leftovers.mjs`); it reads `/proc/uptime` only for an age in a message | `tests/leftovers.test.ts`: "… and no other" |
+| cli `helper-ends.test.ts` | `ps` in the test itself | new: the members of a group are the same whoever else runs |
+| cli `ended-checker.test.ts` | `runCommand`, which looks for what the command had started | `tests/run-command.test.ts`: "… nothing of another command" |
+| cli `lean-wall-reach.test.ts` | a `grep` of the library in the test, for the reader of this test | the test itself: a second reader, in a folder with nearly the same name, runs beside both halves |
+
+- **The machine in the key of the tests of the wall:** a declaration can now say what its record `holds`. For `lean-wall`, `lean-wall-reach` and the three `walled-build` files these are the limits for user and mount namespaces, the two switches of Debian and Ubuntu, the actions of seccomp, and the limits of the process. Kernel and `bwrap` were in every key before. A row shows that a new text, and a file that comes, make the test run.
+- **Disk: no waiver.** `lean-wall` no longer asks: T-P6-816 moved those rows to `lean-wall-trial.test.ts`. That file looks behind mounts, has no key, and runs in every check (40 to 64 s).
+- **Left as they are:** `tests/run-command.test.ts` (about 700 s a day) and `tests/leftovers.test.ts` (113 s).
+- **Price a day, the last 24 h:** the four files ran 264 times, about 24,200 s. By the inputs at the commit of each run, 166 of these runs had new inputs, about 16,500 s. So about 7,700 s a day are saved at most. An estimate: changes that were not committed are not in it.
+- **When it begins:** five of these files never had a record to compare, so they stand on the list of the net and run in every check until the net has compared them once on main. The declarations are in the key of every declared file, so each of those runs once more after the landing.
+- **Price of T-P6-822 before and after:** `stryker-lean-skip` 165 s and about 15,600 s a day before; 14 s and a key after.
+- **Open:** the second count, three days after the landing.
