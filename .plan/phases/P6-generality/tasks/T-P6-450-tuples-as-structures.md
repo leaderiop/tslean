@@ -3,9 +3,9 @@ id: T-P6-450
 title: "A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2027-01-01T08:38Z
 size: L
 priority: normal
 depends_on: [T-P6-382, T-P6-412, T-P6-413, T-P6-426, T-P6-448]
