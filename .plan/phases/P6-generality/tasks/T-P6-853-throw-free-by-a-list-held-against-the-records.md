@@ -16,6 +16,7 @@ touches:
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/gate-words.mjs"
   - "tests/gate-readers.test.ts"
+  - "tests/gate-stages.test.ts"
   - "tests/gate.test.ts"
   - "tests/support/gate-world.ts"
 kpis: []
@@ -64,3 +65,10 @@ This would save processor time and clock time.
 - **After the landing:** the lines of one day are counted. One RED, and the list does not go in. Else it decides, in a commit with its own review.
 - **Expected then:** 12 of about 20 second runs a day less, 2,600 s of clock and 6,800 s of processor time.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T19:08Z · a091-successor-2 (obj-O3) · the review is answered (code d954e1e28)
+- **The list** has the fixtures of four packages; the review found three records that read packages/drt/test/fixtures. It is now held against every kept record of the six files, 687 today, and none has anything that it lacks.
+- **The green result on trial** has a file of its own, so a run without a result does not hide a line.
+- **Before the list may decide**, the commit that lets it has to show that no kept record accuses it, those that are not judged included, or give a reason for each.
+- **Also:** a row of tests/gate-stages.test.ts was red once at a load of 110. It took it that one check begins before a longer one ends; now it waits for it.
+- **Green on 3284728c0:** the quick checks but the two named above, and 485 of 486 tests; the 486th is that row, and its file is green after the repair.
