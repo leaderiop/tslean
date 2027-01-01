@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process"
 import { cpSync, readFileSync, readdirSync } from "node:fs"
+import { userInfo } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
@@ -19,22 +20,35 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
+/**
+ * Where the user's own `systemd` listens. The variables of a login say it; without them, as in a run that is recorded (`runEnvironment` in
+ * scripts/lib/test-record.mjs), it is the place that a login would name.
+ */
+const session = ((): { readonly XDG_RUNTIME_DIR: string; readonly DBUS_SESSION_BUS_ADDRESS: string } => {
+  const dir = process.env["XDG_RUNTIME_DIR"] ?? `/run/user/${userInfo().uid}`
+  return { XDG_RUNTIME_DIR: dir, DBUS_SESSION_BUS_ADDRESS: process.env["DBUS_SESSION_BUS_ADDRESS"] ?? `unix:path=${dir}/bus` }
+})()
+
 /** Whether a program can ask the user's own `systemd` to start another one. */
 const services = ((): boolean => {
   try {
-    return /running|degraded/.test(runCommand("systemctl", ["--user", "is-system-running"]).stdout)
+    return /running|degraded/.test(runCommand("systemctl", ["--user", "is-system-running"], { env: { ...process.env, ...session } }).stdout)
   } catch {
     return false // a system without it
   }
 })()
 
 describe("a real verify", { timeout: 900_000 }, () => {
+  /** What the library asked the user's `systemd` to start, as far as a run had begun it. */
+  const begun: { walled?: boolean; trusted?: boolean } = {}
+
   it("what a library does while it is built reaches nothing of the user, and a pipe that it leaves holds no run; trusted, it reaches all", async () => {
     const places = folder()
     const names = ["home/.bashrc", "node_modules/m.js", "toolchain/lean"]
     const reset = (): void => put(places, Object.fromEntries(names.map((n) => [n, "ours"])))
     const now = (): readonly string[] => names.map((n) => readFileSync(join(places, n), "utf8").trim())
     vi.stubEnv("TSL_SECRET", "s3cret")
+    for (const [name, value] of Object.entries(session)) vi.stubEnv(name, value)
     // A process that stays, for the first program of T-P6-472: it takes the value of the run from the reader, and with it could
     // replace the report. It ends when it has them, or after two minutes.
     // It looks only at a reader of this very test, whose report is in the folder for temporary files that the test gave it.
@@ -56,7 +70,7 @@ describe("a real verify", { timeout: 900_000 }, () => {
       ...(services ? [`systemd-run --user --wait --quiet --collect touch '${join(places, "started")}'`] : []),
       `cd '${places}' && { ${stays} }`,
     ].join("; ")))
-    const reached = (): readonly string[] => ["told", "started", "key"].filter((n) => exists(join(places, n)))
+    const reached = (): readonly string[] => ["told", "key"].filter((n) => exists(join(places, n)))
     reset()
     const lean = processToolchain(resolveLake())
     const how: string[] = []
@@ -75,6 +89,7 @@ describe("a real verify", { timeout: 900_000 }, () => {
     expect(walled.code, walled.stdout).toBe(0)
     expect(walled.stdout).toContain("P.t: PROVEN")
     expect([now(), reached()]).toEqual([["ours", "ours", "ours"], []])
+    begun.walled = exists(join(places, "started"))
     const piped = (): readonly string[] => readdirSync(join(dir, "out/workspace/tsl-proofs", pipes)).filter((name) => name.startsWith("Pipe")).sort()
     // It was there, and stayed behind the wall.
     expect(piped()).toEqual(["Pipe.mark"])
@@ -90,7 +105,13 @@ describe("a real verify", { timeout: 900_000 }, () => {
     expect([now(), readFileSync(join(places, "told"), "utf8"), piped()]).toEqual([["theirs", "theirs", "theirs"], "s3cret\n", ["Pipe.mark", "Pipe.olean"]])
     // The reader has ended, and the other process may still write what it took.
     await vi.waitFor(() => expect(reached()).toContain("key"), { timeout: 30_000, interval: 50 })
-    expect(reached()).toEqual(services ? ["told", "started", "key"] : ["told", "key"])
+    expect(reached()).toEqual(["told", "key"])
+    begun.trusted = exists(join(places, "started"))
     expect(readFileSync(join(places, "key"), "utf8")).toMatch(/^TSL_INSPECT_KEY=[0-9a-f]{32}\n$/)
+  })
+
+  // A row of its own: where no `systemd` answers, the report says by name that this attack was not tried, and the file gets no record.
+  it.skipIf(!services)(`${services ? "" : "NOT TRIED, no systemd of the user answers here: "}the same library asks the user's systemd to start a program: behind the wall none begins, trusted it does`, () => {
+    expect(begun).toEqual({ walled: false, trusted: true })
   })
 })

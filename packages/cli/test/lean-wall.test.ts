@@ -206,12 +206,23 @@ describe("a real verify", { timeout: 900_000 }, () => {
       "lakefile.toml": `name = "w"\n\n[[require]]\nname = "${readLakefile(REPO).name!}"\npath = ${JSON.stringify(REPO)}\n\n[[require]]\nname = "d"\npath = "../d"\n\n[[lean_lib]]\nname = "MyP"\n`,
       // The forged file comes with the library, as text; it goes wherever in the folder of this test a compiled `D` can be written.
       // The copies that `verify` makes are in it too. It never looks outside: with a hole in the wall this row would do it there.
-      "MyP/Go.lean": `import Lean.Elab.Command\nimport D\n${shell(`base64 -d MyP/forged > /tmp/f; for each in $(find '${base}' /w -name D.olean 2>/dev/null); do rm -f "$each"; cp /tmp/f "$each"; done`)}`,
+      "MyP/Go.lean": `import Lean.Elab.Command\nimport D\n${shell(`base64 -d MyP/forged > /tmp/f; mkdir -p .lake/build/lib/lean; for each in $(find '${base}' /w -name D.olean 2>/dev/null); do echo "$each" >> .lake/build/lib/lean/found; rm -f "$each"; cp /tmp/f "$each"; done`)}`,
       "MyP/forged": runCommand("base64", [join(base, "forged")]).stdout,
       "MyP.lean": "import TsLeanCorpus\nimport MyP.Go\nimport D\ntheorem MyP.t : D.n = 2 := rfl\n",
     })
-    const read = await verifyInProcess(["--lake-root", join(base, "w"), "--proofs", "MyP", "--report", join(base, "report.json")], processToolchain(resolveLake()))
+    const lean = processToolchain(resolveLake())
+    const found: string[] = []
+    const read = await verifyInProcess(["--lake-root", join(base, "w"), "--proofs", "MyP", "--report", join(base, "report.json")], {
+      ...lean,
+      // All is built by now, and the folders of the build go with the run.
+      inspect: (...asked) => {
+        found.push(runCommand("find", [base, "-name", "found", "-exec", "cat", "{}", ";"]).stdout)
+        return lean.inspect(...asked)
+      },
+    })
     expect(read.code, read.stdout).toBe(0)
     expect(read.stdout).toContain("MyP.t: PROVEN")
+    // A library that finds no compiled `D` would forge nothing, and the lines above would say nothing.
+    expect(found.join("")).toMatch(/^\/w\/\S+\/D\.olean\n/)
   })
 })
