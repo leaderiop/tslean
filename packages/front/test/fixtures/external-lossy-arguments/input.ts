@@ -29,7 +29,7 @@ export const tuple = (p: readonly [number, number]): number => p.findLastIndex((
 // The replacer is called again on each value its answer holds, and on those only the run knows.
 export const replacer = (k: number): string => JSON.stringify(k, () => [k])
 export const replacerOfList = (n: number): string => JSON.stringify([n], () => [1])
-// Only the keys of an object written at the call are known, and `Array.from` reads each index below the `length`.
+// `Array.from` reads each index below the `length`: an object made here has the keys of its type, another may have more.
 export const viaName = (n: number): number[] => { const o = { length: n }; return Array.from(o, () => 0) }
 export const viaParameter = (o: { readonly length: number }): number => Array.from(o, () => 0).length
 // A key that the type of the operand does not declare and that of the result does: the object may hold it, and its record does not.

@@ -35,8 +35,6 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
   ["tuple", "es/ReadonlyArray#prototype.findLastIndex", "argument 1", CODE],
   ["replacer", "es/JSON#stringify", "argument 2", CODE],
   ["replacerOfList", "es/JSON#stringify", "argument 2", CODE],
-  ["viaName", "es/ArrayConstructor#from", "argument 1", KEYS],
-  ["viaParameter", "es/ArrayConstructor#from", "argument 1", KEYS],
   ...["unseenList", "unseenDeep", "unseenIndexed"].map((name) => [name, "es/ArrayConstructor#from", "argument 1", KEYS] as const),
   ...["unseenOne", "unseenHeld", "unseenPresence", "unseenUnknown", "unseenPlain"].map((name) => [name, "es/ArrayConstructor#of", "argument 1", KEYS] as const),
   ["unseenValues", "es/ObjectConstructor#values", "argument 1", KEYS],
@@ -50,7 +48,7 @@ const REFUSED: readonly (readonly [name: string, external: string, operand: stri
 const ACCEPTED = [
   "texts", "fraction", "fractions", "writtenZeros", "writtenKeys", "oneKey", "oneKeyList", "requiredKey", "assigned", "movedObjects", "movedFunctions", "callback", "pairs", "firstIsSeed", "optionalComparator", "whichNil",
   "groupedByNumber", "groupedByChoice", "entriesOfMap", "writtenTag", "writtenTags", "writtenOrNull", "onlyTag", "ownTag", "mergedTag",
-  "countedFrom", "indexesFrom", "absentFrom", "defaultFrom", "voidFrom", "replacedAt", "replacedAllAt", "replacerOfNumber", "replacerConstant", "absentReplacer", "restFrom", "restReplacer", "restComparator", "restUnread", "paddedReplacer", "eachOfPair",
+  "viaName", "countedFrom", "indexesFrom", "absentFrom", "defaultFrom", "voidFrom", "replacedAt", "replacedAllAt", "replacerOfNumber", "replacerConstant", "absentReplacer", "restFrom", "restReplacer", "restComparator", "restUnread", "paddedReplacer", "eachOfPair",
   "seenList", "seenFewer", "seenPairs", "seenFields", "seenWritten", "seenWrittenOne", "seenWrittenValues", "seenWrittenPairs", "seenMerged", "seenAnswers", "seenFold", "seenScalars",
   // The sign of a zero is the one its `const` was given (T-P6-407).
   "zeroSign", "zeroSignOfArgument",
@@ -81,6 +79,10 @@ describe("an external over an operand whose encoding drops what it may read (T-P
     expect(JSON.stringify(fn)).toContain('"k":"extCall"')
   })
 
+  it("viaParameter: the object must be exact, which is asked with TSL-E305 (T-P6-355)", () => {
+    expect(outcomeOf("viaParameter")).toEqual({ status: "refused", codes: ["TSL-E305"] })
+  })
+
   it("valuesOfMap has a model, which reads the keys and no value (T-P6-328)", () => {
     expect(outcomeOf("valuesOfMap")).toEqual({ status: "extracted", codes: [] })
     const fn = program.modules.flatMap((m) => m.functions).find((f) => f.name === "valuesOfMap")
@@ -99,6 +101,6 @@ describe("an external over an operand whose encoding drops what it may read (T-P
 
   it("every value of the fixture is in this file", () => {
     const values = outcomes.filter((o) => o.decl.startsWith(`v:${FILE}#`)).map((o) => o.decl.split("#")[1])
-    expect(values.sort()).toEqual([...REFUSED.map(([name]) => name), ...ACCEPTED, "valuesOfMap", "inc1", "inc2"].sort())
+    expect(values.sort()).toEqual([...REFUSED.map(([name]) => name), ...ACCEPTED, "viaParameter", "valuesOfMap", "inc1", "inc2"].sort())
   })
 })

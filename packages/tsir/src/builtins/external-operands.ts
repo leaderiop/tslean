@@ -20,7 +20,7 @@
  *  - otherwise the call has no value in the model (`lost`): the front end refuses it, and so does the translator.
  *
  * Pure over TSIR: no checker, no `node:` import. */
-import { allFields, fieldValueType, recordsOf, unaliased, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
+import { allFields, fieldValueType, recordsOf, unaliased, type DeclTable, type RecordDecl, type TypeTable, type UnionDecl, type VariantTag } from "../decls.ts"
 import { alignFunctionParams } from "../flows.ts"
 import { deeper, walked, type Walk } from "../graph.ts"
 import type { TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeId } from "../schema.ts"
@@ -40,8 +40,8 @@ export type OperandLoss = "keys" | "object" | "code" | "uninterpreted" | "void"
 /** How a member reads an operand. What the type of the operand says is in the constant's name for each of them, so a value that is
  * moved to a place of another type (`U` for the variant `X`) keeps it:
  *  - `carry`: it moves the value into its result, or hands it to a callback, and looks at nothing of its encoding;
- *  - `iterate`: it moves the elements of an iterable (`Array.from(xs)`), or those of an object literal read by index
- *    below its `length` (another object may have an index key its type does not declare); any other value is read in full;
+ *  - `iterate`: it moves the elements of an iterable (`Array.from(xs)`), or those of an exact object read by index
+ *    below its `length` ({@link readByIndex}); any other value is read in full;
  *  - `value`: as a number or a key: ToIntegerOrInfinity (§7.1.5), ToInt32 and the like, SameValueZero
  *    (§7.2.11), IsStrictlyEqual (§7.2.15), or a function of numbers;
  *  - `text`: through ToString (§7.1.17) or its JSON text: the text of an array,
@@ -52,7 +52,7 @@ export type OperandLoss = "keys" | "object" | "code" | "uninterpreted" | "void"
  *  - `all`: everything.
  *
  * An exact object has the keys of its type and no other (spec 007 R-Exact, `TSL-E305`, of the calls the catalogue's `reflects`
- * fact names: only their operands may be `json`, `own` or `members`). Its keys are then known when each is required, and their
+ * fact names, and of one that is read by index: only their operands may be `json`, `own` or `members`). Its keys are then known when each is required, and their
  * order when there is one; a plain object (`Record<string, V>`) has all of its keys, in order, in its encoding. */
 export type OperandUse = "carry" | "iterate" | "value" | "text" | "json" | "own" | "members" | "entries" | "all"
 
@@ -460,6 +460,9 @@ function told(judged: JudgedOperand, type: TsirType, types: TypeTable): JudgedOp
 function judgeRecord(record: RecordDecl, use: OperandUse, types: TypeTable, open: ReadonlySet<string>): JudgedOperand {
   const { fields } = record
   if (use === "all") return { lost: "object" }
+  // Read by index (§23.1.2.1 step 7), as one written at the call is ({@link judge}): an exact object has each index its type declares or none there
+  // ({@link readByIndex}), and no other. The one declared with an absent value and the one that is not there give one element.
+  if (use === "iterate" && fields.some((f) => f.name === "length")) return joined(fields.map((f) => (f.name === "length" ? judgeType(fieldValueType(f), "value", true, types, open) : KEPT)), (checks) => ({ k: "fields", fields: fields.map((f, i) => ({ name: f.name, check: checks[i]! })) }))
   if (use !== "json" && use !== "own" && use !== "members") return { lost: "keys" }
   const tags = tagsOf(record, types)
   // An absent key and one that holds `undefined` have one JSON text (§25.5.2.4 step 5).
@@ -820,6 +823,16 @@ export function externalOperands(call: ExternalCall, types: TypeTable, initialis
   const args = call.args.map((arg, i) => told(argument(arg, i), targets?.[i] ?? arg.type, types))
   const result = told(KEPT, call.type, types)
   return { ...(receiver === undefined ? {} : { receiver: told(receiver, payload!, types) }), args, ...(result === KEPT ? {} : { result }) }
+}
+
+/** The object that `call` reads by index below its `length`, when it reads one (`Array.from(o)`, §23.1.2.1 step 7): it must be exact, since an index
+ * that its type does not declare may be there. An iterable, and a list that is no object of a declared record, has each element in the model. */
+export function readByIndex(call: TsirExpr, decls: DeclTable): TsirExpr | undefined {
+  if (call.k !== "extCall") return undefined
+  const builtin = builtinCallOf(call)
+  if (builtin?.ref.placement !== "static" || ROWS.get(`${builtin.ref.owner}#${builtin.ref.member}`)?.args?.[0] !== "iterate") return undefined
+  const [first] = call.args
+  return first !== undefined && arrayLikeOf(first.type, decls) !== undefined ? first : undefined
 }
 
 /** Does the call `call` of a built-in read a `void`, which may be any value (T-P6-262): an operand the member does more with than move it

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { programTypeTable, typeTable, type Initialiser, type TsirExpr, type TsirType, type TsirTypeDecl } from "../src/index.ts"
-import { BUILTIN_FLOW_FACTS, canonicalModelId, catalogueRows, externalFixity, externalOperandRows, externalOperands, readsVoid, typeSays, type ExternalCall, type JudgedOperand } from "../src/builtins/index.ts"
+import { BUILTIN_FLOW_FACTS, canonicalModelId, catalogueRows, externalFixity, externalOperandRows, externalOperands, readByIndex, readsVoid, typeSays, type ExternalCall, type JudgedOperand } from "../src/builtins/index.ts"
 
 /** T-P6-293 (EL-COMP-013 §3): what an external may read of its operands that their encoding drops. The programs, and the
  * real Lean, are in the `external-lossy-arguments` tests of the front end and the translator. */
@@ -185,7 +185,7 @@ describe("externalOperands (T-P6-293)", () => {
     expect(from(xs, callback(nums(1), ref("t:a.ts#One")), "x:es/Object#groupBy")[1]).toEqual({ lost: "code" })
   })
 
-  it("an object read by index gives each index below its `length`; only one written at the call has the keys of its type", () => {
+  it("an object read by index gives each index below its `length`, whether it is written at the call or not (it is exact, T-P6-355)", () => {
     const from = (items: TsirExpr, f: TsirExpr = callback([STR, NUM])) => judged("x:es/Array#from", null, items, f).args
     const written = (length: TsirExpr, ...fields: (readonly [name: string, value: TsirExpr])[]) => object(fields.length > 0 ? "Indexed" : "Length", ["length", length], ...fields)
     const key = (name: string) => ({ name, type: STR })
@@ -199,8 +199,20 @@ describe("externalOperands (T-P6-293)", () => {
     // One that has each of them gives no `undefined`.
     expect(from(written(one, ["0", x]))[1]).toEqual(calls({ k: "members", of: 0, keys: [key("0")], elem: STR }, ["element", "index"]))
     expect(from(written(literal(2, NUM), ["0", x], ["2", x]))[1]).toEqual(calls({ k: "indices", of: 0, keys: [key("0"), key("2")], elem: STR }, ["element", "index"]))
-    expect(from(variable(ref("t:a.ts#Length")), callback([]))[0]).toEqual({ lost: "keys" })
+    // One with a name has the same checks.
+    expect(from(variable(ref("t:a.ts#Length")), callback([{ k: "undef" }, NUM]))).toEqual(from(written(n), callback([{ k: "undef" }, NUM])))
+    expect(from(variable(ref("t:a.ts#Indexed")))).toEqual(from(written(n, ["0", x], ["2", x])))
+    // What has no `length` is not read by index.
+    expect(from(variable(ref("t:a.ts#One")), callback([]))[0]).toEqual({ lost: "keys" })
     expect(from(object("One", ["a", n]), callback([]))).toEqual([{ check: { k: "fields", fields: [{ name: "a", check: WHOLE }] }, fixed: '{"a":}' }, { lost: "code" }])
+  })
+
+  it("which operand must be exact because it is read by index: the first one of `Array.from`, of a record with a `length` (T-P6-355)", () => {
+    const decls = { resolve: (id: string) => TABLE.decl(id) }
+    const read = (ext: string, ...args: TsirExpr[]) => readByIndex({ k: "extCall", ext, args, type: list(NUM), span } as unknown as TsirExpr, decls)
+    const [object, other] = [variable(ref("t:a.ts#Length")), variable(ref("t:a.ts#One"))]
+    expect(read("x:es/Array#from", object, callback([]))).toBe(object)
+    for (const no of [read("x:es/Array#from", other), read("x:es/Array#from", variable(list(NUM))), read("x:es/Array#from", variable(STR)), read("x:es/Array#from"), read("x:es/Array#of", object), read("x:es/Array#prototype.concat", object), read("x:pkg/f", object), readByIndex(object, decls)]) expect(no).toBeUndefined()
   })
 
   it("the elements of an object read by index are its constants too, each with its value (EL-COMP-018)", () => {
