@@ -3,7 +3,7 @@ id: T-P6-807
 title: "A brand of Effect is recognised by a file path: not from a folder of another name, and from a release that we do not support too"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2027-01-01T05:46Z
 size: S
@@ -14,7 +14,6 @@ touches:
   - "packages/front/src/types/brand.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/adapters/effect-types.ts"
-  - "packages/front/src/types/class-shape.ts"
   - "packages/front/test/brand-of-effect.test.ts"
   - "packages/front/test/branded-string-intersection.test.ts"
   - "packages/front/test/fixtures/branded-string-intersection/**"
@@ -57,11 +56,27 @@ ccr: CCR-EL-820
 
 ## Acceptance criteria
 
-- [ ] `npx vitest run packages/front/test/brand-of-effect.test.ts packages/front/test/branded-string-intersection.test.ts` → exit 0, the new rows red before the repair
-- [ ] qadi (nine packages) and the two fixture projects: the same outcomes and entries before and after
-- [ ] No source outside the adapter recognises Effect by a path or a spelling: the guard, and a search written down in the handoff
-- [ ] Hand-applied mutants of the new rule are killed
+- [x] `npx vitest run packages/front/test/brand-of-effect.test.ts packages/front/test/branded-string-intersection.test.ts` → exit 0, the new rows red before the repair
+- [x] qadi (nine packages) and the two fixture projects: the same outcomes and entries before and after
+- [x] No source outside the adapter recognises Effect by a path or a spelling: the guard, and a search written down in the handoff
+- [x] Hand-applied mutants of the new rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T06:23Z · obj-O7-rev-421 · claimed → review
+- Did: `adapters/effect-types.ts` says which property marks a brand of Effect (`isBrandMark`: the key `~effect/Brand`, declared by an `effect` of a supported release) and refuses an intersection with an object type of a release out of range, or with one that has a member from there (`refuseUngovernedMember`, TSL-E408). `types/map-type.ts#mapIntersection` asks that first. `types/brand.ts` has no path and no name of Effect left: a member is a brand when each of its properties is such a mark, or is keyed by a `unique symbol`, as before. Spec 011 §6 has a paragraph on it; BEH-EL-025 and INV-EL-021 say that the list of seams is complete; CCR-EL-820.
+- Behaviour: a copy of 4.0.0 in a folder of another name is a text; 3.10 and a package without a version are TSL-E408 in every form, also where a `unique symbol` marks the brand; a brand with another member, and the same key declared by another package or by the program, are TSL-E108, and their type predicates are assumed as those of any package.
+- Acceptance: `npx vitest run` over the new file, `branded-string-intersection`, all guard files, import layers, the boundary test and the related front files → exit 0, 43 files, 1149 tests. Static steps of the gate → all ok. `check-registries`, `check-links`, `check-ccr`, `spec-changes --check` → exit 0.
+- Real programs: qadi (nine packages) and the two fixture projects by extraction, every outcome, code and entry of an assumption: 10,601 lines before (0821b7742) and after, no difference.
+- Search for other recognitions: every string and regular expression in `packages/*/src` outside the adapter that holds `effect`, `node_modules`, `.d.ts`, `Brand` or the name of a module of Effect. What is left: words in messages, model ids `pkg:effect/…` in files that the list of seams already names, and rules for `node_modules` in general. No other place recognises Effect by a path or a spelling. The guard counts `~effect/…` as a spelling now. Neither finds a name put together from parts at run time; I saw none.
+- Tree: a257f7a6435ccd0998c95a53fbcd1ae12b3e4180 (sources, before this entry); base 0821b7742 (T-P6-803)
+- Baseline-only: no
+- Probes: the old source (29 rows red) and 10 hand mutants of the final rule, all killed. An earlier form of the rule had 4 survivors: it was made simpler and two rows were added.
+- Regenerated artifacts: unchanged
+- Flakes: none
+- Evidence: this branch
+- Deviations: 1. `spec/traceability.md` and the branded-string fixtures needed no change. 2. Not run here: the whole suites of front and translate (the gate's run counts, §9.2).
+- Open: none
+- Next: lands after T-P6-803.
