@@ -313,6 +313,18 @@
       }
     },
     {
+      "id": "a:installed-effect.1",
+      "k": "external",
+      "note": "the installed `effect` behaves as the rows of EL-COMP-011 say (EL-COMP-001, ASSUMED): `installedEffect` beside the modules has its version, and what is known of its files.",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/workflow-effect-rows.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
       "id": "a:effect.sequential.allRow",
       "k": "realm",
       "note": "sequential semantics only: no fibers, no concurrency, no `Scope`/resource lifetimes, no `Stream`s — a verified function runs its `EffM` to completion on one logical thread.",

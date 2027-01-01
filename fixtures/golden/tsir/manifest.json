@@ -1680,6 +1680,12 @@
       ]
     }
   ],
+  "installedEffect": [
+    {
+      "version": "4.0.0-rc.117",
+      "says": "has the files of the published release that our rows were written for"
+    }
+  ],
   "classMembers": [
     {
       "decl": "t:apps/class-service-port.ts#Directory",
