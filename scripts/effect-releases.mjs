@@ -10,7 +10,7 @@
  *  - random effects out of the rows of EL-COMP-011 §4, against the model of them, and effects from outside with each kind of cause;
  *  - random schemas out of the constructors of EL-COMP-011 §6, with values: whether it is one, decoded, encoded, and the text of the failure.
  *
- * Exit 0: nothing differs but what `KNOWN` lists. 1: something else differs, or a row is wrong. 2: usage.
+ * Exit 0: nothing differs but what `KNOWN` and `KNOWN_OF_SCHEMAS` list. 1: something else differs, or a row is wrong. 2: usage.
  */
 import { existsSync } from "node:fs"
 import path from "node:path"
@@ -41,11 +41,47 @@ export const KNOWN = [
   { text: /^Effect\.(catch|catchTag|result|option) of an effect from outside that ends with (both|a failure, and its finalizer throws)$/, answers: [/^\{end: "ok"/, /^\{end: "several"/], why: "rc.117 handles a failure beside a defect, 4.1.2 keeps the defect: the report names the assumption of an effect from outside" },
   { text: /^Effect\.(map|flatMap) of an effect from outside that ends with a failure, and its finalizer throws$/, answers: [/^\{end: "several", value: \[\{end: "fail"/, /^\{end: "several", value: \[\{end: "die"/], why: "`Effect.ensuring`, which is no row, makes the failure a defect in 4.1.2: the same assumption" },
 ]
+
+/** The methods of objects and of lists, without `constructor`. */
+const OBJECT = Object.create(null, without("constructor", Object.prototype))
+const LIST = Object.create(OBJECT, without("constructor", Array.prototype))
+function without(name, prototype) {
+  const { [name]: _, ...rest } = Object.getOwnPropertyDescriptors(prototype)
+  return rest
+}
+
+/** `value` with `change` made to each part, and with a prototype of `prototypes` where that is given. */
+function rebuilt(value, change, prototypes) {
+  if (typeof value !== "object" || value === null) return change(value)
+  const copy = Array.isArray(value) ? [] : {}
+  for (const key of Object.keys(value)) Object.defineProperty(copy, key, { value: rebuilt(value[key], change, prototypes), enumerable: true, configurable: true, writable: true })
+  return prototypes === undefined ? copy : Object.setPrototypeOf(copy, Array.isArray(value) ? prototypes.list : prototypes.object)
+}
+
+/** Differences between random schemas that were read. `remove` takes the cause out of the values, and nothing else: a program is known only when the releases then do the same. */
+export const KNOWN_OF_SCHEMAS = [
+  { remove: (value) => rebuilt(value, (part) => part, { object: OBJECT, list: LIST }), why: "4.2.3 takes no `constructor` of a prototype for a field that an object lacks: the front end accepts no such field" },
+  { remove: (value) => rebuilt(value, (part) => (Object.is(part, -0) ? 0 : part)), why: "4.2.3 encodes -0 with `NumberFromString` to \"-0\", the others to \"0\": the front end accepts no such encoding" },
+]
+
+/** What of `KNOWN_OF_SCHEMAS` makes `releases` differ for `schema`: null when something else does too. */
+function causesOf(releases, schema) {
+  const differs = (removed) => {
+    const values = schema.values.map((value) => removed.reduceRight((left, { remove }) => remove(left), value))
+    const [a, b] = releases.map((release) => schemaRun(release, { ...schema, values }))
+    return a !== b
+  }
+  if (differs(KNOWN_OF_SCHEMAS)) return null
+  const causes = KNOWN_OF_SCHEMAS.filter((cause) => differs(KNOWN_OF_SCHEMAS.filter((other) => other !== cause)))
+  return causes.length === 0 ? null : causes
+}
+
 const isKnown = (known, { text, answers: [a, b] }) => known.text.test(text) && known.answers.some((first, i) => first.test(a) && known.answers[1 - i].test(b))
 
 /** What `releases` do with the same programs. `different`: the programs with different answers, or with one that the rows do not give. */
 export function compareReleases(releases, { programs = 1000, seed = 1 } = {}) {
   const different = []
+  const ofSchemas = new Map(KNOWN_OF_SCHEMAS.map((cause) => [cause, []]))
   const once = new Set()
   const counts = { calls: 0, effects: 0, schemas: 0 }
   const names = new Set()
@@ -76,9 +112,16 @@ export function compareReleases(releases, { programs = 1000, seed = 1 } = {}) {
     compare("a random effect", JSON.stringify(effect), [...ended, expected], ended.every((each) => each === expected))
     const schema = schemaProgram(next, 1 + next(3))
     counts.schemas++
-    compare("a random schema", JSON.stringify(schema.node), releases.map((release) => schemaRun(release, schema)))
+    const answers = releases.map((release) => schemaRun(release, schema))
+    const causes = answers[0] === answers[1] ? null : causesOf(releases, schema)
+    if (causes === null) compare("a random schema", JSON.stringify(schema.node), answers)
+    else {
+      const [a, b] = answers.map((answer) => answer.split("\n"))
+      const at = a.findIndex((line, j) => line !== b[j])
+      for (const cause of causes) ofSchemas.get(cause).push({ name: "a random schema", text: JSON.stringify(schema.node), answers: [a[at], b[at]] })
+    }
   }
-  const known = KNOWN.map((each) => ({ why: each.why, found: different.filter((one) => isKnown(each, one)) })).filter(({ found }) => found.length > 0)
+  const known = [...KNOWN.map((each) => ({ why: each.why, found: different.filter((one) => isKnown(each, one)) })), ...[...ofSchemas].map(([{ why }, found]) => ({ why, found }))].filter(({ found }) => found.length > 0)
   return { counts, names, once: [...once], known, unknown: different.filter((one) => !KNOWN.some((each) => isKnown(each, one))) }
 }
 

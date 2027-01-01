@@ -55,6 +55,15 @@ export const COMPARED_RELEASES: ReadonlyMap<string, Release> = new Map([
     sha256: "257ba12efa47e8fd06e6d73f7c87ba8ad867ed89abe636e7664628383e4f8caf",
     says: "was compared with our rows on 2027-01-01",
   }],
+  // EL-COMP-011 §1 (T-P6-819).
+  ["4.2.3", {
+    folders: [
+      "dist", "dist/crypto", "dist/crypto/internal", "dist/encoding", "dist/http", "dist/http-api", "dist/http/MultipartParser", "dist/http/MultipartParser/internal",
+      "dist/http/internal", "dist/internal", "dist/internal/arbitrary", "dist/internal/schema", "dist/net", "dist/persistence", "dist/reactivity", "dist/socket", "dist/sql",
+    ],
+    sha256: "35c6c763939e399f12b3e16ccb4f0adfc81490d26f0188243dc15b660a7fa65d",
+    says: "was compared with our rows on 2027-01-01",
+  }],
 ])
 
 /** Declarations and source maps do not run. */

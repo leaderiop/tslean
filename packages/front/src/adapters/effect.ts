@@ -63,6 +63,7 @@ const READ_FILES: ReadonlyMap<string, { readonly functions: ReadonlyMap<string, 
     sha256: new Map([
       ["4.0.0-rc.117", "c5e031b0b29b02fd1760da23843d04c3d288809c56af47e4443a4b567fc2154d"],
       ["4.1.2", "a696412bf2fe9bd785f5454caa4be6325d0fd927e6b8df86bccc6b21a611ae8b"],
+      ["4.2.3", "52d07206631bbd29aaacc3c7bbd919dcd6551055f56e1b99f5a4dac024e2d0b3"],
     ]),
   }],
 ])
@@ -71,6 +72,7 @@ const READ_FILES: ReadonlyMap<string, { readonly functions: ReadonlyMap<string, 
 const READ_INDEX: ReadonlyMap<string, string> = new Map([
   ["4.0.0-rc.117", "4829ecf5d351de9fff1a87d71d4a333d9f42489164098a114377b65ac91520a9"],
   ["4.1.2", "656bed08750f75b3a36dcf47b4d25e23ebf4c4a5b250e7ca472e2ae4b1bc3c76"],
+  ["4.2.3", "cf55d7239c0317dc37f582e11d071610861e094ba4da256556ccc9d1fe527bd7"],
 ])
 
 /** A function of a package that is on the list of read ones. */

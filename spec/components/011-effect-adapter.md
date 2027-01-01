@@ -46,13 +46,13 @@ version, never code: with a fork `effect@4.9.9` whose `map` ignores its function
 `a:installed-effect.1`, on each module with a result whose names lead there, through
 other modules too. The report says of each copy, with its version,
 either that it has the code of the published release that the rows were written for, in
-every module that they reach, or that it was compared with the rows on a day (`4.1.2`, below), or
+every module that they reach, or that it was compared with the rows on a day (`4.1.2` and `4.2.3`, below), or
 that it is not a copy that was compared with them. Nothing is refused for it.
 
 - *What is compared.* `package.json`, and by name and content each file that is no
   declaration and no source map in the folders that hold the code behind `dist/index.js` and
   behind `HttpApiSchema`, the one module with a row that `index.js` does not reach. For
-  `4.0.0-rc.117` these are 207 files and the others beside them, for `4.1.2` 266. Every module that a
+  `4.0.0-rc.117` these are 207 files and the others beside them, for `4.1.2` 266, for `4.2.3` 282. Every module that a
   row can be in is one of them. A file that is missing, added or changed makes it another
   copy. Declarations and the rest of `effect/unstable/…` are not compared, and no row is
   there: a copy that differs from the release only in those is called the same.
@@ -119,10 +119,16 @@ pipeline this refusal is the form of the legacy project-level gate E050
 - *What was not compared.* The rest of `effect/unstable/…`, which lies beside the core modules in
   `4.1.2`, and what two fibers do at once: no row is there.
 
-`4.2.3` was run against the same programs and is not among the releases that the report names. It throws
-where two literals of a key name one property, which §6 therefore refuses for every release. It no
-longer takes a member of `Object.prototype`, as `constructor`, for a field of an object that lacks it, and
-it encodes `-0` with `NumberFromString` to `"-0"`, before to `"0"`: no row depends on either.
+**What was compared with effect 4.2.3** (T-P6-819), on 2027-01-01, with both releases above. The same
+programs ran on it, and fixed ones for ports, layers and the classes of `Data`; the changed files that a
+row reaches were read; and the front end gave the same outcome for each program of the fixtures that uses
+Effect. Three differences from `4.1.2` were seen, and no row depends on one:
+
+- *Two literals of a key that name one property*, as `1` and `"1"`. It throws, and §6 refuses them for
+  every release.
+- *A field that an object lacks and has from its prototype*, as `constructor` of `{}`. It no longer takes
+  that member for the field. No schema with such a field is accepted.
+- *`-0` encoded with `NumberFromString`.* It gives `"-0"`, the others `"0"`. No such encoding is accepted.
 
 `scripts/effect-releases.mjs` makes the comparison of the rows and schemas again for any two
 releases, and ends with a fault for a difference that it does not know.

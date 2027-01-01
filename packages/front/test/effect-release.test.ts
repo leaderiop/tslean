@@ -158,8 +158,8 @@ describe("a program names the copy of Effect that its rows rely on", () => {
   })
 
   it("the version alone says nothing", async () => {
-    // 4.1.2 is not installed here: what its own copy says was seen by hand (T-P6-805).
-    expect([...COMPARED_RELEASES].map(([version, { says }]) => [version, says])).toEqual([[PINNED, SAME], ["4.1.2", "was compared with our rows on 2027-01-01"]])
+    // 4.1.2 and 4.2.3 are not installed here: what their own copies say was seen by hand (T-P6-805, T-P6-819).
+    expect([...COMPARED_RELEASES].map(([version, { says }]) => [version, says])).toEqual([[PINNED, SAME], ["4.1.2", "was compared with our rows on 2027-01-01"], ["4.2.3", "was compared with our rows on 2027-01-01"]])
     for (const version of COMPARED_RELEASES.keys()) {
       expect(await judged(projectOf({ files: { "a.ts": TWO }, packages: { effect: fork(version) } }))).toMatchObject({ installedEffect: [{ version, says: OTHER }], entries: [1] })
     }
@@ -171,18 +171,19 @@ describe("a program names the copy of Effect that its rows rely on", () => {
     expect(await judged(projectOf({ files: { "a.ts": TWO.replace('"effect"', '"other"') }, packages: { other: INSTALLED } }))).toMatchObject(compared)
   })
 
-  // What 4.2.3 does otherwise, and no row depends on (T-P6-805). One that is accepted here has to be read again before that release is added.
+  // What 4.2.3 does otherwise, and no row depends on (T-P6-805, T-P6-819). To accept one of these, a row has to tell the releases apart.
   it("a field that an object has from its prototype, and a number that is encoded to a text, are not relied on", async () => {
     const schema = 'import { Schema } from "effect"\n'
     const files = {
       // `{}` has `constructor` for 4.0.0-rc.117 and 4.1.2, and not for 4.2.3.
       "may.ts": `${schema}const S = Schema.Struct({ constructor: Schema.optionalKey(Schema.String), a: Schema.Number })\nexport const may = (s: typeof S.Type): number => s.a\n`,
       "is.ts": `${schema}const S = Schema.Struct({ constructor: Schema.String })\nexport const is = (u: unknown): boolean => Schema.is(S)(u)\n`,
+      "method.ts": `${schema}const S = Schema.Struct({ toString: Schema.optionalKey(Schema.String), a: Schema.Number })\nexport const method = (u: unknown): number => Schema.decodeUnknownSync(S)(u).a\n`,
       // -0 is encoded to "0" by 4.0.0-rc.117 and 4.1.2, and to "-0" by 4.2.3.
       "encoded.ts": `${schema}export const encoded = (n: number): string => Schema.encodeSync(Schema.NumberFromString)(n)\n`,
     }
     const { outcomes } = await judged(projectOf({ files, packages: { effect: INSTALLED } }))
-    expect(outcomes).toEqual({ S: "typeOnly", may: "refused", is: "refused", encoded: "refused" })
+    expect(outcomes).toEqual({ S: "typeOnly", may: "refused", is: "refused", method: "refused", encoded: "refused" })
   })
 
   it("a module of the package by its path", async () => {

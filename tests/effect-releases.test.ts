@@ -54,6 +54,26 @@ describe("effect-releases", () => {
     expect(negative.unknown.map(({ text }) => text)).toEqual(["Schema.isMaxLength(-1)"])
   })
 
+  it("knows a difference of schemas by its cause, and not one that is there without it (T-P6-819)", () => {
+    const { Schema: S } = installed as { readonly Schema: any }
+    // `answer` of a schema's `is`, where `holds` is true of the value or of a part of it.
+    const other = (holds: (value: unknown) => boolean): Release =>
+      changed("Schema", { is: (schema: unknown) => (value: unknown) => (anywhere(holds, value) ? "another answer" : S.is(schema)(value)) })
+    const anywhere = (holds: (value: unknown) => boolean, value: unknown): boolean =>
+      holds(value) || (typeof value === "object" && value !== null && Object.values(value).some((part) => anywhere(holds, part)))
+    const found = (release: Release) => {
+      const { known, unknown } = compareReleases([installed, release], { programs: 200 })
+      return [known.map(({ why }) => why.split(" the ")[0]?.slice(0, 40)), names(unknown)]
+    }
+    const inherited = (value: unknown): boolean => typeof value === "object" && value !== null && !Object.hasOwn(value, "constructor") && "constructor" in value
+    expect(found(other(inherited))).toEqual([["4.2.3 takes no `constructor` of a protot"], []])
+    expect(found(other((value) => Object.is(value, -0)))).toEqual([["4.2.3 encodes -0 with `NumberFromString`"], []])
+    expect(found(other((value) => Object.is(value, -0) || inherited(value)))).toEqual([["4.2.3 takes no `constructor` of a protot", "4.2.3 encodes -0 with `NumberFromString`"], []])
+    // A field of its own, and a zero, are no such cause.
+    expect(found(other((value) => typeof value === "object" && value !== null && Object.hasOwn(value, "constructor")))).toEqual([[], ["a random schema"]])
+    expect(found(other((value) => value === 0))).toEqual([[], ["a random schema"]])
+  })
+
   it("finds a row that both releases contradict", () => {
     const wrong = changed("Effect", { catch: (effect: unknown) => effect })
     expect(names(compareReleases([wrong, wrong], { programs: 200 }).unknown)).toEqual(["Effect.catch hands on what it was given", "a random effect"])
