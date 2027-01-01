@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-858]
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
   - "packages/front/src/node-parser.d.ts"
   - "packages/front/src/node-reads-child.ts"
   - "packages/front/src/node-reads.ts"
@@ -23,6 +24,8 @@ touches:
   - "packages/front/test/support/silenced-programs.ts"
   - "spec/changes/CCR-EL-860.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
