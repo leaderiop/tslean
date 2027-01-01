@@ -351,7 +351,7 @@
     {
       "id": "a:realm.6.plain.1",
       "k": "realm",
-      "note": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)",
+      "note": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)",
       "span": {
         "column": 79,
         "end": 6899,
@@ -363,7 +363,7 @@
     {
       "id": "a:realm.6.plain.2",
       "k": "realm",
-      "note": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)",
+      "note": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)",
       "span": {
         "column": 106,
         "end": 6934,

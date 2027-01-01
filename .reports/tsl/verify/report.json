@@ -2941,7 +2941,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 107
       },
-      "statement": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+      "statement": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)"
     },
     {
       "decls": [
@@ -2959,7 +2959,7 @@
         "file": "fixtures/apps/unknown-questions.ts",
         "line": 107
       },
-      "statement": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+      "statement": "v:apps/unknown-questions.ts#plain relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)"
     },
     {
       "decls": [
@@ -2995,7 +2995,7 @@
         "file": "fixtures/apps/field-path-project.ts",
         "line": 99
       },
-      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)"
     },
     {
       "decls": [
@@ -3013,7 +3013,7 @@
         "file": "fixtures/apps/field-path-project.ts",
         "line": 99
       },
-      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)"
     },
     {
       "decls": [
@@ -3031,7 +3031,7 @@
         "file": "fixtures/apps/field-path-project.ts",
         "line": 118
       },
-      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)"
     },
     {
       "decls": [
@@ -3049,7 +3049,7 @@
         "file": "fixtures/apps/field-path-project.ts",
         "line": 120
       },
-      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)"
+      "statement": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)"
     },
     {
       "decls": [
@@ -42256,7 +42256,7 @@
       },
       {
         "path": "apps/field-path-project.ts",
-        "tsirHash": "163b99e79547a0b1ea6f4e49748870fdb5449ff30c2d3e139179b3fe766eab2d"
+        "tsirHash": "e1d6236ab2cb23b190eb54f642a7aad83c7c1530a1f13af56146ebc9d1461c73"
       },
       {
         "path": "apps/field-path-shape.ts",
@@ -42420,7 +42420,7 @@
       },
       {
         "path": "apps/unknown-questions.ts",
-        "tsirHash": "417c345231ae406abbb895060a1b6a2eaed97bee3cf900da77f5d630b2b9ffeb"
+        "tsirHash": "61b141347f80f6d2eb092d5116ec9c23856b3c24eadeaf5f4e93d0612e969dae"
       },
       {
         "path": "apps/visible-fields.ts",

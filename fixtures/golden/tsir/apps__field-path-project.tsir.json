@@ -159,7 +159,7 @@
     {
       "id": "a:realm.6.projectRec.1",
       "k": "realm",
-      "note": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)",
+      "note": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `typeof` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)",
       "span": {
         "column": 24,
         "end": 5214,
@@ -171,7 +171,7 @@
     {
       "id": "a:realm.6.projectRec.2",
       "k": "realm",
-      "note": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)",
+      "note": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): `Array.isArray` is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)",
       "span": {
         "column": 55,
         "end": 5257,
@@ -183,7 +183,7 @@
     {
       "id": "a:realm.6.projectRec.3",
       "k": "realm",
-      "note": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)",
+      "note": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)",
       "span": {
         "column": 28,
         "end": 6235,
@@ -195,7 +195,7 @@
     {
       "id": "a:realm.6.projectRec.4",
       "k": "realm",
-      "note": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array or a function that has its keys (spec 007 §6)",
+      "note": "v:apps/field-path-project.ts#projectRec relies on realm assumption 6 (declared properties are own, enumerable data properties): what an `unknown` holds is decided by the static type, so a value typed `{ [key: string]: unknown }` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)",
       "span": {
         "column": 16,
         "end": 6290,

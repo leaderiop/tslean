@@ -31,7 +31,7 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "163b99e79547a0b1ea6f4e49748870fdb5449ff30c2d3e139179b3fe766eab2d"
+      "tsirHash": "e1d6236ab2cb23b190eb54f642a7aad83c7c1530a1f13af56146ebc9d1461c73"
     },
     {
       "path": "apps/field-path-shape.ts",
@@ -195,7 +195,7 @@
     },
     {
       "path": "apps/unknown-questions.ts",
-      "tsirHash": "417c345231ae406abbb895060a1b6a2eaed97bee3cf900da77f5d630b2b9ffeb"
+      "tsirHash": "61b141347f80f6d2eb092d5116ec9c23856b3c24eadeaf5f4e93d0612e969dae"
     },
     {
       "path": "apps/visible-fields.ts",
@@ -283,7 +283,7 @@
         "outside": 48
       },
       "other-kind": {
-        "cases": 2574,
+        "cases": 2614,
         "outside": 255
       },
       "subnormal": {
@@ -2921,6 +2921,10 @@
           "outside": 0
         },
         "list-with-keys": {
+          "cases": 40,
+          "outside": 0
+        },
+        "other-kind": {
           "cases": 40,
           "outside": 0
         }
