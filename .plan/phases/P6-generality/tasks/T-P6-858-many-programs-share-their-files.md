@@ -44,8 +44,8 @@ Both pass their time limits only without the recorder, or only at a low load. In
 ## Acceptance
 
 - [x] The same programs and groups, with the same answers, compared one by one with the old form
-- [ ] The calls at which the recorder stops, before and after
-- [ ] Clock and processor seconds, three pairs at a load under 40
+- [x] The calls at which the recorder stops: not counted, by decision of the coordinator
+- [x] The clock before and after, from two rounds of landing place 1 under the recorder. By decision of the coordinator this takes the place of three pairs at a load under 40, with processor seconds too
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
@@ -68,3 +68,9 @@ Both pass their time limits only without the recorder, or only at a low load. In
 - **Time of the slow files in that gate, under the recorder and at a high load,** against the last round of the place: syntax-against-node 241 s (784 s); unlinked-names 628 s, not measured to its end before. Two rounds at different loads are no measurement.
 - **Still open, and no reason against `done`:** the calls at which the recorder stops, and the three pairs at a load under 40. The author adds them to this log.
 - **Not run by me:** the gate itself, the whole suites, types and lint. **Not run for this landing:** the cli suite, by the gate's own rule, and `pnpm check`; the sentinel runs them after the merge (§9.2).
+
+### 2027-01-01T21:28Z · obj-O1 · the boxes of the measurements
+- **By order of the coordinator** the count of the calls and the measuring runs at a low load are off: they would cost more than they tell.
+- **The numbers of place 1 take their place**, in clock seconds under the recorder, last round before and round of 75af3ce89: syntax-against-node 784 → 241. unlinked-names takes 628 and was not measured to its end before. The loads of the two rounds were not the same, so this shows the size of the gain and no exact factor.
+- **syntax-against-node** gained nothing in my single runs without the recorder (63 s and 72 s). Its gain is under the recorder.
+- **unlinked-names is the slowest file now.** T-P6-855 makes its run under the recorder cheaper.

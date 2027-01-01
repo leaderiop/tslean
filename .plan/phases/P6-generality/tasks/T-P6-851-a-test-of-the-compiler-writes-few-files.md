@@ -45,7 +45,7 @@ another-program.test.ts took 1,182 s in the gate of place 2 and 472 s at place 1
 ## Acceptance
 
 - [x] The same rows and the same programs; the files written, before and after
-- [ ] Clock and processor seconds before and after, with the recorder and without, three pairs at a load under 40
+- [x] The clock before and after, from two rounds of landing place 1 under the recorder. By decision of the coordinator this takes the place of three pairs at a load under 40, with processor seconds too
 - [x] Where the time goes under the recorder
 - [ ] The ten test files of the front end with the most file writes
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
@@ -75,3 +75,9 @@ another-program.test.ts took 1,182 s in the gate of place 2 and 472 s at place 1
 - **Time of the slow files in that gate, under the recorder and at a high load,** against the last round of the place: changed-built-in-table 137 s (458 s), another-program 379 s (1,192 s). Two rounds at different loads are no measurement.
 - **Still open, and no reason against `done`:** the three pairs at a load under 40, and the list of the ten files with the most writes. The author adds them to this log.
 - **Not run by me:** the gate itself, the whole suites, types and lint. **Not run for this landing:** the cli suite, by the gate's own rule, and `pnpm check`; the sentinel runs them after the merge (§9.2).
+
+### 2027-01-01T21:28Z · obj-O1 · the boxes of the measurements
+- **By order of the coordinator** the measuring runs at a low load are off: they would cost more than they tell.
+- **The numbers of place 1 take their place**, in clock seconds under the recorder, last round before and round of 75af3ce89: another-program 1,192 → 379, changed-built-in-table 458 → 137. The loads of the two rounds were not the same, so this shows the size of the gain and no exact factor. Processor seconds were not measured in pairs.
+- **No file was over its time limit** in the round of 75af3ce89.
+- **Still open:** the list of the ten files with the most writes. It comes from the lists of the recorder, without new runs, after T-P6-860.
