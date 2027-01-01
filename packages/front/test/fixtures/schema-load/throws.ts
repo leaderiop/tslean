@@ -93,6 +93,8 @@ const boom = (): string => { throw new Error("made while the module loads") }
 export const nameOfAMethod = S.String.annotate({ meta: { [boom()]() { return 1 } } })
 export const recordOfDefault = S.Record(S.String, S.flip(S.String.pipe(S.withDecodingDefaultKey(Effect.succeed("a")))))
 export const recordTwice = S.Record(S.Literals(["a", "a"]), S.String)
+export const recordTwiceAsNumber = S.Record(S.Literals([1, 1.0]), S.String)
+export const recordTwiceAsZero = S.Record(S.Literals([-0, 0]), S.String)
 export const recordTwiceBelow = S.Record(S.Union([S.Literal("a"), S.Literals(["b", "a"])]), S.String)
 export const withRestTwice = S.StructWithRest(S.Struct({}), [S.Record(S.Literal("a"), S.String), S.Record(S.Literal("a"), S.String)])
 export const multipleOfWrittenOut = S.Number.check(S.isMultipleOf(2 - 2))

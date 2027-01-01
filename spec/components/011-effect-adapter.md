@@ -119,6 +119,11 @@ pipeline this refusal is the form of the legacy project-level gate E050
 - *What was not compared.* The rest of `effect/unstable/…`, which lies beside the core modules in
   `4.1.2`, and what two fibers do at once: no row is there.
 
+`4.2.3` was run against the same programs and is not among the releases that the report names. It throws
+where two literals of a key name one property, which §6 therefore refuses for every release. It no
+longer takes a member of `Object.prototype`, as `constructor`, for a field of an object that lacks it, and
+it encodes `-0` with `NumberFromString` to `"-0"`, before to `"0"`: no row depends on either.
+
 `scripts/effect-releases.mjs` makes the comparison of the rows and schemas again for any two
 releases, and ends with a fault for a difference that it does not know.
 
@@ -449,7 +454,9 @@ corpus use.
   not to throw, each with the conditions on its arguments: which are optional keys, which are
   encoded in another way, which are a `suspend`, which tags a union has. The list is read from effect
   4.0.0-rc.117 and was compared with 4.1.2: a condition is the stricter one of the two releases, so
-  `S.Record(S.String, S.optional(X))`, which only the first makes, is refused. A constant is followed to
+  `S.Record(S.String, S.optional(X))`, which only the first makes, is refused. Two literals of the key of
+  `S.Record` may not name one property, also where one is a number: `1` and `"1"`, `-0` and `"0"`, `1e21` and
+  `"1e+21"`. `4.2.3` throws for these, which both others make (T-P6-805). A constant is followed to
   its initializer, in another file too, and a function of the program to what it returns. A
   function that is on no list, an argument whose facts are not known and a schema that only its
   declared type describes are refused TSL-E401, and the message names the function or the object that

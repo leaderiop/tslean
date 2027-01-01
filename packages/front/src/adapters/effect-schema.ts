@@ -332,11 +332,11 @@ export const KEEPING_RULES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 const merged = (a: ReadonlyMap<string, Known | undefined> | undefined, b: ReadonlyMap<string, Known | undefined> | undefined): ReadonlyMap<string, Known | undefined> | undefined =>
   a === undefined || b === undefined ? undefined : new Map([...a, ...b])
 
-/** The literals of a key are known, and none stands there twice. */
+/** The literals of a key are known, and no two name one property: `1` and `"1"` do, and 4.2.3 takes them no more than rc.117 takes `"a"` twice (T-P6-805). */
 function areDistinct(key: Made): boolean {
   const literalsOf = (from: Made): readonly Made["literal"][] => (from.shape === "union" ? (from.members ?? [undefined]).flatMap((each) => (isMade(each) ? literalsOf(each) : [undefined])) : [from.literal])
   const given = literalsOf(key)
-  return given.length < 2 || (!given.includes(undefined) && new Set(given).size === given.length)
+  return given.length < 2 || (!given.includes(undefined) && new Set(given.map(String)).size === given.length)
 }
 
 /** A record with a property for each literal takes any value. Any other key takes nothing that is optional, or is encoded to what is. */

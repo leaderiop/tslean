@@ -69,6 +69,12 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     for (const [name, outcome] of Object.entries(node)) expect([outcome, found[name]], name).toEqual(["made", expect.stringMatching(/^TSL-E(?!241)/)])
   })
 
+  it("two literals of a key that name one property have a code, though only 4.2.3 refuses them (T-P6-805)", async () => {
+    const [found, node] = [await rows("same-name"), made("same-name")]
+    expect(Object.keys(node).length).toBe(14)
+    for (const [name, outcome] of Object.entries(node)) expect([outcome, found[name]], name).toEqual(["made", "TSL-E401"])
+  })
+
   it("a length, a text and a range are taken where both releases of Effect make the schema and its type is right, and have a code where not (T-P6-806)", async () => {
     const extraction = await project()
     for (const [file, count, node, outcome] of [

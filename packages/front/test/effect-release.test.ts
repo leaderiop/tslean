@@ -171,6 +171,20 @@ describe("a program names the copy of Effect that its rows rely on", () => {
     expect(await judged(projectOf({ files: { "a.ts": TWO.replace('"effect"', '"other"') }, packages: { other: INSTALLED } }))).toMatchObject(compared)
   })
 
+  // What 4.2.3 does otherwise, and no row depends on (T-P6-805). One that is accepted here has to be read again before that release is added.
+  it("a field that an object has from its prototype, and a number that is encoded to a text, are not relied on", async () => {
+    const schema = 'import { Schema } from "effect"\n'
+    const files = {
+      // `{}` has `constructor` for 4.0.0-rc.117 and 4.1.2, and not for 4.2.3.
+      "may.ts": `${schema}const S = Schema.Struct({ constructor: Schema.optionalKey(Schema.String), a: Schema.Number })\nexport const may = (s: typeof S.Type): number => s.a\n`,
+      "is.ts": `${schema}const S = Schema.Struct({ constructor: Schema.String })\nexport const is = (u: unknown): boolean => Schema.is(S)(u)\n`,
+      // -0 is encoded to "0" by 4.0.0-rc.117 and 4.1.2, and to "-0" by 4.2.3.
+      "encoded.ts": `${schema}export const encoded = (n: number): string => Schema.encodeSync(Schema.NumberFromString)(n)\n`,
+    }
+    const { outcomes } = await judged(projectOf({ files, packages: { effect: INSTALLED } }))
+    expect(outcomes).toEqual({ S: "typeOnly", may: "refused", is: "refused", encoded: "refused" })
+  })
+
   it("a module of the package by its path", async () => {
     const files = { "a.ts": 'import * as Option from "effect/Option"\nexport const f = (o: Option.Option<number>): Option.Option<number> => o\n' }
     expect((await judged(projectOf({ files, packages: { effect: INSTALLED } }))).installedEffect).toEqual([{ version: PINNED, says: SAME }])
