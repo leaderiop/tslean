@@ -21,7 +21,6 @@ touches:
   - "packages/front/test/adapter-effect.test.ts"
   - "packages/front/test/fixtures/schema-wiring-origin/**"
   - "packages/front/src/predicate-uses.ts"
-  - "packages/translate/test/sourcemap.test.ts"
   - "packages/front/test/type-predicates-named.test.ts"
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "packages/front/test/fixtures/panic-schema-wiring/**"
@@ -155,3 +154,11 @@ The last three are `typeOnly` when the namespace is called `Schema`. The types `
 - Refused → `typeOnly`, six that hold a schema: `RoleName`, `ActionName`, `EventName`, `RelationName`, `LabelName`, `Policy`.
 - `typeOnly` → refused, nine that hold a function: `sameFields`, `sameObligations`, `toJson`, `decodePolicyUnknown`, `toJsonValue`, `decodeReply`, `isSecurityLabel`, `encodeWire`, `decodeWire`.
 - The census was made on f87f1b8e3. The end-to-end figures and the two texts with them were made by the gate of place 1 on 960a8b101. The census of the generality corpus was made again on f87f1b8e3 and did not move; the Lean scenarios were green in the gate.
+
+### 2027-01-01T04:55Z · obj-O6 · repair after the gate: one request for each constant, and the panic sweep
+- **The count of `scale-sweep` is that of main again.** `isSchemaWiring` asked the checker for the type of every constant: 1,120,113 requests for 20,000 interfaces with a constant each, against 1,100,113 on main. It asks only where the initializer, as written, is a call, a name, a member, a conditional, or one of these in parentheses or under a type assertion. Measured with T-P6-801 in: 1,100,113 to 280,009. The bound stays.
+- The verdicts are the same: 26 constants of a probe, literals asserted to be a schema among them. Looking through the assertion would have changed those.
+- **`lower-panic-fixtures`:** the new fixture `panic-schema-wiring` reaches each question of the rule, those of T-P6-801 too. Each constant that holds a schema stands beside one whose making runs code. No entry in `UNREACHED`.
+- **A function of Effect by a name of the file,** in `predicate-uses.ts`: `mapped(e, () => isA)` had an assumption that `Effect.map(e, () => isA)` has not. Both have none now. The entries that `Effect.map` has stay under the other name; rows in `type-predicates-named.test.ts`.
+- **The five silent forms of `Struct.get` above are closed by T-P6-801,** which lands in the same round: the spec no longer names them. The gap of the import cycle stays, for T-P6-802.
+- **One more gap is SILENT until T-P6-802** (found by a4acaf9379d5cf3d7, in EL-COMP-011 §6): `Schema.toTaggedUnion` runs the function of a `suspend` that is a member of the union while the module loads. With `B` below it, `S.Union([S.TaggedStruct("A", {}), S.suspend(() => B)]).pipe(S.toTaggedUnion("_tag"))` fails to load in Node and has no code.
