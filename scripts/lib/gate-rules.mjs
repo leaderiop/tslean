@@ -572,7 +572,7 @@ export const CHECKS = [
     why: "The changed test files of tests/, and the tests that name a changed script or one that uses it. Of a change under packages/ the tests of tests/ that read it, by their records (T-P6-668). Under the list of known failures and with the records of the full check: a file that was green with every input it has now does not run.",
   },
   {
-    name: "drt-mutation", seconds: 170, builds: true, when: ["scripts/drt-mutation.mjs", "scripts/lib/drt-mutant-run.mjs", "scripts/lib/drt-mutation-key.mjs", "scripts/lib/drt-goldens.mjs", "packages/cli/test/support/drt-post-state-program.ts", "packages/cli/test/fixtures/drt-post-state/", "tests/drt-mutation-real-runs.test.ts", "tests/support/drt-mutation-roots.ts", "scripts/lib/last-words.mjs", "scripts/lib/lean-run.mjs", HANDED_OVER], reads: ["packages/", "lean/", "tests/"],
+    name: "drt-mutation", seconds: 170, builds: true, when: ["scripts/drt-mutation.mjs", "scripts/lib/drt-mutant-run.mjs", "scripts/lib/drt-mutation-key.mjs", "scripts/lib/drt-goldens.mjs", "packages/cli/src/pipeline/drt-corpus.ts", "packages/cli/test/support/drt-post-state-program.ts", "packages/cli/test/fixtures/drt-post-state/", "tests/drt-mutation-real-runs.test.ts", "tests/support/drt-mutation-roots.ts", "scripts/lib/last-words.mjs", "scripts/lib/lean-run.mjs", HANDED_OVER], reads: ["packages/", "lean/", "tests/"],
     run: [queued(["env", "TSL_CHECK_PROFILE=local", ...vitest("tests/drt-mutation-real-runs.test.ts")])],
     why: "The one test of the mutants of the DRT harness; the profile of every other run leaves it out (PROTOCOL §7, D-21).",
   },

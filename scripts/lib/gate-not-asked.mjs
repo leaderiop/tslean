@@ -27,13 +27,14 @@ export const NOT_ASKED = [
   { row: "support-readers", from: "packages/drt/test/unknown-lean.ts", to: ["packages/tsir/src/index.ts"], why: "the row runs the tests of other packages that use this helper. They are in packages/translate, and packages/tsir/src/ asks for its whole suite" },
   { row: "throw-free", from: "packages/front/src/lower/receiver-mutation.ts", to: ["packages/front/src/diagnostics.ts"], why: "the texts of TSL-E313 and TSL-E314: which function throws is decided before a refusal gets its words" },
   { row: "throw-free", from: "packages/front/src/lower/receiver-mutation.ts", to: ["packages/front/src/tsir-scope.ts"], why: "only `localSourceName`, the name of a local in the message of a refusal" },
-  { row: "drt-mutation", from: "scripts/drt-mutation.mjs", to: ["packages/cli/src/commands/drt.ts", "packages/cli/src/pipeline/drt-corpus.ts"], why: DEFERRED },
+  { row: "drt-mutation", from: "scripts/drt-mutation.mjs", to: ["packages/cli/src/commands/drt.ts"], why: DEFERRED },
   { row: "drt-mutation", from: "scripts/lib/drt-mutant-run.mjs", to: ["packages/cli/src/lean/index.ts", "packages/cli/src/pipeline/layout.ts", "packages/drt/src/report.ts"], why: DEFERRED },
-  { row: "drt-mutation", from: "scripts/lib/drt-mutation-key.mjs", to: ["packages/cli/src/pipeline/drt-corpus.ts", "packages/cli/src/pipeline/layout.ts", "packages/tsir/src/goldens.ts"], why: DEFERRED },
+  { row: "drt-mutation", from: "scripts/lib/drt-mutation-key.mjs", to: ["packages/cli/src/pipeline/layout.ts", "packages/tsir/src/goldens.ts"], why: DEFERRED },
+  { row: "drt-mutation", from: "packages/cli/src/pipeline/drt-corpus.ts", to: ["packages/tsir/src/index.ts", "packages/drt/src/without-runner.ts", "packages/translate/src/index.ts", "packages/cli/src/lean/index.ts", ...["translation", "locate", "steps"].map((name) => `packages/cli/src/pipeline/${name}.ts`)], why: DEFERRED },
   { row: "drt-mutation", from: "scripts/lib/drt-goldens.mjs", to: ["packages/tsir/src/canonical.ts", "packages/tsir/src/goldens.ts"], why: DEFERRED },
   {
     row: "drt-mutation", from: "packages/cli/test/support/drt-post-state-program.ts",
-    to: ["packages/drt/src/index.ts", "packages/translate/src/index.ts", "packages/cli/src/lean/index.ts", "packages/cli/src/corpus.ts", ...["translation", "drt-corpus", "oracle-build", "layout"].map((name) => `packages/cli/src/pipeline/${name}.ts`)],
+    to: ["packages/drt/src/index.ts", "packages/translate/src/index.ts", "packages/cli/src/lean/index.ts", "packages/cli/src/corpus.ts", ...["translation", "oracle-build", "layout"].map((name) => `packages/cli/src/pipeline/${name}.ts`)],
     why: DEFERRED,
   },
 ]
