@@ -26,6 +26,7 @@ touches:
   - "spec/changes/CCR-EL-846.md"
   - "docs/cli.md"
   - "docs/getting-started.md"
+  - "tests/heavy-queue.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -78,3 +79,6 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 
 ### 2027-01-01T15:03Z · obj-O9 · note, two more files
 - `touches` + `packages/cli/src/lean/adapter.ts` and `packages/cli/src/lean/node-lean.d.ts`: a further safeguard of the wall, in a commit of its own on the same branch. It lands together with the rest.
+
+### 2027-01-01T16:10Z · obj-landing-1 · note, a row of the queue
+- `touches` + `tests/heavy-queue.test.ts`: a task about the wall repairs a row of the queue because that row went red in the joint gate of this round (head fcb6efef2, line 346) and no open task has the file; the coordinator gave it to this task, whose author found the cause.
