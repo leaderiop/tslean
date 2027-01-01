@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/cli/src/lean/build-lock.ts"
   - "packages/cli/test/helper-ends.test.ts"
+  - "packages/cli/src/lean/index.ts"
 kpis: []
 adrs: []
 evidence: []

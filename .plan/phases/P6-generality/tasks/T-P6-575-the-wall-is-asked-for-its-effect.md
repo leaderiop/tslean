@@ -27,6 +27,12 @@ touches:
   - "scripts/test-record.mjs"
   - "tests/declared-inputs.test.ts"
   - "tests/test-reuse.test.ts"
+  - ".github/workflows/wall-arm.yml"
+  - "tests/wall-arm-workflow.test.ts"
+  - "packages/cli/test/lean-wall-trial.test.ts"
+  - "vitest.config.ts"
+  - "scripts/lib/gate-rules.mjs"
+  - ".plan/phases/P6-generality/tasks/T-P6-816-the-wall-is-tried-on-an-arm-runner.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
