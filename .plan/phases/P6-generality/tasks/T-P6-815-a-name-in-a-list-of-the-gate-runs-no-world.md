@@ -78,3 +78,11 @@ The record of what a test read decides as before, with no exception.
 - **Other such files** (commits a day from 12-28 to 12-31, tests that read it, their running time): `lower/module-init.ts` 22, 506, 27,300 s; `commands/verify.ts` 17, 99, 10,400 s; `scripts/lib/test-record.mjs` 15, 69, 9,600 s. All three are code that these tests run.
 - **Open:** on the joined head the types are green; the named tests, the static steps and gate-readers are running.
 - Evidence: c7a8f97eb
+
+### 2027-01-01T10:43Z · a091-successor-2 · note after the review, head 4b09072e7
+- **Found by the reviewer, repaired:** a change of `gate-words.mjs` did not ask for the check `gate-readers`, though that check decides with functions that now stand there. The file is in its `when`. The row in gate-readers asks the table with `pick`, and is red without the entry.
+- **Found by the runs, repaired:** the new row of gate-table was not named in `SOURCE_ROWS`. And the row of heavy-queue about a group of low weight (T-P6-799) wrote its counter in two steps, so under load a reader met an empty file; it is replaced in one step now.
+- **Proof on 4b09072e7:** declared-inputs green under the tracer and again with nothing but its list; heavy-queue green under the tracer; the record of made-record (green on c7a8f97eb) still counts. gate-readers, gate-table, source-rows-guard, heavy-queue, vitest-projects, random-numbers 265 tests green; types, static steps, gate-readers green.
+- **Correction of the handoff:** declared-inputs has its key, so it is free of the lists.
+- **No row holds** the filter in `namesInCode` that leaves the text of gate-words out. Without it more tests are chosen, never fewer.
+- Evidence: 4b09072e7
