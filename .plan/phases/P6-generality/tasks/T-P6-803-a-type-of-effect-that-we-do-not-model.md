@@ -25,6 +25,7 @@ touches:
   - "spec/CHANGES.md"
   - "spec/changes/CCR-EL-813.md"
   - "spec/changes/CCR-EL-819.md"
+  - "packages/cli/test/helper-ends.test.ts"
 kpis: []
 adrs: []
 evidence: []
