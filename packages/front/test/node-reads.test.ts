@@ -133,6 +133,44 @@ describe("what Node says, in the place where it stands in the source", () => {
     const errors = withProject({ repoRoot: join(files.root, "newer"), tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, message, span }) => `${span.file}:${span.line} ${code} ${message}`))
     expect(errors).toEqual([expect.stringMatching(/^below\/c\.ts:2 TSL-E015 Syntax that Node does not read: SyntaxError: .*, says Node /)])
   })
+  describe("in JavaScript of the project, which Node can be given itself", () => {
+    const JAVASCRIPT = { allowJs: true, checkJs: true }
+    const inNode = (folder: string, file: string): boolean => runCommand(process.execPath, ["--check", join(files.root, folder, file)]).code === 0
+    const D = "/** @type {any} */\nconst d = (/** @type {any} */ _, /** @type {any} */ _c) => {}\n"
+    it.each<[string, Readonly<Record<string, string>>, object, readonly string[]]>([
+      ["a decorator, which the compiler writes as a call", { "a.js": `${D}export class A { @d m() {} }` }, {}, ["a.js:3:18 TSL-E015 Syntax that Node does not read: a decorator. Node loads nothing of this file."]],
+      ["the same, where the compiler writes files", { "a.js": `${D}export class A { @d m() {} }` }, { noEmit: false, outDir: "out" }, ["a.js:3:18 TSL-E015 Syntax that Node does not read: a decorator. Node loads nothing of this file."]],
+      ["a decorator of the older kind", { "a.js": `${D}export class A { @d m() {} }` }, { experimentalDecorators: true }, ["a.js:3:18 TSL-E015 Syntax that Node does not read: a decorator. Node loads nothing of this file."]],
+      ["an accessor field", { "a.js": "export class B { accessor x = 1 }" }, {}, ["a.js:1:18 TSL-E015 Syntax that Node does not read: an accessor field. Node loads nothing of this file."]],
+    ])("%s", (name, texts, options, errors) => {
+      const folder = `js-${name.replaceAll(/\W+/g, "-")}`
+      expect(errorsOf(folder, texts, { ...JAVASCRIPT, ...options })).toEqual(errors)
+      expect(inNode(folder, "a.js")).toBe(false)
+    })
+    it("a `using`, which Node 22 does not read", () => {
+      expect(errorsOf("js-using", { "a.js": "export function f() { using x = null; return x }" }, { ...JAVASCRIPT, lib: ["esnext"] })).toEqual(["a.js:1:23 TSL-E015 Syntax that Node does not read: a `using` declaration. Node 22 loads nothing of this file."])
+    })
+    it("what only Node itself says, by the place in the file", () => {
+      const said = errorsOf("js-says", { "a.js": "export const a = 1\n// @ts-ignore\nexport const r = /(/" }, JAVASCRIPT)
+      expect(said).toEqual([expect.stringMatching(/^a\.js:3:\d+ TSL-E015 Syntax that Node does not read: SyntaxError: Invalid regular expression: .*, says Node \d+\.\d+\.\d+ of the file as it stands\. Node loads nothing of this file\.$/)])
+      expect(inNode("js-says", "a.js")).toBe(false)
+    })
+    it("nothing, where Node loads the file: also CommonJS that is called a module by an option, a module that the compiler makes CommonJS of, and a file with a mark of the order of bytes", () => {
+      for (const [folder, text, manifest, options] of [
+        ["js-force", "/** @param {number} await */\nfunction f(await) { return 1 }\nmodule.exports = { f }", "{}", { moduleDetection: "force" }],
+        ["js-becomes-cjs", "export const a = 1", '{"type":"module"}', { module: "commonjs", moduleResolution: "bundler" }],
+        ["js-no-type", "export const a = 1", "{}", { module: "commonjs", moduleResolution: "bundler" }],
+        ["js-mark", "\uFEFF#!/usr/bin/env node\nexport const a = 1", '{"type":"module"}', {}],
+      ] as const) {
+        expect(errorsOf(folder, { "a.js": text, "package.json": manifest }, { ...JAVASCRIPT, ...options }), folder).toEqual([])
+        if (!folder.endsWith("mark")) expect(inNode(folder, "a.js"), folder).toBe(true)
+      }
+    })
+    it("nothing of JSX, which another program makes JavaScript of", () => {
+      const REACT = { "r.d.ts": "declare const React: any\ndeclare namespace JSX { interface IntrinsicElements { p: {} } }" }
+      expect(errorsOf("js-jsx", { ...REACT, "a.js": "export const a = <p>1</p>" }, { ...JAVASCRIPT, jsx: "react" })).toEqual([])
+    })
+  })
   it("also where the program that runs ts-lean has options for Node of its own", () => {
     vi.stubEnv("NODE_OPTIONS", "--import=data:text/javascript,console.log(1)")
     try {

@@ -13,7 +13,7 @@ import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { fileKinds, formatWritten, unloadedFiles } from "./lower/file-kind.ts"
 import { hasModifier } from "./lower/syntax-shape.ts"
 import { unreadByNode, type Unread } from "./node-reads.ts"
-import { isErased, unreadSyntax } from "./node-syntax.ts"
+import { isErased, isRunAsWritten, unreadSyntax } from "./node-syntax.ts"
 import { scriptFiles, sharedNames, type ScriptFiles, type SharedName } from "./script-files.ts"
 import {
   compareWithOwn,
@@ -453,15 +453,19 @@ function attributeError({ file, at, says }: ImportFinding, attribute: string, pr
 
 /** Whether Node reads what the compiler makes of a file as an ES module: it writes no CommonJS for it, and the file is a module for the compiler, or its
  * ending or the nearest package.json says so. */
-function esModules(program: Program): (file: SourceFile) => boolean {
+function esModules(program: Program): { readonly compiled: (file: SourceFile) => boolean; readonly asWritten: (file: SourceFile) => boolean | undefined } {
   // NodeNext is 199: the kind by Node's own rules.
   const [written, byNode] = [fileKinds((program.getCompilerOptions() as { readonly module?: number }).module), fileKinds(199)]
-  return (file) => written(file) !== "commonjs" && (file.externalModuleIndicator !== undefined || byNode(file) === "es")
+  return {
+    compiled: (file) => written(file) !== "commonjs" && (file.externalModuleIndicator !== undefined || byNode(file) === "es"),
+    // A node is there for what makes a module of the file: it imports or exports, also where the compiler makes CommonJS of it. For one that is a module only by an option it is `true`.
+    asWritten: (file) => (isRunAsWritten(file) ? byNode(file) === "es" || typeof file.externalModuleIndicator === "object" : undefined),
+  }
 }
 
 /** TSL-E015 at the first use of each form that the compiler leaves in the JavaScript and Node does not read (T-P6-821). */
-function unreadSyntaxErrors(file: SourceFile, isEsModule: boolean, program: Program, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
-  return unreadSyntax(file, program.getCompilerOptions(), isEsModule).map(({ node, what, hint, old, isOther }) => ({
+function unreadSyntaxErrors(file: SourceFile, isEsModule: boolean, asWritten: boolean | undefined, program: Program, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  return unreadSyntax(file, program.getCompilerOptions(), isEsModule, asWritten).map(({ node, what, hint, old, isOther }) => ({
     code: "TSL-E015",
     category: "error",
     message: isOther === true
@@ -484,13 +488,13 @@ function writtenFrom(program: Program, own: ReadonlyArray<SourceFile>): string {
 }
 
 /** TSL-E015 where Node itself says that it does not read the file (T-P6-860). */
-function unreadByNodeError({ file, message, version, line, column }: Unread, source: SourceFile, program: Program, tsconfig: string, repoRoot: string): ProjectError {
+function unreadByNodeError({ file, message, version, line, column, isWritten }: Unread, source: SourceFile, program: Program, tsconfig: string, repoRoot: string): ProjectError {
   // The source map counts the lines of the source as the compiler does, which also ends one at a lone carriage return and at U+2028.
   const start = line === undefined ? 0 : (source.getLineStarts()[line] ?? 0) + (column ?? 0)
   return {
     code: "TSL-E015",
     category: "error",
-    message: `Syntax that Node does not read: ${message}, says Node ${version.slice(1)} of the JavaScript that the compiler writes. Node loads nothing of this file.`,
+    message: `Syntax that Node does not read: ${message}, says Node ${version.slice(1)} of ${isWritten === true ? "the file as it stands" : "the JavaScript that the compiler writes"}. Node loads nothing of this file.`,
     span: positionSpan({ fileName: file, pos: start, end: start } as TypeScriptDiagnostic, program, repoRoot, tsconfig),
     hint: "Correct what Node names. Where a comment silences an error of TypeScript there, take the comment out to read it.",
   }
@@ -824,8 +828,8 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const silenced = partitioned.errors.length > 0 ? [] : silencedErrors(sourceFiles, inMemory, tsconfig, repoRoot)
     if (silenced.length > 0) for (const { fileName } of sourceFiles) importsOf(fileName)
     const ranInto = ranIntoErrors(silenced, program, tsconfig, repoRoot)
-    const isEsModule = esModules(program)
-    const unread = partitioned.errors.length > 0 ? [] : sourceFiles.filter((file) => !file.isDeclarationFile).flatMap((file) => unreadSyntaxErrors(file, isEsModule(file), program, tsconfig, repoRoot))
+    const { compiled: isEsModule, asWritten } = esModules(program)
+    const unread = partitioned.errors.length > 0 ? [] : sourceFiles.filter((file) => !file.isDeclarationFile).flatMap((file) => unreadSyntaxErrors(file, isEsModule(file), asWritten(file), program, tsconfig, repoRoot))
     const { verbatimModuleSyntax: isVerbatim = false, isolatedModules = false, preserveConstEnums = false } = options as { readonly verbatimModuleSyntax?: boolean; readonly isolatedModules?: boolean; readonly preserveConstEnums?: boolean }
     const unlinked = partitioned.errors.length > 0 ? [] : unlinkedNames({ files: sourceFiles.filter((file) => !file.isDeclarationFile), importsOf, isEsModule, isVerbatim, keepsConstEnums: isVerbatim || isolatedModules || preserveConstEnums }, adapter)
     const refused: ReadonlyArray<ProjectError> = [
@@ -850,7 +854,10 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const asked = partitioned.errors.length > 0 ? [] : sourceFiles.filter((file) => !file.isDeclarationFile && !file.fileName.endsWith(".json") && !refusedFiles.has(shown(file.fileName)))
     const unreadable = unreadByNode({
       tsconfigs: [tsconfig, ...projects.map((project) => project.tsconfig)],
-      files: asked.map((file) => ({ file: file.fileName, isEsModule: isEsModule(file) })),
+      files: asked.map((file) => {
+        const own = asWritten(file)
+        return { file: file.fileName, isEsModule: isEsModule(file), ...(own === undefined ? {} : { asWritten: own }) }
+      }),
       // JsxEmit.Preserve, JsxEmit.ReactNative
       keepsJsx: [1, 2].includes((options as { readonly jsx?: number }).jsx ?? 0),
       // The options of another project are not read here.

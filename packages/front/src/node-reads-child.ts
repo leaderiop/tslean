@@ -69,7 +69,10 @@ function answer({ compiler, tsconfigs, files, keepsJsx }: Question, folder: stri
     writeFileSync(tsconfig, JSON.stringify({ extends: tsconfigs[0], files: left, include: [], references: [] }))
     outs.push({ out, said: write(compiler, tsconfig, out, keepsJsx) })
   }
-  return files.flatMap(({ file, isEsModule }): ReadonlyArray<Unread> => {
+  return files.flatMap(({ file, isEsModule, asWritten }): ReadonlyArray<Unread> => {
+    // Node takes a mark of the order of bytes away.
+    const own = asWritten === undefined ? undefined : errorOf(readFileSync(file, "utf8").replace(/^\uFEFF/, ""), asWritten)
+    if (own !== undefined) return [{ file, version, isWritten: true, ...own }]
     const at = placeOf(file)
     if (at === undefined) throw new Error(`The compiler wrote no JavaScript for ${file}.\n${outs.map(({ said }) => said.slice(0, 2000)).join("\n")}`)
     const text = readFileSync(at, "utf8")

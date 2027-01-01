@@ -799,13 +799,26 @@ function isNewPattern(literal: string): boolean {
   return /\(\?[a-z-]+:/.test(groups) || new Set(names).size < names.length
 }
 
-/** The first use of each form in `file`, which is no declaration file. */
-export function unreadSyntax(file: SourceFile, options: object, isEsModule: boolean): ReadonlyArray<UnreadSyntax> {
-  const runs = { isEsModule, keepsImports: (options as Options).verbatimModuleSyntax === true }
-  return FORMS.flatMap(({ text, is, stays, ...said }) => {
-    if (!stays(options)) return []
-    const node = firstOf(file, text, (each) => is(each, runs, options))
-    return node === undefined ? [] : [{ node, ...said }]
+/** The options of a compiler that leaves JavaScript as it stands. */
+const AS_IT_STANDS: Options & { readonly useDefineForClassFields: true } = { target: 99, useDefineForClassFields: true, verbatimModuleSyntax: true }
+const JSX: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.JsxElement, SyntaxKind.JsxSelfClosingElement, SyntaxKind.JsxFragment])
+
+/** Whether Node can be given this file itself: JavaScript, also where the compiler writes it in another way for a lower target. One with JSX is made by
+ * another program each time. */
+export const isRunAsWritten = (file: SourceFile): boolean => /\.[cm]?js$/.test(file.fileName) && firstOf(file, /<\/|\/>/, ({ kind }) => JSX.has(kind)) === undefined
+
+/** The first use of each form in `file`, which is no declaration file. `isEsModule` is how Node reads what the compiler makes of it, `asWritten` how it reads
+ * the file itself, if it is given it. */
+export function unreadSyntax(file: SourceFile, options: object, isEsModule: boolean, asWritten: boolean | undefined): ReadonlyArray<UnreadSyntax> {
+  const first = ({ text, is, stays }: Form, given: Options, asModule: boolean): Node | undefined =>
+    stays(given) ? firstOf(file, text, (each) => is(each, { isEsModule: asModule, keepsImports: given.verbatimModuleSyntax === true }, given)) : undefined
+  return FORMS.flatMap((form) => {
+    const { what, hint, old, isOther } = form
+    const said = { what, ...(old === undefined ? {} : { old }), ...(isOther === undefined ? {} : { isOther }) }
+    const node = first(form, options, isEsModule)
+    if (node !== undefined) return [{ node, hint, ...said }]
+    const own = asWritten === undefined ? undefined : first(form, AS_IT_STANDS, asWritten)
+    return own === undefined ? [] : [{ node: own, hint: hint === LOWER_TARGET ? "Node can be given this JavaScript itself: write it without, or write the file in TypeScript." : hint, ...said }]
   })
 }
 
