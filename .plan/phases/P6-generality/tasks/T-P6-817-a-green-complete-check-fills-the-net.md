@@ -83,3 +83,11 @@ The small parts, which should fill the net, start only while no landing runs, an
 - **Open:** on 4b045cc44 the types, the tests (net, test-reuse, test-reuse-commands, kept-results, source-rows-guard, gate-readers, gate-table, random-numbers, run-check, gates-on-the-repository), the static steps and gate-readers are running. In an earlier run of the three test files three rows were red; they are repaired, and not green yet in a whole run.
 - **Plan:** PROTOCOL §9.2 rule 4 and T-P6-749 say the amendment.
 - Evidence: 4b045cc44
+
+### 2027-01-01T10:39Z · a091-successor-2 · note after the review, head b2460669b
+- **Found by the reviewer, repaired:** a check that became overdue between its steps and its tests ran its tests complete and filled the net, though it had reused the records of its steps. They could then count as compared for about 102 hours, and again after that. Now a check is the complete one only when it was so at its start; the row "a check that was not overdue at its start is an ordinary one" holds it.
+- **Also new:** before the net is noted as full, the check looks once more whether a record was found wrong or the reuse was turned off since its tests. A row for each.
+- **The 66 hours** of the first handoff hold only while the complete checks end green. A file that is green only in the repeat each time, or a main that stays red, keeps the net open. The file is then not compared for as long as that lasts. A complete check comes every 6 hours meanwhile, and says so.
+- **When a file is red only where the tests share no work,** the check ends before it notes its try, so the next check of main is a complete one at once. That was so before and is unchanged.
+- **Proof on b2460669b:** net and test-reuse 138 tests, and test-reuse-commands, kept-results, source-rows-guard, gate-readers, gate-table, random-numbers, run-check, gates-on-the-repository 283, all green; types, static steps and gate-readers green. All 15 mutations killed; two of them had survived on the first head.
+- Evidence: b2460669b
