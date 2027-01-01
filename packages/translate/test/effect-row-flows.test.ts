@@ -11,11 +11,10 @@ import { numberTerm as num } from "./support/scalar-terms.ts"
 
 const recorded = recordings(import.meta.url)
 
-/** T-P6-342: what a program gives to a row of `Effect` lands at a flow site. Each function of `input.ts` is run in Node and in the real
+/** T-P6-342: what a program gives to a row of `Effect` lands at a flow site. Each function of `input.ts` and `classes.ts` is run in Node and in the real
  * Lean compiler; each of `refused.ts` gives in Node what the model would not say. */
 
 const DIR = "packages/translate/test/fixtures/effect-row-flows"
-const REL = `${DIR}/input.ts`
 const REFUSED = `${DIR}/refused.ts`
 
 type Fn = (arg: unknown) => Effect.Effect<unknown, unknown>
@@ -38,7 +37,8 @@ function outcomeOf(computation: Effect.Effect<unknown, unknown>, optional: boole
 }
 
 describe("what a row of Effect is given (T-P6-342)", () => {
-  it("is converted to the channel, or to the parameter, as Node has it", { timeout: 900000 }, async () => {
+  it.each([["input", 33, "gains"], ["classes", 3, "gainsClass"]])("is converted to the channel, or to the parameter, as Node has it: %s.ts", { timeout: 900000 }, async (file, functions, control) => {
+    const REL = `${DIR}/${file}.ts`
     const mod = moduleAt(REL)
     const node = await exportsOf(REL)
     expect([...translate([mod]).declarations].filter(([, d]) => d.status === "refused").map(([id, d]) => [id, d])).toEqual([])
@@ -47,19 +47,19 @@ describe("what a row of Effect is given (T-P6-342)", () => {
     const guard = (name: string, arg: number, outcome: string): string =>
       `#guard (match (${name}${emitted.includes(`def ${name} {ε : Type}`) ? " (ε := TsLean.TslValue)" : ""} ${num(arg)}).run with | some (.ok computation) => (match (computation ()).run with | ${outcome} | _ => false) | _ => false)`
     const guards = Object.entries(node).flatMap(([name, run]) => [1, 4].map((arg) => guard(name, arg, outcomeOf(run(arg), name.endsWith("Option") && !name.startsWith("gains")))))
-    expect(guards.length).toBe(2 * 33)
+    expect(guards.length).toBe(2 * functions)
     const head = [HEADER([mod]), emitted, `open ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}`]
-    const outcome = await lean([...head, ...guards].join("\n"), { name: "EffectRowFlows", runTimeoutMs: 600000 })
+    const outcome = await lean([...head, ...guards].join("\n"), { name: `EffectRowFlows-${file}`, runTimeoutMs: 600000 })
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
     // Control: a guard rejects another value.
-    const rejected = await lean([...head, guard("gains", 1, `some (.ok r) => decide (r = ${num(8)})`)].join("\n"), { name: "EffectRowFlowsControl", runTimeoutMs: 600000 })
+    const rejected = await lean([...head, guard(control, 1, `some (.ok r) => decide (r = ${num(8)})`)].join("\n"), { name: `EffectRowFlowsControl-${file}`, runTimeoutMs: 600000 })
     expect(rejected.output).toContain("did not evaluate to `true`")
   })
 
   it("is refused where it may have a key that its type does not name, which Node reads", async () => {
     const node = await exportsOf(REFUSED)
-    expect(Object.keys(node).length).toBe(30)
+    expect(Object.keys(node).length).toBe(51)
     for (const [name, run] of Object.entries(node)) {
       expect(Effect.runSync(run({ _tag: "A", n: 1, in: { n: 1, z: 99 }, z: 99 }) as Effect.Effect<unknown>), name).toBe(99)
       expect({ name, ...status.get(`v:${REFUSED}#${name}`) }).toMatchObject({ name, status: "refused", codes: ["TSL-E305"] })

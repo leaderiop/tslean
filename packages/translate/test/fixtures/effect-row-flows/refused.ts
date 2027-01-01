@@ -91,3 +91,83 @@ export const failureOfCatch = (l: N): Effect.Effect<number> =>
   Effect.catch(Effect.catch(Effect.map(Effect.fail(1), () => 1), () => Effect.fail(l)), (x: O) => Effect.succeed(x.z ?? 7))
 export const failureByFlat = (l: N): Effect.Effect<number> =>
   Effect.catch(Effect.flatMap(Effect.map(Effect.succeed(1), (x) => x), () => Effect.map(Effect.fail(l), () => 1)), (x: O) => Effect.succeed(x.z ?? 7))
+
+// Which arm, and which return, has the key must not matter.
+export const gainsChosenElse = (l: N): Effect.Effect<number> => Effect.map(l.n > 5 ? Effect.succeed<N>({ n: 2 }) : Effect.succeed(l), (x: O) => x.z ?? 7)
+export const gainsReturned = (l: N): Effect.Effect<number> =>
+  Effect.map(
+    Effect.map(Effect.succeed(1), (k): N => {
+      if (k > 0) return l
+      return { n: 1 }
+    }),
+    (x: O) => x.z ?? 7,
+  )
+
+// An object of a class has the further name on its prototype: no key of it, and none that its type `N` names.
+class Getter {
+  readonly n: number
+  constructor(n: number) {
+    this.n = n
+  }
+  get z(): number {
+    return 99
+  }
+}
+class Method {
+  readonly n: number
+  constructor(n: number) {
+    this.n = n
+  }
+  m(): number {
+    return 99
+  }
+}
+interface M {
+  readonly n: number
+  readonly m?: () => number
+}
+const instance = (n: number): N => new Getter(n)
+const computed = (n: number): Effect.Effect<N> => Effect.succeed<N>(new Getter(n))
+export const classSucceeds = (l: N): Effect.Effect<number> => Effect.map(Effect.succeed<N>(new Getter(l.n)), (x: O) => x.z ?? 7)
+export const classMethod = (l: N): Effect.Effect<number> => Effect.map(Effect.succeed<N>(new Method(l.n)), (x: M) => (x.m === undefined ? 7 : 99))
+export const classGiven = (l: N): Effect.Effect<number> => Effect.map(Effect.succeed<N>(new Getter(l.n)), orSeven)
+export const classByName = (l: N): Effect.Effect<number> => {
+  const k: N = new Getter(l.n)
+  const e: Effect.Effect<N> = Effect.succeed(k)
+  return Effect.map(e, (x: O) => x.z ?? 7)
+}
+export const classByCall = (l: N): Effect.Effect<number> => Effect.map(Effect.succeed(instance(l.n)), (x: O) => x.z ?? 7)
+export const classComputed = (l: N): Effect.Effect<number> => Effect.map(computed(l.n), (x: O) => x.z ?? 7)
+export const classFlat = (l: N): Effect.Effect<number> => Effect.flatMap(Effect.succeed<N>(new Getter(l.n)), (x: O) => Effect.succeed(x.z ?? 7))
+export const classFailed = (l: N): Effect.Effect<number> => Effect.catch(Effect.map(Effect.fail<N>(new Getter(l.n)), () => 1), (x: O) => Effect.succeed(x.z ?? 7))
+export const classSync = (l: N): Effect.Effect<number> => Effect.map(Effect.sync((): N => new Getter(l.n)), (x: O) => x.z ?? 7)
+export const classPast = (l: N): Effect.Effect<number> => Effect.map(Effect.map(Effect.succeed(l.n), (k): N => new Getter(k)), (x: O) => x.z ?? 7)
+export const classChain = (l: N): Effect.Effect<number> => Effect.map(Effect.flatMap(Effect.succeed(l.n), (k) => computed(k)), (x: O) => x.z ?? 7)
+export const classByHandler = (l: N): Effect.Effect<number> =>
+  Effect.map(Effect.catch(Effect.map(Effect.fail(l.n), (): N => ({ n: 1 })), (k) => computed(k)), (x: O) => x.z ?? 7)
+export const classChosen = (l: N): Effect.Effect<number> => Effect.map(l.n > 5 ? Effect.succeed<N>({ n: 2 }) : computed(l.n), (x: O) => x.z ?? 7)
+export const classChosenFirst = (l: N): Effect.Effect<number> => Effect.map(l.n > 0 ? computed(l.n) : Effect.succeed<N>({ n: 2 }), (x: O) => x.z ?? 7)
+export const classGen = (l: N): Effect.Effect<number> =>
+  Effect.map(
+    Effect.gen(function* () {
+      const k = yield* Effect.succeed(l.n)
+      const made: N = new Getter(k)
+      return made
+    }),
+    (x: O) => x.z ?? 7,
+  )
+/** What the function gives lands in the channel, and not what it is handed. */
+export const classGives = (l: N): Effect.Effect<number> => Effect.map(Effect.map<number, never, never, O>(Effect.succeed(l.n), (k): N => new Getter(k)), orSeven)
+export const classLands = (l: N): Effect.Effect<number> => {
+  const k: N = new Getter(l.n)
+  return Effect.map(Effect.succeed<O>(k), orSeven)
+}
+export const classSyncs = (l: N): Effect.Effect<number> => Effect.map(Effect.sync<O>((): N => new Getter(l.n)), orSeven)
+export const classReturned = (l: N): Effect.Effect<number> =>
+  Effect.map(
+    Effect.map(Effect.succeed(l.n), (k): N => {
+      if (k > 5) return { n: 1 }
+      return new Getter(k)
+    }),
+    (x: O) => x.z ?? 7,
+  )

@@ -668,6 +668,8 @@ other computation is an unknown origin: a parameter, a port operation, one of a 
 type. An Effect has no known key itself, so no reflective read of one is exact.
 `Effect.map(Effect.succeed<R>({ a: n }), (o: O) => o.z ?? 60)`, with `z?: number` in `O` only, is admitted; with `Effect.succeed(r)` of a
 parameter `r: R` it is refused, since the caller may hand over an object with a `z`.
+The rule for a member on the prototype is asked there too: each value on the channel is followed to the classes that can have built it, as
+an exact value is (T-P6-812), and `Effect.map(Effect.succeed<R>(new C()), (o: O) => o.z ?? 60)` is refused where `C` has a get accessor `z`.
 
 *A member on the prototype (T-P6-141).* Exactness speaks of a value's own keys, and a class instance
 also has the members of its prototype. The record of a class holds its fields only, so an instance

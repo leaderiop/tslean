@@ -721,33 +721,31 @@ function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean,
 function classesOfExact(value: TsirExpr, channel: Channel | undefined, owner: TsirFunction | undefined, functions: ReadonlyMap<string, TsirFunction>, decls: ReadonlyMap<string, TsirTypeDecl>): readonly RecordTypeDecl[] {
   const built = new Set<RecordTypeDecl>()
   const met = new Set<string>()
-  const follow = (from: TsirExpr, on: Channel | undefined, within: TsirFunction | undefined): void => {
+  const follow = (from: TsirExpr, within: TsirFunction | undefined): void => {
     const once = (key: string, values: () => readonly TsirExpr[], of: TsirFunction): void => {
       if (met.has(key)) return
       met.add(key)
-      for (const next of values()) follow(next, on, of)
+      for (const next of values()) follow(next, of)
     }
     for (const source of identitySources(from, { acrossRetyping: false })) {
-      if (source.k === "var" && within !== undefined) once(`${within.id} ${String(source.ref)} ${on}`, () => localDefinitions(within).defs.get(String(source.ref) as LocalId) ?? [], within)
-      if (on !== undefined && source.k === "libCall") {
-        for (const { k, value: origin } of onChannel(source, on) ?? []) {
-          if (k === "argument") follow(origin, undefined, within)
-          else if (k === "computation") follow(origin, on, within)
-          else if (origin.k === "lambda") for (const returned of lambdaReturns(origin)) follow(returned, k === "run" ? on : undefined, within)
+      if (source.k === "var" && within !== undefined) once(`${within.id} ${String(source.ref)}`, () => localDefinitions(within).defs.get(String(source.ref) as LocalId) ?? [], within)
+      if (channel !== undefined && source.k === "libCall") {
+        for (const { k, value: origin } of onChannel(source, channel) ?? []) {
+          for (const next of k === "argument" || k === "computation" ? [origin] : origin.k === "lambda" ? lambdaReturns(origin) : []) follow(next, within)
         }
       }
       const callee = source.k === "call" ? functions.get(String(source.callee)) : undefined
       if (callee === undefined) continue
       const record = callee.id.endsWith(".constructor") ? recordOf(callee.result, decls) : undefined
       if (record !== undefined) built.add(record)
-      once(`${callee.id} ${on}`, () => {
+      once(callee.id, () => {
         const returns: TsirExpr[] = []
         returnValues(callee.body, returns)
         return returns
       }, callee)
     }
   }
-  follow(value, channel, owner)
+  follow(value, owner)
   return [...built]
 }
 
