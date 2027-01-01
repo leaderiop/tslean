@@ -15,7 +15,7 @@ import { readTsirGoldens } from "../src/corpus.ts"
 import { LeanToolchainError, toolchainVersion } from "../src/lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
 import { NIGHTLY_MIN_TOTAL, PR_CASES, buildOracle, corpusFunctions, isOracleCommand, profileCases } from "../src/pipeline/drt-corpus.ts"
-import { withLean } from "./support/fake-lake.ts"
+import { repositoryOfLinks, withLean } from "./support/fake-lake.ts"
 
 /* T-P4-05: `ts-lean drt` argument parsing and the corpus it runs. The gate
  * itself is exercised by packages/cli/test/drt-gate.test.ts and check-step
@@ -173,7 +173,7 @@ describe("runDrtCommand: the oracle cannot be built (T-PIPE-09)", () => {
     const out = join(temp(), "reports")
     const err = vi.spyOn(console, "error").mockImplementation(() => {})
     const log = vi.spyOn(console, "log").mockImplementation(() => {})
-    const code = await runDrtCommand(["--root", REPO, "--out", out])
+    const code = await runDrtCommand(["--root", repositoryOfLinks(temp()), "--out", out])
     return { code, stderr: err.mock.calls.map((c) => c.join(" ")).join("\n"), stdout: log.mock.calls.map((c) => c.join(" ")).join("\n"), out }
   }
 
@@ -518,7 +518,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     ENV.TSL_LAKE = lake
     const out = join(temp(), "reports")
     const t0 = performance.now()
-    const r = await run(["--root", REPO, "--out", out, "--oracle-build-timeout", "1"])
+    const r = await run(["--root", repositoryOfLinks(temp()), "--out", out, "--oracle-build-timeout", "1"])
     expect(r.code).toBe(2)
     expect(r.stderr).toBe("drt: oracle build timed out after 1s")
     expect(r.stdout).toBe("")
@@ -534,7 +534,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     const { lake, pids } = hangingLake()
     ENV.TSL_LAKE = lake
     ENV.TSL_ORACLE_BUILD_TIMEOUT = "0.5"
-    const r = await run(["--root", REPO, "--out", join(temp(), "reports")])
+    const r = await run(["--root", repositoryOfLinks(temp()), "--out", join(temp(), "reports")])
     expect(r.code).toBe(2)
     expect(r.stderr).toBe("drt: oracle build timed out after 0.5s")
     for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
@@ -570,7 +570,7 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     it(`${signal} while lake build hangs: lake and its child are killed, the process ends by ${signal}, nothing is left in TMPDIR and no report is written`, async () => {
       const { lake, pids } = hangingLake()
       const out = join(temp(), "reports")
-      const r = await interrupted(["--root", REPO, "--out", out], { TSL_LAKE: lake }, signal, () => pidsOf(pids).length >= 2)
+      const r = await interrupted(["--root", repositoryOfLinks(temp()), "--out", out], { TSL_LAKE: lake }, signal, () => pidsOf(pids).length >= 2)
       expect(r.signal).toBe(signal)
       expect(r.code).toBeNull()
       for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)

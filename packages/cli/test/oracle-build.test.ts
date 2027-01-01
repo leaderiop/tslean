@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
-import { outputOf } from "../../../tests/support/run-command.mjs"
+import { outputOf, runCommand } from "../../../tests/support/run-command.mjs"
 import { corpusOracle, corpusOracleAsync, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_SECONDS } from "../src/pipeline/drt-corpus.ts"
 import { buildProgramOracle, defaultRepositoryRoot, processProgramOracle, processProgramOracleAsync, unavailableBecause } from "../src/pipeline/oracle-build.ts"
 import { LeanToolchainError, LeanToolchainTimeout, processToolchain, resolveLake, toolchainVersion } from "../src/lean/index.ts"
@@ -11,8 +11,8 @@ import { SCENARIO_FORMAT, recordedToolchain } from "../src/lean/recording.ts"
 import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
 import type { LeanScenario, RecordedCall } from "../src/lean/recording.ts"
 import { recordings } from "../../translate/test/support/recorded-tsir.ts"
-import { withLean } from "./support/fake-lake.ts"
-import { PROJECT_TSCONFIG, exists, runCli } from "./support/verify-run.ts"
+import { repositoryWithProgram, withLean } from "./support/fake-lake.ts"
+import { PROJECT_TSCONFIG, exists } from "./support/verify-run.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
 await sharedLean("TsLean", "TsLeanJudge")
@@ -636,11 +636,12 @@ grep '^path' lakefile.toml >> '${said}'
 exit 1
 `)
     chmodSync(join(dir, "lake"), 0o755)
-    const run = runCli(argv, theirs, { ...ENV, TSL_LAKE: withLean(join(dir, "lake")) })
+    const ours = repositoryWithProgram(dir)
+    const run = runCommand(ENV.NODE_BINARY ?? "node", ["--experimental-strip-types", ours.cli, ...argv], { cwd: theirs, env: { ...ENV, TSL_LAKE: withLean(join(dir, "lake")) }, limitMs: 800_000 })
     const calls = exists(said) ? readFileSync(said, "utf8") : ""
-    // The workspace that we write lies there with the report; it requires our repository.
+    // The workspace that we write lies there with the report; it requires the repository of the program.
     expect(calls.split("\n").filter((line) => line === theirs || line.includes(`"${theirs}"`))).toEqual([])
-    expect(calls.split("\n").some((line) => line === REPO || line.includes(`"${REPO}"`)), run.stdout + run.stderr).toBe(true)
+    expect(calls.split("\n").some((line) => line === ours.root || line.includes(`"${ours.root}"`)), run.stdout + run.stderr).toBe(true)
     // What the real one does there with the rights of the user, whatever it is asked.
     processToolchain(resolveLake()).build(theirs, ["TsLean"])
     expect(exists(mark)).toBe(true)

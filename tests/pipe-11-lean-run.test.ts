@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { emitModule } from "../src/emitLean.ts"
 import { extractModule } from "../src/extract.ts"
 import { formatLeanDiagnostic, leanRunText, reportLeanRun } from "../scripts/lib/lean-run.mjs"
-import { withLean } from "../packages/cli/test/support/fake-lake.ts"
+import { repositoryOfLinks, withLean } from "../packages/cli/test/support/fake-lake.ts"
 import { runCommand } from "./support/run-command.mjs"
 
 /** T-PIPE-11: the scripts and check steps reach Lean through the LeanToolchain port, which captures lake's output; a
@@ -62,6 +62,7 @@ describe("scripts/lib/lean-run.mjs", () => {
 describe("the lake check steps print lake's failure text (a fake lake through TSL_LAKE)", () => {
   let dir = ""
   const saved = process.env.TSL_LAKE
+  const cwd = process.cwd()
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), "tsl-pipe-11-"))
     const lake = join(dir, "lake")
@@ -82,8 +83,11 @@ describe("the lake check steps print lake's failure text (a fake lake through TS
       ].join("\n"),
     )
     process.env.TSL_LAKE = withLean(lake)
+    // The steps build in the working directory.
+    process.chdir(repositoryOfLinks(dir))
   })
   afterAll(() => {
+    process.chdir(cwd)
     if (saved === undefined) delete process.env.TSL_LAKE
     else process.env.TSL_LAKE = saved
     rmSync(dir, { recursive: true, force: true })
@@ -112,8 +116,10 @@ describe("the lake check steps print lake's failure text (a fake lake through TS
 describe("the scripts print lake's failure text through the port (a fake lake through TSL_LAKE)", () => {
   let dir = ""
   let lake = ""
+  let links = ""
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), "tsl-pipe-11-scripts-"))
+    links = repositoryOfLinks(dir)
     lake = join(dir, "lake")
     // `FAKE_LEAN_SEEN=<file>`: keep a copy of the program `lake env lean <program>` was given.
     writeFileSync(
@@ -136,24 +142,27 @@ describe("the scripts print lake's failure text through the port (a fake lake th
   const script = (file: string, args: readonly string[], env: Readonly<Record<string, string>> = {}, cwd: string = REPO) => {
     return runCommand(process.execPath, [join(REPO, file), ...args], { cwd, env: { ...process.env, TSL_LAKE: lake, ...env } })
   }
+  /** A script that builds in the repository that it lies in: it is started as the one of {@link repositoryOfLinks}. */
+  const building = (file: string, args: readonly string[], env: Readonly<Record<string, string>> = {}) =>
+    runCommand(process.execPath, ["--preserve-symlinks-main", join(links, file), ...args], { cwd: links, env: { ...process.env, TSL_LAKE: lake, ...env } })
 
   it("gen-lean-tokens: a failed build stops the run with lake's text", () => {
-    const r = script("scripts/gen-lean-tokens.mjs", ["--check"])
+    const r = building("scripts/gen-lean-tokens.mjs", ["--check"])
     expect(r.code).toBe(1)
     expect(r.stderr).toContain("lake build failed:\nerror: lean/TsLean/Probe.lean:4:15: Type mismatch for TsLean\nerror: build failed")
   })
   it("gen-lean-tokens: a failed token dump stops the run with lean's text, the private directory named", () => {
-    const r = script("scripts/gen-lean-tokens.mjs", ["--check"], { FAKE_BUILD_OK: "1" })
+    const r = building("scripts/gen-lean-tokens.mjs", ["--check"], { FAKE_BUILD_OK: "1" })
     expect(r.code).toBe(1)
     expect(r.stderr).toContain("the token dump failed:\nerror: <tokens>/Tokens.lean:1:0: unknown module prefix")
   })
   it("test262-subset: a failed build is a Lean evaluation error (exit 2) with lake's text", () => {
-    const r = script("scripts/test262-subset.mjs", [])
+    const r = building("scripts/test262-subset.mjs", [])
     expect(r.code).toBe(2)
     expect(r.stderr).toContain("test262-subset: lake build TsLean failed:\nerror: lean/TsLean/Probe.lean:4:15: Type mismatch for TsLean\nerror: build failed")
   })
   it("test262-subset: a failed driver is a Lean evaluation error (exit 2) with lean's text", () => {
-    const r = script("scripts/test262-subset.mjs", [], { FAKE_BUILD_OK: "1" })
+    const r = building("scripts/test262-subset.mjs", [], { FAKE_BUILD_OK: "1" })
     expect(r.code).toBe(2)
     expect(r.stderr).toContain("test262-subset: the Lean driver failed:\nerror: <test262-driver>/T262Driver.lean:1:0: unknown module prefix")
   })
