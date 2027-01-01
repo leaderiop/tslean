@@ -28,6 +28,7 @@ import { ctxSpan, isDiagnostic, typeResolverOf } from "./lowered.ts"
 import type { Lowered } from "./lowered.ts"
 import { refuseAddedIterator, refuseForeignCallee } from "./member-sources.ts"
 import { lowerMathKeyedCall } from "./math-call.ts"
+import { memberSymbols } from "./member-symbols.ts"
 import { errorClassConstructorOrigin, esConstructorOrigin, esGlobalFunctionOrigin, esGlobalName } from "./origins.ts"
 import { provenPresent } from "./present.ts"
 import { qualifiedText } from "./syntax.ts"
@@ -332,8 +333,9 @@ function lowerProgramCall(ctx: LowerContext, site: CallSite): Lowered {
   // `Struct.get(S, "make")("a")` runs what the function of the library handed out, which may be code of the program (T-P6-801).
   const giver = callee.kind === SyntaxKind.CallExpression ? calledName(ctx.adapter, callee) : undefined
   if (giver !== undefined) return refuseExpr(ctx, "TSL-E213", callee, `what \`${giver.name}\` of effect/${giver.module} gives is called, and what that runs is not known`)
-  const member = callee.kind === SyntaxKind.PropertyAccessExpression || callee.kind === SyntaxKind.ElementAccessExpression ? certain(() => ctx.adapter.symbolAt(callee)) : undefined
-  const declared = member === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(member))
-  const method = declared?.kind === SyntaxKind.MethodSignature || declared?.kind === SyntaxKind.MethodDeclaration ? declared : undefined
+  // A method by its name or by a key (`a["m"]()`): kept in a local first, it would lose its `this`.
+  const method = memberSymbols(ctx, callee)
+    .map((member) => certain(() => ctx.adapter.primaryDeclaration(member)))
+    .find((declared) => declared?.kind === SyntaxKind.MethodSignature || declared?.kind === SyntaxKind.MethodDeclaration)
   return refuseExpr(ctx, "TSL-E213", callee, calleeForm(ctx.sf, callee, method) ?? "callee does not resolve to a local or a collected declaration")
 }

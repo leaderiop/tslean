@@ -84,6 +84,9 @@ export function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   return refuseEffectName(ctx, node, shorthand) ?? refuseExpr(ctx, "TSL-E213", node, unresolvedDetail(ctx, node, shorthand, `identifier ${text}`))
 }
 
+/** The files of TypeScript's library that declare what a browser or Windows provides (`console`), and not the language. */
+const HOST_LIBRARY = /\/lib\.(?:dom|webworker|scripthost)\.[^/]*$/i
+
 /** Why a reference resolves to nothing the program holds: an ambient value
  * (declared in a `.d.ts` or with `declare`: the library or the host provides it, its value is
  * not in the program), the global object, the content of a JSON file, a local outside its TSIR scope (a binding read from
@@ -93,7 +96,7 @@ export function unresolvedDetail(ctx: LowerContext, node: Node, shorthand: Node 
   const symbol = at === undefined ? undefined : certain(() => ctx.adapter.canonicalSymbol(at))
   const paths = symbol === undefined ? [] : ctx.adapter.declarationPaths(symbol)
   if (paths.length > 0 && paths.every((path) => path.endsWith(".d.ts"))) {
-    if (paths.some(isEsLibraryPath)) return `${what} names an ambient declaration of the standard library: the model does not have it`
+    if (paths.some((path) => isEsLibraryPath(path) && !HOST_LIBRARY.test(path))) return `${what} names an ambient declaration of the standard library: the model does not have it`
     return `${what} names an ambient declaration (a .d.ts value the host provides): its value is not in the program`
   }
   if (symbol !== undefined && paths.length === 0 && ctx.adapter.symbolName(symbol) === "globalThis") return `${what} is the global object: the model has none, so name the value itself`

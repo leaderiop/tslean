@@ -195,11 +195,6 @@ const isNil = (x: TsirExpr): boolean => (x.k === "lit" && x.value === null) || (
 /** May a value be read twice, with one answer and no effect? */
 const readTwice = (x: TsirExpr): boolean => x.k === "var" || (x.k === "field" && readTwice(x.obj))
 
-/** Why the model does not compare an operand of `<`, `<=`, `>`, `>=` whose other operand is not also a number (T-P6-20),
- * or `undefined` when it does: a string (`string`, a string literal, a string enum), a number, or a union of primitive
- * members that are all strings or numbers (T-P6-08), through aliases. ECMA-262 IsLessThan (§7.2.13) on two strings
- * compares their code units and otherwise converts both with ToNumeric; on a boolean, a bigint, `undefined`, `null` or an
- * object (ToPrimitive calls its `valueOf`) it is not modelled. */
 /** The operand that keeps an arithmetic operator from two numbers. */
 function arithmeticOperand(ctx: LowerContext, left: TsirType, right: TsirType): string {
   const types = typeTable(declarations(ctx.types))
@@ -212,6 +207,11 @@ function arithmeticOperand(ctx: LowerContext, left: TsirType, right: TsirType): 
   return "an operand whose type does not map"
 }
 
+/** Why the model does not compare an operand of `<`, `<=`, `>`, `>=` whose other operand is not also a number (T-P6-20),
+ * or `undefined` when it does: a string (`string`, a string literal, a string enum), a number, or a union of primitive
+ * members that are all strings or numbers (T-P6-08), through aliases. ECMA-262 IsLessThan (§7.2.13) on two strings
+ * compares their code units and otherwise converts both with ToNumeric; on a boolean, a bigint, `undefined`, `null` or an
+ * object (ToPrimitive calls its `valueOf`) it is not modelled. */
 function relOperandRefusal(ctx: LowerContext, type: TsirType): string | undefined {
   if ("code" in type) return "an operand whose type does not map"
   const types = typeTable(declarations(ctx.types))

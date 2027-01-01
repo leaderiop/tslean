@@ -45,7 +45,7 @@ function memberSymbol(ctx: LowerContext, node: Node): SymbolRef | undefined {
 
 /** The properties the member access `node` may read: {@link memberSymbol}'s, or each one a key of a union of literals names
  * (`t[k]` with `k: "a" | "b"`, T-P6-224). */
-function memberSymbols(ctx: LowerContext, node: Node): readonly SymbolRef[] {
+export function memberSymbols(ctx: LowerContext, node: Node): readonly SymbolRef[] {
   const one = memberSymbol(ctx, node)
   if (one !== undefined || node.kind !== SyntaxKind.ElementAccessExpression) return one === undefined ? [] : [one]
   const view = node as unknown as { readonly expression: Node; readonly argumentExpression: Node }

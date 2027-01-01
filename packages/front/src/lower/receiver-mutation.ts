@@ -577,6 +577,9 @@ const atLine = (at: TsirExpr): string => `at line ${at.span.line}`
 /** Why a value that another name may hold is not updated: the end of each reason that says so. */
 const SHARED = "a local is updated in place only while no other name can hold its value"
 
+/** Why a local that a function inside the body uses is not updated in place. */
+const fromInside = (at: TsirExpr): string => `a function inside the body uses it ${atLine(at)}: ${SHARED}`
+
 /** Why an update that is no statement of its own, or that no local has, is not carried. */
 function keptUpdate({ ref: { owner, member } }: WriteCall, call: CallNode): string {
   if (!isRebindable(owner, member)) return `the model has this update only for a new value without a name: write it where the value is made${owner === "Array" ? ` (\`[...xs].${member}(…)\`)` : ""}`
@@ -599,6 +602,10 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
   const bar = (local: string, why: string): void => {
     if (!bad.has(local)) bad.set(local, why)
   }
+  /** The reason of an inner function goes before what its use of the local is: written another way there, it is refused again. */
+  const barUse = (local: string, frame: Frame, at: TsirExpr, why: string): void => {
+    bar(local, declared.has(local) && declared.get(local) !== frame ? fromInside(at) : why)
+  }
   const placeRoot = (place: Place): string => (place.k === "local" ? String(place.local) : placeRoot(place.base))
   const visitStmts = (stmts: readonly TsirStmt[], frame: Frame, inFinally: boolean): void => {
     for (const s of stmts) visitStmt(s, frame, inFinally)
@@ -606,7 +613,7 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
   const visitStmt = (s: TsirStmt, frame: Frame, inFinally: boolean): void => {
     const rebind = rebindableStatement(s) ?? takingInitialiser(s)
     if (rebind !== undefined) {
-      if (inFinally) bar(rebind.local, `it is updated in a \`finally\` block ${atLine(rebind.call)}, after a \`return\` may have handed it out`)
+      if (inFinally) barUse(rebind.local, frame, rebind.call, `it is updated in a \`finally\` block ${atLine(rebind.call)}, after a \`return\` may have handed it out`)
       candidates.push({ call: rebind.call, local: rebind.local, frame })
       for (const arg of rebind.call.args) visitExpr(arg, frame)
       return
@@ -685,7 +692,7 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
     }
     const bare = localOf(e)
     if (bare !== undefined) {
-      bar(bare, `it is used as a whole ${atLine(e)}: a local is updated in place only while the function reads parts of it and no other name can hold its value`)
+      barUse(bare, frame, e, `it is used as a whole ${atLine(e)}: a local is updated in place only while the function reads parts of it and no other name can hold its value`)
       return
     }
     if (e.k === "field" || e.k === "index") {
@@ -700,7 +707,7 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
       const receiver = localOf(e.receiver)
       if (receiver !== undefined) {
         if (isReceiverRead(e)) occurrences.push({ local: receiver, frame, at: e })
-        else bar(receiver, writeCallOf(e) === undefined ? `a call on it ${atLine(e)} may keep it or change it: ${SHARED}` : keptUpdate(writeCallOf(e)!, e))
+        else barUse(receiver, frame, e, writeCallOf(e) === undefined ? `a call on it ${atLine(e)} may keep it or change it: ${SHARED}` : keptUpdate(writeCallOf(e)!, e))
         for (const arg of e.args) visitExpr(arg, frame)
         return
       }
@@ -733,7 +740,7 @@ function judgeLocalBuilders(body: readonly TsirStmt[], fresh: FreshResults): Loc
   for (const { local, frame, at } of [...occurrences, ...candidates.map((c) => ({ ...c, at: c.call }))]) {
     // A value that the function did not make cannot be updated wherever it is used, so that reason goes before the others.
     if (!declared.has(local)) bad.set(local, `it does not start as a new value that the function made: ${SHARED}`)
-    else if (declared.get(local) !== frame) bar(local, `a function inside the body uses it ${atLine(at)}: ${SHARED}`)
+    else if (declared.get(local) !== frame) bar(local, fromInside(at))
   }
   // A `for…of` over the builder whose body updates it: JavaScript's iteration is live, the emitted one a snapshot.
   for (const { local, body: loop } of iterated) {

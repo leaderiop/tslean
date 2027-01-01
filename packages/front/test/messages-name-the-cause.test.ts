@@ -19,6 +19,8 @@ interface Row {
   /** A part of the old text, which no refusal of the program has any more. */
   readonly was: string
   readonly says: string
+  /** The libraries of the project, `ESNext` where nothing is said. */
+  readonly lib?: readonly string[]
   /** The files beside the program. */
   readonly files?: Readonly<Record<string, string>>
 }
@@ -56,6 +58,10 @@ const ROWS: readonly Row[] = [
   { name: "a push into a captured list", program: `${FN}  const ys: number[] = []\n  const g = (): number => ys.length\n  ys.push(n)\n  return g()\n}`, code: "TSL-E313", at: "4:3", was: "not a fresh temporary", says: `${PUSH}a function inside the body uses it at line 3` },
   { name: "a push into a list that a function inside asks for its presence", program: `${FN}  const ys: number[] = []\n  const g = (): boolean => !ys\n  ys.push(n)\n  return g() ? 0 : 1\n}`, code: "TSL-E313", at: "4:3", was: "not a fresh temporary", says: `${PUSH}a function inside the body uses it at line 3` },
   { name: "a push into a list that a function inside compares with null", program: `${FN}  const ys: number[] = []\n  const g = (): boolean => ys === null\n  ys.push(n)\n  return g() ? 0 : 1\n}`, code: "TSL-E313", at: "4:3", was: "not a fresh temporary", says: `${PUSH}a function inside the body uses it at line 3` },
+  { name: "a push from a callback without braces", program: "export function f(xs: readonly number[]): number {\n  const ys: number[] = []\n  xs.forEach((x) => ys.push(x))\n  return ys.length\n}", code: "TSL-E313", at: "3:21", was: "a statement of its own", says: `${PUSH}a function inside the body uses it at line 3` },
+  { name: "a push from a callback with braces", program: "export function f(xs: readonly number[]): number {\n  const ys: number[] = []\n  xs.forEach((x) => { ys.push(x) })\n  return ys.length\n}", code: "TSL-E313", at: "3:23", was: "a statement of its own", says: `${PUSH}a function inside the body uses it at line 3` },
+  { name: "a list that a function inside hands out", program: `${FN}  const ys: number[] = []\n  const g = (): number[] => ys\n  ys.push(n)\n  return g().length\n}`, code: "TSL-E313", at: "4:3", was: "as a whole", says: `${PUSH}a function inside the body uses it at line 3` },
+  { name: "a push in a `finally` of a function inside", program: `${FN}  const ys: number[] = []\n  const g = (): number => {\n    try { return n } finally {\n      ys.push(n)\n    }\n  }\n  return g()\n}`, code: "TSL-E313", at: "5:7", was: "after a `return` may have", says: `${PUSH}a function inside the body uses it at line 5` },
   { name: "a push whose result is used", program: `${FN}  const ys: number[] = []\n  return ys.push(n)\n}`, code: "TSL-E313", at: "3:10", was: "not a fresh temporary", says: `${PUSH}the update at line 3 is part of a larger expression` },
   { name: "a push into a value that has another name", program: "export function f(xs: number[]): number {\n  const ys = xs\n  ys.push(1)\n  return ys.length\n}", code: "TSL-E313", at: "3:3", was: "not a fresh temporary", says: `${PUSH}it does not start as a new value that the function made` },
   { name: "a push into such a value that is used as a whole too", program: "export function f(xs: number[]): number[] {\n  const ys = xs\n  ys.push(1)\n  const zs = ys\n  return zs\n}", code: "TSL-E313", at: "3:3", was: "it is used as a whole", says: `${PUSH}it does not start as a new value that the function made` },
@@ -71,12 +77,18 @@ const ROWS: readonly Row[] = [
   { name: "a generic that calls itself at more and more types", program: "export function f<T>(x: T, n: number): number {\n  if (n > 9) return f(x, 0)\n  return n <= 0 ? 0 : f([x], n - 1)\n}\nexport const g = (n: number): number => f(1, n)", code: "TSL-E122", at: "1:1", was: "type arguments and", says: "the last by the call at line 3" },
   { name: "a generic default export without a name", files: { "b.ts": 'import id from "./a.js"\nexport const g = (n: number): number => id(n)' }, program: "export default function <T>(x: T): T { return x }", code: "TSL-E122", at: "1:1", was: "type-argument tuple and", says: "it has no name, so no call is known to be of it: give it one" },
   { name: "a value of the standard library", program: "export const f = (): unknown => Intl", code: "TSL-E213", at: "1:33", was: "the host provides", says: "identifier Intl names an ambient declaration of the standard library: the model does not have it" },
+  { name: "a value of the browser", lib: ["es2024", "dom"], program: "export const f = (): unknown => console", code: "TSL-E213", at: "1:33", was: "declaration of the standard library", says: "identifier console names an ambient declaration (a .d.ts value the host provides)" },
+  { name: "a value of a worker", lib: ["es2024", "webworker"], program: "export const f = (): unknown => navigator", code: "TSL-E213", at: "1:33", was: "declaration of the standard library", says: "identifier navigator names an ambient declaration (a .d.ts value the host provides)" },
+  { name: "a value of the language beside the library of the browser", lib: ["es2024", "dom"], program: "export const f = (): unknown => Intl", code: "TSL-E213", at: "1:33", was: "the host provides", says: "identifier Intl names an ambient declaration of the standard library" },
   { name: "a value of a declaration file of the project", files: { "h.d.ts": "declare const HOST: number" }, program: "export const f = (): number => HOST", code: "TSL-E213", at: "1:32", was: "the model does not have it", says: "identifier HOST names an ambient declaration (a .d.ts value the host provides)" },
   { name: "the global object", program: "export const f = (): unknown => globalThis", code: "TSL-E213", at: "1:33", was: "does not resolve", says: "identifier globalThis is the global object" },
   { name: "the content of a JSON file, where it is read", files: { "c.json": '{ "n": 1 }' }, program: 'import c from "./c.json"\nexport const f = (): number => c.n', code: "TSL-E213", at: "2:32", was: "does not resolve", says: "identifier c names the content of a JSON file: the model does not read it" },
   { name: "the content of a JSON file", files: { "c.json": '{ "n": 1 }' }, program: 'import c from "./c.json"\nexport const f = (): number => c.n', code: "TSL-E242", at: "1:1", was: "expression statement", says: "the content of a JSON file: the model does not read it" },
   { name: "a method of an interface", program: "export interface M { run(n: number): number }\nexport const f = (m: M): number => m.run(1)", code: "TSL-E213", at: "2:36", was: "does not resolve", says: "a call of a method: `m.run` is chosen by the value when the program runs: declare a field that holds a function" },
   { name: "a method of a class", program: "class A {\n  readonly n: number\n  constructor(n: number) { this.n = n }\n  m(): number { return this.n }\n}\nexport const f = (a: A): number => a.m()", code: "TSL-E213", at: "6:36", was: "does not resolve", says: "a call of a method: `a.m` is chosen by the value when the program runs: write a function that takes the instance" },
+  { name: "a method of a class by a key", program: "class A {\n  readonly n: number\n  constructor(n: number) { this.n = n }\n  m(): number { return this.n }\n}\nexport const f = (a: A): number => a[\"m\"]()", code: "TSL-E213", at: "6:36", was: "in a local first", says: "a call of a method: `a[\"m\"]` is chosen by the value when the program runs: write a function that takes the instance" },
+  { name: "a method of an interface by a key", program: "export interface M { run(n: number): number }\nexport const f = (m: M): number => m[\"run\"](1)", code: "TSL-E213", at: "2:36", was: "in a local first", says: "a call of a method: `m[\"run\"]` is chosen by the value when the program runs: declare a field that holds a function" },
+  { name: "one of two methods by a key", program: "export interface M { a(n: number): number; b(n: number): number }\nexport const f = (m: M, k: \"a\" | \"b\"): number => m[k](1)", code: "TSL-E213", at: "2:50", was: "in a local first", says: "a call of a method: `m[k]` is chosen by the value" },
   { name: "a method of the base class", program: "class A { m(): number { return 1 } }\nexport class B extends A { m(): number { return super.m() + 1 } }", code: "TSL-E213", at: "2:49", was: "does not resolve", says: "a call of a method of the base class: `super.m`" },
   { name: "a call of what a call returns", program: "export const f = (g: () => () => number): number => g()()", code: "TSL-E213", at: "1:53", was: "does not resolve", says: "a call of the value of an expression: `g()`: keep the function in a local first" },
   { name: "a statement without a form", program: "export {}\ndebugger", code: "TSL-E242", at: "2:1", was: "SyntaxKind", says: "the statement `debugger` at module level runs when the module loads" },
@@ -103,10 +115,10 @@ const TAKEN: readonly (readonly [string, string])[] = [
   ["a handler without a name", `export function f(n: number): string {\n  try {\n    if (n > 1) throw new Error("a")\n    return "b"\n  } catch {\n    return "c"\n  }\n}`],
 ]
 
-async function read(program: string, files: Readonly<Record<string, string>> = {}): Promise<readonly { readonly code: string; readonly message: string; readonly hint?: string | undefined; readonly span: { readonly line: number; readonly column: number } }[]> {
+async function read(program: string, files: Readonly<Record<string, string>> = {}, lib: readonly string[] = ["ESNext"]): Promise<readonly { readonly code: string; readonly message: string; readonly hint?: string | undefined; readonly span: { readonly line: number; readonly column: number } }[]> {
   const dir = mkdtempSync(join(tmpdir(), "tsl-messages-"))
   try {
-    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", lib: ["ESNext"], strict: true, noUncheckedIndexedAccess: true, types: [], module: "esnext", moduleResolution: "bundler", resolveJsonModule: true }, include: ["*.ts"] }))
+    writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "esnext", lib, strict: true, noUncheckedIndexedAccess: true, types: [], module: "esnext", moduleResolution: "bundler", resolveJsonModule: true }, include: ["*.ts"] }))
     for (const [file, text] of Object.entries({ ...files, "a.ts": program })) {
       mkdirSync(dirname(join(dir, file)), { recursive: true })
       writeFileSync(join(dir, file), text)
@@ -118,8 +130,8 @@ async function read(program: string, files: Readonly<Record<string, string>> = {
 }
 
 describe("a refusal names its cause (T-P6-330)", () => {
-  it.each(ROWS)("$name", async ({ program, files, code, at, was, says }) => {
-    const found = await read(program, files)
+  it.each(ROWS)("$name", async ({ program, files, lib, code, at, was, says }) => {
+    const found = await read(program, files, lib)
     expect(found.map((d) => `${d.code} ${d.span.line}:${d.span.column}`)).toContain(`${code} ${at}`)
     expect(found.find((d) => d.code === code && `${d.span.line}:${d.span.column}` === at)!.message).toContain(says)
     expect(found.filter((d) => `${d.message} ${d.hint ?? ""}`.includes(was))).toEqual([])
