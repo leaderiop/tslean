@@ -1244,9 +1244,7 @@ const FORMS: Record<FormId, CallForm> = {
       if (call.receiver === null || !isStrType(call.receiver)) return "the receiver is not a string value"
       if (call.args[0] === undefined || !isRegExpValueType(call.args[0])) return "a pattern that is not a regular expression"
       if (call.args[1] === undefined || !isStrType(call.args[1])) return "a replacement that is not a string (a function replacement runs user code per match)"
-      const pattern = call.argExprs?.[0]
-      const flags = pattern?.k === "libCall" && pattern.form === "RegExp.literal" ? pattern.args[1] : undefined
-      return flags?.k === "lit" && typeof flags.value === "string" && flags.value.includes("g")
+      return globalLiteralAtCall(call)
         ? undefined
         : "a `replaceAll` regular expression that is not a literal with the `g` flag at the call (without `g` the call throws a `TypeError`, ECMA-262 §22.1.3.20 step 2.b)"
     },
@@ -1628,13 +1626,17 @@ function isRegExpMatchListType(type: TsirType): boolean {
   return type.k === "array" && isRegExpMatchResultType({ k: "option", some: type.elem, none: "null" })
 }
 
+/** Whether `e` is a regular expression that is written there with the flag `g`. */
+export function isGlobalRegExpLiteral(e: TsirExpr | null | undefined): boolean {
+  const flags = e?.k === "libCall" && e.form === "RegExp.literal" ? e.args[1] : undefined
+  return flags?.k === "lit" && typeof flags.value === "string" && flags.value.includes("g")
+}
+
 /** Whether the regular-expression argument of a call is a literal at the call whose flags hold `g` (its `RegExp.literal`
  * expression, read from `argExprs`): the rule of the members that throw a `TypeError` without `g` (`replaceAll`,
  * `matchAll`). Absent argument expressions: no. */
 function globalLiteralAtCall(call: FormCall): boolean {
-  const pattern = call.argExprs?.[0]
-  const flags = pattern?.k === "libCall" && pattern.form === "RegExp.literal" ? pattern.args[1] : undefined
-  return flags?.k === "lit" && typeof flags.value === "string" && flags.value.includes("g")
+  return isGlobalRegExpLiteral(call.argExprs?.[0])
 }
 
 /** How a replacer function's parameter reads its argument (T-P6-73): `str` a `string` (the match, a capture that

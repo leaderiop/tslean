@@ -87,7 +87,7 @@ export const everyMatch = (): number => keyCount("aa".match(/a/g))
 export const split = (): number => keyCount("a-b".split(/-/))
 export const anotherValue = (v: unknown, s: string): number => (s.match(/a/) === null ? keyCount(v) : 0)
 
-// The model stops at the `in` of a list, so nothing is proven of it.
+// The model stops at the `in` of a list, so no answer of it is proven, and a theorem that rests on the stop has the boundary `stop-unseen`.
 export const ofIn = (): number => hasIndex("a".match(/a/))
 
 // The other ways to a list with further keys or to a hidden key, each refused for a reason of its own.

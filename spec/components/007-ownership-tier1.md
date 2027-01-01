@@ -1671,7 +1671,8 @@ every plain object in the value, however deep. For either question that is also 
 A read by key asks nothing of the prototype, and does not count, where
 
 - the key is written in the program and is a name of `Object.prototype` (`d["toString"]`): Node gives the inherited member of
-  every ordinary object, and the model stops, so that nothing is proven of it;
+  every ordinary object, and the model stops, so that no answer of it is proven, and a theorem that rests on
+  the stop has the boundary `stop-unseen` (EL-COMP-013 §3);
 - the key is an own key of the same dictionary: the key of an entry of `Object.entries(d)` or an element of `Object.keys(d)` (T-P6-786),
   in a `for…of` over it or in the callback of an array method on it, where neither `d` nor the entry or the element is given another
   value. The list is the call itself: one that is kept in a variable, sorted, filtered or joined first is not followed, nor is a key
@@ -1727,7 +1728,8 @@ that `Object.keys` gives. Node has values with more:
 
 TypeScript takes the first for a `readonly string[]` and the second for a `Record<string, number>`, so no cast is needed.
 `Object.keys` and `Object.values` of an `unknown` tell the first from the list of its elements, and `Object.hasOwn` tells both. `in` finds a
-hidden key of an object, and so does a read by key of a dictionary; at the `in` of a list the model stops, so nothing is proven of it.
+hidden key of an object, and so does a read by key of a dictionary; at the `in` of a list the model stops, so no answer of it is
+proven, and a theorem that rests on the stop has the boundary `stop-unseen` (EL-COMP-013 §3).
 
 *What the program makes is refused* (`TSL-E214`, at the call, `packages/front/src/own-keys.ts`): the result of `exec`, each list of
 `matchAll`, and the result of `match` unless its regular expression is written there with `g`, where that list can get to one of these three

@@ -66,6 +66,7 @@
     "packages/front/src/node-file.ts",
     "packages/front/src/node-syntax.ts",
     "packages/front/src/object-names.ts",
+    "packages/front/src/own-keys.ts",
     "packages/front/src/ownership/callers.ts",
     "packages/front/src/ownership/captures.ts",
     "packages/front/src/ownership/exact.ts",

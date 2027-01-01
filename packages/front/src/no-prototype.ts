@@ -18,7 +18,7 @@
  * `Object.create({ x: 1 })` is `1`. So a read by key counts beside the `in`, in the same entry. An object WITHOUT a prototype is read
  * right, so the ones the program makes are not refused for it. */
 import { exprParts, isUnknownType, metAgain, pushAll, programTypeTable, stmtParts, type Assumption, type Place, type SourceSpan, type TsirExpr, type TsirFunction, type TsirParam, type TsirProgram, type TsirStmt, type TsirType, walkStmts } from "@ts-lean/tsir"
-import { builtinCallOf, canonicalModelId, isDateValueType } from "@ts-lean/tsir/builtins"
+import { builtinCallOf, canonicalModelId, isDateValueType, isGlobalRegExpLiteral } from "@ts-lean/tsir/builtins"
 import type { LateRefusal } from "./diagnostics.ts"
 import { effectOnlyCalls } from "./registry/effect.ts"
 import { partsDeclared, partsWithin } from "./unknown-holders.ts"
@@ -40,20 +40,13 @@ const isObjectMember = (e: LibraryCall, member: "entries" | "keys" | "values" | 
   return ref?.owner === "Object" && ref.member === member && ref.placement === "static"
 }
 
-/** The flags of a regular expression that is written at its use; `undefined`: another one. */
-const flagsOf = (e: TsirExpr | null | undefined): string | undefined => {
-  if (e?.k !== "libCall" || e.form !== "RegExp.literal") return undefined
-  const flags = e.args[1]
-  return flags?.k === "lit" && typeof flags.value === "string" ? flags.value : undefined
-}
-
 /** Whether `e` makes a list with the further own keys `index`, `input` and `groups`, or a list of such lists: `exec`, `matchAll`, and a `match`
  * unless its regular expression is written there with `g` (RegExpBuiltinExec, ECMA-262 §22.2.7.2, steps 23 to 33). */
 const makesListWithKeys = (e: LibraryCall): boolean => {
   const ref = builtinCallOf(e)?.ref
   if (ref?.placement !== "instance") return false
   if (ref.owner === "RegExp") return ref.member === "exec"
-  return ref.owner === "String" && (ref.member === "matchAll" || (ref.member === "match" && flagsOf(e.args[0])?.includes("g") !== true))
+  return ref.owner === "String" && (ref.member === "matchAll" || (ref.member === "match" && !isGlobalRegExpLiteral(e.args[0])))
 }
 
 /** Does the call hand the function it is given first an element of its receiver, first? */
@@ -412,7 +405,8 @@ export class Ways {
     }
     const [of] = e.args
     if (of === undefined) return
-    // The model stops at `k in v` of a list, so nothing is proven of it.
+    // The model stops at `k in v` of a list, so no answer of it is proven, and a theorem that rests on the stop has the
+    // boundary `stop-unseen` (EL-COMP-013 §3).
     if (this.#followed === "objects" && e.k === "libCall" && e.model === REFLECT_HAS) this.#ask(of, "in", e.span, within)
     // Of a dictionary they are answered as Node does: a hidden key is in neither list, and `Object.hasOwn` of one is refused.
     if (!isUnknownType(of.type)) return

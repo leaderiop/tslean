@@ -20,9 +20,8 @@ import { entriesOf, hidden, Ways } from "./no-prototype.ts"
 /** The id prefix of the entry of a value from outside whose own keys can be asked. */
 export const OWN_KEYS_PREFIX = "a:own-keys."
 
-const NAMES = [["keys", "`Object.keys`"], ["values", "`Object.values`"], ["hasOwn", "`Object.hasOwn`"]] as const
 type Asked = ReturnType<Ways["asked"]>
-const placesOf = (asked: Asked): readonly string[] => NAMES.flatMap(([by, name]) => (asked[by].length === 0 ? [] : [`the ${name} at ${asked[by].join(", ")}`]))
+const placesOf = (asked: Asked): readonly string[] => Object.entries(asked).flatMap(([by, at]) => (by === "in" || by === "key" || at.length === 0 ? [] : [`the \`Object.${by}\` at ${at.join(", ")}`]))
 
 /** The declarations of `program` that make a list with further own keys which a question about its keys can get. */
 export function ownKeyRefusals(program: TsirProgram): readonly LateRefusal[] {

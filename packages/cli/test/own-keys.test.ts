@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
 import { CALLERS_ID } from "../src/caller-inputs.ts"
+import { STOP_UNSEEN_BOUNDARY } from "../src/claims.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
@@ -83,8 +84,10 @@ describe("own keys that the model does not hold (T-P6-839)", () => {
     expect(report.assumptions.find((a) => a.id === entry)?.statement).toContain(given[0] === hidden ? "no own key of it is hidden (not enumerable)" : given[0] === match ? "no own key but its elements and `length`" : "has a method of its own")
   })
 
-  it("the model stops at the `in` of a list, which needs no entry", () => {
-    expect(report.theorems.find((t) => t.name === "OwnProofs.stops_at_in")?.status, printed).toBe("PROVEN")
+  it("the model stops at the `in` of a list, which needs no entry: the theorem that rests on the stop says so itself", () => {
+    const theorem = report.theorems.find((t) => t.name === "OwnProofs.stops_at_in")
+    expect(theorem?.status, printed).toBe("PROVEN")
+    expect(theorem?.boundaries).toContain(STOP_UNSEEN_BOUNDARY)
   })
 
   it("the entry of the callers says it of a method, also for an `unknown`", () => {
