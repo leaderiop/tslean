@@ -302,6 +302,21 @@ describe("a constant handed to code nobody shows (T-P6-467)", () => {
     expect(await said("const K = { x: /a/g }")).toMatch(/does not run that code$/)
     expect(await said("const make = () => ({ x: 1 })\nconst K = make()")).toMatch(/does not run that code$/)
   })
+
+  // It is refused for its form, which is what the user reads. What the row asks is that the analysis, which has a refusal of its own for it,
+  // ends, and that no copy is named: `[...default]` is no program.
+  it.each([
+    ["an arrow", "(n: number): number => n + 1"],
+    ["an object", "{ x: 1 }"],
+    ["a list", "[1, 2]"],
+    ["a call", "Object.freeze([1, 2])"],
+    ["a conditional", "Math.random() > 2 ? { x: 1 } : { x: 2 }"],
+    ["a class", "class { static x = 1 }"],
+  ])("a default export without a name can be handed on: %s", async (_what, value) => {
+    const e = await extract(write({ "src/k.ts": `export default ${value}\n`, "src/a.ts": `import K from "./k.ts"\n${from("on, put")}export function reg(): void { ${REFUSED} on((o) => { o.x = 2 }) }\n${go("put(K as any)")}` }))
+    expect(e.outcomes.filter((o) => o.decl.includes("src/k.ts")).map((o) => o.status)).toEqual(["refused"])
+    expect(e.program.diagnostics.filter((d) => d.message.includes("gets a copy"))).toEqual([])
+  })
 })
 
 describe("a function of a package whose code was read (T-P6-467)", () => {

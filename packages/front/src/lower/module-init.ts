@@ -3720,8 +3720,9 @@ class ModuleInitAnalysis {
   private wayOut(unit: Unit, handed: boolean): string {
     const read = this.differs.get(unit.key)
     const differs = read === undefined ? "" : `. ${read.what} is not the code that was read (${read.differs}), so it counts as unknown`
-    if (!handed) return differs
-    const { name } = unit.node as unknown as { readonly name: Node }
+    const { name } = unit.node as unknown as { readonly name?: Node }
+    // `export default { … }` has no name that a copy could be made by.
+    if (!handed || name === undefined) return differs
     const copy = this.holdsPrimitives(name) ? `[...${unit.name}]` : this.flat(name) ? `{ ...${unit.name} }` : undefined
     return copy === undefined ? differs : `${differs}. Code that gets a copy, \`${copy}\`, cannot write ${unit.name} through it`
   }
