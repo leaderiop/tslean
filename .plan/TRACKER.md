@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 142 |
-| `claimed` | 19 |
+| `claimed` | 18 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
-| `review` | 2 |
-| `done` | 1122 |
+| `review` | 0 |
+| `done` | 1125 |
 | `dropped` | 37 |
 | **total** | **1338** |
 
@@ -815,7 +815,7 @@ Sizes: S = 641, M = 535, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-339](phases/P6-generality/tasks/T-P6-339-exactness-of-a-union-of-scalars.md) | `JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: "a" \| "b"`, `x: string \| number` | front | S |  | T-P6-297, T-P6-301 |  | `done` | obj-O1 |
 | [T-P6-340](phases/P6-generality/tasks/T-P6-340-tag-of-a-decoded-record.md) | `JSON.parse(s) as A` decodes a record without its tag: a text with `"_tag":"Q"`, or with no tag, is the variant `A` in Lean, a silent wrong value | translate | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-340 |
 | [T-P6-341](phases/P6-generality/tasks/T-P6-341-spread-of-a-variant.md) | The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws | translate | S |  | T-P6-243, T-P6-360, T-P6-274 |  | `done` | obj-O5 |
-| [T-P6-342](phases/P6-generality/tasks/T-P6-342-flow-sites-of-an-effect-row.md) | The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused | translate | S |  | T-P6-243, T-P6-258, T-P6-806 |  | `claimed` | obj-O9 |
+| [T-P6-342](phases/P6-generality/tasks/T-P6-342-flow-sites-of-an-effect-row.md) | The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused | translate | S |  | T-P6-243, T-P6-258, T-P6-806, T-P6-812 |  | `done` | obj-O9 |
 | [T-P6-343](phases/P6-generality/tasks/T-P6-343-body-of-an-effect-callback.md) | A callback of an Effect row with a block body, a default, a pattern or a name (`Effect.map(e, f)`) is refused TSL-E500 | translate | S |  | T-P6-258 |  | `done` | obj-O5 |
 | [T-P6-344](phases/P6-generality/tasks/T-P6-344-list-built-by-a-callback.md) | A list built by a callback of the library is known by its type alone: `bs.map((b) => ({ a: 0, ...(b !== undefined ? { b } : {}) }))` is refused at records with no tag | front | S |  | T-P6-297 |  | `done` | obj-O5 |
 | [T-P6-345](phases/P6-generality/tasks/T-P6-345-locate-a-quoted-name.md) | A failed proof that names a generic instance is reported with no TypeScript declaration | evidence | S |  | — |  | `done` | obj-O9 |
@@ -1279,8 +1279,8 @@ Sizes: S = 641, M = 535, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-806](phases/P6-generality/tasks/T-P6-806-a-schema-that-one-release-of-effect-refuses.md) | A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says | front | M | ★ | T-P6-802 |  | `done` | obj-O9 |
 | [T-P6-807](phases/P6-generality/tasks/T-P6-807-a-brand-of-effect-is-recognised-by-the-adapter.md) | A brand of Effect is recognised by a file path: not from a folder of another name, and from a release that we do not support too | front | S | ★ | T-P6-803 |  | `done` | obj-O7-rev-421 |
 | [T-P6-808](phases/P6-generality/tasks/T-P6-808-three-answers-computed-more-cheaply.md) | Three places compute the same answer with much less processor time | process | M | ★ | — |  | `done` | obj-O3 |
-| [T-P6-809](phases/P6-generality/tasks/T-P6-809-a-schema-from-the-fields-of-another-without-some.md) | A schema made from the fields of another without some of them (`mapFields` with `Struct.omit`) is refused TSL-E401 | front | S | ★ | T-P6-806, T-P6-810 |  | `review` | obj-O1-rev-430 |
-| [T-P6-810](phases/P6-generality/tasks/T-P6-810-a-schema-that-is-read-from-a-table.md) | A schema that is read from a table, whose entries a function of the program makes, is refused with the table (TSL-E217) | front | S | ★ | T-P6-806 |  | `review` | obj-O1-rev-430 |
+| [T-P6-809](phases/P6-generality/tasks/T-P6-809-a-schema-from-the-fields-of-another-without-some.md) | A schema made from the fields of another without some of them (`mapFields` with `Struct.omit`) is refused TSL-E401 | front | S | ★ | T-P6-806, T-P6-810 |  | `done` | obj-O1-rev-430 |
+| [T-P6-810](phases/P6-generality/tasks/T-P6-810-a-schema-that-is-read-from-a-table.md) | A schema that is read from a table, whose entries a function of the program makes, is refused with the table (TSL-E217) | front | S | ★ | T-P6-806 |  | `done` | obj-O1-rev-430 |
 | [T-P6-811](phases/P6-generality/tasks/T-P6-811-a-getter-reached-through-an-intersection-is-no-field.md) | A getter that an intersection reaches is a plain field in the model: two reads count as equal, and in Node they are not | front | S | ★ | T-P6-807 |  | `done` | obj-O7-rev-421 |
 | [T-P6-812](phases/P6-generality/tasks/T-P6-812-a-new-object-of-a-class-is-not-exact-at-an-interface.md) | A new object of a class counts as one without further keys: a method or a getter that the class has is read through an interface, and Lean gives the value of an absent field | front | S | ★ | — |  | `done` | obj-O9 |
 | [T-P6-813](phases/P6-generality/tasks/T-P6-813-a-variant-leaves-the-getter-of-its-class-out.md) | A class with a getter is refused as a member of a union or of an intersection even where nobody reads the getter, while the class alone is accepted without it | front | M |  | T-P6-811, T-P6-812 |  | `claimed` | obj-O7-rev-421 |
