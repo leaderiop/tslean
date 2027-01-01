@@ -24,6 +24,10 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/006-jsnum-semantics.md"
   - "spec/changes/CCR-EL-855.md"
+  - "packages/drt/test/fixtures/date-zones/input.ts"
+  - "packages/translate/test/recorded/**"
+  - "proof/TsLeanProofs/Generality/B/TempoProofs.lean"
+  - ".plan/reports/P6-generality-b.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

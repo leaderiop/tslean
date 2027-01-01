@@ -27,6 +27,13 @@ touches:
   - "tests/memory-scope.test.ts"
   - "tests/run-generators.test.ts"
   - "tests/test-record.test.ts"
+  - "scripts/gate-together.mjs"
+  - "scripts/new-worktree.mjs"
+  - "packages/translate/test/support/throw-free.ts"
+  - "packages/front/src/trust.ts"
+  - "packages/front/test/empty-tuple.test.ts"
+  - "packages/front/test/sibling-declarators.test.ts"
+  - "packages/front/test/values-of-an-instance.test.ts"
 kpis: []
 adrs: []
 evidence: []

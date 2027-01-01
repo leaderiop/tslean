@@ -24,6 +24,12 @@ touches:
   - "vitest.config.ts"
   - ".plan/mutation-scope.json"
   - "tests/mutation-scope.test.ts"
+  - "packages/cli/test/support/every-step.ts"
+  - "packages/cli/test/support/verify-run.ts"
+  - "packages/cli/test/verify.test.ts"
+  - "scripts/check-lean-seam.mjs"
+  - "lean/TsLeanJudge.lean"
+  - "packages/cli/src/lean/judge-built.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
