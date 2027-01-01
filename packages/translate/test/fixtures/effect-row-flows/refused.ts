@@ -171,3 +171,11 @@ export const classReturned = (l: N): Effect.Effect<number> =>
     }),
     (x: O) => x.z ?? 7,
   )
+export const classReturnedFirst = (l: N): Effect.Effect<number> =>
+  Effect.map(
+    Effect.map(Effect.succeed(l.n), (k): N => {
+      if (k > 0) return new Getter(k)
+      return { n: 1 }
+    }),
+    (x: O) => x.z ?? 7,
+  )

@@ -59,7 +59,7 @@ describe("what a row of Effect is given (T-P6-342)", () => {
 
   it("is refused where it may have a key that its type does not name, which Node reads", async () => {
     const node = await exportsOf(REFUSED)
-    expect(Object.keys(node).length).toBe(51)
+    expect(Object.keys(node).length).toBe(52)
     for (const [name, run] of Object.entries(node)) {
       expect(Effect.runSync(run({ _tag: "A", n: 1, in: { n: 1, z: 99 }, z: 99 }) as Effect.Effect<unknown>), name).toBe(99)
       expect({ name, ...status.get(`v:${REFUSED}#${name}`) }).toMatchObject({ name, status: "refused", codes: ["TSL-E305"] })

@@ -16,7 +16,7 @@ describe("a further key of what a row of Effect hands over (T-P6-342)", () => {
     expect(refused.filter((o) => /\/(input|classes)\.ts#/.test(o.decl))).toEqual([])
     expect([functionsOf("input.ts").length, functionsOf("classes.ts").length]).toEqual([33, 3])
     const inRefused = refused.filter((o) => o.decl.startsWith(`v:${DIR}/refused.ts#`))
-    expect(inRefused.length).toBe(51)
+    expect(inRefused.length).toBe(52)
     expect(inRefused.filter((o) => o.codes.join() !== "TSL-E305")).toEqual([])
     expect(refused.filter((o) => o.decl.startsWith(`v:${DIR}/keys.ts#`)).map((o) => [o.decl.split("#")[1], o.codes])).toEqual([["keysOfLocal", ["TSL-E305"]], ["keysOfResult", ["TSL-E305"]]])
   })
