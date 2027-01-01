@@ -10,7 +10,8 @@
  * DEPTH. The kernel evaluates a value when something needs it, and only as far as that takes. It nests for each element of a list that
  * a callback builds (`map`: 4000 elements pass, 4500 are `(kernel) deep recursion detected`), and for each operation put off on a value
  * (`t = t.trim()` in a loop: 440 pass, 460 fail). It does not nest along a `for…of`, a `reduce`, a search or a chain of statements:
- * 16000 elements pass. Nor does it along a length: 250000 pass.
+ * 16000 elements pass. A text is the exception: its units are first put into code points, from the last to the first. Nor does it nest
+ * along a length: 250000 pass.
  *
  * An operation is PUT OFF on its operands unless it has to know them whole to answer ({@link SETTLED}): that it is monadic says nothing.
  * `t + 1` checks that `t`, `1` and their sum are safe integers, so the sum it answers is a number the kernel has. `Math.max(t, 1)`,
@@ -62,7 +63,8 @@ export const DEPTH_BUDGET = 5600
 export const FRAME_DEPTH = 10
 /** A nested block, or the branch of a short-circuit form. */
 export const BLOCK_DEPTH = 5
-/** An element of a list that is built behind the elements after it: `map`, `filter`, `sort()`, `JSON.stringify`. */
+/** An element of a list that is built behind the elements after it: `map`, `filter`, `sort()`, `JSON.stringify`; a unit of a
+ * text that a `for…of` goes through (4000 pass, 4300 do not, T-P6-230). */
 export const BUILD_DEPTH = 2
 /** The depth of an operation that has to know its operands whole to answer, and answers a value the kernel has: nothing is put off on it. */
 export const SETTLED = null
@@ -93,20 +95,19 @@ export const ARGUMENT_DEPTH = 8
 export const SEED_DEPTH = 12
 /** `Math.abs`, `Math.sign`, `Number.isInteger` and the other tests of the kind of a number. */
 export const KIND_DEPTH = 7
-/** The longest text a run may read, in bytes of its UTF-8 encoding. The kernel goes further, and no form that reads a text nests with
- * its length (8000 units pass in each, T-P6-227): what is left of the limit is the translator's (T-P6-236). No `maxRecDepth` is raised
- * in the emission: the kernel replay of the audit (`packages/cli/src/lean/kernel-audit.ts`) has the default one. */
-export const TEXT_LIMIT = 1200
 /** What the kernel's work on the texts of a run is counted in: steps along a list of code units, 0.26 thousand heartbeats each
  * (Lean 4.34.0, texts of varied characters: a repeated one is cheaper, since the kernel evaluates equal terms once, T-P6-222). A copy
  * of a unit, or its comparison in a search, is one step; a byte of a text read, decoded from a literal of up to `TEXT_PIECE` bytes
  * (`print.ts`) and gone through by the form that reads it, is {@link BYTE_COST}; a unit two keys share is {@link KEY_COST}. */
 export const BYTE_COST = 40
 export const KEY_COST = 2
-/** The most steps one run may take over texts: those of 10000 bytes read. It is about 105 thousand heartbeats, half of the
- * `maxHeartbeats` (200000) Lean gives a declaration, past which it rejects it. */
+/** The most steps one run may take over texts: those of 10000 bytes read, in one text or in many. It is about 105 thousand heartbeats,
+ * half of the `maxHeartbeats` (200000) Lean gives a declaration, past which it rejects it. One text has no limit of its own: no form
+ * that reads one nests with its length, but a `for…of` ({@link BUILD_DEPTH}), and each takes at most 112 thousand heartbeats over a text
+ * of 9900 bytes (T-P6-236). No `maxRecDepth` is raised in the emission: the kernel replay of the audit
+ * (`packages/cli/src/lean/kernel-audit.ts`) has the default one. */
 export const TEXT_BUDGET = 10_000 * BYTE_COST
 /** Test-only: the control of `constant-initialiser-17.test.ts`. With `enabled` false {@link checkConstant} answers
  * `completes` for everything, which is the emission before T-OUT-17: the test elaborates it in real Lean to prove every
  * refusal of the run is a computation Lean does fail, and every emission one it completes. Never set outside tests. */
-export const reference = { enabled: true, depthBudget: DEPTH_BUDGET, workBudget: WORK_BUDGET, textLimit: TEXT_LIMIT, textBudget: TEXT_BUDGET }
+export const reference = { enabled: true, depthBudget: DEPTH_BUDGET, workBudget: WORK_BUDGET, textBudget: TEXT_BUDGET }

@@ -1,4 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
+import type { TsirExpr } from "@ts-lean/tsir"
 import { indentBlock } from "../emission.ts"
 import { jsStringTerm } from "../print.ts"
 
@@ -45,18 +46,36 @@ export const JOIN_RUN = 32
 
 /** The terms `items`, at least one, joined in order by the associative operator `join`. More than {@link JOIN_RUN} are split in
  * halves, so the depth of the term grows with the logarithm of their number; `run` writes a part that is not split. */
-function joined(items: readonly string[], join: (left: string, right: string) => string, run: (items: readonly string[]) => string): string {
+function joined<T>(items: readonly T[], join: (left: T, right: T) => T, run: (items: readonly T[]) => T): T {
   if (items.length <= JOIN_RUN) return run(items)
   const half = Math.ceil(items.length / 2)
   return join(joined(items.slice(0, half), join, run), joined(items.slice(half), join, run))
 }
 
+/** The parts of a concatenation. One that starts with a concatenation (`a + b + c`) takes its parts for its own, which gives the
+ * same term and one list for {@link joined} to split. */
+export function concatenated(expr: Extract<TsirExpr, { readonly k: "strConcat" }>): readonly TsirExpr[] {
+  // From the last parts to the first. A template has any number of parts: they are never the arguments of one call.
+  const groups: (readonly TsirExpr[])[] = []
+  let e = expr
+  for (;;) {
+    const first = e.parts[0]
+    if (first?.k !== "strConcat") return [...groups, e.parts].reverse().flat()
+    groups.push(e.parts.slice(1))
+    e = first
+  }
+}
+
+/** The texts `parts`, at least one, joined by `append` in the order in which the concatenation of them is emitted. The reference run
+ * counts the copies by it (`model-run/expr/str-concat.ts`). */
+export function inAppendOrder<T>(parts: readonly T[], append: (left: T, right: T) => T): T {
+  const nested = (items: readonly T[]): T => items.reduce((l, r) => append(l, r))
+  return flatChains.enabled ? joined(parts, append, nested) : nested(parts)
+}
+
 /** The concatenation of the texts `parts`. */
 export function appended(parts: readonly string[]): string {
-  if (parts.length === 0) return jsStringTerm("")
-  const append = (l: string, r: string): string => `(TsLean.JsString.append ${l} ${r})`
-  const nested = (items: readonly string[]): string => items.reduce(append)
-  return flatChains.enabled ? joined(parts, append, nested) : nested(parts)
+  return parts.length === 0 ? jsStringTerm("") : inAppendOrder(parts, (l, r) => `(TsLean.JsString.append ${l} ${r})`)
 }
 
 /** Does one of `tests`, at least one, hold? As halves of more than {@link JOIN_RUN}, whose runs are lists: Lean's compiler makes a

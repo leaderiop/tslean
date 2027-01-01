@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { BYTE_COST, KEY_COST, TEXT_BUDGET, TEXT_LIMIT, reference, runConstant } from "../src/model-run.ts"
+import { BYTE_COST, KEY_COST, TEXT_BUDGET, reference, runConstant } from "../src/model-run.ts"
 import { TEXT_PIECE, jsStringTerm, utf8Length } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
@@ -22,12 +22,15 @@ import { below } from "../../../tests/support/random.ts"
 const recorded = recordings(import.meta.url)
 
 /** T-P6-222: a module constant that reads a long text. Its proof is evaluated by Lean's kernel, which unfolds a literal byte by byte,
- * so a text of up to `TEXT_LIMIT` bytes is Node's value in Lean in every form that reads one, and a longer one is a located refusal.
- * The two fixtures are one program at two lengths of its texts, written by `source`, and what each says of the text budget. The
- * texts are of varied characters: the kernel evaluates equal terms once, so a repeated character hides what a text costs. */
+ * so what a run reads has a budget, `TEXT_BUDGET`: within it a constant is Node's value in Lean in every form that reads a text, and
+ * past it a located refusal. One text may take the whole budget (T-P6-236). The two fixtures are one program at two lengths of its
+ * texts, written by `source`, and what each says of the budget. The texts are of varied characters: the kernel evaluates equal terms once, so a repeated character hides what a text costs. */
 
 const DIR = "packages/translate/test/fixtures/constant-long-text"
 const file = (name: string): string => `${DIR}/${name}.ts`
+
+/** The bytes of the texts that every form reads. */
+const LONG = 1200
 
 /** Each form that reads a text, over the constant `A` that holds `text`. The value of every one needs a bind. */
 function readers(A: string, text: string): readonly (readonly [string, string, string])[] {
@@ -74,12 +77,12 @@ const KINDS: readonly (readonly [string, string, number])[] = [["ascii", "abcdef
 
 /** `RUN.split(<n × "a" + "b">)`, over 1200 × "a": the search compares the `n` units at each position of the text and finds nothing. */
 const search = (n: number): string => `RUN.split(${JSON.stringify(`${"a".repeat(n)}b`)}).length`
-const RUN = `export const RUN: string = ${JSON.stringify("a".repeat(TEXT_LIMIT))}`
+const RUN = `export const RUN: string = ${JSON.stringify("a".repeat(LONG))}`
 
 /** A template of `parts` parts and 1200 bytes, no two the same: each part is appended to a copy of those before it. */
 function template(parts: number): string {
-  const each = varied(TEXT_LIMIT)
-  const size = TEXT_LIMIT / parts
+  const each = varied(LONG)
+  const size = LONG / parts
   return `\`${Array.from({ length: parts / 2 }, (_, i) => `${each.slice(2 * i * size, (2 * i + 2) * size - 1)}\${PART}`).join("")}\``
 }
 
@@ -114,12 +117,17 @@ function source(sizes: readonly number[], kindSize: number, more: readonly strin
   return `${lines.join("\n")}\n`
 }
 
-/** The texts of `KINDS` are at the limit; the others leave room for the four units `JSON.stringify` adds. */
-const INPUT = source([200, TEXT_LIMIT - 4], TEXT_LIMIT, [
+const INPUT = source([200, LONG - 4], LONG, [
   // Just below `TEXT_BUDGET`, by a search; and a concatenation whose copies take three times the reading of its text.
   `export const searched: number = ${search(325)} + 1`,
   'export const PART: string = "-"',
   `export const joined: number = ${template(200)}.length + 1`,
+  // One text, or two, that take the whole budget, of each kind; and the digits of one.
+  ...KINDS.map(([name, alphabet, bytes]) => `export const ${name}Longest: number = ${JSON.stringify(varied(Math.floor(9990 / bytes), alphabet))}.length + 1`),
+  `export const equalLongest: number = ${JSON.stringify(varied(4990))} === ${JSON.stringify(varied(4990))} ? 1 + 1 : 0`,
+  `export const digitsLongest: number = Number("${"0".repeat(5000)}12") + 1`,
+  // As many parts as bytes: halves of halves, each of which copies its first half.
+  `export const joinedByte: number = ${template(LONG)}.length + 1`,
   // Declarations and locals spelled like the words of the proof, `(by decide +kernel)`.
   "export const kernel: number = 1",
   "export function decide(by: number): number {",
@@ -127,9 +135,10 @@ const INPUT = source([200, TEXT_LIMIT - 4], TEXT_LIMIT, [
   "}",
   "export const proofWords: number = [3].map((decide) => decide + 2).map((kernel) => kernel + 1).length + decide(2)",
 ])
-/** Past the limit; past the budget by one unit more in the separator, and by far. */
+/** Past a budget of `LONG` bytes, which a test sets; past the real one by one unit more in the separator, by one byte of one text, and by far. */
 const REFUSED = source([2000], 2400, [
   `export const searched: number = ${search(326)} + 1`,
+  `export const tooLong: number = ${JSON.stringify(varied(10001))}.length + 1`,
   `export const searchedFourTimes: number = ${[600, 601, 602, 603].map(search).join(" + ")} + 1`,
 ])
 
@@ -159,19 +168,27 @@ describe("a constant that reads a long text (T-P6-222)", () => {
     expect(outcome.status).toBe(0)
   })
 
-  it("past the limit is refused at the constant, in every form, and a text that is only passed on is not", async () => {
+  const MODEL = "TSL-E502: has an initialiser that leaves the verified model when the module loads: "
+  const refusals = (mod: TsirModule): Record<string, string> =>
+    Object.fromEntries([...translate([mod]).declarations.values()].flatMap((o) => (o.status === "refused" ? [[o.id.replace(/^.*#/, ""), `${o.code}: ${o.detail}`]] : [])))
+  const PAST = ["searched", "tooLong", "searchedFourTimes"]
+
+  it("past the budget is refused at the constant; a text of 2400 bytes is not, in any form", async () => {
+    expect(refusals(await extracted("refused"))).toEqual(Object.fromEntries(PAST.map((name) => [name, `${MODEL}${OVER_BUDGET}`])))
+  })
+
+  it("is counted in every form, and a text that is only passed on is not", async () => {
     const mod = await extracted("refused")
-    const { declarations } = translate([mod])
-    const refused = Object.fromEntries([...declarations.values()].flatMap((o) => (o.status === "refused" ? [[o.id.replace(/^.*#/, ""), `${o.code}: ${o.detail}`]] : [])))
-    const why = (bytes: number): string => `it reads a text of ${bytes} bytes, where the translator leaves a text of at most ${TEXT_LIMIT} bytes to Lean's kernel`
-    const model = "TSL-E502: has an initialiser that leaves the verified model when the module loads: "
-    const own = (bytes: number): string => `${model}${why(bytes)}`
-    expect(refused).toEqual({
-      ...Object.fromEntries(readers("", "").map(([name]) => [`${name}2000`, own(2000)])),
-      ...Object.fromEntries(KINDS.map(([name]) => [`${name}Length`, own(2400)])),
-      readsPure: `TSL-E502: has an initialiser that reads \`pureLength\`, which is not proven to have a value Lean computes: ${why(2000)}`,
-      ...Object.fromEntries(["searched", "searchedFourTimes"].map((name) => [name, `${model}${OVER_BUDGET}`])),
-    })
+    reference.textBudget = LONG * BYTE_COST
+    try {
+      const why = OVER_BUDGET.replace("10000", String(LONG))
+      expect(refusals(mod)).toEqual({
+        ...Object.fromEntries([...readers("", "").map(([name]) => `${name}2000`), ...KINDS.map(([name]) => `${name}Length`), ...PAST].map((name) => [name, `${MODEL}${why}`])),
+        readsPure: `TSL-E502: has an initialiser that reads \`pureLength\`, which is not proven to have a value Lean computes: ${why}`,
+      })
+    } finally {
+      reference.textBudget = TEXT_BUDGET
+    }
   })
 
   it("control: Lean rejects a constant over the budget when it is emitted unchecked", { timeout: 900000 }, async () => {
@@ -270,6 +287,10 @@ describe("the text a run goes through", () => {
     ["`${a}${b}${c}`.length", field(concat(x(5), x(3), x(2)), "length"), b(10, 5 + 8)],
     ["(a + (b + c)).length", field(concat(x(5), concat(x(3), x(1))), "length"), b(9, 3 + 5)],
     ["((a + b) + c).length", field(concat(concat(x(5), x(3)), x(2)), "length"), b(10, 5 + 8)],
+    // 33 parts are two terms, of 17 and of 16 parts, and the first is copied before the second.
+    ["a concatenation of 32 parts", field(concat(...Array.from({ length: 32 }, () => x(1))), "length"), b(32, (31 * 32) / 2)],
+    ["a concatenation of 33 parts", field(concat(...Array.from({ length: 33 }, () => x(1))), "length"), b(33, (16 * 17) / 2 + (15 * 16) / 2 + 17)],
+    ["a concatenation of none", field(concat(), "length"), 0],
     ["a concatenation of one part", field(concat(x(5)), "length"), b(5)],
     ["a concatenation of a number and nils", field(concat(lit(10), lit(true), undef(), { k: "lit", type: { k: "null" }, value: null } as unknown as TsirExpr), "length"), b(19, 2 + 6 + 15)],
     ["a concatenation compared", eq(concat(x(5), x(3)), x(8)), b(16, 5 + 5)],
@@ -367,9 +388,9 @@ describe("the text a run goes through", () => {
     expect(["\u007f", "\u0080", "߿", "ࠀ", "퟿", "", "￿", "😀", "􏿿", ""].map(length)).toEqual([1, 2, 2, 3, 3, 3, 3, 4, 4, 0].map((n) => b(n)))
     expect(length("\ud800")).toBe(b(2))
   })
-  it("the limits: one text, and the texts of a run", () => {
-    expect(reads(field(x(TEXT_LIMIT), "length"))).toBe(b(TEXT_LIMIT))
-    expect(reads(field(x(TEXT_LIMIT + 1), "length"))).toBe(`fails: it reads a text of ${TEXT_LIMIT + 1} bytes, where the translator leaves a text of at most ${TEXT_LIMIT} bytes to Lean's kernel`)
+  it("the budget: one text may take it whole, or many together", () => {
+    expect(reads(field(x(10000), "length"))).toBe(TEXT_BUDGET)
+    expect(reads(field(x(10001), "length"))).toBe(`fails: ${OVER_BUDGET}`)
     const lengths = (n: number, last: number): TsirExpr => arrayOf(...Array.from({ length: n }, () => field(x(1000), "length")), field(x(last), "length"))
     expect(reads(lengths(10, 0))).toBe(TEXT_BUDGET)
     expect(reads(lengths(10, 1))).toBe(`fails: ${OVER_BUDGET}`)

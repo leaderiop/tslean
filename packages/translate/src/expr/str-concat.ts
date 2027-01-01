@@ -6,7 +6,7 @@ import { decided, raw } from "../leandoc.ts"
 import { jsStringTerm, leanStringLiteral } from "../print.ts"
 import { refuse } from "../refusal.ts"
 import type { DeclarationScope } from "../scope.ts"
-import { appended } from "./flat-chains.ts"
+import { appended, concatenated } from "./flat-chains.ts"
 
 /* String concatenation, and the text of one part of it. */
 
@@ -24,20 +24,6 @@ export function emitStrConcat(expr: Extract<TsirExpr, { readonly k: "strConcat" 
     return `(TsLean.JsString.ofUtf16 ${bound.name})`
   })
   return { bindings, doc: raw(appended(parts)) }
-}
-
-/** The parts of a concatenation. One that starts with a concatenation (`a + b + c`) takes its parts for its own, which gives the
- * same term and one list for {@link joined} to split. */
-function concatenated(expr: Extract<TsirExpr, { readonly k: "strConcat" }>): readonly TsirExpr[] {
-  // From the last parts to the first. A template has any number of parts: they are never the arguments of one call.
-  const groups: (readonly TsirExpr[])[] = []
-  let e = expr
-  for (;;) {
-    const first = e.parts[0]
-    if (first?.k !== "strConcat") return [...groups, e.parts].reverse().flat()
-    groups.push(e.parts.slice(1))
-    e = first
-  }
 }
 
 /** A part of a string concatenation as a `JsString` (ECMA-262 §7.1.17

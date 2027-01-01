@@ -77,9 +77,7 @@ export class Counters {
   /** The run reads the text `v`, if it is one. */
   read(v: Value): void {
     if (typeof v !== "string") return
-    const bytes = utf8Length(v)
-    if (bytes > reference.textLimit) throw new Fail(`it reads a text of ${bytes} bytes, where the translator leaves a text of at most ${reference.textLimit} bytes to Lean's kernel`)
-    this.reads(bytes * BYTE_COST + (this.joined.get(v) ?? 0))
+    this.reads(utf8Length(v) * BYTE_COST + (this.joined.get(v) ?? 0))
   }
 
   /** The kernel takes `steps` over texts. */

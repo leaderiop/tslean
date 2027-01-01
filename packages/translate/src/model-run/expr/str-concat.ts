@@ -1,4 +1,5 @@
 import type { TsirExpr, Walk } from "@ts-lean/tsir"
+import { concatenated, inAppendOrder } from "../../expr/flat-chains.ts"
 import { DEFER_DEPTH, READ_DEPTH } from "../costs.ts"
 import { ev } from "../evaluation.ts"
 import { showNum } from "../numbers.ts"
@@ -10,10 +11,12 @@ import type { Frame, Scope, Value } from "../values.ts"
 
 /** A concatenation of texts. */
 
+/** A part, or what some of them are joined to, and how many operations nest in its term. */
+interface Joined { readonly text: string; readonly levels: number }
+
 export function* evalStrConcat(run: Run, e: Extract<TsirExpr, { readonly k: "strConcat" }>, scope: Scope, fr: Frame): Walk<Value> {
-  // The emission's own order (`expr.ts`): the parts are appended from the left, each to all of those before it.
-  let out = ""
-  for (const part of e.parts) {
+  const texts: Joined[] = []
+  for (const part of concatenated(e)) {
     const v = yield* ev(run, part, scope, fr)
     // Another value is a choice of texts, each read from its Lean literal.
     if (typeof v !== "string" && !isNum(v)) run.defer(READ_DEPTH)
@@ -27,8 +30,11 @@ export function* evalStrConcat(run: Run, e: Extract<TsirExpr, { readonly k: "str
     else if (v === null) text = "null"
     else if (typeof v === "object" && v.k === "big") text = v.v.toString()
     else throw new Undecided("a string concatenation of an object")
-    out = run.join(out, text)
+    texts.push({ text, levels: 0 })
   }
-  run.defer(DEFER_DEPTH)
-  return out
+  if (texts.length === 0) return ""
+  const { text, levels } = inAppendOrder(texts, (l, r) => ({ text: run.join(l.text, r.text), levels: Math.max(l.levels, r.levels) + 1 }))
+  // A level is put off on the ones below it.
+  run.defer(DEFER_DEPTH * Math.max(levels, 1))
+  return text
 }

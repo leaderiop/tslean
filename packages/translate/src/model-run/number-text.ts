@@ -4,7 +4,7 @@ import { fail } from "./stops.ts"
 
 /** `lean/TsLean/Global.lean` (T-P6-18): `parseInt`, `parseFloat` and `Number(s)` (`StringToNumber`) over the exact
  * decimal, mirrored definition by definition so the verdict is the one Lean's kernel reaches. The kernel computes a power of two
- * numerals natively up to an exponent of 2^24, and a power here has at most the exponent of a text of `TEXT_LIMIT` digits: none is
+ * numerals natively up to an exponent of 2^24, and a power here has at most the exponent of the digits of one text, which `TEXT_BUDGET` bounds: none is
  * out of its reach. The digit and white-space scans read the whole argument, once (`Counters.read`). */
 
 const OVERFLOW_BOUND = 2n ** 1024n

@@ -512,7 +512,7 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
  * the computation completes normally (the run is `some`). The kernel evaluates it (`by decide +kernel`, which adds no axiom):
  * the elaborator (`rfl`) stops at its recursion limit, at a text of some 100 units (T-P6-222). Every other binding initialiser
  * is refused (`TSL-E502`), naming why. The reference run refuses, located at the constant, what that proof would reject
- * (`0.1 + 0.2`, `Math.floor(1.5)`, a product past 2^53 - 1, a text past `model-run/costs.ts#TEXT_LIMIT`), which used to make the
+ * (`0.1 + 0.2`, `Math.floor(1.5)`, a product past 2^53 - 1, texts past `model-run/costs.ts#TEXT_BUDGET`), which used to make the
  * whole module fail to elaborate; it never supplies the value, so a disagreement with Lean stays loud. */
 export function emitConstant(constant: TsirModule["constants"][number], program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ConstantEmission {
   const names = lean.forDeclaration(constant.id as string)

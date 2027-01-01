@@ -2,7 +2,7 @@ import { UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { Place, TsirExpr, TsirStmt, Walk } from "@ts-lean/tsir"
 import { namedType, namesCarrier, tagOfPlace } from "../expr.ts"
 import { isOptionType } from "../types.ts"
-import { BLOCK_DEPTH, NODE_COST } from "./costs.ts"
+import { BLOCK_DEPTH, BUILD_DEPTH, NODE_COST } from "./costs.ts"
 import { question } from "./questions.ts"
 import { ev } from "./evaluation.ts"
 import { indexRead } from "./expr/index-read.ts"
@@ -120,13 +120,20 @@ function* stmt(run: Run, s: TsirStmt, scope: Scope, fr: Frame): Walk<Completion>
     }
     case "forOf": {
       const iterable = yield* ev(run, s.iterable, scope, fr)
-      const items = isArr(iterable) ? iterable.a : isSet(iterable) ? iterable.a : undefined
+      if (typeof iterable === "string") {
+        // Counted before its elements are made: it may be too long for that. The units are put into code points from the last to the
+        // first (`expr/iteration.ts#codePoints`), each behind those after it.
+        run.read(iterable)
+        run.walk(iterable.length)
+        run.note(fr.depth + Math.max(run.deferred, run.unread) + BUILD_DEPTH * iterable.length)
+      }
+      const items = isArr(iterable) || isSet(iterable) ? iterable.a : typeof iterable === "string" ? [...iterable] : undefined
       if (isSet(iterable)) run.keyed(iterable)
-      if (items === undefined) throw new Undecided("`for…of` over a value that is neither an array nor a set")
+      if (items === undefined) throw new Undecided("`for…of` over a value that is neither an array, a set nor a text")
       if (s.label !== null && labelledJumpFromNestedLoop(s.body, s.label, false)) {
         throw new Fail("a `for…of` left by a labelled `break`/`continue` of a nested loop is a `TsLean.Loop.run`, which Lean's evaluator does not reduce")
       }
-      // The elements of a set (strings, numbers, booleans) are of one type: nothing narrows them.
+      // The elements of a set (strings, numbers, booleans) and of a text are of one type: nothing narrows them.
       const elem = s.iterable.type.k === "array" ? s.iterable.type.elem : undefined
       // The loop goes through the list, so a constant is evaluated here.
       const held: Held = { deferred: run.deferred, unread: 0 }

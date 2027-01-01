@@ -317,6 +317,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/literal-of-many-elements.test.ts",
   "packages/translate/test/concatenation-of-many-parts.test.ts",
   "packages/translate/test/constant-long-text.test.ts",
+  "packages/translate/test/constant-loops-over-a-text.test.ts",
   "packages/translate/test/cross-module-ref.test.ts",
   "packages/translate/test/derived-instance-names.test.ts",
   "packages/translate/test/derived-field-names.test.ts",

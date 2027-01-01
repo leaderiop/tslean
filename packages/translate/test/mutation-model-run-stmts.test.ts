@@ -85,7 +85,12 @@ describe("for…of", () => {
   it("iterates an array or a set", () => {
     expect(sum(nums(1, 2, 3))).toBe(`6`)
     expect(sum(libCall("Set.new:array", null, nums(4, 4, 5)))).toMatch(/^9$/)
-    expect(sum(lit(1))).toBe("undecided: `for…of` over a value that is neither an array nor a set")
+    expect(sum(lit(1))).toBe("undecided: `for…of` over a value that is neither an array, a set nor a text")
+  })
+  it("iterates a text by its code points", () => {
+    const joined = (text: string) => body([letOf("s", lit("")), forOf("x", lit(text), [assign(L("s"), { k: "strConcat", parts: [local("x"), lit("|"), local("s")], type: { k: "str" }, span: lit(0).span } as never)], null), ret(local("s"))])
+    expect(joined("a😀b")).toBe(`"b|😀|a|"`)
+    expect(joined("")).toBe(`""`)
   })
   it("break, continue and return, unlabeled or naming this loop", () => {
     const stop = (c: number) => ifOf(num("eq", local("x"), lit(c)), [brk()])

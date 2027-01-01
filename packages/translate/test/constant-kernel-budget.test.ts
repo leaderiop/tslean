@@ -542,6 +542,9 @@ describe("the depth a run counts", () => {
     ["`String(-t) === \"1\" ? 1 : 2`", perStep(lit(1), (t) => cond(eqOf(textOf(num("neg", t)), lit("1")), lit(1), lit(2))), 0],
     // A text.
     ["`t + \"a\"`", perStep(lit(""), (t) => at({ k: "strConcat", parts: [t, lit("a")] }, STR)), DEFER_DEPTH],
+    // Each level of a concatenation is put off on the one below: 15 of 16 parts, and 16 and one of 33, which are two halves.
+    ["a template of 16 parts", perStep(lit(""), (t) => at({ k: "strConcat", parts: [t, ...Array.from({ length: 15 }, () => lit("a"))] }, STR)), 15 * DEFER_DEPTH],
+    ["a template of 33 parts", perStep(lit(""), (t) => at({ k: "strConcat", parts: [t, ...Array.from({ length: 32 }, () => lit("a"))] }, STR)), 17 * DEFER_DEPTH],
     ["`String(t)`", perStep(lit("a"), (t) => ({ ...libCall("globalThis.String", null, t), type: STR }) as TsirExpr), KEEP_DEPTH],
     ...(["trim", "trimStart", "trimEnd"] as const).map((member) => [`\`t.${member}()\``, perStep(lit("a"), (t) => ({ ...libCall(`String.${member}`, t), type: STR }) as TsirExpr), READ_DEPTH] as const),
     ["`t === \"a\" ? \"b\" : \"a\"`", perStep(lit("a"), (t) => cond(eqOf(t, lit("a")), lit("b"), lit("a"))), READ_DEPTH + BRANCH_DEPTH],

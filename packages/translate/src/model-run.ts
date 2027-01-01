@@ -21,7 +21,7 @@ export {
   PARSE_COST, ARGUMENT_COST, SORT_NUMBER_COST, SORT_TEXT_COST, SORT_UNIT_COST, SORT_PAIR_COST, TERM_COST, TERM_BIND_COST,
   DEPTH_BUDGET, FRAME_DEPTH, BLOCK_DEPTH, BUILD_DEPTH, SETTLED, KEEP_DEPTH, FIELD_DEPTH, DEFER_DEPTH,
   BRANCH_DEPTH, TEST_DEPTH, READ_DEPTH, LENGTH_DEPTH, INDEX_DEPTH, SLICE_DEPTH, ARGUMENT_DEPTH, SEED_DEPTH,
-  KIND_DEPTH, TEXT_LIMIT, BYTE_COST, KEY_COST, TEXT_BUDGET, reference,
+  KIND_DEPTH, BYTE_COST, KEY_COST, TEXT_BUDGET, reference,
 } from "./model-run/costs.ts"
 export type { Num } from "./model-run/numbers.ts"
 export { numberOf } from "./model-run/numbers.ts"
@@ -44,7 +44,7 @@ export { show } from "./model-run/values.ts"
  *  - `completes`: every operation it ran is inside the model and the kernel has the steps and the depth to finish it;
  *  - `fails`: the run reaches a model failure (a `failModel` row: `nonIntegral`, `unsafeNumber`,
  *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), an uncaught `throw`, or it nests deeper than
- *    {@link DEPTH_BUDGET}, takes more steps than {@link WORK_BUDGET}, or more over texts than {@link TEXT_BUDGET}, or reads a text past {@link TEXT_LIMIT};
+ *    {@link DEPTH_BUDGET}, takes more steps than {@link WORK_BUDGET}, or more over texts than {@link TEXT_BUDGET};
  *  - `undecided`: the run meets a form this evaluation has no row for. The caller refuses it as well: a constant is emitted
  *    only when it is PROVEN to complete;
  *  - `blocked`: the run reads a constant whose own run fails or is undecided (T-P6-209). When that constant is refused, so is
