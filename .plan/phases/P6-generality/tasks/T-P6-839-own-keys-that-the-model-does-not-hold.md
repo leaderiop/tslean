@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/test/no-prototype.test.ts"
   - "packages/front/test/own-keys.test.ts"
+  - "packages/front/test/dictionary-prototype.test.ts"
   - "packages/front/test/fixtures/own-keys/**"
   - "packages/translate/test/recorded/**"
   - "packages/cli/src/caller-inputs.ts"
