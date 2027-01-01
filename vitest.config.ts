@@ -551,6 +551,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/named-unknown-list.test.ts",
   "packages/translate/test/unknown-inside-literals.test.ts",
   "packages/translate/test/unchecked-element-as-unknown.test.ts",
+  "packages/translate/test/unchecked-element-in-a-literal.test.ts",
   "packages/translate/test/unknown-element-nil-test.test.ts",
   "packages/translate/test/taken-nilable-elements.test.ts",
   "packages/translate/test/undefined-initialised-local.test.ts",

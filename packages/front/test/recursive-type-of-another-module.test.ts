@@ -241,7 +241,7 @@ describe("a recursive type of another module (T-P6-413)", () => {
     ["bad", `type Bad is refused by its module ${DIR}/declines.ts: `],
     ["hb", `type HoldsBad is refused by its module ${DIR}/declines.ts: `],
     ["plain", `type Plain is refused by its module ${DIR}/declines.ts: `],
-    ["cyc", `recursive type A of ${DIR}/cycle-a.ts, a module on a cycle of modules whose types name each other`],
+    ["cyc", `recursive type A of ${DIR}/cycle-a.ts, a module on a cycle of modules whose types name each other: put the types of the cycle in one module`],
     ["roleOfNumber", `recursive instantiation of the generic Role of another module (${DIR}/tree.ts)`],
   ])("%s: the refusal at the use names the module", async (name, message) => {
     expect(await messageOf(name)).toContain(message)

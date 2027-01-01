@@ -3,14 +3,17 @@ import type { ArrayItem, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node } from "../../tsapi.ts"
 import { mapType } from "../../types.ts"
+import type { CheckerType } from "../../types.ts"
+import { staticPropertyKey } from "../../literal-text.ts"
 import { unionMembers } from "../../types/substitution.ts"
 import { findEmbeddedDiagnostic } from "../../types/codes.ts"
 import type { LowerContext } from "../context.ts"
-import { arrayElementType, suppliedElementType } from "./checker-types.ts"
+import { arrayElementType, indexSignaturesOf, propertyType, suppliedElementType } from "./checker-types.ts"
 import { resultAtItsPlace } from "./callback-place.ts"
 import { checkerContextualType, contextualType, demandingSite, isConstAssertion, isDiscarded } from "./demanded-type.ts"
-import { holderOf, isAssignment, isPartOfValue, takesTheValue, useOf } from "./syntax.ts"
+import { OBJECT_LITERAL_EXPRESSION, PROPERTY_ASSIGNMENT, contextualTypeIsTheRead, holderOf, isArgument, isAssertion, isAssignment, isPartOfValue, takesTheValue, useOf } from "./syntax.ts"
 import { UNKNOWN_LIST_TYPE, presentType } from "./type-facts.ts"
+import { same } from "../syntax-shape.ts"
 
 /* Values that land at an `unknown` place, or at the type their position demands (T-P6-204). */
 
@@ -74,6 +77,93 @@ export function landsUnread(ctx: LowerContext, node: Node): boolean {
     if (holder === undefined || (holder.kind !== SyntaxKind.ReturnStatement && !isPartOfValue(holder))) return true
   }
   return true
+}
+
+/** Does the value of `node`, an item of a literal or an arm of a conditional, land at a place typed `T | undefined` that stays one
+ * (T-P6-269)? What holds the value on its way there is lowered at the type of the place ({@link LANDED}), and two things could still
+ * read the checker's own type of it, which has no `undefined`. A name declared at a union is narrowed by what is stored in it: so a
+ * literal is not taken at a union of which a member says that the value is there ({@link staysAbsentIn}), nor a conditional alone at
+ * an assignment or a module constant. At a declaration inside a function each use of the name is judged (`absentElementType`). And a
+ * pattern reads the literal beside it, `const { v }: B = { v: xs[0] }`. */
+export function landsAbsent(ctx: LowerContext, node: Node): boolean {
+  if (demandingSite(ctx, node) === undefined) return false
+  let held = false
+  for (let at = node; ; ) {
+    const { site, parent } = valueUseOf(ctx, at)
+    const holder = holderOf(parent, site)
+    if (holder !== undefined) {
+      if (!held && holder.kind !== SyntaxKind.ConditionalExpression) {
+        if (!staysAbsentIn(ctx, holder, parent!, site)) return false
+        held = true
+      }
+      at = holder
+      continue
+    }
+    if (at === node || parent === undefined) return false
+    if (isAssertion(parent)) return true
+    if (parent.kind === SyntaxKind.VariableDeclaration) {
+      const { name } = parent as unknown as { readonly name: Node }
+      return name.kind === SyntaxKind.Identifier && (held || parent.parent?.parent?.parent?.kind !== SyntaxKind.SourceFile)
+    }
+    if (isAssignment(parent)) return held && !isLiteral((parent as unknown as { readonly left: Node }).left) && isDiscarded(ctx, parent)
+    if (!contextualTypeIsTheRead(parent, site)) return false
+    // A function without a result type is itself a value typed by what it returns.
+    const written = isArgument(parent, site) ? undefined : functionOf(parent)
+    if (written === undefined || !isPartOfValue(written)) return true
+    held = true
+    at = written
+  }
+}
+
+const isLiteral = (node: Node): boolean => node.kind === SyntaxKind.ArrayLiteralExpression || node.kind === OBJECT_LITERAL_EXPRESSION
+
+/** The function that the `return` or the body at `node` gives a result. */
+function functionOf(node: Node): Node | undefined {
+  let at: Node | undefined = node
+  while (at !== undefined && !FUNCTIONS.has(at.kind)) at = at.parent
+  return at
+}
+
+const FUNCTIONS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression, SyntaxKind.FunctionDeclaration, SyntaxKind.MethodDeclaration, SyntaxKind.GetAccessor, SyntaxKind.SetAccessor, SyntaxKind.Constructor])
+
+/** Does each type that the literal `holder` can be of, by its position, take `undefined` where `site` is, its item or the value of its
+ * property `member`? A union is narrowed to those of its members that the literal is assignable to, as the checker types it: one that
+ * another property of the literal does not fit (`kind: "a"`) is none. */
+function staysAbsentIn(ctx: LowerContext, holder: Node, member: Node, site: Node): boolean {
+  const context = checkerContextualType(ctx, holder)
+  const places = context === undefined ? [] : unionMembers(ctx.adapter, context)
+  const takes = (type: CheckerType | undefined): boolean => type !== undefined && (ctx.adapter.typeFacts(type).has("unknown") || certain(() => ctx.adapter.admitsUndefined(type)) === true)
+  if (holder.kind === SyntaxKind.ArrayLiteralExpression) {
+    const { elements } = holder as unknown as { readonly elements: readonly Node[] }
+    const index = elements.findIndex((element) => same(element, site))
+    const moved = elements.slice(0, index).some((element) => element.kind === SyntaxKind.SpreadElement)
+    return places.every((place) => {
+      const tuple = certain(() => ctx.adapter.typeFacts(place).has("tuple")) === true ? certain(() => ctx.adapter.tupleElements(place)) : undefined
+      if (tuple !== undefined) return moved ? tuple.every((element) => takes(element.type)) : takes(tuple[index]?.type)
+      const element = arrayElementType(ctx, place) ?? suppliedElementType(ctx, place)
+      return element === undefined || takes(element)
+    })
+  }
+  const properties = (holder as unknown as { readonly properties: readonly Node[] }).properties
+  const keyOf = (property: Node): string | undefined => ((name) => (name === undefined ? undefined : staticPropertyKey(ctx.sf, name)))((property as unknown as { readonly name?: Node }).name)
+  const typeIn = (place: CheckerType, key: string): CheckerType | undefined => {
+    const property = certain(() => ctx.adapter.properties(place)).find((each) => ctx.adapter.symbolName(each) === key)
+    return property === undefined ? indexSignaturesOf(ctx, place)[0]?.value : propertyType(ctx, property)
+  }
+  const fits = (place: CheckerType): boolean =>
+    properties.every((property) => {
+      if (property.kind !== PROPERTY_ASSIGNMENT || same(property, member)) return true
+      const key = keyOf(property)
+      const wanted = key === undefined ? undefined : typeIn(place, key)
+      const given = certain(() => ctx.adapter.typeAt((property as unknown as { readonly initializer: Node }).initializer))
+      return wanted === undefined || given === undefined || certain(() => ctx.adapter.isAssignable(given, wanted)) !== false
+    })
+  const key = keyOf(member)
+  if (key === undefined) return false
+  return places.every((place) => {
+    const type = typeIn(place, key)
+    return type === undefined || takes(type) || !fits(place)
+  })
 }
 
 /** The expressions lowered at the type their position demands, not at the checker's own type of them (T-P6-185): an object

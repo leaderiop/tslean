@@ -27,6 +27,7 @@ const SAME_AS_ON = [
   "inThen", "inElse", "afterReturn", "afterElse", "afterBothReturn", "afterThrow", "afterContinue", "afterBreak", "inSwitch", "conditional", "conditionalElse",
   "rightOfAnd", "rightOfOr", "literalTest", "typeofTest", "typeofUndefined", "orTest", "bothTest", "closure", "called", "present",
   "afterLongBlock", "templateTest", "numberTest", "trueTest", "falseTest", "provenTest", "honestElement", "honestAlias", "honestTest", "unknownElement",
+  "item",
 ]
 
 /** Extracted, and different from the flag-on TSIR for the stated reason. */
@@ -41,7 +42,7 @@ const EXTRACTED: Readonly<Record<string, string>> = {
 
 /** Each refused function, with the text at its located refusal. */
 const REFUSED: Readonly<Record<string, string>> = {
-  returnedElement: "x }", member: "x.length", optionalMember: "x?.a", arithmetic: "x + 1", elementArgument: "x) }", item: "x] }", shorthand: "x } }", orValue: "x ||",
+  returnedElement: "x }", member: "x.length", optionalMember: "x?.a", arithmetic: "x + 1", elementArgument: "x) }", orValue: "x ||",
   switchValue: "x) {", switchKind: "x) {", calledAbsent: "f(1)", calledOptional: "f?.(1)", closureElement: "x.length", patternElement: "y.length", aliasElement: "y.length",
   parameterElement: "a.length", fieldWrite: "x.n",
   rightOfNullish: "x }", afterElseOnly: "x.length", afterHalfLeaves: "x.length", afterOtherHalfLeaves: "x.length", whileTest: "x.length", rightOfEquals: "x.length",
@@ -109,13 +110,19 @@ describe("names bound to an index read, `noUncheckedIndexedAccess` off (T-P6-90)
     expect(located.map((d) => lines[line]!.slice(d.span.column - 1).startsWith(at))).toEqual([true])
   })
 
+  it("shorthand: extracted, as the record its place declares", () => {
+    // With the flag on the checker's own type of the literal has the option, and is kept.
+    expect(outcome(anyCode, "shorthand")).toMatchObject({ status: "extracted", codes: [] })
+    expect(text(anyCode, "shorthand")).toContain(`"fields":[{"name":"x","value":{"k":"var","ref":"l:x",${OPTION('{"k":"num"}')}}}]`)
+  })
+
   it("a write below a name: refused as with the flag on where a test proves it present, an update refused where none does", () => {
     for (const result of [off, on]) expect(outcome(result, "guardedWrite")).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
     expect(outcome(off, "fieldUpdate")).toMatchObject({ status: "refused", codes: ["TSL-E215"] })
   })
 
   it("the fixture's functions are exactly the listed ones and their callees", () => {
-    const listed = new Set([...SAME_AS_ON, ...Object.keys(EXTRACTED), ...Object.keys(REFUSED), "fieldUpdate", "guardedWrite", "orZero", "increment", "isTrue", "isString", "Box", "Nothing", "iso"])
+    const listed = new Set([...SAME_AS_ON, ...Object.keys(EXTRACTED), ...Object.keys(REFUSED), "shorthand", "fieldUpdate", "guardedWrite", "orZero", "increment", "isTrue", "isString", "Box", "Nothing", "iso"])
     expect([...off.outcomes, ...anyCode.outcomes].map((o) => o.decl.replace(/^.*#/, "")).filter((name) => !listed.has(name))).toEqual([])
   })
 

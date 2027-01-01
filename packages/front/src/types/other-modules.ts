@@ -118,7 +118,7 @@ export function refusedAtUse(ctx: TypeMapContext, type: CheckerType, at: Node, r
   if (refusal.code !== "TSL-E118") return refusal
   const { symbol, file } = homeOf(ctx, type)
   if (symbol === undefined || file === undefined || !caches(ctx).foreign.cyclic.has(file)) return refusal
-  return typeDiagnostic(ctx, "TSL-E118", at, `recursive type ${ctx.adapter.symbolName(symbol)} of ${spanOf(file, file, ctx.repoRoot).file}, a module on a cycle of modules whose types name each other`)
+  return typeDiagnostic(ctx, "TSL-E118", at, `recursive type ${ctx.adapter.symbolName(symbol)} of ${spanOf(file, file, ctx.repoRoot).file}, a module on a cycle of modules whose types name each other: put the types of the cycle in one module`)
 }
 
 /** The name that a type has, or the literal that spells it, and the file of its declaration. */

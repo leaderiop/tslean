@@ -73,6 +73,9 @@ const yes: boolean = "yes".length > 0
 export const constantTrue: L = { n: [1, 2].map((w) => w + 1), ...(yes ? { t: "b" } : { t: "a" }) }
 export const falseConstant: L = { n: [1, 2].map((w) => w + 1), ...(yes ? { t: "b" as string as "a" } : { t: "b" }) }
 export const readConstant = (k: number): string => `${showL(constantTrue)}${k}`
+// The tag is given twice, and the later one counts.
+export const constantTwice: V = { t: "a", n: [1, 2].map((w) => w + 1).length, ...(yes ? { t: "b" } : {}) }
+export const readTwice = (k: number): string => `${show(constantTwice)}${k}`
 // A claimed tag beside a source that may fail: a failure of the model where it is false.
 export const claimed = (k: number): string => show({ n: positive(k + 1, "n"), ...(x(k) ? { t: (y(k) ? "a" : "b") as string as "a" } : { t: "b" }) })
 

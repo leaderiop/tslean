@@ -26,7 +26,7 @@ describe("a tag that a conditional spread decides beside sources that may fail (
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${FILE}#`) && o.status !== "extracted")).toEqual([])
     const answers = await answersInNode(FILE, CASES)
     const functions = [...new Set(answers.map((a) => a.fn))]
-    expect(functions).toHaveLength(36)
+    expect(functions).toHaveLength(37)
     // Each function tells the two sides of its conditional apart.
     expect(functions.filter((fn) => new Set(answers.filter((a) => a.fn === fn).map((a) => a.text)).size < 3)).toEqual([])
     // The rows in which one of two errors is thrown first.
@@ -82,6 +82,7 @@ describe("a tag that a conditional spread decides beside sources that may fail (
     expect(program.diagnostics.map((d) => [d.code, d.message])).toEqual([
       ["TSL-E214", expect.stringContaining("write the conditional outside")],
       ["TSL-E214", expect.stringContaining("write the conditional outside")],
+      ["TSL-E103", expect.stringContaining("The union is not discriminated")],
       ["TSL-E305", expect.stringContaining("the result field `m` is neither declared by")],
       ["TSL-E305", expect.stringContaining("widening of l:v to V reads `m`")],
       ["TSL-E305", expect.stringContaining("widening of l:v to V reads `m`")],

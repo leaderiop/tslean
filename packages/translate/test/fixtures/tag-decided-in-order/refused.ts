@@ -20,3 +20,6 @@ export const claimedLater = (n: number, x: boolean): number => { const b: Bare =
 /** The key `v` is a number in one variant and a text in the other: a property is written once and lands at one type. */
 type Two = { readonly t: "a"; readonly n: number; readonly v: number } | { readonly t: "b"; readonly n: number; readonly v: string }
 export const twoTypes = (n: number, x: boolean): number => { const w: Two = { n: positive(n), ...(x ? { t: "a", v: 1 } : { t: "b", v: "text" }) }; return w.t === "a" ? w.v : w.v.length }
+/** The value of `u` may have no `t`, and the tag before it then stands: no side of the conditional names the variant. */
+type Three = { readonly t: "a"; readonly n: number } | { readonly t: "b"; readonly n: number } | { readonly t: "c"; readonly n: number }
+export const optionalTag = (n: number, x: boolean): string => { const u: { readonly t?: "a" } = x ? { t: "a" } : {}; const v: Three = { ...(n > 2 ? { t: "b" } : { t: "c" }), ...u, n: positive(n) }; return v.t }

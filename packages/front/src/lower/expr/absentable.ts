@@ -8,7 +8,7 @@ import { elementNameType, flagEvidence, refuseExpr } from "../context.ts"
 import type { ElementOption, LowerContext } from "../context.ts"
 import { arrayElementType, indexSignaturesOf } from "./checker-types.ts"
 import { checkerContextualType, contextualType } from "./demanded-type.ts"
-import { landsUnread } from "./landing.ts"
+import { landsAbsent, landsUnread } from "./landing.ts"
 import { typeAt, typeAtHandle } from "./lowered.ts"
 import { constantOperand } from "./present.ts"
 import { contextualTypeIsTheRead, isArgument, isAssertion, useOf } from "./syntax.ts"
@@ -77,7 +77,7 @@ const ABSENT_FACTS: readonly TypeFact[] = ["unknown", "any", "undefined"]
  * `default` ({@link isScrutineeWithoutDefault}); a thrown value; an interpolation of a template literal typed `string`;
  * a test of truthiness ({@link isTested}, {@link negationTakesAbsent}); a place typed `unknown` ({@link landsUnread},
  * T-P6-217); or a position whose contextual type admits `undefined` (a returned value, an argument, an arrow body, the
- * operand of `as T`; not an item of an enclosing literal or conditional), an argument whose parameter is declared `any`
+ * operand of `as T`; an item of an enclosing literal or conditional where nothing narrows that place, {@link landsAbsent}), an argument whose parameter is declared `any`
  * included (`Number(value?: any)`). The initializer of a local takes it too: every use of the name is then judged by this
  * same rule (T-P6-90, `patterns.ts` `bindName`).
  * Not the value of an assignment to a variable declared `T | undefined`: the checker narrows the variable to the
@@ -121,15 +121,19 @@ export function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   if (parent?.kind === SyntaxKind.VariableDeclaration) {
     return parent.parent?.parent?.parent?.kind !== SyntaxKind.SourceFile
   }
-  // A contextual type is the read's type only where nothing around the read is typed from it: a returned value, an
-  // argument, an arrow function's expression body, the operand of `as T`, which is a `T` whatever it holds. Inside an
-  // array or object literal, a conditional branch or any
-  // other enclosing expression, the checker types the enclosing expression from the weakened element (`[xs[i]]` is
-  // `number[]` even into `(number | undefined)[]`), so an option-typed item would sit in a weakened TSIR type: refused.
-  if (!contextualTypeIsTheRead(parent, site) && !isAssertion(parent)) return false
+  // A contextual type is the read's type only where nothing around the read is typed from it: a returned value, an argument, an
+  // arrow function's expression body, the operand of `as T`, which is a `T` whatever it holds. The checker types a literal or a
+  // conditional around it from the weakened element (`[xs[i]]` is `number[]` even into `(number | undefined)[]`): an item is taken
+  // where the place alone types what holds it.
+  if (!contextualTypeIsTheRead(parent, site) && !isAssertion(parent)) return contextTakesAbsent(ctx, site) && landsAbsent(ctx, node)
   // A parameter declared `any` or `unknown` says that it takes `undefined`. A type parameter is not one: the checker
   // instantiates it with the weakened element.
   if ((isArgument(parent, site) || isAssertion(parent)) && contextTakesAnyValue(ctx, site)) return true
+  return contextTakesAbsent(ctx, site)
+}
+
+/** The contextual type of `site` is `T | undefined`. */
+function contextTakesAbsent(ctx: LowerContext, site: Node): boolean {
   const contextual = contextualType(ctx, site)
   if (contextual === undefined) return false
   const resolved = unaliased(contextual, declarations(ctx.types))
