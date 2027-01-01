@@ -22,7 +22,7 @@ theorem e_class (a : JsNum) [Good a] : add (ε := Empty) a a = pure (.int 9) := 
 -- an implication after the statement
 theorem e_or : one (ε := Empty) = pure (.int 2) ∨ True := Or.inr trivial
 theorem e_ex : ∃ f : Nat → JsResult Empty JsNum, f 0 = pure (.int 2) := ⟨fun _ => pure (.int 2), rfl⟩
-theorem e_imp : one (ε := Empty) = pure (.int 2) → first (ε := Empty) #[] = pure (.int 5) := by intro h; cases h
+theorem e_imp : one (ε := Empty) = pure (.int 2) → first (ε := Empty) [] = pure (.int 5) := by intro h; cases h
 -- a premise that holds, for comparison
 theorem ok_premise (a : JsNum) (h : a = .int 1) : add (ε := Empty) a a = pure (.int 2) := by rw [h]; rfl
 end P

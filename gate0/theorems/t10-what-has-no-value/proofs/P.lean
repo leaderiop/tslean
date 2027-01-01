@@ -3,8 +3,11 @@ namespace P
 open TsLean TsLeanProject.Index
 -- library functions without a model: only "the same call gives the same"
 theorem fix_same (a b : JsNum) (h : a = b) : fix (ε := Empty) a = fix b := by rw [h]
-theorem find_same (xs : Array JsNum) : find1 (ε := Empty) xs = find1b xs := by
-  first | rfl | (unfold find1 find1b; congr; funext x; simp) | sorry
+theorem find_same (xs : List JsNum) : find1 (ε := Empty) xs = find1b xs := by
+  
+  have : (fun x => (JsNum.strictEq x (.int 1) : JsResult Empty Bool)) = fun x => (do let b ← JsNum.strictEq x (.int 1); pure (!!b)) := by
+    funext x; simp
+  unfold find1 find1b; first | rfl | simp [this] | (simp; done)
 -- fractions
 theorem third_same : third (ε := Empty) = twoThirds := by rfl
 theorem third_not_int : thirdIsInt (ε := Empty) = pure false := by rfl

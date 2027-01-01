@@ -16,10 +16,10 @@ export function lastA(xs: readonly ("a" | "b")[]): "a" | "b" | undefined { retur
 export function idx(xs: readonly number[], a: number): number { return xs.indexOf(a) }
 export function find1(xs: readonly number[]): number { return xs.findIndex((x) => x === 1) }
 export function find1b(xs: readonly number[]): number { return xs.findIndex((x) => !(x !== 1)) }
-export function q(): boolean { return 0.1 === 1 }
+export function q(): boolean { const a: number = 0.1; return a === 1 }
 export function third(): number { return 1 / 3 }
 export function thirdIsInt(): boolean { return Number.isInteger(1 / 3) }
 export function twoThirds(): number { return 2 / 6 }
 export function adder(n: number): (x: number) => number { return (x) => x + n }
 export function big(): bigint { return 9007199254740993n }
-export function bigSame(): boolean { const a = 9007199254740993n; const b = 9007199254740992n; return a === b }
+export function bigSame(): boolean { const a: bigint = 9007199254740993n; const b: bigint = 9007199254740992n; return a === b }
