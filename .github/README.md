@@ -170,9 +170,9 @@ Of a larger program, an authorization library written with Effect:
 
 <!-- qadi-figure: made by `node scripts/tsl-census.mjs --translate`, do not edit -->
 qadi at commit `e0365e0d`, its core opened as one project
-(`packages/core/tsconfig.src.json`): of 995 declarations, 132 functions and
-values are extracted, 132 of them translated to Lean and 132 accepted by Lean,
-and nothing is proven about them, because no proof was written. 495 declarations
+(`packages/core/tsconfig.src.json`): of 995 declarations, 147 functions and
+values are extracted, 147 of them translated to Lean and 147 accepted by Lean,
+and nothing is proven about them, because no proof was written. 480 declarations
 are refused. The others are 309 types, 111 of them accepted by Lean, and 59
 re-exports.
 <!-- /qadi-figure -->

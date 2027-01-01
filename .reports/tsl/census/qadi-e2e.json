@@ -25,12 +25,12 @@
       {
         "step": "extract",
         "status": "pass",
-        "detail": "tsconfig.src.json: 73 modules, 995 declaration outcomes (495 refused); TSIR and manifest written to tsir/ in the workspace"
+        "detail": "tsconfig.src.json: 73 modules, 995 declaration outcomes (480 refused); TSIR and manifest written to tsir/ in the workspace"
       },
       {
         "step": "translate",
         "status": "pass",
-        "detail": "73 modules (TSIR tsir/0.21, strict decoder), 850 declarations translated, 0 refused by the translator; 186 files written under TsLeanQadi"
+        "detail": "73 modules (TSIR tsir/0.21, strict decoder), 865 declarations translated, 0 refused by the translator; 186 files written under TsLeanQadi"
       },
       {
         "step": "build",
@@ -45,22 +45,22 @@
       {
         "step": "theorems",
         "status": "pass",
-        "detail": "no proof library: 0 theorems, nothing is claimed; 850 of 850 translated declarations in the built environment; kernel replay of 0 declarations ok"
+        "detail": "no proof library: 0 theorems, nothing is claimed; 865 of 865 translated declarations in the built environment; kernel replay of 0 declarations ok"
       }
     ]
   },
   "summary": {
     "declarations": 995,
-    "extracted": 132,
+    "extracted": 147,
     "typeOnly": 309,
     "reexport": 59,
-    "refused": 495,
+    "refused": 480,
     "values": {
-      "total": 132,
-      "translated": 132,
+      "total": 147,
+      "translated": 147,
       "translationRefused": 0,
       "translationAbsent": 0,
-      "leanChecked": 132,
+      "leanChecked": 147,
       "leanFailed": 0,
       "leanBlocked": 0
     },
@@ -73,9 +73,9 @@
       "leanFailed": 0,
       "leanBlocked": 0
     },
-    "e2e": 132,
+    "e2e": 147,
     "proven": 0,
-    "e2eRate": 0.1327,
+    "e2eRate": 0.1477,
     "synthesizedTypes": {
       "total": 607,
       "translated": 607,
@@ -99,7 +99,7 @@
       },
       {
         "code": "TSL-E401",
-        "count": 91
+        "count": 84
       },
       {
         "code": "TSL-E122",
@@ -107,7 +107,7 @@
       },
       {
         "code": "TSL-E217",
-        "count": 48
+        "count": 40
       },
       {
         "code": "TSL-E107",
@@ -461,9 +461,9 @@
       "lean": "TsLeanQadi.Src.Identity",
       "leanStatus": "built",
       "declared": 7,
-      "extracted": 1,
-      "translated": 1,
-      "leanChecked": 1
+      "extracted": 3,
+      "translated": 3,
+      "leanChecked": 3
     },
     {
       "source": "src/JsonHazard.ts",
@@ -524,9 +524,9 @@
       "lean": "TsLeanQadi.Src.Policy",
       "leanStatus": "built",
       "declared": 107,
-      "extracted": 21,
-      "translated": 21,
-      "leanChecked": 21
+      "extracted": 34,
+      "translated": 34,
+      "leanChecked": 34
     },
     {
       "source": "src/PortAccess.ts",
@@ -4267,21 +4267,15 @@
     },
     {
       "decl": "v:src/Identity.ts#makeResourceId",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Identity.ts#makeSubjectId",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/JsonHazard.ts#NO_KEYS",
@@ -5269,12 +5263,9 @@
     },
     {
       "decl": "v:src/Policy.ts#allOfRoles",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#anyOf",
@@ -5284,12 +5275,9 @@
     },
     {
       "decl": "v:src/Policy.ts#anyOfRoles",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#childrenOf",
@@ -5410,21 +5398,15 @@
     },
     {
       "decl": "v:src/Policy.ts#hasActed",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#hasAction",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#hasAttribute",
@@ -5440,12 +5422,9 @@
     },
     {
       "decl": "v:src/Policy.ts#hasNotActed",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#hasPermission",
@@ -5455,12 +5434,9 @@
     },
     {
       "decl": "v:src/Policy.ts#hasRelationship",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#hasResourceAttribute",
@@ -5470,12 +5446,9 @@
     },
     {
       "decl": "v:src/Policy.ts#hasRole",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#hasSignature",
@@ -5485,12 +5458,9 @@
     },
     {
       "decl": "v:src/Policy.ts#labeled",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#leafCases",
@@ -5512,48 +5482,33 @@
     },
     {
       "decl": "v:src/Policy.ts#makeActionName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#makeEventName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#makeLabelName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#makeRelationName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#makeRoleName",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#matcherOf",
