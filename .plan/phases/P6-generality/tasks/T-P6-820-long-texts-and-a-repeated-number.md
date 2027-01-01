@@ -3,7 +3,7 @@ id: T-P6-820
 title: "A text of more than 7046 units with a lone surrogate, and a very long plain text, are accepted and Lean rejects them; one number 2000 times in a Set takes longer than the budget promises"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T10:58Z
 size: M
@@ -84,3 +84,12 @@ It changes `lean/`, so it lands with other work on `lean/`. The round of T-P6-81
 - **Not run by me:** the whole suites, and no Lean on a head joined with T-P6-450. Landing place 2 runs the Lean build and the censuses on that join.
 - **Places that write a tag without a row for a long one:** `narrowedRecord`, `element-narrowing.ts`, `expr/tags.ts`, `chosenVariant`, `external-operands.ts`. Nobody has tried the last one with a long tag.
 - **Review** (a7fb9eca0ca867727): three rounds, each with a program that Lean refused: several long texts in one definition, texts that other constants read, the codec of an `as const` record. Yes to 5eebc6cb4 with no open finding.
+
+### 2027-01-01T14:22Z · obj-O6 · review → done (code head 69b582452)
+- **Read:** the whole change, in three rounds. Its five commits here are the same as those I accepted (range-diff against 5eebc6cb4).
+- **Programs of my own, in Lean:** tags of an `as const` record pass at 10 of 4,000 bytes, 9 of 20,000, 9 of 60,000, 40 of 7,990 and 300 of 500; the dearest takes 5.4 s. Unions with long tags pass up to 9 of 60,000 bytes, 40 of 2,000 and 100 of 70. Before the last commit also: 9,900 operands, fractions, bigints, booleans and optionals, 1,600 pairs, 1,400 records and thirty texts of 5,000 bytes in one definition.
+- **Against Node:** of 16 functions with tags of 70 to 8,100 bytes, 13 agree. One calls an external. The other two read a cast and agree where the cast is true, as on main.
+- **Findings, all repaired:** several long texts in one definition, texts that other constants read, and the codec of an `as const` record.
+- **Gate of landing place 2 on 69b582452, as the place reported it:** green, 27 checks. Front 408 files with 23,883 tests (392 files from green records), translate 467 with 5,904, cli 129 with 3,147, drt 51 with 1,114 and 1 skipped.
+- **Not run by me:** the test files and the whole suites. Nobody ran `pnpm check` or the mutation tests.
+- **Open:** a union with 40 tags of 7,990 bytes runs out of heartbeats in `tsTag`, on main too. Nobody has tried `external-operands.ts` with a long tag. The losses that CCR-EL-835 names are accepted.
