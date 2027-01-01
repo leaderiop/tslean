@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: [T-P6-847]
 human_gate: null
 touches:
+  - "packages/front/test/held-early.test.ts"
+  - "scripts/await-against-engine.mjs"
+  - "tests/builtin-facts-guard.test.ts"
   - ".plan/mutation-scope.json"
   - "packages/front/src/lower/required-modules.ts"
   - "packages/front/src/lower/load-order.ts"
@@ -53,6 +56,8 @@ Measured in Node 22.22.0 and 26.13.0, with the front end of T-P6-847:
 2. G0-12: refuse at the import, by the one graph of who loads whom.
 3. The other way round: a row for each form that is missing, and no second check beside TSL-E016.
 4. The same questions for a package and for JavaScript of the project behind a declaration, by the reader of T-P6-847: does it wait, does it load the importing file.
+5. What waits at the top of a package is read from its words. `scripts/await-against-engine.mjs <folder>…` compares the reader with the engine on each ES module below the folders: 3,781 modules with the word, 43 wait, none was judged otherwise. A row has the forms that were wrong at first: a method, an export and a property of the name `await`, and a `require` inside a function.
+6. A program that loads Effect by `require` belongs to each count: ES modules alone do not show a false refusal of it.
 
 ## Acceptance criteria
 - [ ] Each form above is a row that runs Node, from both kinds of file → exit 0

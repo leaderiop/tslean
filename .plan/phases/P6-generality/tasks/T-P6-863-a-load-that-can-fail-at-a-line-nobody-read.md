@@ -11,17 +11,20 @@ priority: critical-path
 depends_on: [T-P6-862]
 human_gate: null
 touches:
+  - "fixtures/provenance/packages_front_test_fixtures_load-ends_tsconfig.json_tsconfig.fails.json_ends.ts_fails.ts.md"
+  - "packages/front/src/node-syntax.ts"
+  - "packages/front/test/fixtures/load-ends/**"
+  - "packages/front/test/support/loads-that-fail.ts"
+  - "packages/tsir/src/builtins/ends-for.ts"
+  - "packages/tsir/src/builtins/index.ts"
+  - "spec/components/013-tsl-report.md"
+  - "tests/builtin-facts-guard.test.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/src/lower/ends-normally.ts"
   - "packages/front/src/adapters/effect-types.ts"
-  - "packages/front/src/lower/failing-load.ts"
   - "packages/front/src/lower/load-order.ts"
-  - "packages/front/src/lower/module-init.ts"
-  - "packages/front/src/lower/module.ts"
   - "packages/front/src/lower/unread-code.ts"
   - "packages/front/test/ends-normally.test.ts"
-  - "packages/front/test/failing-load.test.ts"
-  - "packages/front/test/support/refusal-projects.ts"
   - "packages/cli/src/assumption-families.ts"
   - "packages/cli/test/assumption-texts.test.ts"
   - "packages/translate/test/recorded/**"
@@ -72,6 +75,7 @@ The last column asks only for the name of the maker and not for the form of its 
 3. A function of the project is followed into its body with the means that already judge "throws nothing" (T-P6-573) and "ends". No second reading of our own; what they do not know is an entry. What is there: `throws` of an extracted function (`throws.ts`), the `throws` facts of the catalogue of built-ins (`builtins/throws.ts`), and for Effect `schemaWiring` with its `doubt` (`adapters/effect-types.ts`). For "ends" there is nothing yet: a loop other than one over a list, and recursion, are not known to end.
 4. One entry for each theorem, not one for each line: how many lines, in which files, the first one named. All of them stand in the report. Short on screen.
 5. Two rows against a wrong list: a maker on the list whose argument throws (a getter, a function called at once inside the argument), and an accepted maker after a line that is not on the list.
+6. Three functions of qadi keep their entry, and no exception is made by name. `spanStruct` gives its parameter to `Schema.Struct`, which reads its keys and values; `portWire` reads `spec.question` and `spec.answer`, where a getter would run; `nonePort` reads `d.none.answer` and calls `d.make`. To know more, the argument of each call would have to be carried into the body: a second way to read a function.
 
 ## Acceptance criteria
 - [ ] t41 of the study is green with the words of this task → exit 0
