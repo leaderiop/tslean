@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 157 |
-| `claimed` | 15 |
+| `todo` | 156 |
+| `claimed` | 16 |
 | `in-progress` | 2 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -828,7 +828,7 @@ Sizes: S = 630, M = 526, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-352](phases/P6-generality/tasks/T-P6-352-tag-of-an-encoded-variant.md) | The DRT gate reads a returned `{ _tag: "Q", v: 1 }` as the variant `A` its type says: a wrong tag, or none, is agreement | drt | S | ★ | T-P6-340, T-P6-277, T-P6-305 |  | `done` | obj-O1 |
 | [T-P6-353](phases/P6-generality/tasks/T-P6-353-optional-constant-of-an-arrow.md) | A constant of an optional function type whose initialiser is an arrow (`const f: F \| undefined = (n) => n + 1`) is emitted as a function, and Lean rejects every test or use of it as an optional value | front | S |  | T-P6-259 |  | `done` | obj-O6 |
 | [T-P6-354](phases/P6-generality/tasks/T-P6-354-compiled-recursion-keeps-its-calls.md) | A compiled recursion keeps every call that may never end (Lean issue 16887): the oracle never answers for a run the model gives no value | translate | M |  | T-P6-315 |  | `done` | obj-O6 |
-| [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `todo` | — |
+| [T-P6-355](phases/P6-generality/tasks/T-P6-355-array-like-by-name.md) | `const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact | front | S |  | T-P6-293, T-P6-297 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-356](phases/P6-generality/tasks/T-P6-356-match-array-as-strings.md) | The matches of a regular expression are refused TSL-E512 at a place that takes strings (`s.match(/a/g)` returned as `string[]`, mapped with `(x) => x.length`) | translate | S |  | T-P6-326 |  | `in-progress` | obj-O7 |
 | [T-P6-357](phases/P6-generality/tasks/T-P6-357-specification-text-that-is-no-comment.md) | Text that starts a line with `//@` inside a template literal or a block comment is read as a specification: TSL-E260 or TSL-E261 | front | S |  | T-P6-326 |  | `done` | obj-O9 |
 | [T-P6-358](phases/P6-generality/tasks/T-P6-358-recursive-function-given-to-another.md) | A recursive function that gives itself to another function of the program is emitted, and Lean rejects the module (`Could not prove … to be monotone`) | translate | M |  | — |  | `done` | obj-O6 |

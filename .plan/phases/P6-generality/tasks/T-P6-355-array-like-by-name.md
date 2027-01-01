@@ -3,9 +3,9 @@ id: T-P6-355
 title: "`const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7-rev-421
+claimed_at: 2027-01-01T00:27Z
 size: S
 priority: normal
 depends_on: [T-P6-293, T-P6-297]
