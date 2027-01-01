@@ -45,14 +45,15 @@ version, never code: with a fork `effect@4.9.9` whose `map` ignores its function
 `n`. A program of which a result uses Effect has one assumption for that,
 `a:installed-effect.1`, on each module with a result whose names lead there, through
 other modules too. The report says of each copy, with its version,
-either that it has the files of the published release that the rows were written for, or
-that it is not a copy that was compared with them. Nothing is refused for it.
+either that it has the code of the published release that the rows were written for, in
+every module that they reach, or that it is not a copy that was compared with them. Nothing is refused for it.
 
 - *What is compared.* `package.json`, and by name and content each file that is no
   declaration and no source map in the folders that hold the code behind `dist/index.js`.
   For `4.0.0-rc.117` these are 203 files and the others beside them. Every module that a
   row can be in is one of them. A file that is missing, added or changed makes it another
-  copy. The rest of `effect/unstable/…` is not compared, and no row is there.
+  copy. Declarations and the rest of `effect/unstable/…` are not compared, and no row is
+  there: a copy that differs from the release only in those is called the same.
 - *Which copies.* The one that a declaration was recognised in, in a folder of any name.
   Of two packages with one name and one version TypeScript reads one for both, and the
   program knows nothing of the other. So each package of that version counts too that an

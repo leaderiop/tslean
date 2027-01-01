@@ -11,7 +11,7 @@ const REPO = resolve(import.meta.dirname, "../../..")
 const GOLDENS = join(REPO, "fixtures/golden/tsir")
 const ID = "a:installed-effect.1"
 const ENTRY = { id: ID, k: "external", note: "the note of the module" }
-const SAME = "the installed effect@4.0.0-rc.117 has the files of the published release that our rows were written for; we assume that it behaves as they say"
+const SAME = "the installed effect@4.0.0-rc.117 has the code of the published release that our rows were written for, in every module that they reach; we assume that it behaves as they say"
 const OTHER = "the installed effect@4.9.9 is not a copy that we compared with our rows; we assume that it behaves as they say"
 
 const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
@@ -35,9 +35,9 @@ describe("the entry on the installed `effect`", () => {
   }
 
   it.each([
-    ["the release", [{ version: "4.0.0-rc.117", says: "has the files of the published release that our rows were written for" }], SAME],
+    ["the release", [{ version: "4.0.0-rc.117", says: "has the code of the published release that our rows were written for, in every module that they reach" }], SAME],
     ["another copy", [{ version: "4.9.9", says: "is not a copy that we compared with our rows" }], OTHER],
-    ["two copies", [{ version: "4.0.0-rc.117", says: "has the files of the published release that our rows were written for" }, { version: "4.9.9", says: "is not a copy that we compared with our rows" }], `${SAME}. ${OTHER}`],
+    ["two copies", [{ version: "4.0.0-rc.117", says: "has the code of the published release that our rows were written for, in every module that they reach" }, { version: "4.9.9", says: "is not a copy that we compared with our rows" }], `${SAME}. ${OTHER}`],
     ["an older manifest", undefined, ENTRY.note],
   ])("%s: one entry of every module, with its words", (_, installed, statement) => {
     const { modules, entries } = entriesOf(installed)
@@ -46,7 +46,7 @@ describe("the entry on the installed `effect`", () => {
   })
 
   it("the manifest is read strictly", () => {
-    expect(() => goldens([{ version: 4, says: "has the files of the published release that our rows were written for" }])).toThrow(/installedEffect\[0\]\.version/)
+    expect(() => goldens([{ version: 4, says: "has the code of the published release that our rows were written for, in every module that they reach" }])).toThrow(/installedEffect\[0\]\.version/)
     expect(() => goldens([{ version: "4.9.9", says: false }])).toThrow(/installedEffect\[0\]\.says/)
     expect(() => goldens([{ version: "4.9.9" }])).toThrow(/installedEffect\[0\]/)
   })

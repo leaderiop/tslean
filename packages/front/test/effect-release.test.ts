@@ -3,14 +3,15 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
-import { COMPARED_RELEASES, digestOfCopy, INSTALLED_EFFECT_ID } from "../src/adapters/effect-release.ts"
+import { COMPARED_RELEASES, digestOfCopy, filesOfEffect, INSTALLED_EFFECT_ID } from "../src/adapters/effect-release.ts"
 import { extractTypeValid } from "../src/extract.ts"
+import type { CheckerAdapter } from "../src/tsapi.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 import { programConfig } from "./support/program-config.ts"
 
 shareChecker()
 
-const SAME = "has the files of the published release that our rows were written for"
+const SAME = "has the code of the published release that our rows were written for, in every module that they reach"
 const OTHER = "is not a copy that we compared with our rows"
 
 /** T-P6-804: the rows rely on the copy of `effect` that is installed, and the report says which one that is. */
@@ -86,14 +87,20 @@ describe("the comparison of a copy with the release", () => {
 
   it("the folders have all the code behind `index.js`, and every module that a row can be in", () => {
     const reached = new Set<string>()
-    const open = ["dist/index.js", ...readdirSync(join(INSTALLED, "dist")).filter((name) => name.endsWith(".js")).map((name) => `dist/${name}`)]
+    const filesIn = (dir: string): readonly string[] =>
+      readdirSync(dir, { withFileTypes: true }).filter(({ name }) => name !== "node_modules").flatMap((entry) => (entry.isDirectory() ? filesIn(join(dir, entry.name)) : [join(dir, entry.name)]))
+    const declared = filesIn(INSTALLED).filter((file) => file.endsWith(".d.ts"))
+    // The recogniser reads the disk, and has the adapter only to read a folder once.
+    const ofRows = [...filesOfEffect({} as CheckerAdapter, declared)].map((file) => `${file.slice(INSTALLED.length + 1, -".d.ts".length)}.js`)
+    expect(ofRows).toContain("dist/Effect.js")
+    const open = ["dist/index.js", ...ofRows]
     for (let file = open.pop(); file !== undefined; file = open.pop()) {
       if (reached.has(file)) continue
       reached.add(file)
       for (const [, from] of readFileSync(join(INSTALLED, file), "utf8").matchAll(/^(?:import|export)\b[^"';]*?["'](\.[^"']+)["']/gm)) open.push(join(dirname(file), from!))
     }
-    expect(reached.size).toBe(203)
     expect([...new Set([...reached].map((file) => dirname(file)))].filter((at) => !RELEASE.folders.includes(at))).toEqual([])
+    expect(reached.size).toBe(203)
   })
 })
 
@@ -163,6 +170,15 @@ describe("a program names the copy of Effect that its rows rely on", () => {
   it("a module of the package by its path", async () => {
     const files = { "a.ts": 'import * as Option from "effect/Option"\nexport const f = (o: Option.Option<number>): Option.Option<number> => o\n' }
     expect((await judged(projectOf({ files, packages: { effect: INSTALLED } }))).installedEffect).toEqual([{ version: PINNED, says: SAME }])
+  })
+
+  // The words say how far the comparison goes: no row reaches these modules.
+  it("the release with a module that no row reaches changed, and the others of its kind removed", async () => {
+    const dir = projectOf({ files: { "a.ts": TWO } })
+    const copy = copyOfInstalled(join(dir, "node_modules", "effect"))
+    write(copy, { "dist/unstable/cli/Argument.js": 'throw new Error("changed")\n' })
+    expect(readdirSync(join(copy, "dist/unstable"))).not.toContain("ai")
+    expect((await judged(dir)).installedEffect).toEqual([{ version: PINNED, says: SAME }])
   })
 
   it("two copies are two", async () => {

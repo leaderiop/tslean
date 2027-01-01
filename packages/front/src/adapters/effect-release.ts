@@ -12,7 +12,7 @@ import { governedRootOf } from "./effect-types.ts"
  * Which copy of `effect` do the rows rely on (T-P6-804)?
  *
  * The adapter knows Effect by the name and the version of the package. A fork, a patched copy and a newer release have both, and may do
- * something else. The report names the copy, and says whether it has the files of the release that the rows were written for.
+ * something else. The report names the copy, and says whether the code that the rows reach is that of the release that they were written for.
  */
 
 /** The id of the entry, one for a program, on each module with a result that leads to Effect. */
@@ -44,7 +44,7 @@ export const COMPARED_RELEASES: ReadonlyMap<string, Release> = new Map([
       "dist/unstable/sql",
     ],
     sha256: "9b7c970425073dbec68340dc95999959b2c8a7fc16d9b12c08dd8406de56625b",
-    says: "has the files of the published release that our rows were written for",
+    says: "has the code of the published release that our rows were written for, in every module that they reach",
   }],
 ])
 
