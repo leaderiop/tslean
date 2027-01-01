@@ -82,3 +82,13 @@ export const viaName = (n: number): number[] => { const o = { length: n }; retur
 - **Runs on 678dcf494:** type check of the packages and of the tests clean; `record-tsir --check` 606 recordings; the corpus 161 files byte-identical; nine translate test files that lower `Array.from`, and the guard of the front end, 74/74; front hygiene, imports, callers and fixture types ok. Of 14 test files about the lists and the gate, `tests/gate.test.ts` had one red row, a race in that test that T-P6-798 repairs; alone it was green four times.
 - **Not run yet:** the whole suites of tsir and front. They are in the queue, behind the landings; their numbers come in an entry of their own, and `done` waits for them. The whole suite of translate is left to the gate.
 - **Neighbour:** T-P6-261 changes other lines of the `external-lossy-arguments` fixtures. Whoever lands second runs both tests of that name and makes the recordings again.
+
+### 2027-01-01T02:00Z · obj-O7-rev-421 · review → review (change requested by ae7abec53ee039d37; code 89785d13c)
+- **The fault:** an object that is not exact was accepted when its type was a union of a text and a record (`string | Keyed`), without a callback. Lean then proved a false equality. The union's record was judged as read by index, and nobody asked that the operand is exact. 228fca16a refused it.
+- **Did:** `readByIndex` names the operand in each place where such an object is judged: the type itself, a member of a union, what an option holds (`holdsArrayLike`). `exact.ts` is unchanged.
+- **Rows:** front: the two unions of the reviewer as parameters, with and without a callback, and a result with an index that is not declared, refused `TSL-E305`; an exact result accepted. Translate: `ofUnion`, equal to Node at the nine whole lengths. A unit row for the union, the option and a union that holds itself.
+- **Mutants of the new condition:** 4, run by the reviewer on 89785d13c, all killed.
+- **Spec:** 013 §3, one sentence about the union.
+- **Runs on 89785d13c:** type checks clean; `record-tsir --check` 606 recordings; six near test files 204/204.
+- **The reviewer:** nothing more that changes the source.
+- **Open:** the whole suites of tsir and front, once on this source: in the queue, or in the gate of the landing place that takes the head (order of the coordinator). Which run it was and its numbers follow in the next entry; `done` waits for them.
