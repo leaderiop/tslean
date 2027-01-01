@@ -16,6 +16,8 @@ touches:
   - "packages/cli/src/lean/index.ts"
   - "packages/cli/src/lean/inspect.ts"
   - "packages/cli/src/lean/introspect.ts"
+  - "lean/TsLeanCarry/Form.lean"
+  - "scripts/check-lean-seam.mjs"
   - "lakefile.toml"
   - "lean/TsLeanCarry.lean"
   - "lean/TsLeanCarry/Give.lean"
