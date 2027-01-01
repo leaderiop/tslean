@@ -235,72 +235,88 @@ describe("a compiled file of the library that the build of another project chang
     return { ...ENV, PATH: `${dir}:${ENV.PATH}` }
   }
 
-  it("is believed by no later run: the wall keeps it as it was, and a run that trusted the code, ended or killed, leaves none: `Number.isFinite(2)` stays true", async () => {
-    const other = copyOfLibrary()
-    const source = readFileSync(join(other, "lean/TsLean/Num.lean"), "utf8")
-    const at = source.indexOf("def isFinite")
-    writeFileSync(join(other, "lean/TsLean/Num.lean"), `${source.slice(0, at)}def isFinite (_ : JsNum) : Bool := false${source.slice(source.indexOf("\n\n", at))}`)
-    expect(processToolchain(resolveLake()).build(other, ["TsLean.Num"]).exit).toBe(0)
-
-    for (const way of ["walled", "trusted", "killed"] as const) {
-      const root = copyOfLibrary()
-      expect(sameBytes(join(root, NUM), join(other, NUM))).toBe(false)
-      const command = (dir: string): readonly string[] => ["--root", root, "--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--report", join(dir, "out/report.json")]
-      const shown = tsProject({
-        "index.ts": "export function known(n: number): boolean {\n  return Number.isFinite(n)\n}\n",
-        "P.lean": "import TsLeanProject.Index\n\nopen TsLean TsLeanProject.Index in\ntheorem P.t : known (ε := Empty) (JsNum.int 2) = pure false := by rfl\n",
-      })
-      const done = join(tempDir("tsl-kept-done-"), "done")
-      const changing = tsProject({
-        "index.ts": "export function same(n: number): number {\n  return n\n}\n",
-        "P.lean": `import Lean.Elab.Command\nimport TsLeanProject.Index\n${GO}go do\n  try\n    let forged ← IO.FS.readBinFile ${JSON.stringify(join(other, NUM))}\n    IO.FS.removeFile ${JSON.stringify(join(root, NUM))}\n    IO.FS.writeBinFile ${JSON.stringify(join(root, NUM))} forged\n    IO.FS.writeFile ${JSON.stringify(done)} ""${way === "killed" ? "\n    IO.sleep 600000" : ""}\n  catch _ => pure ()\ntheorem P.t : True := trivial\n`,
-      })
-      if (way === "walled") {
-        const run = runCli(["verify", ...command(changing)])
-        expect(run.code, run.stdout + run.stderr).toBe(0)
-        expect(run.stdout).toContain("(the code of the proofs ran behind a wall): ok")
-        expect(run.stdout).toContain("P.t: PROVEN")
-        expect([exists(done), sameBytes(join(root, NUM), join(REPO, NUM))]).toEqual([false, true])
-        expect(auditProgram(changing)).toBe("compiled")
-      } else if (way === "trusted") {
-        const refused = runCli(["verify", ...command(changing)], REPO, noWall())
-        expect(refused.code).toBe(1)
-        expect(refused.stdout).toContain("nothing here can shut that code off: the system refused it (exit code 1): not allowed here. Nothing was built.")
-        // A refused library: no line of a theorem (T-P6-635).
-        expect(refused.stdout).not.toContain("P.t: ")
-        expect([exists(done), exists(join(changing, "out/workspace/tsl-proofs")), sameBytes(join(root, NUM), join(REPO, NUM))]).toEqual([false, false, true])
-        const store = tempDir("tsl-kept-store-")
-        mkdirSync(join(store, ".lake/build/entry"), { recursive: true })
-        const run = runTrusting(store, command(changing), noWall())
-        expect([exists(join(store, ".lake/build")), readdirSync(join(store, MARKS))]).toEqual([false, []])
-        // The run sees the change, and claims nothing with a pass.
-        expect(run.code, run.stdout + run.stderr).toBe(1)
-        expect(run.stdout).toContain(`${NUM} was changed after the generated library was built`)
-        expect(run.stdout).toContain("P.t: UNPROVEN (nothing is established: the step audit failed) · rests on")
-        // No compiled file of the repository is believed in such a run, that of our own program neither (T-P6-614).
-        expect(auditProgram(changing)).toBe("text")
-        expect(run.stdout).toContain("1 theorems in P, 0 PROVEN, 1 UNPROVEN")
-        expect(run.stdout).toContain("verify: verdict fail UNDER THE ASSUMPTION a:proof-build: the build code of these packages is honest: P.")
-        expect([exists(done), exists(join(root, ".lake/build"))]).toEqual([true, false])
-      } else {
-        const child = start(process.execPath, trusting(tempDir("tsl-kept-store-"), command(changing)), { env: noWall(), stdio: "ignore" })
-        if (child.pid !== undefined) started.push(child.pid)
-        const ended = new Promise<void>((after) => child.on("exit", after))
-        for (let i = 0; i < 3000 && !exists(done); i += 1) await new Promise((after) => setTimeout(after, 100))
-        expect(exists(done)).toBe(true)
-        const meanwhile = runCli(["verify", ...command(shown)])
-        expect([meanwhile.code, meanwhile.stderr.includes("another run with --trust-proof-build")]).toEqual([2, true])
-        child.kill("SIGKILL")
-        await ended
-        expect(sameBytes(join(root, NUM), join(other, NUM))).toBe(true)
-      }
-      const run = runCli(["verify", ...command(shown)])
-      expect(run.code, run.stdout + run.stderr).toBe(1)
-      expect(run.stdout).toContain("verify: build: fail — lake build TsLeanProject P (the code of the proofs ran behind a wall): 1 error(s); 3 of 3 generated modules built")
-      expect(run.stderr.includes("an earlier run with --trust-proof-build did not come to its end")).toBe(way === "killed")
-      expect(sameBytes(join(root, NUM), join(REPO, NUM))).toBe(true)
-      expect(exists(join(root, MARKS)) ? readdirSync(join(root, MARKS)) : []).toEqual([])
+  /**
+   * The compiled file of another project, in which `isFinite` says no: of the row that asks, in a folder of its own. The first row builds it, in its own time. The others get the same
+   * bytes from the memory of this process, which no build can write, and each has its own copy of the library: what one row damages never reaches the next.
+   */
+  let bytes: Uint8Array | undefined
+  const forgedFile = (): string => {
+    if (bytes === undefined) {
+      const other = copyOfLibrary()
+      const source = readFileSync(join(other, "lean/TsLean/Num.lean"), "utf8")
+      const at = source.indexOf("def isFinite")
+      writeFileSync(join(other, "lean/TsLean/Num.lean"), `${source.slice(0, at)}def isFinite (_ : JsNum) : Bool := false${source.slice(source.indexOf("\n\n", at))}`)
+      expect(processToolchain(resolveLake()).build(other, ["TsLean.Num"]).exit).toBe(0)
+      bytes = readFileSync(join(other, NUM)) as unknown as Uint8Array
     }
+    const own = join(tempDir("tsl-kept-forged-"), "Num.olean")
+    writeFileSync(own, bytes)
+    return own
+  }
+
+  it.each([
+    ["walled", "the wall keeps it as it was"],
+    ["trusted", "a run that trusted the code leaves none"],
+    ["killed", "one that trusted it and was killed leaves none"],
+  ] as const)("is believed by no later run (%s): %s, and `Number.isFinite(2)` stays true", async (way) => {
+    const root = copyOfLibrary()
+    const forged = forgedFile()
+    expect(sameBytes(join(root, NUM), forged)).toBe(false)
+    const command = (dir: string): readonly string[] => ["--root", root, "--project", join(dir, "tsconfig.json"), "--proofs", "P", "--proof-dir", dir, "--report", join(dir, "out/report.json")]
+    const shown = tsProject({
+      "index.ts": "export function known(n: number): boolean {\n  return Number.isFinite(n)\n}\n",
+      "P.lean": "import TsLeanProject.Index\n\nopen TsLean TsLeanProject.Index in\ntheorem P.t : known (ε := Empty) (JsNum.int 2) = pure false := by rfl\n",
+    })
+    const done = join(tempDir("tsl-kept-done-"), "done")
+    const changing = tsProject({
+      "index.ts": "export function same(n: number): number {\n  return n\n}\n",
+      "P.lean": `import Lean.Elab.Command\nimport TsLeanProject.Index\n${GO}go do\n  try\n    let forged ← IO.FS.readBinFile ${JSON.stringify(forged)}\n    IO.FS.removeFile ${JSON.stringify(join(root, NUM))}\n    IO.FS.writeBinFile ${JSON.stringify(join(root, NUM))} forged\n    IO.FS.writeFile ${JSON.stringify(done)} ""${way === "killed" ? "\n    IO.sleep 600000" : ""}\n  catch _ => pure ()\ntheorem P.t : True := trivial\n`,
+    })
+    if (way === "walled") {
+      const run = runCli(["verify", ...command(changing)])
+      expect(run.code, run.stdout + run.stderr).toBe(0)
+      expect(run.stdout).toContain("(the code of the proofs ran behind a wall): ok")
+      expect(run.stdout).toContain("P.t: PROVEN")
+      expect([exists(done), sameBytes(join(root, NUM), join(REPO, NUM))]).toEqual([false, true])
+      expect(auditProgram(changing)).toBe("compiled")
+    } else if (way === "trusted") {
+      const refused = runCli(["verify", ...command(changing)], REPO, noWall())
+      expect(refused.code).toBe(1)
+      expect(refused.stdout).toContain("nothing here can shut that code off: the system refused it (exit code 1): not allowed here. Nothing was built.")
+      // A refused library: no line of a theorem (T-P6-635).
+      expect(refused.stdout).not.toContain("P.t: ")
+      expect([exists(done), exists(join(changing, "out/workspace/tsl-proofs")), sameBytes(join(root, NUM), join(REPO, NUM))]).toEqual([false, false, true])
+      const store = tempDir("tsl-kept-store-")
+      mkdirSync(join(store, ".lake/build/entry"), { recursive: true })
+      const run = runTrusting(store, command(changing), noWall())
+      expect([exists(join(store, ".lake/build")), readdirSync(join(store, MARKS))]).toEqual([false, []])
+      // The run sees the change, and claims nothing with a pass.
+      expect(run.code, run.stdout + run.stderr).toBe(1)
+      expect(run.stdout).toContain(`${NUM} was changed after the generated library was built`)
+      expect(run.stdout).toContain("P.t: UNPROVEN (nothing is established: the step audit failed) · rests on")
+      // No compiled file of the repository is believed in such a run, that of our own program neither (T-P6-614).
+      expect(auditProgram(changing)).toBe("text")
+      expect(run.stdout).toContain("1 theorems in P, 0 PROVEN, 1 UNPROVEN")
+      expect(run.stdout).toContain("verify: verdict fail UNDER THE ASSUMPTION a:proof-build: the build code of these packages is honest: P.")
+      expect([exists(done), exists(join(root, ".lake/build"))]).toEqual([true, false])
+    } else {
+      const child = start(process.execPath, trusting(tempDir("tsl-kept-store-"), command(changing)), { env: noWall(), stdio: "ignore" })
+      if (child.pid !== undefined) started.push(child.pid)
+      const ended = new Promise<void>((after) => child.on("exit", after))
+      for (let i = 0; i < 3000 && !exists(done); i += 1) await new Promise((after) => setTimeout(after, 100))
+      expect(exists(done)).toBe(true)
+      const meanwhile = runCli(["verify", ...command(shown)])
+      expect([meanwhile.code, meanwhile.stderr.includes("another run with --trust-proof-build")]).toEqual([2, true])
+      child.kill("SIGKILL")
+      await ended
+      expect(sameBytes(join(root, NUM), forged)).toBe(true)
+    }
+    const run = runCli(["verify", ...command(shown)])
+    expect(run.code, run.stdout + run.stderr).toBe(1)
+    expect(run.stdout).toContain("verify: build: fail — lake build TsLeanProject P (the code of the proofs ran behind a wall): 1 error(s); 3 of 3 generated modules built")
+    expect(run.stderr.includes("an earlier run with --trust-proof-build did not come to its end")).toBe(way === "killed")
+    expect(sameBytes(join(root, NUM), join(REPO, NUM))).toBe(true)
+    expect(exists(join(root, MARKS)) ? readdirSync(join(root, MARKS)) : []).toEqual([])
   })
 })
 
