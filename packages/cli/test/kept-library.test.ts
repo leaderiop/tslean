@@ -258,7 +258,7 @@ describe("a compiled file of the library that the build of another project chang
     ["walled", "the wall keeps it as it was"],
     ["trusted", "a run that trusted the code leaves none"],
     ["killed", "one that trusted it and was killed leaves none"],
-  ] as const)("is believed by no later run (%s): %s, and `Number.isFinite(2)` stays true", async (way) => {
+  ] as const)("is believed by no later run (%s): %s, and `Number.isFinite(2)` stays true", async (way, _what) => {
     const root = copyOfLibrary()
     const forged = forgedFile()
     expect(sameBytes(join(root, NUM), forged)).toBe(false)
