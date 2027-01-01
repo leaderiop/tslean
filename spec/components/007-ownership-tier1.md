@@ -1440,12 +1440,14 @@ Every verification report states the following realm assumptions verbatim:
 > properties are own, enumerable data properties; a value typed `Date` is an object with a
 > [[DateValue]] internal slot whose prototype chain includes this realm's %Date.prototype%
 > (`instanceof Date` holds); every local-time operation of a run reads one host time-zone offset
-> function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and
-> LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify; no text, list, `Map`,
-> `Set` or `bigint` grows past the greatest size the JavaScript engine allows (no `RangeError` such
-> as `Invalid string length`; a text has at most 536870888 UTF-16 code units in Node); the program
-> runs in Node: its global object has the names that Node gives it, and none that only a browser has
-> (e.g. `top` or `document.defaultView`).
+> function, which does not change during the run (e.g. `process.env.TZ` is not reassigned; Node 26
+> breaks this by itself where a zone changes its offset twice within 19 days: its answer in
+> between can depend on the dates read before), and LocalTime and UTC are computed from it as
+> ECMA-262 §21.4.1.25-26 specify; no text, list, `Map`, `Set` or `bigint` grows past the greatest
+> size the JavaScript engine allows (no `RangeError` such as `Invalid string length`; a text has
+> at most 536870888 UTF-16 code units in Node); the program runs in Node: its global object has
+> the names that Node gives it, and none that only a browser has (e.g. `top` or
+> `document.defaultView`).
 
 Two of the ten are additionally enforced structurally where possible: a data type whose
 declared member requires an accessor or exposes a `valueOf`/`toString`/`[Symbol.toPrimitive]`
@@ -2036,10 +2038,10 @@ the specification's over it.
   (unverified code in the same process can do it; reported, not enforced): Node then answers two
   offset functions in one run (`new Date(0).getHours()` is 0, then 19 after
   `process.env.TZ = "America/New_York"` in a process started in UTC). V8 itself departs from the
-  eighth in Node 26, and not in Node 22: it keeps the offsets that it has looked up, and takes two
-  instants less than 19 days apart with the same offset to have that offset between them too
-  (`DateCache::LocalOffsetInMs`). Where a zone leaves an offset and comes back to it within that
-  time, the answer in between depends on what the process asked before:
+  eighth in Node 26, and not in Node 22: it keeps the offsets that it has looked up, and takes it
+  that an offset changes at most once in 19 days (`DateCache::LocalOffsetInMs`). Where a zone changed
+  twice within that time, the answer in between depends on what the process asked before, whether the
+  zone came back to its old offset or went on to a third (Africa/El_Aaiun in April 1976):
   `new Date(1086660000000).getHours()` in America/Argentina/Tucuman (June 2004) is 22 in a fresh
   process, and 23 in one that has read a date on each side. Other such zones are America/Fortaleza
   in October 2000 and Asia/Gaza in October 2040. No zone of the matrix is one, and no offset

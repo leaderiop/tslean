@@ -80,3 +80,11 @@ H-17 (filed by T-P6-32): @formkit/tempo's pre-registered core (D-13 §6) reads e
 - T-P6-53: the alias grid never models a copy.
 - T-P6-03b: each theorem quantifies over every lawful Zone and carries only instant-level hypotheses.
 - T-P6-59: per-library realm-reliance counts appear next to an unchanged TSL-C3.
+
+## Note of 2027-01-01 (appended; the text above is unchanged)
+
+T-P6-852 (CCR-EL-855) replaces two points, on a decision of the coordinator: what is proven is about Node, so the model does what Node does.
+
+- Item 6, `getTimezoneOffset`: the model no longer gives "the exact `JsNum`, possibly fractional". It gives whole minutes cut toward zero, as V8 does. A theorem about the exact value was PROVEN for every zone and false in Node (finding G0-3 of the study of gate 0).
+- Item 10: for this value the model does adapt to V8, and the comparison with Node has no exception for it. The matrix has a tenth zone, Africa/Monrovia, whose offset has seconds until 1972.
+- The text of realm.8 says also that Node 26 breaks the assumption by itself where a zone changes its offset twice within 19 days.

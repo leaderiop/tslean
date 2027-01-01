@@ -567,7 +567,7 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
       ...mod,
       assumptions: [
         ...mod.assumptions,
-        { id: "a:realm.8", k: "realm", span: span(path, 0, 0), note: "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify" },
+        { id: "a:realm.8", k: "realm", span: span(path, 0, 0), note: "every local-time operation of a run reads one host time-zone offset function, which does not change during the run (e.g. `process.env.TZ` is not reassigned; Node 26 breaks this by itself where a zone changes its offset twice within 19 days: its answer in between can depend on the dates read before), and LocalTime and UTC are computed from it as ECMA-262 §21.4.1.25-26 specify" },
         { id: "a:realm.8.f.1", k: "realm", span: span(path, 10, 20), note: "`Date#getHours` reads local time" },
       ],
     } as unknown as TsirModule

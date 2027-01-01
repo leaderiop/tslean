@@ -163,7 +163,9 @@ REQUIREMENT: Every extracted TSIR module SHALL carry the realm assumptions
   [[DateValue]] internal slot whose prototype chain includes this realm's
   %Date.prototype% (`instanceof Date` holds)"; "every local-time operation of
   a run reads one host time-zone offset function, which does not change during
-  the run (e.g. `process.env.TZ` is not reassigned), and LocalTime and UTC are
+  the run (e.g. `process.env.TZ` is not reassigned; Node 26 breaks
+  this by itself where a zone changes its offset twice within 19 days: its answer
+  in between can depend on the dates read before), and LocalTime and UTC are
   computed from it as ECMA-262 §21.4.1.25-26 specify"; "no text, list, `Map`,
   `Set` or `bigint` grows past the greatest size the JavaScript engine allows
   (no `RangeError` such as `Invalid string length`; a text has at most

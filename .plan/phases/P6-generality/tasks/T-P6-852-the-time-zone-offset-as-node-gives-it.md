@@ -76,7 +76,7 @@ What is proven about local time is true in Node, also where the offset of a zone
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
-### 2027-01-01T18:55Z · obj-O6 · claimed → review
+### 2027-01-01T18:43Z · obj-O6 · claimed → review
 - **Which way V8 cuts.** `DateCache::TimezoneOffset` (`deps/v8/src/date/date.h`, read on the branches v22.x and v26.x) divides two integers of C++: toward zero, never `-0`. Measured in Node 22.22.0 and 26.13.0: Africa/Monrovia at 0 gives 44 (exactly 44.5), Asia/Kathmandu at -5e12 gives -341 (exactly -341.27), America/New_York at -3e12 gives 296 (296.03), Europe/Paris -9 (-9.35). The model is now `.int (Int.tdiv (t - localTime t) msPerMinute)`.
 - **The finding.** `secondsStay` of the study is a function of the DRT fixture `date-zones` now, so Node and the model are compared on it in every zone. `seconds_do_not_stay` (`lean/TsLean/Tests/DateZone.lean`) proves that the statement does not hold in every zone.
 - **Zones.** The comparison ran by `TZ` in nine zones already, and knew the difference as a "finding"; those exceptions are gone from the tests. Africa/Monrovia is the tenth: its offset has seconds until 1972, so also at 0 and the small instants that the generator draws. Only the functions of dates run in it.
@@ -95,7 +95,13 @@ What is proven about local time is true in Node, also where the offset of a zone
 | the zone in `toString` (refused by us) | 137,235 | 0: cut toward zero too |
 
   That holds where the process has not looked up another offset before. Node 22 has no difference at all.
-- **A new finding, of Node 26 only.** V8 keeps offsets and takes two instants less than 19 days apart with one offset to have it in between too. Where a zone left an offset and came back within that time, the answer depends on earlier calls: in America/Argentina/Tucuman `new Date(1086660000000).getHours()` is 22 in a fresh process and 23 after a read on each side; Asia/Gaza in October 2040 likewise. 14 of the 419 zones have two changes so close. No offset function describes that, so the model cannot follow it: it is outside realm.8, which assumes one function per run, and spec 007 §10 says so now. No zone of the matrix is one.
+- **A new finding, of Node 26 only.** V8 keeps offsets and takes it that an offset changes at most once in 19 days. Where a zone changed twice within that time, whether it came back or went on to a third offset (Africa/El_Aaiun, 1976), the answer in between depends on earlier calls: in America/Argentina/Tucuman `new Date(1086660000000).getHours()` is 22 in a fresh process and 23 after a read on each side; Asia/Gaza in October 2040 likewise. 14 of the 419 zones have two changes so close. No offset function describes that, so the model cannot follow it: it is outside realm.8, which assumes one function per run, and spec 007 §10 says so now. No zone of the matrix is one.
 - **Mutants by hand:** down, up, the other sign, to the nearest, and the fraction of before: 5 of 5 killed by `lean/TsLean/Tests/DateZone.lean`.
 - **Tests:** `date-local-time`, `date-string-parse`, `date-zones`, `zone-window` (5,000 cases for each function, ten zones, three seeds, no divergence), `drt-zones` and `drt-local-time` green; the Lean grid (6,089 rows) builds; type check clean. Not run: the whole suites and `pnpm check`.
-- **Files that changed beside those of the task's list:** none.
+- **Files beside those of the first list:** the fixture `date-zones/input.ts`, the recordings of it, `TempoProofs.lean` and the report on Tempo; the list on main has them.
+
+### 2027-01-01T19:30Z · obj-O6 · review → review (the words of realm.8)
+- The text of the eighth assumption says now: "Node 26 breaks this by itself where a zone changes its offset twice within 19 days: its answer in between can depend on the dates read before". A reader of a report sees that text, and by its letter alone nobody would know this case in it. The short words on the screen are the same as before.
+- Every module carries the text, so 53 goldens and 607 recordings have it. Compared value by value with those of before: the goldens differ by these words alone, the recordings by these words and by `contentHash`, which is the hash of what has them (`.tmp/compare.py`, not committed).
+- The reviewer asked whether the words should say "comes back to it": measured in Africa/El_Aaiun (1976, -1 h, 0, +1 h), where no offset comes back and Node 26 errs all the same. Spec 007 §10 said it too narrowly and is corrected.
+- D-17 has a note on its items 6 and 10.
