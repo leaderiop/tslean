@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/types/structural.ts"
+  - "packages/front/src/types/class-shape.ts"
+  - "packages/front/src/lower/expr/field.ts"
+  - "packages/front/src/lower/expr/member-sources.ts"
   - "packages/front/src/types/naming.ts"
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/test/getter-of-a-variant.test.ts"
@@ -26,6 +29,7 @@ touches:
   - "vitest.config.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/CHANGES.md"
+  - "spec/changes/CCR-EL-832.md"
 kpis: []
 adrs: []
 evidence: []
