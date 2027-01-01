@@ -64,8 +64,8 @@ function differences(asked: readonly string[], options: object = {}): { readonly
   expect([...new Set(ours.values())].filter((code) => code !== "TSL-E015")).toEqual([])
   expect(programs.length).toBeGreaterThan(asked.length * 0.6)
   runCommand(process.execPath, [TSC, "-p", root])
-  // Node takes every form of an assertion out but this one.
-  programs.forEach((text, index) => writeFileSync(join(root, `p${index}.ts`), whole(text).replaceAll("<any>", "     ")))
+  // Node takes every form of an assertion out but this one, and does not read `accessor`, which is a field for the value.
+  programs.forEach((text, index) => writeFileSync(join(root, `p${index}.ts`), whole(text).replaceAll("<any>", "     ").replaceAll("accessor ", "")))
   const run = (directory: string): Readonly<Record<string, string>> => JSON.parse(runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", RUN, directory]).stdout) as Record<string, string>
   const [meant, written] = [run(root), run(join(root, "out"))]
   const isOther = (index: number): boolean => meant[index] !== written[index]
@@ -135,8 +135,10 @@ describe("the parentheses of an assertion are gone, and the program is refused e
     const IN_THEM = ["x", "-x", "x + 1", "o.q", "o?.q", "o.m()", "{ q: 1 }", "`t`", "new C()", "(x)", "(z: any) => z"]
     const programs = BEHIND.flatMap((behind) => COMMENTS.flatMap((comment) => IN_THEM.map((value) => behind(comment(value)))))
     const { missed, refused, others } = differences([...programs, ...COMMENTS.map((comment) => `export function* h(): any { yield* ${comment("[x]")} }`)], options)
-    // For a target below ES2020 the compiler makes a test of a `?.`, with parentheses of its own around what it asks.
-    expect({ missed, refused: Object.hasOwn(options, "target") ? refused.filter((text) => !text.includes("?.")) : refused }).toEqual({ missed: [], refused: [] })
+    // For a target below ES2020 the compiler makes a test of a `?.`, with parentheses of its own around what it asks. Whether it writes a `return` for
+    // the body of an arrow function depends on the whole function and on the target.
+    const isKnown = (text: string): boolean => (Object.hasOwn(options, "target") && text.includes("?.")) || / => (?!\{)/.test(text)
+    expect({ missed, refused: refused.filter((text) => !isKnown(text)) }).toEqual({ missed: [], refused: [] })
     if (Object.hasOwn(options, "removeComments")) expect(others).toBe(0)
     else expect(others).toBeGreaterThan(300)
   })
@@ -144,7 +146,7 @@ describe("the parentheses of an assertion are gone, and the program is refused e
 
 it.each([
   ["export const f = (n: number): number => -(-n as number)", "1:41", "a second sign under an assertion, which becomes `--` or `++`", "Leave the assertion out, or give the value a name first."],
-  ["export function f(n: number): number {\n  return (/* one\n  two */ n as number)\n}", "2:3", "a comment of several lines under an assertion behind `return`, `yield` or `throw`, which then end before the value", "Put the comment above the statement, or write it with `//`."],
+  ["export function f(n: number): number {\n  return (/* one\n  two */ n as number)\n}", "2:3", "a comment of several lines under an assertion behind `return`, `yield`, `throw` or `=>`, which can then end before the value", "Put the comment above the statement, or write it with `//`."],
   [";(class K { static q = 1 } as any).q = 2\nexport {}", "1:3", "a class under an assertion at the start of a statement", "Give the class a name in a statement of its own."],
 ])("the message: %s", (text, place, what, hint) => {
   const root = mkdtempSync(join(tmpdir(), "tsl-another-"))
@@ -154,6 +156,19 @@ it.each([
   expect(withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ errors }) => errors.map(({ code, message, span, hint: way }) => `${code} ${span.file}:${span.line}:${span.column} ${message} ${way}`))).toEqual([
     `TSL-E015 a.ts:${place} Syntax that the compiler turns into another program: ${what}. Node runs that one, or loads nothing of this file. ${hint}`,
   ])
+})
+
+it.each<[string, readonly string[], object]>([
+  ["a test of `?.` and `??`", ["(z?.q ?? 0)", "(o.q?.r ?? o.q)", "(g()?.prototype ? 1 : 2)"], { target: "es2019" }],
+  ["a class with a static field", ["new (class { static s = 1; r = 1 })().r", "(class { static { x = 4 } }, 1)", "(class { static #s = 1; static t() { return this.#s } }).t()"], { target: "es2021" }],
+  ["a class with an accessor", ["[class { static accessor s = 1 }].length"], { target: "es2024" }],
+  ["a class whose field has a computed name", ["(class { [x] = 1; static s = 1 }).s"], { target: "esnext", useDefineForClassFields: false }],
+])("the body of an arrow function in which the compiler needs a variable: %s", (_, parts, options) => {
+  const PARAMETERS = ["z: any", "z: any = o.q?.r", "{ z, ...r }: any"]
+  const programs = PARAMETERS.flatMap((parameter) => parts.flatMap((part) => [`(/* a\n */ x as any) + ${part}`, `(/* a\n */ x as any) ? ${part} : 1`, `(/* a\n */ x as any)`, `x + ${part}`].map((body) => `const r = (${parameter}): any => ${body}\n${returned("r({ z: 1, q: 2 })")}`)))
+  const { missed, refused, others } = differences(programs, options)
+  expect({ missed, refused: refused.filter((text) => !text.includes("=> (/*")) }).toEqual({ missed: [], refused: [] })
+  expect(others).toBeGreaterThan(0)
 })
 
 describe("the repairs that the message gives", () => {

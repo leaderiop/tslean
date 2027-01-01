@@ -156,7 +156,8 @@ const STANDS_FIRST: ReadonlySet<SyntaxKind> = new Set([
 const ES2017 = 4
 const ES2018 = 5
 /** What stands behind a `return`, a `yield` or a `throw` of the JavaScript, which take nothing from the next line. For a target below ES2017 the compiler
- * writes a `yield` for an `await`, and a `return` for the body of an async arrow function. Below ES2018 it gives a call what an async generator gives. */
+ * writes a `yield` for an `await`. Below ES2018 it gives a call what an async generator gives. It writes a `return` for the body of an arrow function
+ * as soon as the function needs a variable of the compiler, which any part of it can ask for, by the target: so that counts always. */
 function behindAWordOfTheLine(node: Node, { target = Infinity }: Options): Node | undefined {
   const { expression, asteriskToken, body } = node as Node & { readonly expression?: Node; readonly asteriskToken?: Node; readonly body?: Node }
   switch (node.kind) {
@@ -169,7 +170,7 @@ function behindAWordOfTheLine(node: Node, { target = Infinity }: Options): Node 
     case SyntaxKind.AwaitExpression:
       return target < ES2017 && !isInAsyncGenerator(node) ? expression : undefined
     case SyntaxKind.ArrowFunction:
-      return target < ES2017 && hasModifier(node, SyntaxKind.AsyncKeyword) && body?.kind !== SyntaxKind.Block ? body : undefined
+      return body?.kind !== SyntaxKind.Block ? body : undefined
     default:
       return undefined
   }
@@ -244,9 +245,9 @@ const FORMS: readonly Form[] = [
     isOther: true,
   },
   {
-    what: "a comment of several lines under an assertion behind `return`, `yield` or `throw`, which then end before the value",
+    what: "a comment of several lines under an assertion behind `return`, `yield`, `throw` or `=>`, which can then end before the value",
     hint: "Put the comment above the statement, or write it with `//`.",
-    text: /\b(?:return|yield|throw|async|await)\b/,
+    text: /\b(?:return|yield|throw|await)\b|=>/,
     is: (node, _, options) => {
       const value = behindAWordOfTheLine(node, options)
       return value !== undefined && startsOnNextLine(value)
