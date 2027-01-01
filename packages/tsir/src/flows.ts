@@ -482,6 +482,10 @@ const UNKNOWN_LOCAL: TsirType = { k: "opaque", origin: { k: "lib", name: "unknow
  *  cannot import): the type of an `Effect.gen` block's lambda result. */
 const EFFECT_TYPE_MODEL = "pkg:effect/Effect#Effect"
 
+/** The argument of a library's type that says which services a value of it waits for, for a type that has one. Whoever runs the value
+ * supplies them. */
+export const servicesOf = (type: Extract<TsirType, { readonly k: "lib" }>): TsirType | undefined => (type.model === EFFECT_TYPE_MODEL ? type.args[2] : undefined)
+
 /** The model of a port operation call `port.op(args)` (`pkg:effect/Context#Service.op`, the Effect adapter's `PORT_OP`, which this
  *  package cannot import). The operation is a value of the program: the `receiver` is the function called, and its type is the
  *  signature, so no library fact is asked for it (T-P6-240). */

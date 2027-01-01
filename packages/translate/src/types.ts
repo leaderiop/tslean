@@ -140,9 +140,6 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
   }
 }
 
-/** The argument of a library's type that says which services a value of it waits for, for a type that has one. Whoever runs the value
- * supplies them. */
-export const servicesOf = (type: Extract<TsirType, { readonly k: "lib" }>): TsirType | undefined => (type.model === EFFECT_MODEL ? type.args[2] : undefined)
 /** Lean's empty type, the carrier of `never`, spelled from the root: a source local named `Empty` cannot capture it. */
 const EMPTY_TYPE = "_root_.Empty"
 

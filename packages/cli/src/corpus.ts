@@ -23,11 +23,13 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync,
 import { dirname, join } from "node:path"
 import type { ExtractResult, SchemaInputDomain } from "@ts-lean/front"
 import type { GoldenManifest, GoldenSchemaDomain, SourceSpan, TsirModule } from "@ts-lean/tsir"
-import { GOLDEN_VERSION, GoldenError, PROGRAM_INDEX, SCHEMA_VERSION, decodeGoldens, goldenFileName, idModule, toCanonicalJson } from "@ts-lean/tsir"
+import { GOLDEN_VERSION, PROGRAM_INDEX, SCHEMA_VERSION, goldenFileName, idModule, toCanonicalJson } from "@ts-lean/tsir"
 import { buildSourceMap, renderSourceMap } from "@ts-lean/translate"
 import type { Translation } from "@ts-lean/translate"
 import { translating } from "./pipeline/defects.ts"
 import { CORPUS } from "./pipeline/layout.ts"
+
+export { readTsirGoldens } from "./read-goldens.ts"
 
 export { GOLDEN_VERSION, PROGRAM_INDEX, goldenFileName }
 export type { GoldenManifest }
@@ -160,18 +162,6 @@ export function tsirGoldenFiles(
   }
   files["manifest.json"] = `${JSON.stringify(manifest, null, 2)}\n`
   return { files, manifest }
-}
-
-/** Read committed goldens strictly: the fs adapter over `decodeGoldens`
- * (`@ts-lean/tsir`, T-PIPE-10), which owns every check. Its refusals carry
- * the file name inside the directory; this prefixes them with `dir`. */
-export function readTsirGoldens(dir: string): { readonly manifest: GoldenManifest; readonly modules: readonly TsirModule[] } {
-  try {
-    return decodeGoldens({ list: () => readdirSync(dir), read: (name) => readFileSync(join(dir, name), "utf8") })
-  } catch (e) {
-    if (e instanceof GoldenError) throw new Error(`${dir}/${e.message}`)
-    throw e
-  }
 }
 
 /** The Lean corpus of decoded modules (T-P2-09): paths are relative to the

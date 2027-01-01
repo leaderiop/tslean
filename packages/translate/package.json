@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./without-translation": "./src/without-translation.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@ts-lean/tsir": "workspace:*"
