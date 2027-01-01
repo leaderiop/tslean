@@ -887,7 +887,7 @@ export function givenBy(body: Node | undefined): { readonly constants: readonly 
     }
     const declared = statement.kind === SyntaxKind.VariableStatement ? (n(n(statement)["declarationList"] as Node)["declarations"] as readonly Node[]) : []
     if (declared.length === 0 || declared.some((each) => constantInitializer(each) === undefined)) return undefined
-    constants.push(...declared)
+    for (const constant of declared) constants.push(constant)
   }
   return undefined
 }
