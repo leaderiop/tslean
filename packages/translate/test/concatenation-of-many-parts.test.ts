@@ -6,6 +6,7 @@ import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts
 import { FLAT_CHAIN_MIN, JOIN_RUN, someHolds, flatChains } from "../src/expr.ts"
 import { elaboration } from "../src/funs.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import type { Translation } from "../src/translation.ts"
 import { BOOL, C, COUNTER, NUM, REL, STR, TYPES, call, counterOf, e, field, fn, let_, lit, local, num, object, rec, ret, strictEq, tid } from "./support/backward-module.ts"
@@ -184,11 +185,14 @@ beforeAll(async () => {
 function translated(flat: boolean): Translation {
   flatChains.enabled = flat
   elaboration.enabled = flat
+  // The copies of a nested concatenation are more than a constant may take: it would be refused, and Lean not asked.
+  reference.enabled = flat
   try {
     return translate([mod])
   } finally {
     flatChains.enabled = true
     elaboration.enabled = true
+    reference.enabled = true
   }
 }
 
