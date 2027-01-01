@@ -27,6 +27,7 @@ touches:
   - "docs/cli.md"
   - "docs/getting-started.md"
   - "tests/heavy-queue.test.ts"
+  - "tests/heavy-guards.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
@@ -82,3 +83,4 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 
 ### 2027-01-01T16:10Z · obj-landing-1 · note, a row of the queue
 - `touches` + `tests/heavy-queue.test.ts`: a task about the wall repairs a row of the queue because that row went red in the joint gate of this round (head fcb6efef2, line 346) and no open task has the file; the coordinator gave it to this task, whose author found the cause.
+- `touches` + `tests/heavy-guards.test.ts`: the row moves there. It reads nothing of the machine, and that file has the helper that waits for a reason without a time limit.
