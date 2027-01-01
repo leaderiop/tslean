@@ -16,6 +16,8 @@ touches:
   - "packages/cli/src/lean/index.ts"
   - "packages/cli/src/lean/inspect.ts"
   - "packages/cli/src/lean/introspect.ts"
+  - "spec/changes/CCR-EL-499.md"
+  - "vitest.config.ts"
   - "tests/gate-table.test.ts"
   - "tests/step-record.test.ts"
   - "scripts/check-steps/90-report-claims.mjs"
