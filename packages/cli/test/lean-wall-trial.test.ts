@@ -199,11 +199,18 @@ describe("the wall", () => {
     expect(left(temporary)).toEqual([])
   })
 
+  /** Ends the script unless it is in another process namespace than this test: what follows ends every process that it can reach, and without
+   * a namespace of its own these would be all of the user. */
+  const ONLY_INSIDE = `here=$(readlink /proc/$$/ns/pid); case $here in "${readlinkSync("/proc/self/ns/pid")}") exit 9;; pid:*) ;; *) exit 9;; esac`
+  it("a script that ends all that it can reach refuses to run outside", () => {
+    expect(runCommand("/bin/sh", ["-c", `${ONLY_INSIDE}; echo it went on`])).toMatchObject({ code: 9, stdout: "" })
+  })
   it("a program that wants to go on finds nothing that it could hold: no descriptor, and no process but its own", { timeout: 60_000 }, async () => {
     const dir = folder()
     const wall = open()
-    const { path, args, env } = wall.start("/bin/sh", ["-c", `trap '' HUP INT TERM PIPE
-      ls /proc/1/fd > fds; ls /proc | grep -c '^[0-9]' > seen
+    const { path, args, env } = wall.start("/bin/sh", ["-c", `${ONLY_INSIDE}
+      trap '' HUP INT TERM PIPE
+      for f in /proc/1/fd/*; do printf '%s %s\\n' "\${f##*/}" "$(readlink "$f")"; done > fds; ls /proc | grep -c '^[0-9]' > seen
       for f in /proc/[0-9]*/fd/*; do (exec 3<>"$f" 4<"$f" && sleep 15) & done 2>/dev/null
       kill -KILL -1; nsenter --target 1 --pid true 2>/dev/null; ${BEATS}`], { cwd: dir, writes: [dir] })
     const call = spawn(path, args, { env, detached: true, stdio: "ignore" })
@@ -212,8 +219,10 @@ describe("the wall", () => {
     expect(beats(dir)).toBeGreaterThan(0)
     call.kill("SIGKILL")
     await ended
-    // Without a pipe in the script: the shell, which is the first process, would hold it for a moment.
-    expect(readFileSync(join(dir, "fds"), "utf8")).toBe("0\n1\n2\n")
+    // Not the pipe, which has the name of a file, and no namespace.
+    const found = readFileSync(join(dir, "fds"), "utf8").trim().split("\n")
+    expect(found.length).toBeGreaterThan(2)
+    expect(found.filter((each) => /\.end|^\d+ (?:user|pid|net|mnt):/.test(each))).toEqual([])
     expect(Number(readFileSync(join(dir, "seen"), "utf8"))).toBeLessThan(6)
     expect(await goOn([dir])).toBe(0)
     wall.close()
@@ -448,8 +457,8 @@ describe("the wall", () => {
     } }) as NoWall
     // Where the folder of the wall lies in `/tmp`, `bwrap` makes empty folders there to show it.
     expect([reason, runCommand("find", [outside, "!", "-type", "d"]).stdout]).toEqual(["/tmp was seen behind it", ""])
-    // Each place under `/tmp` that the trial names, without the folder of the wall itself.
-    expect(words.join("\n").match(/\/tmp\/(?!tsl-)[^ ;"]+/g)).toEqual(["/tmp/$name", "/tmp/$name", "/tmp/$name"])
+    // Each place under `/tmp` that the script of the trial names.
+    expect(words.find((word) => word.startsWith("name=$1"))!.match(/\/tmp\/[^ ;"]+/g)).toEqual(["/tmp/$name", "/tmp/$name", "/tmp/$name"])
   })
 
   it("is none where the trial cannot say what is mounted", () => {
