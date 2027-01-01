@@ -37,6 +37,7 @@
     "packages/front/src/lower/file-kind.ts",
     "packages/front/src/lower/function-through-a-key.ts",
     "packages/front/src/lower/load-order.ts",
+    "packages/front/src/lower/loads-the-project.ts",
     "packages/front/src/lower/module-init.ts",
     "packages/front/src/lower/node-exports.ts",
     "packages/front/src/lower/node-global-members.ts",
