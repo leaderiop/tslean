@@ -30,6 +30,7 @@ touches:
   - "packages/tsir/src/fraction.ts"
   - "packages/tsir/src/index.ts"
   - "packages/tsir/src/value.ts"
+  - "packages/tsir/test/spread-calls.test.ts"
   - "packages/tsir/test/value.property.test.ts"
   - "scripts/gen-corpus-lean.mjs"
   - "scripts/grids/fraction.mjs"
@@ -38,6 +39,7 @@ touches:
   - "scripts/tsl-census-e2e.mjs"
   - "scripts/tsl-census-generality.mjs"
   - "tests/gate-imports-guard.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
