@@ -75,12 +75,16 @@ export function besideDeclarations(translation: Translation, path: string): stri
 }
 
 /** The line that allows a file more depth, directly below its imports (`withDepth`, T-P6-273). A keyword and the name of an option of Lean: no declaration
- * captures them (`declaration-too-large.test.ts` has a source with both as names). It is this one line; any other `set_option` is read. */
+ * captures them (`declaration-too-large.test.ts` has a source with both as names). It is this one line and {@link WORK_LINE}; any other `set_option` is read. */
 const DEPTH_LINE = /^((?:import .*\n)+)set_option maxRecDepth \d+\n/
+
+/** The line that gives a codec of ours more of Lean's work where it takes a structure apart (`withWork`, T-P6-450). It too holds only keywords and the name of an option
+ * of Lean (`tuple-structures.test.ts` has a source with them as names). It is this line with this number, directly before such a codec or a `mutual` block. */
+const WORK_LINE = /^ *set_option maxHeartbeats 1000000 in\n(?= *(?:mutual$|\/--.*-\/\n *def (?:enc|dec|encS)_))/gm
 
 /** The names of {@link besideDeclarations} an enclosing module could declare: read with one component, not vocabulary. */
 export const capturableTypeNames = (translation: Translation, path: string): readonly string[] =>
-  freeNames(besideDeclarations(translation, path).replace(DEPTH_LINE, "$1\n")).filter((name) => !EMITTER_VOCABULARY.has(name))
+  freeNames(besideDeclarations(translation, path).replace(DEPTH_LINE, "$1\n").replace(WORK_LINE, "")).filter((name) => !EMITTER_VOCABULARY.has(name))
 
 /** A string or template literal of a TypeScript source, each `${…}` as {@link HOLE}. */
 interface Literal {

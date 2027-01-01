@@ -13,6 +13,7 @@ import { leanType } from "../src/types.ts"
 import * as values from "./fixtures/tuple-structures/values.ts"
 import { HEADER, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { expectRejected } from "./support/rejected.ts"
 import { STRUCTURE_FROM, withSmallStructures } from "./support/small-structures.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
@@ -165,6 +166,22 @@ describe("the text of a program with structures", () => {
     products.limit = PRODUCT_LIMIT
     const small = await textOf()
     expect(`${small.input}${small.oracle}${small.shapes}`).not.toMatch(/maxHeartbeats|fun \(tuple : |^structure Tuple_/m)
+  })
+
+  it("the line that allows more work is Lean's own, also where declarations of the source have its words as names", { timeout: 300_000 }, async () => {
+    const mod = (await recorded(`${DIR}/tsconfig.json`)).program.modules.find((m) => m.path === `${DIR}/values.ts`)!
+    const named = JSON.parse(JSON.stringify(mod).replaceAll(/\bturned\b/g, "maxHeartbeats").replaceAll(/\brolled\b/g, "set_option")) as TsirModule
+    const { files, modules, declarations } = translate([named])
+    const { file, lean: namespace } = modules.get(mod.path)!
+    expect([...declarations.values()].map((d) => (d.status === "emitted" ? d.lean.slice(namespace.length + 1) : d.status))).toEqual(expect.arrayContaining(["maxHeartbeats", "«set_option»"]))
+    const body = (text: string): string => text.split("\n").filter((line) => !line.startsWith("import ")).join("\n")
+    const codec = /^ *set_option maxHeartbeats 1000000 in\n *\/--.*\n *def (?:enc|dec)_(?:.*\n)+?(?=\n| *(?:set_option|\/--|end) )/m.exec(files[file]!)![0]
+    // The same codec once more, where all those names are in reach. With the least work it is stopped, so the line is read as the option.
+    const inReach = (work: number): string => `import TsLean.Oracle\n${HEADER([named])}\n${body(files[file]!)}\nopen ${namespace}\nnamespace ${namespace}.Again\nopen ${namespace}.Codec\n${codec.replace("1000000", String(work))}end ${namespace}.Again\n`
+    const outcome = await lean(inReach(1_000_000), { name: "TupleStructuresNames" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+    expectRejected(await lean(inReach(1), { name: "TupleStructuresNamesStopped", limit: true }), /maximum number of heartbeats/)
   })
 
   it("each function answers as Node does", { timeout: 600_000 }, async () => {

@@ -85,6 +85,13 @@ describe("a Lean core name is written from `_root_` (T-P6-211)", () => {
     expect(withLine("set_option maxRecDepth 1536 in\n", below)).toEqual(["set_option", "maxRecDepth", "in"])
     expect(withLine("set_option maxRecDepth 1536\nset_option maxRecDepth 1536\n", below)).toEqual(["set_option", "maxRecDepth"])
     expect(withLine("\nset_option maxRecDepth 1536\n", /^namespace .*\n/m)).toEqual(["set_option", "maxRecDepth"])
+    // So is the line that gives a codec more work (T-P6-450): with its own number, in front of a codec or a `mutual` block, and nowhere else.
+    const codec = /^namespace .*\n(?= +-- codecs of)(?: +--.*\n)*/m
+    for (const at of [codec, /\n(?= *mutual$)/m]) expect(withLine("\n  set_option maxHeartbeats 1000000 in\n", at)).toEqual([])
+    expect(withLine("\n  set_option maxHeartbeats 2000000 in\n", codec)).toEqual(["set_option", "maxHeartbeats", "in"])
+    expect(withLine("\n  set_option maxHeartbeats 1000000\n", codec)).toEqual(["set_option", "maxHeartbeats"])
+    expect(withLine("\n  set_option maxRecDepth 1000000 in\n", codec)).toEqual(["set_option", "maxRecDepth", "in"])
+    expect(withLine("\nset_option maxHeartbeats 1000000 in\n", /^namespace .*\n/m)).toEqual(["set_option", "maxHeartbeats", "in"])
   })
 
   it("the one-component check: what a declaration reads, and what it declares or binds", () => {
