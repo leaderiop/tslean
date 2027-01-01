@@ -114,6 +114,9 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
 
   const ANSWERS = `answers equal calls equally (any ${library.noun} it returns has the same outcome on each run)`
   const RUNS = "has the same outcome on each run with the same services"
+  /** What the entry of a computation adds that the program does not build (T-P6-804): the model has no other end. */
+  const endsOnce = (subject: string): string => `; it is also assumed that ${subject} ${FUNCTION_INPUT_CLAUSES.ends}`
+  const UNBUILT_ENDS = endsOnce(`an ${library.noun} that the program does not build`)
   /** Whether a function of `sources` answers a computation the program does not build. */
   const answersUnbuilt = (sources: readonly Source[]): boolean =>
     sources.some((source) => source !== "unknown" && answersOf(source.body).some((value) => origins.appliedAs(value.type) === "computation" && origins.of(value, source.scope).includes("unknown")))
@@ -140,22 +143,22 @@ export function functionInputAssumptions(program: TsirProgram, library: LibraryA
           if (as === null) continue
           const sources = origins.of(operand, scope)
           const unknown = sources.includes("unknown")
-          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`, call === undefined ? "" : furtherByLibrary(call, operand, decls, (part) => origins.of(part, scope).includes("unknown")))
-          else if (unknown) assume(span, `the ${library.noun} value${label(operand)}, which ${by} runs and the program does not build, ${RUNS}`)
-          else if (runs && as === "function" && answersUnbuilt(sources)) assume(span, `an ${library.noun} value the program does not build, answered by the function ${by} calls and run by it, ${RUNS}`)
+          if (as === "function" && unknown) assume(span, `the function value${label(operand)}, which ${by} calls and whose body the program does not show, ${ANSWERS}`, `${call === undefined ? "" : furtherByLibrary(call, operand, decls, (part) => origins.of(part, scope).includes("unknown"))}${origins.answersComputation(operand.type) ? UNBUILT_ENDS : ""}`)
+          else if (unknown) assume(span, `the ${library.noun} value${label(operand)}, which ${by} runs and the program does not build, ${RUNS}`, UNBUILT_ENDS)
+          else if (runs && as === "function" && answersUnbuilt(sources)) assume(span, `an ${library.noun} value the program does not build, answered by the function ${by} calls and run by it, ${RUNS}`, UNBUILT_ENDS)
         }
       }
       walk({
         expr: (e) => {
           if (e.k === "call") {
             if (!origins.ofName(e.callee, scope).includes("unknown")) return
-            assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, ${ANSWERS}`)
+            assume(e.span, `the function value \`${idName(e.callee)}\`, whose body the program does not show, ${ANSWERS}`, origins.appliedAs(e.type) === "computation" ? UNBUILT_ENDS : "")
           } else if (e.k === "yieldStar") {
             applied([e.arg], "this `yield*`", e.span, false)
           } else if (e.k === "libCall" || e.k === "extCall") {
             const adapted = e.k === "libCall" ? library.applied(e) : undefined
             if (adapted !== undefined) {
-              if ("handler" in adapted) assume(e.span, `the handler bound to the port operation \`${adapted.handler}\` ${ANSWERS}`)
+              if ("handler" in adapted) assume(e.span, `the handler bound to the port operation \`${adapted.handler}\` ${ANSWERS}`, origins.appliedAs(e.type) === "computation" ? endsOnce("a port operation") : "")
               else applied(adapted.operands, adapted.by, e.span, true)
               return
             }

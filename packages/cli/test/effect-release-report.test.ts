@@ -35,9 +35,9 @@ describe("the entry on the installed `effect`", () => {
   }
 
   it.each([
-    ["the release", [{ version: "4.0.0-rc.117", compared: true }], SAME],
-    ["another copy", [{ version: "4.9.9", compared: false }], OTHER],
-    ["two copies", [{ version: "4.0.0-rc.117", compared: true }, { version: "4.9.9", compared: false }], `${SAME}. ${OTHER}`],
+    ["the release", [{ version: "4.0.0-rc.117", says: "has the files of the published release that our rows were written for" }], SAME],
+    ["another copy", [{ version: "4.9.9", says: "is not a copy that we compared with our rows" }], OTHER],
+    ["two copies", [{ version: "4.0.0-rc.117", says: "has the files of the published release that our rows were written for" }, { version: "4.9.9", says: "is not a copy that we compared with our rows" }], `${SAME}. ${OTHER}`],
     ["an older manifest", undefined, ENTRY.note],
   ])("%s: one entry of every module, with its words", (_, installed, statement) => {
     const { modules, entries } = entriesOf(installed)
@@ -46,8 +46,8 @@ describe("the entry on the installed `effect`", () => {
   })
 
   it("the manifest is read strictly", () => {
-    expect(() => goldens([{ version: 4, compared: true }])).toThrow(/installedEffect\[0\]\.version/)
-    expect(() => goldens([{ version: "4.9.9", compared: "no" }])).toThrow(/installedEffect\[0\]\.compared/)
+    expect(() => goldens([{ version: 4, says: "has the files of the published release that our rows were written for" }])).toThrow(/installedEffect\[0\]\.version/)
+    expect(() => goldens([{ version: "4.9.9", says: false }])).toThrow(/installedEffect\[0\]\.says/)
     expect(() => goldens([{ version: "4.9.9" }])).toThrow(/installedEffect\[0\]/)
   })
 })

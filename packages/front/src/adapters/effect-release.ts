@@ -15,14 +15,14 @@ import { governedRootOf } from "./effect-types.ts"
  * something else. The report names the copy, and says whether it has the files of the release that the rows were written for.
  */
 
-/** The id of the entry, one for a program. Every module carries it: an effect is used through any chain of the program's own. */
+/** The id of the entry, one for a program, on each module with a result that leads to Effect. */
 export const INSTALLED_EFFECT_ID = "a:installed-effect.1"
 
 /** A copy of `effect` that the program uses. */
 export interface InstalledEffect {
   readonly version: string
-  /** It has the files of its release in {@link COMPARED_RELEASES}. */
-  readonly compared: boolean
+  /** What is known of its files, in the words of the report: `the installed effect@<version> <says>; we assume …`. */
+  readonly says: string
 }
 
 /** A published release that the rows were compared with. */
@@ -31,7 +31,10 @@ interface Release {
   readonly folders: readonly string[]
   /** {@link digestOfCopy} of the published package. */
   readonly sha256: string
+  /** {@link InstalledEffect.says} of a copy with these files. */
+  readonly says: string
 }
+const OF_NO_RELEASE = "is not a copy that we compared with our rows"
 
 /** By version. A copy of any other version is none of them, and nothing of it is read. */
 export const COMPARED_RELEASES: ReadonlyMap<string, Release> = new Map([
@@ -41,6 +44,7 @@ export const COMPARED_RELEASES: ReadonlyMap<string, Release> = new Map([
       "dist/unstable/sql",
     ],
     sha256: "9b7c970425073dbec68340dc95999959b2c8a7fc16d9b12c08dd8406de56625b",
+    says: "has the files of the published release that our rows were written for",
   }],
 ])
 
@@ -59,16 +63,16 @@ export function digestOfCopy(root: string, folders: readonly string[]): string |
   }
 }
 
-/** By the folder of the package: a copy is read once in a process. */
-const verdicts = new Map<string, boolean>()
-function isCompared(root: string, version: string): boolean {
+/** What was found, by the folder of the package: a copy is read once in a process. */
+const found = new Map<string, string>()
+function saidOf(root: string, version: string): string {
   const release = COMPARED_RELEASES.get(version)
-  if (release === undefined) return false
-  const known = verdicts.get(root)
+  if (release === undefined) return OF_NO_RELEASE
+  const known = found.get(root)
   if (known !== undefined) return known
-  const verdict = digestOfCopy(root, release.folders) === release.sha256
-  verdicts.set(root, verdict)
-  return verdict
+  const says = digestOfCopy(root, release.folders) === release.sha256 ? release.says : OF_NO_RELEASE
+  found.set(root, says)
+  return says
 }
 
 /** The files of a program, as `LoadedProject` has them. */
@@ -85,15 +89,15 @@ const packageNamed = (text: string): string | undefined => /^(?:@[^/]+\/)?[^./@#
  * nothing in the program tells of the others, so this asks the disk: what an import of the program's own files names, and the `effect` that each
  * loaded file finds, a package's too. */
 function copiesBeside({ program, sourceFiles }: LoadedFiles, versions: ReadonlySet<string>): ReadonlyMap<string, string> {
-  const found = new Map<string, string | undefined>()
+  const folders = new Map<string, string | undefined>()
   /** The folder of `name` for a file in `dir`, as `import` looks for it; the folder behind a link, so that a copy is read once. */
   const installed = (name: string, dir: string): string | undefined => {
     const key = `${name}\0${dir}`
-    if (found.has(key)) return found.get(key)
+    if (folders.has(key)) return folders.get(key)
     const here = join(dir, "node_modules", name)
     const above = dirname(dir)
     const root = existsSync(here) ? realpathSync(here) : above === dir ? undefined : installed(name, above)
-    found.set(key, root)
+    folders.set(key, root)
     return root
   }
   // The library of TypeScript lies beside the `effect` of this tool.
@@ -117,25 +121,24 @@ function manifestAt(root: string): { readonly name?: unknown; readonly version?:
   }
 }
 
-/** The copies that results rely on, in the order of their versions. `stating`: the declaration files that results rest on. */
-export function installedEffectsIn(loaded: LoadedFiles, stating: Iterable<string>): readonly InstalledEffect[] {
+/** The copies that results rely on, in the order of their versions. `named`: the declaration files that results lead to. */
+export function installedEffectsIn(loaded: LoadedFiles, named: Iterable<string>): readonly InstalledEffect[] {
   const roots = new Map<string, string>()
-  for (const path of stating) {
+  for (const path of named) {
     const governed = governedRootOf(loaded.adapter, path)
     if (governed !== undefined) roots.set(governed.root, governed.version)
   }
   if (roots.size === 0) return []
   for (const [root, version] of copiesBeside(loaded, new Set(roots.values()))) roots.set(root, version)
   const copies = new Map([...roots].map(([root, version]) => {
-    const compared = isCompared(root, version)
-    return [`${version} ${compared}`, { version, compared }] as const
+    const says = saidOf(root, version)
+    return [`${version} ${says}`, { version, says }] as const
   }))
   return [...copies].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, copy]) => copy)
 }
 
-/** The entry of the report; `undefined`: the program uses no Effect. It has no version, so that an upgrade changes the field of the manifest and not each module. */
-export function installedEffectAssumption(installed: readonly InstalledEffect[], span: SourceSpan): Assumption | undefined {
-  if (installed.length === 0) return undefined
-  const note = "the installed `effect` behaves as the rows of EL-COMP-011 say (EL-COMP-001, ASSUMED): `installedEffect` beside the modules has its version, and whether it has the files of the release that the rows were written for."
+/** The entry of the report. It has no version, so that an upgrade changes the field of the manifest and not each module. */
+export function installedEffectAssumption(span: SourceSpan): Assumption {
+  const note = "the installed `effect` behaves as the rows of EL-COMP-011 say (EL-COMP-001, ASSUMED): `installedEffect` beside the modules has its version, and what is known of its files."
   return { id: INSTALLED_EFFECT_ID as Assumption["id"], k: "external", span, note }
 }

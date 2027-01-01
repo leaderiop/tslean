@@ -43,7 +43,8 @@ read as a member (`Effect.void`) or by an imported name (`void as unit`).
 version, never code: with a fork `effect@4.9.9` whose `map` ignores its function,
 `Effect.map(Effect.succeed(n), (x) => x + 1)` is modelled as `n + 1`, and Node gives
 `n`. A program of which a result uses Effect has one assumption for that,
-`a:installed-effect.1`, on every module. The report says of each copy, with its version,
+`a:installed-effect.1`, on each module with a result whose names lead there, through
+other modules too. The report says of each copy, with its version,
 either that it has the files of the published release that the rows were written for, or
 that it is not a copy that was compared with them. Nothing is refused for it.
 
@@ -311,6 +312,15 @@ corpus use.
   Every port operation call, whatever its operands, carries this as its own
   located `external` assumption, `a:function-input.<name>.<n>`
   (EL-COMP-013 §3).
+- **How an Effect from outside ends** (T-P6-804). The model of an Effect ends with a
+  value, with one typed failure or with one defect. A cause of Effect can hold more: with
+  `Effect.ensuring(Effect.fail("missing"), Effect.sync(() => { throw "closing" }))` it has
+  a failure and a defect. No §4 row makes such an Effect, but a Layer, a caller and a
+  function that a caller gives can. For one, `4.0.0-rc.117` runs the handler of
+  `Effect.catch` and `Effect.catchTag`, and `Effect.result` and `Effect.option` give the
+  failure; `4.1.2` leaves a defect. So the entry of each Effect that the program runs and
+  does not build also assumes that it ends with exactly one of the three, and never with an
+  interruption or an empty cause.
 - **`Layer.Layer`** and module-qualified `Layer` references are type
   positions: they lower to the opaque assembly type and carry no runtime
   semantics.

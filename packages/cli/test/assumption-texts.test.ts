@@ -46,6 +46,16 @@ const alike = (program: string, args: string, breaks: string, words: string): Ro
 const unknowns = (args: string, breaks: string, words: string): Row =>
   alike("export const f = (g: (v: unknown) => boolean, v: unknown, w: unknown): boolean => g(v) === g(w)", `, ${args}`, `return M.f(${breaks}, ${args})`, words)
 const UNKNOWNS = MERGED_VALUES.unknownOther
+/** An Effect that the program runs and does not build, as `given` hands it in: when `f` succeeds, the Effect had no defect. One that has a failure too is caught with it. */
+const mixed = (program: string, given: string, before = ""): Row => {
+  const claim = (e: string): string => `${before}const e = ${e}; const had = E.runSyncExit(e), got = E.runSyncExit(${given})
+    return !(got._tag === "Success" && had._tag === "Failure" && had.cause.reasons.some((reason) => reason._tag === "Die"))`
+  return {
+    files: one(`import { Context, Effect } from "effect"\n${program}`), usesEffect: true, holds: claim('E.fail("missing")'),
+    breaks: claim('E.ensuring(E.fail("missing"), E.sync(() => { throw "closing" }))'), words: "never with a failure and a defect in one cause", why: "the cause has both, and the handler of the failure runs",
+  }
+}
+const NONE = '() => Effect.succeed("none")'
 const PACKAGE = {
   "node_modules/pkg/package.json": '{ "name": "pkg", "version": "1.0.0", "type": "module", "types": "index.d.ts", "main": "index.js" }',
 }
@@ -170,6 +180,14 @@ export declare const succeed: <A>(value: A) => Effect<A>\nexport declare const m
     files: one("export const f = (g: (n: number) => number): boolean => g(1) === g(1)"), holds: "return M.f((n) => n)", breaks: "let n = 0; return M.f(() => ++n)",
     words: "answers equal calls equally", why: "the function given counts its calls",
   },
+  "function-input: how a port operation ends": mixed(
+    `export interface S { readonly load: (k: string) => Effect.Effect<string, string> }\nexport const Store = Context.Service<S>("Store")
+export const f = (k: string): Effect.Effect<string, never, S> => Effect.gen(function* () { const store = yield* Store; return yield* Effect.catch(store.load(k), ${NONE}) })`,
+    'E.provide(M.f("k"), Layer.succeed(M.Store, { load: () => e }))', 'const { Layer } = await import("effect"); ',
+  ),
+  "function-input: how an Effect that is given ends": mixed(`export const f = (e: Effect.Effect<string, string>): Effect.Effect<string> => Effect.catch(e, ${NONE})`, "M.f(e)"),
+  "function-input: how the answer of a function that is given ends": mixed(`export const f = (g: () => Effect.Effect<string, string>): Effect.Effect<string> => Effect.catch(g(), ${NONE})`, "M.f(() => e)"),
+  "function-input: how the answer of a callback that is given ends": mixed(`export const f = (g: (n: number) => Effect.Effect<string, string>): Effect.Effect<string> => Effect.catch(Effect.flatMap(Effect.succeed(1), g), ${NONE})`, "M.f(() => e)"),
   "function-input: the key order": alike("export const f = (g: (o: { readonly a: number; readonly b: number }) => boolean, o: { readonly a: number; readonly b: number }): boolean => g(o) === g({ a: o.a, b: o.b })", ", { a: 1, b: 2 }", 'return M.f((o) => Object.keys(o)[0] === "a", { b: 2, a: 1 })', "the order of the keys"),
   "function-input: the identity": alike("export const f = (g: (d: Date) => boolean, d: Date): boolean => g(d) === g(new Date(d.getTime()))", ", new Date(0)", "const d = new Date(0); return M.f((x) => x === d, d)", "the identity of an object"),
   "function-input: the frozen state": alike("export const f = (g: (o: { readonly a: number }) => boolean, o: { readonly a: number }): boolean => g(o) === g({ a: o.a })", ", { a: 1 }", "return M.f((o) => Object.isFrozen(o), Object.freeze({ a: 1 }))", "the frozen state of an object"),

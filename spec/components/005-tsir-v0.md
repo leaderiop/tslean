@@ -1373,8 +1373,8 @@ other producer or consumer names them through it.
   (`effect@4.0.0-rc.117`), or `null` for the files of the program itself, whose row is the first; `files` are paths from the folder
   of the package, or from the root of the repository, in code-unit order. The producer writes the key on every manifest,
   empty when there is none. `verify` puts it in the entry `a:declared-types.1` (EL-COMP-013 §4); no version step.
-- **The golden manifest's copies of Effect (T-P6-804).** The optional key `installedEffect`, `[{ version, compared }]`, lists the copies of `effect` that
-  the results rely on, in the order of their versions. `compared`: the copy has the files of a release that the rows were compared with (EL-COMP-011 §1). The
+- **The golden manifest's copies of Effect (T-P6-804).** The optional key `installedEffect`, `[{ version, says }]`, lists the copies of `effect` that
+  the results rely on, in the order of their versions. `says`: what is known of its files, in the words that the report puts after the name of the copy (EL-COMP-011 §1). The
   note of the entry `a:installed-effect.1` in each module names no version, so an upgrade changes this key and not that entry. Absent: none, or an older manifest.
 - **Envelope-less modules take their container's version.** A module stored on its own
   (the corpus goldens under `fixtures/golden/tsir/`, the per-module files `ts-lean

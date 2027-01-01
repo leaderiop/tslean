@@ -416,9 +416,7 @@ function declaredTypesProblems(report: Record<string, unknown>): string[] {
 const installedEffectStatement = (installed: GoldenManifest["installedEffect"]): string | undefined =>
   installed === undefined || installed.length === 0
     ? undefined
-    : installed.map(({ version, compared }) => compared
-      ? `the installed effect@${version} has the files of the published release that our rows were written for; we assume that it behaves as they say`
-      : `the installed effect@${version} is not a copy that we compared with our rows; we assume that it behaves as they say`).join(". ")
+    : installed.map(({ version, says }) => `the installed effect@${version} ${says}; we assume that it behaves as they say`).join(". ")
 
 /** The declarations of a module whose TSIR holds the `assumeCast` node of each cast and non-null assertion, by the
  * assumption's id: in a body, an initialiser or a `//@` specification (T-P6-101). */

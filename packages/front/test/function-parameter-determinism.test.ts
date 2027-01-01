@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it } from "vitest"
+import { FUNCTION_INPUT_CLAUSES } from "@ts-lean/tsir"
 import type { Assumption, TsirProgram, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { EFFECT_APPLICATIONS } from "../src/adapters/effect.ts"
 import { functionInputAssumptions } from "../src/external-reads.ts"
@@ -93,10 +94,19 @@ describe("functions a declaration is given (T-P6-91)", () => {
     expect(own.map((a) => [a.id, a.k, source.slice(a.span.start, a.span.end)])).toEqual(expected.map(([at], i) => [`a:function-input.${name}.${i + 1}`, "external", at]))
     own.forEach((a, i) => {
       expect(a.note).toContain(expected[i]![1])
-      expect(a.note).toMatch(/^function input \(EL-COMP-013 §3, ASSUMED\): .*; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one \(the order of the keys, [^;]*, the text of a function, [^;]*, as two bigints\), breaks every claim about this call(; its type shows [^;]*)?$/)
+      expect(a.note).toMatch(/^function input \(EL-COMP-013 §3, ASSUMED\): .*; one that reads a clock, randomness or state it keeps, or that tells apart values the model holds as one \(the order of the keys, [^;]*, the text of a function, [^;]*, as two bigints\), breaks every claim about this call(; its type shows [^;]*)?(; it is also assumed that [^;]* ends with [^;]*; never with [^;]*)?$/)
       // T-P6-303: `s.replace("a", f)` gives `f` the match, its position and the text.
       expect(a.note.includes("; its type shows 1 parameter and the call may give more: it is assumed to read none of the arguments past them")).toBe(name === "viaReplace")
     })
+  })
+
+  it("an entry says how a computation ends that the program does not build (T-P6-804), and no other entry does", () => {
+    const ending = entries().filter((a) => a.note.includes(FUNCTION_INPUT_CLAUSES.ends))
+    expect(ending.map((a) => a.id.slice("a:function-input.".length)).sort()).toEqual([
+      "allGiven.1", "callbackGiven.1", "callbackGivenLate.1", "eitherCallbackGiven.1", "mapsGiven.1", "mapsReassigned.1", "portEffect.1", "portField.1", "portValue.1", "reducesGiven.1", "runsGiven.1", "runsLocal.1", "runsSame.1",
+    ])
+    const subject = (id: string): string | undefined => /assumed that (.*) ends with/.exec(ending.find((a) => a.id === `a:function-input.${id}`)!.note)?.[1]
+    expect([subject("portEffect.1"), subject("portValue.1"), subject("runsGiven.1")]).toEqual(["a port operation", "an Effect that the program does not build", "an Effect that the program does not build"])
   })
 
   it("two calls of one function are two entries at two places", () => {

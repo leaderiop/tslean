@@ -10,6 +10,9 @@ import { programConfig } from "./support/program-config.ts"
 
 shareChecker()
 
+const SAME = "has the files of the published release that our rows were written for"
+const OTHER = "is not a copy that we compared with our rows"
+
 /** T-P6-804: the rows rely on the copy of `effect` that is installed, and the report says which one that is. */
 
 const PINNED = "4.0.0-rc.117"
@@ -140,7 +143,7 @@ describe("a program names the copy of Effect that its rows rely on", () => {
   it("a fork whose `map` ignores its function is extracted with the rows, and is no copy that was compared", async () => {
     const dir = projectOf({ files: { "a.ts": TWO }, packages: { effect: fork("4.9.9") } })
     const { program, ...rest } = await judged(dir)
-    expect(rest).toEqual({ outcomes: { two: "extracted" }, installedEffect: [{ version: "4.9.9", compared: false }], entries: [1] })
+    expect(rest).toEqual({ outcomes: { two: "extracted" }, installedEffect: [{ version: "4.9.9", says: OTHER }], entries: [1] })
     expect(JSON.stringify(program.modules)).toContain("pkg:effect/Effect#map")
     // What the row says is 2.
     const { two } = (await import(pathToFileURL(join(dir, "a.ts")).href)) as { readonly two: (n: number) => unknown }
@@ -148,33 +151,33 @@ describe("a program names the copy of Effect that its rows rely on", () => {
   })
 
   it("the version alone says nothing", async () => {
-    expect(await judged(projectOf({ files: { "a.ts": TWO }, packages: { effect: fork(PINNED) } }))).toMatchObject({ installedEffect: [{ version: PINNED, compared: false }], entries: [1] })
+    expect(await judged(projectOf({ files: { "a.ts": TWO }, packages: { effect: fork(PINNED) } }))).toMatchObject({ installedEffect: [{ version: PINNED, says: OTHER }], entries: [1] })
   })
 
   it("the release, in a folder of its name or of another one", async () => {
-    const compared = { outcomes: { two: "extracted" }, installedEffect: [{ version: PINNED, compared: true }], entries: [1] }
+    const compared = { outcomes: { two: "extracted" }, installedEffect: [{ version: PINNED, says: SAME }], entries: [1] }
     expect(await judged(projectOf({ files: { "a.ts": TWO }, packages: { effect: INSTALLED } }))).toMatchObject(compared)
     expect(await judged(projectOf({ files: { "a.ts": TWO.replace('"effect"', '"other"') }, packages: { other: INSTALLED } }))).toMatchObject(compared)
   })
 
   it("a module of the package by its path", async () => {
     const files = { "a.ts": 'import * as Option from "effect/Option"\nexport const f = (o: Option.Option<number>): Option.Option<number> => o\n' }
-    expect((await judged(projectOf({ files, packages: { effect: INSTALLED } }))).installedEffect).toEqual([{ version: PINNED, compared: true }])
+    expect((await judged(projectOf({ files, packages: { effect: INSTALLED } }))).installedEffect).toEqual([{ version: PINNED, says: SAME }])
   })
 
   it("two copies are two", async () => {
     const files = { "a.ts": TWO, "b.ts": TWO.replace('"effect"', '"other"') }
     expect(await judged(projectOf({ files, packages: { effect: INSTALLED, other: fork("4.9.9") } }))).toMatchObject({
-      installedEffect: [{ version: PINNED, compared: true }, { version: "4.9.9", compared: false }],
+      installedEffect: [{ version: PINNED, says: SAME }, { version: "4.9.9", says: OTHER }],
       entries: [1, 1],
     })
     // The same copy twice is one.
-    expect((await judged(projectOf({ files, packages: { effect: fork("4.9.9"), other: fork("4.9.9") } }))).installedEffect).toEqual([{ version: "4.9.9", compared: false }])
+    expect((await judged(projectOf({ files, packages: { effect: fork("4.9.9"), other: fork("4.9.9") } }))).installedEffect).toEqual([{ version: "4.9.9", says: OTHER }])
   })
 
   // TypeScript reads one of them for both, the one that it meets first, and the other is in no file of the program.
   it("a fork with the version of the release, beside the release", async () => {
-    const both = [{ version: PINNED, compared: false }, { version: PINNED, compared: true }]
+    const both = [{ version: PINNED, says: SAME }, { version: PINNED, says: OTHER }]
     const release = { effect: INSTALLED }
     const other = TWO.replace('"effect"', '"other"')
     for (const files of [{ "a.ts": TWO, "b.ts": other }, { "b.ts": other, "a.ts": TWO }]) {
@@ -200,22 +203,31 @@ describe("a program names the copy of Effect that its rows rely on", () => {
     // One that no file of the program finds is not one of its copies.
     const beside = projectOf({ files: { "a.ts": TWO }, packages: release })
     write(beside, nested)
-    expect((await judged(beside)).installedEffect).toEqual([{ version: PINNED, compared: true }])
+    expect((await judged(beside)).installedEffect).toEqual([{ version: PINNED, says: SAME }])
     // Nor is one of another version, which would have been recognised if a result used it.
     const unused = projectOf({ files: { "a.ts": TWO, "sub/b.ts": PLAIN }, packages: release })
     write(join(unused, "sub/node_modules/effect"), fork("4.9.9"))
-    expect((await judged(unused)).installedEffect).toEqual([{ version: PINNED, compared: true }])
+    expect((await judged(unused)).installedEffect).toEqual([{ version: PINNED, says: SAME }])
   })
 
-  it("every module has the entry: an effect reaches one through the others", async () => {
-    const files = { "a.ts": TWO, "b.ts": `import { two } from "./a.ts"\nexport const three = (n: number) => two(n + 1)\n`, "c.ts": PLAIN }
-    expect(await judged(projectOf({ files, packages: { effect: fork("4.9.9") } }))).toMatchObject({ outcomes: { two: "extracted", three: "extracted", plain: "extracted" }, entries: [1, 1, 1] })
+  it("the modules with a result that leads to Effect have the entry, and no other", async () => {
+    const files = {
+      "a.ts": TWO, "b.ts": `import { two } from "./a.ts"\nexport const three = (n: number) => two(n + 1)\n`, "c.ts": PLAIN,
+      "d.ts": `import { again } from "./g.ts"\nexport const four = (n: number) => again(n)\n`, "g.ts": `export { three as again } from "./b.ts"\n`, "e.ts": `import type { two } from "./a.ts"\nexport type Two = typeof two\nexport const five = (g: Two): Two => g\n`,
+      // It imports one of them, and no result of it leads there.
+      "f.ts": `import { two } from "./a.ts"\nimport { plain } from "./c.ts"\nexport const six = (n: number): number => plain(n)\n`,
+    }
+    const { program, outcomes } = await judged(projectOf({ files, packages: { effect: fork("4.9.9") } }))
+    expect(outcomes).toMatchObject({ two: "extracted", three: "extracted", plain: "extracted", four: "extracted", five: "extracted", six: "extracted" })
+    expect(program.modules.filter(({ assumptions }) => assumptions.some(({ id }) => id === INSTALLED_EFFECT_ID)).map(({ path }) => path)).toEqual(["a.ts", "b.ts", "d.ts", "e.ts"])
   })
 
   it("a program of which no result uses Effect has none", async () => {
     const none = { installedEffect: undefined, entries: [0] }
     expect(await judged(projectOf({ files: { "a.ts": PLAIN }, packages: { effect: fork("4.9.9") } }))).toMatchObject(none)
     expect(await judged(projectOf({ files: { "a.ts": `import { Effect } from "effect"\n${PLAIN}` }, packages: { effect: fork("4.9.9") } }))).toMatchObject(none)
+    // The published package adds to the global scope wherever it is loaded.
+    expect(await judged(projectOf({ files: { "a.ts": `import { Effect } from "effect"\n${PLAIN}` }, packages: { effect: INSTALLED } }))).toMatchObject(none)
     const refused = `import { Effect } from "effect"\nexport const started = (e: Effect.Effect<number>): Effect.Effect<number> => Effect.fork(e)\n${PLAIN}`
     expect(await judged(projectOf({ files: { "a.ts": refused }, packages: { effect: fork("4.9.9") } }))).toMatchObject({ outcomes: { started: "refused", plain: "extracted" }, ...none })
     // A module that no row is in, and a version that the rows are not for: their declarations alone are believed.
@@ -233,7 +245,7 @@ describe("a program names the copy of Effect that its rows rely on", () => {
   it("a copy is read once in a process", async () => {
     const dir = projectOf({ files: { "a.ts": TWO } })
     const copy = copyOfInstalled(join(dir, "node_modules", "effect"))
-    const compared = [{ version: PINNED, compared: true }]
+    const compared = [{ version: PINNED, says: SAME }]
     expect((await judged(dir)).installedEffect).toEqual(compared)
     writeFileSync(join(copy, "dist/Effect.js"), "")
     expect((await judged(dir)).installedEffect).toEqual(compared)

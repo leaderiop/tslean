@@ -66,9 +66,9 @@ export interface GoldenManifest {
   /** The declaration files whose types the results believe, by package (T-P6-554, EL-COMP-013 §4): what the entry
    * `a:declared-types.1` names in part. `package: null`: files of the program itself. Absent in an older manifest: not known. */
   readonly declaredTypes?: readonly { readonly package: string | null; readonly files: readonly string[] }[]
-  /** The copies of `effect` that the results rely on (T-P6-804, EL-COMP-013 §4), about which the entry `a:installed-effect.1` is. `compared`: the copy
-   * has the files of a release that the rows were compared with. Absent: none, or an older manifest. */
-  readonly installedEffect?: readonly { readonly version: string; readonly compared: boolean }[]
+  /** The copies of `effect` that the results rely on (T-P6-804, EL-COMP-013 §4), about which the entry `a:installed-effect.1` is. `says`: what is
+   * known of its files, as the report says it after the name of the copy. Absent: none, or an older manifest. */
+  readonly installedEffect?: readonly { readonly version: string; readonly says: string }[]
   /** The members that hold code of each class that writes some, refused or not: the rows of the class in TSL-C3 (T-P6-320, EL-COMP-013 §4).
    * `within`: the declaration whose definition has the code of a function that a field holds. Absent: none, or an older manifest. */
   readonly classMembers?: readonly { readonly decl: string; readonly members: readonly { readonly id: string; readonly within?: string }[] }[]
@@ -162,9 +162,9 @@ function decodeManifest(data: unknown): GoldenManifest {
     arr(`${p}.files`, o.files, str)
   })
   if (m.installedEffect !== undefined) arr("installedEffect", m.installedEffect, (p, x) => {
-    const o = record(p, x, ["version", "compared"])
+    const o = record(p, x, ["version", "says"])
     str(`${p}.version`, o.version)
-    if (typeof o.compared !== "boolean") fail(`${p}.compared`, "not a boolean")
+    str(`${p}.says`, o.says)
   })
   if (m.classMembers !== undefined) arr("classMembers", m.classMembers, (p, x) => {
     const o = record(p, x, ["decl", "members"])

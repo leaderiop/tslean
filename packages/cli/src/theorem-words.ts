@@ -72,6 +72,7 @@ const DUTY_WORDS: Readonly<Record<FunctionInputDuty, { readonly must: string; re
   answers: { must: "answer equal calls equally and tell apart nothing that the model holds as one", breaks: "answers equal calls differently, or tells apart what the model holds as one" },
   writes: { must: "write nothing it is handed and keep none of it", breaks: "writes or keeps what it is handed" },
   reads: { must: "read no argument past those its type shows", breaks: "reads an argument past those its type shows" },
+  ends: { must: "end with a value, with one typed failure or with one defect", breaks: "ends with a failure and a defect in one cause, with an interruption or with an empty cause" },
 }
 const DUTIES = Object.keys(DUTY_WORDS) as FunctionInputDuty[]
 const dutiesOf = (ids: readonly string[], statementOf: ReadonlyMap<string, string>): ReadonlySet<FunctionInputDuty> =>

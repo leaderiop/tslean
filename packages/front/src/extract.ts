@@ -23,6 +23,7 @@ import { scriptFilesAssumption } from "./script-files.ts"
 import { silencedErrorRefusals } from "./silenced-errors.ts"
 import { classMembers as classMembersOf, type ClassMembers } from "./class-members.ts"
 import { installedEffectAssumption, installedEffectsIn, type InstalledEffect } from "./adapters/effect-release.ts"
+import { governedRootOf } from "./adapters/effect-types.ts"
 import { declaredTypesAssumption, declaredTypesIn, filesBelieved, type DeclaredTypes } from "./declared-types.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, classesInSource, reachedInSource } from "./ownership/callers.ts"
@@ -356,10 +357,12 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       // Every function that can run before a value it reads is there (T-P6-640).
       const early = heldEarlyAssumptions(program, outcomes, project, options.repoRoot, () => loaderOfProject(program, project, outcomes, options.repoRoot))
       // The declaration files whose types a result believes (T-P6-554).
-      const stating = [...filesBelieved(files, project, outcomes)]
-      declaredTypes = declaredTypesIn(project.adapter, stating, options.repoRoot)
+      const stating = filesBelieved(files, project, outcomes)
+      declaredTypes = declaredTypesIn(project.adapter, stating.files, options.repoRoot)
       // The copies of Effect that the rows rely on (T-P6-804).
-      installedEffect = installedEffectsIn(project, stating)
+      const ofEffect = new Set([...stating.named].filter((path) => governedRootOf(project.adapter, path) !== undefined))
+      installedEffect = installedEffectsIn(project, ofEffect)
+      const usingEffect = stating.leadingTo(ofEffect)
       classMembers = classMembersOf(files, outcomes)
       // Every claim that rests on module state, where the program reaches code that nobody read (T-P6-521).
       const unread = [...unreadCode(project.adapter, project.sourceFiles, importsHelpers(project.program)), ...runsText.map((at) => ({ what: "a text that is run as code, a file that is loaded while the program runs, or a part of Node that can do it", at }))]
@@ -375,8 +378,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         if (alone !== undefined) assumptions.push(alone)
         const stated = declaredTypesAssumption(declaredTypes, span)
         if (stated !== undefined) assumptions.push(stated)
-        const installed = installedEffectAssumption(installedEffect, span)
-        if (installed !== undefined) assumptions.push(installed)
+        if (usingEffect.has(module.path)) assumptions.push(installedEffectAssumption(span))
         pushAll(assumptions, records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })))
         // Every surviving async function: no concurrent interleaving is modelled (T-P5-05, realm assumption 4, located).
         pushAll(assumptions, asyncAssumptions(module))

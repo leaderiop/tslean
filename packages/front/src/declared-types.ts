@@ -6,7 +6,7 @@ import type { LoadedProject } from "./project.ts"
 import { declarationPackage, isEsLibraryPath } from "./origin.ts"
 import { relativeToRoot } from "./span.ts"
 import { hasOneIn, holdersIn, isModule, textOf } from "./lower/syntax-shape.ts"
-import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile } from "./tsapi.ts"
+import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile, type SymbolRef } from "./tsapi.ts"
 
 /**
  * Which declaration files does a result believe (T-P6-554)?
@@ -78,18 +78,27 @@ const isAddition = (node: Node): boolean => {
   return name.kind === SyntaxKind.StringLiteral || textOf(name) === "global"
 }
 
-/** The declaration files, apart from the library's, that state a type which a result can rest on; `undefined`: no telling. A result has its types
+/** What the results of a program rest on, of the declaration files apart from the library's. */
+export interface Believed {
+  /** The files that state a type which a result can rest on. */
+  readonly files: Iterable<string>
+  /** Those of them that a result leads to by its names. The others add to the global scope or to a module, used or not. */
+  readonly named: Iterable<string>
+  /** The modules of the program with a result that leads to one of `paths`. */
+  readonly leadingTo: (paths: ReadonlySet<string>) => ReadonlySet<string>
+}
+
+/** {@link Believed}; `undefined`: no telling. A result has its types
  * from what its declaration names, from what that names in turn, and so on: a refused declaration on the way counts (`ReturnType<typeof refused>`).
  * A name of a module (`typeof b`, `import("./b.ts")`) is one of all that the module exports. */
-function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }: Loaded, outcomes: readonly DeclarationOutcome[], isFollowed: (kind: SyntaxKind) => boolean): ReadonlySet<string> | undefined {
+function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }: Loaded, outcomes: readonly DeclarationOutcome[], isFollowed: (kind: SyntaxKind) => boolean): Believed | undefined {
   const own = new Map([...files.values()].filter((file) => !file.isDeclarationFile).map((file) => [file.fileName, file]))
   const statementsWith = new Map([...own].map(([name, file]) => [name, holdersIn<Node>([...file.statements], (statement) => statement)] as const))
-  /** The files all of whose statements are reached. */
-  const whole = new Set<string>()
   const seen = new Set<string>()
   const open: Statement[] = []
+  const keyOf = (statement: Statement): string => `${statement.file.fileName}:${statement.node.pos}`
   const reach = (statement: Statement): void => {
-    const key = `${statement.file.fileName}:${statement.node.pos}`
+    const key = keyOf(statement)
     if (seen.has(key)) return
     seen.add(key)
     open.push(statement)
@@ -101,35 +110,68 @@ function filesRead(files: ReadonlyMap<string, SourceFile>, { adapter, program }:
     if (inFile === undefined) byFile.set(outcome.span.file, [outcome])
     else inFile.push(outcome)
   }
-  for (const [path, file] of files) if (own.has(file.fileName)) for (const statement of keptIn(path, file, byFile.get(path) ?? [])) reach(statement)
-  if (open.length === 0) return new Set()
+  const keptOf = new Map([...files].filter(([, file]) => own.has(file.fileName)).map(([path, file]) => [path, keptIn(path, file, byFile.get(path) ?? [])]))
+  for (const kept of keptOf.values()) for (const statement of kept) reach(statement)
+  if (open.length === 0) return { files: [], named: [], leadingTo: () => new Set() }
+  const named = new Set<string>()
+  /** By symbol: the files and the statements that declare it. By statement: the symbols that it names. */
+  const declared = new Map<SymbolRef, { readonly paths: readonly string[]; readonly statements: string[] }>()
+  const names = new Map<string, readonly (SymbolRef | undefined)[]>()
   const read = new Set(statedFiles(program).filter((path) => addsElsewhere(program.getSourceFile(path)!)))
   // All open statements ask together: one question for each of them is a round trip for each statement of the program.
   for (let round = open.splice(0); round.length > 0; round = open.splice(0)) {
-    const names: Node[] = []
+    const asked: Node[] = []
+    const ends: number[] = []
     for (const statement of round) {
-      const named = namesIn(statement, isFollowed)
-      if (named === undefined) return undefined
-      pushAll(names, named)
+      const inside = namesIn(statement, isFollowed)
+      if (inside === undefined) return undefined
+      pushAll(asked, inside)
+      ends.push(asked.length)
     }
-    for (const symbol of new Set(certain(() => adapter.symbolsAt(names)))) {
+    const symbols = certain(() => adapter.symbolsAt(asked))
+    round.forEach((statement, i) => names.set(keyOf(statement), symbols.slice(ends[i - 1] ?? 0, ends[i])))
+    for (const symbol of new Set(symbols)) {
       if (symbol === undefined) continue
-      const named = certain(() => adapter.canonicalSymbol(symbol))
-      const paths = adapter.declarationPaths(named)
-      for (const path of paths) if (isStated(path)) read.add(path)
+      const canonical = certain(() => adapter.canonicalSymbol(symbol))
+      const paths = adapter.declarationPaths(canonical)
+      const statements: string[] = []
+      declared.set(symbol, { paths, statements })
+      for (const path of paths) if (isStated(path)) named.add(path)
       if (!paths.some((path) => own.has(path))) continue
-      for (const declaration of certain(() => adapter.declarationsOf(named, (path) => own.has(path)))) {
+      const lead = (statement: Statement): void => {
+        statements.push(keyOf(statement))
+        reach(statement)
+      }
+      for (const declaration of certain(() => adapter.declarationsOf(canonical, (path) => own.has(path)))) {
         const file = own.get((declaration.getSourceFile() as SourceFile).fileName)!
-        if (declaration.kind !== SyntaxKind.SourceFile) {
-          for (const node of statementsWith.get(file.fileName)!(declaration)) reach({ node, file })
-        } else if (!whole.has(file.fileName)) {
-          whole.add(file.fileName)
-          for (const node of file.statements) reach({ node, file })
-        }
+        if (declaration.kind !== SyntaxKind.SourceFile) for (const node of statementsWith.get(file.fileName)!(declaration)) lead({ node, file })
+        else for (const node of file.statements) lead({ node, file })
       }
     }
   }
-  return read
+  const leadingTo = (paths: ReadonlySet<string>): ReadonlySet<string> => {
+    // From the symbols that are declared there, back through each statement that names one and each symbol that this statement declares.
+    const naming = groupedBy([...names].flatMap(([statement, symbols]) => [...new Set(symbols)].flatMap((symbol) => (symbol === undefined ? [] : [[symbol, statement] as const]))))
+    const declaring = groupedBy([...declared].flatMap(([symbol, { statements }]) => statements.map((statement) => [statement, symbol] as const)))
+    const from = new Set([...declared].flatMap(([symbol, each]) => (each.paths.some((path) => paths.has(path)) ? [symbol] : [])))
+    const leads = new Set<string>()
+    for (const symbol of from) for (const statement of naming.get(symbol) ?? []) {
+      if (leads.has(statement)) continue
+      leads.add(statement)
+      for (const next of declaring.get(statement) ?? []) from.add(next)
+    }
+    return new Set([...keptOf].flatMap(([path, kept]) => (kept.some((statement) => leads.has(keyOf(statement))) ? [path] : [])))
+  }
+  return { files: new Set([...read, ...named]), named, leadingTo }
+}
+function groupedBy<K, V>(pairs: readonly (readonly [K, V])[]): ReadonlyMap<K, readonly V[]> {
+  const groups = new Map<K, V[]>()
+  for (const [key, value] of pairs) {
+    const group = groups.get(key)
+    if (group === undefined) groups.set(key, [value])
+    else group.push(value)
+  }
+  return groups
 }
 const statedFiles = (program: LoadedProject["program"]): readonly string[] => program.getSourceFileNames().filter(isStated)
 type Loaded = Pick<LoadedProject, "adapter" | "program">
@@ -144,18 +186,22 @@ export interface DeclaredTypes {
 
 /** The files that `filesRead` finds, or every one that the program has loaded, where it cannot tell or the checker fails at one of its
  * questions: the entry must not lack one. */
-export function filesBelieved(files: ReadonlyMap<string, SourceFile>, project: Loaded, outcomes: readonly DeclarationOutcome[], isFollowed: (kind: SyntaxKind) => boolean = isTypeOfNames): Iterable<string> {
+export function filesBelieved(files: ReadonlyMap<string, SourceFile>, project: Loaded, outcomes: readonly DeclarationOutcome[], isFollowed: (kind: SyntaxKind) => boolean = isTypeOfNames): Believed {
+  const every = (): Believed => {
+    const stated = statedFiles(project.program)
+    return { files: stated, named: stated, leadingTo: (paths) => new Set(stated.some((path) => paths.has(path)) ? [...files].flatMap(([path, file]) => (file.isDeclarationFile ? [] : [path])) : []) }
+  }
   try {
-    return filesRead(files, project, outcomes, isFollowed) ?? statedFiles(project.program)
+    return filesRead(files, project, outcomes, isFollowed) ?? every()
   } catch (error) {
     if (!(error instanceof CheckerPanicError)) throw error
-    return statedFiles(project.program)
+    return every()
   }
 }
 
 /** The declaration files that the results of the program believe, the program's own first, then by package. */
 export const declaredTypesOf = (files: ReadonlyMap<string, SourceFile>, project: Loaded, outcomes: readonly DeclarationOutcome[], repoRoot: string, isFollowed = isTypeOfNames): readonly DeclaredTypes[] =>
-  declaredTypesIn(project.adapter, filesBelieved(files, project, outcomes, isFollowed), repoRoot)
+  declaredTypesIn(project.adapter, filesBelieved(files, project, outcomes, isFollowed).files, repoRoot)
 
 /** The same, of the files that {@link filesBelieved} gave. */
 export function declaredTypesIn(adapter: CheckerAdapter, believed: Iterable<string>, repoRoot: string): readonly DeclaredTypes[] {

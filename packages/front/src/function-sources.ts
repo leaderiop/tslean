@@ -84,6 +84,8 @@ const madeElsewhere = (sources: readonly Source[]): readonly Source[] =>
 export interface FunctionSources {
   /** What a value of this type is applied as: a function, a computation, or neither. */
   readonly appliedAs: (type: TsirType) => "function" | "computation" | null
+  /** Whether a value of this type is a function that answers a computation. */
+  readonly answersComputation: (type: TsirType) => boolean
   /** The scope of a function or a module constant of the program. */
   readonly scopeOf: (decl: TsirFunction | TsirConst) => Scope
   /** Where the values `e` can be come from. */
@@ -112,6 +114,13 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
     if (type.k !== "ref") return null
     const resolved = types.resolve(type)
     return resolved.k === "type" ? appliedAs(resolved.ty) : resolved.k === "decl" ? null : "function"
+  }
+  const answersComputation = (type: TsirType): boolean => {
+    if (type.k === "fn") return appliedAs(type.result) === "computation"
+    if (type.k === "option") return answersComputation(type.some)
+    if (type.k !== "ref") return false
+    const resolved = types.resolve(type)
+    return resolved.k === "type" && answersComputation(resolved.ty)
   }
 
   const scopes = new Map<string, Scope>()
@@ -222,7 +231,7 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
   }
   const answer = (walk: (asked: Asked) => Walk<readonly Source[]>): readonly Source[] => walked(walk({ open: new Map(), partial: new Map(), lowest: Infinity }))
   return {
-    appliedAs,
+    appliedAs, answersComputation,
     scopeOf: (decl) => ("body" in decl ? scopeOfFunction(decl) : scopeOfConstantValue(decl.id, decl.value)),
     of: (e, scope) => answer((asked) => sourcesOf(e, scope, asked)),
     ofName: (ref, scope) => answer((asked) => sourcesOfName(ref, scope, asked)),
