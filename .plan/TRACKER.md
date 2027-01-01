@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 151 |
-| `claimed` | 17 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1110 |
+| `done` | 1112 |
 | `dropped` | 37 |
 | **total** | **1331** |
 
@@ -803,7 +803,7 @@ Sizes: S = 636, M = 533, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-327](phases/P6-generality/tasks/T-P6-327-record-keys-and-index-signatures.md) | An interface with a string index signature, and a generic function that calls itself are refused | front | M |  | T-P6-361 |  | `done` | obj-O7 |
 | [T-P6-328](phases/P6-generality/tasks/T-P6-328-rows-with-an-unused-model.md) | `Number.parseInt`, `Number.parseFloat` and `Map.has` are opaque, although Lean has their model | translate | S |  | — |  | `done` | obj-O1-rev-430 |
 | [T-P6-329](phases/P6-generality/tasks/T-P6-329-coverage-table-checked.md) | The coverage table EL-COMP-016 is wrong in 15 rows; a script checks each row against a real sample, and each refusal has a test | evidence | M |  | T-P6-296 |  | `done` | obj-O7-rev-421 |
-| [T-P6-330](phases/P6-generality/tasks/T-P6-330-messages-name-the-cause.md) | Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …) | front | M |  | T-P6-321, T-P6-322, T-P6-323, T-P6-252 |  | `claimed` | obj-O1-rev-430 |
+| [T-P6-330](phases/P6-generality/tasks/T-P6-330-messages-name-the-cause.md) | Sixteen refusal messages name the wrong cause (TSL-E313, E100, E309, E213, E214, E235, E240, …) | front | M |  | T-P6-321, T-P6-322, T-P6-323, T-P6-252 |  | `done` | obj-O1-rev-430 |
 | [T-P6-331](phases/P6-generality/tasks/T-P6-331-adrs-of-the-coverage-programme.md) | Author ADR-EL-018 to 024: checked `any`, real doubles, state and heap by type, classes as a closed sum, yield points, contracts with a witness, one Lean type per type | process | M | ★ | — |  | `done` | wf194-impl-T-P6-331 |
 | [T-P6-332](phases/P6-generality/tasks/T-P6-332-ground-gate.md) | Gate 1: one Lean type per type, no accepted program that Lean rejects, honest levels | process | S | ★ | T-P6-316, T-P6-331, T-P6-317, T-P6-318, T-P6-319, T-P6-320, T-P6-321, T-P6-322, T-P6-323, T-P6-787, T-P6-324, T-P6-325, T-P6-326, T-P6-327, T-P6-786, T-P6-328, T-P6-329, T-P6-330, T-P6-314, T-P6-208, T-P6-228, T-P6-235, T-P6-241, T-P6-251, T-P6-252, T-P6-256, T-P6-258, T-P6-259, T-P6-262, T-P6-267, T-P6-273, T-P6-274, T-P6-276, T-P6-279, T-P6-281, T-P6-283, T-P6-287, T-P6-291, T-P6-292, T-P6-295, T-P6-296, T-P6-299, T-P6-304, T-P6-305, T-P6-312, T-P6-315, T-P6-333, T-P6-306, T-P6-341, T-P6-349, T-P6-399, T-P6-413, T-P6-722, T-P6-731, T-P6-741, T-P6-742 |  | `todo` | — |
 | [T-P6-333](phases/P6-generality/tasks/T-P6-333-one-lean-type-invariant.md) | An invariant test: one TypeScript type has one Lean type in the whole project (D8) | translate | M | ★ | T-P6-208, T-P6-279, T-P6-283, T-P6-295, T-P6-349 |  | `done` | obj-O6 |
@@ -812,7 +812,7 @@ Sizes: S = 636, M = 533, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-336](phases/P6-generality/tasks/T-P6-336-call-of-a-claimed-function.md) | A call, with an argument, of a value that a type predicate claims is a function ends the extraction: `call of local l:x, which is not a function value` | front | S | ★ | T-P6-251 |  | `done` | obj-O6 |
 | [T-P6-337](phases/P6-generality/tasks/T-P6-337-optional-tag-is-no-variant.md) | A record whose tag is optional (`{ _tag?: "A"; v: number }` written in place, or a spread of one) is taken for the variant `A` of a union: its tag is always `"A"` in Lean, a silent wrong value | front | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-337 |
 | [T-P6-338](phases/P6-generality/tasks/T-P6-338-tag-of-a-union-of-literals.md) | A record made with a union of literals as its tag (`{ _tag: k, v: 1 }` with `k: "A" \| "B"`) is refused TSL-E512 at the union it is a value of | translate | M |  | T-P6-243, T-P6-360 |  | `done` | obj-O5 |
-| [T-P6-339](phases/P6-generality/tasks/T-P6-339-exactness-of-a-union-of-scalars.md) | `JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: "a" \| "b"`, `x: string \| number` | front | S |  | T-P6-297, T-P6-301 |  | `claimed` | obj-O1 |
+| [T-P6-339](phases/P6-generality/tasks/T-P6-339-exactness-of-a-union-of-scalars.md) | `JSON.stringify(x)` of a union of texts or of scalars is refused as a value that is not exact: `x: "a" \| "b"`, `x: string \| number` | front | S |  | T-P6-297, T-P6-301 |  | `done` | obj-O1 |
 | [T-P6-340](phases/P6-generality/tasks/T-P6-340-tag-of-a-decoded-record.md) | `JSON.parse(s) as A` decodes a record without its tag: a text with `"_tag":"Q"`, or with no tag, is the variant `A` in Lean, a silent wrong value | translate | S | ★ | T-P6-243 |  | `done` | wf196-impl-T-P6-340 |
 | [T-P6-341](phases/P6-generality/tasks/T-P6-341-spread-of-a-variant.md) | The spread of a variant into a wider record (`const w: W = { ...a, w: 1 }`) is Lean that does not compile, and with a second spread the translator throws | translate | S |  | T-P6-243, T-P6-360, T-P6-274 |  | `done` | obj-O5 |
 | [T-P6-342](phases/P6-generality/tasks/T-P6-342-flow-sites-of-an-effect-row.md) | The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused | translate | S |  | T-P6-243, T-P6-258 |  | `todo` | — |
