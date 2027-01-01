@@ -3,7 +3,7 @@ id: T-P6-849
 title: "A list by hand is proved before its result is reused, not when it is made"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T17:50Z
 size: M
@@ -51,11 +51,22 @@ This saves processor time and clock time.
 
 ## Acceptance
 
-- [ ] A row: a reader of today does not take "not proved" for green
-- [ ] A row: of two that want the same proof no half-written one counts
-- [ ] A row: a red proof leaves no key for anybody and names who made the first result; `main` is red for it
-- [ ] The minutes that the check of `main` gains or loses
+- [x] A row: a reader of today does not take "not proved" for green
+- [x] A row: of two that want the same proof no half-written one counts
+- [x] A row: a red proof leaves no key for anybody and names who made the first result; `main` is red for it
+- [x] The minutes that the check of `main` gains or loses
 - [ ] The count of a day, clock and processor apart
 
 
 ## Handoff log
+
+### 2027-01-01T18:42Z · a091-successor-2 (obj-O3) · in-progress → review (code f6caf2e17, branch `tsl/T-P6-849`, on the head of T-P6-839)
+- **At a branch and a gate** a test file with a list by hand runs once, as an ordinary run in the worktree. Its green result stays beside the records as not proved, under its own name, and no older reader takes it for a record.
+- **Who wants that result** makes both runs of the proof, as they were before. Only their result becomes the record, and it has to have as many tests as the ordinary run.
+- **A wrong list:** nobody keeps a key, the log names the test file, the files of its output that the list lacks, and the run that was green; vitest judges the file. The full check of `main` tries a red proof twice and is then red for it, each time until the list is right.
+- **The minutes of `main`:** none more and none less. Its full check makes both runs of its own keys as before.
+- **Changed by the review:** the first design let the run with spoiled files decide, by which a red test could be green at a gate. Now it is an ordinary run, and a row holds that. A second row holds the comparison of the number of tests.
+- **Also:** the store is cleared once an hour and not at each call; the rows about the real lists are in tests/declarations.test.ts.
+- **Expected:** about 40,000 s of clock a day less, and processor time with it. This is an estimate; the count of a day follows the landing.
+- **Green on 0481965e3:** eight of the nine quick checks and the 13 test files that read the changed code. `static-steps` is red by one step alone, `86-drt-mutation-fresh`: the base, T-P6-839, still lacks its mutation report.
+- Not run: whole suites, `pnpm check`.

@@ -8,10 +8,10 @@
 |---|---|
 | `todo` | 146 |
 | `claimed` | 18 |
-| `in-progress` | 3 |
+| `in-progress` | 1 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 4 |
+| `review` | 6 |
 | `done` | 1151 |
 | `dropped` | 37 |
 | **total** | **1374** |
@@ -1318,8 +1318,8 @@ Sizes: S = 655, M = 551, L = 168 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-846](phases/P6-generality/tasks/T-P6-846-a-library-object-of-a-caller-with-its-own-methods.md) | A theorem about a `Map`, a `Date` or a class that a caller gives is proven, and Node runs a method of the caller's subclass | front | M | ★ | T-P6-843 |  | `todo` | — |
 | [T-P6-847](phases/P6-generality/tasks/T-P6-847-a-load-that-always-fails-at-an-early-read.md) | A module whose loading always fails at a read that comes too early: its functions are accepted and proved | front | M | ★ | T-P6-842 |  | `claimed` | obj-O5 |
 | [T-P6-848](phases/P6-generality/tasks/T-P6-848-the-premises-of-a-theorem-on-the-screen.md) | `verify` ends with an internal error when a hypothesis is printed over several lines, and its screen does not say under which premises a theorem is proven | front | S | ★ | — |  | `claimed` | obj-O6 |
-| [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `in-progress` | obj-O3 |
-| [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `in-progress` | obj-O3 |
+| [T-P6-849](phases/P6-generality/tasks/T-P6-849-a-list-by-hand-is-proved-before-its-result-is-reused.md) | A list by hand is proved before its result is reused, not when it is made | process | M | ★ | T-P6-832, T-P6-833 |  | `review` | obj-O3 |
+| [T-P6-850](phases/P6-generality/tasks/T-P6-850-a-run-that-finds-all-reused-takes-no-slot.md) | A run that finds all its tests reused takes no slot | process | M | ★ | T-P6-849 |  | `review` | obj-O3 |
 | [T-P6-851](phases/P6-generality/tasks/T-P6-851-a-test-of-the-compiler-writes-few-files.md) | The tests that ask the compiler about many programs write few files | process | M | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-852](phases/P6-generality/tasks/T-P6-852-the-time-zone-offset-as-node-gives-it.md) | `getTimezoneOffset` is the exact fraction in Lean and whole minutes in Node, so a theorem about it is PROVEN and false in Node | lean | S | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-853](phases/P6-generality/tasks/T-P6-853-throw-free-by-a-list-held-against-the-records.md) | The gate would keep throw-free by a list of what it reads, and says for a day whether that would have been right | process | M | ★ | T-P6-850 |  | `in-progress` | obj-O3 |

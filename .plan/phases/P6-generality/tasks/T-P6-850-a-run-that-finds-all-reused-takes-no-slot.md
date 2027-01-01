@@ -3,7 +3,7 @@ id: T-P6-850
 title: "A run that finds all its tests reused takes no slot"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T18:07Z
 size: M
@@ -45,10 +45,18 @@ This saves clock time, and next to no processor time.
 
 ## Acceptance
 
-- [ ] A row: all reused, every slot taken, and the run ends
-- [ ] A row: a file that changes during the wait makes its tests run
-- [ ] A row: a run with one file to run waits as today
+- [x] A row: all reused, every slot taken, and the run ends
+- [x] A row: a file that changes during the wait makes its tests run
+- [x] A row: a run with one file to run waits as today
 - [ ] The count of a day, clock and processor apart
 
 
 ## Handoff log
+
+### 2027-01-01T18:42Z · a091-successor-2 (obj-O3) · in-progress → review (code 0481965e3, branch `tsl/T-P6-850`, on T-P6-849)
+- **A suite that waits for a place** looks once whether all its test files have a record that counts. If so it prints their result and ends without a place. If one file has to run, it waits as before and looks again when it has its place.
+- **A red one is never taken:** the look gives up as soon as anything has to run, and a red record counts as that.
+- **Also repaired:** the row about a landing lost during the checks, in tests/gate-landed-before.test.ts. It took the notes of a check away before the check had read them, and was red under load.
+- **Saves clock only**, at most about 5,800 s a day, and next to no processor time. The count of a day follows the landing.
+- **Green on 0481965e3:** eight of the nine quick checks and the 13 test files that read the changed code. `static-steps` is red by one step alone, `86-drt-mutation-fresh`: the base, T-P6-839, still lacks its mutation report.
+- Not run: whole suites, `pnpm check`.
