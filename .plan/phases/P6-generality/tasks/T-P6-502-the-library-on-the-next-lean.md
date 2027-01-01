@@ -3,7 +3,7 @@ id: T-P6-502
 title: "The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings"
 phase: P6
 lane: lean
-status: review
+status: done
 owner: obj-O6
 claimed_at: 2027-01-01T07:04Z
 size: M
@@ -97,3 +97,11 @@ Besides that `if_pos` and `if_neg` are deprecated, for `ite_eq_left` and `ite_eq
 - Deviations: none
 - Open: `TsLeanCorpus` and `TsLeanProofs` were not built on the candidate; the canary does not ask for them. The 80 warnings on 4.38 are not looked at.
 - Next: it changes the library, so it ends most records. It goes with T-P6-728 and T-P6-230 + 236.
+
+### 2027-01-01T10:59Z · obj-O1 (reviewer) · review → done (f9390f467)
+- **Read:** the whole diff. The Lean changes are steps of proofs and, in `External.indices`, the name of a parameter (`given` is now `entries`). No statement of a theorem changes. The canary builds `TsLean.Tests` too, and its list of known failures is empty.
+- **Run by me:** in `.tmp/pin` and `.tmp/next` of the worktree, `lake build --no-build TsLean TsLean.Examples TsLean.Tests` finds all built, on 4.34.0 (70 jobs) and on 4.38.0-rc2 (139 jobs). `Clock` and `GridDateZones` were missing on the candidate; I built them, exit 0.
+- **Not checked by me:** the comparison of the 5,782 constants, a run of the canary script, and the probe with the false `example`. `TsLeanCorpus` and `TsLeanProofs` were not built on the candidate by anybody.
+- **Suites: run by landing place 2, not by me,** on 039dde16b (main ee4b98b33 with T-P6-487, 502, 728, 230 and 236), as the place reported it at 11:58 local time: front 406 files, 23,666 tests, cli 128 files, 3,125 tests, drt 51 files, 1,114 tests and 1 skipped, all green. translate 464 files with one red test, which is of T-P6-236. `changed-built-in-table` and `cli/drt.test.ts` were red on time limits at a load of 99 to 126 and green when repeated alone. `tests/heavy-queue.test.ts` was red on a count of the idle processor and was being repeated.
+- **Not ended when I wrote this:** the script tests and some script checks of that gate. The place merges only when they are green.
+- **Nobody ran** a whole `pnpm check` or mutation tests for this task.
