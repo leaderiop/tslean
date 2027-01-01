@@ -29,6 +29,8 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
+  - "tests/vitest-projects.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
