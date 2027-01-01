@@ -44,6 +44,7 @@ touches:
   - "tests/t-p5-08-adapter-boundary.test.ts"
   - ".plan/mutation-scope.json"
   - "vitest.config.ts"
+  - "packages/front/test/src-memo-order.test.ts"
   - "spec/components/001-effect-adapter-matrix.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/components/013-tsl-report.md"
