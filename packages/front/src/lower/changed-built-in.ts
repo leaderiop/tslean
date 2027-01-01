@@ -13,7 +13,7 @@ import { ANY_INDEX, unshownWrites } from "./built-in-unshown.ts"
 import type { UnshownWrite } from "./built-in-unshown.ts"
 import { Changes } from "./built-in-writes.ts"
 import type { HandedOut, Writes } from "./built-in-writes.ts"
-import { children, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, same, strip, textOf } from "./syntax-shape.ts"
+import { children, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, outermost, same, spanWithin, strip, textOf } from "./syntax-shape.ts"
 
 export type { BuiltInChange, ChangeInputs } from "./built-in-source.ts"
 
@@ -167,7 +167,7 @@ class Users {
       if (file === undefined) return []
       for (const node of nodesOf(file)) {
         const at = node.getStart(file)
-        if (at < span.start || node.end > span.end) continue
+        if (!spanWithin({ file: span.file, start: at, end: node.end }, span)) continue
         const what = judge(node, file.getLineAndCharacterOfPosition(at).line + 1)
         if (what !== undefined) return [{ decl, span, message: `${idName(decl as DeclId)} ${what}` }]
       }

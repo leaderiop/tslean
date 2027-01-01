@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { NODE_22_LACKS } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../src/index.ts"
 import { withProject } from "../src/project.ts"
+import { outputOf } from "../../../tests/support/run-command.mjs"
 import { memoInTests } from "./support/extract-cache.ts"
 import { shareChecker } from "./support/kept-checker.ts"
 
@@ -38,6 +39,13 @@ describe("each built-in that Node 22 lacks", () => {
       expect(await codesOf("entries.ts", name)).toContain("TSL-E255")
       expect(await saidOf(name)).toContain(` uses \`${entry}\` in line `)
     }
+  })
+
+  it("is there in Node 26 and not in Node 22: the one that runs this has all of them or none", () => {
+    const { entries, has } = JSON.parse(outputOf(process.execPath, ["scripts/node-lacks.mjs", "--running"])) as { readonly entries: number; readonly has: readonly string[] }
+    expect(entries).toBe(NODE_22_LACKS.length)
+    // `Promise.try` came with Node 24.
+    expect(has).toEqual("try" in Promise ? NODE_22_LACKS : [])
   })
 
   it("those without a program are still unknown to TypeScript", () => {
