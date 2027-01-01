@@ -10,6 +10,7 @@ size: S
 priority: normal
 depends_on: [T-P6-467]
 human_gate: null
+ccr: CCR-EL-808
 touches:
   - "packages/front/src/lower/module-init.ts"
   - "packages/front/test/module-state-package.test.ts"
