@@ -161,6 +161,9 @@ touches:
   - "packages/translate/test/recorded/fea88f9d6c81a4c84bc2fb53be73a19f0792446c9e6cd467bb183242f66c352d.json.gz"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
+  - "packages/front/src/lower/expr/member-symbols.ts"
+  - "packages/translate/test/recorded/18788dfc9e4dcc3063bed359001db29656e62af0b394c50d48b401503c65c5b7.json.gz"
+  - "packages/translate/test/recorded/d7cbfd3f6c8b9a80290074dded65c5a8447fdcd8d4623c6f7ededc7c2f4a9993.json.gz"
 kpis: []
 adrs: []
 evidence: []
@@ -226,3 +229,6 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 
 ### 2027-01-01T01:11Z · obj-O1-rev-430 · touches + the lists that a new source file stands in
 - `form-names.ts` is new: the mutation scope with its test, and the layers of the front end.
+
+### 2027-01-01T02:52Z · obj-O1-rev-430 · touches + what the review's repairs need
+- `member-symbols.ts`: `memberSymbols` is exported, and a method called by a key is named with it. Two recordings that came with T-P6-325 and its base hold replaced messages.
