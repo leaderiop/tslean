@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 148 |
-| `claimed` | 17 |
+| `claimed` | 16 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1113 |
+| `done` | 1114 |
 | `dropped` | 37 |
 | **total** | **1331** |
 
@@ -1273,7 +1273,7 @@ Sizes: S = 636, M = 533, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-800](phases/P6-generality/tasks/T-P6-800-the-long-row-of-kept-library-is-three-rows.md) | The long row of kept-library is three rows with one shared build | process | S |  | — |  | `done` | obj-O3 |
 | [T-P6-801](phases/P6-generality/tasks/T-P6-801-a-library-function-that-hands-out-a-part-of-a-schema.md) | A library function that hands out a part of a schema is not quiet: `Struct.get("make")` runs code of the program at load without a word | front | S | ★ | T-P6-288 |  | `done` | obj-O6 |
 | [T-P6-802](phases/P6-generality/tasks/T-P6-802-a-schema-constant-that-hides-a-failed-load.md) | A constant that only carries a schema can hide that its module fails to load: an import cycle, a schema that Effect refuses to make, a getter or an iterator that the type hides | front | M | ★ | T-P6-801 |  | `claimed` | obj-O5 |
-| [T-P6-803](phases/P6-generality/tasks/T-P6-803-a-type-of-effect-that-we-do-not-model.md) | A type that the package `effect` declares and that we do not model counts as known: a type predicate in it is named by no assumption | front | S | ★ | T-P6-288, T-P6-801 |  | `claimed` | obj-O7-rev-421 |
+| [T-P6-803](phases/P6-generality/tasks/T-P6-803-a-type-of-effect-that-we-do-not-model.md) | A type that the package `effect` declares and that we do not model counts as known: a type predicate in it is named by no assumption | front | S | ★ | T-P6-288, T-P6-801 |  | `done` | obj-O7-rev-421 |
 | [T-P6-804](phases/P6-generality/tasks/T-P6-804-the-installed-effect-is-named.md) | No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork whose `map` ignores its function is extracted with the normal rows | front | M | ★ | T-P6-802, T-P6-803 |  | `claimed` | obj-O6 |
 | [T-P6-805](phases/P6-generality/tasks/T-P6-805-effect-4-1-2-is-compared-with-our-rows.md) | effect 4.1.2, which qadi uses, was never compared with our rows: of the 62 core files of 4.0.0-rc.117, 49 have other content there | front | M | ★ | T-P6-804 |  | `todo` | — |
 | [T-P6-806](phases/P6-generality/tasks/T-P6-806-a-schema-that-one-release-of-effect-refuses.md) | A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says | front | M | ★ | T-P6-802 |  | `todo` | — |
