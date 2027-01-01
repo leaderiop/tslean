@@ -26,6 +26,7 @@ touches:
   - "spec/traceability.md"
   - "spec/CHANGES.md"
   - "spec/changes/CCR-EL-820.md"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: []
 adrs: []
 evidence: []
