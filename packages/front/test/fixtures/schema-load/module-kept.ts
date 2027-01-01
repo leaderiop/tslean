@@ -5,7 +5,7 @@ const shape = { a: S.String }
 const names = ["a", "b"]
 const limits = { text: { max: 3 }, list: [1, 2] }
 const low = names.length > 1 ? 1 : 2
-export const isName = (text: string): boolean => names.includes(text) && text.length < Math.max(names.length, limits.text.max) && Math.min(low, 3) > 0
+export const isName = (text: string): boolean => names.includes(text) && names.toReversed().join("") !== text && text.length < Math.max(names.length, limits.text.max) && Math.min(low, 3) > 0
 export const other = (shape: { a: number }): void => { shape.a = 1 }
 export const x = S.Struct({ ...common, one: S.Literals(names), two: S.Struct(shape), three: S.String.check(S.isMaxLength(limits.text.max)) })
 const flag = true

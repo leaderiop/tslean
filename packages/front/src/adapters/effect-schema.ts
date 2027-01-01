@@ -1,3 +1,4 @@
+import { builtinRow } from "@ts-lean/tsir/builtins"
 import { bindingKind, certain, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SymbolRef, TypeFact } from "../tsapi.ts"
 import { children, hasModifier, isAssignmentTarget, isFunctionLike, same as sameNode, strip } from "../lower/syntax-shape.ts"
@@ -25,7 +26,7 @@ export interface EffectNames {
 /** A schema that is made. What is not known is `undefined`, and satisfies no condition. */
 interface Made {
   readonly k: "schema"
-  readonly form: "suspend" | "objects" | "arrays" | "union" | "other" | undefined
+  readonly shape: "suspend" | "objects" | "arrays" | "union" | "other" | undefined
   /** `optionalKey` and `optional`: no required element follows it in a tuple. */
   readonly optional: boolean
   /** It has an encoding of its own, next to those of its parts. */
@@ -73,7 +74,7 @@ const NO_NUMBER: Known = { k: "noNumber" }
 const THROWS = Symbol("may throw")
 type Result = Known | undefined | typeof THROWS
 
-const made = (facts: Partial<Made>): Made => ({ k: "schema", form: "other", optional: false, encoded: false, wireOptional: false, flips: true, ...facts })
+const made = (facts: Partial<Made>): Made => ({ k: "schema", shape: "other", optional: false, encoded: false, wireOptional: false, flips: true, ...facts })
 const isMade = (value: Known | undefined): value is Made => value?.k === "schema"
 const literalOf = (value: Known | undefined): string | number | bigint | boolean | null | undefined => (value?.k === "literal" ? value.value : undefined)
 const isFiniteNumber = (value: Known | undefined): boolean => Number.isFinite(literalOf(value))
@@ -128,9 +129,9 @@ const on = (make: (self: Made | undefined, given: Arguments, making: Making) => 
 const of = (make: (self: Made | undefined, given: Arguments) => Result): Rule => ({ make: (given) => make(isMade(given[0]) ? given[0] : undefined, given) })
 const when = (holds: boolean, value: Known | undefined): Result => (holds ? value : THROWS)
 
-const struct = (fields: ReadonlyMap<string, Known | undefined> | undefined): Made => made({ form: "objects", isWhole: true, fields, flips: fields !== undefined && all([...fields.values()], (field) => field.flips) })
+const struct = (fields: ReadonlyMap<string, Known | undefined> | undefined): Made => made({ shape: "objects", isWhole: true, fields, flips: fields !== undefined && all([...fields.values()], (field) => field.flips) })
 const union = (members: Arguments | undefined): Made =>
-  made({ form: "union", isWhole: true, members, flips: all(members, (m) => m.flips), key: all(members, (m) => m.key === true), part: all(members, (m) => m.part === true), isLiterals: all(members, (m) => m.isLiterals === true) })
+  made({ shape: "union", isWhole: true, members, flips: all(members, (m) => m.flips), key: all(members, (m) => m.key === true), part: all(members, (m) => m.part === true), isLiterals: all(members, (m) => m.isLiterals === true) })
 const literal = (value: Known | undefined): Made => {
   const text = literalOf(value)
   return made({ key: true, part: true, isLiterals: true, literal: typeof text === "string" || typeof text === "number" ? text : undefined })
@@ -144,13 +145,13 @@ const tuple = (elements: Arguments | undefined, rest: Arguments = []): Result =>
   const [schemas, rests] = [elements as readonly Made[], rest as readonly Made[]]
   const holds = (isOptional: (part: Made) => boolean): boolean => inOrder(schemas.map(isOptional)) && (rests.length < 2 || !schemas.some(isOptional)) && !rests.slice(1).some(isOptional)
   const flips = [...schemas, ...rests].every((part) => part.flips) && holds((part) => part.wireOptional)
-  return when(holds((part) => part.optional), made({ form: "arrays", isWhole: true, members: elements, flips }))
+  return when(holds((part) => part.optional), made({ shape: "arrays", isWhole: true, members: elements, flips }))
 }
 /** The schema `to`, encoded as `from` is. */
 const decoded = (from: Made | undefined, to: Made | undefined): Result =>
   to === undefined ? undefined : { ...to, isWhole: false, encoded: true, wireOptional: from?.wireOptional !== false, flips: from?.flips === true && to.flips, key: false, part: false }
-const optional = (self: Made | undefined): Made => made({ ...self, isWhole: false, form: self?.form, optional: true, wireOptional: true, flips: self?.flips === true, key: false, part: false })
-const orUndefined = (self: Made | undefined): Made => made({ form: "union", optional: true, wireOptional: true, flips: self?.flips === true })
+const optional = (self: Made | undefined): Made => made({ ...self, isWhole: false, shape: self?.shape, optional: true, wireOptional: true, flips: self?.flips === true, key: false, part: false })
+const orUndefined = (self: Made | undefined): Made => made({ shape: "union", optional: true, wireOptional: true, flips: self?.flips === true })
 /** A schema of values that hold others: it makes no tuple of them before somebody decodes. */
 const holding = (given: Arguments): Made => made({ encoded: true, flips: all(given, (part) => part.flips) })
 const withDefault = on((self) => when(self?.flips === true, { ...self!, isWhole: false, encoded: true, wireOptional: true, key: false, part: false }))
@@ -161,7 +162,7 @@ const bare = (self: Made | undefined): Made | undefined => (self === undefined ?
 const fieldsOf = (self: Made | undefined): ReadonlyMap<string, Known | undefined> | undefined => (self?.isWhole === true ? self.fields : undefined)
 const membersOf = (self: Made | undefined): Arguments | undefined => (self?.isWhole === true ? self.members : undefined)
 /** A check is not put on a `suspend`. */
-const mayBeChecked = (self: Made | undefined): boolean => self?.form !== undefined && self.form !== "suspend"
+const mayBeChecked = (self: Made | undefined): boolean => self?.shape !== undefined && self.shape !== "suspend"
 const checked = on((self) => when(mayBeChecked(self), self))
 const refined = on((self) => when(mayBeChecked(self), bare(self)))
 const finite: Rule = { make: ([bound]) => when(isFiniteNumber(bound), undefined) }
@@ -180,7 +181,7 @@ const taggedClassRule: Rule = { last: true, make: (_, [tag, fields]) => (isLiter
 /** The tags of the members of a union, where each is known to have one. A `suspend` among them would be run. */
 function tagsOf(self: Known | undefined, key: string): readonly string[] | undefined {
   if (!isMade(self)) return undefined
-  if (self.form === "union") {
+  if (self.shape === "union") {
     const tags = membersOf(self)?.map((member) => tagsOf(member, key))
     return tags?.every((each) => each !== undefined) === true ? tags.flat() : undefined
   }
@@ -200,19 +201,19 @@ export const SCHEMA_RULES: ReadonlyMap<string, Rule> = new Map([
   // What arranges schemas that are made.
   ["Struct", { make: ([fields]) => struct(entriesOf(fields)) }],
   ["TaggedStruct", { make: ([tag, fields]) => when(isLiteral(tag), struct(entriesOf(fields) === undefined ? undefined : new Map([["_tag", literal(tag)], ...entriesOf(fields)!]))) }],
-  ["TaggedUnion", { make: () => made({ form: "union", flips: false }) }],
+  ["TaggedUnion", { make: () => made({ shape: "union", flips: false }) }],
   ["fieldsAssign", on((self, [fields]) => when(fieldsOf(self) !== undefined, struct(merged(fieldsOf(self), entriesOf(fields)))))],
   ["Union", { make: ([members]) => union(itemsOf(members)) }],
   ["NullOr", nullish], ["UndefinedOr", nullish], ["NullishOr", nullish],
-  ["Array", of((item) => made({ form: "arrays", flips: item?.flips === true }))],
-  ["NonEmptyArray", of((item) => made({ form: "arrays", flips: item?.flips === true }))],
-  ["UniqueArray", of((item) => made({ form: "arrays", flips: item?.flips === true }))],
+  ["Array", of((item) => made({ shape: "arrays", flips: item?.flips === true }))],
+  ["NonEmptyArray", of((item) => made({ shape: "arrays", flips: item?.flips === true }))],
+  ["UniqueArray", of((item) => made({ shape: "arrays", flips: item?.flips === true }))],
   ["Tuple", { make: ([elements]) => tuple(itemsOf(elements)) }],
-  ["TupleWithRest", of((self, [, rest]) => when(self?.form === "arrays" && !self.encoded && itemsOf(rest) !== undefined, undefined) ?? tuple(self?.members, itemsOf(rest)))],
+  ["TupleWithRest", of((self, [, rest]) => when(self?.shape === "arrays" && !self.encoded && itemsOf(rest) !== undefined, undefined) ?? tuple(self?.members, itemsOf(rest)))],
   ["Record", { make: ([key, value]) => record(key, value) }],
   ["StructWithRest", of((self, [, records]) => withRest(self, itemsOf(records)))],
-  ["mutable", of((self) => when(self?.form === "arrays" && !self.encoded, bare(self)))],
-  ["suspend", { make: () => made({ form: "suspend" }) }],
+  ["mutable", of((self) => when(self?.shape === "arrays" && !self.encoded, bare(self)))],
+  ["suspend", { make: () => made({ shape: "suspend" }) }],
   ["optionalKey", of(optional)], ["optional", of(orUndefined)], ["mutableKey", of(bare)],
   ...quiet("requiredKey", "required", "readonlyKey"),
   ["Opaque", { last: true, make: (_, [self]) => self }],
@@ -234,13 +235,13 @@ export const SCHEMA_RULES: ReadonlyMap<string, Rule> = new Map([
   ["withDecodingDefaultTypeKey", on((self) => decoded(optional(self), self))], ["withDecodingDefaultType", on((self) => decoded(optional(self), self))],
   ["encodeKeys", on((self, [mapping]) => renamed(self, mapping))],
   ["toTaggedUnion", on((self, [key]) => {
-    const tags = typeof literalOf(key) === "string" && self?.form === "union" ? tagsOf(self, literalOf(key) as string) : undefined
+    const tags = typeof literalOf(key) === "string" && self?.shape === "union" ? tagsOf(self, literalOf(key) as string) : undefined
     return when(tags !== undefined && new Set(tags).size === tags.length, self)
   })],
   // The two sides of a schema.
   ["toType", of((self) => (self === undefined ? undefined : { ...self, isWhole: false, encoded: false, wireOptional: self.optional, flips: true, key: false, part: false }))],
-  ["toEncoded", of((self) => when(self?.flips === true, made({ form: self?.encoded === false ? self.form : undefined, optional: self?.wireOptional === true, wireOptional: self?.wireOptional === true })))],
-  ["flip", of((self) => when(self?.flips === true, made({ form: undefined, encoded: true, optional: self?.wireOptional === true, wireOptional: self?.optional === true })))],
+  ["toEncoded", of((self) => when(self?.flips === true, made({ shape: self?.encoded === false ? self.shape : undefined, optional: self?.wireOptional === true, wireOptional: self?.wireOptional === true })))],
+  ["flip", of((self) => when(self?.flips === true, made({ shape: undefined, encoded: true, optional: self?.wireOptional === true, wireOptional: self?.optional === true })))],
   ["fromJsonString", of((self) => decoded(constantOf("String"), self))],
   // Values of other kinds.
   ["declare", { make: () => constantOf("declare") }], ["instanceOf", { make: () => constantOf("instanceOf") }],
@@ -277,7 +278,7 @@ const merged = (a: ReadonlyMap<string, Known | undefined> | undefined, b: Readon
 
 /** The literals of a key are known, and none stands there twice. */
 function areDistinct(key: Made): boolean {
-  const literalsOf = (from: Made): readonly Made["literal"][] => (from.form === "union" ? (from.members ?? [undefined]).flatMap((each) => (isMade(each) ? literalsOf(each) : [undefined])) : [from.literal])
+  const literalsOf = (from: Made): readonly Made["literal"][] => (from.shape === "union" ? (from.members ?? [undefined]).flatMap((each) => (isMade(each) ? literalsOf(each) : [undefined])) : [from.literal])
   const given = literalsOf(key)
   return given.length < 2 || (!given.includes(undefined) && new Set(given).size === given.length)
 }
@@ -286,12 +287,12 @@ function areDistinct(key: Made): boolean {
 function record(key: Known | undefined, value: Known | undefined): Result {
   if (!isMade(key) || !isMade(value)) return THROWS
   const isTaken = key.isLiterals === true ? areDistinct(key) : !value.optional && !value.wireOptional
-  return when(key.key === true && !key.encoded && isTaken, made({ form: "objects", flips: value.flips, isIndex: key.pattern === true }))
+  return when(key.key === true && !key.encoded && isTaken, made({ shape: "objects", flips: value.flips, isIndex: key.pattern === true }))
 }
 
 /** A record whose key is a literal has a property of that name, which the struct may have too. */
 function withRest(self: Made | undefined, records: Arguments | undefined): Result {
-  const isPlain = self?.form === "objects" && !self.encoded && self.fields !== undefined
+  const isPlain = self?.shape === "objects" && !self.encoded && self.fields !== undefined
   return when(isPlain && all(records, (each) => each.isIndex === true && !each.encoded), { ...self!, isWhole: false, flips: self?.flips === true && all(records, (each) => each.flips) })
 }
 
@@ -509,7 +510,7 @@ class Making {
         const held = itemsOf(holds) ?? [...(entriesOf(holds)?.values() ?? [undefined])]
         const inner = key === undefined ? held : [entriesOf(holds)?.get(key)]
         if (outer?.kind === SyntaxKind.CallExpression && sameNode(n(outer)["expression"] as Node, parent)) {
-          return (isFlat && itemsOf(holds) !== undefined && READING.has(key ?? "")) || inner.every((each) => each?.k === "function" && !readsThis(each.node))
+          return (isFlat && itemsOf(holds) !== undefined && onlyReadsList(key)) || inner.every((each) => each?.k === "function" && !readsThis(each.node))
         }
         return isFlat || inner.every((each) => (each !== undefined && !isHolder(each)) || this.names.isSchema(this.adapter, parent) || this.typed(parent) !== undefined || this.onlyReads(parent, each))
       }
@@ -542,7 +543,7 @@ class Making {
     if (key === undefined) return undefined
     if (from?.k === "object") return from.entries.get(key)
     if (!isMade(from)) return undefined
-    return key === "fields" ? ofEntries(fieldsOf(from)) : key === (from.form === "arrays" ? "elements" : "members") ? listOf(membersOf(from)) : undefined
+    return key === "fields" ? ofEntries(fieldsOf(from)) : key === (from.shape === "arrays" ? "elements" : "members") ? listOf(membersOf(from)) : undefined
   }
 
   private enumOf(declaration: Node): Known | undefined {
@@ -644,8 +645,12 @@ class Making {
 /** The modules of Effect whose functions write no object or list that they are given. `pipe` may hand it to a function of the program. */
 const ONLY_READ: ReadonlySet<string> = new Set(["schema", "struct", "tuple", "record", "array"])
 
-/** The methods of a list that write nothing and hand the list to nobody. */
-const READING: ReadonlySet<string> = new Set(["at", "concat", "includes", "indexOf", "join", "lastIndexOf", "slice"])
+/** A method of a list that writes nothing, and hands the list to nobody: to no function that it is given, and not as its result. */
+function onlyReadsList(member: string | undefined): boolean {
+  if (member === undefined) return false
+  const { writes, callbacks, result } = builtinRow({ owner: "Array", member, placement: "instance", spelledOwner: "Array", readonlyView: false }).facts
+  return writes === null && callbacks.length === 0 && (result.k === "fresh" || result.k === "part" || result.k === "value")
+}
 
 const readsThis = (at: Node): boolean => at.kind === SyntaxKind.ThisKeyword || children(at).some(readsThis)
 
