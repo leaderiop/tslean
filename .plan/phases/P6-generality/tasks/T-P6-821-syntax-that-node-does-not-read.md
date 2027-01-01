@@ -66,3 +66,8 @@ TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unex
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T12:14Z · obj-O5 · handoff of the first part, and what it leaves open
+- Did: TSL-E015, 653c168d3 on tsl/O5-import-phase. `record-tsir --check`: 626 recordings, none changes. The four lower-panic files are green (693 tests).
+- **Open, found by the reviewer and accepted wrongly until the second part lands under this task:** (1) an import with the name `eval` or `arguments` (`import { m as eval } from "./m.ts"`, also default and `* as`); (2) an assignment through what disappears in the JavaScript, such as `(eval as any) = 1` or `[(arguments)] = …`, where TypeScript says nothing. Node loads nothing of such a file. The second part closes both as a class: each place that binds a name, and each place that writes to a target.
+- Changed since the first report: the way out of `import.source(…)` reads "Use an import without a phase."
