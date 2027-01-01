@@ -189,9 +189,9 @@ describe("forms Lean's evaluator does not reduce, and the budgets", () => {
     expect(chain(3)).toMatch(/^2$/)
     expect(chain(DEPTH_BUDGET / FRAME_DEPTH + 1)).toBe(`fails: its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's kernel`)
   })
-  it("a run of more than WORK_BUDGET steps fails", () => {
+  it("a run of more than WORK_BUDGET steps is too dear", () => {
     const many = Array.from({ length: WORK_BUDGET / NODE_COST / 2 + 1 }, (_, i) => letOf(`v${i}`, lit(1)))
-    expect(body([...many, ret(lit(0))])).toBe(`fails: its evaluation takes more than ${WORK_BUDGET} steps, the most the translator leaves to Lean's kernel in one constant`)
+    expect(body([...many, ret(lit(0))])).toMatch(/^dear: /)
   })
   it("a lambda typed without a function type ends without a value as `undefined`", () => {
     const f = at({ k: "lambda", params: [], body: [], captures: [] }, STR)

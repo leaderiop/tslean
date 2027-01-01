@@ -39,8 +39,8 @@ export const INPUT = `${[
   "export const spread = (): readonly number[] => afterSpread([5, 6])",
   `export const inLambda = (): readonly number[] => [1, 2].map((x) => [x, ${many(1300, String)}].length + x)`,
   // Lean computes the constant.
-  `export const computed: readonly number[] = [${many(2000, String)}].map((x) => x + 1)`,
-  `const READ: readonly number[] = [${many(2700, String)}]`,
+  `export const computed: readonly number[] = [${many(1300, String)}].map((x) => x + 1)`,
+  `const READ: readonly number[] = [${many(2200, String)}]`,
   "export const reads: readonly number[] = [READ.reduce((a, b) => a + b, 0), READ.length + 1]",
 ].join("\n")}\n`
 
@@ -65,12 +65,15 @@ export const CALLS = `${[
   "export const extremes = (): readonly number[] => ends(5)",
 ].join("\n")}\n`
 
+/** Lists of two numbers that weigh 4394 together: of that weight, what takes the kernel the least. */
+const PAIRS = many(732, (i) => (i === 0 ? "[0, 1, 2, 3]" : `[${i}, ${i + 1}]`))
+
 export const REFUSED = `${[
   HEAD,
   `export const largest: readonly (number | undefined)[] = [${many(9997, String)}]`,
   `export const inFunction = (x: number): readonly number[] => [x, ${many(9996, String)}]`,
-  `export const computed: number = [${many(4394, String)}].length + 1`,
-  `export const computedInBlock: number = [1].map((x) => { const t: readonly number[] = [${many(4394, String)}]; return t.length + x }).length`,
+  `export const computed: number = [${PAIRS}].length + 1`,
+  `export const computedInBlock: number = [1].map((x) => { const t: readonly (readonly number[])[] = [${PAIRS}]; return t.length + x }).length`,
   `export const inBlock = (k: number): readonly number[] => [k].map((x) => { const t: readonly number[] = [${many(9997, String)}]; return t.length + x })`,
   `export const spreads = (xs: readonly number[]): readonly number[] => [${many(1700, (i) => `...xs, ${i}`)}]`,
   `export const pushed = (k: number): readonly number[] => { const out: number[] = []; out.push(k, ${many(9998, String)}); return out }`,

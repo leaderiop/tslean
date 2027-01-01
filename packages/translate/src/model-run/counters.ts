@@ -1,10 +1,10 @@
 import type { Walk } from "@ts-lean/tsir"
 import { utf8Length } from "../print.ts"
-import { BIND_COST, BYTE_COST, DIGIT_COST, ELEMENT_COST, KEY_COST, KIND_DEPTH, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, reference, SETTLED, TEST_DEPTH, TEXT_KEY_COST } from "./costs.ts"
+import { BIND_COST, DIGIT_COST, ELEMENT_COST, KEY_COST, KIND_DEPTH, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, reference, SETTLED, TEST_DEPTH, TEXT_KEY_COST, unfolding } from "./costs.ts"
 import type { Nesting } from "./costs.ts"
 import { toJsString } from "./numbers.ts"
 import type { Num } from "./numbers.ts"
-import { Fail } from "./stops.ts"
+import { Fail, TooDear } from "./stops.ts"
 import { isMap, isNil, isNum, NOTHING, sharedPrefix, textsOf, truthy, UNSEEDED } from "./values.ts"
 import type { Arr, Held, MapV, SetV, Value } from "./values.ts"
 
@@ -22,7 +22,7 @@ export class Counters {
   deferred = 0
   /** How deep the constant the value evaluated last is nests in its own run, or 0 ({@link Held.unread}). */
   unread = 0
-  /** What reading a text the run has concatenated takes beside its bytes, by the text: the units each concatenation copies. */
+  /** What reading a text the run has concatenated takes, by the text: what its parts take, and the units each concatenation copies. */
   joined = new Map<string, number>()
   /** The constants, the maps and sets by their keys, and the lists by their length, that the run has counted: the kernel evaluates
    * each once. */
@@ -31,7 +31,7 @@ export class Counters {
   /** The kernel takes `steps`. */
   spend(steps: number): void {
     this.work += steps
-    if (this.work > reference.workBudget) throw new Fail(`its evaluation takes more than ${reference.workBudget} steps, the most the translator leaves to Lean's kernel in one constant`)
+    if (this.work > reference.workBudget) throw new TooDear()
   }
 
   note(depth: number): void {
@@ -77,26 +77,30 @@ export class Counters {
   /** The run reads the text `v`, if it is one. */
   read(v: Value): void {
     if (typeof v !== "string") return
-    this.reads(utf8Length(v) * BYTE_COST + (this.joined.get(v) ?? 0))
+    this.reads(this.costOf(v))
   }
 
   /** The kernel takes `steps` over texts. */
   reads(steps: number): void {
     this.text += steps
-    if (this.text > reference.textBudget) throw new Fail(`its evaluation goes through more text than the translator leaves to Lean's kernel in one constant (the work of reading ${reference.textBudget / BYTE_COST} bytes)`)
     this.spend(steps)
+  }
+
+  /** What the kernel takes to read `text`, a literal or a concatenation of the run. */
+  costOf(text: string): number {
+    return this.joined.get(text) ?? unfolding(utf8Length(text))
   }
 
   /** `left + right`: `JsString.append` copies the units of `left`, once each time the result is read. */
   join(left: string, right: string): string {
     const text = left + right
-    this.copies(text, (this.joined.get(left) ?? 0) + (this.joined.get(right) ?? 0) + left.length)
+    this.copies(text, this.costOf(left) + this.costOf(right) + left.length)
     return text
   }
 
-  /** Reading `text` takes `steps` more than its bytes. One text built in two ways takes the longer. */
+  /** Reading `text` takes `steps`. One text built in two ways, or that is a literal elsewhere, takes the longer. */
   copies(text: string, steps: number): void {
-    this.joined.set(text, Math.max(steps, this.joined.get(text) ?? 0))
+    this.joined.set(text, Math.max(steps, this.costOf(text)))
   }
 
   /** `JsString.splitGo`: the search of `sep`, which is not empty, for at most `limit` pieces of `text`. It is compared at each

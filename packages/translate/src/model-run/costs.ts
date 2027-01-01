@@ -1,11 +1,14 @@
+import { TEXT_PIECE, TEXT_WHOLE } from "../print.ts"
+
 /** What Lean's kernel spends on a run, and the most the translator leaves to it. */
 
-/* Lean rejects a proof for two resources, and neither is time: a slow or a loaded machine accepts what a fast one does.
+/* A constant is held to two measures, and neither is the clock: a slow or a loaded machine accepts what a fast one does.
  *
- * WORK. A declaration may take 200000 thousand heartbeats (`maxHeartbeats`), which count allocations. A step here is 0.26 thousand
- * of them. The kernel keeps what it evaluates, so time and memory follow them too, by about the same measure whatever the form: a
- * thousand steps are 0.1 to 0.15 s of processor and 10 MB (Lean 4.34.0, T-P6-227). Each cost below is an upper bound of what the
- * form takes, measured over DISTINCT elements: the kernel evaluates equal terms once, so a list with a period hides its cost.
+ * WORK. What a user waits for. The kernel keeps what it evaluates, so time and memory follow its steps by about the same measure whatever the form: a
+ * thousand steps are 0.05 to 0.2 thousand million instructions, which is at most 0.06 s of processor, and 10 MB (Lean 4.34.0, T-P6-227, T-P6-236).
+ * Lean has a limit of its own, 200000 thousand heartbeats (`maxHeartbeats`), which count allocations: a step is at most 0.26 thousand of them, so
+ * {@link WORK_BUDGET} comes long before. Each cost below is an upper bound of what the form takes, measured over DISTINCT elements: the kernel evaluates
+ * equal terms once, so a list with a period hides its cost.
  *
  * DEPTH. The kernel evaluates a value when something needs it, and only as far as that takes. It nests for each element of a list that
  * a callback builds (`map`: 4000 elements pass, 4500 are `(kernel) deep recursion detected`), and for each operation put off on a value
@@ -26,9 +29,10 @@
  * `for…of`, `C.map(f)`) has it evaluated there, and only what is put off on its value stays; `-C` does not look. Measured over
  * constants with a deep run read by each such form and by the others, and over chains of three constants (Lean 4.34.0, T-P6-227). */
 
-/** The most steps one run may take: 130000 thousand heartbeats, 65 % of what Lean gives a declaration. The rest is for the
- * elaboration of the term, which its size bounds (`funs.ts#emitConstant`), and for the error of the costs. */
-export const WORK_BUDGET = 500_000
+/** The most steps one run may take, whatever takes them. Lean would accept six times as many, but a user waits for them in each build: the dearest form, a
+ * search in a text, takes 0.21 thousand million instructions for a thousand steps, so a constant at the budget takes 18 with the start of Lean, about 5 s
+ * of processor (Lean 4.34.0, one constant alone in its file, T-P6-236). The dearest constant of the real programs (`fixtures/generality`, qadi, the corpus) takes 2964 steps. */
+export const WORK_BUDGET = 80_000
 /** One expression, statement, call or iteration of a loop. */
 export const NODE_COST = 2
 /** One monadic operation: a `JsNum` operation with its checks, a call, a library form. */
@@ -40,7 +44,7 @@ export const NUMBER_KEY_COST = 9
 export const TEXT_KEY_COST = 7
 /** An entry of a plain object: its key told from an array index. */
 export const ENTRY_COST = 20
-/** A digit of a number that is written as a text, and one of a text that is read as a number, beside {@link BYTE_COST}. */
+/** A digit of a number that is written as a text, and one of a text that is read as a number, beside the text itself ({@link unfolding}). */
 export const DIGIT_COST = 5
 export const PARSE_COST = 10
 /** An argument of `Math.max` or `Math.min`. */
@@ -54,9 +58,10 @@ export const SORT_UNIT_COST = 4
  * order. An element of the list more makes each pair one step longer. */
 export const SORT_PAIR_COST = 45
 /** The elaboration of the term: one node of the initialiser, and, for its `n` monadic operations, each of which Lean elaborates
- * inside those before it, the square of `n`. */
-export const TERM_COST = 60
-export const TERM_BIND_COST = 2
+ * inside those before it, the square of `n`. By the processor time, as the budget: lists of 800 to 3000 numbers or texts and of up to 500 records take 14 to
+ * 23 steps a node, and 40 to 190 operations in one term 0.2 to 0.75 of their square (T-P6-236). */
+export const TERM_COST = 24
+export const TERM_BIND_COST = 1
 /** The deepest a run may nest, in half elements of a `map`: 0.7 of the 8000 the kernel reaches. */
 export const DEPTH_BUDGET = 5600
 /** A call: Lean nests less, and the evaluation in this module is recursive as well. */
@@ -95,19 +100,13 @@ export const ARGUMENT_DEPTH = 8
 export const SEED_DEPTH = 12
 /** `Math.abs`, `Math.sign`, `Number.isInteger` and the other tests of the kind of a number. */
 export const KIND_DEPTH = 7
-/** What the kernel's work on the texts of a run is counted in: steps along a list of code units, 0.26 thousand heartbeats each
- * (Lean 4.34.0, texts of varied characters: a repeated one is cheaper, since the kernel evaluates equal terms once, T-P6-222). A copy
- * of a unit, or its comparison in a search, is one step; a byte of a text read, decoded from a literal of up to `TEXT_PIECE` bytes
- * (`print.ts`) and gone through by the form that reads it, is {@link BYTE_COST}; a unit two keys share is {@link KEY_COST}. */
-export const BYTE_COST = 40
+/** What the kernel takes to read a text of `bytes` bytes in UTF-8 that the program writes: to compute its literals, each in the square of its
+ * length (`print.ts#TEXT_WHOLE`), and to go through its units. A copy of a unit, or its comparison in a search, is one step; a unit two keys
+ * share is {@link KEY_COST}. Measured over texts of varied characters: the kernel evaluates equal terms once (T-P6-222, T-P6-236). */
+export const unfolding = (bytes: number): number => (bytes <= TEXT_WHOLE ? literalCost(bytes) : Math.ceil((bytes * literalCost(TEXT_PIECE)) / TEXT_PIECE))
+const literalCost = (bytes: number): number => (bytes * bytes) / 2 + 8 * bytes
 export const KEY_COST = 2
-/** The most steps one run may take over texts: those of 10000 bytes read, in one text or in many. It is about 105 thousand heartbeats,
- * half of the `maxHeartbeats` (200000) Lean gives a declaration, past which it rejects it. One text has no limit of its own: no form
- * that reads one nests with its length, but a `for…of` ({@link BUILD_DEPTH}), and each takes at most 112 thousand heartbeats over a text
- * of 9900 bytes (T-P6-236). No `maxRecDepth` is raised in the emission: the kernel replay of the audit
- * (`packages/cli/src/lean/kernel-audit.ts`) has the default one. */
-export const TEXT_BUDGET = 10_000 * BYTE_COST
 /** Test-only: the control of `constant-initialiser-17.test.ts`. With `enabled` false {@link checkConstant} answers
  * `completes` for everything, which is the emission before T-OUT-17: the test elaborates it in real Lean to prove every
  * refusal of the run is a computation Lean does fail, and every emission one it completes. Never set outside tests. */
-export const reference = { enabled: true, depthBudget: DEPTH_BUDGET, workBudget: WORK_BUDGET, textBudget: TEXT_BUDGET }
+export const reference = { enabled: true, depthBudget: DEPTH_BUDGET, workBudget: WORK_BUDGET }

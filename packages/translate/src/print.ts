@@ -134,7 +134,7 @@ export function isWellFormedUtf16(s: string): boolean {
  * its place), so its units are spelled out with `JsString.ofUnits`. The
  * split keeps every ordinary literal's emitted text unchanged.
  *
- * A text past {@link TEXT_PIECE} bytes is the list of its pieces, which
+ * A text past {@link TEXT_WHOLE} bytes is the list of its pieces, which
  * `ofUtf16` decodes one after the other (`JsString.ofStrings`, T-P6-222). */
 export function jsStringTerm(s: string): string {
   if (isWellFormedUtf16(s)) {
@@ -158,13 +158,16 @@ export function utf8Length(text: string): number {
   return bytes
 }
 
-/** The longest `String` literal of a text, in bytes of its UTF-8 encoding. Lean's kernel takes the square of a literal's length to
- * compute it (`lean/TsLean/String.lean`, `ofStrings`): 0.13 thousand heartbeats times the square, of the 200 thousand a declaration
- * has, so a literal of 1200 bytes alone would take nearly all of them, and 19 pieces of 64 take a twentieth of that. */
-export const TEXT_PIECE = 64
+/** The longest text written as one `String` literal, in bytes of its UTF-8 encoding, and the longest piece of a longer one. Lean's kernel
+ * takes the square of a literal's length to compute it (`lean/TsLean/String.lean`, `ofStrings`), which is most of what a long text costs: one of
+ * 10000 bytes takes 79 thousand million instructions in pieces of 64, and 24 in pieces of 8 (Lean 4.34.0, `model-run/costs.ts#unfolding`). */
+export const TEXT_WHOLE = 64
+export const TEXT_PIECE = 8
 
-/** `s`, well-formed, in consecutive pieces of at most {@link TEXT_PIECE} bytes, each a sequence of whole scalar values. */
+/** `s`, well-formed, whole up to {@link TEXT_WHOLE} bytes, else in consecutive pieces of at most {@link TEXT_PIECE}, each a sequence of whole
+ * scalar values. */
 function textPieces(s: string): readonly string[] {
+  if (utf8Length(s) <= TEXT_WHOLE) return [s]
   const pieces: string[] = []
   let piece = ""
   let bytes = 0

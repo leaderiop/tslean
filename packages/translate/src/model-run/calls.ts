@@ -6,7 +6,7 @@ import { ev } from "./evaluation.ts"
 import type { ProgramIndex } from "../program.ts"
 import type { Run } from "./run.ts"
 import { block } from "./statements.ts"
-import { Blocked, Fail, fail, Undecided } from "./stops.ts"
+import { Blocked, Fail, fail, TooDear, Undecided } from "./stops.ts"
 import { NOTHING, Scope, Thrown } from "./values.ts"
 import type { Fn, Frame, Held, Value } from "./values.ts"
 
@@ -17,7 +17,7 @@ export const THROWS = "its evaluation throws, which fails the load of the module
 /** What a reader of a constant whose run ended with `error` is told: the constants below it on the path, and the reason. */
 export function blockedBy(error: unknown): { readonly reads: readonly string[]; readonly why: string } {
   if (error instanceof Blocked) return { reads: error.reads, why: error.why }
-  if (error instanceof Fail || error instanceof Undecided) return { reads: [], why: error.why }
+  if (error instanceof Fail || error instanceof TooDear || error instanceof Undecided) return { reads: [], why: error.why }
   if (error instanceof Thrown) return { reads: [], why: THROWS }
   throw error
 }

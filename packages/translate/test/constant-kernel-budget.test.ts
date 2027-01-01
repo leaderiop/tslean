@@ -6,8 +6,8 @@ import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { COMPUTED_WEIGHT, CONTAINER_WEIGHT, literalWeight } from "../src/literal-size.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import {
-  ARGUMENT_COST, ARGUMENT_DEPTH, BIND_COST, BLOCK_DEPTH, BRANCH_DEPTH, BUILD_DEPTH, BYTE_COST, DEFER_DEPTH, DEPTH_BUDGET, DIGIT_COST, ELEMENT_COST, ENTRY_COST, FIELD_DEPTH, FRAME_DEPTH,
-  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, REFERENCE, reference, runConstant,
+  ARGUMENT_COST, ARGUMENT_DEPTH, BIND_COST, BLOCK_DEPTH, BRANCH_DEPTH, BUILD_DEPTH, DEFER_DEPTH, DEPTH_BUDGET, DIGIT_COST, ELEMENT_COST, ENTRY_COST, FIELD_DEPTH, FRAME_DEPTH,
+  INDEX_DEPTH, KEEP_DEPTH, KEY_COST, KIND_DEPTH, LENGTH_DEPTH, NODE_COST, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, SEED_DEPTH, SLICE_DEPTH, SORT_NUMBER_COST, SORT_PAIR_COST, SORT_TEXT_COST, SORT_UNIT_COST, TERM_BIND_COST, TERM_COST, TEST_DEPTH, TEXT_KEY_COST, WORK_BUDGET, unfolding, REFERENCE, reference, runConstant,
 } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
@@ -30,11 +30,12 @@ const recorded = recordings(import.meta.url)
 const DIR = "packages/translate/test/fixtures/constant-kernel-budget"
 const file = (name: string): string => `${DIR}/${name}.ts`
 
-const nums = (n: number): string => `NUMS.slice(0, ${n})`
+/** The first `n` of the 3000 numbers: of the first 1000 alone when that is enough, since the lists it goes through cost the constant too. */
+const nums = (n: number): string => `${n <= 1000 ? "PART0" : "NUMS"}.slice(0, ${n})`
 const words = (n: number): string => `WORDS.slice(0, ${n})`
 const entries = (n: number): string => `PAIRS.slice(0, ${n})`
 /** A list of `n` numbers, however long. */
-const many = (n: number): string => `[${Array.from({ length: Math.ceil(n / 4000) }, (_, i) => `...NUMS.slice(0, ${Math.min(4000, n - 4000 * i)})`).join(", ")}]`
+const many = (n: number): string => `[${Array.from({ length: Math.ceil(n / 3000) }, (_, i) => `...NUMS.slice(0, ${Math.min(3000, n - 3000 * i)})`).join(", ")}]`
 
 /** A function that does one operation for each element, on what it answered for the one before, and reads the last answer: `t`, first
  * `init`, is `next`, and `done` is returned. No iteration reads `t`, so each nests on the last. */
@@ -67,10 +68,10 @@ const LOOPS: readonly { readonly name: string; readonly type: string; readonly i
 
 /** The largest size of each loop of {@link LOOPS} that is emitted. */
 const EDGE: Readonly<Record<string, number>> = {
-  maxed: 693,
-  maxedOfThree: 346,
-  maxedByCall: 692,
-  chosenLarger: 693,
+  maxed: 694,
+  maxedOfThree: 347,
+  maxedByCall: 693,
+  chosenLarger: 694,
   magnitude: 797,
   signed: 797,
   negated: 2792,
@@ -104,52 +105,52 @@ const READERS: readonly { readonly name: string; readonly type: string; readonly
 /** Constants, each within the budget, for others to read: a number a deep run answers, and its text; a constant over that one; a list a
  * callback builds; a text that a search of such a list ends without. */
 const READ: readonly string[] = [
-  `const DEEP: number = trims(${nums(200)}, "a")`,
+  `const DEEP: number = trims(${nums(150)}, "a")`,
   "const DEEP_TEXT: string = String(DEEP)",
   `const DEEPER: string = String(trims(${nums(50)}, DEEP_TEXT))`,
   "function deepText(): string {",
   "  return DEEP_TEXT",
   "}",
-  `const BUILT: ReadonlyArray<number> = ${nums(1400)}.map((x) => x + 1)`,
-  `const FOUND: string = ${nums(1400)}.map((x): string => (x < 0 ? "a" : "b")).find((y) => y === "zz") ?? "a"`,
+  `const BUILT: ReadonlyArray<number> = ${nums(300)}.map((x) => x + 1)`,
+  `const FOUND: string = ${nums(200)}.map((x): string => (x < 0 ? "a" : "b")).find((y) => y === "zz") ?? "a"`,
 ]
 
 /** Each form over `n` elements: the size that is emitted, one that is refused, and the budget it is refused for. A size with `edge`
  * is the largest one emitted, and the refused one is the next. */
 const FORMS: readonly { readonly name: string; readonly expr: (n: number) => string; readonly within: number; readonly past: number; readonly budget: "steps" | "deep"; readonly edge?: true }[] = [
-  { name: "looped", expr: (n) => `sum(${many(n)})`, within: 4000, past: 30000, budget: "steps" },
-  { name: "reduced", expr: (n) => `${many(n)}.reduce((a, b) => a + b, 0)`, within: 2000, past: 30000, budget: "steps" },
-  { name: "mapped", expr: (n) => `${nums(n)}.map((x) => x + 1).length + 1`, within: 2777, past: 2778, budget: "deep", edge: true },
-  { name: "nested", expr: (n) => `pairs(${nums(n)})`, within: 80, past: 154, budget: "steps" },
-  { name: "numberSet", expr: (n) => `new Set(${nums(n)}).size + 1`, within: 323, past: 324, budget: "steps", edge: true },
-  { name: "textSet", expr: (n) => `new Set(${words(n)}).size + 1`, within: 150, past: 309, budget: "steps" },
-  { name: "mapRead", expr: (n) => `(new Map(${entries(n)}).get("k0") ?? 0) + 1`, within: 150, past: 308, budget: "steps" },
-  { name: "objectRead", expr: (n) => `(Object.fromEntries(${entries(n)})["k0"] ?? 0) + 1`, within: 150, past: 306, budget: "steps" },
-  { name: "sortedNumbers", expr: (n) => `(${nums(n)}.toSorted()[2] ?? 0) + 1`, within: 300, past: 700, budget: "steps" },
-  { name: "sortedTexts", expr: (n) => `(${words(n)}.toSorted()[1] ?? "").length + 1`, within: 400, past: 2900, budget: "deep" },
-  { name: "sortedBy", expr: (n) => `(${nums(n)}.toSorted((a, b) => b - a)[0] ?? 0) + 1`, within: 30, past: 60, budget: "steps" },
-  { name: "appended", expr: (n) => `doubled(${nums(n)})`, within: 300, past: 674, budget: "steps" },
+  { name: "looped", expr: (n) => `sum(${many(n)})`, within: 1500, past: 4500, budget: "steps" },
+  { name: "reduced", expr: (n) => `${many(n)}.reduce((a, b) => a + b, 0)`, within: 1000, past: 3500, budget: "steps" },
+  { name: "mapped", expr: (n) => `${nums(n)}.map((x) => x + 1).length + 1`, within: 700, past: 2700, budget: "steps" },
+  { name: "nested", expr: (n) => `pairs(${nums(n)})`, within: 30, past: 70, budget: "steps" },
+  { name: "numberSet", expr: (n) => `new Set(${nums(n)}).size + 1`, within: 129, past: 130, budget: "steps", edge: true },
+  { name: "textSet", expr: (n) => `new Set(${words(n)}).size + 1`, within: 60, past: 160, budget: "steps" },
+  { name: "mapRead", expr: (n) => `(new Map(${entries(n)}).get("k0") ?? 0) + 1`, within: 60, past: 160, budget: "steps" },
+  { name: "objectRead", expr: (n) => `(Object.fromEntries(${entries(n)})["k0"] ?? 0) + 1`, within: 60, past: 160, budget: "steps" },
+  { name: "sortedNumbers", expr: (n) => `(${nums(n)}.toSorted()[2] ?? 0) + 1`, within: 60, past: 160, budget: "steps" },
+  { name: "sortedTexts", expr: (n) => `(${words(n)}.toSorted()[1] ?? "").length + 1`, within: 200, past: 500, budget: "steps" },
+  { name: "sortedBy", expr: (n) => `(${nums(n)}.toSorted((a, b) => b - a)[0] ?? 0) + 1`, within: 12, past: 30, budget: "steps" },
+  { name: "appended", expr: (n) => `doubled(${nums(n)})`, within: 120, past: 320, budget: "steps" },
   { name: "flipped", expr: (n) => `flips(${nums(n)})`, within: 2792, past: 2793, budget: "deep", edge: true },
   { name: "picked", expr: (n) => `picks(${nums(n)})`, within: 1117, past: 1118, budget: "deep", edge: true },
-  { name: "reducedMax", expr: (n) => `${nums(n)}.reduce((a, b) => Math.max(a, b), 0) + 1`, within: 694, past: 695, budget: "deep", edge: true },
-  { name: "reducedMin", expr: (n) => `${nums(n)}.reduce((a, b) => Math.min(a, b), 9) + 1`, within: 694, past: 695, budget: "deep", edge: true },
+  { name: "reducedMax", expr: (n) => `${nums(n)}.reduce((a, b) => Math.max(a, b), 0) + 1`, within: 695, past: 696, budget: "deep", edge: true },
+  { name: "reducedMin", expr: (n) => `${nums(n)}.reduce((a, b) => Math.min(a, b), 9) + 1`, within: 695, past: 696, budget: "deep", edge: true },
   // Every element has one key: what nests is the list, not the keys.
-  { name: "oneKeyMap", expr: (n) => `new Map(${nums(n)}.map((x) => [text("a"), x] as const)).size + 1`, within: 461, past: 462, budget: "deep", edge: true },
-  { name: "oneKeyRead", expr: (n) => `(new Map(${nums(n)}.map((x) => [text("a"), x] as const)).get("a") ?? 0) + 1`, within: 460, past: 461, budget: "deep", edge: true },
-  { name: "threeKeyMap", expr: (n) => `new Map(${nums(n)}.map((x) => [String(x % 3), x] as const)).size + 1`, within: 461, past: 462, budget: "deep", edge: true },
-  { name: "flagSet", expr: (n) => `new Set(${nums(n)}.map((x) => x < 5)).size + 1`, within: 461, past: 462, budget: "deep", edge: true },
+  { name: "oneKeyMap", expr: (n) => `new Map(${nums(n)}.map((x) => [text("a"), x] as const)).size + 1`, within: 462, past: 463, budget: "deep", edge: true },
+  { name: "oneKeyRead", expr: (n) => `(new Map(${nums(n)}.map((x) => [text("a"), x] as const)).get("a") ?? 0) + 1`, within: 461, past: 462, budget: "deep", edge: true },
+  { name: "threeKeyMap", expr: (n) => `new Map(${nums(n)}.map((x) => [String(x % 3), x] as const)).size + 1`, within: 462, past: 463, budget: "deep", edge: true },
+  { name: "flagSet", expr: (n) => `new Set(${nums(n)}.map((x) => x < 5)).size + 1`, within: 462, past: 463, budget: "deep", edge: true },
   { name: "oneKeyObject", expr: (n) => `(Object.fromEntries(${nums(n)}.map((x) => [text("a"), x] as const))["a"] ?? 0) + 1`, within: 461, past: 462, budget: "deep", edge: true },
-  { name: "oneKeyEntries", expr: (n) => `Object.entries(Object.fromEntries(${nums(n)}.map((x) => [text("a"), x] as const))).length + 1`, within: 460, past: 461, budget: "deep", edge: true },
-  { name: "counted", expr: (n) => `${many(n)}.length + 1`, within: 16000, past: 40000, budget: "steps" },
+  { name: "oneKeyEntries", expr: (n) => `Object.entries(Object.fromEntries(${nums(n)}.map((x) => [text("a"), x] as const))).length + 1`, within: 461, past: 462, budget: "deep", edge: true },
+  { name: "counted", expr: (n) => `${many(n)}.length + 1`, within: 1200, past: 12000, budget: "steps" },
   // A constant is evaluated where it is read: below what is put off on it, unless the operation looks at it.
-  { name: "constantTrimmed", expr: (n) => `trims(${nums(n)}, DEEP_TEXT)`, within: 108, past: 109, budget: "deep", edge: true },
-  { name: "constantAppended", expr: (n) => `appends(${nums(n)}, DEEP_TEXT)`, within: 388, past: 389, budget: "deep", edge: true },
-  { name: "threeConstants", expr: (n) => `trims(${nums(n)}, DEEPER)`, within: 56, past: 57, budget: "deep", edge: true },
-  { name: "constantOfCall", expr: (n) => `trims(${nums(n)}, deepText())`, within: 108, past: 109, budget: "deep", edge: true },
-  { name: "constantSearched", expr: (n) => `trims(${nums(n)}, FOUND)`, within: 151, past: 152, budget: "deep", edge: true },
-  { name: "constantNegated", expr: (n) => `negations(${nums(n)}, DEEP)`, within: 978, past: 979, budget: "deep", edge: true },
+  { name: "constantTrimmed", expr: (n) => `trims(${nums(n)}, DEEP_TEXT)`, within: 158, past: 159, budget: "deep", edge: true },
+  { name: "constantAppended", expr: (n) => `appends(${nums(n)}, DEEP_TEXT)`, within: 150, past: 400, budget: "steps" },
+  { name: "threeConstants", expr: (n) => `trims(${nums(n)}, DEEPER)`, within: 106, past: 107, budget: "deep", edge: true },
+  { name: "constantOfCall", expr: (n) => `trims(${nums(n)}, deepText())`, within: 158, past: 159, budget: "deep", edge: true },
+  { name: "constantSearched", expr: (n) => `trims(${nums(n)}, FOUND)`, within: 284, past: 285, budget: "deep", edge: true },
+  { name: "constantNegated", expr: (n) => `negations(${nums(n)}, DEEP)`, within: 1428, past: 1429, budget: "deep", edge: true },
   { name: "constantLookedAt", expr: (n) => `magnitudes(${nums(n)}, DEEP)`, within: 797, past: 798, budget: "deep", edge: true },
-  { name: "constantGoneThrough", expr: (n) => `magnitudes(${nums(n)}, BUILT.reduce((a, b) => b, 0))`, within: 791, past: 792, budget: "deep", edge: true },
+  { name: "constantGoneThrough", expr: (n) => `magnitudes(${nums(n)}, BUILT.reduce((a, b) => b, 0))`, within: 792, past: 793, budget: "deep", edge: true },
   ...LOOPS.map(({ name }) => ({ name, expr: (n: number) => `${name}By(${nums(n)})`, within: EDGE[name]!, past: EDGE[name]! + 1, budget: "deep", edge: true }) as const),
 ]
 
@@ -160,8 +161,8 @@ function source(size: "within" | "past", more: readonly string[]): string {
   const block = (k: number): string => `const PART${k}: ReadonlyArray<number> = [${spread(1000).map((x) => 1000 * k + x).join(", ")}]`
   return `${[
     "// Generated by constant-kernel-budget.test.ts (source): forms whose cost grows with a list.",
-    ...[0, 1, 2, 3].map(block),
-    "const NUMS: ReadonlyArray<number> = [...PART0, ...PART1, ...PART2, ...PART3]",
+    ...[0, 1, 2].map(block),
+    "const NUMS: ReadonlyArray<number> = [...PART0, ...PART1, ...PART2]",
     `const WORDS4: ReadonlyArray<string> = [${spread(400).map((x) => `"k${x}"`).join(", ")}]`,
     size === "within" ? "const WORDS: ReadonlyArray<string> = WORDS4" : `const WORDS: ReadonlyArray<string> = [${Array(8).fill("...WORDS4").join(", ")}]`,
     `const PAIRS: ReadonlyArray<readonly [string, number]> = [${spread(400).map((x) => `["k${x}", ${x + 7}]`).join(", ")}]`,
@@ -243,7 +244,7 @@ const weighing = (weight: number): string => {
 const chain = (n: number): string => Array.from({ length: n }, (_, i) => i + 1).join(" + ")
 const INPUT = source("within", [
   // The largest literals, a long chain of operations, and a comparator that fails its check on a tie.
-  `export const literal: number = ${listOf(1600)}.reduce((a, b) => a + b, 0)`,
+  `export const literal: number = ${listOf(1400)}.reduce((a, b) => a + b, 0)`,
   `export const literalPairs: number = ${weighing(COMPUTED_WEIGHT)}`,
   `export const chained: number = ${chain(200)}`,
   "export const ranked: ReadonlyArray<number> = [12, 3, 22, 1, 2].toSorted((a, b) => (a % 10) - (b % 10))",
@@ -280,8 +281,8 @@ const refusals = (mod: TsirModule): Record<string, string> =>
 
 const MODEL = "TSL-E502: has an initialiser that leaves the verified model when the module loads: "
 const OVER = {
-  steps: `its evaluation takes more than ${WORK_BUDGET} steps, the most the translator leaves to Lean's kernel in one constant`,
-  deep: `its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's kernel`,
+  steps: "TSL-E502: has an initialiser that is too dear to check: Lean's kernel would take longer to evaluate it than the translator allows for one constant. This says nothing against its value; write the value, or compute it in a function",
+  deep: `${MODEL}its evaluation nests more than ${DEPTH_BUDGET} steps deep, the most the translator leaves to Lean's kernel`,
 }
 
 describe("how far Lean's kernel goes (T-P6-227)", () => {
@@ -310,12 +311,12 @@ describe("how far Lean's kernel goes (T-P6-227)", () => {
     const elaborates = (why: string): string => `TSL-E502: has an initialiser too deep for Lean to elaborate: ${why}`
     const literals = (why: string): string => `TSL-E502: has an initialiser with literals too large for Lean to compile: ${why}; give a part of them a constant of its own`
     expect(refusals(await extracted("refused"))).toEqual({
-      ...Object.fromEntries(FORMS.map((f) => [f.name, `${MODEL}${OVER[f.budget]}`])),
+      ...Object.fromEntries(FORMS.map((f) => [f.name, OVER[f.budget]])),
       literalPairs: literals(`they weigh ${COMPUTED_WEIGHT + 1} (4 for a list or an object, 1 for any other value), over the limit of ${COMPUTED_WEIGHT}`),
       chained: elaborates("its `do` block nests 419 elaboration steps deep, over the budget of 400 (Lean's `maxRecDepth`); split it into functions or constants"),
       unordered: `${MODEL}\`toSorted(compare)\` at ${LINE}:49, whose comparator is no consistent order of the elements leaves the verified model: an operation the model does not support`,
-      mappedFar: `${MODEL}${OVER.deep}`,
-      ...Object.fromEntries(["flippedFar", "maxedFar", "trimmedFar", "slicedFar", "constantFar", "oneKeyFar"].map((name) => [name, `${MODEL}${OVER.deep}`])),
+      ...Object.fromEntries(["mappedFar", "oneKeyFar"].map((name) => [name, OVER.steps])),
+      ...Object.fromEntries(["flippedFar", "maxedFar", "trimmedFar", "slicedFar", "constantFar"].map((name) => [name, OVER.deep])),
     })
   })
 
@@ -401,10 +402,10 @@ describe("the steps a run counts", () => {
     ["String(n)", libCall("globalThis.String", null, lit(-12)), 2 * N + B + 3 * DIGIT_COST],
     ["a number in a template", at({ k: "strConcat", parts: [lit(123)] }, STR), 2 * N + B + 3 * DIGIT_COST],
     ["JSON.stringify", libCall("JSON.stringify", null, L(12, 3)), N + B + list(2) + 3 * B + 3 * DIGIT_COST],
-    ["Number(text)", libCall("globalThis.Number", null, lit("12")), 2 * N + B + 2 * (BYTE_COST + PARSE_COST)],
-    ["parseFloat", libCall("globalThis.parseFloat", null, lit("12")), 2 * N + B + 2 * (BYTE_COST + PARSE_COST)],
-    ["parseInt", libCall("globalThis.parseInt", null, lit("12")), 2 * N + B + 2 * (BYTE_COST + PARSE_COST)],
-    ["a text read as a number by `<`", at({ k: "rel", op: "lt", l: lit("12"), r: lit(3) }, BOOL), 3 * N + B + 2 * (BYTE_COST + PARSE_COST)],
+    ["Number(text)", libCall("globalThis.Number", null, lit("12")), 2 * N + B + unfolding(2) + 2 * PARSE_COST],
+    ["parseFloat", libCall("globalThis.parseFloat", null, lit("12")), 2 * N + B + unfolding(2) + 2 * PARSE_COST],
+    ["parseInt", libCall("globalThis.parseInt", null, lit("12")), 2 * N + B + unfolding(2) + 2 * PARSE_COST],
+    ["a text read as a number by `<`", at({ k: "rel", op: "lt", l: lit("12"), r: lit(3) }, BOOL), 3 * N + B + unfolding(2) + 2 * PARSE_COST],
     ["map", libCall("Array.map", L(1, 2), inc), 2 * N + B + list(2) + 2 * (5 * N + 2 * B)],
     ["a set of numbers: each compared with those before it", libCall("Set.new:array", null, L(1, 2, 3)), N + B + list(3) + 3 * NUMBER_KEY_COST],
     ["a set of numbers with a duplicate: up to its first", libCall("Set.new:array", null, L(1, 2, 1)), N + B + list(3) + 2 * NUMBER_KEY_COST],
@@ -418,7 +419,7 @@ describe("the steps a run counts", () => {
     ["sort() of numbers out of order: compared both ways", libCall("Array.sort:default", L(23, 1)), N + B + list(2) + 2 * E + 2 * (SORT_NUMBER_COST + 3 * DIGIT_COST)],
     ["sort() of three: the shorter half first", libCall("Array.sort:default", L(2, 3, 1)), N + B + list(3) + 3 * E + 5 * (SORT_NUMBER_COST + 2 * DIGIT_COST)],
     ["sort() of equal numbers: compared once", libCall("Array.sort:default", L(1, 1)), N + B + list(2) + 2 * E + SORT_NUMBER_COST + 2 * DIGIT_COST],
-    ["sort() of texts", libCall("Array.sort:default", arrayOf(lit("ab"), lit("aa"))), N + B + list(2) + 2 * E + 4 * BYTE_COST + SORT_TEXT_COST + SORT_UNIT_COST],
+    ["sort() of texts", libCall("Array.sort:default", arrayOf(lit("ab"), lit("aa"))), N + B + list(2) + 2 * E + 2 * unfolding(2) + SORT_TEXT_COST + SORT_UNIT_COST],
     ["sort(compare): every ordered pair", libCall("Array.sort:cmp", L(1, 2), lambda(["a", "b"], num("sub", local("a"), local("b")))), 2 * N + B + list(2) + 4 * (SORT_PAIR_COST + 2 + 4 * N + 2 * B)],
   ] as const)("%s", (_name, value, expected) => {
     expect(work(value)).toBe(expected)
@@ -427,12 +428,12 @@ describe("the steps a run counts", () => {
   it("the size of a map of texts: its keys, compared with those before and with a second look where one comes back", () => {
     const size = (...keys: readonly string[]): TsirExpr => field({ ...libCall("Map.new:entries", null, pairs(...keys)), type: MAP } as TsirExpr, "size")
     const built = (n: number): number => 2 * N + B + pairList(n)
-    expect(work(size("ab", "ac", "b"))).toBe(built(3) + 3 * E + 5 * BYTE_COST + 3 * TEXT_KEY_COST + KEY_COST)
-    expect(work(size("ab", "c", "ab"))).toBe(built(3) + 2 * E + 5 * BYTE_COST + 2 * TEXT_KEY_COST + 2 * TEXT_KEY_COST + 2 * KEY_COST)
+    expect(work(size("ab", "ac", "b"))).toBe(built(3) + 3 * E + 2 * unfolding(2) + unfolding(1) + 3 * TEXT_KEY_COST + KEY_COST)
+    expect(work(size("ab", "c", "ab"))).toBe(built(3) + 2 * E + 2 * unfolding(2) + unfolding(1) + 2 * TEXT_KEY_COST + 2 * TEXT_KEY_COST + 2 * KEY_COST)
   })
   it("[...m] and [...s]: the keys of the collection, which is built whole", () => {
     const [map, set] = [libCall("Map.new:entries", null, pairs("ab", "ac", "b")), libCall("Set.new:array", null, arrayOf(lit("ab"), lit("ac"), lit("b")))]
-    const keys = 5 * BYTE_COST + 3 * TEXT_KEY_COST + KEY_COST
+    const keys = 2 * unfolding(2) + unfolding(1) + 3 * TEXT_KEY_COST + KEY_COST
     expect(work(spreadItems({ spread: map }))).toBe(2 * N + B + pairList(3) + keys)
     expect(work(spreadItems({ spread: set }))).toBe(2 * N + B + list(3) + keys)
   })
@@ -445,7 +446,7 @@ describe("the steps a run counts", () => {
     expect(work(made("0", "1", "2"))).toBe(built(3) + (3 + 2 * 3) * ENTRY_COST)
     // The keys and the values are made from the entries: each pair is gone through once more (T-P6-786).
     for (const form of ["Object.keys:record", "Object.values:record"] as const) expect(work(libCall(form, null, made("a", "b"))), form).toBe((work(libCall("Object.entries:record", null, made("a", "b"))) as number) + 2 * ELEMENT_COST)
-    expect(work(index(made("a"), lit("b"), option(NUM)))).toBe(2 * N + B + built(1) + ENTRY_COST + TEXT_KEY_COST + 2 * BYTE_COST)
+    expect(work(index(made("a"), lit("b"), option(NUM)))).toBe(2 * N + B + built(1) + ENTRY_COST + TEXT_KEY_COST + 2 * unfolding(1))
   })
   it("a loop, a call and a statement", () => {
     expect(work(...inBody([forOf("x", L(1, 2), []), ret(lit(0))]))).toBe(2 * N + N + list(2) + B + 2 * N + 2 * N + B)
@@ -472,7 +473,7 @@ describe("the steps a run counts", () => {
     const fold = libCall("Array.map", L(1), inc)
     expect(total(fold) - (work(fold) as number)).toBe(7 * TERM_COST + 4 * TERM_BIND_COST)
   })
-  it("the budget itself completes, one step more fails", () => {
+  it("the budget itself completes, one step more is too dear", () => {
     const before = reference.workBudget
     try {
       const value = add(lit(1), lit(2))
@@ -481,7 +482,7 @@ describe("the steps a run counts", () => {
       reference.workBudget = all
       expect(verdict()).toBe("completes")
       reference.workBudget = all - 1
-      expect(verdict()).toBe("fails")
+      expect(verdict()).toBe("dear")
     } finally {
       reference.workBudget = before
     }

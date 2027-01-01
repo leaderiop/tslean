@@ -4,8 +4,8 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { BYTE_COST, KEY_COST, TEXT_BUDGET, reference, runConstant } from "../src/model-run.ts"
-import { TEXT_PIECE, jsStringTerm, utf8Length } from "../src/print.ts"
+import { KEY_COST, WORK_BUDGET, reference, runConstant, unfolding } from "../src/model-run.ts"
+import { TEXT_PIECE, TEXT_WHOLE, jsStringTerm, utf8Length } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import {
@@ -21,10 +21,12 @@ import { below } from "../../../tests/support/random.ts"
 
 const recorded = recordings(import.meta.url)
 
-/** T-P6-222: a module constant that reads a long text. Its proof is evaluated by Lean's kernel, which unfolds a literal byte by byte,
- * so what a run reads has a budget, `TEXT_BUDGET`: within it a constant is Node's value in Lean in every form that reads a text, and
- * past it a located refusal. One text may take the whole budget (T-P6-236). The two fixtures are one program at two lengths of its
- * texts, written by `source`, and what each says of the budget. The texts are of varied characters: the kernel evaluates equal terms once, so a repeated character hides what a text costs. */
+/** T-P6-222: a module constant that reads a long text. Its proof is evaluated by Lean's kernel, which unfolds a literal byte by byte
+ * (`costs.ts#unfolding`), out of the one budget of the constant, `WORK_BUDGET`: within it a constant is Node's value in Lean in every
+ * form that reads a text, and past it a located refusal. One text may take the whole budget (T-P6-236). The two fixtures are one program
+ * at two lengths of its texts, written by `source`, and what each says of the budget. Only two constants stand at the budget, a text and
+ * a search, since each takes Lean seconds. The texts are of varied characters: the kernel evaluates equal terms once, so a repeated
+ * character hides what a text costs. */
 
 const DIR = "packages/translate/test/fixtures/constant-long-text"
 const file = (name: string): string => `${DIR}/${name}.ts`
@@ -79,10 +81,10 @@ const KINDS: readonly (readonly [string, string, number])[] = [["ascii", "abcdef
 const search = (n: number): string => `RUN.split(${JSON.stringify(`${"a".repeat(n)}b`)}).length`
 const RUN = `export const RUN: string = ${JSON.stringify("a".repeat(LONG))}`
 
-/** A template of `parts` parts and 1200 bytes, no two the same: each part is appended to a copy of those before it. */
-function template(parts: number): string {
-  const each = varied(LONG)
-  const size = LONG / parts
+/** A template of `parts` parts and `bytes` bytes, no two the same: each part is appended to a copy of those before it. */
+function template(parts: number, bytes: number): string {
+  const each = varied(bytes)
+  const size = bytes / parts
   return `\`${Array.from({ length: parts / 2 }, (_, i) => `${each.slice(2 * i * size, (2 * i + 2) * size - 1)}\${PART}`).join("")}\``
 }
 
@@ -117,17 +119,20 @@ function source(sizes: readonly number[], kindSize: number, more: readonly strin
   return `${lines.join("\n")}\n`
 }
 
-const INPUT = source([200, LONG - 4], LONG, [
-  // Just below `TEXT_BUDGET`, by a search; and a concatenation whose copies take three times the reading of its text.
-  `export const searched: number = ${search(325)} + 1`,
+/** The longest text whose `length` a constant can read, and the most units of a separator for {@link search}. */
+const LONGEST = 6657
+const SEARCHED = 53
+/** The texts of the forms: one that is printed whole, and one in pieces. */
+const INPUT = source([TEXT_WHOLE - 4, 200], LONG, [
+  `export const longest: number = ${JSON.stringify(varied(LONGEST))}.length + 1`,
+  `export const searched: number = ${search(SEARCHED)} + 1`,
+  // A concatenation whose copies take more than the reading of its text, and one of as many parts as bytes.
   'export const PART: string = "-"',
-  `export const joined: number = ${template(200)}.length + 1`,
-  // One text, or two, that take the whole budget, of each kind; and the digits of one.
-  ...KINDS.map(([name, alphabet, bytes]) => `export const ${name}Longest: number = ${JSON.stringify(varied(Math.floor(9990 / bytes), alphabet))}.length + 1`),
-  `export const equalLongest: number = ${JSON.stringify(varied(4990))} === ${JSON.stringify(varied(4990))} ? 1 + 1 : 0`,
-  `export const digitsLongest: number = Number("${"0".repeat(5000)}12") + 1`,
-  // As many parts as bytes: halves of halves, each of which copies its first half.
-  `export const joinedByte: number = ${template(LONG)}.length + 1`,
+  `export const joined: number = ${template(100, 600)}.length + 1`,
+  `export const joinedByte: number = ${template(300, 300)}.length + 1`,
+  // Two texts compared, and the digits of one.
+  `export const equalLong: number = ${JSON.stringify(varied(1000))} === ${JSON.stringify(varied(1000))} ? 1 + 1 : 0`,
+  `export const digitsLong: number = Number("${"0".repeat(1000)}12") + 1`,
   // Declarations and locals spelled like the words of the proof, `(by decide +kernel)`.
   "export const kernel: number = 1",
   "export function decide(by: number): number {",
@@ -135,10 +140,12 @@ const INPUT = source([200, LONG - 4], LONG, [
   "}",
   "export const proofWords: number = [3].map((decide) => decide + 2).map((kernel) => kernel + 1).length + decide(2)",
 ])
-/** Past a budget of `LONG` bytes, which a test sets; past the real one by one unit more in the separator, by one byte of one text, and by far. */
-const REFUSED = source([2000], 2400, [
-  `export const searched: number = ${search(326)} + 1`,
-  `export const tooLong: number = ${JSON.stringify(varied(10001))}.length + 1`,
+/** The budget that a test sets, past which each text of the second fixture is. */
+const LOW = unfolding(300)
+/** Past the real budget by one unit more in the separator, by one byte of one text, and by far. */
+const REFUSED = source([400], 480, [
+  `export const searched: number = ${search(SEARCHED + 1)} + 1`,
+  `export const tooLong: number = ${JSON.stringify(varied(LONGEST + 1))}.length + 1`,
   `export const searchedFourTimes: number = ${[600, 601, 602, 603].map(search).join(" + ")} + 1`,
 ])
 
@@ -161,33 +168,32 @@ describe("a constant that reads a long text (T-P6-222)", () => {
     expect([...translate([mod]).declarations.values()].filter((o) => o.status !== "emitted")).toEqual([])
     const exports = (await import(pathToFileURL(join(REPO, file("input"))).href)) as Record<string, unknown>
     // Facts of Node: a text is counted in units, not in bytes.
-    expect(["length200", "asciiLength", "latinLength", "euroLength", "astralLength", "setLoop200", "at200", "searched", "joined", "proofWords"].map((n) => exports[n])).toEqual([201, 1201, 601, 401, 601, 2, 2, 2, 1201, 4])
+    expect(["length200", "asciiLength", "latinLength", "euroLength", "astralLength", "setLoop200", "at200", "longest", "searched", "joined", "proofWords"].map((n) => exports[n])).toEqual([201, 1201, 601, 401, 601, 2, 2, LONGEST + 1, 2, 601, 4])
     const guards = mod.constants.map((c) => `#guard ${c.name} == ${scalarTerm(exports[c.name])}`)
     const outcome = await lean(text(mod, guards), { name: "ConstantLongText", runTimeoutMs: 1000000 })
     expect(outcome.output.split("\n").filter((l) => l.includes("error")).join("\n").slice(0, 2000)).toBe("")
     expect(outcome.status).toBe(0)
   })
 
-  const MODEL = "TSL-E502: has an initialiser that leaves the verified model when the module loads: "
+  const DEAR = `TSL-E502: has an initialiser that is too dear to check: ${TOO_DEAR}; write the value, or compute it in a function`
   const refusals = (mod: TsirModule): Record<string, string> =>
     Object.fromEntries([...translate([mod]).declarations.values()].flatMap((o) => (o.status === "refused" ? [[o.id.replace(/^.*#/, ""), `${o.code}: ${o.detail}`]] : [])))
   const PAST = ["searched", "tooLong", "searchedFourTimes"]
 
-  it("past the budget is refused at the constant; a text of 2400 bytes is not, in any form", async () => {
-    expect(refusals(await extracted("refused"))).toEqual(Object.fromEntries(PAST.map((name) => [name, `${MODEL}${OVER_BUDGET}`])))
+  it("past the budget is refused at the constant, as too dear and not as wrong; a text of 480 bytes is not, in any form", async () => {
+    expect(refusals(await extracted("refused"))).toEqual(Object.fromEntries(PAST.map((name) => [name, DEAR])))
   })
 
   it("is counted in every form, and a text that is only passed on is not", async () => {
     const mod = await extracted("refused")
-    reference.textBudget = LONG * BYTE_COST
+    reference.workBudget = LOW
     try {
-      const why = OVER_BUDGET.replace("10000", String(LONG))
       expect(refusals(mod)).toEqual({
-        ...Object.fromEntries([...readers("", "").map(([name]) => `${name}2000`), ...KINDS.map(([name]) => `${name}Length`), ...PAST].map((name) => [name, `${MODEL}${why}`])),
-        readsPure: `TSL-E502: has an initialiser that reads \`pureLength\`, which is not proven to have a value Lean computes: ${why}`,
+        ...Object.fromEntries([...readers("", "").map(([name]) => `${name}400`), ...KINDS.map(([name]) => `${name}Length`), ...PAST].map((name) => [name, DEAR])),
+        readsPure: `TSL-E502: has an initialiser that reads \`pureLength\`, which is not proven to have a value Lean computes: ${TOO_DEAR}`,
       })
     } finally {
-      reference.textBudget = TEXT_BUDGET
+      reference.workBudget = WORK_BUDGET
     }
   })
 
@@ -206,12 +212,13 @@ describe("a constant that reads a long text (T-P6-222)", () => {
 
 describe("the literal of a long text", () => {
   const pieces = (s: string): readonly string[] => [...jsStringTerm(s).matchAll(/"([^"]*)"/g)].map((m) => m[1]!)
-  it("is one literal up to `TEXT_PIECE` bytes, and its pieces past it", () => {
-    const whole = varied(TEXT_PIECE)
+  it("is one literal up to `TEXT_WHOLE` bytes, and pieces of `TEXT_PIECE` past it", () => {
+    const whole = varied(TEXT_WHOLE)
+    const eights = Array.from({ length: TEXT_WHOLE / TEXT_PIECE }, (_, i) => `"${whole.slice(TEXT_PIECE * i, TEXT_PIECE * (i + 1))}"`).join(", ")
     expect(jsStringTerm("")).toBe('(TsLean.JsString.ofUtf16 "")')
     expect(jsStringTerm(whole)).toBe(`(TsLean.JsString.ofUtf16 "${whole}")`)
-    expect(jsStringTerm(`${whole}é`)).toBe(`(TsLean.JsString.ofUtf16 ["${whole}", "é"])`)
-    expect(jsStringTerm(`${"x".repeat(TEXT_PIECE)}\n`)).toBe(`(TsLean.JsString.ofUtf16 ["${"x".repeat(TEXT_PIECE)}", "\\n"])`)
+    expect(jsStringTerm(`${whole}é`)).toBe(`(TsLean.JsString.ofUtf16 [${eights}, "é"])`)
+    expect(jsStringTerm(`${whole}\n`)).toBe(`(TsLean.JsString.ofUtf16 [${eights}, "\\n"])`)
   })
   it.each(KINDS)("%s: each piece holds whole characters and as many bytes as fit", (_name, alphabet, bytes) => {
     const s = `a${varied(200, alphabet)}`
@@ -231,10 +238,14 @@ describe("the literal of a long text", () => {
  * What the run counts
  * ------------------------------------------------------------------ */
 
-const OVER_BUDGET = "its evaluation goes through more text than the translator leaves to Lean's kernel in one constant (the work of reading 10000 bytes)"
+const TOO_DEAR = "Lean's kernel would take longer to evaluate it than the translator allows for one constant. This says nothing against its value"
 const x = (n: number): TsirExpr => lit("x".repeat(n))
-/** The count of `bytes` read and of `steps` more. */
-const b = (bytes: number, steps = 0): number => bytes * BYTE_COST + steps
+/** The count of texts of `bytes` bytes read, each on its own, and of `steps` more. */
+const b = (bytes: number | readonly number[], steps = 0): number => [bytes].flat().reduce((sum, n) => sum + unfolding(n), 0) + steps
+/** The count of a concatenation of `bytes` read, which takes its `copied` units more, and no less than one literal of them. */
+const j = (bytes: readonly number[], copied: number): number => Math.max(b(bytes, copied), unfolding(bytes.reduce((sum, n) => sum + n, 0)))
+/** As many texts of one byte. */
+const ones = (n: number): readonly number[] => Array.from({ length: n }, () => 1)
 
 /** The steps the run of `value` takes over texts, or why it does not complete. */
 function reads(value: TsirExpr, constants: readonly TsirConst[] = [], functions: readonly ReturnType<typeof fnOf>[] = []): number | string {
@@ -259,14 +270,14 @@ describe("the text a run goes through", () => {
     ["length", field(x(5), "length"), b(5)],
     ["length of a list", field(arrayOf(x(5)), "length"), 0],
     ["an index", index(x(5), lit(0), option(STR)), b(5)],
-    ["===", eq(x(5), x(3)), b(8)],
-    ["=== of maps", eq(mapOf("ab"), mapOf("abc")), b(5)],
-    ["=== of sets", eq(setOf("ab"), setOf("abc")), b(5)],
+    ["===", eq(x(5), x(3)), b([5, 3])],
+    ["=== of maps", eq(mapOf("ab"), mapOf("abc")), b([2, 3])],
+    ["=== of sets", eq(setOf("ab"), setOf("abc")), b([2, 3])],
     ["=== with a nil", eq(x(5), undef()), 0],
     ["=== of a nil", eq(undef(), x(5)), 0],
-    ["=== of records", eq(objectOf({ a: x(5), b: arrayOf(x(2)) }), objectOf({ a: x(5), b: arrayOf(x(1)) })), b(13)],
+    ["=== of records", eq(objectOf({ a: x(5), b: arrayOf(x(2)) }), objectOf({ a: x(5), b: arrayOf(x(1)) })), b([5, 2, 5, 1])],
     ["=== of numbers", eq(lit(1), lit(2)), 0],
-    ["<", rel(x(5), x(3)), b(8)],
+    ["<", rel(x(5), x(3)), b([5, 3])],
     ["!", not(x(5)), b(5)],
     ["&&", logic("and", x(5), lit(1)), b(5)],
     ["||", logic("or", x(5), lit(1)), b(5)],
@@ -274,28 +285,28 @@ describe("the text a run goes through", () => {
     ["? :", cond(x(5), lit(1), lit(2)), b(5)],
     ["...(c ? a : b)", at({ k: "spreadMerge", sources: [{ k: "when", test: x(5), then: [], else: [] }] }, recordT({})), b(5)],
     ["+", concat(x(5), x(3)), 0],
-    ["(a + b).length", field(concat(x(5), x(3)), "length"), b(8, 5)],
-    ["split", libCall("String.split", x(5), lit(",")), b(6, 5)],
+    ["(a + b).length", field(concat(x(5), x(3)), "length"), j([5, 3], 5)],
+    ["split", libCall("String.split", x(5), lit(",")), b([5, 1], 5)],
     // The units compared at each position, and one for the position: `xxy` at the five of `xxxxx`.
-    ["split by a separator that matches in part", libCall("String.split", x(5), lit("xxy")), b(8, 3 + 3 + 3 + 3 + 2)],
+    ["split by a separator that matches in part", libCall("String.split", x(5), lit("xxy")), b([5, 3], 3 + 3 + 3 + 3 + 2)],
     // Whole at 0 and 2, in part at 4.
-    ["split by a separator that matches", libCall("String.split", x(5), lit("xx")), b(7, 3 + 3 + 2)],
-    ["split up to a limit", libCall("String.split", x(5), lit("xx"), lit(1)), b(7, 3)],
-    ["split up to a limit it does not reach", libCall("String.split", x(5), lit("xx"), lit(3)), b(7, 3 + 3 + 2)],
+    ["split by a separator that matches", libCall("String.split", x(5), lit("xx")), b([5, 2], 3 + 3 + 2)],
+    ["split up to a limit", libCall("String.split", x(5), lit("xx"), lit(1)), b([5, 2], 3)],
+    ["split up to a limit it does not reach", libCall("String.split", x(5), lit("xx"), lit(3)), b([5, 2], 3 + 3 + 2)],
     ["split into units", libCall("String.split", x(5), lit("")), b(5)],
     // Each part after the first is appended to a copy of those before it.
-    ["`${a}${b}${c}`.length", field(concat(x(5), x(3), x(2)), "length"), b(10, 5 + 8)],
-    ["(a + (b + c)).length", field(concat(x(5), concat(x(3), x(1))), "length"), b(9, 3 + 5)],
-    ["((a + b) + c).length", field(concat(concat(x(5), x(3)), x(2)), "length"), b(10, 5 + 8)],
+    ["`${a}${b}${c}`.length", field(concat(x(5), x(3), x(2)), "length"), j([5, 3, 2], 5 + 8)],
+    ["(a + (b + c)).length", field(concat(x(5), concat(x(3), x(1))), "length"), j([5, 3, 1], 3 + 5)],
+    ["((a + b) + c).length", field(concat(concat(x(5), x(3)), x(2)), "length"), j([5, 3, 2], 5 + 8)],
     // 33 parts are two terms, of 17 and of 16 parts, and the first is copied before the second.
-    ["a concatenation of 32 parts", field(concat(...Array.from({ length: 32 }, () => x(1))), "length"), b(32, (31 * 32) / 2)],
-    ["a concatenation of 33 parts", field(concat(...Array.from({ length: 33 }, () => x(1))), "length"), b(33, (16 * 17) / 2 + (15 * 16) / 2 + 17)],
+    ["a concatenation of 32 parts", field(concat(...Array.from({ length: 32 }, () => x(1))), "length"), j(ones(32), (31 * 32) / 2)],
+    ["a concatenation of 33 parts", field(concat(...Array.from({ length: 33 }, () => x(1))), "length"), j(ones(33), (16 * 17) / 2 + (15 * 16) / 2 + 17)],
     // One that starts with a concatenation has the same term.
-    ["a concatenation of 16 parts and 17 more", field(concat(concat(...Array.from({ length: 16 }, () => x(1))), ...Array.from({ length: 17 }, () => x(1))), "length"), b(33, (16 * 17) / 2 + (15 * 16) / 2 + 17)],
+    ["a concatenation of 16 parts and 17 more", field(concat(concat(...Array.from({ length: 16 }, () => x(1))), ...Array.from({ length: 17 }, () => x(1))), "length"), j(ones(33), (16 * 17) / 2 + (15 * 16) / 2 + 17)],
     ["a concatenation of none", field(concat(), "length"), 0],
     ["a concatenation of one part", field(concat(x(5)), "length"), b(5)],
-    ["a concatenation of a number and nils", field(concat(lit(10), lit(true), undef(), { k: "lit", type: { k: "null" }, value: null } as unknown as TsirExpr), "length"), b(19, 2 + 6 + 15)],
-    ["a concatenation compared", eq(concat(x(5), x(3)), x(8)), b(16, 5 + 5)],
+    ["a concatenation of a number and nils", field(concat(lit(10), lit(true), undef(), { k: "lit", type: { k: "null" }, value: null } as unknown as TsirExpr), "length"), j([2, 4, 9, 4], 2 + 6 + 15)],
+    ["a concatenation compared", eq(concat(x(5), x(3)), x(8)), j([5, 3], 5) + b(8)],
     ["split()", libCall("String.split", x(5)), 0],
     ["at", libCall("String.at", x(5), lit(0)), b(5)],
     ["trim", libCall("String.trim", x(5)), b(5)],
@@ -306,47 +317,47 @@ describe("the text a run goes through", () => {
     ["Number", libCall("globalThis.Number", null, lit("12345")), b(5)],
     ["Boolean", libCall("globalThis.Boolean", null, x(5)), b(5)],
     ["String", libCall("globalThis.String", null, x(5)), 0],
-    ["JSON.stringify", libCall("JSON.stringify", null, arrayOf(x(5), x(2), lit(1))), b(7)],
+    ["JSON.stringify", libCall("JSON.stringify", null, arrayOf(x(5), x(2), lit(1))), b([5, 2])],
     ["find", { ...libCall("Array.find", arrayOf(x(5), x(3)), keep(local("s", STR))), type: option(STR) }, b(5)],
-    ["filter", libCall("Array.filter", arrayOf(x(5), x(3)), keep(local("s", STR))), b(8)],
+    ["filter", libCall("Array.filter", arrayOf(x(5), x(3)), keep(local("s", STR))), b([5, 3])],
     ["some", libCall("Array.some", arrayOf(x(5), x(3)), keep(local("s", STR))), b(5)],
-    ["every", libCall("Array.every", arrayOf(x(5), x(3)), keep(local("s", STR))), b(8)],
+    ["every", libCall("Array.every", arrayOf(x(5), x(3)), keep(local("s", STR))), b([5, 3])],
     ["a record, a list, a map and a set of texts", arrayOf(objectOf({ a: x(5) }), arrayOf(x(5)), mapOf("abc"), setOf("abc")), 0],
     // The keys, then what each shares with those before it: `ab` / `abc` 2, `b` nothing.
-    ["size of a map", field(mapOf("ab", "abc", "b"), "size"), b(6, 2 * KEY_COST)],
-    ["size of a set", field(setOf("ab", "abc", "b"), "size"), b(6, 2 * KEY_COST)],
+    ["size of a map", field(mapOf("ab", "abc", "b"), "size"), b([2, 3, 1], 2 * KEY_COST)],
+    ["size of a set", field(setOf("ab", "abc", "b"), "size"), b([2, 3, 1], 2 * KEY_COST)],
     ["size of a map of one key", field(mapOf("abc"), "size"), 0],
-    ["Map#get of one key", libCall("Map.get", mapOf("abc"), lit("abd")), b(6, 2 * KEY_COST)],
+    ["Map#get of one key", libCall("Map.get", mapOf("abc"), lit("abd")), b([3, 3], 2 * KEY_COST)],
     ["Map#get of none", libCall("Map.get", mapOf(), lit("abd")), 0],
     ["Object.entries of one key", libCall("Object.entries:record", null, objectFrom("abc")), b(3)],
     ["Object.fromEntries", objectFrom("ab", "abc"), 0],
     // Then the key sought, and what it shares with each: 2 and 2.
-    ["Map#get", libCall("Map.get", mapOf("ab", "abc", "b"), lit("abd")), b(9, 6 * KEY_COST)],
-    ["Set#has", libCall("Set.has", setOf("ab", "abc", "b"), lit("abd")), b(9, 6 * KEY_COST)],
-    ["Object.entries", libCall("Object.entries:record", null, objectFrom("ab", "abc", "b")), b(6, 2 * KEY_COST)],
-    ["a spread of a set", spreadItems({ spread: setOf("ab", "abc", "b") }), b(6, 2 * KEY_COST)],
+    ["Map#get", libCall("Map.get", mapOf("ab", "abc", "b"), lit("abd")), b([2, 3, 1, 3], 6 * KEY_COST)],
+    ["Set#has", libCall("Set.has", setOf("ab", "abc", "b"), lit("abd")), b([2, 3, 1, 3], 6 * KEY_COST)],
+    ["Object.entries", libCall("Object.entries:record", null, objectFrom("ab", "abc", "b")), b([2, 3, 1], 2 * KEY_COST)],
+    ["a spread of a set", spreadItems({ spread: setOf("ab", "abc", "b") }), b([2, 3, 1], 2 * KEY_COST)],
   ] as const)("%s", (_name, e, expected) => {
     expect(reads(e as TsirExpr)).toBe(expected)
   })
   it("a plain object: its keys, and the key read", () => {
     const o = constOf("O", objectFrom("ab", "abc", "b"), PLAIN)
-    expect(reads(index(global("O", PLAIN), lit("abd"), option(NUM)), [o])).toBe(b(9, 6 * KEY_COST))
-    expect(reads(field(global("O", PLAIN), "b", option(NUM)), [o])).toBe(b(7, 3 * KEY_COST))
+    expect(reads(index(global("O", PLAIN), lit("abd"), option(NUM)), [o])).toBe(b([2, 3, 1, 3], 6 * KEY_COST))
+    expect(reads(field(global("O", PLAIN), "b", option(NUM)), [o])).toBe(b([2, 3, 1, 1], 3 * KEY_COST))
   })
   it("a statement: `if`, `switch`, `for…of` over a set", () => {
     const run = (stmts: Parameters<typeof fnOf>[1]): number | string => reads(call("f"), [], [fnOf("f", stmts, {}, NUM)])
     expect(run([ifOf(x(5), [ret(lit(1))]), ret(lit(0))])).toBe(b(5))
     const clause = (value: string) => ({ match: { k: "labels", values: [value] }, body: [ret(lit(1))] })
-    expect(run([stmt({ k: "switch", scrutinee: x(5), cases: [clause("abc"), clause("xxxxx"), clause("zz")], default: null }), ret(lit(0))])).toBe(b(5 + 3 + 5 + 5))
-    expect(run([forOf("s", setOf("ab", "abc"), []), ret(lit(0))])).toBe(b(5, 2 * KEY_COST))
+    expect(run([stmt({ k: "switch", scrutinee: x(5), cases: [clause("abc"), clause("xxxxx"), clause("zz")], default: null }), ret(lit(0))])).toBe(b([5, 3, 5, 5]))
+    expect(run([forOf("s", setOf("ab", "abc"), []), ret(lit(0))])).toBe(b([2, 3], 2 * KEY_COST))
   })
   it("a map or a set is read once, a text each time", () => {
     const M = constOf("M", mapOf("ab", "abc"), MAP)
     const get = libCall("Map.get", global("M", MAP), lit("z"))
-    expect(reads(arrayOf(get, get, get), [M])).toBe(b(8, 2 * KEY_COST))
+    expect(reads(arrayOf(get, get, get), [M])).toBe(b([2, 3, 1, 1, 1], 2 * KEY_COST))
     const one = constOf("M", mapOf("abc"), MAP)
-    expect(reads(arrayOf(field(global("M", MAP), "size"), get, get), [one])).toBe(b(5))
-    expect(reads(arrayOf(field(x(5), "length"), field(x(5), "length")))).toBe(b(10))
+    expect(reads(arrayOf(field(global("M", MAP), "size"), get, get), [one])).toBe(b([3, 1, 1]))
+    expect(reads(arrayOf(field(x(5), "length"), field(x(5), "length")))).toBe(b([5, 5]))
   })
   it("a constant is read with the text of its own run, once, whichever run comes first", () => {
     const N = constOf("N", field(x(7), "length"))
@@ -354,7 +365,7 @@ describe("the text a run goes through", () => {
     const target = constOf("C", arrayOf(global("M"), global("N"), global("M"), field(x(1), "length")), arrayT(NUM))
     const mod = moduleOf(PATH, { constants: [N, M, target] })
     // `N` within `M`, and `N`.
-    const expected = { k: "completes", text: b(7 + 7 + 1) }
+    const expected = { k: "completes", text: b([7, 7, 1]) }
     expect(runConstant(target, indexProgram([mod])).verdict).toMatchObject(expected)
     const program = indexProgram([mod])
     for (const c of [N, M]) runConstant(c, program)
@@ -364,7 +375,7 @@ describe("the text a run goes through", () => {
     const J = constOf("J", concat(x(5), x(3)), STR)
     const length = field(global("J", STR), "length")
     const all = arrayOf(length, length, field(concat(global("J", STR), x(1)), "length"))
-    const counted = b(8 + 8 + 9, 5 + 5 + (5 + 8))
+    const counted = 2 * j([5, 3], 5) + Math.max(j([5, 3], 5) + b(1, 8), unfolding(9))
     expect(reads(all, [J])).toBe(counted)
     const target = constOf("C", all, arrayT(NUM))
     const program = indexProgram([moduleOf(PATH, { constants: [J, target] })])
@@ -374,7 +385,7 @@ describe("the text a run goes through", () => {
   it("a text built in two ways takes the longer, of those its own run builds", () => {
     const [short, long] = [concat(x(1), x(2)), concat(x(2), x(1))]
     const length = (e: TsirExpr): TsirExpr => field(e, "length")
-    expect(reads(arrayOf(length(short), length(long), length(short)))).toBe(b(9, 1 + 2 + 2))
+    expect(reads(arrayOf(length(short), length(long), length(short)))).toBe(j([1, 2], 1) + 2 * j([1, 2], 2))
     // `N` is run within the run of its reader, and before it: the texts of the one are not those of the other.
     const N = constOf("N", length(short))
     const S = constOf("S", x(4), STR)
@@ -382,7 +393,7 @@ describe("the text a run goes through", () => {
       const target = constOf("C", arrayOf(length(long), global("N"), eq(long, global("S", STR))))
       const program = indexProgram([moduleOf(PATH, { constants: [N, S, target] })])
       for (const c of first) runConstant(c, program)
-      expect(runConstant(target, program).verdict).toMatchObject({ text: b(3, 2) + b(3, 1) + b(3 + 4, 2) })
+      expect(runConstant(target, program).verdict).toMatchObject({ text: 2 * j([1, 2], 2) + j([1, 2], 1) + b(4) })
     }
   })
   it("the bytes of a text are those of its UTF-8 encoding, a lone surrogate two", () => {
@@ -390,18 +401,20 @@ describe("the text a run goes through", () => {
     expect(["\u007f", "\u0080", "߿", "ࠀ", "퟿", "", "￿", "😀", "􏿿", ""].map(length)).toEqual([1, 2, 2, 3, 3, 3, 3, 4, 4, 0].map((n) => b(n)))
     expect(length("\ud800")).toBe(b(2))
   })
+  it("a text printed whole costs half the square of its bytes and 8 a byte, one in pieces of 8 twelve a byte", () => {
+    expect([0, 1, 2, 8, TEXT_WHOLE, TEXT_WHOLE + 1, 1000].map(unfolding)).toEqual([0, 8.5, 18, 96, 2560, 780, 12000])
+  })
   it("the budget: one text may take it whole, or many together", () => {
-    expect(reads(field(x(10000), "length"))).toBe(TEXT_BUDGET)
-    expect(reads(field(x(10001), "length"))).toBe(`fails: ${OVER_BUDGET}`)
-    const lengths = (n: number, last: number): TsirExpr => arrayOf(...Array.from({ length: n }, () => field(x(1000), "length")), field(x(last), "length"))
-    expect(reads(lengths(10, 0))).toBe(TEXT_BUDGET)
-    expect(reads(lengths(10, 1))).toBe(`fails: ${OVER_BUDGET}`)
+    const within = (e: TsirExpr): string => String(reads(e)).replace(/^\d.*/, "completes")
+    expect([LONGEST, LONGEST + 1].map((n) => within(add(field(x(n), "length"), lit(1))))).toEqual(["completes", `dear: ${TOO_DEAR}`])
+    const lengths = (n: number): TsirExpr => arrayOf(...Array.from({ length: n }, () => field(x(1000), "length")))
+    expect([6, 7].map((n) => within(lengths(n)))).toEqual(["completes", `dear: ${TOO_DEAR}`])
   })
   it("a constant that fits alone keeps its value when its reader does not fit", () => {
     const N = constOf("N", field(x(1000), "length"))
-    const target = constOf("C", add(arrayLength(Array.from({ length: 10 }, () => x(1000))), global("N")))
+    const target = constOf("C", add(arrayLength(Array.from({ length: 6 }, () => x(1000))), global("N")))
     const program = indexProgram([moduleOf(PATH, { constants: [N, target] })])
-    expect(runConstant(target, program).verdict.k).toBe("fails")
+    expect(runConstant(target, program).verdict.k).toBe("dear")
     const other = constOf("D", add(global("N"), lit(1)))
     expect(runConstant(other, program).verdict).toMatchObject({ k: "completes", text: b(1000) })
   })

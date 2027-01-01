@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { BUILD_DEPTH, BYTE_COST, DEPTH_BUDGET, ELEMENT_COST, reference, runConstant } from "../src/model-run.ts"
+import { BUILD_DEPTH, DEPTH_BUDGET, ELEMENT_COST, reference, runConstant, unfolding } from "../src/model-run.ts"
 import { indexProgram } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { PATH, call, constOf, fnOf, forOf, lit, ret } from "./fixtures/mutation-model-run/harness.ts"
@@ -77,11 +77,11 @@ describe("what the run counts for it", () => {
 
   it("its bytes, a step of a list for each unit, and the depth of a list for each unit", () => {
     const [none, ascii, astral] = [counted(lit("")), counted(lit("abcd")), counted(lit("😀😁"))]
-    expect([none.text, ascii.text, astral.text]).toEqual([0, 4 * BYTE_COST, 8 * BYTE_COST])
+    expect([none.text, ascii.text, astral.text]).toEqual([0, unfolding(4), unfolding(8)])
     // Four elements against two: the units are the same.
-    const turn = (ascii.work - none.work - 4 * BYTE_COST - 4 * ELEMENT_COST) / 4
+    const turn = (ascii.work - none.work - unfolding(4) - 4 * ELEMENT_COST) / 4
     expect(turn).toBeGreaterThan(0)
-    expect(astral.work - none.work).toBe(8 * BYTE_COST + 4 * ELEMENT_COST + 2 * turn)
+    expect(astral.work - none.work).toBe(unfolding(8) + 4 * ELEMENT_COST + 2 * turn)
     const long = (n: number): number => counted(lit("x".repeat(n))).depth
     expect(long(1000) - long(500)).toBe(500 * BUILD_DEPTH)
     expect(counted(lit("😀".repeat(500))).depth).toBe(long(1000))
@@ -92,7 +92,7 @@ describe("what the run counts for it", () => {
     const spread = vi.spyOn(String.prototype, Symbol.iterator)
     try {
       const verdict = run(lit("x".repeat(10001)))
-      expect(verdict.k === "fails" ? verdict.why : verdict).toContain("goes through more text")
+      expect(verdict.k).toBe("dear")
       expect(spread).not.toHaveBeenCalled()
     } finally {
       spread.mockRestore()

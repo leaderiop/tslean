@@ -12,7 +12,7 @@ import { ev } from "./model-run/evaluation.ts"
 import { FORMS } from "./model-run/expr/table.ts"
 import { Run } from "./model-run/run.ts"
 import type { Constants } from "./model-run/run.ts"
-import { Blocked, Fail, Undecided } from "./model-run/stops.ts"
+import { Blocked, Fail, TooDear, Undecided } from "./model-run/stops.ts"
 import { Scope } from "./model-run/values.ts"
 import type { Value } from "./model-run/values.ts"
 
@@ -21,7 +21,7 @@ export {
   PARSE_COST, ARGUMENT_COST, SORT_NUMBER_COST, SORT_TEXT_COST, SORT_UNIT_COST, SORT_PAIR_COST, TERM_COST, TERM_BIND_COST,
   DEPTH_BUDGET, FRAME_DEPTH, BLOCK_DEPTH, BUILD_DEPTH, SETTLED, KEEP_DEPTH, FIELD_DEPTH, DEFER_DEPTH,
   BRANCH_DEPTH, TEST_DEPTH, READ_DEPTH, LENGTH_DEPTH, INDEX_DEPTH, SLICE_DEPTH, ARGUMENT_DEPTH, SEED_DEPTH,
-  KIND_DEPTH, BYTE_COST, KEY_COST, TEXT_BUDGET, reference,
+  KIND_DEPTH, KEY_COST, unfolding, reference,
 } from "./model-run/costs.ts"
 export type { Num } from "./model-run/numbers.ts"
 export { numberOf } from "./model-run/numbers.ts"
@@ -44,7 +44,8 @@ export { show } from "./model-run/values.ts"
  *  - `completes`: every operation it ran is inside the model and the kernel has the steps and the depth to finish it;
  *  - `fails`: the run reaches a model failure (a `failModel` row: `nonIntegral`, `unsafeNumber`,
  *    `unsupported`), a narrowing that cannot hold (`getDM` of an absent value), an uncaught `throw`, or it nests deeper than
- *    {@link DEPTH_BUDGET}, takes more steps than {@link WORK_BUDGET}, or more over texts than {@link TEXT_BUDGET};
+ *    {@link DEPTH_BUDGET};
+ *  - `dear`: it takes more steps than {@link WORK_BUDGET}, which says nothing against its value;
  *  - `undecided`: the run meets a form this evaluation has no row for. The caller refuses it as well: a constant is emitted
  *    only when it is PROVEN to complete;
  *  - `blocked`: the run reads a constant whose own run fails or is undecided (T-P6-209). When that constant is refused, so is
@@ -66,10 +67,11 @@ export { show } from "./model-run/values.ts"
  * the run asks of the conversions is here, and given to it. */
 
 export type Verdict =
-  /** `work`: the steps the kernel takes ({@link WORK_BUDGET}); `text`: those of them over texts ({@link TEXT_BUDGET}); `depth`: how
+  /** `work`: the steps the kernel takes ({@link WORK_BUDGET}); `text`: those of them over texts; `depth`: how
    * deep it nests ({@link DEPTH_BUDGET}). */
   | { readonly k: "completes"; readonly depth: number; readonly work: number; readonly text: number }
   | { readonly k: "fails"; readonly why: string }
+  | { readonly k: "dear"; readonly why: string }
   | { readonly k: "undecided"; readonly why: string }
   /** `reads`: the constants on the path to the one that has no value, by id, the one read first; `why`: that one's reason. */
   | { readonly k: "blocked"; readonly reads: readonly string[]; readonly why: string }
@@ -119,6 +121,7 @@ export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluat
   } catch (error) {
     constants.set(id, { state: "blocked", ...blockedBy(error) })
     if (error instanceof Fail) return { verdict: { k: "fails", why: error.why } }
+    if (error instanceof TooDear) return { verdict: { k: "dear", why: error.why } }
     if (error instanceof Undecided) return { verdict: { k: "undecided", why: error.why } }
     if (error instanceof Blocked) return { verdict: { k: "blocked", reads: error.reads, why: error.why } }
     return { verdict: { k: "fails", why: THROWS } }

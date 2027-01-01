@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { BYTE_COST, OBJECT_PROTOTYPE_KEYS, TEXT_BUDGET, reference } from "../src/model-run.ts"
+import { OBJECT_PROTOTYPE_KEYS, WORK_BUDGET, reference } from "../src/model-run.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
@@ -74,14 +74,16 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     const unsupported = " leaves the verified model: an operation the model does not support"
     const erased = " leaves the verified model: a non-integral number, with which the model does not compute (at "
     const reads = (name: string): string => `TSL-E502: has an initialiser that reads \`${name}\`, which is not proven to have a value Lean computes: `
-    // Each of these runs reads a long text, and takes more than the budget that this test sets.
-    const long = "its evaluation goes through more text than the translator leaves to Lean's kernel in one constant (the work of reading 1200 bytes)"
+    // Each of these runs reads a long text or builds a wide object, and takes more than the budget that this test sets.
+    const long = "Lean's kernel would take longer to evaluate it than the translator allows for one constant. This says nothing against its value"
+    const dear = `TSL-E502: has an initialiser that is too dear to check: ${long}; write the value, or compute it in a function`
     const expected = {
       inherited: `TSL-E502: ${model}reading \`toString\`, which the object does not own and \`Object.prototype\` defines, at 8:26${unsupported}`,
       inheritedCalled: `TSL-E502: ${model}reading \`__proto__\`, which the object does not own and \`Object.prototype\` defines, at 5:72${unsupported}`,
-      wideRead: `TSL-E502: ${model}${long}`,
+      wide: dear,
+      wideRead: "TSL-E507: uses wide, which the translator refused (TSL-E502)",
       wideReader: "TSL-E507: uses wideRead, which the translator refused (TSL-E502)",
-      longRead: `TSL-E502: ${model}${long}`,
+      longRead: dear,
       longPairsLength: `${reads("longPairs")}${long}`,
       sortedLength: `${reads("sorted")}${long}`,
       againLength: `${reads("sorted")}${long}`,
@@ -96,20 +98,21 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
       pairLength: "TSL-E507: uses pair, which the translator refused (TSL-E507)",
       sizeIsEntry: `TSL-E502: ${model}\`<a non-integral number> + <a non-integral number>\`${erased}37:47)`,
       sizeIndexOut: `TSL-E502: ${model}the assumed cast at 35:93 (\`a:nonNull.1\`) is violated: the value is absent${unsupported}`,
-      sizeOfLongKeys: `TSL-E502: ${model}${long}`,
-      sizeOfLongMembers: `TSL-E502: ${model}${long}`,
+      sizeOfLongKeys: dear,
+      sizeOfLongMembers: dear,
       longTextLength: `${reads("longText")}${long}`,
     }
-    reference.textBudget = 1200 * BYTE_COST
+    reference.workBudget = 14_000
     try {
       expect(refused(modules)).toEqual(expected)
       // The refusals do not depend on the order of the modules.
       expect(refused([...modules].reverse())).toEqual(expected)
     } finally {
-      reference.textBudget = TEXT_BUDGET
+      reference.workBudget = WORK_BUDGET
     }
-    // A wide object takes more than the real budget of all steps as well.
-    expect(refused(modules)).toMatchObject({ wideRead: `TSL-E502: ${model}its evaluation takes more than 500000 steps, the most the translator leaves to Lean's kernel in one constant` })
+    // At the real budget the objects are emitted, and a read that goes through all their keys is not.
+    const real = refused(modules) as Record<string, string>
+    expect([real.wide, real.wideRead, real.longPairs, real.longRead, real.longTextLength]).toEqual([undefined, dear, undefined, dear, undefined])
   })
 
   it("a key the object inherits is rejected by Lean when its read is emitted unchecked", { timeout: 600000 }, async () => {

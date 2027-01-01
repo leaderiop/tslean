@@ -1,4 +1,4 @@
-/** How a run ends without a value: it leaves the model, it meets a form with no row, or it reads a constant with no value. */
+/** How a run ends without a value: it leaves the model, it takes too long, it meets a form with no row, or it reads a constant with no value. */
 
 type ModelError = "unsafeNumber" | "nonIntegral" | "unsupported"
 
@@ -15,6 +15,11 @@ export class Fail extends Error {
     super(why)
     this.why = why
   }
+}
+
+/** The run takes more steps than `costs.ts#WORK_BUDGET` (a verdict `dear`): nothing is said against its value. */
+export class TooDear extends Error {
+  readonly why = "Lean's kernel would take longer to evaluate it than the translator allows for one constant. This says nothing against its value"
 }
 
 /** The reference evaluation has no row for a form (a verdict `undecided`). */

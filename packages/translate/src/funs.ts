@@ -512,7 +512,7 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
  * the computation completes normally (the run is `some`). The kernel evaluates it (`by decide +kernel`, which adds no axiom):
  * the elaborator (`rfl`) stops at its recursion limit, at a text of some 100 units (T-P6-222). Every other binding initialiser
  * is refused (`TSL-E502`), naming why. The reference run refuses, located at the constant, what that proof would reject
- * (`0.1 + 0.2`, `Math.floor(1.5)`, a product past 2^53 - 1, texts past `model-run/costs.ts#TEXT_BUDGET`), which used to make the
+ * (`0.1 + 0.2`, `Math.floor(1.5)`, a product past 2^53 - 1, a run past `model-run/costs.ts#WORK_BUDGET`), which used to make the
  * whole module fail to elaborate; it never supplies the value, so a disagreement with Lean stays loud. */
 export function emitConstant(constant: TsirModule["constants"][number], program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): ConstantEmission {
   const names = lean.forDeclaration(constant.id as string)
@@ -552,6 +552,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // that does not makes the whole module fail to elaborate, where every other uncoverable constant is a located refusal.
   const verdict = checkConstant(source, program)
   if (verdict.k === "fails") refuse("TSL-E502", `has an initialiser that leaves the verified model when the module loads: ${verdict.why}`)
+  if (verdict.k === "dear") refuse("TSL-E502", `has an initialiser that is too dear to check: ${verdict.why}; write the value, or compute it in a function`)
   if (verdict.k === "undecided") refuse("TSL-E502", `has an initialiser the translator cannot check against the verified model, so it does not emit a value Lean would have to compute: ${verdict.why}`)
   const block = [...emitted.bindings, `pure ${print(paren(emitted.doc))}`].flatMap((b) => b.split("\n"))
   const deep = tooDeep(block)
