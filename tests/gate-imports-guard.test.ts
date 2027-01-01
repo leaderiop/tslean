@@ -10,13 +10,17 @@ import { outputOf } from "./support/run-command.mjs"
  * (T-P6-838). In T-P6-834 a function left `packages/cli/src/corpus.ts` for a file of its own, and no check would have been asked for by a change of that one.
  *
  * An import is `import`, `export … from` and `import("…")` with a fixed text, of a path or of a package of ours; `import type` loads nothing. The files that a row names by
- * their whole path are walked, and from each file that the row has because of them on. A reason ends the walk at its import, and another way to the same file is asked about for itself.
+ * their whole path are walked, and from each file that these load on, as long as the row has it: also what it has through a folder. A reason ends the walk at its import, and another way
+ * to the same file is asked about for itself.
  *
  * What this does not find:
- * - what a file loads that the row has only through a folder or a `*`. Each was looked at once by hand on 2027-01-01, and what was missing in `outcomes`, `emission`, `library`,
+ * - what a file loads that the row has only through a folder or a `*`, and that no named file leads to. Each was looked at once by hand on 2027-01-01, and what was missing in `outcomes`, `emission`, `library`,
  *   `generality-proofs` and `throw-free` was added. What is left: the rows that see the front end and the translator only through the committed corpus, and say so; those that read
  *   test files as text, or run the changed ones; and packages/smt and packages/drt behind the command line in `generality-census` and `qadi-e2e`, which the sentinel runs on every main;
- * - a file that is read, or started as a program, by its path. Tests have a record of that (`scripts/check-gate-readers.mjs`), and generators one of their own.
+ * - a file that is read, or started as a program, by its path. Tests have a record of that (`scripts/check-gate-readers.mjs`), and generators one of their own. The programs that the
+ *   check-steps of the rows start were followed by hand on 2027-01-01, and what was missing in `outcomes` and `legacy-determinism` was added;
+ * - an `import()` of a path that the program makes, as in `scripts/tsl-census.mjs`, `scripts/tsl-census-e2e.mjs` and `scripts/bench-front.mjs`, and what `createRequire`,
+ *   `import.meta.resolve` or `new URL(…, import.meta.url)` leads to.
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..")
@@ -47,7 +51,10 @@ function unasked(tree: Tree, rows = ROWS): { readonly open: string[]; readonly u
     for (const from of walked)
       for (const to of importsOf(from)) {
         const pair = `${name}: ${from} -> ${to}`
-        if (asks(to)) continue
+        if (asks(to)) {
+          if (/\.(?:ts|mjs)$/.test(to)) walked.add(to)
+          continue
+        }
         if (reasons.has(pair)) used.add(pair)
         else open.push(pair)
       }
@@ -67,6 +74,13 @@ describe("a file that a named file loads is asked for too (T-P6-838)", () => {
   it("each path of the table names a file there is", () => {
     const files = outputOf("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: ROOT }).split("\n")
     expect(ROWS.flatMap(({ name, list }) => list.filter((pattern) => !files.some((file) => matchesAny([pattern], file))).map((pattern) => `${name}: ${pattern}`))).toEqual([])
+  })
+
+  it("the walk goes on through a file that the row has by its folder", () => {
+    const texts: Record<string, string> = { "a/named.ts": 'import "../b/had.ts"\n', "b/had.ts": 'import { c } from "../c/not-had.ts"\nimport "./named-too.ts"\n', "b/named-too.ts": 'import "./had.ts"\n', "c/not-had.ts": 'import "./behind.ts"\n', "c/behind.ts": "" }
+    const made: Tree = { text: (file) => texts[file] ?? null, state: (file) => (file in texts ? `100644 ${"0".repeat(40)}` : "") }
+    const list = ["a/named.ts", "b/"]
+    expect(unasked(made, [{ name: "row", list, asks: (file) => matchesAny(list, file) }]).open).toEqual(["row: b/had.ts -> c/not-had.ts"])
   })
 
   it("a function that leaves a named file for a new one is seen, in each row that names the old one", () => {

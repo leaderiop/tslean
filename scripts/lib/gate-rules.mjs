@@ -419,7 +419,7 @@ export const CHECKS = [
     why: "The recorded TSIR the tests of the translator read is what the front end gives now. Stale: `--all`, and the handoff says what changed (red 718587e1f). It also stands for the suite of packages/translate when only packages/front changed.",
   },
   {
-    name: "outcomes", seconds: 485, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", LEFT_FILES, HANDED_OVER, GOLDENS], reads: [...SOURCES],
+    name: "outcomes", seconds: 485, when: [FRONT, TSIR, "packages/cli/src/corpus.ts", "packages/cli/src/pipeline/", ".reports/tsl/census/qadi.json", "scripts/*census*", "scripts/qadi-*", "scripts/check-assumptions*", "scripts/gen-tsir-goldens.mjs", "scripts/check-determinism.mjs", "scripts/lib/check-pool.mjs", "scripts/lib/qadi-snapshot.mjs", "scripts/lib/worker-result.mjs", LEFT_FILES, HANDED_OVER, GOLDENS], reads: [...SOURCES],
     run: [steps("71-census-freshness", "71-tsir-determinism", "72-tsir-goldens", "73-assumptions")],
     why: "What the front end extracts, refuses and assumes, on the corpus and the qadi census.",
   },
@@ -434,7 +434,7 @@ export const CHECKS = [
     why: "The tests of the Lean library hold, and its tables are those Node gives.",
   },
   {
-    name: "legacy-determinism", seconds: 66, when: ["scripts/check-determinism.mjs", "scripts/lib/worker-result.mjs", "scripts/lib/check-pool.mjs", "scripts/lib/qadi-snapshot.mjs", HANDED_OVER], run: [steps("14-determinism")],
+    name: "legacy-determinism", seconds: 66, when: ["scripts/check-determinism.mjs", "scripts/qadi-census.mjs", "scripts/lib/worker-result.mjs", "scripts/lib/check-pool.mjs", "scripts/lib/qadi-snapshot.mjs", HANDED_OVER], run: [steps("14-determinism")],
     why: "The first extractor gives the same twice. It reads src/ and the corpus, and a change of those asks for everything.",
   },
   {
