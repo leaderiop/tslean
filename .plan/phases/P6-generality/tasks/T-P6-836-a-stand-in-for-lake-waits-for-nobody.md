@@ -3,7 +3,7 @@ id: T-P6-836
 title: "A stand-in for lake waits for no build of the gate: each row has a repository, and so a lock, of its own"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2027-01-01T16:20Z
 size: S
@@ -42,8 +42,8 @@ No test row whose `lake` is a stand-in takes the build lock of the worktree.
 
 ## Acceptance criteria
 
-- [ ] With the lock of the worktree held by another process during the whole run: the rows are red before, where the wait makes them red, and green after
-- [ ] The recording shows no stand-in that takes the lock of the worktree
+- [x] With the lock of the worktree held by another process during the whole run: the rows are red before, where the wait makes them red, and green after
+- [x] The recording shows no stand-in that takes the lock of the worktree
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -52,3 +52,13 @@ No test row whose `lake` is a stand-in takes the build lock of the worktree.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T18:10Z · obj-O1 · claimed → review (code 12a70dd17, branch `tsl/T-P6-836`, on da20c5fe8)
+- **Cause:** a build locks the folder where it runs, and 21 stand-ins for lake ran in the worktree: 11 in pipe-11-lean-run, 5 in drt, 4 in oracle-build, 1 in analyze-lean-replay.
+- **Repair:** each of them runs in a folder that shows the repository by links (`repositoryOfLinks` and `repositoryWithProgram` in packages/cli/test/support/fake-lake.ts). Tests only; the limits and build-lock.ts are as they were.
+- **Before, with the lock of the worktree held by another process:** pipe-11 line 102 red at 120 s, one row of drt and one of oracle-build red. In analyze-lean-replay the wait falls before the rows, so it only took longer.
+- **After, with the lock held the whole time:** the four files green, 116 tests in 71 s. The recording shows no stand-in that takes the lock of the worktree, in these four or in the other files with one.
+- **Green on 12a70dd17:** nine neighbouring files with 325 tests, the types of the tests.
+- **Kept records:** pipe-11, drt and analyze-lean-replay keep theirs. oracle-build got none in the trial worktree, and the old file got none there either, for the same reason (a build of Lean that is not made from its sources).
+- **Read by** ab8aa09ce4c03d8c2: yes, no finding. That reader did not run oracle-build, analyze-lean-replay or the kept records.
+- Not run: whole suites, the gate, `pnpm check`.
