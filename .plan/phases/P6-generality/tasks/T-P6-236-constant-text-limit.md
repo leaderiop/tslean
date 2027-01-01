@@ -126,3 +126,5 @@ Added 2026-12-26 by wf182-impl-T-P6-234: a concatenation is refused without need
 - **Measured by the reviewer, of 25 shapes at the budget:** at most 5.6 s of Lean's own time and 3.5 s of the system's. `WORK_BUDGET` says now which is which. The small tables that are refused now and were not stand in the CCR.
 - **Ran:** 34 files of the translator and all guards, 1273 tests (the two red ones were the form of the new test file, repaired and run again); corpus and goldens, byte-identical. **Not run:** the whole suites of the translator, cli and drt.
 - **Not of this task:** a text of 9000 units with a lone surrogate (`ofUnits`) fails in Lean on main too.
+- **Known limit:** the name of a field, a tag, and the pattern of a regular expression are printed without a look at the program, so one of them over 64 bytes is always in pieces of 8. The count is right there; one of near 30000 bytes would fail in Lean.
+- **Review:** yes by a7fb9eca0ca867727 at 713126aef, for the part from 2b842d945 on; the part before it by ab8aa09ce4c03d8c2.
