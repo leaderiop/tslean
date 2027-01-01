@@ -20,6 +20,7 @@ touches:
   - "spec/README.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "fixtures/README.md"
+  - "vitest.config.ts"
   - "packages/front/src/types/other-modules.ts"
   - "packages/front/test/recursive-type-of-another-module.test.ts"
   - "packages/front/test/unchecked-index-names.test.ts"
