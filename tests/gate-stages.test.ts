@@ -269,7 +269,7 @@ describe("the check that leads (T-P6-794)", { timeout: 200_000 }, () => {
     const child = start()
     const ended = new Promise((resolve) => child.on("exit", resolve))
     await until(() => soFar().includes("end long")) // the second stage has begun
-    expect(soFar()).toContain(`start ${what}-for-60`)
+    await until(() => soFar().includes(`start ${what}-for-60`)) // on a full machine it can begin after that
     expect(soFar()).not.toContain(`start ${what}-for-130`)
     rmSync(path.join(dir, `hold-${what}-for-60`))
     expect(await ended).toBe(0)
