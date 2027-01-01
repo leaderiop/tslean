@@ -1,6 +1,6 @@
-/** Each theorem of gate0/real/<package>/proofs/P.lean, said again in JavaScript and tried in Node: 1,000 drawn calls each, or its own texts.
+/** Each theorem of gate0/real/<package>/proofs/P.lean, said again in JavaScript and tried in Node: 1,000 drawn calls each that reach its premise.
  *    node gate0/real/check.mjs [--n 1000] [--seed 1]
- *  The packages are those of fixtures/generality, compiled into .tmp/real-js. Exit 1: Node shows that a theorem is false. Run it in any TZ. */
+ *  The packages are those of fixtures/generality, compiled into .tmp/real-js. Exit 1: Node shows that a theorem is false, or too few calls reached a premise. Run it in any TZ. */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
@@ -62,12 +62,15 @@ const THEOREMS = {
   "tempo offsetLength": () => [["+05:30", "-0530", "+05:30:10", "+053010"].map((s) => t("common").fixedLengthByOffset(s)).join() === "6,5,9,8", ""],
 }
 let bad = 0
+let short = 0
 for (const [name, f] of Object.entries(THEOREMS)) {
   let skipped = 0
   let wrong
-  for (let i = 0; i < N; i++) { const r = f(); if (r.at(-1) === "premise") skipped++; else if (!r[0]) { wrong ??= r } }
+  let reached = 0
+  for (let i = 0; reached < N && i < 100 * N; i++) { const r = f(); if (r.at(-1) === "premise") skipped++; else { reached++; if (!r[0]) wrong ??= r } }
+  if (reached < N) { short++; console.log(`SHORT ${name}: only ${reached} calls reached the premise`) }
   if (wrong) bad++
-  console.log(`${wrong ? "FALSE" : "holds"} ${name}: ${N} calls, ${skipped} outside the premise${wrong ? ` ${JSON.stringify(wrong)}` : ""}`)
+  console.log(`${wrong ? "FALSE" : "holds"} ${name}: ${reached} calls, and ${skipped} more that the premise leaves out${wrong ? ` ${JSON.stringify(wrong)}` : ""}`)
 }
 console.log(`node ${process.version}, TZ ${process.env.TZ ?? "of the machine"}: ${Object.keys(THEOREMS).length} theorems, ${bad} false`)
-process.exit(bad ? 1 : 0)
+process.exit(bad || short ? 1 : 0)
