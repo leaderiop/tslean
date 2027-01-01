@@ -1,16 +1,17 @@
 /**
  * Gate 0 study: compares every program of `gate0/programs` with Node, on drawn inputs and on the calls of its `*.test.ts`.
  *
- *   TZ=UTC node scripts/low.mjs -- node --experimental-strip-types gate0/run.mjs [--cases n] [--only p012,p013] [--out dir]
+ *   TZ=UTC node scripts/low.mjs -- node --experimental-strip-types gate0/run.mjs [--cases n] [--only p012,p013] [--out dir] [--seed n] [--zone name]
  *
  * Writes `<out>/result.json` and `<out>/table.txt` (default `.tmp/gate0`). Exit 0: no difference. Exit 1: a difference, or trouble. The Lean
  * workspace stays in `<out>/lean`, for the theorems.
  */
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { runDrt } from "../packages/drt/src/index.ts"
+import { runDrt, zoneOf, ZONES, ZONE_ENV } from "../packages/drt/src/index.ts"
+import { lastChanges } from "../packages/drt/src/zones.ts"
 import { corpusFunctions } from "../packages/cli/src/pipeline/drt-corpus.ts"
 import { extractTypeValid } from "../packages/cli/src/pipeline/extract.ts"
 import { exportInner, verdictsOf, troubleOf } from "../packages/cli/src/pipeline/against-node.ts"
@@ -24,7 +25,17 @@ const out = path.resolve(arg("--out", path.join(repo, ".tmp/gate0")))
 const sources = path.resolve(arg("--programs", path.join(here, "programs")))
 const only = arg("--only", "").split(",").filter(Boolean)
 const tsconfig = path.join(sources, "tsconfig.json")
-if (process.env.TZ !== "UTC") throw new Error("run it with TZ=UTC")
+const zoneName = arg("--zone", undefined)
+// Both sides read the zone from the process (realm.8), so a run in a zone is a second process that was started in it.
+if (zoneName !== undefined && process.env.GATE0_IN_ZONE !== zoneName) {
+  if (!ZONES.includes(zoneName)) throw new Error(`no zone of the matrix: ${zoneName}`)
+  const { table } = await zoneOf(zoneName)
+  const r = spawnSync(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, TZ: zoneName, [ZONE_ENV]: table, GATE0_IN_ZONE: zoneName } })
+  process.exit(r.status ?? 1)
+}
+if (zoneName === undefined && process.env.TZ !== "UTC") throw new Error("run it with TZ=UTC")
+const zone = zoneName === undefined ? undefined : { name: zoneName, table: process.env[ZONE_ENV] }
+const literalsOf = (pools) => zone === undefined ? pools : new Map([...pools].map(([module, p]) => [module, { ...p, instants: lastChanges(zone.table, 4) }]))
 for (const d of ["js", "own"]) fs.rmSync(path.join(out, d), { recursive: true, force: true })
 fs.mkdirSync(path.join(out, "own"), { recursive: true })
 const js = path.join(out, "js")
@@ -44,14 +55,14 @@ const t0 = Date.now()
 const oracle = await processProgramOracleAsync({ modules: program.modules, repository: repo }, path.join(out, "lean"))
 if ("unavailable" in oracle) { console.error(oracle.unavailable); process.exit(2) }
 console.log(`oracle ${Math.round((Date.now() - t0) / 1000)} s`)
-const report = await runDrt({ functions, codec: corpus.codec, literals: corpus.literals, given: own.calls, oracle, countAnswers: true, modules: [], seed: 0x5eed4050, casesPerFunction: Number(arg("--cases", "200")), timeoutMs: Number(arg("--timeout", "400")), profile: "gate0", ...(process.argv.includes("--verbose") ? { log: (l) => console.error(l) } : {}) })
+const report = await runDrt({ functions, codec: corpus.codec, literals: literalsOf(corpus.literals), given: own.calls, oracle, countAnswers: true, modules: [], seed: Number(arg("--seed", String(0x5eed4050))), casesPerFunction: Number(arg("--cases", "200")), timeoutMs: Number(arg("--timeout", "400")), profile: "gate0", ...(zone === undefined ? {} : { zone }), ...(process.argv.includes("--verbose") ? { log: (l) => console.error(l) } : {}) })
 const verdicts = verdictsOf(functions, report)
 const refused = program.diagnostics.filter((d) => only.length === 0 || only.some((o) => d.span.file.startsWith(o)))
 const outcomes = (extracted.outcomes ?? []).filter((o) => o.decl.startsWith("v:"))
 const lines = []
 const byModule = Map.groupBy(verdicts, (v) => v.id.slice(2).split("#")[0])
 const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim()
-lines.push(`commit ${commit}, node ${process.version}`)
+lines.push(`commit ${commit}, node ${process.version}, zone ${zoneName ?? "UTC"}, seed ${arg("--seed", String(0x5eed4050))}`)
 const files = fs.readdirSync(sources, { recursive: true }).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).sort()
 for (const file of files) {
   if (only.length && !only.some((o) => file.startsWith(o))) continue
