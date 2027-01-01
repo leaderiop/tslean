@@ -50,6 +50,15 @@ touches:
   - "packages/translate/test/mutation-convert-codec.test.ts"
   - "packages/tsir/test/value.codec.test.ts"
   - "packages/tsir/test/mutation-forms.test.ts"
+  - "packages/translate/src/lean-parts.ts"
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/test/arbitrary.test.ts"
+  - "packages/translate/test/support/throw-free.ts"
+  - "packages/translate/test/support/throw-free-library.ts"
+  - "packages/translate/test/support/throw-free-results.ts"
+  - "packages/translate/test/support/value-printer.ts"
+  - "scripts/lean-of-recordings.mjs"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
 kpis: []
 adrs: []
 evidence: []
