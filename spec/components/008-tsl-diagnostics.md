@@ -593,7 +593,8 @@ tuple is a structure `Tuple_<n>_<hash>` of `Shapes.lean` where both hold:
 
 Its field `fst` is the first member, and `snd` is the last one or the tuple of the others, which the same rule makes a product or a structure. The rule asks the
 type alone, so one type has one form in the whole program. `t.1`, `t.2` and `⟨a, b⟩` are the same for both forms; `(a, b)` is a product only. A record that
-holds a structure derives no `Repr` and `BEq`. No smaller tuple changes its form or its text.
+holds a structure derives no `Repr` and `BEq`. No smaller tuple changes its form or its text. In the signature of an external
+call a structure is a type variable, and a comment there keeps what the variable hides, so two calls whose types differ keep two names.
 
 Before a definition that we write ourselves, a codec or an entry of the oracle, and that takes such a structure apart, stands `set_option maxHeartbeats 1000000 in`:
 Lean's own 200,000 are not enough for the largest product below the first structure. It is a finite number, and it never stands before a function of the
