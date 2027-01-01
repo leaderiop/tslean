@@ -3,7 +3,7 @@ id: T-P6-803
 title: "A type that the package `effect` declares and that we do not model counts as known: a type predicate in it is named by no assumption"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2027-01-01T04:40Z
 size: S
@@ -83,3 +83,9 @@ Found silent, each by extraction: `Held` given to a parameter; a list of a type 
 - Deviations: 1. 71f9a71d7 alone does not type-check (two TS2769 in `effect-types.ts`); dd1b04c8f repairs it.
 - Open: `packages/front/src/types/brand.ts` recognises the `Brand` of Effect by a file path of its own. Run with effect 3.10.0, `string & Brand<"Id">` is extracted without TSL-E408; from a folder of another name at 4.0.0 it is refused TSL-E108. It stands openly in the list and is not changed here.
 - Next: the suites run in the gate of the landing.
+
+### 2027-01-01T06:31Z · obj-O7 · review → done (head 54de50327)
+- Read: the three code commits by `range-diff` are the ones I accepted on 0821b7742; the plan commit differs in the plan only. Of 9ef50663e (T-P6-499, one row of `helper-ends.test.ts`, in the same branch) I read the two lines and give no verdict: the coordinator ordered it.
+- Own checks, on 0821b7742 and before: 46 programs on Effect 4 and 11 on effect 3.1.0, type check, 334 tests in four files. A first head failed the type check, which the author found before I did.
+- Whole suites: run by landing place 1 on 934308527 (with T-P6-269), not by me: 23 checks green; front 397 files, 23,376 tests; translate 460 files, 5,861; cli 125 files, 3,100; drt 51 files, 1,114 and 1 skipped.
+- Open: none here; `brand.ts` is T-P6-807.
