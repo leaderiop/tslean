@@ -119,3 +119,9 @@ Real Lean, with a definition in place of the opaque constant: one that puts such
 - The guard: what the entry before says of it is replaced by this. It sees a part of an id too: `<Module>#` with a module of `effect` whose name is no global of JavaScript, `#Service`, `effect/<Module>`, and `pkg:effect`. An id of another package (`pkg:fp-ts/Option#map`, `pkg:effect-smol/x`) and an import of `effect/Schema` are none. Of the modules ten have the name of a global; a row fixes them, so that a new Node does not take out one more without a word.
 - Not seen: an id by one of those ten modules without its package, another export by its end alone (`#gen`), and a name split inside itself.
 - Found by the reviewer, not changed: `packages/front/src/predicate-uses.ts` trusts the declarations of the package whose manifest has the name `effect`, and `packages/cli/src/assumption-families.ts` has the id `a:effect.sequential.`. Both depend on Effect in a form that no criterion of the guard names. They need a criterion of their own; told to the coordinator.
+
+### 2027-01-01T04:33Z · ae1bee9ebdd48c5d7 (obj-O7) · review of the slice for operations.ts · accepted at 359a2fc00
+- Read: the whole difference from a4b755938. `operations.ts` matches the one id that the adapter's table has for an operation of a service, so the same calls match; the entry is the same in the guard, BEH-EL-025, INV-EL-021, the traceability row and CCR-EL-812.
+- Found at 55f320a3c and repaired: the guard missed `#Service.op` and `effect/Context`, and took `pkg:fp-ts/Option#map` and `pkg:effect-smol/x` for Effect.
+- Searched: the literals and patterns of every source outside the list. No other one has an id of Effect or a part of one; the two other forms of dependency are in the entry before.
+- I ran no test suite; the numbers are the author's and the landing place's.
