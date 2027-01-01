@@ -16,6 +16,7 @@ touches:
   - "scripts/heavy.mjs"
   - "scripts/check-steps/README.md"
   - "tests/memory-scope.test.ts"
+  - "tests/support/own-queue.ts"
   - "tests/heavy-queue.test.ts"
   - "tests/heavy-guards.test.ts"
   - ".plan/PROTOCOL.md"
