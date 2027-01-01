@@ -125,6 +125,10 @@ const ROWS: Readonly<Record<string, Row>> = {
     files: one("export const f = (o: { readonly v: number }): boolean => ({ ...o }).v === o.v"), holds: "return M.f({ v: 1 })",
     breaks: 'return M.f(Object.defineProperty({}, "v", { value: 1, enumerable: false }))', words: "own, enumerable data properties", why: "`v` is not enumerable, and a spread leaves it out",
   },
+  "realm.6, located: the kind of a value": {
+    files: one('export const f = (o: { readonly v: number }): boolean => typeof o === "object"'), holds: "return M.f({ v: 1 })",
+    breaks: "return M.f(Object.assign(() => 0, { v: 1 }))", words: "is an object record, never an array, a function", why: "the value is a function that has the field",
+  },
   "realm.7, located": {
     files: one("export const f = (d: Date): number => d.getTime()"), holds: 'return typeof M.f(new Date(0)) === "number"',
     breaks: 'return typeof M.f(Object.create(Date.prototype)) === "number"', words: "is an object with a [[DateValue]] internal slot", why: "the object has the prototype alone",

@@ -816,12 +816,52 @@ the gap:
   enumerable properties, and each test that would show it is a **located reliance**: `typeof x`, `x instanceof Date` and
   `Array.isArray(x)` on such a union, absent or not, record `a:realm.6.<name>.<n>` at the test (n in source order with the
   declaration's spreads), and a declaration that calls or passes a relying one records one through it, as for a spread.
-  `x instanceof Date` records its `a:realm.7.<name>.<n>` as well. A test for truthiness or for `undefined` or `null` answers
-  the same for every object and relies on nothing.
+  `x instanceof Date` records its `a:realm.7.<name>.<n>` as well. A test for `undefined` or `null` answers the same for every
+  value that is neither and relies on nothing. A test for truthiness does so only where no primitive has the record's type: `""` is
+  a `{ readonly length: number }` (*The kind of a value*).
 
 A conversion into the record member follows *Widening*: the record's missing optional fields are paths, and a literal is
 exact there. A cast of the union to its own record (`x as Options`) is the ASSUMED projection of any `as` cast: a value of
 another member is a model failure.
+
+*The kind of a value (T-P6-843).* The model answers four questions by the type of the value, where Node asks the value: `typeof x`, `Array.isArray(x)`, a
+truth test (`if`, `?:`, `!`, `&&`, `||`, the condition of a loop or of a conditional spread) and `xs.flat()`, which asks each element whether it is a list. TypeScript
+gives a type to every value with its members, so the type is no answer by itself. It takes without a cast
+
+- a text for `{ readonly length: number }`, a number for `{ toFixed(digits?: number): string }`, a function for `{ readonly name: string }` and for `object`, a list for `{ readonly length: number }` and for `object`: as they are;
+- a function or a list for any record, class without a private member, tagged union or dictionary, once the fields were added: `Object.assign(() => 0, { id: 1 })` for `{ readonly id: number }`, `Object.assign([1], d)` for the type of a dictionary `d`;
+- a function that has every member of a list, a tuple, a `ReadonlyMap` or a `ReadonlySet` for that type.
+
+So each question is judged at its place, by the type of what it asks; each member of a union is asked apart, and `undefined` and `null` are left out:
+
+1. An ordinary text, number, boolean, bigint, list or function has the record's type as it is, and the answer for it is another one: refused `TSL-E305`. An
+   entry would exclude the very values that the question is asked for. The message says to write `unknown`, whose model holds which kind of value it is.
+   `object` and `{}` are one record in the TSIR, so a truth test of an `object` is refused with that of a `{}`.
+2. Any other record, a dictionary, a list, a tuple, a `Map` and a `Set`: a **located reliance** `a:realm.6.<name>.<n>` at the question, which says what the value is: "an
+   object record, never an array, a function, a `Date` or a primitive that holds its fields", and the like for the others. A truth test relies on it only where every field is optional: a `{}`
+   may be a primitive, and it has such a type.
+3. Nothing where the program makes the value: a literal, what a built-in makes (`[...xs].sort()`, `s.split(",")`), and a name all of whose values are made
+   so. No other kind of value gets into such a type inside the program: each of those flows is refused (*Non-record values*), and so are `Object.assign` on a function or a list (`TSL-E230`) and the boxed primitives (`TSL-E205`).
+
+A function type relies on nothing: TypeScript gives it to functions alone.
+
+*A value that becomes an `unknown`.* The model makes the `unknown` of a list or a dictionary by its type, and every later question gets that answer: with
+`isList = (v: unknown) => Array.isArray(v)`, `isList(d)` is `false` for each dictionary `d`. So the place where a list or a dictionary that a caller gave becomes an `unknown`, by itself or inside another value, has the
+entry of 2. A record, a tuple, a `Map` and a `Set` have no such conversion (`TSL-E512`).
+
+> Counterexample: JS prints `function`; the model proves `object` of every `HasId`.
+>
+> ```ts
+> const kind = (o: HasId): string => typeof o
+> console.log(kind(Object.assign(() => 0, { id: 1 }))) // JS: function; the caller breaks a:realm.6.kind.1
+> ```
+
+> Counterexample: JS prints `2`; the model proved `1`.
+>
+> ```ts
+> const some = (o: { readonly length: number }): number => (o ? 1 : 2) // TSL-E305
+> console.log(some("")) // JS: 2
+> ```
 
 *Records with no tag (T-P6-160).* `{ date: S; time: S } | { date: S } | { time: S }` maps to one open record of every member's
 fields (EL-COMP-018), here `date` and `time`, both optional. A value typed `{ date: S }` may hold a `time` of any type:
@@ -1772,7 +1812,7 @@ a `Map`, a function passed where a record is declared: their `length`, `size`, `
 enumerable data properties); inside verified code such a flow is refused (§6, T-P3-15). It is what a first-position spread over
 a non-exact value relies on (§6), and what a run-time test of a union with a record member relies on (§6, *The record
 member of a union*, T-P6-108): there it excludes a function or a `Date` that holds the record's fields as its own
-enumerable properties too. Each declaration that relies on it names it in its own located
+enumerable properties too. So does every question about the kind of a value (§6, *The kind of a value*, T-P6-843), of a list, a dictionary, a `Map` or a `Set` as well. Each declaration that relies on it names it in its own located
 `a:realm.6.<name>.<n>` assumption. The input it excludes, and the only kind on which such a spread
 and its model differ, is a value whose declared field is inherited or non-enumerable. In Node:
 

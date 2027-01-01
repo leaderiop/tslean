@@ -21,7 +21,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `adapters/effect-brand.ts` (T-P6-827, new code), `adapters/effect-match.ts` and `adapters/effect-match-place.ts` (T-P6-825, new code), `lower/case-label.ts` (T-P6-825, out of `lower/stmt.ts`),
  * `external-reads.ts` (T-P6-89, new code), `ownership/callers.ts` (T-P6-110, new code), `lower/claimed-results.ts`
  * (T-P6-301, new code), `foreign-writes.ts`, `foreign-reach.ts` and `object-names.ts` (T-P6-302, new code),
- * `no-prototype.ts` (T-P6-423, new code), `own-keys.ts` (T-P6-839, new code), `builtin-at.ts` (T-P6-321, new code), `class-members.ts` (T-P6-320, new code), `types/other-modules.ts` (T-P6-413, new code), `types/plain-types.ts` (T-P6-647, new code), `types/declared-values.ts` (T-P6-678, new code), `annotation-places.ts` (T-P6-681, new code),
+ * `no-prototype.ts` (T-P6-423, new code), `own-keys.ts` (T-P6-839, new code), `ownership/value-kind.ts` (T-P6-843, new code), `builtin-at.ts` (T-P6-321, new code), `class-members.ts` (T-P6-320, new code), `types/other-modules.ts` (T-P6-413, new code), `types/plain-types.ts` (T-P6-647, new code), `types/declared-values.ts` (T-P6-678, new code), `annotation-places.ts` (T-P6-681, new code),
  * `lower/expr/callback-place.ts` (T-P6-334, new code), `lower/syntax-shape.ts` (T-P6-489, new code), `lower/shown-value.ts` (T-P6-560, new code), `type-predicates.ts` and `predicate-uses.ts` (T-P6-592, new code), `predicate-proof.ts` (T-P6-596, new code), `comments.ts` (T-P6-357, new code), `callback-arguments.ts` and
  * `lower/expr/own-parameters.ts` (T-P6-303, new code), `adapters/node-resolve.ts` (T-P6-467, new code), `compiler-options.ts`
  * (T-P6-542, new code), `lower/node-exports.ts` and `lower/node-modules.ts` (T-P6-522, new code),
@@ -111,6 +111,7 @@ const FRONT_CORE = front([
   "ownership/local.ts",
   "ownership/params.ts",
   "ownership/realm.ts",
+  "ownership/value-kind.ts",
   "predicate-proof.ts",
   "predicate-uses.ts",
   "project-references.ts",

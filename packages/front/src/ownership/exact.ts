@@ -4,6 +4,7 @@ import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, write
 import { writtenType } from "../lower/receiver-mutation.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 import { PROTOTYPE_KEYS } from "../prototype-keys.ts"
+import { ASKED_BY, holdsNothing, kindAnswers, kindsAsked, kindsGivenUp, PLAIN_NAMES, testedBy, type KindAsked } from "./value-kind.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
  *
@@ -155,6 +156,9 @@ function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
   const value = reflects.operand === "arg0" ? expr.args[0] : (receiver ?? expr.args[0])
   return value === undefined ? [] : [{ value, deep }]
 }
+
+/** The expressions that make a list or an object by themselves. */
+const MADE_KINDS: ReadonlySet<TsirExpr["k"]> = new Set(["array", "object", "spreadUpdate", "spreadMerge"])
 
 /** Whether `expr` makes a string-keyed plain object, by an object literal of that type or by `Object.fromEntries`: each key it has is enumerable. */
 const makesPlainObject = (expr: TsirExpr): boolean => expr.k === "libCall" && formOfValue(expr.form)?.makesPlainObject === true
@@ -1905,6 +1909,8 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
       return `(${type.params.map((p) => describeType(p, decls, depth + 1)).join(", ")}) => ${describeType(type.result, decls, depth + 1)}`
     case "lit":
       return JSON.stringify(type.value)
+    case "opaque":
+      return isUnknownType(type) ? "unknown" : type.k
     case "num":
       return "number"
     case "str":
@@ -1912,21 +1918,13 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
     case "bool":
       return "boolean"
     case "map":
+      if (type.plain === true) return `{ [key: ${describeType(type.key, decls, depth + 1)}]: ${describeType(type.value, decls, depth + 1)} }`
       return `Map<${describeType(type.key, decls, depth + 1)}, ${describeType(type.value, decls, depth + 1)}>`
     case "set":
       return `Set<${describeType(type.elem, decls, depth + 1)}>`
     default:
       return type.k
   }
-}
-
-/** The run-time test `expr`, when its operand is a union with a record member (`string | Options`, T-P6-108, absent or not)
- * and its answer for that member is the static type's: `typeof`, `instanceof Date` and `Array.isArray`. */
-function testedRecordMember(expr: Extract<TsirExpr, { readonly k: "typeTest" }>, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly test: string; readonly record: string } | undefined {
-  const test = expr.op === "typeof" ? "`typeof`" : expr.op === "instanceof" ? "`instanceof Date`" : expr.op === "isArray" ? "`Array.isArray`" : undefined
-  if (test === undefined) return undefined
-  const record = recordOf(recordMemberType(expr.arg.type, decls), decls)
-  return record === undefined ? undefined : { test, record: record.name }
 }
 
 /** The declaration ids a body references: calls and function values. */
@@ -1964,7 +1962,8 @@ export function analyzeExactness(
 
   // The constants whose value was made in the program and is only read there (T-P6-786).
   const givenConstants = new Set([...functions.map((fn) => (visitor: TsirVisitor) => walkStmts(fn.body, visitor)), ...constants.map((c) => (visitor: TsirVisitor) => walkExpr(c.value, visitor))].flatMap((visit) => [...givenAway(visit)]))
-  const keptConstants = new Set(constants.filter((c) => makesPlainObject(c.value) && !givenConstants.has(String(c.id))).map((c) => String(c.id)))
+  const madeConstants = new Set(constants.filter((c) => makesPlainObject(c.value)).map((c) => String(c.id)))
+  const keptConstants = new Set([...madeConstants].filter((id) => !givenConstants.has(id)))
 
   // Every place a value lands in a declared type, enumerated ONCE for the whole program (the `v:` signature
   // table spans modules): exactness has no position list of its own (T-FLOW-04, D-02 Decision 5).
@@ -2045,15 +2044,17 @@ export function analyzeExactness(
     // And a widening conversion reads the target's extra fields off the value
     // (T-P3-11): refused unless the value's key set is exactly its type's.
     // Both at EVERY site, `checkOnly` ones included (`castTo`).
-    // The names that hold an object which was made in the program and is only read (T-P6-786), asked by `hasOwn` alone.
-    let keptNames: Members<string> | undefined
-    const kept = (): Members<string> => {
-      if (keptNames !== undefined) return keptNames
+    let madeNames: ReadonlySet<string> | undefined
+    /** Whether `value` is an object that is made here, or a name that holds no other one. */
+    const made = (value: TsirExpr): boolean => {
+      if (value.k !== "var") return makesPlainObject(value)
       const fn = functionsById.get(decl)
-      const given = givenAway(visit)
-      const made = new Set([...(fn === undefined ? [] : localDefinitions(fn).defs)].filter(([local, defs]) => defs.every(makesPlainObject) && !given.has(String(local))).map(([local]) => String(local)))
-      return (keptNames = { has: (name) => made.has(name) || keptConstants.has(name) })
+      madeNames ??= new Set([...(fn === undefined ? [] : localDefinitions(fn).defs)].filter(([, defs]) => defs.every(makesPlainObject)).map(([local]) => String(local)))
+      return madeNames.has(String(value.ref)) || madeConstants.has(String(value.ref))
     }
+    // An object which was made in the program and is only read (T-P6-786), asked by `hasOwn` alone.
+    let givenNames: ReadonlySet<string> | undefined
+    const keeps = (value: TsirExpr): boolean => made(value) && (value.k !== "var" || (madeConstants.has(String(value.ref)) ? keptConstants.has(String(value.ref)) : !(givenNames ??= new Set([...givenAway(visit)].map(String))).has(String(value.ref))))
     const reported = new Set<string>()
     const report = (message: string): void => {
       if (reported.has(message)) return
@@ -2090,6 +2091,53 @@ export function analyzeExactness(
     }
     // The fields whose presence is tested, noted at the comparison, which the walk visits before its operands.
     const tests = new Set<TsirExpr>()
+    const relyOnKind = (span: SourceSpan, asks: string, type: string, is: string): void => {
+      direct.push({ decl, span, note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): ${asks} is decided by the static type, so a value typed \`${type}\` is ${is} (spec 007 §6)` })
+    }
+    // The kind of a value that the program makes is known: of a literal, of what a built-in makes, and of a name that holds no other one.
+    const madeHere = (leaf: TsirExpr): boolean => leaf.k === "assumeCast" ? identitySources(leaf.arg, { acrossRetyping: true }).every(madeHere) : ((leaf.k === "libCall" && builtinCallOf(leaf) !== undefined) || MADE_KINDS.has(leaf.k)) && isFreshStorage(leaf)
+    let definitions: ReadonlyMap<LocalId, readonly TsirExpr[]> | undefined
+    const knownNames = new Map<string, boolean>()
+    const isMade = (value: TsirExpr): boolean =>
+      made(value) || flowExact(value, undefined, shallowCtx) || identitySources(value, { acrossRetyping: false }).every((leaf) => {
+        if (leaf.k !== "var") return leaf !== value && leaf.k === "call" ? isMade(leaf) : madeHere(leaf)
+        const name = String(leaf.ref)
+        const known = knownNames.get(name)
+        if (known !== undefined) return known
+        // A name that is asked for while it is looked at is no evidence of itself.
+        knownNames.set(name, false)
+        const fn = functionsById.get(decl)
+        const given = (definitions ??= fn === undefined ? new Map() : localDefinitions(fn).defs).get(name as LocalId)
+        const all = given !== undefined && given.every(isMade)
+        knownNames.set(name, all)
+        return all
+      })
+    /** Whether `each` holds for every element of the list `value`: the ones of a literal, and what the function of a `map` gives back. */
+    const holdsMade = (value: TsirExpr, each: (item: TsirExpr) => boolean): boolean =>
+      identitySources(value, { acrossRetyping: false }).every((leaf) => {
+        if (leaf.k === "array") return leaf.items.every((item) => (item.k === "spread" ? holdsMade(item.value, each) : each(item.value)))
+        const callback = leaf.k === "libCall" && builtinCallOf(leaf)?.ref.member === "map" ? leaf.args[0] : undefined
+        return callback?.k === "lambda" && lambdaReturns(callback).every(each)
+      })
+    /** Whether the program makes `value` and all that is in it. */
+    const isWhollyMade = (value: TsirExpr): boolean => {
+      const own = unaliased(value.type, decls)
+      if (holdsNothing(own, decls)) return true
+      if (own.k === "array" && !holdsNothing(own.elem, decls)) return holdsMade(value, isWhollyMade)
+      return isMade(value) && (own.k === "array" || (own.k === "map" && holdsNothing(own.value, decls)))
+    }
+    const judgeKind = ({ value, asks }: KindAsked, span: SourceSpan): void => {
+      const answers = kindAnswers(value.type, asks, decls, (record) => classes.has(record.id))
+      if (answers.length === 0 || (asks === "flat" ? holdsMade(value, isMade) : isMade(value))) return
+      for (const answer of answers) {
+        if (answer.k === "assumed") relyOnKind(span, ASKED_BY[asks], describeType(answer.type, decls), answer.is)
+        else report(`${ASKED_BY[asks]} of ${describeValue(value)}: ${PLAIN_NAMES[answer.of]} has the type \`${allFields(answer.record).length === 0 ? "{}" : answer.record.name}\` as it is, and the model answers as for an object. A parameter of the type \`unknown\` holds which kind of value it is (spec 007 §6)`)
+      }
+    }
+    for (const { value, to } of sitesOf(decl)) {
+      const given = kindsGivenUp(value.type, to, decls)
+      if (given.length > 0 && !isWhollyMade(value)) for (const { type, is } of given) relyOnKind(value.span, "what an `unknown` holds", describeType(type, decls), is)
+    }
     // One total walk: every reflective call and every spread construction,
     // in every position (T-P0-38).
     visit({
@@ -2122,20 +2170,18 @@ export function analyzeExactness(
         if (indexed !== undefined) check(indexed, false, "`Array.from`, which reads each index below the `length`,")
         if (expr.k === "libCall" && formOfValue(expr.form)?.seesHiddenKeys === true) {
           const object = expr.args[0]!
-          if (!makesPlainObject(object) && !(object.k === "var" && kept().has(String(object.ref)))) {
+          if (!keeps(object)) {
             report(`\`Object.hasOwn\` of ${describeValue(object)}: it may have an own key that is not enumerable, which \`Object.hasOwn\` sees and the model does not hold. The call is accepted for an object that a literal or \`Object.fromEntries\` makes here and that is only read: by key, or by \`Object.keys\`, \`values\`, \`entries\` and \`hasOwn\` (spec 007 R-Exact)`)
           }
         }
-        const tested = expr.k === "typeTest" ? testedRecordMember(expr, decls) : undefined
-        if (tested !== undefined) {
-          direct.push({
-            decl,
-            span: expr.span,
-            note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): ${tested.test} is decided by the static type, so a value typed \`${tested.record}\` is an object record, never an array, a function, a \`Date\` or a primitive that holds its fields (spec 007 §6)`,
-          })
-        }
+        for (const asked of kindsAsked(expr)) judgeKind(asked, expr.span)
+        const dated = expr.k === "typeTest" && expr.op === "instanceof" ? recordOf(recordMemberType(expr.arg.type, decls), decls) : undefined
+        if (dated !== undefined) relyOnKind(expr.span, "`instanceof Date`", dated.name, "an object record, never an array, a function, a `Date` or a primitive that holds its fields")
         if (expr.k === "spreadUpdate") for (const site of updateSites(expr)) check(site.value, false, "spread construction", site)
         if (expr.k === "spreadMerge") for (const site of mergeSites(expr, decls)) check(site.value, false, "spread construction", site)
+      },
+      stmt: (stmt) => {
+        for (const asked of testedBy(stmt)) judgeKind(asked, asked.value.span)
       },
     })
   }

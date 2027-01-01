@@ -238,7 +238,7 @@ describe("TSIR carries the ownership facts and the realm assumptions", () => {
 })
 
 describe("corpus census of the wired passes (fixtures/apps)", () => {
-  it("no fixtures/apps declaration is refused by an ownership pass; exactly two rely on realm assumption 6", async () => {
+  it("no fixtures/apps declaration is refused by an ownership pass; two spreads rely on realm assumption 6, and the questions about the kind of a value", async () => {
     const result = await extractProgram("tsconfig.json", { repoRoot: resolve(repositoryRoot(), "fixtures") })
     const ownershipCodes = new Set(["TSL-E300", "TSL-E301", "TSL-E304", "TSL-E305", "TSL-E306", "TSL-E307"])
     // The explicit stacks of iterative-role-names were the last two (TSL-E304, their `Set<Role>` keyed by object
@@ -246,15 +246,21 @@ describe("corpus census of the wired passes (fixtures/apps)", () => {
     expect(result.outcomes.filter((o) => o.codes.some((c) => ownershipCodes.has(String(c)))).map((o) => [o.decl, o.codes])).toEqual([])
     // R-Exact is enforced and finds nothing (T-P3-08 found these two, H-12).
     expect(result.exactnessFindings).toEqual([])
-    // The owner's decision (H-12 option b): the two spreads stay extracted,
-    // each with ONE located reliance on a:realm.6, and nothing else relies on it.
-    expect(result.realmReliances.map((r) => [r.decl, r.id, `${r.span.file}:${r.span.line}:${r.span.column}`])).toEqual([
-      ["v:apps/payment-service.ts#withStoredReceipt", "a:realm.6.withStoredReceipt.1", "apps/payment-service.ts:77:6"],
-      ["v:apps/simplify-policy.ts#simplify", "a:realm.6.simplify.1", "apps/simplify-policy.ts:109:12"],
+    // The owner's decision (H-12 option b): the two spreads stay extracted, each with ONE located reliance on a:realm.6. So has each question about the
+    // kind of a value that a caller gives (T-P6-843): `typeof` and `Array.isArray` of a union or a record, and a list or a dictionary that becomes an `unknown`.
+    const at = (file: string, name: string, n: number, line: number, column: number) => [`v:apps/${file}.ts#${name}`, `a:realm.6.${name}.${n}`, `apps/${file}.ts:${line}:${column}`]
+    const spreads = [at("payment-service", "withStoredReceipt", 1, 77, 6), at("simplify-policy", "simplify", 1, 109, 12)]
+    const relied = result.realmReliances.map((r) => [r.decl, r.id, `${r.span.file}:${r.span.line}:${r.span.column}`])
+    expect(relied).toEqual([
+      at("field-path-project", "project", 1, 130, 18), at("field-path-project", "projectRec", 1, 99, 24), at("field-path-project", "projectRec", 2, 99, 55),
+      at("field-path-project", "projectRec", 3, 118, 28), at("field-path-project", "projectRec", 4, 120, 16), spreads[0],
+      at("simplify-policy", "flattenAllOf", 1, 75, 29), at("simplify-policy", "flattenAnyOf", 1, 88, 29), spreads[1],
+      at("simplify-policy", "simplify", 2, 116, 25), at("simplify-policy", "simplify", 3, 123, 25),
+      at("unknown-questions", "forgotten", 1, 111, 117), at("unknown-questions", "plain", 1, 107, 79), at("unknown-questions", "plain", 2, 107, 106), at("unknown-questions", "stillPlain", 1, 108, 72),
     ])
-    for (const r of result.realmReliances) {
-      const module = result.program.modules.find((m) => r.decl.includes(`:${m.path}#`))
-      expect(module?.assumptions.filter((a) => a.id.startsWith("a:realm.6.")).map((a) => a.id)).toEqual([r.id])
-    }
+    const entries = result.program.modules.flatMap((m) => m.assumptions.filter((a) => a.id.startsWith("a:realm.6.")))
+    expect(entries.map((a) => a.id).sort()).toEqual(relied.map(([, id]) => id!).sort())
+    const isSpread = new Set(spreads.map(([, id]) => id))
+    for (const a of entries) expect([a.id, a.note]).toEqual([a.id, expect.stringMatching(isSpread.has(a.id) ? /spread/ : /is decided by the static type| through v:/)])
   }, 120_000)
 })

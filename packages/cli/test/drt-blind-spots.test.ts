@@ -23,14 +23,17 @@ const DIR = "packages/cli/test/fixtures/drt-blind-spots"
 /** The situations that cases of the program can be in. */
 const NUMBERS = ["fraction", "negative-zero", "subnormal", "unsafe-integer"]
 const DRAWN: Readonly<Record<string, readonly string[]>> = {
-  aliases: ["aliases", "key-order", "list-with-keys", ...NUMBERS], orders: ["aliases", "key-order", ...NUMBERS], numbers: NUMBERS, members: ["aliases", "class-member", "list-with-keys", ...NUMBERS],
-  callbacks: ["aliases", "callback", "callback-reads-more", "callback-value-for-void", "class-member", "key-order", "list-with-keys", ...NUMBERS], keys: ["key-order", "undefined-key", ...NUMBERS],
-  "own-keys": ["aliases", "hidden-key", "list-with-keys", "undefined-key", ...NUMBERS],
+  aliases: ["aliases", "key-order", "list-with-keys", "other-kind", ...NUMBERS], orders: ["aliases", "key-order", "other-kind", ...NUMBERS], numbers: NUMBERS, members: ["aliases", "class-member", "list-with-keys", "other-kind", ...NUMBERS],
+  callbacks: ["aliases", "callback", "callback-reads-more", "callback-value-for-void", "class-member", "key-order", "list-with-keys", ...NUMBERS], keys: ["key-order", "other-kind", "undefined-key", ...NUMBERS],
+  kinds: ["aliases", "hidden-key", "key-order", "list-with-keys", "other-kind", ...NUMBERS],
+  "own-keys": ["aliases", "hidden-key", "list-with-keys", "other-kind", "undefined-key", ...NUMBERS],
 }
 
 /** The members that no case can call (T-P6-610). */
 const NOT_RUN: Readonly<Record<string, readonly unknown[]>> = { callbacks: [
   { key: `v:${DIR}/callbacks.ts#Scale.constructor`, exported: true, reason: "no oracle: type Scale has no codec: field by: a function value cannot cross the oracle boundary" },
+], kinds: [
+  { key: `v:${DIR}/kinds.ts#isList`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" },
 ], members: [
   { key: `v:${DIR}/members.ts#Hidden.constructor`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" },
   { key: `v:${DIR}/members.ts#Hidden.off`, exported: false, reason: "not exported: Node cannot call it; it is compared only where a compared function calls it" },
@@ -51,9 +54,9 @@ async function found(name: string, assumed = true): Promise<Record<string, { rea
     if ("unavailable" in oracle) throw new Error(oracle.unavailable)
     const corpus = corpusFunctions([module], REPO)
     const report = await runDrt({
-      functions: corpus.functions.map(({ listKeysAssumed, hiddenNames, ...f }) => ({
+      functions: corpus.functions.map(({ listKeysAssumed, hiddenNames, kindAssumed, ...f }) => ({
         ...f, modulePath: `${REPO}/${DIR}/${name}.node.ts`, ...(assumed || f.assumes === undefined ? {} : { assumes: { writes: false, reads: false } }),
-        ...(!assumed ? { hiddenNames: corpus.literals.get(module.path)?.strings ?? [] } : { ...(listKeysAssumed === undefined ? {} : { listKeysAssumed }), ...(hiddenNames === undefined ? {} : { hiddenNames }) }),
+        ...(!assumed ? { hiddenNames: corpus.literals.get(module.path)?.strings ?? [] } : { ...(kindAssumed === undefined ? {} : { kindAssumed }), ...(listKeysAssumed === undefined ? {} : { listKeysAssumed }), ...(hiddenNames === undefined ? {} : { hiddenNames }) }),
       })),
       codec: corpus.codec, literals: corpus.literals, oracle, modules: [{ path: module.path, tsirHash: "0".repeat(64) }],
       seed: 7, casesPerFunction: 100, timeoutMs: 8000, profile: "test", maxShrinks: 30,
@@ -182,6 +185,21 @@ describe("a situation the generator did not make shows its defect (T-P6-313)", (
       for (const situation of situations) expect(open[name]!.called, name).toContain(CALL_SITUATIONS[situation])
     }
     for (const name of ["length", "answered", "keys", "sum"]) expect(open[name], name).toEqual(none)
+  })
+
+  it("a function, a list or a text in the place of a record (T-P6-843): each function that asks for the kind rests on an entry, and differs without it", { timeout: 900000 }, async () => {
+    const seen = await found("kinds")
+    for (const name of Object.keys(seen).filter((n) => n !== "truth")) expect(seen[name], name).toEqual(none)
+    // No entry is needed where a plain text has the type: the front end refuses the question, and the run finds it in the code of Node.
+    expect(seen["truth"]!.called).toContain(CALL_SITUATIONS["other-kind"])
+    const open = await found("kinds", false)
+    for (const name of ["kind", "list", "inside", "shape", "dictionary", "given", "through", "flat", "truth"]) {
+      expect(open[name]!.divergences, name).toBeGreaterThan(0)
+      expect(new Set(open[name]!.status), name).toEqual(new Set(["confirmed"]))
+      expect(open[name]!.called, name).toContain(CALL_SITUATIONS["other-kind"])
+    }
+    // What a call gives back is the record again, in a list and in a record too.
+    for (const name of ["size", "id", "same", "held", "copied", "isThere", "sum", "sent"]) expect(open[name], name).toEqual(none)
   })
 
   it("a key that is there and holds undefined", { timeout: 900000 }, async () => {

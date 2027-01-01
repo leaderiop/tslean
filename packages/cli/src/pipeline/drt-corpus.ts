@@ -39,11 +39,11 @@ export interface CorpusView {
 
 /** The entries that say what no case may hand in: their note is read, or only their id. */
 const FUNCTION_INPUT = /^a:function-input\.(.*)\.\d+$/
-const OWN_KEYS = /^a:(own-keys|prototype)\.(.*)\.\d+$/
+const OF_A_VALUE = /^a:(own-keys|prototype|realm\.6)\.(.*)\.\d+$/
 
 /** What a comparison with Node reads of the assumptions of a module. The others, and the words of an entry of which only the id is read, decide no case. */
 export const assumptionsOfRun = (assumptions: readonly Assumption[]): readonly Assumption[] =>
-  assumptions.flatMap((a) => (FUNCTION_INPUT.test(a.id) ? [a] : OWN_KEYS.test(a.id) ? [{ ...a, note: "" }] : []))
+  assumptions.flatMap((a) => (FUNCTION_INPUT.test(a.id) ? [a] : OF_A_VALUE.test(a.id) ? [{ ...a, note: "" }] : []))
 
 /** The corpus as the DRT run sees it: every function/constant with its
  * oracle entry, effect summary and TypeScript file. */
@@ -60,7 +60,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   const { oracle } = translating(modules, { root: DEFAULT_LEAN_ROOT })
   const literals = new Map(modules.map((m) => [m.path as string, literalPools(m, codec.types)] as const))
   const assumedKeys = new Set(modules.flatMap((m) => m.assumptions.flatMap((a) => {
-    const at = OWN_KEYS.exec(a.id)
+    const at = OF_A_VALUE.exec(a.id)
     return at === null ? [] : [`${at[1]} v:${m.path}#${at[2]}`]
   })))
   const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [e.made.member])))
@@ -88,6 +88,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       result: e.result,
       throws: e.throws,
       ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions([key, ...(maker === undefined ? [] : [maker.id])], byId, assumed) }),
+      ...(assumedKeys.has(`realm.6 ${key}`) || (maker !== undefined && assumedKeys.has(`realm.6 ${maker.id}`)) ? { kindAssumed: true as const } : {}),
       // The worker of an Effect program defines no hidden key.
       ...ownKeysOf([key, ...(maker === undefined ? [] : [maker.id])], assumedKeys, e.effect === undefined && holdsOpenObject(e.params, codec.types) ? (literals.get(e.module)?.strings ?? []) : undefined),
       refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),

@@ -1,4 +1,5 @@
 import type { HiddenKeys } from "./own-keys.ts"
+import type { DisguisedAs } from "./other-kind.ts"
 import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -128,6 +129,8 @@ export interface TsCall {
   readonly args: readonly unknown[]
   /** Hidden keys of objects in `args`, which the worker adds before the call: no copy keeps one (T-P6-839). */
   readonly hidden?: readonly HiddenKeys[]
+  /** The objects in `args` that the worker hands in as another kind of value with the same fields; the reply has the objects themselves (T-P6-843). */
+  readonly disguised?: readonly DisguisedAs[]
   /** The LAST argument is the list of a REST parameter (`tsir/0.6`, T-CHK-25): the runner calls the export with the list SPREAD
    * (`target(...fixed, ...list)`), as the source's own callers do, not with the list as one value. The reply keeps `args`
    * as given (the list), so the post-state of the arguments is read from the same shape the oracle answers in. */
@@ -801,6 +804,55 @@ async function look(call) {
 }
 const queue = []
 let busy = false
+// The arguments with each object of \`disguised\` as a function, a list or a text that has its fields, and the way back (T-P6-843). What holds such an object
+// is made anew around it, so the arguments of the reply stay as they came. \`plain\` gives for a value of the call the one with the objects themselves.
+function disguise(args, disguised) {
+  const kinds = new Map(disguised.map(({ of, as }) => [of, as]))
+  const real = new Map()
+  const isPlainObject = (v) => Object.getPrototypeOf(v) === Object.prototype
+  const holds = (v) => v !== null && typeof v === "object" && (Array.isArray(v) || v instanceof Map || v instanceof Set || isPlainObject(v))
+  // An object that a constructor of the module has made holds what it was given. One with a slot of its own (a Date, a Promise) is no such object.
+  const isInstance = (v) => v !== null && typeof v === "object" && !holds(v) && Object.prototype.toString.call(v) === "[object Object]"
+  const partsOf = (v) => (v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(Object.getOwnPropertyDescriptors(v)).flatMap((d) => ("value" in d ? [d.value] : [])))
+  // Each holder is made before its parts, so one that holds itself does so again.
+  const copier = (known, standing, enters) => {
+    const copy = (v) => {
+      if (known.has(v)) return known.get(v)
+      if (!enters(v)) return v
+      const made = standing(v)
+      known.set(v, made)
+      if (made instanceof Map) for (const [k, x] of v) made.set(copy(k), copy(x))
+      else if (made instanceof Set) for (const x of v) made.add(copy(x))
+      else if (isInstance(v)) for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(v))) Object.defineProperty(made, k, "value" in d ? { ...d, value: copy(d.value) } : d)
+      else if (typeof made !== "string") {
+        // The \`length\` of a list stands already: the list is filled up to it, since no list of a caller has an empty place.
+        for (const [k, x] of Object.entries(v)) if (k === "length" && Array.isArray(made)) while (made.length < x) made.push(undefined)
+        else Object.defineProperty(made, k, { value: copy(x), writable: true, enumerable: true, configurable: true })
+        if (Array.isArray(v)) made.length = v.length
+      }
+      return made
+    }
+    return copy
+  }
+  const like = (v) => (Array.isArray(v) ? [] : v instanceof Map ? new Map() : v instanceof Set ? new Set() : Object.create(Object.getPrototypeOf(v)))
+  const given = copier(new Map(), (v) => {
+    const as = kinds.get(v)
+    const stands = as === undefined ? like(v) : as === "text" ? "x".repeat(v.length) : as === "function" ? () => undefined : []
+    if (as !== undefined && as !== "text") real.set(stands, v)
+    return stands
+  }, holds)
+  // A value that holds none of them stays the very value that the call gave.
+  const reaches = (v) => {
+    const met = new Set([v])
+    for (const x of met) {
+      if (real.has(x)) return true
+      if (holds(x) || isInstance(x)) for (const part of partsOf(x)) met.add(part)
+    }
+    return false
+  }
+  const plain = (v) => (reaches(v) ? copier(new Map(real), like, (x) => holds(x) || isInstance(x))(v) : v)
+  return { args: args.map(given), plain }
+}
 async function drain() {
   if (busy) return
   busy = true
@@ -832,6 +884,7 @@ async function drain() {
       let object, before
       const ours = new Set()
       let isMade = call.objects === undefined
+      const disguised = call.disguised === undefined ? undefined : disguise(call.args, call.disguised)
       try {
         if (!isMade) await during(call.id, () => makeObjects(call.args, call.objects, ours))
         for (const { of, names, value } of call.hidden ?? []) for (const name of names) Object.defineProperty(of, name, { value, writable: true, enumerable: false, configurable: true })
@@ -842,7 +895,7 @@ async function drain() {
           else if (typeof target !== "function") outcome = { runner: "not-callable", message: "export " + JSON.stringify(call.exportName) + " is not a function" }
           else {
             // A rest call spreads its list (T-CHK-25); an ill-typed case's placeholder (not a list) is passed as it is.
-            const args = argumentsOf(call, got, erased)
+            const args = argumentsOf(disguised === undefined ? call : { ...call, args: disguised.args }, got, erased)
             const r = during(call.id, () => target(...(call.rest === true ? spreadLast(args) : args)))
             outcome = { ok: true, value: call.async ? await r : r }
           }
@@ -851,6 +904,7 @@ async function drain() {
           else if (thrown instanceof Error) outcome = { ok: false, error: errorInfo(thrown) }
           else outcome = { ok: false, value: thrown }
         }
+        if (disguised !== undefined && "value" in outcome) outcome.value = disguised.plain(outcome.value)
         if (clockRead) outcome.clockRead = true
         if (call.drops === true && outcome.ok === true && outcome.value !== undefined) outcome = { ...outcome, value: undefined, dropped: true }
         const written = before === undefined ? undefined : changedAt(before, pictureOf(object))

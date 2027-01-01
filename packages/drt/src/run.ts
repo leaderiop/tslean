@@ -79,6 +79,9 @@ export interface DrtFunction {
   /** The texts that the module writes: each may be a hidden own key of an object that takes any key. Absent: no parameter holds such an object, or an
    * entry assumes that it has none (`a:own-keys.<name>.<n>`, `a:prototype.<name>.<n>`). */
   readonly hiddenNames?: readonly string[]
+  /** An entry of the report assumes of which kind a value is that is handed in (`a:realm.6.<name>.<n>`, T-P6-843), so no case hands in a function, a list or
+   * a text for a record or a dictionary. Absent: nothing is assumed. */
+  readonly kindAssumed?: true
   /** The module export Node calls (the oracle entry's `exportName`): a monomorphized instance `f__<key>` is run through its
    * generic's export (`f`, or `default`; `tsir/0.11`, T-P4-17): the module exports no `f__<key>`, and type arguments are
    * erased, so the generic called with the instance's arguments is the instance. Absent: `name`. */
@@ -625,7 +628,7 @@ const isVoid = (ty: TsirType, codec: ValueCodec): boolean => {
  * because the canonical encoding gives the string "NaN" and the number NaN
  * distinct spellings (EL-COMP-009 §3). */
 export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall {
-  const { args, situations, hidden } = calledWith(fn, c, codec)
+  const { args, situations, hidden, disguised } = calledWith(fn, c, codec)
   return {
     exportName: fn.exportName ?? fn.name,
     kind: fn.kind,
@@ -638,6 +641,7 @@ export function nodeCall(fn: DrtFunction, c: DrtCase, codec: ValueCodec): TsCall
     ...(situations.includes("callback-writes") ? { callbacksAlso: "write" } : situations.includes("callback-reads-more") ? { callbacksAlso: "read-more" } : {}),
     args,
     ...(hidden === undefined ? {} : { hidden }),
+    ...(disguised === undefined ? {} : { disguised }),
   }
 }
 

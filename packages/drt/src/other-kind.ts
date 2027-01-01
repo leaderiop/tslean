@@ -1,0 +1,54 @@
+import type { TsirType, TypeTable } from "@ts-lean/tsir"
+
+/* T-P6-843: a value of another kind than the model takes it for. TypeScript gives a record type to a function, a list or a text that has the fields, and
+ * the model answers `typeof`, `Array.isArray` and a truth test by the type. A request has a record, and a case may hand in one of the others for it. */
+
+export type OtherKind = "function" | "list" | "text"
+
+/** An object of a call that the worker hands in as another kind of value with the same fields, since no copy keeps a function. */
+export interface DisguisedAs {
+  readonly of: object
+  readonly as: OtherKind
+}
+
+/** A member that a function or a list has of its own accord: an object with such a field is no function with the field added to it. */
+const isBuiltInMember = (name: string): boolean => name in Function.prototype || name in Array.prototype || name === "__proto__"
+
+/** The longest text that stands for its `length`. */
+const LONGEST = 1000
+
+/** Whether nothing of an argument can be in a value of `type`: no answer has to be read back. */
+const isPlain = (type: TsirType): boolean => type.k === "num" || type.k === "str" || type.k === "bool" || type.k === "bigint" || type.k === "void" || (type.k === "option" && isPlain(type.some))
+
+/** How each of `records` is handed in where TypeScript lets a caller do so; a record with a field that is a member of every function and list stays one.
+ * `turn` chooses between the kinds. */
+export function disguises(records: Iterable<object>, result: TsirType, turn: number): readonly DisguisedAs[] {
+  return [...records].flatMap((of): DisguisedAs[] => {
+    const entries = Object.entries(of)
+    const [only] = entries
+    // `{ readonly length: number }` is the type of a text and of a list as they are.
+    if (only !== undefined && entries.length === 1 && only[0] === "length") {
+      const fits = typeof only[1] === "number" && Number.isInteger(only[1]) && only[1] >= 0 && only[1] <= LONGEST && !Object.is(only[1], -0)
+      return fits ? [{ of, as: turn % 2 === 0 && isPlain(result) ? "text" : "list" }] : []
+    }
+    // A type with optional fields alone takes a value that has one of them, and no other one.
+    if (entries.length === 0 || Object.getPrototypeOf(of) !== Object.prototype || entries.some(([name]) => isBuiltInMember(name))) return []
+    return [{ of, as: turn % 2 === 0 ? "function" : "list" }]
+  })
+}
+
+/** The dictionaries in `args`, each once: a function and a list with the keys have that type as well. Only the parameter itself is looked at, or what a list holds. */
+export function dictionariesIn(args: readonly unknown[], params: readonly TsirType[], types: TypeTable): readonly object[] {
+  const found = new Set<object>()
+  const open = args.map((arg, i) => [arg, params[i]!] as const)
+  for (let next = open.pop(); next !== undefined; next = open.pop()) {
+    const [value, type] = next
+    if (value === null || typeof value !== "object" || found.has(value)) continue
+    const decl = type.k === "ref" ? types.decl(type.decl) : undefined
+    if (type.k === "option") open.push([value, type.some])
+    else if (decl?.k === "alias") open.push([value, decl.target])
+    else if (type.k === "array" && Array.isArray(value)) for (const part of value) open.push([part, type.elem])
+    else if (type.k === "map" && type.plain === true) found.add(value)
+  }
+  return [...found]
+}

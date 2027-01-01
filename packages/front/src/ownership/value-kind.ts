@@ -1,0 +1,197 @@
+import { alignFunctionParams, allFields, fieldValueType, isUnknownType, pushAll, recordsOf, resolveDecl, typeKey, typeTable, unaliased, type DeclTable, type ObjectSource, type RecordDecl, type TsirExpr, type TsirField, type TsirStmt, type TsirType } from "@ts-lean/tsir"
+import { builtinCallOf } from "@ts-lean/tsir/builtins"
+import { partsDeclared, partsWithin } from "../unknown-holders.ts"
+
+/* What kind of value has a type (T-P6-843, EL-COMP-007 §6).
+ *
+ * The model answers `typeof o`, `Array.isArray(o)`, a truth test and `xs.flat()` by the type of the value. JavaScript asks the value, and TypeScript gives a
+ * type to values of every kind: `{ readonly length: number }` to a text, `{ readonly id: number }` to `Object.assign([1], { id: 1 })`. So the type is no
+ * answer by itself. Where an ordinary text, number, list or function has the type as it is, the question is refused. Where one has it only after something
+ * was added to it, the answer is assumed at the question. */
+
+/** What is asked of a value. */
+export type KindQuestion = "typeof" | "isArray" | "truth" | "flat"
+
+export interface KindAsked {
+  readonly value: TsirExpr
+  readonly asks: KindQuestion
+}
+
+export const ASKED_BY: Readonly<Record<KindQuestion, string>> = { typeof: "`typeof`", isArray: "`Array.isArray`", truth: "a truth test", flat: "`flat`" }
+
+/** One value of each kind that is no ordinary object, as the program gets it without doing anything to it. */
+const PLAIN = { text: "", number: 0, boolean: false, bigint: 0n, list: [], function: () => undefined } as const
+type PlainKind = keyof typeof PLAIN
+
+/** The kinds for which the answer is another one than for an object. A text, a number, a boolean and a bigint can be false. */
+const OTHER_ANSWER: Readonly<Record<KindQuestion, readonly PlainKind[]>> = {
+  typeof: ["text", "number", "boolean", "bigint", "function"],
+  isArray: ["list"],
+  truth: ["text", "number", "boolean", "bigint"],
+  // The translator refuses the call where a plain list has the type (T-P6-642).
+  flat: [],
+}
+
+/** The value whose truth is asked where `e` is a test: of `a && b` and `a || b` that of `b`, and `a` is asked where the operator stands. */
+const tested = (e: TsirExpr): KindAsked[] => (e.k === "logic" && e.op !== "nullish" ? tested(e.r) : [{ value: e, asks: "truth" }])
+
+/** What `expr` asks of the kinds of its operands. */
+export function kindsAsked(expr: TsirExpr): readonly KindAsked[] {
+  switch (expr.k) {
+    case "typeTest":
+      return expr.op === "typeof" || expr.op === "isArray" ? [{ value: expr.arg, asks: expr.op }] : []
+    case "not":
+      return tested(expr.arg)
+    case "logic":
+      return expr.op === "nullish" ? [] : tested(expr.l)
+    case "cond":
+      return tested(expr.test)
+    case "spreadMerge":
+      return testsOf(expr.sources)
+    case "libCall":
+      return builtinCallOf(expr)?.ref.member === "flat" && expr.receiver !== null ? [{ value: expr.receiver, asks: "flat" }] : []
+    default:
+      return []
+  }
+}
+const testsOf = (sources: readonly ObjectSource[]): KindAsked[] => sources.flatMap((source) => (source.k === "when" ? [...tested(source.test), ...testsOf(source.then), ...testsOf(source.else)] : []))
+
+/** The values whose truth a statement asks. */
+export const testedBy = (stmt: TsirStmt): readonly KindAsked[] => (stmt.k === "if" ? tested(stmt.cond) : stmt.k === "loop" && stmt.cond !== null ? tested(stmt.cond) : [])
+
+/** Whether `type` has a place for the value `held` of the member `name`. */
+function takes(type: TsirType, held: unknown, decls: DeclTable): boolean {
+  const own = unaliased(type, decls)
+  if (own.k === "option") return takes(own.some, held, decls)
+  const union = resolveDecl(own, decls)
+  if (union?.k === "typeofUnion") return union.members.some((member) => takes(member, held, decls))
+  switch (own.k) {
+    case "num":
+      return typeof held === "number"
+    case "str":
+      return typeof held === "string"
+    // `[1, 2]` has the `length` 2.
+    case "lit":
+      return typeof held === typeof own.value
+    case "fn":
+      return typeof held === "function"
+    case "bool":
+    case "bigint":
+    case "undef":
+    case "null":
+    case "void":
+    case "array":
+    case "tuple":
+    case "map":
+    case "set":
+      return false
+    default:
+      // An empty record (`object`, `{}`) and a type without a model take a function.
+      return union?.k === "record" ? fits(union, typeof held === "function" ? PLAIN.function : held, decls) : union === undefined
+  }
+}
+
+const memberOf = (value: unknown, name: string): unknown => (Object(value) as Readonly<Record<string, unknown>>)[name]
+/** Whether TypeScript gives the record's type to the plain `value`: each field that has to be there is a member of it. A type with optional fields alone
+ * needs one of them. A function has `arguments` and `caller` too, which cannot be read. */
+function fits(record: RecordDecl, value: unknown, decls: DeclTable): boolean {
+  const fields = allFields(record)
+  const held = (field: TsirField): boolean => field.name in Object(value)
+  return fields.every((field) => (held(field) ? takes(fieldValueType(field), memberOf(value, field.name), decls) : field.optional)) && (fields.length === 0 || fields.some(held))
+}
+
+export type KindAnswer =
+  /** A plain value of the kind `of` has the type `type`. */
+  | { readonly k: "refused"; readonly of: PlainKind; readonly record: RecordDecl }
+  /** What has to hold of each value of the type. */
+  | { readonly k: "assumed"; readonly type: TsirType; readonly is: string }
+
+const AS_RECORD = "an object record, never an array, a function, a `Date` or a primitive that holds its fields"
+const AS_DICTIONARY = "a plain object, never an array or a function that has its keys"
+const AS_LIST = "an array, never a function or another object that has the members of one"
+const AS_COLLECTION = "an object, never an array or a function that has its members"
+
+/** What the answer to `asks` of a value of `type` rests on. `isOfClass`: the record of a class, whose methods it leaves out. */
+export function kindAnswers(type: TsirType, asks: KindQuestion, decls: DeclTable, isOfClass: (record: RecordDecl) => boolean): readonly KindAnswer[] {
+  const own = unaliased(type, decls)
+  const assumed = (is: string): readonly KindAnswer[] => [{ k: "assumed", type: own, is }]
+  if (own.k === "option") return kindAnswers(own.some, asks, decls, isOfClass)
+  // Of a list `flat` asks each element.
+  if (asks === "flat" && (own.k === "array" || own.k === "tuple")) return (own.k === "array" ? [own.elem] : own.elems).flatMap((elem) => elementAnswers(elem, decls))
+  const decl = resolveDecl(own, decls)
+  if (decl?.k === "typeofUnion") return decl.members.flatMap((member) => kindAnswers(member, asks, decls, isOfClass))
+  const records = recordsOf(own, decls)
+  if (records.length > 0) {
+    for (const record of records) {
+      const kinds = OTHER_ANSWER[asks].filter((kind) => !isOfClass(record) && fits(record, PLAIN[kind], decls))
+      // `object` and `{}` are one record here, and only the second takes a text.
+      const of = kinds.find((kind) => kind === "function" && allFields(record).length === 0) ?? kinds[0]
+      if (of !== undefined) return [{ k: "refused", of, record }]
+    }
+    // Every primitive is a `{}`, and a `{}` has any type whose fields are all optional. No other one gets to a primitive without a cast.
+    return asks === "truth" && records.every((record) => allFields(record).some((field) => !field.optional)) ? [] : assumed(AS_RECORD)
+  }
+  if (asks === "truth") return []
+  switch (own.k) {
+    case "map":
+      return assumed(own.plain === true ? AS_DICTIONARY : AS_COLLECTION)
+    case "set":
+      return assumed(AS_COLLECTION)
+    case "array":
+    case "tuple":
+      return assumed(AS_LIST)
+    default:
+      return []
+  }
+}
+
+/** What `flat` rests on for an element: a list is taken apart, and everything else stays. */
+function elementAnswers(elem: TsirType, decls: DeclTable): readonly KindAnswer[] {
+  const own = unaliased(elem, decls)
+  return own.k === "option" ? elementAnswers(own.some, decls) : kindAnswers(own, "isArray", decls, () => true)
+}
+
+/** The lists and the plain objects that a value of `from` holds, itself among them, which are an `unknown` at `to`. The model makes an `unknown` of each by
+ * its type, and every question about that value gets the same answer. A record, a tuple, a `Map` and a `Set` have no such conversion (TSL-E512). */
+export function kindsGivenUp(from: TsirType, to: TsirType, decls: DeclTable): readonly { readonly type: TsirType; readonly is: string }[] {
+  const found = new Map<string, { readonly type: TsirType; readonly is: string }>()
+  const met = new Set<string>()
+  const open: (readonly [TsirType, TsirType])[] = [[from, to]]
+  for (let next = open.pop(); next !== undefined; next = open.pop()) {
+    const [src, dst] = [unaliased(next[0], decls), unaliased(next[1], decls)]
+    const key = `${typeKey(src, true)}\n${typeKey(dst, true)}`
+    if (met.has(key) || typeKey(src, true) === typeKey(dst, true)) continue
+    met.add(key)
+    const all = (sources: readonly TsirType[], targets: readonly TsirType[]): void => pushAll(open, sources.flatMap((source) => targets.map((target) => [source, target] as const)))
+    const given = resolveDecl(src, decls)
+    const taken = resolveDecl(dst, decls)
+    if (isUnknownType(dst)) {
+      if (src.k === "array" || (src.k === "map" && src.plain === true)) found.set(typeKey(src), { type: src, is: src.k === "array" ? AS_LIST : AS_DICTIONARY })
+      pushAll(open, (src.k === "ref" ? partsDeclared(typeTable(decls).decl(src.decl)) : src.k === "fn" ? [] : partsWithin(src)).map((part) => [part, dst] as const))
+    } else if (src.k === "option") open.push([src.some, dst])
+    else if (dst.k === "option") open.push([src, dst.some])
+    else if (given?.k === "typeofUnion") all(given.members, [dst])
+    else if (taken?.k === "typeofUnion") all([src], taken.members)
+    else if (src.k === "fn" && dst.k === "fn") {
+      // The caller hands its own values to the function.
+      pushAll(open, alignFunctionParams(src, dst).map((pair) => [pair.dst, pair.src] as const))
+      open.push([src.result, dst.result])
+    } else if (src.k === "map" && dst.k === "map") open.push([src.key, dst.key], [src.value, dst.value])
+    else if (src.k === "lib" && dst.k === "lib") pushAll(open, src.args.flatMap((arg, i) => (dst.args[i] === undefined ? [] : [[arg, dst.args[i]] as const])))
+    else if ((src.k === "array" || src.k === "tuple" || src.k === "set") && (dst.k === "array" || dst.k === "tuple" || dst.k === "set")) {
+      if (src.k === "tuple" && dst.k === "tuple") pushAll(open, src.elems.flatMap((elem, i) => (dst.elems[i] === undefined ? [] : [[elem, dst.elems[i]] as const])))
+      else all(partsWithin(src), partsWithin(dst))
+    } else for (const source of recordsOf(src, decls)) for (const target of recordsOf(dst, decls)) {
+      for (const field of allFields(source)) for (const slot of allFields(target)) if (field.name === slot.name) open.push([fieldValueType(field), fieldValueType(slot)])
+    }
+  }
+  return [...found.values()]
+}
+
+/** Whether `type` says of no value, or part of one, that it is a list, an object or a function: an `unknown` holds which one it is. */
+export function holdsNothing(type: TsirType, decls: DeclTable): boolean {
+  const own = unaliased(type, decls)
+  return isUnknownType(own) || ["num", "str", "bool", "bigint", "lit", "undef", "null"].includes(own.k) || (own.k === "option" && holdsNothing(own.some, decls))
+}
+
+export const PLAIN_NAMES: Readonly<Record<PlainKind, string>> = { text: "a text", number: "a number", boolean: "a boolean", bigint: "a bigint", list: "a list", function: "a function" }

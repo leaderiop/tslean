@@ -16,6 +16,7 @@
     "aliases.ts",
     "callbacks.ts",
     "keys.ts",
+    "kinds.ts",
     "members.ts",
     "numbers.ts",
     "orders.ts",
