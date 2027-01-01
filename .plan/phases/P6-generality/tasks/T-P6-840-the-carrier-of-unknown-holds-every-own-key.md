@@ -50,6 +50,7 @@ In `TsLean.Unknown` a list carries its further own keys, and an object says whic
    3. *What the carrier still does not hold:* a function with fields, a getter, a symbol key, a hole in a list. One row each, with an entry, a refusal or the right answer. T-P6-843 sends people from `object` to `unknown`; check with its author that this is right for a function with fields and a list with fields.
    4. *The three proof files* are repaired with statements that name the wider values. No statement gets weaker without a line in the change note that says what it no longer says.
    5. *drt* draws further and hidden keys for every `unknown` parameter. The comparison of qadi and the four theorems of `getByPath` run with them.
+   6. *From the landing of T-P6-839:* where a value gets to an `in` and to a read by key, its entry `a:prototype.<name>.<n>` says that a hidden key breaks every claim that rests on that `in`. It breaks the read by key too. Name both, and put the sentence last, after what each of the two needs of the prototype.
 4. Start after the merge of T-P6-450, which changes `packages/tsir/src/value.ts` too.
 
 T-P6-828 stands on the same carrier and comes after this task.
