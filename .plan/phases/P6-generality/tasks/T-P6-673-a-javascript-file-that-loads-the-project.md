@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/front/src/lower/unread-code.ts"
   - "packages/front/src/extract.ts"
+  - "tests/import-layers.test.ts"
+  - ".plan/mutation-scope.json"
   - "packages/front/src/lower/loads-the-project.ts"
   - "packages/front/src/imported-files.ts"
   - "spec/components/008-tsl-diagnostics.md"
