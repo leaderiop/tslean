@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it, vi } from "vitest"
-import { canSpoil, DECLARED, declaredList, startViews } from "../scripts/lib/declared-inputs.mjs"
+import { canSpoil, DECLARED, declaredList, HELD, keysOf, startViews } from "../scripts/lib/declared-inputs.mjs"
 import { FIRST_RED, readRecord, redOutputsOf, SKIPPED, worktree } from "../scripts/lib/test-record.mjs"
 import { commit, DATA, environment, GIT, LEAF, linux, out, pathWithTools, put, REPO, root, shape, start, store, test, useRepository } from "./support/reuse-repository.ts"
 
@@ -74,6 +74,43 @@ describe("the declarations", () => {
   })
 })
 
+describe.runIf(linux)("what the system says about walls is in the key of who read the code of the wall and looked for its program (T-P6-823)", () => {
+  const WALLED = "packages/p/src/wall.ts"
+  it.each([["no declaration", {}], ["a declaration", { [DATA]: { waives: ["reads how busy the machine is (/proc/loadavg)"] } }]])("%s: a new text there makes it run, and a file that comes", async (_, table) => {
+    const [setting, other] = ["setting", "other"].map((name) => path.join(path.dirname(store), `held-${name}`)) as [string, string]
+    put(WALLED, "export {}\n")
+    writeFileSync(setting, "1")
+    const body = (program: string): void => test(DATA, `  fs.readFileSync("${WALLED}")\n  expect(fs.existsSync("/usr/bin/${program}")).toBeTypeOf("boolean")`)
+    body("bwrap")
+    const how = { select: only(DATA), declared: { ...table, [HELD]: [{ read: [WALLED, "/bwrap"], holds: [setting, other] }] } } as never
+    const [ran, reused] = [{ reused: [], alone: [DATA] }, { vitest: [], reused: [DATA], alone: [] }]
+    expect(shape(await start(how)).alone).toEqual([DATA])
+    expect(shape(await start(how))).toMatchObject(reused)
+    writeFileSync(setting, "2")
+    expect(shape(await start(how))).toMatchObject(ran)
+    writeFileSync(setting, "1")
+    expect(shape(await start(how)), "the record of the first text").toMatchObject(reused)
+    writeFileSync(other, "1")
+    expect(shape(await start(how))).toMatchObject(ran)
+    rmSync(other)
+    expect(shape(await start(how))).toMatchObject(reused)
+    // Who does not look for the program is not concerned.
+    body("no-such-program")
+    await start(how)
+    writeFileSync(setting, "3")
+    expect(shape(await start(how))).toMatchObject(reused)
+  })
+
+  it("the tests of the wall are among them, and each limit without which there is none", () => {
+    const file = "packages/cli/test/kept-library.test.ts"
+    const marks = (looks: string[]) => JSON.stringify(keysOf(worktree(REPO), "shared", undefined).marks({ file, looks, lists: [] }))
+    const wall = marks(["/usr/bin/bwrap", "packages/cli/src/lean/wall.ts"])
+    for (const name of ["user", "mnt", "pid", "net", "ipc", "uts", "cgroup"]) expect(wall).toContain(`max_${name}_namespaces`)
+    expect(marks(["packages/cli/src/lean/wall.ts"])).not.toContain("namespaces")
+    expect(marks(["/usr/bin/bwrap"])).not.toContain("namespaces")
+  })
+})
+
 describe.runIf(linux)("a reason that is waived", () => {
   it("gives a key with the list of the tracer; a change of a file on it makes the file run, also when it is red then", async () => {
     test(LEAF, '  fs.readFileSync("/proc/loadavg")\n  expect(leaf).toBe(7)', 'import { leaf } from "../src/leaf.ts"')
@@ -86,23 +123,6 @@ describe.runIf(linux)("a reason that is waived", () => {
     expect(shape(await start({ select: only(LEAF) })).reused, "a file that is not declared has not the key of one that is").toEqual([])
     put("packages/p/src/deep.ts", "export const deep = 8\n")
     expect(shape(await start(how))).toEqual({ vitest: [LEAF], reused: [], alone: [] })
-  })
-
-  it("beside what the record `holds` of the system: a new text there makes the file run, and a file that comes", async () => {
-    const [setting, other] = ["setting", "other"].map((name) => path.join(path.dirname(store), `held-${name}`)) as [string, string]
-    writeFileSync(setting, "1")
-    const how = at(DATA, { waives: ["reads how busy the machine is (/proc/loadavg)"], holds: [setting, other] })
-    const [ran, reused] = [{ reused: [], alone: [DATA] }, { vitest: [], reused: [DATA], alone: [] }]
-    expect(shape(await start(how)).alone).toEqual([DATA])
-    expect(shape(await start(how))).toMatchObject(reused)
-    writeFileSync(setting, "2")
-    expect(shape(await start(how))).toMatchObject(ran)
-    writeFileSync(setting, "1")
-    expect(shape(await start(how)), "the record of the first text").toMatchObject(reused)
-    writeFileSync(other, "1")
-    expect(shape(await start(how))).toMatchObject(ran)
-    rmSync(other)
-    expect(shape(await start(how))).toMatchObject(reused)
   })
 
   it("that a run does not have costs nothing: the file is reused", async () => {

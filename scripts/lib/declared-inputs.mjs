@@ -54,12 +54,20 @@ const TOOLS = [
 ]
 
 /**
- * What decides whether the system lets a wall be made, and what a program behind it may do, beside the kernel and `bwrap`, which are in every key. A record
- * holds for the texts of these files: the limits are those that a test inherits.
+ * What the system says about walls, beside the kernel and `bwrap`, which are in every key: the limits for each namespace that a wall unshares, the switches of Debian and
+ * Ubuntu, AppArmor's text about `bwrap`, SELinux, seccomp, and the limits that a test inherits. With one of the namespaces at 0 there is no wall (T-P6-823).
  */
-const WALL = ["/proc/sys/user/max_user_namespaces", "/proc/sys/user/max_mnt_namespaces", "/proc/sys/kernel/unprivileged_userns_clone", "/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "/proc/sys/kernel/seccomp/actions_avail", "/proc/self/limits"]
+const WALL = [
+  ...["user", "mnt", "pid", "net", "ipc", "uts", "cgroup"].map((name) => `/proc/sys/user/max_${name}_namespaces`),
+  "/proc/sys/kernel/unprivileged_userns_clone", "/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "/etc/apparmor.d/bwrap-userns-restrict", "/sys/fs/selinux/enforce",
+  "/proc/sys/kernel/seccomp/actions_avail", "/proc/self/limits",
+]
+/** A record that `read` a path with each of these ends has what it `holds` in its key, declared or not: a list of such tests by hand would miss the next one. */
+const HELD_BY = [{ read: ["packages/cli/src/lean/wall.ts", "/bwrap"], holds: WALL }]
+/** In a table of declarations: another such list, for a test. */
+export const HELD = Symbol("held")
 
-/** @type {Record<string, { waives: string[], clock?: true, holds?: string[] } | { reads: string[], there?: string[], clock?: true }>} */
+/** @type {Record<string, { waives: string[], clock?: true } | { reads: string[], there?: string[], clock?: true }>} */
 export const DECLARED = {
   "tests/hand-mutants.test.ts": { waives: ["lists the processes of the machine", LOAD] },
   "tests/hand-mutants-answers.test.ts": { waives: ["lists the processes of the machine", LOAD] },
@@ -79,9 +87,7 @@ export const DECLARED = {
   // One row ends a command, and `runCommand` looks for what that had started, by a word of its own. tests/run-command.test.ts: nothing of another command.
   "packages/cli/test/ended-checker.test.ts": { waives: [PROCESSES] },
   // A library looks, while it is built, for the reader of this very test, by a folder that the test made. Behind the wall it must not find it, whoever else runs.
-  "packages/cli/test/lean-wall-reach.test.ts": { waives: [PROCESSES], holds: WALL },
-  // These have a key without a waiver, and whether there is a wall decides what they show. lean-wall-trial.test.ts looks behind mounts, so it runs in every check.
-  ...Object.fromEntries(["lean-wall", "walled-build", "walled-build-twice", "walled-build-without"].map((name) => [`packages/cli/test/${name}.test.ts`, { waives: [], holds: WALL }])),
+  "packages/cli/test/lean-wall-reach.test.ts": { waives: [PROCESSES] },
   "tests/load-flakes.test.ts": { reads: TOOLS },
   // The tracer stops each of its processes at each start and each file, so that `killTree`, which reads /proc and has 5 s, is not fast enough to be judged (T-P6-622).
   "tests/memory-scope.test.ts": { reads: [...TOOLS, "scripts/low.mjs"] },
@@ -126,18 +132,31 @@ function textOf(name) {
   }
 }
 
-/** `keyMaker` for all test files: the keys of the declared ones hold this file too, and what a file `holds`. */
+/** `keyMaker` for all test files: the keys of the declared ones hold this file too, and those of a reader what `HELD_BY` names. */
 export function keysOf(tree, shared, texts, declared = DECLARED) {
-  const [plain, own] = [shared, `${shared}\ndeclarations ${VERSION}`].map((part) => keyMaker(tree, part, texts))
-  const holding = new Map()
-  const of = ({ file }) => {
-    if (!Object.hasOwn(declared, file)) return plain
-    const { holds } = declared[file]
-    if (holds === undefined) return own
-    if (!holding.has(file)) holding.set(file, keyMaker(tree, `${shared}\ndeclarations ${VERSION}\nholds ${JSON.stringify(holds.map((name) => [name, textOf(name)]))}`, texts))
-    return holding.get(file)
+  const held = declared[HELD] ?? HELD_BY
+  const makers = new Map()
+  const of = ({ file, looks }) => {
+    const names = held.filter(({ read }) => read.every((end) => looks.some((name) => name.endsWith(end)))).flatMap(({ holds }) => holds)
+    const isDeclared = Object.hasOwn(declared, file)
+    const which = JSON.stringify([isDeclared, names])
+    if (!makers.has(which)) makers.set(which, keyMaker(tree, [
+      shared,
+      ...(isDeclared ? [`declarations ${VERSION}`] : []),
+      ...(names.length > 0 ? [`held ${JSON.stringify(names.map((name) => [name, textOf(name)]))}`] : []),
+    ].join("\n"), texts))
+    return makers.get(which)
   }
   return Object.assign((record) => of(record)(record), { marks: (record) => of(record).marks(record) })
+}
+
+/** The record of `measure`, whose key says nothing of what `HELD_BY` names: with it. A file that was changed since then has no key. */
+function holding(root, record, { shared, texts }, declared) {
+  if (record.key === null) return record
+  const tree = worktree(root)
+  if (keyMaker(tree, shared, texts)(record) !== record.key) return { ...record, key: null, none: "an input changed after it ran" }
+  const keyOf = keysOf(tree, shared, texts, declared)
+  return { ...record, key: keyOf(record), marks: keyOf.marks(record) }
 }
 
 /** `measure` for all test files. `views()` gives the views, made when the first file needs them; null where there can be none. */
@@ -145,11 +164,11 @@ export async function measureFile({ views, declared = DECLARED, ...options }) {
   const how = Object.hasOwn(declared, options.file) ? declared[options.file] : null
   if (how === null) {
     const record = await measure(options)
-    return record.red === undefined ? record : whatEnds({ ...options, declared }, record)
+    return record.red === undefined ? holding(options.root, record, options, declared) : whatEnds({ ...options, declared }, record)
   }
-  const record = how.reads === undefined ? await measure({ ...options, clock: how.clock !== true, ignores: how.waives.includes(SCRATCH_CHANGED) ? inScratch : undefined }) : await measureInView({ ...options, declared: how, views: views() })
+  const record = how.reads === undefined ? await measure({ ...options, clock: how.clock !== true, ignores: how.waives.includes(SCRATCH_CHANGED) ? inScratch : undefined }) : await measureInView({ ...options, declared: how, table: declared, views: views() })
   if (record.red !== undefined) return whatEnds({ ...options, declared }, record, how.waives === undefined ? undefined : inScratch)
-  return { ...(how.reads === undefined ? waive(options.root, record, how, options) : record), declared: VERSION }
+  return { ...(how.reads === undefined ? waive(options.root, record, how, options, declared) : record), declared: VERSION }
 }
 
 /** The mark of a record that this file made, for one that is written without a measurement. */
@@ -193,10 +212,10 @@ export function declaredList(root, tree, file, { reads, there = [] }, env = proc
 }
 
 /** A record of a traced run with the declared reasons waived: with a key when none is left. */
-function waive(root, record, how, { shared, texts }) {
-  if (record.none !== null && record.none.split("; ").some((reason) => !how.waives.includes(reason))) return record
+function waive(root, record, { waives }, { shared, texts }, declared) {
+  if (record.none !== null && record.none.split("; ").some((reason) => !waives.includes(reason))) return record
   const [looks, lists] = [record.looks, record.lists].map((names) => names.filter((name) => !inScratch(name)))
-  return withKey(root, { ...record, looks, lists }, how, { shared, texts })
+  return withKey(root, { ...record, looks, lists }, { shared, texts }, declared)
 }
 
 /**
@@ -235,9 +254,9 @@ function cameOrWent(root, tree, own, lists, startedAt) {
 }
 
 /** First the texts, then whether one of them changed after the start of the run, as `measure` does. */
-function withKey(root, record, how, { shared, texts }) {
+function withKey(root, record, { shared, texts }, declared) {
   const { file, looks, lists } = record
-  const keyOf = keysOf(worktree(root), shared, texts, { [file]: how })
+  const keyOf = keysOf(worktree(root), shared, texts, declared)
   const key = keyOf({ file, looks, lists })
   const marks = keyOf.marks({ file, looks, lists })
   const listed = new Set(lists)
@@ -373,7 +392,7 @@ export function startViews(root, directory, textOf = () => SPOILED) {
  * Runs a file that is declared with `reads` in its view, and returns its record as `measure` does. A skipped test may be one that cannot
  * run in a view: then there is no key.
  */
-async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, kills, limitMs, firstRed }) {
+async function measureInView({ root, file, settings, shared, texts, env = process.env, signal, views, declared, table, kills, limitMs, firstRed }) {
   const harm = harmSince(kills)
   // Before the view is made: it holds the texts of now, and a change after this moment ends the key.
   const startedAt = Date.now()
@@ -413,7 +432,7 @@ async function measureInView({ root, file, settings, shared, texts, env = proces
   const memory = Math.max(run.memory ?? 0, gone.memory ?? 0) || undefined
   // `provedMs`: the second run holds a place as long as the first, so the output names it (T-P6-719).
   const record = { file, counts, ms, provedMs: gone.ms, memory, startedAt, endedAt: Date.now(), root, commit: commitOf(root), self: worktree(root).state(file), none: none.join("; ") || null, key: null, ...list }
-  const keyed = record.none === null ? withKey(root, record, declared, { shared, texts }) : record
+  const keyed = record.none === null ? withKey(root, record, { shared, texts }, table) : record
   const harmed = harm() // the last question: every run is over
   return harmed === null ? keyed : { ...keyed, harmed }
 }

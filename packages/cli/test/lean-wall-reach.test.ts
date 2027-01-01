@@ -12,7 +12,7 @@ await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-472: what the code of a proof library reaches with a wall and without one. In a file of its own, because the run without a wall looks through
  * the processes of the machine (T-P6-594). Its record holds for other processes, as the reader of somebody else here shows, and only for
- * the same settings of the system about walls: `holds` in scripts/lib/declared-inputs.mjs (T-P6-823). The other rows of the wall are in lean-wall.test.ts. */
+ * the same settings of the system about walls: `HELD_BY` in scripts/lib/declared-inputs.mjs (T-P6-823). The other rows of the wall are in lean-wall.test.ts. */
 
 removeScratch()
 afterEach(() => {
