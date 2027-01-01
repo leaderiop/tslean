@@ -20,6 +20,7 @@ touches:
   - "spec/changes/CCR-EL-836.md"
   - "spec/components/001-effect-adapter-matrix.md"
   - "spec/components/011-effect-adapter.md"
+  - "packages/front/test/module-state-package.test.ts"
 kpis: []
 adrs: []
 evidence: []
