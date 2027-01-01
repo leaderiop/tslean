@@ -12,6 +12,9 @@ import { corpusPlace } from "../src/pipeline/corpus-place.ts"
 import type { VerifyTarget } from "../src/pipeline/target.ts"
 import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
 import type { VerifyEvidence } from "../src/pipeline/verify.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLeanJudge")
 
 /* T-P6-424: one `verify` replays each declaration once. One Lean run audits the libraries and reads the theorems; whatever it
  * does not say, leads to the separate runs, which say which library is to blame, and so does whatever it finds, except a theorem that

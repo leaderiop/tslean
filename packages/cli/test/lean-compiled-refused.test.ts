@@ -7,6 +7,9 @@ import { alteredModules } from "../src/lean/judge.ts"
 import { runVerifyPipeline } from "../src/pipeline/verify.ts"
 import { COMPILED, GEN, lean, MAP, removeTemp, said, sources, targetOf, temp, write } from "./support/compiled-files.ts"
 import { removeScratch } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLeanJudge")
 
 /* See `lean-compiled-files.test.ts`: what is refused, and that nothing else is. */
 

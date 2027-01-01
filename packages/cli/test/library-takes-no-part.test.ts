@@ -10,6 +10,9 @@ import { corpusPlace } from "../src/pipeline/corpus-place.ts"
 import type { VerifyTarget } from "../src/pipeline/target.ts"
 import { EMPTY_MANIFEST, runVerifyPipeline } from "../src/pipeline/verify.ts"
 import { FALSE_THEOREM, forging, KERNEL_OK } from "./support/forging-library.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLeanJudge")
 
 /* T-P6-465: what `verify` says of a proof library is read by programs in which the library takes no part. Each library here
  * proves `t`, which is true, and tries to have something else reported: with a macro for the text our program prints, a

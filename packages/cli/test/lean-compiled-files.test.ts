@@ -6,6 +6,9 @@ import type { LeanToolchain } from "../src/lean/index.ts"
 import { runVerifyPipeline } from "../src/pipeline/verify.ts"
 import { COMPILED, GEN, lean, removeTemp, REPO, said, sources, targetOf, temp, write } from "./support/compiled-files.ts"
 import { removeScratch, runCli, tsProject } from "./support/verify-run.ts"
+import { sharedLean } from "../../../tests/support/shared-lean.mjs"
+
+await sharedLean("TsLean", "TsLeanJudge")
 
 /* T-P6-615: a compiled file is what its build made. Lake believes whatever lies there, and a theorem about `f` is about the `f` of that file. */
 removeTemp()
