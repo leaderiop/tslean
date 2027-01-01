@@ -56,6 +56,13 @@ On the main branch no entry excludes them: `a:realm.1` holds, `c:callers` asks f
 ## Decision (coordinator, 2027-01-01)
 The form of T-P6-843: a located entry at every value of a library object type from outside on which a member is used or a question is asked. Its words say in substance: it is made by `Map` itself, so its prototype is `Map.prototype` and it has no own member of that name. The short and the located text of `a:realm.7` for a `Date` are made equal to it. For an interface (`ReadonlyMap`, `ReadonlySet`, `Iterable`, `PromiseLike`, `ArrayLike`) the words say which real object the model takes it for.
 
+**Changed after the table (coordinator, 2027-01-01).** A `Map`, a `Set` and a `Date` get the located entry. A list does not: it would stand at 416 of 956 recorded theorems, and `c:callers` stands there already. `const d = new Date(n); d.getTime()` loses its `a:realm.7`, since the program makes the object. Conditions:
+- The sentence on lists in `c:callers` is exact: the prototype is the `Array.prototype` of this program, and the list has no own member with the name of a built-in one, symbols included (`constructor`, which `map` and `slice` ask for the kind of the new list, and `Symbol.isConcatSpreadable`). It holds for lists inside records, lists, unions and dictionaries, and for what a handed-in function gives back. It no longer speaks of `Map` and `Set`. One test row for each line of the table holds the words against the value.
+- The lines of the report and of the screen for a theorem on `xs.map(f).length === xs.length` are shown to the coordinator.
+- drt never draws such values, and says so by the same entry.
+- The types of Effect (Option, Either, Chunk, HashMap and so on) are looked at: a value from outside can be an object made by hand that type checks. So is a factory from a package.
+- Nothing falls between this task and T-P6-843: dictionaries and records with a function field are named there or here.
+
 ## Instructions
 1. Make the table first and send it to the coordinator before the code. One line for each of `Map`, `Set`, `ReadonlyMap`, `ReadonlySet`, `WeakMap`, `Date`, `Error` and its subclasses, `RegExp`, `Promise`, the typed arrays, a list and a `ReadonlyArray` (a class that extends `Array`; an own `map` or `Symbol.iterator`), `URL`, and whatever else has a model. Each with Node beside it, and which entry excludes the value today.
 2. Classes of the program in the same table: `class A { f() { return 1 } }` and `g(a: A) = a.f()` with a caller's `class B extends A` that has another `f`; a getter in the place of a field; a field to which a `Proxy` gives a changing value.
