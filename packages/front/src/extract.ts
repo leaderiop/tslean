@@ -22,8 +22,7 @@ import { filesAssumption } from "./imported-files.ts"
 import { scriptFilesAssumption } from "./script-files.ts"
 import { silencedErrorRefusals } from "./silenced-errors.ts"
 import { classMembers as classMembersOf, type ClassMembers } from "./class-members.ts"
-import { installedEffectAssumption, installedEffectsIn, type InstalledEffect } from "./adapters/effect-release.ts"
-import { governedRootOf } from "./adapters/effect-types.ts"
+import { filesOfEffect, installedEffectAssumption, installedEffectsIn, type InstalledEffect } from "./adapters/effect-release.ts"
 import { declaredTypesAssumption, declaredTypesIn, filesBelieved, type DeclaredTypes } from "./declared-types.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, classesInSource, reachedInSource } from "./ownership/callers.ts"
@@ -360,7 +359,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       const stating = filesBelieved(files, project, outcomes)
       declaredTypes = declaredTypesIn(project.adapter, stating.files, options.repoRoot)
       // The copies of Effect that the rows rely on (T-P6-804).
-      const ofEffect = new Set([...stating.named].filter((path) => governedRootOf(project.adapter, path) !== undefined))
+      const ofEffect = filesOfEffect(project.adapter, stating.named)
       installedEffect = installedEffectsIn(project, ofEffect)
       const usingEffect = stating.leadingTo(ofEffect)
       classMembers = classMembersOf(files, outcomes)

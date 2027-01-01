@@ -121,12 +121,16 @@ function manifestAt(root: string): { readonly name?: unknown; readonly version?:
   }
 }
 
-/** The copies that results rely on, in the order of their versions. `named`: the declaration files that results lead to. */
-export function installedEffectsIn(loaded: LoadedFiles, named: Iterable<string>): readonly InstalledEffect[] {
+/** Those of `declarationFiles` that are a module of Effect which a row can be in. */
+export const filesOfEffect = (adapter: CheckerAdapter, declarationFiles: Iterable<string>): ReadonlySet<string> =>
+  new Set([...declarationFiles].filter((path) => governedRootOf(adapter, path) !== undefined))
+
+/** The copies that results rely on, in the order of their versions. `ofEffect`: the {@link filesOfEffect} that results lead to. */
+export function installedEffectsIn(loaded: LoadedFiles, ofEffect: ReadonlySet<string>): readonly InstalledEffect[] {
   const roots = new Map<string, string>()
-  for (const path of named) {
-    const governed = governedRootOf(loaded.adapter, path)
-    if (governed !== undefined) roots.set(governed.root, governed.version)
+  for (const path of ofEffect) {
+    const { root, version } = governedRootOf(loaded.adapter, path)!
+    roots.set(root, version)
   }
   if (roots.size === 0) return []
   for (const [root, version] of copiesBeside(loaded, new Set(roots.values()))) roots.set(root, version)
