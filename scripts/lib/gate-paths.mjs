@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { processStart } from "./check-slots.mjs"
-import { CONFIG_ROWS, isPlan } from "./gate-rules.mjs"
+import { CONFIG_ROWS, isPlan } from "./gate-words.mjs"
 import { changesOf, waitsForStress } from "./stress-lane.mjs"
 
 export class Refused extends Error {}

@@ -33,22 +33,16 @@ import path from "node:path"
 import { checkProfile, excludedTests } from "./check-profile.mjs"
 import { MADE_BY_STEP, QUEUED_GENERATORS } from "./generators.mjs"
 import { FIGURE_DOCUMENTS, FIGURE_FILE } from "./qadi-figure.mjs"
-import { STRESS_TESTS } from "./stress-lane.mjs"
+import * as words from "./gate-words.mjs"
+import { ALWAYS, CODE, CONFIG_ROWS, matchesAny, PACKAGES, SHARED } from "./gate-words.mjs"
 
 /** The TSIR of the corpus programs. */
 const GOLDENS = "fixtures/golden/tsir/"
 /** The goldens of the first extractor, beside those in tsir/. */
 const FIRST_GOLDENS = ["elir.json", "map.json", "lean"].map((kind) => `fixtures/golden/*.${kind}`)
 
-export const ALWAYS = Symbol("every change")
-/** Everything but the documents of the plan. */
-export const CODE = Symbol("everything outside the plan")
-/** The plan, and the table of the changes, which each landing writes with the trackers (T-P6-453): neither is code that main gained. */
-export const isPlan = (file) => /^\.(?:plan|tasks)\//.test(file) || file === "spec/CHANGES.md"
-
-/** `vitest.config.ts` when only rows of its list of test files changed (`waitsForStress` in scripts/lib/stress-lane.mjs): 121 of 184 merges. */
-export const CONFIG_ROWS = "vitest.config.ts, rows only"
-
+/** What needs none of the lists below. The functions that do stand at the end of this file. */
+export { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, runsWhole, SUITES, withKnownFailures } from "./gate-words.mjs"
 export { isPlanDocument, PLAN_PATHS } from "./plan-paths.mjs"
 
 const named = (folder, names) => names.trim().split(/\s+/).map((name) => `${folder}/${name}.test.ts`)
@@ -219,17 +213,10 @@ const steps = (...names) => ["node", "scripts/run-check.mjs", "--step", ...(name
 /** In the queue of scripts/heavy.mjs, before the runs that no merge waits for (T-P6-433). `run-check.mjs` takes its own place there. `--wide`: eight test files at a time (T-P6-703),
  * for the suites of minutes. The large files of cli do not meet, their known memory keeps them apart (T-P6-587). */
 const queued = (command, ...flags) => ["node", "scripts/heavy.mjs", "--kind", "suite", ...(flags.includes("stress") ? [] : ["--train"]), ...flags, "--", ...command]
-/** The command of `run` without its place in the queue, for a process that holds one. */
-export const insideSlot = (run) => (run[1] === "scripts/heavy.mjs" ? run.slice(run.indexOf("--") + 1) : run)
 const suite = (name, ...flags) => queued(vitest(`packages/${name}`), ...flags)
 /** Of these test files, those that are there and that this check profile runs. */
 export const runnable = (files) => files.filter((file) => file.endsWith(".test.ts") && existsSync(file) && !excludedTests(checkProfile()).includes(file))
 
-/** `--tests-only` holds the run against the whole list of known failures: without their test files it is never green. */
-export const withKnownFailures = (files) => [...new Set([...files, ...JSON.parse(readFileSync("tests/known-failures.json", "utf8")).map(({ id }) => id.split(" > ")[0])])]
-
-/** Each package by name: a new one has no suite in this table yet, so it asks for everything. */
-const PACKAGES = ["cli", "drt", "front", "smt", "translate", "tsir"]
 const SOURCES = PACKAGES.map((name) => `packages/${name}/src/`)
 const FRONT = "packages/front/src/"
 const TSIR = "packages/tsir/src/"
@@ -272,7 +259,8 @@ export function namesInCode() {
   // This table names scripts as the commands of its checks, not as something it reads.
   const scripts = codeOf(globSync(["scripts/**/*.{mjs,mts,ts}", "{tests,packages/*/test}/support/**/*.{mjs,mts,ts}"]).filter((file) => !file.endsWith("gate-rules.mjs")))
   const imports = new Map([...scripts].map(([file, text]) => [file, [...text.matchAll(/(?:\bfrom|\bimport|\bimport\()\s*"(\.[^"]+)"/g)].map(([, to]) => path.posix.join(path.posix.dirname(file), to))]))
-  return { imports, scriptsWith: whoNames(scripts), testsWith: whoNames(codeOf(globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]))) }
+  // gate-words.mjs asks a command for such a name, and starts none. What it imports counts.
+  return { imports, scriptsWith: whoNames(new Map([...scripts].filter(([file]) => !file.endsWith("gate-words.mjs")))), testsWith: whoNames(codeOf(globSync(["tests/**/*.test.ts", "packages/*/test/**/*.test.ts"]))) }
 }
 
 /**
@@ -335,13 +323,7 @@ export function aboutTheReuse(paths) {
 
 export const FRONT_SUITE = { whole: [suite("front", "--wide")], first: [suite("front", "--wide", "--part", "first")], stress: [suite("front", "--part", "stress")] }
 
-/**
- * A row of the table: its fields stand at the head of this file.
- * @typedef {{ paths: readonly string[], tasks: readonly string[], everything?: boolean }} Asked
- * @typedef {readonly string[]} Command
- * @typedef {{ name: string, seconds: number, why: string, when: typeof ALWAYS | readonly string[], run: readonly Command[] | ((asked: Asked) => readonly Command[]),
- *   first?: boolean, last?: boolean, within?: string, builds?: boolean, compiles?: boolean, leads?: boolean, reads?: typeof CODE | readonly string[], early?: (since: number) => Command }} Check
- */
+/** @typedef {import("./gate-words.mjs").Check} Check */
 
 /** @type {readonly Check[]} */
 export const CHECKS = [
@@ -566,30 +548,6 @@ export const CHECKS = [
   },
 ]
 
-/**
- * Whose tests use the source of a package, beside its own: from the records of what each test file reads (T-P6-375).
- *
- * THE RULE (the coordinator, 2026-12-31, T-P6-765): a suite of about a minute or less runs in the gate for each package that its own is built on, by its `when`. The suites of
- * drt and cli are left to the sentinel and named here: a change of tsir makes all of drt run again, 1,245 s of test time, and most changes of another package thousands of seconds of
- * cli, since the records reuse little of either. The sentinel runs these files soon after the landing and never pushes a red main; a task that is wide by its nature runs them before it lands.
- * What would change this: one red drt or cli on main that such a change caused. The history of the sentinel shows it.
- * `tests/gate-table.test.ts` is red for a package.json that names a package which neither a `when` nor this list knows. That tests of front load the translator is in no package.json.
- */
-const USED_BY = { cli: [], drt: ["cli"], front: ["cli"], smt: ["cli"], translate: ["cli", "drt", "front"], tsir: ["cli", "drt"] }
-
-/**
- * THE KNOWN GAP, for whoever uses the command: `[]`, or one sentence that names the tests that use what the change edits and that the
- * gate leaves to the sentinel. To run them all costs up to 77 minutes of test time a merge.
- */
-export function leftToTheSentinel(paths, jobs) {
-  const picked = new Set(jobs.map(({ name }) => name))
-  const changed = PACKAGES.filter((name) => paths.some((file) => file.startsWith(`packages/${name}/src/`)))
-  const folders = [...new Set(changed.flatMap((name) => USED_BY[name]))].filter((name) => !picked.has(`${name}-suite`))
-  if (folders.length === 0) return []
-  const tests = folders.sort().map((name) => `packages/${name}`).join(", ")
-  return [`NOT RUN HERE: the tests of ${tests} that use ${changed.map((name) => `packages/${name}/src`).join(", ")}, but for those a check above names. The sentinel runs every test after the merge; what turns red there is a red main (PROTOCOL §9.2 rule 5). When you expect the change to reach them, name their suites with --suite.`]
-}
-
 /** Paths that ask for nothing beyond the checks that always run: documents, evidence, and rows of lists those checks read. */
 export const ALWAYS_IS_ENOUGH = [".plan/", ".tasks/", ".reports/", ".research/", "docs/", "spec/", "fixtures/README.md", "fixtures/provenance/", "scripts/check-steps/README.md", CONFIG_ROWS, ".agents/", ".harness/", "AI-VISION.md", "PRD.md", "THIRD_PARTY_NOTICES.md", "VISION.md", "LICENSE"]
 
@@ -634,8 +592,6 @@ export const NOT_MADE = [
   [".reports/", null, "evidence: no check makes it again. Step 80 refuses a rise over drt/pr.json, and does not compare the file"],
 ]
 
-/** Files with one generated sentence between marks: the rest is written by people, and a guard of every gate holds the sentence against its file. */
-const SHARED = new Set(FIGURE_DOCUMENTS)
 /**
  * What a command of the repository writes, and the check that makes it again and compares: `null` when no check of the table does. Two changes of such
  * a file can merge without a conflict into one that no command would write (T-P6-437). The first row that matches counts.
@@ -645,122 +601,16 @@ export const GENERATED = [
   ...NOT_MADE.map(([file, check]) => [file, check]),
 ]
 
-/**
- * Do these changed paths ask for `maker`?
- * @param {{ check: string, reads?: readonly string[], writes: readonly (readonly unknown[])[] }} maker
- * @param {readonly string[]} paths
- */
-export function asksFor({ check, reads, writes }, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
-  const own = writes.map(([pattern]) => pattern).filter((pattern) => !SHARED.has(pattern))
-  if (reads !== undefined) return paths.some((file) => matchesAny([...reads, ...own], file))
-  const { when } = checks.find(({ name }) => name === check)
-  return unknownPaths(paths, checks, enough).length > 0 || paths.some((file) => matchesAny([...when, ...own], file))
-}
-
-/** Of the paths that both sides changed, the generated ones that none of the checks `names` makes again. */
-export function unjudged(paths, names, generated = GENERATED, checks = CHECKS) {
-  const runs = (name) => names.includes(name) || names.includes(checks.find((check) => check.name === name)?.within)
-  return paths.filter((file) => {
-    const row = generated.find(([pattern]) => matches(pattern, file))
-    return row !== undefined && !(row[1] !== null && runs(row[1]))
-  })
-}
-
-const compiled = new Map()
-function matches(pattern, file) {
-  if (!compiled.has(pattern)) {
-    const body = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[^/]*")
-    compiled.set(pattern, new RegExp(`^${body}${pattern.endsWith("/") ? "" : "$"}`))
-  }
-  return compiled.get(pattern).test(file)
-}
-export const matchesAny = (patterns, file) => patterns.some((pattern) => matches(pattern, file))
-
-/**
- * The changed paths no row knows. One of them asks for every check.
- * @param {readonly string[]} paths
- * @returns {string[]}
- */
-export const unknownPaths = (paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) =>
-  paths.filter((file) => !matchesAny(enough, file) && !checks.some(({ when }) => when !== ALWAYS && matchesAny(when, file)))
-
-/** The suites that a person can ask for by name, beside what the paths ask for (`--suite`, T-P6-789): each is the row `<name>-suite`. */
-export const SUITES = ["front", "translate", "cli", "drt"]
-
-/** What is wrong with these names of suites, or null. */
-export function notASuite(names) {
-  const unknown = names.filter((name) => !SUITES.includes(name))
-  return unknown.length === 0 ? null : `--suite takes ${SUITES.join(", ")}, not ${unknown.join(", ")}`
-}
-
-/**
- * The checks a change asks for: `[{ check, paths, everything }]` in the order of the table, `paths` being those that ask for it (none: it always runs, or a
- * path no row knows asked for `everything`, or it is one of `suites`). `suites` only adds: a check that runs within one of them runs there.
- * @param {readonly string[]} paths
- * @param {readonly string[]} suites of `SUITES`
- * @returns {{ check: Check, paths: string[], everything: boolean }[]} */
-export function pick(paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH, suites = []) {
-  const everything = unknownPaths(paths, checks, enough).length > 0
-  const asked = checks.map((check) => ({ check, paths: check.when === ALWAYS ? [] : paths.filter((file) => matchesAny(check.when, file)) }))
-  const wanted = asked.filter(({ check, paths: own }) => everything || check.when === ALWAYS || own.length > 0 || suites.some((name) => check.name === `${name}-suite`))
-  const names = new Set(wanted.map(({ check }) => check.name))
-  if (wanted.some(({ check }) => check.builds)) names.add("lean-build")
-  return asked.filter(({ check }) => names.has(check.name) && !names.has(check.within)).map((entry) => ({ ...entry, everything }))
-}
-
-/** These run single test files because a file changed that the tests read. */
-const READERS = ["data-readers", "document-readers", "support-readers"]
-
-/** Does `command` run a test file with all its rows, and does the gate wait for it? A run where the tests share nothing (`TSL_TEST_FRESH`) is about something else. */
-export function runsWhole(command) {
-  const names = command.includes("--tests-only") ? command.slice(command.indexOf("--tests-only") + 1) : command.includes("vitest") || command.includes("scripts/test-record.mjs") ? command.slice(command.indexOf("run") + 1) : []
-  if (command.includes("-t") || command.includes("env") || command.join(" ").includes("--part stress")) return () => false
-  const folders = names.filter((name) => /^(?:packages\/[^/.]+|features|tests)\/?$/.test(name)).map((name) => (name.endsWith("/") ? name : `${name}/`))
-  const isFirst = command.includes("--part")
-  return (file) => !(isFirst && STRESS_TESTS.includes(file)) && (names.includes(file) || folders.some((folder) => file.startsWith(folder)))
-}
-
-/**
- * The jobs of one gate, `{ name, commands }`, so that no two want one test file (T-P6-746): the `READERS` leave out what another check runs whole. No reader of a changed file is
- * lost by that: only a check that reads `CODE` takes one, so it is not green from before the change. `spec-readers` runs whole files too, and stays green when a fixture that they
- * read changes. `left` says of a job how many of its files it left to which check.
- * @template {{ name: string, commands: readonly Command[] }} Job
- * @param {Job[]} jobs
- * @returns {(Job & { left?: Record<string, number> })[]}
- */
-export function runOnce(jobs) {
-  const isReader = ({ name }) => READERS.includes(name)
-  const takes = new Set(CHECKS.filter(({ reads }) => reads === CODE).map(({ name }) => name))
-  const others = jobs.filter((job) => !isReader(job) && takes.has(job.name)).flatMap(({ name, commands }) => commands.map((command) => ({ name, runs: runsWhole(command) })))
-  return jobs.map((job) => {
-    if (!isReader(job)) return job
-    /** @type {Record<string, number>} */
-    const left = {}
-    const commands = job.commands.flatMap((command) => {
-      const isMine = (word) => {
-        const other = word.endsWith(".test.ts") ? others.find(({ runs }) => runs(word)) : undefined
-        if (other !== undefined) left[other.name] = (left[other.name] ?? 0) + 1
-        return other === undefined
-      }
-      const mine = command.filter(isMine)
-      return mine.some((word) => word.endsWith(".test.ts")) ? [mine] : []
-    })
-    others.push(...commands.map((command) => ({ name: job.name, runs: runsWhole(command) })))
-    return { ...job, commands, left }
-  })
-}
-
-/**
- * The changed paths that can change the result of `check`.
- * @param {Check} check
- * @param {readonly string[]} paths
- * @returns {string[]}
- */
-export function affecting(check, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) {
-  const unknown = new Set(unknownPaths(paths, checks, enough))
-  return paths.filter((file) => {
-    if (check.reads === CODE) return !isPlan(file)
-    if (check.when === ALWAYS) return true
-    return unknown.has(file) || matchesAny([...check.when, ...(check.reads ?? [])], file)
-  })
-}
+// The questions of ./gate-words.mjs, asked of these lists. Another table in place of one is for the tests.
+/** @param {Parameters<typeof words.asksFor>[0]} maker @param {readonly string[]} paths */
+export const asksFor = (maker, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) => words.asksFor(maker, paths, checks, enough)
+/** @param {readonly string[]} paths @param {readonly string[]} names */
+export const unjudged = (paths, names, generated = GENERATED, checks = CHECKS) => words.unjudged(paths, names, generated, checks)
+/** @param {readonly string[]} paths */
+export const unknownPaths = (paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) => words.unknownPaths(paths, checks, enough)
+/** @param {readonly string[]} paths @param {readonly string[]} suites of `SUITES` */
+export const pick = (paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH, suites = []) => words.pick(paths, checks, enough, suites)
+/** @template {{ name: string, commands: readonly import("./gate-words.mjs").Command[] }} Job @param {Job[]} jobs */
+export const runOnce = (jobs, checks = CHECKS) => words.runOnce(jobs, checks)
+/** @param {Check} check @param {readonly string[]} paths */
+export const affecting = (check, paths, checks = CHECKS, enough = ALWAYS_IS_ENOUGH) => words.affecting(check, paths, checks, enough)

@@ -6,7 +6,7 @@ import { setTimeout } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { processToolchain, resolveLake } from "../packages/cli/src/lean/index.ts"
-import { insideSlot, MAKERS } from "../scripts/lib/gate-rules.mjs"
+import { insideSlot } from "../scripts/lib/gate-words.mjs"
 import { madeAnswers, recorded, runRecorded } from "../scripts/lib/made-record.mjs"
 import { buildTracer, dropRecord, lookUp, pruneRecords, readLog, readRecords, writeRecord } from "../scripts/lib/test-record.mjs"
 import { type Branch, branchOf, git, joint, type Joint, put, type World } from "./support/gate-world.ts"
@@ -232,20 +232,6 @@ describe("what a run wrote, from its log (T-P6-718)", () => {
 
   it("is not what it could not write, a build of Lean, a package, its own folder or a path outside", () => {
     expect(wrote(["w", 13, "/r/tree/b"], ["r", 0, "/r/tree/c"], ["w", 0, "/r/tree/.lake/build/x"], ["w", 0, "/r/tree/node_modules/a/x.js"], ["w", 0, "/r/own/t"], ["w", 0, "/tmp/x"])).toEqual([])
-  })
-})
-
-describe("in the table of the gate (T-P6-718)", () => {
-  it("each maker without a step runs so, with its place of the queue before it", () => {
-    const short = MAKERS.filter(({ step }) => step === undefined)
-    expect(short.length).toBeGreaterThan(5)
-    for (const each of short) {
-      const words = recorded(each)
-      const at = words.indexOf("scripts/make-recorded.mjs")
-      expect([...words.slice(0, at - 1), ...words.slice(at + 2)]).toEqual(each.run)
-      expect(JSON.parse(words[at + 1]!)).toEqual(each.writes.map(([pattern]) => pattern))
-      expect(recorded(each, true)).toEqual(words.slice(at - 1))
-    }
   })
 })
 

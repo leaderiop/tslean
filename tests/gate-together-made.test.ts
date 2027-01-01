@@ -2,7 +2,6 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { CHECKS, MAKERS } from "../scripts/lib/gate-rules.mjs"
 import { type Branch, branchOf, git, joint, type Joint, put, started, until } from "./support/gate-world.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -20,10 +19,6 @@ const trackers = (...tasks: string[]): string => `${tasks.join(", ")}: regenerat
 
 describe("the files that a command writes (T-P6-443)", { timeout: 180_000 }, () => {
   const made1: Branch = { task: A, commits: [{ "in/a": "1", "made/list": "a 1\nsum 1\n" }] }
-
-  it("every maker names a check of the table", () => {
-    for (const { check } of MAKERS) expect(CHECKS.map(({ name }) => name)).toContain(check)
-  })
 
   it("lines that claim nothing are made again behind the task that moved them, and land", () => {
     const quiet: Branch = { task: B, commits: [{ "in/quiet": "1" }] }

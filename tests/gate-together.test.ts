@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { CHECKS, GENERATED, MAKERS } from "../scripts/lib/gate-rules.mjs"
 import { type Branch, branchOf, git, joint, type Joint, put, started, until } from "./support/gate-world.ts"
 
 /** T-P6-443: one gate for several finished branches, on fake checks in repositories of their own. */

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto"
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { isPlan } from "./gate-rules.mjs"
+import { isPlan } from "./gate-words.mjs"
 
 function run(root, ...args) {
   return spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 })

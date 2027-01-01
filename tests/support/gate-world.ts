@@ -92,8 +92,8 @@ if (process.argv.includes("--stress") && existsSync(process.env.GATE_NOTES + "/s
 `
 const RULES = `
 import { existsSync } from "node:fs"
-import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}
-export const { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, runOnce, SUITES } = real
+import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-words.mjs"))}
+export const { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, SUITES } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
 export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)] }
 export const CHECKS = [
@@ -121,6 +121,7 @@ export const CHECKS = [
   { name: "front-suite", seconds: 60, when: ["front/"], run: FRONT_SUITE.whole, why: "w" },
   { name: "cli-suite", seconds: 60, when: ["cli/"], reads: CODE, run: [fake("cli-suite")], why: "w" },
 ]
+export const runOnce = (jobs) => real.runOnce(jobs, CHECKS)
 const enough = [".plan/", ".tasks/", "spec/", "ran", "cli-suite/", CONFIG_ROWS] // cli-suite/bad turns that suite red and asks for nothing
 export const unknownPaths = (paths) => real.unknownPaths(paths, CHECKS, enough)
 export const pick = (paths, _checks, _enough, suites) => real.pick(paths, CHECKS, enough, suites)
@@ -255,6 +256,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
     copyFileSync(path.join(ROOT, file), path.join(primary, file))
   }
   put(primary, "scripts/lib/gate-rules.mjs", RULES)
+  put(primary, "scripts/lib/gate-words.mjs", `export * from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-words.mjs"))}\n`)
   put(primary, "scripts/lib/temporary-room.mjs", ROOM)
   // No answer of a generator is kept: these tests run under the tracer themselves. tests/made-record.test.ts puts the real ones here.
   put(primary, "scripts/lib/made-record.mjs", "export const madeAnswers = () => () => undefined\nexport const recorded = (maker) => maker.run\n")
