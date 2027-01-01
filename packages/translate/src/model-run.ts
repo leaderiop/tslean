@@ -3,10 +3,12 @@ import type { TsirConst, TsirExpr, TsirFunction, TsirType } from "@ts-lean/tsir"
 import { conversion, declaredIndexKeepsOption, siteOf } from "./convert.ts"
 import type { LeanNames } from "./lean-names.ts"
 import type { ProgramIndex } from "./program.ts"
+import { jsStringTerm, TEXT_PIECE, TEXT_WHOLE, utf8Length } from "./print.ts"
 import { TranslatorRefusal } from "./refusal.ts"
 import { blockedBy, callFunction, THROWS } from "./model-run/calls.ts"
 import { holds } from "./model-run/claims.ts"
 import { reference, TERM_BIND_COST, TERM_COST } from "./model-run/costs.ts"
+import { ReadTexts } from "./model-run/counters.ts"
 import { flowsOf, questionScope } from "./model-run/questions.ts"
 import { ev } from "./model-run/evaluation.ts"
 import { FORMS } from "./model-run/expr/table.ts"
@@ -87,7 +89,8 @@ function converts(from: TsirType, to: TsirType, home: TsirFunction | TsirConst, 
   return !(conversion(from, to, { rule: "self", path: "", calling: true }, questionScope(home, program, lean, new Map())) instanceof TranslatorRefusal)
 }
 
-const RUNS = new WeakMap<ProgramIndex, Constants>()
+/** What the runs of a program share. */
+const RUNS = new WeakMap<ProgramIndex, { readonly constants: Constants; readonly texts: ReadTexts }>()
 
 /** What {@link runConstant} answers: the verdict and, when the run completed, the value of the initialiser. */
 export interface Evaluation {
@@ -98,13 +101,11 @@ export interface Evaluation {
 /** The reference evaluation of the initialiser of `constant` (see the header). */
 export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluation {
   if (!reference.enabled) return { verdict: { k: "completes", depth: 0, work: 0, text: 0 } }
-  let constants = RUNS.get(program)
-  if (constants === undefined) {
-    constants = new Map()
-    RUNS.set(program, constants)
-  }
+  let shared = RUNS.get(program)
+  if (shared === undefined) RUNS.set(program, (shared = { constants: new Map(), texts: new ReadTexts() }))
+  const { constants, texts } = shared
   const id = constant.id as string
-  const run = new Run(program, constants, { forms: FORMS, call: callFunction, holds, converts, landingOf, declaredIndexKeepsOption })
+  const run = new Run(program, constants, texts, { forms: FORMS, call: callFunction, holds, converts, landingOf, declaredIndexKeepsOption })
   constants.set(id, { state: "running" })
   try {
     const value = walked(ev(run, constant.value, new Scope(null, constant), { depth: 0 }))
@@ -126,6 +127,27 @@ export function runConstant(constant: TsirConst, program: ProgramIndex): Evaluat
     if (error instanceof Blocked) return { verdict: { k: "blocked", reads: error.reads, why: error.why } }
     return { verdict: { k: "fails", why: THROWS } }
   }
+}
+
+const READ = new WeakMap<ProgramIndex, (text: string) => boolean>()
+
+/** Does the run of some constant of the program read `text`? All constants are run once: the one that reads a text can stand after it, or in another
+ * module. One without a run in Lean is asked too; its budget bounds what it adds. */
+function isRead(text: string, program: ProgramIndex): boolean {
+  let known = READ.get(program)
+  if (known === undefined) {
+    for (const module of program.modules) for (const constant of module.constants) runConstant(constant, program)
+    const texts = RUNS.get(program)?.texts
+    READ.set(program, (known = (one) => texts?.has(one) === true))
+  }
+  return known(text)
+}
+
+/** The Lean term of a text of the program. A long one is written in the short pieces that the costs count ({@link unfolding}) where a run reads it, in
+ * whichever declaration it stands. Any other is never computed by the kernel, and Lean only has to read the list of its pieces: that takes its time by
+ * their number, and for more than 3000 of them it fails. */
+export function literalTerm(text: string, program: ProgramIndex): string {
+  return jsStringTerm(text, utf8Length(text) > TEXT_WHOLE && !isRead(text, program) ? TEXT_WHOLE : TEXT_PIECE)
 }
 
 export function checkConstant(constant: TsirConst, program: ProgramIndex): Verdict {

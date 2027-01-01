@@ -136,9 +136,9 @@ export function isWellFormedUtf16(s: string): boolean {
  *
  * A text past {@link TEXT_WHOLE} bytes is the list of its pieces, which
  * `ofUtf16` decodes one after the other (`JsString.ofStrings`, T-P6-222). */
-export function jsStringTerm(s: string): string {
+export function jsStringTerm(s: string, longest = TEXT_PIECE): string {
   if (isWellFormedUtf16(s)) {
-    const pieces = textPieces(s)
+    const pieces = textPieces(s, longest)
     return `(TsLean.JsString.ofUtf16 ${pieces.length > 1 ? `[${pieces.map(escapeString).join(", ")}]` : escapeString(s)})`
   }
   // Decimal units: a numeral is one token for every reader of the text (the
@@ -158,22 +158,23 @@ export function utf8Length(text: string): number {
   return bytes
 }
 
-/** The longest text written as one `String` literal, in bytes of its UTF-8 encoding, and the longest piece of a longer one. Lean's kernel
- * takes the square of a literal's length to compute it (`lean/TsLean/String.lean`, `ofStrings`), which is most of what a long text costs: one of
- * 10000 bytes takes 79 thousand million instructions in pieces of 64, and 24 in pieces of 8 (Lean 4.34.0, `model-run/costs.ts#unfolding`). */
+/** The longest text written as one `String` literal, in bytes of its UTF-8 encoding, and the longest piece of a longer one that Lean's kernel computes.
+ * The kernel takes the square of a literal's length for it (`lean/TsLean/String.lean`, `ofStrings`), which is most of what a long text costs: one of
+ * 10000 bytes takes 79 thousand million instructions in pieces of 64, and 24 in pieces of 8 (Lean 4.34.0, `model-run/costs.ts#unfolding`). But Lean
+ * reads eight times as many pieces then, so a text that no run reads is in pieces of {@link TEXT_WHOLE} (`model-run.ts#literalTerm`). */
 export const TEXT_WHOLE = 64
 export const TEXT_PIECE = 8
 
-/** `s`, well-formed, whole up to {@link TEXT_WHOLE} bytes, else in consecutive pieces of at most {@link TEXT_PIECE}, each a sequence of whole
+/** `s`, well-formed, whole up to {@link TEXT_WHOLE} bytes, else in consecutive pieces of at most `longest`, each a sequence of whole
  * scalar values. */
-function textPieces(s: string): readonly string[] {
+function textPieces(s: string, longest: number): readonly string[] {
   if (utf8Length(s) <= TEXT_WHOLE) return [s]
   const pieces: string[] = []
   let piece = ""
   let bytes = 0
   for (const char of s) {
     const size = utf8Length(char)
-    if (bytes + size > TEXT_PIECE) {
+    if (bytes + size > longest) {
       pieces.push(piece)
       piece = ""
       bytes = 0

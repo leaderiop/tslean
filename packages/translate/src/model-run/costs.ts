@@ -30,8 +30,8 @@ import { TEXT_PIECE, TEXT_WHOLE } from "../print.ts"
  * constants with a deep run read by each such form and by the others, and over chains of three constants (Lean 4.34.0, T-P6-227). */
 
 /** The most steps one run may take, whatever takes them. Lean would accept six times as many, but a user waits for them in each build: the dearest form, a
- * search in a text, takes 0.21 thousand million instructions for a thousand steps, so a constant at the budget takes 18 with the start of Lean, about 5 s
- * of processor (Lean 4.34.0, one constant alone in its file, T-P6-236). The dearest constant of the real programs (`fixtures/generality`, qadi, the corpus) takes 2964 steps. */
+ * search in a text, takes 0.21 thousand million instructions for a thousand steps, so a constant at the budget takes 18 with the start of Lean. That is about
+ * 5 s of processor in Lean itself, and up to 4 s more in the system for its memory on a loaded machine (Lean 4.34.0, one constant alone in its file, T-P6-236). The dearest constant of the real programs (`fixtures/generality`, qadi, the corpus) takes 2964 steps. */
 export const WORK_BUDGET = 80_000
 /** One expression, statement, call or iteration of a loop. */
 export const NODE_COST = 2
@@ -101,7 +101,7 @@ export const SEED_DEPTH = 12
 /** `Math.abs`, `Math.sign`, `Number.isInteger` and the other tests of the kind of a number. */
 export const KIND_DEPTH = 7
 /** What the kernel takes to read a text of `bytes` bytes in UTF-8 that the program writes: to compute its literals, each in the square of its
- * length (`print.ts#TEXT_WHOLE`), and to go through its units. A copy of a unit, or its comparison in a search, is one step; a unit two keys
+ * length, in the pieces that a text is printed in when a run reads it (`model-run.ts#literalTerm`), and to go through its units. A copy of a unit, or its comparison in a search, is one step; a unit two keys
  * share is {@link KEY_COST}. Measured over texts of varied characters: the kernel evaluates equal terms once (T-P6-222, T-P6-236). */
 export const unfolding = (bytes: number): number => (bytes <= TEXT_WHOLE ? literalCost(bytes) : Math.ceil((bytes * literalCost(TEXT_PIECE)) / TEXT_PIECE))
 const literalCost = (bytes: number): number => (bytes * bytes) / 2 + 8 * bytes

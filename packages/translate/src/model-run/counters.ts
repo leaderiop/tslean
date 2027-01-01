@@ -1,4 +1,5 @@
 import type { Walk } from "@ts-lean/tsir"
+import { pushAll } from "@ts-lean/tsir"
 import { utf8Length } from "../print.ts"
 import { BIND_COST, DIGIT_COST, ELEMENT_COST, KEY_COST, KIND_DEPTH, NUMBER_KEY_COST, PARSE_COST, READ_DEPTH, reference, SETTLED, TEST_DEPTH, TEXT_KEY_COST, unfolding } from "./costs.ts"
 import type { Nesting } from "./costs.ts"
@@ -13,8 +14,41 @@ import type { Arr, Held, MapV, SetV, Value } from "./values.ts"
 /** The steps of comparing the key `k` with another, beside the units the two share. */
 export const keyCost = (k: Value): number => (isNum(k) ? NUMBER_KEY_COST : TEXT_KEY_COST)
 
+/** The texts that the runs of a program read, and what each concatenation joins. The literals among them are written in the pieces that
+ * {@link unfolding} counts (`model-run.ts#literalTerm`); the budget of each run bounds how many there are. */
+export class ReadTexts {
+  readonly #read = new Set<string>()
+  readonly #joins = new Map<string, string[]>()
+
+  has(text: string): boolean {
+    return this.#read.has(text)
+  }
+
+  /** `text` is read, so each text that it is joined from is. */
+  add(text: string): void {
+    const open = [text]
+    for (let one = open.pop(); one !== undefined; one = open.pop()) {
+      if (this.#read.has(one)) continue
+      this.#read.add(one)
+      pushAll(open, this.#joins.get(one) ?? [])
+    }
+  }
+
+  /** `text` is `left + right`, in some run; another one can have read it before. */
+  joins(text: string, left: string, right: string): void {
+    const parts = this.#joins.get(text)
+    if (parts === undefined) this.#joins.set(text, [left, right])
+    else parts.push(left, right)
+    if (!this.has(text)) return
+    this.add(left)
+    this.add(right)
+  }
+}
+
 /** What the kernel takes for a run: how deep it nests, its steps, those of them over texts, and what is put off on the value in hand. */
 export class Counters {
+  /** Of all runs of the program. */
+  readonly texts: ReadTexts
   peak = 0
   work = 0
   text = 0
@@ -27,6 +61,10 @@ export class Counters {
   /** The constants, the maps and sets by their keys, and the lists by their length, that the run has counted: the kernel evaluates
    * each once. */
   counted = new Set<unknown>()
+
+  constructor(texts: ReadTexts) {
+    this.texts = texts
+  }
 
   /** The kernel takes `steps`. */
   spend(steps: number): void {
@@ -78,6 +116,7 @@ export class Counters {
   read(v: Value): void {
     if (typeof v !== "string") return
     this.reads(this.costOf(v))
+    this.texts.add(v)
   }
 
   /** The kernel takes `steps` over texts. */
@@ -95,6 +134,7 @@ export class Counters {
   join(left: string, right: string): string {
     const text = left + right
     this.copies(text, this.costOf(left) + this.costOf(right) + left.length)
+    this.texts.joins(text, left, right)
     return text
   }
 

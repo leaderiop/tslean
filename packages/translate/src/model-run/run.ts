@@ -6,6 +6,7 @@ import type { ChainLink } from "../chain-link.ts"
 import type { ProgramIndex } from "../program.ts"
 import type { TypeDecls } from "../types.ts"
 import { Counters } from "./counters.ts"
+import type { ReadTexts } from "./counters.ts"
 import type { Fn, Frame, Held, Scope, Value } from "./values.ts"
 import type { ConversionOverride } from "../emission.ts"
 
@@ -41,8 +42,8 @@ export class Run extends Counters {
   /** The link of a chain under a `!` whose receiver is still to be evaluated. */
   link: ChainLink<{ readonly value: Value }> | undefined
 
-  constructor(program: ProgramIndex, constants: Constants, evaluators: Evaluators) {
-    super()
+  constructor(program: ProgramIndex, constants: Constants, texts: ReadTexts, evaluators: Evaluators) {
+    super(texts)
     this.program = program
     this.types = declResolver(program.facts.types)
     this.constants = constants
