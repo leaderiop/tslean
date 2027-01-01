@@ -139,3 +139,10 @@ What is claimed is the effect. When a container around `verify` refuses these ca
 - **For the next change of `scripts/lib/test-record.mjs`, so that it is not forgotten:** that question about the disk is an `fstatfs` of systemd-run on `anon_inode:[pidfd]`, which is no disk. One line: an operation `f` counts only for a path that begins with `/`. It waits, since that text is in the key of every test file.
 - Green on e781a38c6: the static steps with both type checks, `check-gate-readers`, `gate-table` and `source-rows-guard` (120 tests), `lean-wall`, `lean-wall-reach` and `lean-wall-trial` under the recorder (51 tests, none skipped). Not run: whole suites, `pnpm check`.
 - Next: a review of this commit. It lands with or after T-P6-823.
+
+### 2027-01-01T15:22Z · a091-successor-2 (obj-O3) · the slice after its review: 8aa953b97 in place of e781a38c6
+- **Two findings of a868d9042a7000864, both right, both repaired.** The wall takes the variables of the session away, so `systemd-run` gave up by itself and the row would have passed with the socket open: the library now brings the address along, and the row reads how `systemd-run` ended (1 behind the wall, 0 trusted; 127 would be a missing program). The forged library writes down a find only when it holds the whole forged file.
+- **By hand, taken back:** with the two sockets of systemd bound into the wall no step went behind it. With the question of `probe` about mounts switched off for these paths too, that row alone went red.
+- **Green on 8aa953b97:** the static steps with both type checks, `check-gate-readers`, `source-rows-guard`, `lean-wall` and `lean-wall-reach` under the recorder (10 tests).
+- **Review:** yes for 8aa953b97 by reading the difference; the reviewer ran none of its tests. Not run on this head: `lean-wall-trial`, whole suites, `pnpm check`.
+- Next: landing with or after T-P6-823.
