@@ -16,6 +16,11 @@ export function fieldsOf(t: number): number[] {
 export function offsetOf(t: number): number {
   return new Date(t).getTimezoneOffset()
 }
+/** True when whole minutes of offset leave the seconds alone: false where the offset has seconds, in Node (G0-3). */
+export function secondsStay(t: number): boolean {
+  const d = new Date(t)
+  return !Number.isInteger(d.getTimezoneOffset()) || d.getSeconds() === d.getUTCSeconds()
+}
 export function atLocalHour(t: number, h: number): number {
   return new Date(t).setHours(h)
 }

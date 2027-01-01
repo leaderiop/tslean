@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
-import { leanNumLiteral } from "../src/print.ts"
 import { programReadsLocalTime, ZONE_VARIABLE } from "../src/program.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -40,21 +39,13 @@ interface Row {
 interface Zone {
   readonly zone: string
   readonly table: { readonly o0: number; readonly transitions: readonly (readonly [number, number])[] }
-  readonly rows: readonly { readonly k: string; readonly t?: number; readonly member?: string; readonly exact?: number; readonly v?: number }[]
+  readonly rows: readonly { readonly k: string; readonly t?: number; readonly member?: string; readonly v?: number }[]
 }
 
-/** The exact `getTimezoneOffset` (§21.4.4.11) of the instants where it is not an integer (an offset with seconds): V8
- * truncates it to whole minutes, a FINDING against realm.8's engine half (D-17); the model keeps the exact
- * non-integral Number (`frac`) and does not adapt. */
-function fractionalOffsets(zone: Zone): Map<number, number> {
-  const out = new Map<number, number>()
-  for (const row of zone.rows) {
-    if (row.k === "get" && row.member === "getTimezoneOffset" && typeof row.exact === "number" && !Number.isInteger(row.exact)) {
-      expect(row.v, `${zone.zone} at ${row.t}: V8 truncates`).toBe(Math.trunc(row.exact))
-      out.set(row.t!, row.exact)
-    }
-  }
-  return out
+/** The instants of `zone` where its offset has seconds, so that Node's whole minutes are cut (§21.4.4.11 has a fraction). */
+function cutOffsets(zone: Zone): Set<number> {
+  const at = (t: number): number => zone.table.transitions.findLast(([from]) => from <= t)?.[1] ?? zone.table.o0
+  return new Set(zone.rows.flatMap((row) => (row.k === "get" && row.member === "getTimezoneOffset" && typeof row.t === "number" && at(row.t) % 60000 !== 0 ? [row.t] : [])))
 }
 
 /** The instants of a zone's rows: the ordinary ones, and those on both sides of its first transitions (the snapshot's
@@ -168,24 +159,24 @@ describe("local time (realm.8) in the real Lean compiler against Node in every z
     const dateParams = Object.fromEntries(mod.functions.map((f) => [f.name, f.params.flatMap((p, i) => (isDateValueType(p.type) ? [i] : []))]))
     const blocks: string[] = []
     let count = 0
-    let findings = 0
+    let west = 0
+    let east = 0
     for (const zone of snapshot.zones as Zone[]) {
       const rows = rowsOf(zone)
       const answers = nodeAnswers(zone.zone, rows, dateParams)
       const name = leanName(zone.zone)
-      const fractional = fractionalOffsets(zone)
+      const cut = cutOffsets(zone)
       blocks.push(`def ${name} : TsLean.JsDate.Zone := TsLean.JsDate.Zone.ofTable ${int(zone.table.o0)} [${zone.table.transitions.map(([t, o]) => `(${int(t)}, ${int(o)})`).join(", ")}]`)
       blocks.push("section", `attribute [local instance] ${name}`)
       rows.forEach((row, i) => {
         const fn = mod.functions.find((f) => f.name === row.fn)!
         const call = `(${row.fn} (ε := Empty) ${fn.params.map((p, j) => term(row.args[j]!, p.type)).join(" ")})`
         const head = `-- ${zone.zone}: ${row.fn}(${row.args.join(", ")}) — Node: ${JSON.stringify(answers[i])}`
-        const exact = row.fn === "offsetOf" ? fractional.get(row.args[0]!) : undefined
-        if (exact !== undefined) {
-          expect(answers[i], `${zone.zone} offsetOf(${row.args[0]})`).toBe(Math.trunc(exact))
-          blocks.push(`${head} — V8 FINDING: §21.4.4.11 gives ${exact}`, `#guard (match ${call}.run with | some (.ok v) => v == ${leanNumLiteral(exact)} | _ => false)`)
-          findings += 1
-        } else if (row.fails !== undefined) blocks.push(head, `#guard (match ${call}.run with | some (.error (.model .${row.fails})) => true | _ => false)`)
+        if (row.fn === "offsetOf" && cut.has(row.args[0]!)) {
+          if ((answers[i] as number) > 0) west += 1
+          else if ((answers[i] as number) < 0) east += 1
+        }
+        if (row.fails !== undefined) blocks.push(head, `#guard (match ${call}.run with | some (.error (.model .${row.fails})) => true | _ => false)`)
         else blocks.push(head, `#guard (match ${call}.run with | some (.ok v) => v == ${result(answers[i])} | _ => false)`)
         count += 1
       })
@@ -196,8 +187,9 @@ describe("local time (realm.8) in the real Lean compiler against Node in every z
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
     expect(count).toBeGreaterThan(9 * 100)
-    // the LMT-era rows of the zones whose first offset has seconds (New York, London, Lord Howe, Apia, Amsterdam, …)
-    expect(findings).toBeGreaterThan(0)
+    // offsets with seconds on both sides of Greenwich: toward zero is down in the west and up in the east
+    expect(west).toBeGreaterThan(0)
+    expect(east).toBeGreaterThan(0)
   })
 
   it("control: a guard claiming New York's epoch hour is UTC's is rejected by the same probe", { timeout: 900000 }, async () => {

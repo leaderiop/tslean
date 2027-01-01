@@ -1977,8 +1977,8 @@ the specification's over it.
   `LocalTime (UTC x) = x` is proved only for an `x` that is some instant's local time (it fails in a
   gap). The local-time members, `getFullYear` … `getMilliseconds`, `getDay`, `getTimezoneOffset`
   and `setFullYear` … `setMilliseconds`, are the call forms `Date.getLocal` / `Date.setLocal`;
-  `getTimezoneOffset` is §21.4.4.11's exact `(t - LocalTime(t)) / msPerMinute`, non-integral for an
-  offset with seconds. Every emitted definition of a program that reads local time takes the zone as
+  `getTimezoneOffset` is `(t - LocalTime(t)) / msPerMinute` cut toward zero to whole minutes, as V8
+  answers it (below). Every emitted definition of a program that reads local time takes the zone as
   an instance argument (`variable [TsLean.JsDate.Zone]`), so every theorem about it holds for every
   zone; only a test or the DRT instantiates one. `getYear`/`setYear` (Annex B) and
   `new Date(y, m, …)` stay refused (`TSL-E214`).
@@ -1997,7 +1997,7 @@ the specification's over it.
   `ExtractResult.realmReliances`, the way realm.6 and realm.7 name theirs.
 - *The DRT rule.* The DRT runs a program once per zone of a pinned matrix (UTC, America/New_York,
   Europe/London, Australia/Lord_Howe, Asia/Kathmandu, Pacific/Apia, America/Sao_Paulo,
-  Europe/Amsterdam, Antarctica/Troll), each run in a process of its own whose `TZ` is the zone, and
+  Europe/Amsterdam, Africa/Monrovia, Antarctica/Troll), each run in a process of its own whose `TZ` is the zone, and
   builds the oracle's zone from that zone's offset table, exported at millisecond precision as
   `Date.UTC(local fields of t) - t` (never from `getTimezoneOffset`'s minutes), with the Node, ICU and
   tzdata versions recorded. "Its offset function is the one the oracle reports" is this rule for
@@ -2020,18 +2020,30 @@ the specification's over it.
   (`Zone.withTail`); any other zone keeps its last offset. The offsets agree with Node's in every zone
   of the matrix up to the last time value (`packages/drt/test/zone-window.test.ts`). Before 1800 the
   model keeps the table's first offset, as Node does.
-- *Excluded inputs and a finding.* The eighth excludes `process.env.TZ` reassigned during a run
+- *Where V8 and the standard part (T-P6-852, CCR-EL-855).* A theorem is about the program as Node
+  runs it, so where V8 departs from ECMA-262 the model follows V8. In local time there is one such
+  place. §21.4.4.11 gives `getTimezoneOffset` as the exact `(t - LocalTime(t)) / msPerMinute`, a
+  fraction where the offset of the zone has seconds: in the local mean time of most zones before
+  their first standard time, in Amsterdam until 1937 and in Liberia until 1972. V8 divides two
+  integers (`DateCache::TimezoneOffset`, `src/date/date.h`), so Node answers whole minutes, cut
+  toward zero on both sides of Greenwich and never `-0`: 44 in Africa/Monrovia at 0 (exactly 44.5),
+  -341 in Asia/Kathmandu at -5e12 (exactly -341.27). Everything else keeps the seconds: the other
+  getters, the setters, the constructor of local fields and the parse of local text use the offset
+  to the millisecond, in V8 as in the standard. So `getTimezoneOffset` does not say by how much
+  local time differs from UTC, and no theorem may take it for that. `toString` shows the same whole
+  minutes; it is refused.
+- *Excluded inputs.* The eighth excludes `process.env.TZ` reassigned during a run
   (unverified code in the same process can do it; reported, not enforced): Node then answers two
   offset functions in one run (`new Date(0).getHours()` is 0, then 19 after
-  `process.env.TZ = "America/New_York"` in a process started in UTC). V8 truncates `getTimezoneOffset`
-  toward zero to whole minutes where the offset has seconds (the local mean time offsets of New York,
-  London, Amsterdam and others before their first standard time): §21.4.4.11's value is not an integer there, so the engine departs from the
-  assumption's second half; the model keeps the exact value and the grid rows record the difference
-  as a finding. A DRT run reports it like any divergence, and the run fails: Node really answers
-  another number than the one the theorems are about, and the run cannot tell which part of a result
-  comes from the offset. It is recognised by its minimal input, an instant before the zone's first
-  standard time, and by its two answers: where the function returns the offset itself, a whole number
-  in Node and a fraction (`{"frac": ""}`) in Lean.
+  `process.env.TZ = "America/New_York"` in a process started in UTC). V8 itself departs from the
+  eighth in Node 26, and not in Node 22: it keeps the offsets that it has looked up, and takes two
+  instants less than 19 days apart with the same offset to have that offset between them too
+  (`DateCache::LocalOffsetInMs`). Where a zone leaves an offset and comes back to it within that
+  time, the answer in between depends on what the process asked before:
+  `new Date(1086660000000).getHours()` in America/Argentina/Tucuman (June 2004) is 22 in a fresh
+  process, and 23 in one that has read a date on each side. Other such zones are America/Fortaleza
+  in October 2000 and Asia/Gaza in October 2040. No zone of the matrix is one, and no offset
+  function describes such a run.
 
 **Clock reads (human gate H-18, option (a); D-17 decision 8; T-P6-60, CCR-EL-361).** `new Date()`
 (ECMA-262 §21.4.2.1 step 3) and `Date.now()` (§21.4.3.1) read the host clock. A clock read is an

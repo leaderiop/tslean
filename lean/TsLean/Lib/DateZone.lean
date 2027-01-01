@@ -345,14 +345,13 @@ def getSeconds (d : Cell) : JsNum := localField secFromTime d
 /-- `getMilliseconds` (§21.4.4.6). -/
 def getMilliseconds (d : Cell) : JsNum := localField msFromTime d
 
-/-- `getTimezoneOffset` (§21.4.4.11): `(t - LocalTime(t)) / msPerMinute`, the exact Number: an integer when the
-offset is a whole number of minutes, else a non-integral Number (`frac`; LMT offsets have seconds), never rounded.
-NaN for an invalid date. -/
+/-- `getTimezoneOffset`, as Node answers it: `(t - LocalTime(t)) / msPerMinute` cut toward zero to whole minutes.
+§21.4.4.11 has the exact quotient, which is not whole where the offset of the zone has seconds. V8 divides two integers
+(`DateCache::TimezoneOffset`, `src/date/date.h`), so it never gives a fraction or `-0`, and the model follows V8 (spec
+007 §10, T-P6-852). NaN for an invalid date. -/
 def getTimezoneOffset (d : Cell) : JsNum :=
   match d.tv with
-  | .int t =>
-    let diff := t - localTime t
-    if diff % msPerMinute = 0 then .int (diff / msPerMinute) else JsNum.ofRatio (decide (diff < 0)) diff.natAbs msPerMinute.natAbs
+  | .int t => .int (Int.tdiv (t - localTime t) msPerMinute)
   | _ => .nan
 
 /-- `TimeClip(UTC(date))` of a local `MakeDate` result. -/

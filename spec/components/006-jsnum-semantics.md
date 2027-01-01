@@ -55,7 +55,7 @@ field holds a proof. `0.1` is `frac ⟨false, 1801439850948198, 54⟩`, and
   more because of them. A theorem that there **is** a `JsNum` could use one.
 - The model computes with no fraction: arithmetic, order and `===` on fractions fail
   `nonIntegral` as the tables below say (until T-P11-05). Only `/`, unary `-`,
-  `Math.abs`, the decimal rule and `getTimezoneOffset` give one.
+  `Math.abs` and the decimal rule give one.
 
 `JsNum.ofRatio neg a b` is the binary64 value of `±a / b` for `a / b < 2^53`: rounded to
 nearest, a tie to even, with `2^-1074` as the last place (ECMA-262 §6.1.6.1).
@@ -297,8 +297,9 @@ the local getters `getFullYear`, `getMonth`, `getDate`, `getDay`, `getHours`,
 (§21.4.4.2-11): a field of LocalTime(t) (§21.4.1.25) over the zone the emitted
 definition takes as an instance argument (`TsLean.JsDate.Zone`,
 `lean/TsLean/Lib/DateZone.lean`; realm.8, EL-COMP-007 §10), `nan` for an
-invalid date; `getTimezoneOffset` is the exact
-`(t - LocalTime(t)) / msPerMinute`, a `frac` when the offset has seconds. `Date.setLocal` is the local
+invalid date; `getTimezoneOffset` is
+`(t - LocalTime(t)) / msPerMinute` cut toward zero to whole minutes, as V8 answers
+it, and never a `frac` (EL-COMP-007 §10 *Where V8 and the standard part*). `Date.setLocal` is the local
 setters `setFullYear`, `setMonth`, `setDate`, `setHours`, `setMinutes`,
 `setSeconds`, `setMilliseconds` (§21.4.4.20-26) over plain numbers:
 `TimeClip(UTC(MakeDate(…)))` of the local fields, UTC(x) by §21.4.1.26 (the

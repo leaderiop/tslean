@@ -12,7 +12,7 @@ pnpm -s ts-lean verify --project fixtures/generality/tempo@e80e7f2/tsconfig.ts-l
   --report .tmp/tempo/report.json --gate
 ```
 
-Exit 0, verdict `pass`: `build: pass`, `audit: pass — check-lean-axioms TsLeanProject TempoProofs: clean`, `theorems: pass — 82 theorems in TempoProofs, 82 PROVEN, 0 UNPROVEN; kernel replay of 1011 declarations ok`. Most of the 82 are lemmas; the properties are the theorems of the table below. Two runs give the same `report.json` byte for byte. The report is not committed; check-step 89 re-runs the command (row `B`).
+Exit 0, verdict `pass`: `build: pass`, `audit: pass — check-lean-axioms TsLeanProject TempoProofs: clean`, `theorems: pass — 82 theorems in TempoProofs, 82 PROVEN (83 and 83 since T-P6-852), 0 UNPROVEN; kernel replay of 1011 declarations ok`. Most of the 82 are lemmas; the properties are the theorems of the table below. Two runs give the same `report.json` byte for byte. The report is not committed; check-step 89 re-runs the command (row `B`).
 
 ## Extraction of the D-13 §6 core
 
@@ -36,7 +36,7 @@ None is refused. The fixture is unchanged and no facade was added.
 | 2. `yearDays.spec.ts`, "can find the number of days in a year", "returns whole days in zones with DST changes at midnight or skipped days" | `yearDays_eq`, `yearDays_leap_iff` | `yearDays(d)` is 366 if `d`'s local year is a leap year (and only then), else 365 | the local year is not -271821, -1, 0, 99 or 275760 |
 | 3. `sameDay.spec.ts`, "can determine two dates are the exact same" | `sameDay_refl` | `sameDay(d, d)` is true | `d` is not an invalid date |
 | 3. "evaluates false for two adjacent days" | `sameDay_addDay` | `sameDay(d, addDay(d, n))` is false for every whole `n ≠ 0` (`n = 1` is the registered one) | the wall-clock time `addDay` asks for is not in a gap |
-| 4. `diffDays.spec.ts`, "difference is 3 days", "counts whole days across a DST change", -28 days | `diffDays_addDay` | `diffDays(addDay(d, n), d) = n` for whole `n`, \|n\| ≤ 10^8 | the same; `addDay(d, n)` is a valid date; both offsets are whole minutes |
+| 4. `diffDays.spec.ts`, "difference is 3 days", "counts whole days across a DST change", -28 days | `diffDays_addDay` | `diffDays(addDay(d, n), d) = n` for whole `n`, \|n\| ≤ 10^8 | the same; `addDay(d, n)` is a valid date; the two offsets have the same part below a minute |
 
 Also proven: `sameDay_eq` (`sameDay` is equality of local calendar days), `sameDay_invalid`, `addDay_wallClock` (`addDay.spec.ts`: the result shows the same time of day `n` calendar days later), `addDay_returns` (it returns a date: no throw, no model stop), `yearDays_defects` and `diffDays_addDay_outcome`.
 
@@ -49,7 +49,7 @@ No premise restricts the zone. Each is about the dates of the call.
   - **Property 1 needs more than D-17 item 7 says.** D-17 names only the last wall-clock time of `monthEnd`. `monthEnd` calls three setters, and a gap at an earlier one moves the date before the next setter reads it. Evaluated in lawful zones (offsets +23 h, then -22 h for a day, then 0): with only the first of the next month in a gap, a February has 31 days; with only the first of the month in a gap, a March has 28. These zones are artificial. For February, the premise on the first of the month was not shown to be needed.
 - **Valid date** (property 3): `NaN === NaN` is false, so `sameDay(d, d)` is false for an invalid `d` (`sameDay_invalid`).
 - **\|n\| ≤ 10^8** (property 4): 10^8 days is the distance from the epoch to the last `Date`. Beyond it the difference in milliseconds can pass 2^53, where the model stops.
-- **Whole-minute offsets at the two dates** (property 4): `getTimezoneOffset` of an offset with seconds (local mean time, such as Amsterdam before 1937) is a fraction by ECMA-262, whose value `JsNum` does not keep, so the model stops without an answer. (V8 truncates it to whole minutes, which T-P6-54 recorded as a finding against realm.8; nothing is claimed for such dates.) `diffDays_addDay_outcome` states the result with no such premise: that stop, or `n`. The dates of `diffDays.spec.ts` and `addDay.spec.ts` are from 2021 on, with whole-minute offsets.
+- **The same part below a minute in the two offsets** (property 4): `getTimezoneOffset` cuts an offset with seconds (local mean time, such as Amsterdam before 1937) to whole minutes, in Node and, since T-P6-852, in the model. What is cut is the same at two dates with the same offset, so property 4 holds there too. Where it differs, the difference is not a whole number of days, and the model stops at the fraction. `diffDays_addDay_outcome` states the result with no such premise: that stop, or `n`. The dates of `diffDays.spec.ts` and `addDay.spec.ts` are from 2021 on, with whole-minute offsets.
 - **Five local years** (property 2): `yearDays_defects` proves the answer in each, in every zone.
 
 | Local year | `yearDays` | Cause |

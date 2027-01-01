@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { fractionText } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
 import { translate } from "../../translate/src/index.ts"
 import { prepareWorkspace, processToolchain, readLakefile, resolveLake } from "../../cli/src/lean/index.ts"
@@ -21,8 +20,7 @@ const recorded = recordings(import.meta.url)
 
 /* T-P6-80: the oracle's zone after the end of its offset table (spec 007 §10 *The window of the table*). A zone that
  * still changes its offset after 2041 is given with the table of the 400 years from there, which `TsLean.JsDate.Zone`
- * repeats: its offsets are Node's up to the last time value, and a run of many cases reports no divergence that is the
- * table's. What it does report in the matrix is V8's truncated `getTimezoneOffset` of an offset with seconds. */
+ * repeats: its offsets are Node's up to the last time value, and a run of many cases reports no divergence. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const FIXTURE = "packages/drt/test/fixtures/date-zones"
@@ -94,17 +92,6 @@ def instants : List Int := (${JSON.stringify(instants.join(" "))}.splitOn " ").f
   return said.split(" ").map(Number)
 }
 
-/** Whether a divergence is the engine finding of spec 007 §10: `getTimezoneOffset` at an instant before the zone's first
- * standard time, whose offset has seconds: Node answers the exact value truncated to whole minutes, Lean a fraction. */
-function isTruncatedOffset(zone: DrtZone, d: DrtReport["divergences"][number]): boolean {
-  if (d.key !== `v:${REL}#offsetOf`) return false
-  const [first, ...transitions] = zone.table.split("|")[0]!.split(";")
-  const exact = -Number(first) / 60000
-  const [input] = d.minimal!.input as readonly { readonly int: string }[]
-  return !Number.isInteger(exact) && Number(input!.int) < Number(transitions[0]!.split(":")[0]) &&
-    d.minimal!.node === `ok {"int":"${Math.trunc(exact)}"}` && d.minimal!.lean === `{"ok":{"frac":"${fractionText(exact)}"}}`
-}
-
 describe("the zone of a DRT run after 2041 (T-P6-80)", () => {
   it("has a tail exactly where Node still changes the offset, and its text fits the environment", () => {
     expect(zones.filter((z) => tailOf(z) !== null).map((z) => z.name)).toEqual(["America/New_York", "Europe/London", "Australia/Lord_Howe", "Europe/Amsterdam", "Antarctica/Troll"])
@@ -135,11 +122,10 @@ describe("the zone of a DRT run after 2041 (T-P6-80)", () => {
     }
   })
 
-  it("5000 cases per function in every zone, seeds 2, 3 and 4: the only divergences are V8's truncated getTimezoneOffset", { timeout: 3600000 }, () => {
+  it("5000 cases per function in every zone, seeds 2, 3 and 4: no divergence", { timeout: 3600000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-zone-window-runs-"))
     dirs.push(dir)
-    const others: string[] = []
-    let truncated = 0
+    const divergences: string[] = []
     for (const seed of [2, 3, 4]) for (const zone of zones) {
       const input = join(dir, "run.json")
       writeFileSync(input, JSON.stringify({ functions, tsir: modules, modules: [{ path: REL, tsirHash: "0".repeat(64) }], oracle, seed, cases: 5000, timeoutMs: 8000, zone }))
@@ -147,14 +133,8 @@ describe("the zone of a DRT run after 2041 (T-P6-80)", () => {
       const report = JSON.parse(stdout) as DrtReport
       expect(report).toMatchObject({ zone: zone.name, notRun: [], harness: [] })
       expect(report.totals).toMatchObject({ functions: functions.length, cases: 5000 * functions.length })
-      for (const d of report.divergences) {
-        if (isTruncatedOffset(zone, d)) {
-          truncated += 1
-          expect(report.verdict).toBe("fail") // a finding is reported as any divergence, never dropped
-        } else others.push(`${zone.name}, seed ${seed}: ${JSON.stringify(d)}`)
-      }
+      divergences.push(...report.divergences.map((d) => `${zone.name}, seed ${seed}: ${JSON.stringify(d)}`))
     }
-    expect(others).toEqual([])
-    expect(truncated).toBeGreaterThan(0)
+    expect(divergences).toEqual([])
   })
 })

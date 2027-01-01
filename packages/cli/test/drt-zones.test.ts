@@ -175,7 +175,7 @@ describe("ts-lean drt --zone (T-P6-77)", { timeout: 1800000 }, () => {
 })
 
 describe("ts-lean drt --zones matrix (T-P6-77)", { timeout: 3600000 }, () => {
-  const SPEC_ZONES = ["UTC", "America/New_York", "Europe/London", "Australia/Lord_Howe", "Asia/Kathmandu", "Pacific/Apia", "America/Sao_Paulo", "Europe/Amsterdam", "Antarctica/Troll"]
+  const SPEC_ZONES = ["UTC", "America/New_York", "Europe/London", "Australia/Lord_Howe", "Asia/Kathmandu", "Pacific/Apia", "America/Sao_Paulo", "Europe/Amsterdam", "Africa/Monrovia", "Antarctica/Troll"]
 
   it("runs exactly the zones of spec 007 §10, one passing report per zone", async () => {
     const spec = readFileSync(join(REPO, "spec/components/007-ownership-tier1.md"), "utf8")

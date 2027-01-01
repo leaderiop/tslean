@@ -15,8 +15,8 @@
 // because they differ between machines (`.node-version` pins Node 22 for CI; tzdata moves). The Lean grid is rendered
 // from the snapshot, so it is byte-identical everywhere; `packages/translate/test/date-local-time.test.ts` re-derives the
 // snapshot from the live Node and fails on any difference, naming both version sets. The Lean side instantiates
-// `JsDate.Zone.ofTable` from each zone's table; any disagreement between the model and Node fails the Lean build. A
-// row where V8 disagreed with §21.4.1.26 would be a finding against realm.8's engine half; the model does not adapt.
+// `JsDate.Zone.ofTable` from each zone's table; any disagreement between the model and Node fails the Lean build. The
+// model follows Node: `getTimezoneOffset` is cut toward zero to whole minutes, where ECMA-262 has a fraction (T-P6-852).
 
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -25,7 +25,6 @@ import { fileURLToPath } from "node:url"
 // The matrix and the offset-table derivation are the DRT's (T-P6-77): the grid, its snapshot and `ts-lean drt --zone`
 // read one definition.
 import { RANGE_END, RANGE_START, ZONES, offsetAt, offsetTable } from "../../packages/drt/src/zones.ts"
-import { fractionLiteral } from "../lib/fraction-literal.mjs"
 
 export { ZONES }
 
@@ -84,7 +83,7 @@ const ORDINARY_SETS = [
   ["setFullYear", [2000, Number.POSITIVE_INFINITY]],
 ]
 /** Transitions near these years carry the row clusters (each zone's eras of D-17's matrix, and its first transition). */
-const ERA_YEARS = [1847, 1883, 1909, 1916, 1918, 1937, 1940, 1945, 1968, 1971, 1986, 1996, 2005, 2011, 2017, 2018, 2024]
+const ERA_YEARS = [1847, 1883, 1909, 1916, 1918, 1937, 1940, 1945, 1968, 1971, 1972, 1986, 1996, 2005, 2011, 2017, 2018, 2024]
 
 function nodeSet(member, t, args) {
   const d = new Date(t)
@@ -99,11 +98,10 @@ export function zoneRows(table) {
   const get = (t) => {
     const d = new Date(t)
     for (const g of GETTERS) rows.push({ k: "get", member: g, t, v: d[g]() })
-    // §21.4.4.11: `(t - LocalTime(t)) / msPerMinute`, exact; V8 truncates it to an integer (a finding, below)
-    const exact = -offsetAt(t) / 60000
+    // V8 cuts `(t - LocalTime(t)) / msPerMinute` toward zero, and never answers -0
     const v = d.getTimezoneOffset()
-    check(Number.isInteger(exact) ? Object.is(v, exact) || (v === 0 && exact === 0) : v === Math.trunc(exact), `getTimezoneOffset at ${t} is ${exact} or its truncation`)
-    rows.push({ k: "get", member: "getTimezoneOffset", t, v, exact })
+    check(Object.is(v, Math.trunc(-offsetAt(t) / 60000) + 0), `getTimezoneOffset at ${t} is ${-offsetAt(t) / 60000} cut toward zero, and Node says ${v}`)
+    rows.push({ k: "get", member: "getTimezoneOffset", t, v })
   }
   for (const t of ORDINARY) get(t)
   rows.push(...[...GETTERS, "getTimezoneOffset"].map((g) => ({ k: "get", member: g, t: Number.NaN, v: Number.NaN })))
@@ -179,7 +177,6 @@ function lit(v) {
   if (Number.isNaN(v)) return ".nan"
   if (v === Infinity) return ".posInf"
   if (v === -Infinity) return ".negInf"
-  if (!Number.isInteger(v)) return `(${fractionLiteral(v)})`
   if (Object.is(v, -0)) return ".negZero"
   return `(.int ${intN(v)})`
 }
@@ -195,10 +192,6 @@ function setterCall(member, t, args) {
 }
 
 function guard(row) {
-  if (row.k === "get" && row.member === "getTimezoneOffset" && Number.isFinite(row.exact) && !Number.isInteger(row.exact)) {
-    check(row.v === Math.trunc(row.exact), `V8's getTimezoneOffset at ${row.t} truncates ${row.exact}`)
-    return `#guard JsDate.getTimezoneOffset ${cell(row.t)} = ${lit(row.exact)} -- V8 FINDING (realm.8 engine half): new Date(${show(row.t)}).getTimezoneOffset() is ${show(row.v)} in Node, §21.4.4.11 gives ${row.exact} (a seconds offset; V8 truncates to whole minutes)`
-  }
   if (row.k === "get") return `#guard JsDate.${row.member} ${cell(row.t)} = ${lit(row.v)} -- new Date(${show(row.t)}).${row.member}() is ${show(row.v)}`
   if (row.k === "utc") return `#guard JsDate.timeClip (JsDate.utcOfLocal ${intN(row.x)}) = ${lit(row.v)} -- new Date(${fieldsOf(row.x).join(", ")}).getTime() is ${show(row.v)}`
   return `#guard (${setterCall(row.member, row.t, row.args)} : JsResult Unit JsNum).run = some (.ok ${lit(row.v)}) -- new Date(${show(row.t)}).${row.member}(${row.args.map(show).join(", ")}) is ${show(row.v)}`
@@ -232,10 +225,8 @@ export function generate() {
       "1800 to 2040); the rows are the local getters and `getTimezoneOffset` around transitions",
       "and inside overlaps, `UTC(x)` (Node's local constructor) before, inside and after gaps",
       "and overlaps, and every local setter on receivers around transitions, ordinary",
-      "instants and NaN. A `getTimezoneOffset` row whose exact value is not an integer (an",
-      "LMT offset with seconds) is a V8 FINDING against realm.8's engine half: V8 truncates",
-      "§21.4.4.11's `(t - LocalTime(t)) / msPerMinute` to whole minutes; the model keeps the",
-      "exact non-integral Number (`frac`) and does not adapt (D-17).",
+      "instants and NaN. Where the offset has seconds, `getTimezoneOffset` is what V8 answers:",
+      "`(t - LocalTime(t)) / msPerMinute` cut toward zero, not §21.4.4.11's fraction.",
     ],
     guards,
   }

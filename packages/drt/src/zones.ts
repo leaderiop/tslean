@@ -18,6 +18,8 @@ export const ZONES: readonly string[] = [
   "Pacific/Apia",
   "America/Sao_Paulo",
   "Europe/Amsterdam",
+  // its offset has seconds until 1972-01-07, so also at 0 and at many small instants (T-P6-852)
+  "Africa/Monrovia",
   "Antarctica/Troll",
 ]
 

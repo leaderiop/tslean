@@ -28,9 +28,9 @@ The properties are the four that D-13 §6 registered for the library:
 ## Assumptions and premises (D-17)
 
 * **Every zone.** Each theorem quantifies over every lawful `Zone` (realm.8), with DST changes, skipped days and offsets
-  with seconds. No premise restricts the zone. In property 4 the model gives no answer when `getTimezoneOffset` of one of
-  the two dates is not a whole number of minutes (`JsNum` erases a fraction): `diffDays_addDay_outcome` states that
-  outcome, and `diffDays_addDay` excludes it by its premise `minutes`, about the two dates.
+  with seconds. No premise restricts the zone. In property 4 the model gives no answer when the offsets of the two dates
+  differ by a part of a minute, which `getTimezoneOffset` cuts off in Node: the days are then a fraction.
+  `diffDays_addDay_outcome` states that outcome, and `diffDays_addDay` excludes it by its premise `minutes`.
 * **Every clock.** The inputs are `Date` objects, for which `date()` reads no clock (`date_object`); the theorems hold for
   every `Clock` (H-18) and none relates two reads.
 * **realm.7 and realm.8.** The inputs are `Date`-typed values and the functions read their local fields, so each theorem
@@ -72,9 +72,6 @@ theorem cell_cases (d : Cell) : d.tv = .nan ∨ ∃ t, d.tv = .int t := by
 theorem sub_ok {a b : Int} (ha : JsNum.safeInt a) (hb : JsNum.safeInt b) (h : JsNum.safeInt (a - b)) :
     (JsNum.sub (.int a) (.int b) : JsResult ε JsNum) = pure (.int (a - b)) :=
   JsNum.sub_int_safe ha hb h
-
-theorem sub_frac_int (f : Fraction) (i : Int) : (JsNum.sub (.frac f) (.int i) : JsResult ε JsNum) = failModel .nonIntegral := by
-  unfold JsNum.sub JsNum.flip; by_cases h : i = 0 <;> simp only [h, ite_true, ite_false] <;> rfl
 
 theorem add_ok {a b : Int} (ha : JsNum.safeInt a) (hb : JsNum.safeInt b) (h : JsNum.safeInt (a + b)) :
     (JsNum.add (.int a) (.int b) : JsResult ε JsNum) = pure (.int (a + b)) := by
@@ -677,25 +674,34 @@ theorem sameDay_addDay (c c' : Clock) (d e : Cell) (n : Int) (hn : n ≠ 0) (gap
 
 /-! ## `diffDays` (D-13 §6, property 4) -/
 
-/-- `getTimezoneOffset` is a whole number of minutes, or a fraction. -/
-theorem offset_cases {d : Cell} {t : Int} (hd : d.tv = .int t) (rt : -maxTimeValue ≤ t ∧ t ≤ maxTimeValue)
-    (nt : t - msPerDay < localTime t ∧ localTime t < t + msPerDay) :
-    ∃ f, getTimezoneOffset d =
-      if (t - localTime t) % msPerMinute = 0 then .int ((t - localTime t) / msPerMinute) else .frac f := by
-  unfold getTimezoneOffset; rw [hd]
-  by_cases a : (t - localTime t) % msPerMinute = 0
-  · exact ⟨.oneHalf, by simp only [a, ite_true]⟩
-  · obtain ⟨f, hf⟩ := JsNum.ofRatio_frac (decide (t - localTime t < 0)) (t - localTime t).natAbs msPerMinute.natAbs
-      (by unfold msPerDay at nt; omega) (by decide) (by decide)
-      (by rw [Int.natAbs_dvd_natAbs]; exact fun h => a (Int.emod_eq_zero_of_dvd h))
-    exact ⟨f, by simp only [a, ite_false, hf]⟩
+/-- What `getTimezoneOffset` leaves out: the milliseconds of the offset beyond its whole minutes (0 for an invalid date). -/
+def cutOff (d : Cell) : Int :=
+  match d.tv with
+  | .int t => Int.tmod (t - localTime t) msPerMinute
+  | _ => 0
+
+/-- A difference that is not a whole number of days, divided by a day and rounded: the model does no arithmetic on a
+fraction, and stops. -/
+theorem diffRound_part {k : Int} (h : JsNum.safeInt k) (part : ¬ (86400000 : Int) ∣ k) :
+    (JsNum.div (.int k) (.int 86400000) >>= fun q => DiffRound.diffRound q none : JsResult ε JsNum) = failModel .nonIntegral := by
+  obtain ⟨f, hf⟩ := JsNum.ofRatio_frac (decide (k < 0) != decide ((86400000 : Int) < 0)) k.natAbs (86400000 : Int).natAbs
+    (by unfold JsNum.safeInt JsNum.MAX_SAFE at h; omega) (by decide) (by decide)
+    (by rw [Int.natAbs_dvd_natAbs]; exact part)
+  have hq : (JsNum.div (.int k) (.int 86400000) : JsResult ε JsNum) = pure (.frac f) := by
+    rw [← hf]
+    unfold JsNum.div
+    have h8 : JsNum.safeInt 86400000 := by decide
+    simp only [h, h8, not_true_eq_false, or_self, ite_false, part, show ¬ (86400000 : Int) = 0 by decide]
+  rw [hq, pure_bind]
+  rfl
 
 /-- **`diffDays(addDay(d, n), d)`, with no premise on the offsets**: `n`, except that the model stops (it does not answer)
-when `getTimezoneOffset` of one of the two dates is not a whole number of minutes: `JsNum` does no arithmetic on a fraction. -/
+when the offsets of the two dates differ in the part below a minute: the days are then not whole, and `JsNum` does no
+arithmetic on a fraction. -/
 theorem diffDays_addDay_outcome (c c' : Clock) (d e : Cell) (n : Int) (hn : -100000000 ≤ n ∧ n ≤ 100000000)
     (gap : DaysLater d n) (h : AddDay.addDay c (.val (.object d)) (some (.int n)) = pure e) (valid : e.tv ≠ .nan) :
     DiffDays.diffDays c' (some (.object e)) (.val (.object d)) none =
-      if (getTimezoneOffset d).isFraction ∨ (getTimezoneOffset e).isFraction then failModel .nonIntegral else pure (.int n) := by
+      if cutOff d = cutOff e then pure (.int n) else failModel .nonIntegral := by
   obtain ⟨t, u, hd, he, hw⟩ := addDay_wallClock gap h valid
   have rt := cell_range hd
   have ru := cell_range he
@@ -707,40 +713,46 @@ theorem diffDays_addDay_outcome (c c' : Clock) (d e : Cell) (n : Int) (hn : -100
           DiffRound.diffRound q none) := by
     unfold DiffDays.diffDays
     simp only [Option.map, Nilable.ofNullOption, Nilable.map, date_object, pure_bind, timeValue, hd, he]
-  obtain ⟨f, zd⟩ := offset_cases hd rt nt
-  obtain ⟨g, ze⟩ := offset_cases he ru nu
-  rw [run, zd, ze]
-  by_cases a : (t - localTime t) % msPerMinute = 0 <;> by_cases b : (u - localTime u) % msPerMinute = 0
-  · simp only [a, b, ite_true, JsNum.isFraction_int, Bool.false_eq_true, or_self, ite_false]
-    obtain ⟨p, hp⟩ : ∃ p, p = (t - localTime t) / msPerMinute := ⟨_, rfl⟩
-    obtain ⟨q, hq⟩ : ∃ q, q = (u - localTime u) / msPerMinute := ⟨_, rfl⟩
-    have ep : p * 60000 = t - localTime t := by unfold msPerMinute at *; omega
-    have eq' : q * 60000 = u - localTime u := by unfold msPerMinute at *; omega
-    rw [← hp, ← hq]
-    clear hp hq zd ze run a b
-    unfold msPerDay maxTimeValue at *
-    rw [sub_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
+  have zd : getTimezoneOffset d = .int (Int.tdiv (t - localTime t) msPerMinute) := by unfold getTimezoneOffset; rw [hd]
+  have ze : getTimezoneOffset e = .int (Int.tdiv (u - localTime u) msPerMinute) := by unfold getTimezoneOffset; rw [he]
+  have rd : cutOff d = Int.tmod (t - localTime t) msPerMinute := by unfold cutOff; rw [hd]
+  have re : cutOff e = Int.tmod (u - localTime u) msPerMinute := by unfold cutOff; rw [he]
+  rw [run, zd, ze, rd, re]
+  have ep := Int.mul_tdiv_add_tmod (t - localTime t) msPerMinute
+  have eq' := Int.mul_tdiv_add_tmod (u - localTime u) msPerMinute
+  have br := Int.tmod_lt_of_pos (t - localTime t) (b := msPerMinute) (by decide)
+  have bs := Int.tmod_lt_of_pos (u - localTime u) (b := msPerMinute) (by decide)
+  have br' := Int.lt_tmod_of_pos (t - localTime t) (b := msPerMinute) (by decide)
+  have bs' := Int.lt_tmod_of_pos (u - localTime u) (b := msPerMinute) (by decide)
+  generalize Int.tdiv (t - localTime t) msPerMinute = p at *
+  generalize Int.tdiv (u - localTime u) msPerMinute = q at *
+  generalize Int.tmod (t - localTime t) msPerMinute = r at *
+  generalize Int.tmod (u - localTime u) msPerMinute = s at *
+  clear zd ze rd re run
+  unfold msPerMinute msPerDay maxTimeValue at *
+  rw [sub_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
       (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind,
-      mul_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by decide)
-        (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by omega), pure_bind,
-      sub_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
-        (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind,
-      add_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
-        (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind,
-      show u - t + (p - q) * 60000 = n * 86400000 by omega,
+    mul_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by decide)
+      (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by omega), pure_bind,
+    sub_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
+      (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind,
+    add_ok (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega)
+      (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind,
+    show u - t + (p - q) * 60000 = n * 86400000 + (s - r) by omega]
+  by_cases same : r = s
+  · rw [same, Int.sub_self, Int.add_zero, ite_eq_left rfl,
       div_days (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega), pure_bind, diffRound_int]
-  · simp only [a, b, ite_true, ite_false, JsNum.isFraction_frac, or_true]; rfl
-  · simp only [a, b, ite_true, ite_false, JsNum.isFraction_frac, true_or]; rw [sub_frac_int]; rfl
-  · simp only [a, b, ite_false, JsNum.isFraction_frac, or_self, ite_true]; rfl
+  · rw [ite_eq_right same]
+    exact diffRound_part (by unfold JsNum.safeInt JsNum.MAX_SAFE; omega) (by omega)
 
 /-- **D-13 §6, property 4** (`diffDays.spec.ts`, "difference is 3 days", "counts whole days across a DST change",
 `diffDays(addDay(…, -28))` is -28): `diffDays(addDay(d, n), d) = n` in every zone, also when the offset changes between
-the two dates. -/
+the two dates by whole minutes. -/
 theorem diffDays_addDay (c c' : Clock) (d e : Cell) (n : Int) (hn : -100000000 ≤ n ∧ n ≤ 100000000)
     (gap : DaysLater d n) (h : AddDay.addDay c (.val (.object d)) (some (.int n)) = pure e) (valid : e.tv ≠ .nan)
-    (minutes : (getTimezoneOffset d).isFraction = false ∧ (getTimezoneOffset e).isFraction = false) :
+    (minutes : cutOff d = cutOff e) :
     DiffDays.diffDays c' (some (.object e)) (.val (.object d)) none = pure (.int n) := by
-  rw [diffDays_addDay_outcome c c' d e n hn gap h valid, ite_eq_right (by simp [minutes.1, minutes.2])]
+  rw [diffDays_addDay_outcome c c' d e n hn gap h valid, ite_eq_left minutes]
 
 end
 

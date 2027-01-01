@@ -4,7 +4,7 @@ import TsLean.Lib.DateZone
 The parametric zone of `lean/TsLean/Lib/DateZone.lean` (realm.8, spec 007 §10, T-P6-54) on hand-built offset
 tables: §21.4.1.26's disambiguation in a gap (the offset before the transition) and an overlap (the earliest
 instant), the round trip `LocalTime (UTC x) = x` failing in a gap (so no lemma states it without a hypothesis), a
-table whose offset has seconds (`getTimezoneOffset` exact, not rounded), the `TSL_ZONE` text form with its repeated tail (T-P6-80), and the theorems
+table whose offset has seconds (`getTimezoneOffset` cut toward zero, as V8 cuts it), the `TSL_ZONE` text form with its repeated tail (T-P6-80), and the theorems
 instantiated at a zone, which they quantify over. The Node-derived rows of every zone of the matrix are
 `GridDateZones.lean`.
 -/
@@ -55,12 +55,29 @@ end overlap
 
 section lmt
 attribute [local instance] lmtZone
--- §21.4.4.11: (t - LocalTime t) / msPerMinute is -19.5355, not an integer: the exact Number is non-integral
-#guard getTimezoneOffset (cellOfInt (-1)) == JsNum.ofRatio true 1172130 60000
+-- (t - LocalTime t) / msPerMinute is -19.5355, east of Greenwich: V8 cuts it toward zero
+#guard getTimezoneOffset (cellOfInt (-1)) == .int (-19)
 #guard getTimezoneOffset (cellOfInt 0) == .int (-20)
 #guard getSeconds (cellOfInt (-1)) == .int 32
 #guard getMilliseconds (cellOfInt (-1)) == .int 129
 end lmt
+
+section monrovia
+/-- Liberia until 1972: 44 minutes and 30 seconds behind UTC. -/
+@[instance_reducible] def monrovia : Zone := Zone.ofTable (-2670000) [(63593070000, 0)]
+attribute [local instance] monrovia
+-- 44.5 minutes, west of Greenwich: cut toward zero too
+#guard getTimezoneOffset (cellOfInt 0) == .int 44
+#guard getTimezoneOffset (cellOfInt 63593069999) == .int 44
+#guard getTimezoneOffset (cellOfInt 63593070000) == .int 0
+-- the offset is whole minutes and the local seconds are not those of UTC (finding G0-3: the exact fraction let the
+-- contrary be proved for every zone)
+#guard getSeconds (cellOfInt 0) == .int 30
+/-- `!Number.isInteger(d.getTimezoneOffset()) || d.getSeconds() === d.getUTCSeconds()` does not hold in every zone. -/
+theorem seconds_do_not_stay : ¬ ∀ (_ : Zone) (t : Int),
+    (getTimezoneOffset (cellOfInt t)).isInteger = false ∨ getSeconds (cellOfInt t) = getUTCSeconds (cellOfInt t) :=
+  fun h => absurd (h monrovia 0) (by decide)
+end monrovia
 
 -- NaN dates: getters NaN, setters keep NaN; UTC: the local fields are the UTC ones
 @[instance_reducible] def utcZone : Zone := Zone.ofTable 0 []
