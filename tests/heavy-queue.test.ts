@@ -973,6 +973,7 @@ describe("vitest workers of an admitted run", () => {
     expect(testFilesAtATime(false, undefined, 32)).toBe(4)
     expect([testFilesAtATime(true, "3", 32), testFilesAtATime(false, "6", 32)], "what the caller asked for").toEqual([3, 6])
   })
+  // That vitest.config.ts heeds them is in tests/vitest-projects.test.ts: its lists change many times a day, and these rows take minutes (T-P6-815).
   it("caps both worker knobs of vitest.config.ts", () => {
     const env: Record<string, string | undefined> = { TSL_VITEST_SPAWN_WORKERS: "99" }
     const workers = capTestWorkers(env, "suite", 32)
@@ -981,18 +982,5 @@ describe("vitest workers of an admitted run", () => {
     capTestWorkers(unset, "suite", 32)
     expect(unset).toEqual({ TSL_VITEST_WORKERS: "3" })
     expect(heavy(["--kind", "suite", "--", "sh", "-c", 'echo "$TSL_VITEST_WORKERS"'], { TSL_VITEST_WORKERS: "99" }).stdout).toBe(`${testWorkers("suite")}\n`)
-  })
-  it("vitest.config.ts runs the count an admitted full check is given", () => {
-    const script = `const { default: config } = await import(${JSON.stringify(pathToFileURL(path.resolve("vitest.config.ts")).href)})
-      console.log(JSON.stringify(Object.fromEntries(config.test.projects.map(({ test }) => [test.name, test.maxWorkers]))))`
-    const workers = testWorkers("full", 32)
-    const env = environment({ TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SERIAL: "" })
-    expect(JSON.parse(outputOf(process.execPath, ["--input-type=module", "-e", script], { env }))).toEqual({ gherkin: 1, spawning: workers, stress: workers, unit: workers })
-  })
-  it("no two projects of one group have different worker counts, which vitest refuses, also when the spawning files have their own", () => {
-    const script = `const { default: config } = await import(${JSON.stringify(pathToFileURL(path.resolve("vitest.config.ts")).href)})
-      console.log(JSON.stringify(config.test.projects.map(({ test }) => [test.name, test.sequence.groupOrder, test.maxWorkers])))`
-    const env = environment({ TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "4", TSL_VITEST_SERIAL: "" })
-    expect(JSON.parse(outputOf(process.execPath, ["--input-type=module", "-e", script], { env }))).toEqual([["spawning", 0, 4], ["stress", 1, 8], ["unit", 1, 8], ["gherkin", 2, 1]])
   })
 })

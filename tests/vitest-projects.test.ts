@@ -1,9 +1,12 @@
 import { existsSync, globSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
+import { testWorkers } from "../scripts/lib/check-slots.mjs"
 import { DECLARED } from "../scripts/lib/declared-inputs.mjs"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
 import config, { GHERKIN_INCLUDE, PROJECT_DEFINITIONS, SPAWNING_TESTS, TEST_INCLUDE, TIMEOUTS } from "../vitest.config.ts"
+import { outputOf } from "./support/run-command.mjs"
 
 /**
  * Keeps the vitest project split (vitest.config.ts) honest:
@@ -195,5 +198,21 @@ describe("vitest project classification", () => {
       expect(bounds.testTimeout, `${name}.testTimeout`).toBeGreaterThan(5000)
       expect(bounds.hookTimeout, `${name}.hookTimeout`).toBeGreaterThan(5000)
     }
+  })
+})
+
+describe("the worker counts that scripts/heavy.mjs hands over (T-P6-815: they stood in tests/heavy-queue.test.ts)", () => {
+  it("vitest.config.ts runs the count an admitted full check is given", () => {
+    const script = `const { default: config } = await import(${JSON.stringify(pathToFileURL(path.resolve("vitest.config.ts")).href)})
+      console.log(JSON.stringify(Object.fromEntries(config.test.projects.map(({ test }) => [test.name, test.maxWorkers]))))`
+    const workers = testWorkers("full", 32)
+    const env = { ...process.env, TSL_VITEST_WORKERS: String(workers), TSL_VITEST_SPAWN_WORKERS: "", TSL_VITEST_SERIAL: "" }
+    expect(JSON.parse(outputOf(process.execPath, ["--input-type=module", "-e", script], { env }))).toEqual({ gherkin: 1, spawning: workers, stress: workers, unit: workers })
+  })
+  it("no two projects of one group have different worker counts, which vitest refuses, also when the spawning files have their own", () => {
+    const script = `const { default: config } = await import(${JSON.stringify(pathToFileURL(path.resolve("vitest.config.ts")).href)})
+      console.log(JSON.stringify(config.test.projects.map(({ test }) => [test.name, test.sequence.groupOrder, test.maxWorkers])))`
+    const env = { ...process.env, TSL_VITEST_WORKERS: "8", TSL_VITEST_SPAWN_WORKERS: "4", TSL_VITEST_SERIAL: "" }
+    expect(JSON.parse(outputOf(process.execPath, ["--input-type=module", "-e", script], { env }))).toEqual([["spawning", 0, 4], ["stress", 1, 8], ["unit", 1, 8], ["gherkin", 2, 1]])
   })
 })
