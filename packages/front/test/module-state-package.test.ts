@@ -405,7 +405,7 @@ export const poke = (${O}): void => { ${REFUSED} o.x = 2 }
   })
 
   it.each([
-    ["another version", "4.1.99", installed, /`Record\.keys` of effect@4\.1\.99 \(dist\/Record\.js\) is not the code that was read \(it was read in 4\.0\.0-rc\.117 and 4\.1\.2\), so it counts as unknown\. Code that gets a copy, `\{ \.\.\.K \}`, cannot write K through it$/],
+    ["another version", "4.1.99", installed, /`Record\.keys` of effect@4\.1\.99 \(dist\/Record\.js\) is not the code that was read \(it was read in 4\.0\.0-rc\.117 and 4\.1\.2 and 4\.2\.3\), so it counts as unknown\. Code that gets a copy, `\{ \.\.\.K \}`, cannot write K through it$/],
     ["another file of the same version", version, installed.replace("Object.keys(self)", "Object.keys(globalThis.last = self)"), /`Record\.keys` of effect@\S+ \(dist\/Record\.js\) is not the code that was read \(the file has the SHA-256 [0-9a-f]{64}\), so it counts as unknown/],
     ["no file", version, undefined, /`Record\.keys` of effect is not the code that was read \(which file runs cannot be decided\)/],
   ])("is unknown again, and the refusal says so: %s", async (_what, v, code, says) => {
