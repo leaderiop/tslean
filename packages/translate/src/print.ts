@@ -187,6 +187,8 @@ export function utf8Length(text: string): number {
  * reads eight times as many pieces then, so a text that no run reads is in pieces of {@link TEXT_WHOLE} (`model-run.ts#literalTerm`). */
 export const TEXT_WHOLE = 64
 export const TEXT_PIECE = 8
+/** The bytes of the longest text that the run of a constant may read, and a little more: its budget ends at some 7900. */
+export const TEXT_READ = 8000
 
 /** `s`, well-formed, whole up to {@link TEXT_WHOLE} bytes, else in consecutive pieces of at most `longest`, each a sequence of whole
  * scalar values. */

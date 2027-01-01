@@ -2,7 +2,7 @@ import type { TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { variantName, unaliased } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 import { isLeanDerivedName, mangleIdent } from "./names.ts"
-import { docCommentText, jsStringTerm } from "./print.ts"
+import { TEXT_PIECE, TEXT_READ, TEXT_WHOLE, docCommentText, jsStringTerm, textElements, utf8Length } from "./print.ts"
 import type { TypeDecls, UnionPlace } from "./types.ts"
 
 /* Discriminated unions as Lean inductives (T-P0-29).
@@ -146,8 +146,14 @@ const asSuffix = (union: UnionDecl, tag: TsirTag): string => spelled(unionSpelli
 export const ctorIdent = (union: UnionDecl, tag: TsirTag): string => spelled(unionSpelling(union).ctors, union, tag)
 
 /** A tag as a Lean term of the union's tag type: a `JsString`, or a `Bool` (`_root_`-qualified: inside the union's own
- * namespace `true` would also name its constructor). */
-export const tagTerm = (tag: TsirTag): string => (typeof tag === "string" ? jsStringTerm(tag) : `_root_.Bool.${tag}`)
+ * namespace `true` would also name its constructor). A text that is written as a list is a function of its own: a codec, a tag function and an encoder
+ * each have the tags of a whole type in one definition, and Lean ends at some 3700 elements in one (`literal-size.ts#BUILT_WHOLE`, T-P6-820). It is in
+ * pieces of `longest` bytes: larger ones are faster to elaborate and slower to compute, so they are for a tag that no run of a constant reads. */
+export function tagTerm(tag: TsirTag, longest = typeof tag === "string" && utf8Length(tag) > TEXT_READ ? TEXT_WHOLE : TEXT_PIECE): string {
+  if (typeof tag !== "string") return `_root_.Bool.${tag}`
+  const text = jsStringTerm(tag, longest)
+  return textElements(tag, longest) > 1 ? `(TsLean.piece fun _ => ${text})` : text
+}
 /** The Lean type of a union's tags (the result of `tsTag`): its tags are all strings or all booleans (EL-COMP-005 §3). */
 const tagType = (union: UnionDecl): string => (typeof union.variants[0]?.tag === "boolean" ? "Bool" : "TsLean.JsString")
 

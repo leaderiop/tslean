@@ -7,7 +7,7 @@ import { largeDeclaration } from "./large-types.ts"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
 import { projName } from "./names.ts"
-import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
+import { TEXT_WHOLE, docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
 import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
 import { blamed, endingAt } from "./defects.ts"
@@ -388,7 +388,7 @@ function declCodec(decl: CodecDecl, view: RenderView, keyword: "def" | "partial 
       return { f, form, c: leanCodec(form, view), local: `f${i}`, name: leanLit(f.name), proj: projName(f.name) }
     })
     // Rendered for every record, so that a name no codec can write refuses the declaration where a field's does.
-    const constants = constantFields(decl, view).map(({ field, tag }) => `(${leanLit(field)}, ${O}.${typeof tag === "string" ? "encStr" : "encBool"} ${tagTerm(tag)})`)
+    const constants = constantFields(decl, view).map(({ field, tag }) => `(${leanLit(field)}, ${O}.${typeof tag === "string" ? "encStr" : "encBool"} ${tagTerm(tag, TEXT_WHOLE)})`)
     // A field with both nils (T-P6-766) is no `Option`: its `undefined` is the absent key.
     const optional = (x: (typeof fields)[number], enc: string): string => {
       const value = `x.${x.proj}`

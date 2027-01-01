@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
-import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
+import type { TsirConst, TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { below } from "../../../tests/support/random.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
 import { BOOL, NUM, PATH, STR, add, arrayOf, arrayT, at, call, cond, constOf, eqOf, field, fnOf, global, index, libCall, lit, local, logic, objectOf, option, records, ret, stmt } from "./fixtures/mutation-model-run/harness.ts"
+import { answersInNode, guardedAnswers } from "./support/answers-as-node.ts"
 import { HEADER, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 import { scalarTerm } from "./support/scalar-terms.ts"
 import { moduleOf } from "./support/translate-one.ts"
 import { ENDS, endGuard } from "./support/value-printer.ts"
@@ -12,6 +14,7 @@ import { ENDS, endGuard } from "./support/value-printer.ts"
 /** T-P6-236: a long text is written in pieces of 8 bytes only where the run of a constant reads it. Lean's kernel computes such pieces faster, but Lean has to
  * read the list of them first: for a text of 32000 bytes that is `maximum recursion depth`, and a table of messages takes five times as long. */
 
+const recorded = recordings(import.meta.url)
 const random = below(236)
 /** `n` letters in no pattern, which begin with `name`. */
 const text = (name: string, n: number): string => `${name} `.padEnd(n, "_").replace(/_/g, () => String.fromCharCode(97 + random(26)))
@@ -192,5 +195,33 @@ describe("a text of more elements than Lean takes in one list (T-P6-820)", () =>
       given: "TSL-E500 they weigh 10001", givenLong: "TSL-E500 they weigh 10001", units: "TSL-E502 they weigh 10001", long: "TSL-E502 they weigh 10001", inList: "TSL-E502 they weigh 10005", run: "TSL-E502 they weigh 4413",
       longer: "TSL-E502 they weigh 10002",
     })
+  })
+
+  it("is a piece where it is a tag, which a codec has with every other of its type in one definition", { timeout: 1_200_000 }, async () => {
+    // Ten of 4000 bytes ended Lean's code generator at the codec, and nine of 60000 its elaborator.
+    const sizes = { ten: [10, 4_000], nine: [9, 60_000], many: [300, 500] } as const
+    const tags = Object.entries(sizes).map(([name, [count, n]]) => [name, Array.from({ length: count }, (_, i) => text(`${name}${i}`, n))] as const)
+    const types = tags.map(([name, values]) => ({ k: "record", id: `t:${PATH}#${name}`, name, fields: [], constants: values.map((value, i) => ({ name: `f${i}`, value })), exact: true }) as unknown as TsirTypeDecl)
+    const mod = moduleOf(PATH, { types, constants: tags.map(([name, values]) => constOf(`all_${name}`, texts(...values), TEXTS)) })
+    const root = namespacePrefix(mod.path, DEFAULT_LEAN_ROOT)
+    const guards = tags.map(([name]) => `#guard (match ${root}.Codec.encS_Record_${name} {} with | .recV fields => fields.map (fun (_, v) => match v with | .str s => s | _ => JsString.ofString "") | _ => []) == (all_${name} : List JsString)`)
+    const outcome = await lean([HEADER([mod]), moduleText(mod).join("\n"), `open ${root}`, ...guards].join("\n"), { name: "LongTags", limit: true, runTimeoutMs: 900_000 })
+    expect(outcome.output.split("\n").filter((line) => line.includes("error")).join("\n").slice(0, 2000)).toBe("")
+    expect(outcome.status).toBe(0)
+  })
+
+  it("is the same tag at each place that writes one: a read, a comparison, a switch, a conversion, JSON, the run of a constant", { timeout: 900_000 }, async () => {
+    const dir = "packages/translate/test/fixtures/long-tags"
+    const { program, outcomes } = await recorded(`${dir}/tsconfig.json`)
+    expect(outcomes.filter((o) => o.decl.startsWith("v:") && o.status !== "extracted")).toEqual([])
+    const answers = await answersInNode(`${dir}/input.ts`, [0, 1, 2])
+    expect(new Set(answers.map((a) => a.fn)).size).toBe(9)
+    const source = guardedAnswers(program.modules, `${dir}/input.ts`, answers)
+    expect(source.split("TsLean.piece")).toHaveLength(12)
+    const outcome = await lean(source, { name: "LongTagsAsNode" })
+    expect(outcome.output).not.toContain("error")
+    expect(outcome.status).toBe(0)
+    const control = await lean(guardedAnswers(program.modules, `${dir}/input.ts`, answers.filter((a) => a.fn === "tagOf").map((a) => ({ ...a, text: `${a.text}x` }))), { name: "LongTagsControl" })
+    expect(control.output.match(/did not evaluate to `true`/g)).toHaveLength(3)
   })
 })
