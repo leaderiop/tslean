@@ -3,7 +3,7 @@ id: T-P6-859
 title: "Which copy of Effect a name belongs to is decided by the file that runs, and not by the name of a folder"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O9
 claimed_at: 2027-01-01T19:51Z
 size: S
@@ -63,3 +63,23 @@ An assumption that reads as checked must be checked for the code that runs.
 
 ### 2027-01-01T19:51Z · obj-O9 · todo → claimed
 - Branch `tsl/T-P6-859-copy-of-effect`, reviewer a92d7a85af4dcdf1b.
+
+### 2027-01-01T22:08Z · obj-O9 · claimed → review
+- Did: `packages/front/src/adapters/effect-copies.ts` finds the copies of Effect that run. It follows the code from the files of the project through the packages, as Node loads them, links followed, and takes each package whose own package.json has the name `effect`. The name of the folder counts nowhere. `effect-release.ts` compares each with the published code; its words are the old ones.
+- Acceptance:
+  - Rows in `packages/front/test/effect-release.test.ts`: a folder of another name, an npm alias, a name with `#`, a link, an unchanged second copy, the package beside a changed copy, a further package between, CommonJS, a package of which only the file is known, and the cases where no other copy runs.
+  - Two copies used in one function: the entry is of the module, so one row with both copies covers it.
+  - `t30` of gate 0: the table is with T-P6-857 and not on this branch. The program of the finding was run by hand; its row turns when both are on main.
+  - EL-COMP-011 §1: written anew. CCR-EL-859.
+  - `pnpm check`: left to the sentinel.
+- Runs at the head: 5 near test files, 75 rows green; the quick checks of the plan, documents, guards, static steps, source readers, source rows, test lists, gate readers, types of the tests, seam and spec changes, all green.
+- The generators (`record-tsir --all`, `gen-unsupported-features`) ran at ba5fb739c and changed no file. The one commit after it puts `pushAll` in the place of a spread call, which `spread-calls.test.ts` had found red there; they did not run again.
+- The cost: nothing is walked in a project without a package that loads another one. With `@effect/platform-node`: 2.8 processor seconds the first time and 1.1 the second. `verify` extracts once in a run, so there is no answer to keep per version.
+- Tree: f21fd41bb574d4254bd25d1e83df6d3ffaf3f5ef; head b887fdd62b88d86c19af878e18a2b842db6a67d1; base 8b2670dba
+- Baseline-only: no
+- Probes: by hand; two that lived have a row each now and are killed. One more lives and changes the speed only.
+- Regenerated artifacts: none
+- Flakes: none. One run of the checks was stopped and begun again, for I had broken a link in `node_modules` of this worktree by mistake. Nothing of it is used.
+- Deviations: none
+- What stays open: a file that is loaded by a computed name is not seen. Whether a package hands on the Effect that it loads is T-P6-861.
+- Next: the review, by a92d7a85af4dcdf1b.
