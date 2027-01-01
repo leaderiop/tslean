@@ -88,7 +88,7 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   `UNPROVEN (nothing is established: …)`. A theorem that stays `PROVEN` in such a run says beside it
   that the run as a whole failed, and why.
 - `verify` runs the code of a proof library behind a wall, made by `bwrap` (the
-  package `bubblewrap`), on Linux with user namespaces. A library that you give
+  package `bubblewrap`), on Linux with user namespaces and an x86-64 processor. A library that you give
   (`--proofs` with `--project`, or `--lake-root`) is built there, and its
   compiled files are read there. What is behind it writes only the compiled files
   of the package that is built. It sees no file of yours but the sources, no
@@ -119,8 +119,10 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   repository can so change what `verify` says. If you doubt what is there, remove
   that folder: the next run builds everything from the sources.
 - Where the wall cannot be made, `verify` says why and builds nothing. This is so
-  on macOS and Windows, and on a system that does not let you make user
-  namespaces, as many containers. `docs/getting-started.md` says where it was
+  on macOS and Windows, on a system that does not let you make user
+  namespaces, as many containers, and on Linux with another processor than x86-64:
+  the trial of the wall was never run on AArch64, so nothing shows that it would
+  hold there. `docs/getting-started.md` says where it was
   tried, and what can be done on Ubuntu 24.04.
 - `--trust-proof-build` builds the library there all the same. **The code of its packages
   then runs with your rights and can change everything that you can,** ts-lean and Lean

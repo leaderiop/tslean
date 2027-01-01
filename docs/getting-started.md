@@ -185,7 +185,7 @@ is printed as `1 = 0`. The line ends with the statement in full. Read that one.
 The report prints each statement with Lean's own notation and with every name
 in full, whatever notation your library defines: read it there, not in the
 library's source. Building a proof library runs its code. `verify` builds and reads
-it behind a wall that it makes with `bwrap` (the package `bubblewrap`; Linux only),
+it behind a wall that it makes with `bwrap` (the package `bubblewrap`; Linux on x86-64 only),
 so that code cannot change your files or what the report says. Without that wall
 `verify` refuses to build the library and says why. If you know its code, you can
 take that on yourself with `--trust-proof-build`: a theorem is then `CONDITIONAL`,

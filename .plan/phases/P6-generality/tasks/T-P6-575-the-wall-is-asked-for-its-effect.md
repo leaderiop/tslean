@@ -66,7 +66,7 @@ What is claimed is the effect. When a container around `verify` refuses these ca
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
 
 ### 2027-01-01T08:58Z · obj-O9 · claimed → review
-- Did: the probe no longer counts filters. `wall.ts` writes one small program for each call that the filter forbids (`add_key`, `request_key`, `keyctl`), and the probe runs them behind the wall. Only "not permitted" (EPERM) holds the wall; "answered" and a program that did not start give no wall, each with its own reason. On x86-64 each call is also made by the x32 numbers and by the 32-bit way (`int 0x80`), which the filter forbids too. On AArch64 there is one way, and there is **no wall there** until somebody has run the trial on such a machine (order of the coordinator). Spec: EL-COMP-013 §1.2 (CCR-EL-828).
+- Did: the probe no longer counts filters. `wall.ts` writes one small program for each call that the filter forbids (`add_key`, `request_key`, `keyctl`), and the probe runs them behind the wall. Only "not permitted" (EPERM) holds the wall; "answered" and a program that did not start give no wall, each with its own reason. On x86-64 each call is also made by the x32 numbers and by the 32-bit way (`int 0x80`), which the filter forbids too. On AArch64 there is one way, and there is **no wall there** until somebody has run the trial on such a machine (order of the coordinator). `docs/cli.md` and `docs/getting-started.md` say so. Spec: EL-COMP-013 §1.2 (CCR-EL-828).
 - The count is gone (instruction 3): a container that forbids the calls itself is as good, and the count would have refused it.
 - Acceptance:
   - A `bwrap` that drops our filter and sets one that allows everything gives no wall. With the `wall.ts` of 10ffcdb3b it gives one.
