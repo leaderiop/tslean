@@ -1,0 +1,2 @@
+import * as p from "./p018-regex-semantics.ts"
+for (const s of ["zaacbbbcac", "", "b", "aab", "ab", "$100 $20% 30", "<a><b>", "\n", "\r", "\u2028", "a", "😀", "\ud83d", "ab\ncd\r\nef\n", "é", "ſ", "\u212a", "k", "K", "٣", "a b", "a\n", "-", "]", "d", "aaaa", "abc", "aaab", "_9"]) { p.groups(s); p.back(s); p.look(s); p.lazy(s); p.dot(s); p.dotu(s); p.dots(s); p.multi(s); p.word(s); p.wordi(s); p.digit(s); p.bound(s); p.ci(s); p.ciu(s); p.end(s); p.cls(s); p.none(s); p.any(s); p.rep(s); p.alt(s); p.emptyLoop(s) }
