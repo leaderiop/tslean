@@ -3,20 +3,29 @@ id: T-P6-831
 title: "The comparison with Node runs out of 8 GB of memory on 19 calls that qadi's own tests make of `childrenOf`, and then says nothing of any function"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-01T14:42Z
 size: M
 priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/drt/src/**"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/report.ts"
+  - "packages/drt/src/index.ts"
+  - "packages/drt/src/arbitrary.ts"
   - "packages/drt/test/**"
   - "packages/cli/src/pipeline/against-node.ts"
   - "packages/cli/src/pipeline/own-calls.ts"
   - "packages/cli/test/**"
-  - "packages/tsir/src/codec.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/test/**"
+  - "spec/behaviors/**"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
+  - "scripts/lib/census-against-node.mjs"
+  - "scripts/tsl-census-against-node.mjs"
   - "spec/components/009-drt-encoding.md"
   - "docs/cli.md"
   - "spec/changes/CCR-EL-844.md"
@@ -44,3 +53,10 @@ Where the memory goes: in drt's encoding of the argument (a value that holds its
 5. Afterwards compare `childrenOf` with its 19 calls, and the whole core of qadi in one run.
 
 ## Handoff
+
+- **2027-01-01T14:42Z — obj-O7, the cause (instruction 1).** It is drt's encoding, and no shared part is written twice.
+  - **Encoding.** One of the 19 calls (the 14th) gives a `Not` whose child is itself. `encodeAtPath` in `packages/tsir/src/value.ts` walks a value of a declared type and never asks whether it is inside the same object already, so it does not end: 1.2 GB were full after 70 s and 3 GB after 109 s, in `makeCase` alone. The two encoders for untyped values have had that check all along ("a cyclic value has no tsl-value/0 encoding").
+  - **Two more calls are large and end:** an `AnyOf` with 250,003 and one with 500,002 objects, 1.25 million parts each. Each takes 2.7 s, 350 MB and a request of 24 MB. The other sixteen have at most 13 parts.
+  - **Node and Lean** were never asked: the cases are made before the first request. What the two large calls need there is measured with the repair.
+  - It is not the fault of T-P6-450. But a value of 40 levels that each hold the level below twice is written out 2^40 times, so the repair needs a limit for that as well.
+  - A call that has no encoding is dropped without a word today (`givenCases` in `packages/drt/src/run.ts`), so instruction 4 is a fault of its own.
