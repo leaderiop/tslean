@@ -99,8 +99,9 @@ export const CLAIMED_NULL_TESTED = claimedNullTested([null, 1])
 export const CLAIMED_NULL_TESTED_FALSE = claimedNullTested([1])
 
 // An element that is no `unknown` value is not the carrier.
-function typed(xs: readonly Named[]): string { return xs[0] !== undefined && typeof xs[0] === "object" ? xs[0].name : "none" }
-export const TYPED = typed([{ name: "a" }])
+interface Kept { readonly name: string; readonly id: number }
+function typed(xs: readonly Kept[]): string { return xs[0] !== undefined && typeof xs[0] === "object" ? xs[0].name : "none" }
+export const TYPED = typed([{ name: "a", id: 1 }])
 export const TYPED_ABSENT = typed([])
 
 // A property of an `unknown` value: the test calls these two with an object.

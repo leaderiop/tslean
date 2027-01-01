@@ -152,10 +152,10 @@ describe("each test of such a union relies on realm assumption 6, located (T-P6-
     expect(e.realmReliances.filter((r) => r.decl === `v:${INPUT}#threeTests` && r.assumption === "a:realm.6").map((r) => r.id)).toEqual(three.map((a) => a.id))
   })
 
-  it("a caller relies on it through its callee; a test for truthiness or `undefined` and the tests of other unions do not", async () => {
+  it("a caller relies on it through its callee; a test for truthiness, `undefined` or one primitive and the tests of other unions do not", async () => {
     const e = await extracted()
-    expect(relying(e, "callsOne", 6)).toMatchObject([{ note: expect.stringContaining(`through v:${INPUT}#textFirst`) }])
-    for (const name of ["noTest", "isAbsent", "plainTests"]) expect(relying(e, name, 6), name).toEqual([])
+    expect(relying(e, "callsOne", 6)).toMatchObject([{ note: expect.stringContaining(`through v:${INPUT}#absent`) }])
+    for (const name of ["noTest", "isAbsent", "plainTests", "textFirst", "recordFirst", "inline"]) expect(relying(e, name, 6), name).toEqual([])
   })
 })
 

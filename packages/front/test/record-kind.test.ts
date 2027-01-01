@@ -36,6 +36,8 @@ const keyed = Object.assign(() => 0, dictionary)
 const keyedList = Object.assign([1], dictionary)
 /** A function that has every member of `like`: TypeScript asks for the members only. */
 const asFunction = <T extends object>(like: T): (() => number) & T => new Proxy(Object.assign(Object.defineProperty(() => 0, "length", { writable: true }), like), { get: (_, name) => Reflect.get(like, name) })
+/** Every primitive is a `{}`, and a `{}` is a record whose fields are all optional. */
+const anything = (value: {}): {} => value
 const pair: readonly [number, number] = [1, 2]
 const numbers: readonly number[] = []
 
@@ -88,6 +90,13 @@ const assumed: readonly (readonly [name: Name, node: () => unknown, answer: unkn
   ["assumedKindOfThree", () => input.assumedKindOfThree(asFunction({ length: 3 } as const)), "function", "object"],
   ["assumedKindOfLength", () => input.assumedKindOfLength(asFunction({ length: "a" })), "function", "object"],
   ["assumedGivenAbsentList", () => input.assumedGivenAbsentList([keyedList]), true, false],
+  ["assumedIsObject", () => input.assumedIsObject(fn), false, true],
+  ["assumedIsNoObject", () => input.assumedIsNoObject(keyed), true, false],
+  ["assumedIsTextOfMaybe", () => input.assumedIsTextOfMaybe(anything("a")), true, false],
+  ["assumedIsTextOrMaybe", () => input.assumedIsTextOrMaybe(anything("a")), true, false],
+  ["assumedListIsFunction", () => input.assumedListIsFunction(asFunction(numbers)), true, false],
+  ["assumedKindOfDescription", () => input.assumedKindOfDescription(Object.assign(() => 0, { description: "a" })), "function", "object"],
+  ["assumedKindOfMaybeDescribed", () => input.assumedKindOfMaybeDescribed(Object.assign(() => 0, { description: "a" })), "function", "object"],
   ["assumedCast", () => input.assumedCast(Object.assign(() => 0, variant)), "function", "object"],
   ["assumedGivenListOrText", () => input.assumedGivenListOrText(asFunction<readonly string[]>([])), "function", "object"],
 ]
@@ -99,6 +108,11 @@ const refused: readonly (readonly [name: Name, node: () => unknown, answer: unkn
   ["refusedListOfSized", () => input.refusedListOfSized([1]), true, "a list"],
   ["refusedKindOfNamed", () => input.refusedKindOfNamed(() => 0), "function", "a function"],
   ["refusedKindOfFixed", () => input.refusedKindOfFixed(0), "number", "a number"],
+  ["refusedIsText", () => input.refusedIsText(""), true, "a text"],
+  ["refusedSizedIsObject", () => input.refusedSizedIsObject(""), false, "a text"],
+  ["refusedIsFunction", () => input.refusedIsFunction(() => 0), true, "a function"],
+  ["refusedKindOfDescribed", () => input.refusedKindOfDescribed(Symbol()), "symbol", "a symbol"],
+  ["refusedKindOfMaybeDescribed", () => input.refusedKindOfMaybeDescribed(Symbol()), "symbol", "a symbol"],
   ["refusedTruth", () => input.refusedTruth(""), 2, "a text"],
   ["refusedTruthOfFixed", () => input.refusedTruthOfFixed(0), 2, "a number"],
   ["refusedNot", () => input.refusedNot(""), true, "a text"],

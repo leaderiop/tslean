@@ -1900,7 +1900,7 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
     case "ref":
       return decls.get(type.decl)?.name ?? type.decl
     case "array":
-      return `${describeType(type.elem, decls, depth + 1)}[]`
+      return `${type.elem.k === "option" || type.elem.k === "fn" ? `(${describeType(type.elem, decls, depth + 1)})` : describeType(type.elem, decls, depth + 1)}[]`
     case "option":
       return `${describeType(type.some, decls, depth + 1)} | ${type.none === "null" ? "null" : "undefined"}`
     case "tuple":
@@ -1922,6 +1922,11 @@ export function describeType(type: TsirType, decls: ReadonlyMap<string, TsirType
       return `Map<${describeType(type.key, decls, depth + 1)}, ${describeType(type.value, decls, depth + 1)}>`
     case "set":
       return `Set<${describeType(type.elem, decls, depth + 1)}>`
+    case "lib": {
+      // `pkg:effect/Option#Option`, `lib:ts/never#type`.
+      const [, module, name] = /([^/#]+)#(.+)$/.exec(type.model)!
+      return `${name === "type" ? module : name}${type.args.length === 0 ? "" : `<${type.args.map((arg) => describeType(arg, decls, depth + 1)).join(", ")}>`}`
+    }
     default:
       return type.k
   }
@@ -2127,8 +2132,9 @@ export function analyzeExactness(
       if (own.k === "array" && !holdsNothing(own.elem, decls)) return holdsMade(value, isWhollyMade)
       return isMade(value) && (own.k === "array" || (own.k === "map" && holdsNothing(own.value, decls)))
     }
-    const judgeKind = ({ value, asks }: KindAsked, span: SourceSpan): void => {
-      const answers = kindAnswers(value.type, asks, decls, (record) => classes.has(record.id))
+    const judgeKind = ({ value, ...question }: KindAsked, span: SourceSpan): void => {
+      const { asks } = question
+      const answers = kindAnswers(value.type, question, decls, (record) => classes.has(record.id))
       if (answers.length === 0 || (asks === "flat" ? holdsMade(value, isMade) : isMade(value))) return
       for (const answer of answers) {
         if (answer.k === "assumed") relyOnKind(span, ASKED_BY[asks], describeType(answer.type, decls), answer.is)

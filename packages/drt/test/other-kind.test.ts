@@ -51,7 +51,7 @@ export const frozen = (o: R): unknown => Object.freeze([Object.freeze({ o })])
 export const around = (o: R): unknown => { const c: unknown[] = [o]; c.push(c); return c }
 export class Box { of: R; get id(): number { return this.of.id } constructor(of: R) { this.of = of } }
 export const boxed = (o: R): Box => new Box(o)
-export const facts = (_: R): unknown => [new Box({ id: 2 }), { get a() { return 1 } }, { [Symbol("s")]: 1 }, Object.assign(Array(2), { 1: 0 })]
+export const facts = (_: R): unknown => [new Box({ id: 2 }), { get a() { return 1 } }, { [Symbol("s")]: 1 }, Object.assign(Array(3), { 1: 0 })]
 export const thrown = (o: R): never => { throw { o } }
 export const later = async (o: R): Promise<unknown> => [o]
 export const own = (): unknown => [() => 1]
@@ -99,7 +99,7 @@ describe("the worker hands in another kind of value and gives the record back (T
     expect(box).toMatchObject({ k: "returned", value: { of: { id: 1 } } })
     expect(box).toMatchObject({ erased: [{ path: "$", what: "instance", detail: "Box" }] })
     const facts = await call("facts", [o], disguised)
-    expect(facts).toMatchObject({ erased: [{ path: "$[0]", what: "instance", detail: "Box" }, { path: "$[1].a", what: "accessor" }, { path: "$[2]", what: "symbol-keys" }, { path: "$[3][0]", what: "hole" }] })
+    expect(facts).toMatchObject({ erased: [{ path: "$[0]", what: "instance", detail: "Box" }, { path: "$[1].a", what: "accessor" }, { path: "$[2]", what: "symbol-keys" }, { path: "$[3][0]", what: "hole" }, { path: "$[3][2]", what: "hole" }] })
     expect(await value("later", [o], disguised)).toEqual([{ id: 1 }])
     expect(await call("thrown", [o], disguised)).toMatchObject({ k: "threw", thrown: { k: "value", value: { o: { id: 1 } } } })
     const outer = { id: 2, of: o }

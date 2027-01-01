@@ -71,10 +71,33 @@ export const assumedOrOfRecords = (o: Maybe | undefined): number => {
   const own: Maybe = { id: 1 }
   return o || own ? 1 : 2
 }
-// The `length` of no text may be absent or a text.
 // No list has a `length` that is a text.
 export const assumedListOfLetter = (o: { readonly length: "a" }): boolean => Array.isArray(o)
+// The `length` of no text may be absent or a text.
 export const assumedKindOfLength = (o: { readonly length: string | undefined }): string => typeof o
+
+// `typeof` compared with a text asks for one kind: a function or any other object where it is "object", and no text where it is "number".
+export const assumedIsObject = (o: HasId): boolean => typeof o === "object"
+export const assumedIsNoObject = (o: Dict): boolean => "object" !== typeof o
+export const assumedIsTextOfMaybe = (o: Maybe): boolean => typeof o === "string"
+export const assumedListIsFunction = (o: readonly number[]): boolean => typeof o === "function"
+export const refusedIsText = (o: Sized): boolean => typeof o === "string"
+export const refusedSizedIsObject = (o: Sized): boolean => typeof o === "object"
+export const refusedIsFunction = (o: Named): boolean => typeof o === "function"
+export const knownIsNumber = (o: number | Sized): number => (typeof o === "number" ? o : o.length)
+export const knownIsText = (o: string | HasId): number => (typeof o === "string" ? 0 : o.id)
+export const knownIsBoolean = (o: boolean | Named): boolean => typeof o !== "boolean"
+export const knownIsUndefined = (o: Sized | undefined): boolean => typeof o === "undefined"
+export const knownListIsText = (o: string | readonly string[]): number => (typeof o === "string" ? 0 : o.length)
+// Each text is the `string` of the union.
+export const knownIsTextOrMaybe = (o: string | Maybe): boolean => typeof o === "string"
+export const assumedIsTextOrMaybe = (o: number | Maybe): boolean => typeof o === "string"
+export const knownIsNumberOrMaybe = (o: number | Maybe | undefined): boolean => typeof o === "number"
+// A symbol has a `description`, which may be `undefined`.
+export const refusedKindOfDescribed = (o: { readonly description: string | undefined }): string => typeof o
+export const assumedKindOfDescription = (o: { readonly description: string }): string => typeof o
+export const assumedKindOfMaybeDescribed = (o: { readonly description?: string }): string => typeof o
+export const refusedKindOfMaybeDescribed = (o: { readonly description?: string | undefined }): string => typeof o
 
 export const refusedKindOfObject = (o: object): string => typeof o
 export const refusedListOfObject = (o: object): boolean => Array.isArray(o)

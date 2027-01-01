@@ -70,7 +70,7 @@ export function takenName(x: number | Opts, y: NumberOrOpts): boolean {
 
 // --- the located reliances ---
 export function threeTests(x: string | Date | Opts): boolean {
-  if (typeof x === "string") return true
+  if (typeof x !== "object") return true
   if (x instanceof Date) return false
   return x.text === ""
 }
@@ -78,7 +78,7 @@ export function noTest(x: string | Opts): boolean {
   return x ? true : false
 }
 export function callsOne(x: string): boolean {
-  return textFirst(x)
+  return absent(x)
 }
 export function isAbsent(x: string | Opts | undefined): boolean {
   return x === undefined

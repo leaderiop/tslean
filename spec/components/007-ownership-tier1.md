@@ -816,6 +816,7 @@ the gap:
   enumerable properties, and each test that would show it is a **located reliance**: `typeof x`, `x instanceof Date` and
   `Array.isArray(x)` on such a union, absent or not, record `a:realm.6.<name>.<n>` at the test (n in source order with the
   declaration's spreads), and a declaration that calls or passes a relying one records one through it, as for a spread.
+  `typeof x === "string"` gives the same for each of the excluded values, and relies on nothing (*The kind of a value*).
   `x instanceof Date` records its `a:realm.7.<name>.<n>` as well. A test for `undefined` or `null` answers the same for every
   value that is neither and relies on nothing. A test for truthiness does so only where no primitive has the record's type: `""` is
   a `{ readonly length: number }` (*The kind of a value*).
@@ -828,18 +829,21 @@ another member is a model failure.
 truth test (`if`, `?:`, `!`, `&&`, `||`, the condition of a loop or of a conditional spread) and `xs.flat()`, which asks each element whether it is a list. TypeScript
 gives a type to every value with its members, so the type is no answer by itself. It takes without a cast
 
-- a text for `{ readonly length: number }`, a number for `{ toFixed(digits?: number): string }`, a function for `{ readonly name: string }` and for `object`, a list for `{ readonly length: number }` and for `object`: as they are;
+- a text for `{ readonly length: number }`, a number for `{ toFixed(digits?: number): string }`, a symbol for `{ readonly description: string | undefined }`, a function for `{ readonly name: string }` and for `object`, a list for `{ readonly length: number }` and for `object`: as they are;
 - a function or a list for any record, class without a private member, tagged union or dictionary, once the fields were added: `Object.assign(() => 0, { id: 1 })` for `{ readonly id: number }`, `Object.assign([1], d)` for the type of a dictionary `d`;
 - a function that has every member of a list, a tuple, a `ReadonlyMap` or a `ReadonlySet` for that type, or that was given the members of an `Option` or an `Effect`: `Object.assign(() => 0, Option.some(1))`.
 
-So each question is judged at its place, by the type of what it asks; each member of a union is asked apart, and `undefined` and `null` are left out:
+So each question is judged at its place, by the type of what it asks; each member of a union is asked apart, and `undefined` and `null` are left out.
+`typeof x === "k"` and `typeof x !== "k"` ask less than `typeof x`: with `"object"` every other kind of value gives another answer, with another text only the kind that it
+names. So `typeof x === "number"` is a question about numbers, and `{ readonly length: number }` in a `number | { readonly length: number }` is none. In a
+union with `string`, `number`, `boolean` or `bigint` itself, each value of that kind is that member.
 
-1. An ordinary text, number, boolean, bigint, list or function has the record's type as it is, and the answer for it is another one: refused `TSL-E305`. An
+1. An ordinary text, number, boolean, bigint, symbol, list or function has the record's type as it is, and the answer for it is another one: refused `TSL-E305`. An
    entry would exclude the very values that the question is asked for. The message says to write `unknown`, whose model holds which kind of value it is.
    `object` and `{}` are one record in the TSIR, so a truth test of an `object` is refused with that of a `{}`.
 2. Any other record, a dictionary, a list, a tuple, a `Map`, a `Set` and a type of Effect: a **located reliance** `a:realm.6.<name>.<n>` at the question, which says what the value is: "an
-   object record, never an array, a function, a `Date` or a primitive that holds its fields", and the like for the others. A truth test relies on it only where every field is optional: a `{}`
-   may be a primitive, and it has such a type.
+   object record, never an array, a function, a `Date` or a primitive that holds its fields", and the like for the others. A truth test, and a comparison of `typeof` with the name of a
+   primitive, rely on it only where every field is optional: a `{}` may be a primitive, and it has such a type.
 3. Nothing where the program makes the value: a literal, what a built-in makes (`[...xs].sort()`, `s.split(",")`), and a name all of whose values are made
    so. No other kind of value gets into such a type inside the program: each of those flows is refused (*Non-record values*), and so are `Object.assign` on a function or a list (`TSL-E230`) and the boxed primitives (`TSL-E205`).
 

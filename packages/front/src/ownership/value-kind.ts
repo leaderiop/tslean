@@ -15,17 +15,23 @@ export type KindQuestion = "typeof" | "isArray" | "truth" | "flat"
 export interface KindAsked {
   readonly value: TsirExpr
   readonly asks: KindQuestion
+  /** The text that `typeof` is compared with. Absent: every other kind has another answer. */
+  readonly comparedWith?: string
 }
 
 export const ASKED_BY: Readonly<Record<KindQuestion, string>> = { typeof: "`typeof`", isArray: "`Array.isArray`", truth: "a truth test", flat: "`flat`" }
 
 /** One value of each kind that is no ordinary object, as the program gets it without doing anything to it. */
-const PLAIN = { text: "", number: 0, boolean: false, bigint: 0n, list: [], function: () => undefined } as const
+const PLAIN = { text: "", number: 0, boolean: false, bigint: 0n, list: [], function: () => undefined, symbol: Symbol() } as const
 type PlainKind = keyof typeof PLAIN
+
+const PRIMITIVE: Readonly<Partial<Record<TsirType["k"], PlainKind>>> = { str: "text", num: "number", bool: "boolean", bigint: "bigint" }
+/** What `typeof` gives for each kind. */
+const TYPEOF: Readonly<Record<PlainKind, string>> = { text: "string", number: "number", boolean: "boolean", bigint: "bigint", list: "object", function: "function", symbol: "symbol" }
 
 /** The kinds for which the answer is another one than for an object. A text, a number, a boolean and a bigint can be false. */
 const OTHER_ANSWER: Readonly<Record<KindQuestion, readonly PlainKind[]>> = {
-  typeof: ["text", "number", "boolean", "bigint", "function"],
+  typeof: ["text", "number", "boolean", "bigint", "function", "symbol"],
   isArray: ["list"],
   truth: ["text", "number", "boolean", "bigint"],
   // It asks the elements.
@@ -39,7 +45,7 @@ const tested = (e: TsirExpr): KindAsked[] => (e.k === "logic" && e.op !== "nulli
 export function kindsAsked(expr: TsirExpr): readonly KindAsked[] {
   switch (expr.k) {
     case "typeTest":
-      return expr.op === "typeof" || expr.op === "isArray" ? [{ value: expr.arg, asks: expr.op }] : []
+      return expr.op === "typeof" || expr.op === "isArray" ? [{ value: expr.arg, asks: expr.op, ...(expr.value === null ? {} : { comparedWith: expr.value }) }] : []
     case "not":
       return tested(expr.arg)
     case "logic":
@@ -62,7 +68,8 @@ export const testedBy = (stmt: TsirStmt): readonly KindAsked[] => (stmt.k === "i
 /** Whether `type` has a place for the value `held` of the member `name`. */
 function takes(type: TsirType, held: unknown, decls: DeclTable): boolean {
   const own = unaliased(type, decls)
-  if (own.k === "option") return takes(own.some, held, decls)
+  // The `description` of `Symbol()` is there, and it is `undefined`.
+  if (own.k === "option") return held === undefined || takes(own.some, held, decls)
   const union = resolveDecl(own, decls)
   if (union?.k === "typeofUnion") return union.members.some((member) => takes(member, held, decls))
   switch (own.k) {
@@ -97,7 +104,7 @@ function fits(record: RecordDecl, value: unknown, decls: DeclTable): boolean {
   const held = (field: TsirField): boolean => field.name in Object(value)
   // The `length` of `[1, 2]` has the type 2. That of a text or a function is no more than a number.
   const isLengthOfTuple = (type: TsirType, name: string): boolean => Array.isArray(value) && name === "length" && type.k === "lit" && typeof type.value === "number"
-  return fields.every((field) => (held(field) ? isLengthOfTuple(unaliased(fieldValueType(field), decls), field.name) || takes(fieldValueType(field), memberOf(value, field.name), decls) : field.optional)) && (fields.length === 0 || fields.some(held))
+  return fields.every((field) => (held(field) ? isLengthOfTuple(unaliased(field.type, decls), field.name) || takes(field.admitsUndefined === true ? fieldValueType(field) : field.type, memberOf(value, field.name), decls) : field.optional)) && (fields.length === 0 || fields.some(held))
 }
 
 export type KindAnswer =
@@ -112,27 +119,36 @@ const AS_LIST = "an array, never a function or another object that has the membe
 const AS_OF_LIBRARY = "an object, never an array or a function that was given its members"
 const AS_COLLECTION = "an object, never an array or a function that has its members"
 
-/** What the answer to `asks` of a value of `type` rests on. `isOfClass`: the record of a class, whose methods it leaves out. */
-export function kindAnswers(type: TsirType, asks: KindQuestion, decls: DeclTable, isOfClass: (record: RecordDecl) => boolean): readonly KindAnswer[] {
+/** What the answer to the question about a value of `type` rests on. `isOfClass`: the record of a class, whose methods it leaves out. `known`: the kinds that
+ * another member of the union stands for. */
+export function kindAnswers(type: TsirType, question: Omit<KindAsked, "value">, decls: DeclTable, isOfClass: (record: RecordDecl) => boolean, known: readonly PlainKind[] = []): readonly KindAnswer[] {
+  const { asks, comparedWith } = question
   const own = unaliased(type, decls)
   const assumed = (is: string): readonly KindAnswer[] => [{ k: "assumed", type: own, is }]
-  if (own.k === "option") return kindAnswers(own.some, asks, decls, isOfClass)
+  if (own.k === "option") return kindAnswers(own.some, question, decls, isOfClass, known)
   // Of a list `flat` asks each element whether it is a list, which it takes apart. The translator refuses the call where a plain list has the type (T-P6-642).
-  if (asks === "flat" && (own.k === "array" || own.k === "tuple")) return (own.k === "array" ? [own.elem] : own.elems).flatMap((elem) => kindAnswers(elem, "isArray", decls, () => true))
+  if (asks === "flat" && (own.k === "array" || own.k === "tuple")) return (own.k === "array" ? [own.elem] : own.elems).flatMap((elem) => kindAnswers(elem, { asks: "isArray" }, decls, () => true))
   const decl = resolveDecl(own, decls)
-  if (decl?.k === "typeofUnion") return decl.members.flatMap((member) => kindAnswers(member, asks, decls, isOfClass))
+  if (decl?.k === "typeofUnion") {
+    // In `string | Sized` each text is the `string`.
+    const beside = decl.members.flatMap((member) => PRIMITIVE[unaliased(member, decls).k] ?? [])
+    return decl.members.flatMap((member) => kindAnswers(member, question, decls, isOfClass, beside))
+  }
+  // `typeof o === "number"` is false for a text as it is for an object.
+  const others = OTHER_ANSWER[asks].filter((kind) => !known.includes(kind)).filter((kind) => comparedWith === undefined || comparedWith === "object" || comparedWith === TYPEOF[kind])
+  const ofPrimitives = !others.includes("function") && !others.includes("list")
   const records = recordsOf(own, decls)
   if (records.length > 0) {
     for (const record of records) {
-      const kinds = OTHER_ANSWER[asks].filter((kind) => !isOfClass(record) && fits(record, PLAIN[kind], decls))
+      const kinds = others.filter((kind) => !isOfClass(record) && fits(record, PLAIN[kind], decls))
       // `object` and `{}` are one record here, and only the second takes a text.
       const of = allFields(record).length === 0 && kinds.includes("function") ? "function" : kinds[0]
       if (of !== undefined) return [{ k: "refused", of, record }]
     }
     // Every primitive is a `{}`, and a `{}` has any type whose fields are all optional. No other one gets to a primitive without a cast.
-    return asks === "truth" && records.every((record) => allFields(record).some((field) => !field.optional)) ? [] : assumed(AS_RECORD)
+    return others.length === 0 || (ofPrimitives && records.every((record) => allFields(record).some((field) => !field.optional))) ? [] : assumed(AS_RECORD)
   }
-  if (asks === "truth") return []
+  if (ofPrimitives) return []
   switch (own.k) {
     case "map":
       return assumed(own.plain === true ? AS_DICTIONARY : AS_COLLECTION)
@@ -192,4 +208,4 @@ export function holdsNothing(type: TsirType, decls: DeclTable): boolean {
   return isUnknownType(own) || ["num", "str", "bool", "bigint", "lit", "undef", "null"].includes(own.k) || (own.k === "option" && holdsNothing(own.some, decls))
 }
 
-export const PLAIN_NAMES: Readonly<Record<PlainKind, string>> = { text: "a text", number: "a number", boolean: "a boolean", bigint: "a bigint", list: "a list", function: "a function" }
+export const PLAIN_NAMES: Readonly<Record<PlainKind, string>> = { text: "a text", number: "a number", boolean: "a boolean", bigint: "a bigint", list: "a list", function: "a function", symbol: "a symbol" }
