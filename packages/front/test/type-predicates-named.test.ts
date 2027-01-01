@@ -146,6 +146,7 @@ const UNNAMED: Readonly<Record<string, string>> = {
   "a value that claims nothing, `object`": `export const f = (g: (o: object) => number, o: object): number => g(o)`,
   "a predicate behind `unknown`": `export const f = (g: (o: unknown) => number, p: (x: T) => x is A): number => { const o: unknown = p; return g(o) }`,
   "an object with a predicate that the library goes through for a function of the program": `export const f = (xs: readonly { readonly is: (x: T) => x is A }[]): readonly number[] => xs.map(() => 1)`,
+  "a function of Effect by a name of this file": `import { map as mapped, succeed as made } from "effect/Effect"\nexport const f = (n: number): Effect.Effect<(x: T) => x is A> => mapped(made(n), () => isA)`,
   "one that Effect goes through for a function of the program": `export const f = (e: Effect.Effect<{ readonly is: (x: T) => x is A }>): Effect.Effect<number> => Effect.map(e, () => 1)`,
   "an object with a predicate that the library is given": `export const f = (o: { readonly is: (x: T) => x is A }): number => { const xs: { readonly is: (x: T) => x is A }[] = []; xs.push(o); return xs.length }`,
   "a list with a predicate that the library is given": `export const f = (p: (x: T) => x is A): number => [1].concat([1]).length`,
@@ -196,6 +197,7 @@ const GIVEN: Readonly<Record<string, readonly [line: string, asked: string, says
   "elements that the library hands to a parameter": [`export const f = (xs: readonly { readonly is: (x: T) => x is A }[], g: (o: { readonly is: (x: T) => x is A }) => number): readonly number[] => xs.map(g)`, "xs", "`[…].is` of it has `x is A`"],
   "elements that a static member of the library hands to a parameter": [`export const f = (xs: readonly { readonly is: (x: T) => x is A }[], g: (o: { readonly is: (x: T) => x is A }) => number): readonly number[] => Array.from(xs, g)`, "xs", "`[…].is` of it has `x is A`"],
   "elements that a function of the program hands on": [`export const f = (xs: readonly { readonly is: (x: T) => x is A }[], g: (o: { readonly is: (x: T) => x is A }) => number): readonly number[] => xs.map((o) => g(o))`, "o", "`is` of it has `x is A`"],
+  "what Effect hands to a parameter, by a name of this file": [`import { map as mapped } from "effect/Effect"\nexport const f = (e: Effect.Effect<{ readonly is: (x: T) => x is A }>, g: (o: { readonly is: (x: T) => x is A }) => number): Effect.Effect<number> => mapped(e, g)`, "e", "`[…].is` of it has `x is A`"],
   "what Effect hands to a parameter": [`export const f = (e: Effect.Effect<{ readonly is: (x: T) => x is A }>, g: (o: { readonly is: (x: T) => x is A }) => number): Effect.Effect<number> => Effect.map(e, g)`, "e", "`[…].is` of it has `x is A`"],
 }
 /* The front end refuses these shapes today, so no theorem rests on a predicate in them and nothing here asks for one. A row that turns red says
@@ -218,6 +220,7 @@ const REFUSED: Readonly<Record<string, readonly [line: string, code: string, nee
   "`Reflect.apply`": [`export const f = (g: (o: number) => number): unknown => Reflect.apply(g, undefined, [1])`, "TSL-E313", "the list is looked into"],
   "a function with a type parameter of its own": [`export const f = (g: (h: <X>(x: X) => X) => number, h: <X>(x: X) => X): number => g(h)`, "TSL-E111", "none: what the caller gives such a function is no part of it"],
   "the callee in parentheses": [`export const f = (x: T): number => ((isA)(x) ? 1 : 0)`, "TSL-E213", "none: the parentheses are taken away"],
+  "a function of Effect that asks a predicate, by a name of this file": [`import { filter as kept, type Option } from "effect/Option"\nexport const f = (o: Option<T>): Option<A> => kept(o, isA)`, "TSL-E401", "none: the name is followed to Effect"],
   "a tagged template": [`export const f = (tag: (t: TemplateStringsArray, n: number) => number): number => tag\`\${1}\``, "TSL-E104", "the values are looked into"],
   "the handler of a proxy": [`export const f = (g: () => number): { readonly n: number } => new Proxy({ n: 1 }, { get: g })`, "TSL-E310", "a function in an object that the library is given is one that the library gives what it has"],
   "a function that `JSON.stringify` calls": [`export const f = (g: () => number): string => JSON.stringify({ toJSON: g })`, "TSL-E305", "as the handler of a proxy"],

@@ -176,7 +176,7 @@ export class PredicateUses {
   /** Every declaration is in the library of TypeScript or in Effect, which the front end models. No other package is known. */
   #isOutside(symbol: SymbolRef | undefined): boolean {
     if (symbol === undefined) return false
-    const paths = this.#adapter.declarationPaths(symbol)
+    const paths = this.#adapter.declarationPaths(certain(() => this.#adapter.canonicalSymbol(symbol)))
     return paths.length > 0 && paths.every((path) => this.#isKnown(path))
   }
 
