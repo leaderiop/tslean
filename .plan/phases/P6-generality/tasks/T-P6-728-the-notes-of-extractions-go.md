@@ -23,6 +23,7 @@ touches:
   - "scripts/test-record.mjs"
   - "scripts/tests-of-packages.mjs"
   - "scripts/check-extract-callers.mjs"
+  - "scripts/check-gate-readers.mjs"
   - "packages/front/src/extract.ts"
   - "vitest.config.ts"
   - "tests/noted-extractions.test.ts"
@@ -30,6 +31,7 @@ touches:
   - "tests/shadow-extractions.test.ts"
   - "tests/front-doors.test.ts"
   - "tests/test-record.test.ts"
+  - "tests/declared-inputs.test.ts"
   - "tests/tests-of-packages.test.ts"
   - "tests/vitest-projects.test.ts"
 kpis: []
