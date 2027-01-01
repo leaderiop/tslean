@@ -3,18 +3,17 @@ id: T-P6-805
 title: "effect 4.1.2, which qadi uses, was never compared with our rows: of the 62 core files of 4.0.0-rc.117, 49 have other content there"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2027-01-01T09:02Z
 size: M
 priority: critical-path
-depends_on: [T-P6-804]
+depends_on: [T-P6-804, T-P6-806]
 human_gate: null
 touches:
   - "packages/front/src/adapters/effect-release.ts"
   - "packages/front/test/effect-release.test.ts"
-  - "packages/front/test/effect-rows-by-release.test.ts"
-  - "vitest.config.ts"
+  - "packages/cli/test/effect-release-report.test.ts"
   - "spec/components/001-effect-adapter-matrix.md"
   - "spec/components/011-effect-adapter.md"
   - "spec/CHANGES.md"
