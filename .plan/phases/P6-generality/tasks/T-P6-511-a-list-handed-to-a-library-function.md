@@ -3,9 +3,9 @@ id: T-P6-511
 title: "A list that a constant hands to a library function comes back in qadi: `hydrationDropReasons` and `isHydrationDropReason`, by a change of the program or by a statement about the function"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O5
+claimed_at: 2027-01-01T02:20Z
 size: S
 priority: normal
 depends_on: [T-P6-467]
@@ -59,3 +59,7 @@ Neither form of way 1 was tried on qadi. That file alone, with Effect beside it,
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T02:20Z · obj-O5 · claimed
+- By order of the coordinator on the head of T-P6-537 (0f4803489), which changes `module-init.ts` and is in its last hold.
+- First the measurement: qadi as one program with the copy and with `Object.freeze`, and which values come back.
