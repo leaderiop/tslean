@@ -544,6 +544,7 @@ function earlyQuestion(job) {
  */
 class Stages {
   dear = new Together()
+  green = new Set()
   /** Why the second stage does not begin though the first one is green. */
   refused = null
   #isOpen = false
@@ -569,6 +570,7 @@ class Stages {
     this.waiting.delete(job)
   }
   ends(job, result) {
+    if (result === true) this.green.add(job)
     if (this.isDear(job)) return
     if (result === true) this.open.delete(job)
     else this.dear.end()
@@ -684,6 +686,9 @@ async function runAll(jobs) {
   const all = (await Promise.all([runQuick(), buildAndSuites()])).flat()
   if (!green(all)) return false
   if (stages.refused !== null) refuse(stages.refused)
+  // No red, and yet one that did not run: that is never green, whatever became of its turn.
+  const without = jobs.filter((job) => !last.includes(job) && !stages.green.has(job)).map(({ name }) => name)
+  if (without.length > 0) refuse(`no check is red, and ${without.join(", ")} did not run: this is a fault of the gate`)
   if (!early.isRed()) return green(await run(last))
   await run(last)
   early.keepRed()
