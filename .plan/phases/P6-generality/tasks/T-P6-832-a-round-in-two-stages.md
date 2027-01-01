@@ -26,6 +26,8 @@ touches:
   - "tests/gate-together.test.ts"
   - "tests/test-reuse-commands.test.ts"
   - "tests/support/gate-world.ts"
+  - "tests/heavy-guards.test.ts"
+  - "tests/heavy-queue.test.ts"
   - ".plan/PROTOCOL.md"
 kpis: []
 adrs: []
@@ -70,3 +72,4 @@ In the 24 hours to 2027-01-01 15:10 the landing places used 1,317,600 s of tests
 - **Review by a4acaf9379d5cf3d7:** two false greens and one wrong answer in the search for the branch at fault, found by trials and repaired in e7f955757; yes for that head, on condition that the tests of the author end green.
 - **Measured later:** clock and seconds of the next three rounds, beside a calculation of the old order.
 - Not run: whole suites, `pnpm check`.
+- **A commit of T-P6-816 lands under this task (2027-01-01T16:52Z, landing place 2):** a49ba44da moves the row of two generators from `tests/heavy-queue.test.ts` to `tests/heavy-guards.test.ts`; the row was red in the gate of landing place 1, and by decision of the coordinator T-P6-816 merges without its repair, which comes with this round. Written by a472f874521f06b62, yes of ab8aa09ce4c03d8c2 for that commit.
