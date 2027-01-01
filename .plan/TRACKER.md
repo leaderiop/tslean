@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 147 |
-| `claimed` | 18 |
+| `todo` | 146 |
+| `claimed` | 19 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1199,7 +1199,7 @@ Sizes: S = 637, M = 533, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-725](phases/P6-generality/tasks/T-P6-725-a-record-holds-the-answer-of-git.md) | Ten test files leave no record only because they ask git about this repository: a record can hold the question and its answer | process | M |  | — |  | `dropped` | — |
 | [T-P6-726](phases/P6-generality/tasks/T-P6-726-a-stale-list-of-the-program-index-is-seen.md) | A kept list of the program index is compared with a fresh one | translate | S |  | T-P6-711 |  | `done` | obj-O7 |
 | [T-P6-727](phases/P6-generality/tasks/T-P6-727-an-earlier-landing-is-asked-about-before-the-gate.md) | Whether an earlier landing is still whole is asked before the gate runs, and what the round itself takes away stands apart from what main has lost | process | S | ★ | T-P6-723 |  | `done` | obj-O7-rev-421 |
-| [T-P6-728](phases/P6-generality/tasks/T-P6-728-the-notes-of-extractions-go.md) | The notes of extractions, their shadow mode and their door are removed: no test is skipped by them, and every check pays for them | process | S |  | T-P6-720 |  | `todo` | — |
+| [T-P6-728](phases/P6-generality/tasks/T-P6-728-the-notes-of-extractions-go.md) | The notes of extractions, their shadow mode and their door are removed: no test is skipped by them, and every check pays for them | process | S |  | T-P6-720 |  | `claimed` | obj-O6 |
 | [T-P6-729](phases/P6-generality/tasks/T-P6-729-old-packages-are-said-before-a-check.md) | A check says before it runs anything that its installed packages are not those of a fresh installation; a gate and main's check stop there | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-730](phases/P6-generality/tasks/T-P6-730-a-gate-says-why-a-check-runs-again.md) | A gate keeps the logs of the runs before, and says of each check that runs again what is different | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-731](phases/P6-generality/tasks/T-P6-731-three-programs-that-lean-refuses.md) | A module that Lean refuses for its name (nul.ts) gets another one, and the nightly Lean run names such modules | translate | M | ★ | T-P6-722, T-P6-742 |  | `done` | obj-O6 |

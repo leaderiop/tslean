@@ -3,9 +3,9 @@ id: T-P6-728
 title: "The notes of extractions, their shadow mode and their door are removed: no test is skipped by them, and every check pays for them"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-01T07:20Z
 size: S
 priority: normal
 depends_on: [T-P6-720]
