@@ -207,7 +207,9 @@ function isSchemaAt(adapter: CheckerAdapter, node: Node): boolean {
   const type = certain(() => adapter.typeAt(node))
   if (type === undefined) return false
   const isOfSchema = (symbol: SymbolRef | undefined): boolean => effectNameOfSymbol(adapter, symbol)?.module === "schema"
-  return isOfSchema(certain(() => adapter.typeSymbol(type))) && isOfSchema(certain(() => adapter.propertyNamed(type, SCHEMA_KEY)))
+  // `Schema.toTaggedUnion` declares its schema as an intersection, with what it adds.
+  const isNamedThere = certain(() => adapter.intersectionParts(type)).some((part) => isOfSchema(certain(() => adapter.typeSymbol(part))))
+  return isNamedThere && isOfSchema(certain(() => adapter.propertyNamed(type, SCHEMA_KEY)))
 }
 
 /** The expressions that do nothing but combine the values of their parts. Every other kind may run code of the program. */

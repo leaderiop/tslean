@@ -34,6 +34,7 @@ export const isNamed = Schema.is(Schema.String)
 export const isRenamed = S.is(S.String)
 export const decoded = Schema.decodeUnknownSync(Schema.Number)(3)
 export const truth = Schema.isSchema(3)
+export const ofTags = S.Union([S.TaggedStruct("A", { a: S.Number }), S.TaggedStruct("B", {})]).pipe(S.toTaggedUnion("_tag"))
 export const withMore = Object.assign(S.Struct({ a: S.Number }), { more: 3 })
 export const spread = { ...S.String, more: 3 }
 

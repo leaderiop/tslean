@@ -25,7 +25,7 @@ describe("a constant that holds a schema of Effect is schema wiring (T-P6-288)",
   it("under each name, in each form; what is no schema has a code", async () => {
     const schemas = [
       "named", "renamed", "ofAll", "ofModule", "ofMember", "handed", "whole", "shape", "byKey", "noCall", "noCallRenamed", "chain", "chainRenamed", "checked", "piped",
-      "ofConstant", "same", "declared", "inBrackets", "satisfied", "callOfCall",
+      "ofConstant", "same", "declared", "inBrackets", "satisfied", "callOfCall", "ofTags",
     ]
     expect(await rows("effects")).toEqual({
       ...Object.fromEntries([...schemas, "Named", "Renamed", "OfMember", "Chain"].map((name) => [name, "typeOnly"])),
