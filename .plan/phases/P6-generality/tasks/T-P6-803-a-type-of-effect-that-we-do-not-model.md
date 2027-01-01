@@ -3,7 +3,7 @@ id: T-P6-803
 title: "A type that the package `effect` declares and that we do not model counts as known: a type predicate in it is named by no assumption"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7-rev-421
 claimed_at: 2027-01-01T04:40Z
 size: S
@@ -60,10 +60,26 @@ Found silent, each by extraction: `Held` given to a parameter; a list of a type 
 
 ## Acceptance criteria
 
-- [ ] `npx vitest run packages/front/test/type-predicates-effect.test.ts packages/front/test/type-predicates-named.test.ts` → exit 0; each way is red before the repair
-- [ ] On the installed Effect 4 the same declarations are extracted before and after, and no program gains an entry without a predicate in its types
-- [ ] Hand-applied mutants of the reading code are killed
+- [x] `npx vitest run packages/front/test/type-predicates-effect.test.ts packages/front/test/type-predicates-named.test.ts` → exit 0; each way is red before the repair
+- [x] On the installed Effect 4 the same declarations are extracted before and after, and no program gains an entry without a predicate in its types
+- [x] Hand-applied mutants of the reading code are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T05:42Z · obj-O7-rev-421 · claimed → review
+- Did: `effect-types.ts` says which types of Effect the model knows (`isModelledType`: `Effect`, `Layer`, `Option`, `Result`) and what Effect declares (`isOfEffect`). `predicate-uses.ts` asks it and has no package name of its own. Of a data class the declared fields are looked into (`dataClassOfType`). The module in front of `Effect.map(e, g)` is no value that is handed over. Second commit, by order of the coordinator: the name of the package is a criterion of the guard of core seams (CCR-EL-819).
+- Acceptance: `npx vitest run packages/front/test/type-predicates-effect.test.ts packages/front/test/type-predicates-named.test.ts` exit 0. With the old rule put back as a mutant, 19 rows fail.
+- Tree: 78fcd3418bb23ccdc38be8b7d7d5108813b906da; base 641132212 (place 2). The same change to sources and spec was read by the reviewer on c34bf8a63; the rebase changed two lists in tests.
+- Baseline-only: no
+- Comparison with the installed Effect 4.0.0-rc.117: each exported type with simple arguments, 2373 forms, 394 accepted: the same outcomes and entries before and after (run before the step for data classes was added; 13 names had no valid form). 46 programs with errors, services, layers, schemas and brands, nine packages of qadi and two fixture projects: the same. Without the step for data classes each class on `Data.TaggedError` had a needless entry.
+- Probes: 18 mutants by hand of the reading code, 16 killed, one of them by a row added for it. Two change nothing that can be seen: the name ignored in a modelled module (its other types are refused TSL-E401), and a version out of range counted (refused TSL-E408). Five of the guard, all killed.
+- Also ran on dd1b04c8f: type check of packages and tests, front hygiene, plan lint, lean seam, all guard files, the import layers: 946 tests passed.
+- Not run: the whole front suite (queued at this entry), the translate and cli suites, emission, foreign proofs.
+- Regenerated artifacts: unchanged; no recording was made, and none is known to change.
+- Flakes: none
+- Evidence: commits 71f9a71d7, 7dd19da78, dd1b04c8f
+- Deviations: 1. 71f9a71d7 alone does not type-check (two TS2769 in `effect-types.ts`); dd1b04c8f repairs it.
+- Open: `packages/front/src/types/brand.ts` recognises the `Brand` of Effect by a file path of its own. Run with effect 3.10.0, `string & Brand<"Id">` is extracted without TSL-E408; from a folder of another name at 4.0.0 it is refused TSL-E108. It stands openly in the list and is not changed here.
+- Next: the suites run in the gate of the landing.
