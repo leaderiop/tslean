@@ -3,7 +3,7 @@ id: T-P6-832
 title: "A round in two stages: the dear tests begin when the cheap ones are green"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T14:56Z
 size: M
@@ -74,3 +74,12 @@ In the 24 hours to 2027-01-01 15:10 the landing places used 1,317,600 s of tests
 - **Measured later:** clock and seconds of the next three rounds, beside a calculation of the old order.
 - Not run: whole suites, `pnpm check`.
 - **A commit of T-P6-816 lands under this task (2027-01-01T16:52Z, landing place 2):** a49ba44da moves the row of two generators from `tests/heavy-queue.test.ts` to `tests/heavy-guards.test.ts`; the row was red in the gate of landing place 1, and by decision of the coordinator T-P6-816 merges without its repair, which comes with this round. Written by a472f874521f06b62, yes of ab8aa09ce4c03d8c2 for that commit.
+
+### 2027-01-01T18:55Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done
+- **Gate of landing place 2:** head bfd2c10b6, tree aaea001be, 34 checks green, from 18:34 to about 18:50 on 2027-01-01; 9 of them were kept from 558ccd42a, where nothing that they read had changed.
+- **Suites:** front 413 files, 24,090 tests; translate 470 files, 5,930 tests; cli 129 files, 3,169 tests and 1 skipped; drt 51 files, 1,115 tests and 1 skipped; script-tests 117 files. The counts of the four suites are also those of the logs.
+- **Red at first:** gate-landed-before.test.ts in its first try, green in the repeat. The fault is in the test and older than this task (T-P6-850).
+- **Reviewed:** the commits of the branch, and c2cee98c4, the repair of a declared list. They land unchanged (`git range-diff`, by landing place 2).
+- **Measured after the merge, not shown yet:** the open line of the acceptance, clock and seconds of the next three rounds. a92d7a85af4dcdf1b measures them and writes them here. If a green round takes more than five minutes longer by the clock, that is a new slice.
+- **The first round with this gate** took three runs: 17:41 to 17:57 (the first stage only, plan-state was red because place 1 had not merged), 18:05 to 18:34 (red in one row of T-P6-450), and the green one.
+- Not run: `pnpm check`, mutation tests.

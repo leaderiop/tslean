@@ -3,7 +3,7 @@ id: T-P6-833
 title: "A gate that begins behind main rebases by itself"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T15:26Z
 size: S
@@ -54,3 +54,10 @@ Both were asked for by landing place 1. The gate refused such a start, and a per
 - **`qadi-e2e`:** the number of old files that a run removed is left out of the committed file. Every other number is compared as before.
 - **Review by a4acaf9379d5cf3d7:** a second gate rebased the branch under a running one; repaired in 99a82c72e; yes for that head, on the same condition.
 - Not run: whole suites, `pnpm check`.
+
+### 2027-01-01T18:55Z · a4acaf9379d5cf3d7 (obj-O1, reviewer) · review → done
+- **Gate of landing place 2:** head bfd2c10b6, tree aaea001be, 34 checks green, from 18:34 to about 18:50 on 2027-01-01; 9 of them were kept from 558ccd42a, where nothing that they read had changed.
+- **Suites:** front 413 files, 24,090 tests; translate 470 files, 5,930 tests; cli 129 files, 3,169 tests and 1 skipped; drt 51 files, 1,115 tests and 1 skipped; script-tests 117 files. The counts of the four suites are also those of the logs.
+- **Red at first:** gate-landed-before.test.ts in its first try, green in the repeat. The fault is in the test and older than this task (T-P6-850).
+- **Reviewed:** the commits of the branch. They land unchanged (`git range-diff`, by landing place 2).
+- Not run: `pnpm check`, mutation tests.
