@@ -222,7 +222,10 @@ describe("the guard over the records (T-P6-480)", () => {
     const command = ["node", "scripts/check-gate-readers.mjs", "--any"]
     expect(commandsOf("gate-readers", ["tests/gate.test.ts", "tests/gone.test.ts", "tests/support/gate-world.ts"])).toEqual([[...command, "tests/gate.test.ts"]])
     // It decides with the lists, and with the functions beside them (T-P6-815).
-    for (const file of ["scripts/lib/gate-rules.mjs", "scripts/lib/gate-words.mjs"]) expect(commandsOf("gate-readers", [file]), file).toEqual([command])
+    for (const file of ["scripts/lib/gate-rules.mjs", "scripts/lib/gate-words.mjs"]) {
+      expect(pick([file]).map(({ check }: { check: { name: string } }) => check.name), file).toContain("gate-readers")
+      expect(commandsOf("gate-readers", [file]), file).toEqual([command])
+    }
   })
 
   it("says which row to change", () => {
