@@ -4,7 +4,7 @@
 // Every quotient is given to Node as the text of an exact decimal (`p / 2^k` is `p * 5^k * 10^-k`), so that `Number` rounds once, as the model does.
 import { below } from "../../tests/support/random.ts"
 import { fractionLiteral } from "../lib/fraction-literal.mjs"
-import { fractionText } from "../../packages/tsir/src/value.ts"
+import { fractionText } from "../../packages/tsir/src/fraction.ts"
 
 const lit = (v) => (Object.is(v, -0) ? ".negZero" : Number.isInteger(v) ? `.int (${BigInt(v)})` : fractionLiteral(v))
 

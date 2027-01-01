@@ -30,7 +30,6 @@ const ROWS: readonly Row[] = [
 
 const LIMIT = "it starts the program again under a limit on its memory, and gives it nothing: what the program answers is the same with and without it"
 const DEFERRED = "it is part of the harness that the mutants change or of what that stands on, and until the development is done a change there asks for no mutants (D-21)"
-const FRACTION = "only `fractionParts`, the one form that a number has: packages/tsir/test/value.property.test.ts holds it, and every change of the file runs that"
 
 /** The row, who imports what, and why a change of that cannot move the result of the row or does not ask for it. */
 const REASONS: readonly { readonly row: string; readonly from: string; readonly to: readonly string[]; readonly why: string }[] = [
@@ -40,7 +39,6 @@ const REASONS: readonly { readonly row: string; readonly from: string; readonly 
   { row: "emission", from: "scripts/gen-loop-examples.mjs", to: ["scripts/lib/memory-limit.mjs"], why: LIMIT },
   { row: "throw-free", from: "scripts/throw-free.mjs", to: ["scripts/lib/memory-limit.mjs"], why: LIMIT },
   { row: "drt-mutation", from: "scripts/drt-mutation.mjs", to: ["scripts/lib/memory-limit.mjs"], why: LIMIT },
-  ...["library", "made by scripts/gen-lean-grids.mjs"].map((row) => ({ row, from: "scripts/lib/fraction-literal.mjs", to: ["packages/tsir/src/value.ts"], why: FRACTION })),
   { row: "support-readers", from: "packages/drt/test/unknown-lean.ts", to: ["packages/tsir/src/index.ts"], why: "the row runs the tests of other packages that use this helper. They are in packages/translate, and packages/tsir/src/ asks for its whole suite" },
   { row: "throw-free", from: "packages/front/src/lower/receiver-mutation.ts", to: ["packages/front/src/diagnostics.ts"], why: "the texts of TSL-E313 and TSL-E314: which function throws is decided before a refusal gets its words" },
   { row: "throw-free", from: "packages/front/src/lower/receiver-mutation.ts", to: ["packages/front/src/tsir-scope.ts"], why: "only `localSourceName`, the name of a local in the message of a refusal" },

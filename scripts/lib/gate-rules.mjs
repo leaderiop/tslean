@@ -240,7 +240,7 @@ const LEFT_TO_THE_SENTINEL = "Of a change elsewhere the sentinel runs it, on eve
 const LEFT_FILES = "scripts/lib/left-files.mjs"
 const HANDED_OVER = "scripts/lib/handed-over.mjs"
 /** What the tables of scripts/grids/ are made with. */
-const GRIDS_LOAD = ["scripts/lib/fraction-literal.mjs", "tests/support/random.ts"]
+const GRIDS_LOAD = ["scripts/lib/fraction-literal.mjs", "packages/tsir/src/fraction.ts", "tests/support/random.ts"]
 /** What the pipeline runs for a foreign project: a change of it can move the published number of qadi. */
 const PIPELINE = [FRONT, TSIR, TRANSLATE, "packages/cli/src/", "lean/TsLean.lean", "lean/TsLean/*.lean", "lean/TsLean/Lib/"]
 

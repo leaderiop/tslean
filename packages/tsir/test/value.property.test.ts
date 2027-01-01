@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest"
 
 import { typeTable } from "../src/decls.ts"
 import type { TsirType, TsirTypeDecl } from "../src/schema.ts"
-import { fractionParts, fractionText, fromJson, isCanonical, toJson, TslValueError, valueCodec } from "../src/value.ts"
+import { fractionParts, fractionText } from "../src/fraction.ts"
+import { fromJson, isCanonical, toJson, TslValueError, valueCodec } from "../src/value.ts"
 import type { TslValue } from "../src/value.ts"
 import { REJECTS } from "./value-cases.ts"
 
