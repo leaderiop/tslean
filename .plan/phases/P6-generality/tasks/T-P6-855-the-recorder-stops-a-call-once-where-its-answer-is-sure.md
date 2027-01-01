@@ -14,6 +14,7 @@ touches:
   - "scripts/lib/test-record-trace.c"
   - "scripts/lib/test-record.mjs"
   - "tests/test-record.test.ts"
+  - "tests/test-reuse-modules.test.ts"
 kpis: []
 adrs: []
 evidence: []

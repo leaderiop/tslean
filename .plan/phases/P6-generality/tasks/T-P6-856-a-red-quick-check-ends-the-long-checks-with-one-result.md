@@ -14,6 +14,9 @@ touches:
   - "scripts/gate.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/lib/gate-words.mjs"
+  - "scripts/lib/gate-places.mjs"
+  - "scripts/lib/plan-paths.mjs"
+  - "tests/ci-scope.test.ts"
   - "tests/gate-stages.test.ts"
   - "tests/gate-table.test.ts"
   - "tests/support/gate-world.ts"
@@ -43,6 +46,11 @@ With two stages (T-P6-832) a red quick check lets all of the first stage run to 
 4. A red `plan-state` ends none of them, since no long check reads the plan. This is the simple form of "unless the red check's own files are no input of theirs": a field of the table, and no question to the records.
 5. The log says at the red what is ended and why, and each ended check has its own line.
 
+## Two small repairs that go with it
+
+- **A report is a document of the plan**, as a task file is: `.plan/reports/**/*.md` needs the checks of the plan only, on GitHub and for the net. In the three days before 2027-01-01T20:50, 2 of 79 full checks of `main` on this machine came from such a commit alone, and 2 of 69 pushes with a whole check on GitHub. A script beside a report stays code; that was 2 more on each side. The gate of a round counted all of `.plan/` as plan already.
+- **A place keeps its last green commit as a base.** At 20:52 the gate of place 2 refused `--above 7f6bcc7f3`, which place 1 had found green four minutes before: the short gate of place 1 on its rebased head had written over the note.
+
 ## What it would have changed in the first seven rounds, from their logs
 
 | Round | Red quick check | Processor time |
@@ -59,6 +67,9 @@ By the clock the round of 19:04 would not have been shorter for certain: `cli-fi
 - [x] A row: the long ones with one result are ended or do not begin, the log says it, and the others go on
 - [x] A row: a red check about the plan ends none
 - [x] The table names the five checks, and a new one shows in a row
+- [x] A row: a long check that is red already is not named as ended
+- [x] A row: a push with reports alone is `plan`, and one with a script beside them is `whole`
+- [x] A row: the last green commit of a place stays a base while the place asks again on another one
 - [ ] The comparison of the two orders, again on the evening of 2027-01-02
 
 
