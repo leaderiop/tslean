@@ -1,0 +1,66 @@
+---
+id: T-P6-821
+title: "Syntax that Node does not read: a function beside a deferred import is accepted, and Node loads nothing of the file"
+phase: P6
+lane: front
+status: claimed
+owner: obj-O5
+claimed_at: 2027-01-01T11:25Z
+size: M
+priority: critical-path
+depends_on: []
+human_gate: null
+touches:
+  - ".plan/mutation-scope.json"
+  - "docs/getting-started.md"
+  - "docs/unsupported-features.md"
+  - "packages/front/src/declared-twice.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/src/node-syntax.ts"
+  - "packages/front/src/project.ts"
+  - "packages/front/test/node-syntax.test.ts"
+  - "packages/front/test/silenced-errors.test.ts"
+  - "packages/front/test/support/changed-built-in-project.ts"
+  - "packages/front/test/support/refusal-projects.ts"
+  - "spec/changes/CCR-EL-834.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
+kpis: [TSL-S1]
+adrs: []
+evidence: []
+ccr: CCR-EL-834
+---
+
+# T-P6-821 — Syntax that Node does not read
+
+> **Filed 2027-01-01 under PROTOCOL §16** (O5) by obj-O5, found while T-P6-505 compared two versions of TypeScript; repaired first on the coordinator's order.
+
+## Goal
+No result is about a file of which Node loads nothing because of its syntax.
+
+## Why
+```ts
+import defer * as m from "./m.ts"
+export const f = (n: number): number => n + 1
+```
+TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unexpected token '*'`.
+
+## Instructions
+1. Look for the whole class: one small program for each form of the syntax, compiled by TypeScript, run by Node, read by us.
+2. One rule, a table in which a further form is one row. What counts is what the compiler makes of the source, as for an enum.
+3. What Node 22 does not read is refused too: ts-lean supports it.
+4. What is harmless stays: a declaration file, what `declare` says, a form that the compiler rewrites for the target.
+
+## Acceptance criteria
+- [ ] `npx vitest run packages/front/test/node-syntax.test.ts packages/front/test/silenced-errors.test.ts` → exit 0; each row compiles its program and runs it in Node
+- [ ] Hand-applied mutants of the changed lines are killed
+- [ ] `node scripts/record-tsir.mjs --check`: unchanged, or each difference with its reason
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Out of scope
+- A module that throws while it loads (EL-COMP-007, T-P6-640; the count is in the handoff of T-P6-505).
+- The JavaScript of a package, which nobody here reads.
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
