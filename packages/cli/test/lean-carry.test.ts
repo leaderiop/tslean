@@ -221,7 +221,8 @@ describe("with the real Lean", { timeout: 900_000 }, () => {
     it("each of them ends in time, whole and without an error, or nothing is known", () => {
       expect(why(PROGRAM)).toBe("carried")
       expect(why(instead({ give: "exec sleep 60" }), {}, 1500)).toBe("tsl-carry give did not end within 1500 ms")
-      expect(why(instead({ take: "exec sleep 60" }), {}, 1500)).toBe("tsl-carry take did not end within 1500 ms")
+      // Its giver has nothing to do: a loaded machine does not get through the real one in this time.
+      expect(why(instead({ give: "exit 0", take: "exec sleep 60" }), {}, 1500)).toBe("tsl-carry take did not end within 1500 ms")
       expect(why(instead({ give: "echo no >&2; exit 3" }))).toBe("tsl-carry give ended with code 3: no")
       expect(why(instead({ give: "exit 0" }))).toBe("tsl-carry take ended with code 1: uncaught exception: at byte 0: it does not begin as this form does")
       expect(why(instead({ give: "echo something else; exit 0" }))).toBe("tsl-carry take ended with code 1: uncaught exception: at byte 0: it does not begin as this form does")

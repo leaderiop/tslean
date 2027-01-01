@@ -779,6 +779,7 @@ somebody is changing `TsLean`, no hash tells anything, and whoever changes the l
 traces only, `project.ownLibrary` is `changed`, and the screen says so after the verdict. The key is missing when the hashes were enough. This comparison comes before
 the code of a proof library runs. The examples and the tests in `lean/TsLean`, and the corpus,
 have no hash. A proof library that imports one of these fails the build step, which names the module, before any code of it runs.
+A module that somebody has just added to `TsLean` has no hash either, until the next command has run.
 `node scripts/gen-judge.mjs` writes the hashes; who changes `TsLean` runs it, and the
 full check and the gate of a landing are red without it (`packages/cli/test/lean-own-library.test.ts`).
 

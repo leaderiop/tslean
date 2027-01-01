@@ -61,7 +61,7 @@ export async function ownLibrary(tc: Pick<LeanStarter, "build" | "buildAsync">, 
 /** Why a proof library cannot import these `modules` of the repository, if it cannot: one without a hash would be opened for its trace alone. */
 export function withoutHash(modules: readonly string[], built: OwnBuilt = OWN_BUILT): string | null {
   const first = modules.find((module) => !Object.hasOwn(built.modules, module))
-  return first === undefined ? null : `the proof library imports ${first} of ts-lean itself, and ts-lean has no committed hash of that module, so nobody could say that its compiled file is the one of its source. It can import TsLean and what TsLean imports. Copy what you need of ${first} into a module of your own`
+  return first === undefined ? null : `the proof library imports ${first} of ts-lean itself, and ts-lean has no committed hash of that module, so nobody could say that its compiled file is the one of its source. It can import TsLean and what TsLean imports. Copy what you need of ${first} into a module of your own. If you are changing ts-lean and TsLean imports ${first} now, run \`node scripts/gen-judge.mjs\` there, which writes the hashes`
 }
 
 /** What `repository-built.ts` says when `repository` was just built: its modules are those that the library `TsLean` has. */
