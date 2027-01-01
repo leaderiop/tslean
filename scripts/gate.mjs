@@ -777,7 +777,7 @@ async function followMain(main, gained, tasks, values, round) {
   const base = git(root, "merge-base", main, "HEAD")
   if (round === MAX_ROUNDS) refuse(`main gained code ${MAX_ROUNDS} times while the gate ran: try again`)
   const install = gained.filter(asksForInstall)
-  if (install.length > 0) refuse(`main changed ${install.join(", ")}: rebase, run pnpm install, then the gate`)
+  if (install.length > 0) refuse(`main changed ${install.join(", ")}: rebase, run node scripts/new-worktree.mjs --packages, then the gate`)
   const [mine, theirs] = [changedPaths(root, base, treeNow()), changedPaths(root, base, main)]
   const both = [mine, theirs].map((paths) => unknownPaths(paths))
   if (both.every((unknown) => unknown.length > 0)) refuse(`this branch changed ${both[0].join(", ")} and main ${both[1].join(", ")}, which no rule knows: rebase, look at them together, then run the gate`)

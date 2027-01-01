@@ -27,6 +27,12 @@ function refuse(message) {
 }
 const run = (cwd, command, ...args) => spawnSync(command, args, { cwd, stdio: ["ignore", "inherit", "inherit"] }).status === 0
 
+/** After a failure git has removed the folder, left it empty, or left the worktree, when only a hook failed. Nothing but an empty folder is removed here. */
+function whatIsLeft(folder) {
+  if (existsSync(folder) && readdirSync(folder).length === 0) rmdirSync(folder)
+  return existsSync(folder) ? `${folder} is left, without packages: node scripts/new-worktree.mjs --packages in it, or git worktree remove.` : "No folder is left."
+}
+
 function install(root) {
   let options
   try {
@@ -49,15 +55,17 @@ if (given === "--packages" && how.length === 0) {
   if (given === undefined || given.startsWith("-") || how.length === 0) refuse("usage: node scripts/new-worktree.mjs <folder> (-b <branch> <start> | --detach <commit> | <branch>), or --packages")
   const folder = path.resolve(given)
   if (existsSync(folder)) refuse(`${folder} is there already`)
+  if (!existsSync(path.dirname(folder))) refuse(`${path.dirname(folder)} is not there`)
   const made = spawnSync("btrfs", ["subvolume", "create", folder], { encoding: "utf8" })
   const isSubvolume = made.status === 0
   if (!isSubvolume) {
     say(`an ordinary folder, no subvolume can be made here: ${made.error?.message ?? (made.stderr.trim() || made.stdout.trim())}`)
     mkdirSync(folder)
   }
+  // SELinux gives the root of a subvolume no type, and all that is made in it inherits that: a confined program, as in a container, is then refused. Where there is no SELinux this does nothing.
+  if (isSubvolume) spawnSync("chcon", ["--reference", path.dirname(folder), folder], { stdio: "ignore" })
   if (!run(process.cwd(), "git", "worktree", "add", folder, ...how)) {
-    rmdirSync(folder) // git leaves it empty; never more than that
-    refuse("git did not make the worktree: read above")
+    refuse(`git did not make the whole worktree: read above. ${whatIsLeft(folder)} A branch that -b made can be there too: git branch --list`)
   }
   install(folder)
   say(`${folder} is ready${isSubvolume ? ", a subvolume of its own" : ""}`)

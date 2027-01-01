@@ -41,7 +41,7 @@ describe("node scripts/gate.mjs --merge after main gained code (T-P6-437)", { ti
   it.each<[string, Record<string, string>, Record<string, string>, RegExp]>([
     ["both changed one place", { "a/x": "2" }, { "a/x": "1" }, /conflict/],
     ["both changed a file no rule knows", { "odd/x": "1" }, { "odder/y": "1" }, /this branch changed odder\/y and main odd\/x, which no rule knows/],
-    ["main changed the packages to install", { "a/package.json": "{}" }, { "a/x": "1" }, /main changed a\/package\.json: rebase, run pnpm install/],
+    ["main changed the packages to install", { "a/package.json": "{}" }, { "a/x": "1" }, /main changed a\/package\.json: rebase, run node scripts\/new-worktree\.mjs --packages/],
   ])("leaves the branch as it was and main alone when %s", (_title, theirs, mine, message) => {
     const made = behind(theirs, mine)
     expect(made.gate("--merge")).toEqual({ status: 3, out: expect.stringMatching(message) })

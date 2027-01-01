@@ -200,10 +200,27 @@ describe("a new worktree", () => {
     expect(asked()).toHaveLength(1)
   })
 
+  it("says what is left when git stops halfway: no folder after a checkout that failed, the worktree after a hook that failed", () => {
+    const { root, repo, git, start, asked } = world()
+    writeFileSync(path.join(repo, ".gitattributes"), "x filter=broken\n")
+    writeFileSync(path.join(repo, "x"), "1")
+    git("add", "-A")
+    git("commit", "-q", "-m", "2")
+    for (const [name, value] of [["smudge", "false"], ["required", "true"]] as const) git("config", `filter.broken.${name}`, value)
+    expect(start(repo, "../new", "-b", "task", "main")).toEqual({ code: 2, out: expect.stringMatching(/REFUSED: .*No folder is left\. A branch that -b made can be there too/) })
+    expect(existsSync(path.join(root, "new"))).toBe(false)
+    git("config", "--unset", "filter.broken.required")
+    writeFileSync(path.join(repo, ".git/hooks/post-checkout"), "#!/bin/sh\nexit 1\n", { mode: 0o755 })
+    expect(start(repo, "../other", "--detach", "main~1")).toEqual({ code: 2, out: expect.stringMatching(/REFUSED: .*other is left, without packages/) })
+    expect(existsSync(path.join(root, "other/.git"))).toBe(true)
+    expect(asked()).toEqual([])
+  })
+
   it("is not made over something that is there, or when git refuses; and packages that are missing are an error", () => {
     const { root, git, repo, start } = world()
     expect(start(repo, "../store", "--detach", "main")).toEqual({ code: 2, out: expect.stringContaining("is there already") })
-    expect(start(repo, "../new", "--detach", "nowhere")).toEqual({ code: 2, out: expect.stringContaining("git did not make the worktree") })
+    expect(start(repo, "../new", "--detach", "nowhere")).toEqual({ code: 2, out: expect.stringMatching(/git did not make the whole worktree: .*No folder is left/) })
+    expect(start(repo, "../no/new", "--detach", "main")).toEqual({ code: 2, out: expect.stringMatching(/REFUSED: .*no is not there/) })
     expect(start(repo, "../new")).toEqual({ code: 2, out: expect.stringContaining("usage") })
     expect(existsSync(path.join(root, "new"))).toBe(false)
     writeFileSync(path.join(repo, "no-packages"), "")
