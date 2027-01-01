@@ -85,6 +85,9 @@ export const inArgument = named(log.push(9))
 const isNoisy = S.is(noisy)
 const logging: Iterable<string> = { *[Symbol.iterator]() { log.push(10); yield "q" } }
 const isSchema = (v: unknown): v is S.String => { log.push(11); return true }
+export const getterInPipe = Fn.pipe(holder.schema, S.brand("x"))
+const toProgram = () => program
+export const givenByCall = S.Literal(Eff.runSync(toProgram()))
 export const givenEffect = S.Literal(Eff.runSync(Eff.suspend(() => program)))
 export const givenInMap = S.Literal(Eff.runSync(Eff.flatMap(Eff.succeed(1), () => program)))
 export const givenInPipe = S.Literal(Eff.succeed(1).pipe(Eff.flatMap(() => program), Eff.runSync))
