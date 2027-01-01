@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: []
 human_gate: null
 touches:
+  - "packages/cli/src/lean/repository-built.ts"
   - "lean/TsLean/Lib/DateZone.lean"
   - "lean/TsLean/Tests/DateZone.lean"
   - "lean/TsLean/Tests/GridDateZones.lean"

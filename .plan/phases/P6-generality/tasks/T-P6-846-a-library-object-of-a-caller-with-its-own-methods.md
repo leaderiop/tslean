@@ -11,6 +11,9 @@ priority: critical-path
 depends_on: [T-P6-843]
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
   - docs/getting-started.md
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/src/ownership/library-object.ts"
