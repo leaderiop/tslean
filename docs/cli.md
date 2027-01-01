@@ -93,6 +93,9 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   compiled files are read there. What is behind it writes only the compiled files
   of the package that is built. It sees no file of yours but the sources, no
   variable, no network and no other process, and when a call ends by itself every process of it has ended.
+- Until 2027-01-01 the wall let one thing through: a file or folder that the program which starts `verify` had left open for it,
+  which happened only with some of the numbers above 15. The code of the library could read it and change it, and reach what lies in such a folder. Now the
+  code gets nothing that is open but the two outputs that `verify` reads and an empty input, and it is not started where anything else is open.
 - **A `verify` that is stopped can leave the code of the library running** (T-P6-816). This is so with Ctrl-C or
   SIGTERM, when `--lake-timeout` has expired, and when a build writes more output than `verify` takes: `verify` then
   ends, and the code goes on until it ends by itself. On Ubuntu 26.04 this can happen at any time; on other systems
