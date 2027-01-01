@@ -24,6 +24,7 @@ touches:
   - "spec/traceability.md"
   - "spec/CHANGES.md"
   - "spec/changes/CCR-EL-813.md"
+  - "spec/changes/CCR-EL-819.md"
 kpis: []
 adrs: []
 evidence: []
