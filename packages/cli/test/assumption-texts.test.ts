@@ -187,7 +187,8 @@ export const f = (k: string): Effect.Effect<string, never, S> => Effect.gen(func
   ),
   "function-input: how an Effect that is given ends": mixed(`export const f = (e: Effect.Effect<string, string>): Effect.Effect<string> => Effect.catch(e, ${NONE})`, "M.f(e)"),
   "function-input: how the answer of a function that is given ends": mixed(`export const f = (g: () => Effect.Effect<string, string>): Effect.Effect<string> => Effect.catch(g(), ${NONE})`, "M.f(() => e)"),
-  "function-input: how the answer of a callback that is given ends": mixed(`export const f = (g: (n: number) => Effect.Effect<string, string>): Effect.Effect<string> => Effect.catch(Effect.flatMap(Effect.succeed(1), g), ${NONE})`, "M.f(() => e)"),
+  // A callback that the program does not show has no emission (TSL-E500), so nothing rests on one.
+  "function-input: how an Effect that a callback answers ends": mixed(`export const f = (e: Effect.Effect<string, string>): Effect.Effect<string> => Effect.catch(Effect.flatMap(Effect.succeed(1), () => e), ${NONE})`, "M.f(e)"),
   "function-input: how an Effect that a generator runs ends": mixed(`export const f = (e: Effect.Effect<string, string>): Effect.Effect<string> => Effect.catch(Effect.gen(function* () { return yield* e }), ${NONE})`, "M.f(e)"),
   "function-input: the key order": alike("export const f = (g: (o: { readonly a: number; readonly b: number }) => boolean, o: { readonly a: number; readonly b: number }): boolean => g(o) === g({ a: o.a, b: o.b })", ", { a: 1, b: 2 }", 'return M.f((o) => Object.keys(o)[0] === "a", { b: 2, a: 1 })', "the order of the keys"),
   "function-input: the identity": alike("export const f = (g: (d: Date) => boolean, d: Date): boolean => g(d) === g(new Date(d.getTime()))", ", new Date(0)", "const d = new Date(0); return M.f((x) => x === d, d)", "the identity of an object"),
