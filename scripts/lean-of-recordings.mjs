@@ -27,7 +27,7 @@ const TIMEOUT_MS = 600_000
 export const REFUSED = [
   {
     of: "packages/translate/test/large-types.test.ts",
-    programs: 10,
+    programs: 5,
     error: /^\(deterministic\) timeout at |` was not compiled; `compileDecls` must run on inductive types first$/,
     why: "types just over what Lean compiles in its limit: the command reads this error and translates again without them (T-P6-448)",
   },
@@ -169,6 +169,7 @@ async function main(args) {
   const startedAt = Date.now()
   const minutes = () => `${((Date.now() - startedAt) / 60_000).toFixed(1)} min`
   const { translate } = await import("../packages/translate/src/index.ts")
+  const { withSmallStructures } = await import("../packages/translate/test/support/small-structures.ts")
   const failures = []
   const programs = new Map() // by text: many tests ask for the same one
   const names = new Set()
@@ -177,7 +178,7 @@ async function main(args) {
     for await (const { name, askers, modules } of source) {
       let translation
       try {
-        translation = translate(modules)
+        translation = await withSmallStructures(modules, () => translate(modules))
       } catch (error) {
         failures.push(`the translator ends at ${name}: ${error instanceof Error ? error.message : String(error)}`)
         continue

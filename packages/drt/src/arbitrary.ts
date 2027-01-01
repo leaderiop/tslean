@@ -920,10 +920,11 @@ export function arbitraryFor(
           __root: fc.Arbitrary<unknown>
         } = { __root: fc.constant(undefined) }
         // Register every declaration that has a finite value at every level,
-        // so a ref at level `n` ties the declaration built with level `n - 1`.
+        // so a ref at level `n` ties the declaration built with level `n - 1`. One that is too large there stands in no drawn value: the
+        // parts of a value fit where the whole does. To build it can take a step for each of its parts (T-P6-450).
         for (let level = maxDepth - 1; level >= 0; level -= 1) {
           for (const [id, decl] of decls) {
-            if (ranks.has(id)) nodes[refKey(id, level)] = buildDeclAt(decl, level, b)
+            if (ranks.has(id) && sizes.at({ k: "ref", decl: id }, level + 1) <= VALUE_LIMIT) nodes[refKey(id, level)] = buildDeclAt(decl, level, b)
           }
         }
         nodes.__root = level < 0 ? smallestType(ty, b, options.pool) : buildTypeAt(ty, level, b, options.pool)

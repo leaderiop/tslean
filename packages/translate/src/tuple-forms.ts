@@ -1,6 +1,6 @@
-import { deeper, unaliased, walked } from "@ts-lean/tsir"
-import type { TsirType, Walk } from "@ts-lean/tsir"
-import { partsInLean } from "./types.ts"
+import { addReaching, declarationGroups, declEdges, deeper, isRecursive, unaliased, walked } from "@ts-lean/tsir"
+import type { TsirType, TsirTypeDecl, Walk } from "@ts-lean/tsir"
+import { partsInLean } from "./lean-parts.ts"
 import type { TypeDecls } from "./types.ts"
 
 /* The Lean form of a tuple (T-P6-450): a right-nested product, `A × B × C`, and above {@link PRODUCT_LIMIT} a structure of its own in `Shapes.lean`,
@@ -21,6 +21,8 @@ class TupleForms {
   readonly #limit: number
   readonly #sizes = new Map<TsirType, number>()
   readonly #rests = new Map<Tuple, Tuple>()
+  readonly #structures = new Map<Tuple, boolean>()
+  #unnamed: ReadonlySet<string> | undefined
 
   constructor(decls: TypeDecls, limit: number) {
     this.#decls = decls
@@ -33,10 +35,48 @@ class TupleForms {
   }
 
   /** A tuple over the limit, with two members at the least that have parts themselves. A pair of a key and a value, which the library gives and takes as a
-   * product, is never one. It is as large as its value and a part or two, so a chain of such pairs does not double. */
+   * product, is never one. It is as large as its value and a part or two, so a chain of such pairs does not double.
+   * Nor is one that `Shapes.lean` cannot declare ({@link TupleForms.#withoutName}): it stays the product, whose size Lean or `large-types.ts` judges. */
   isStructure(type: TsirType): boolean {
     const at = unaliased(type, this.#decls)
-    return at.k === "tuple" && at.elems.filter((elem) => this.#hasParts(elem)).length > 1 && this.size(at) > this.#limit
+    if (at.k !== "tuple" || !this.#isLarge(at)) return false
+    let answer = this.#structures.get(at)
+    if (answer === undefined) {
+      this.#unnamed ??= this.#withoutName()
+      answer = !this.#mentions(at, this.#unnamed)
+      this.#structures.set(at, answer)
+    }
+    return answer
+  }
+
+  #isLarge(tuple: Tuple): boolean {
+    return this.size(tuple) > this.#limit && tuple.elems.filter((elem) => this.#hasParts(elem)).length > 1
+  }
+
+  /** The declarations that no structure can mention. Those that hold a large tuple of themselves are declared with all that leads back to them in one
+   * `mutual` block, where a type without a declaration has no name. And what leads to a declaration that does not exist has no canonical form. */
+  #withoutName(): ReadonlySet<string> {
+    const decls = this.#decls
+    const edges = (id: string): readonly string[] => declEdges(decls.get(id)!).map((edge) => edge.id)
+    const found = addReaching(new Set([...decls.keys()].flatMap(edges).filter((id) => !decls.has(id))), decls.keys(), edges)
+    const groups = declarationGroups(decls)
+    for (const [id, decl] of decls) {
+      if (!isRecursive(decls, groups, id)) continue
+      const own = new Set(groups.get(id))
+      if (typesOf(decl).some((type) => this.#inText(type).some((part) => part.k === "tuple" && this.#isLarge(part) && this.#mentions(part, own)))) for (const member of own) found.add(member)
+    }
+    return found
+  }
+
+  #mentions(type: TsirType, ids: ReadonlySet<string>): boolean {
+    return ids.size > 0 && this.#inText(type).some((part) => part.k === "ref" && ids.has(part.decl))
+  }
+
+  /** `type` and each type in its Lean text, once, through the names of aliases. */
+  #inText(type: TsirType): readonly TsirType[] {
+    const met = new Set([unaliased(type, this.#decls)])
+    for (const at of met) for (const part of partsInLean(at)) met.add(unaliased(part, this.#decls))
+    return [...met]
   }
 
   /** What the second field of a tuple holds: the last member, or the tuple of all but the first. */
@@ -66,6 +106,10 @@ class TupleForms {
     return size
   }
 }
+
+/** The types that a declaration is written with. A variant of a union is the name of its record. */
+const typesOf = (decl: TsirTypeDecl): readonly TsirType[] =>
+  decl.k === "record" ? decl.fields.map((field) => field.type) : decl.k === "typeofUnion" ? decl.members : decl.k === "alias" ? [decl.target] : []
 
 /** The parts of a type without those of its parts: a tuple of n members is n - 1 pairs, and one of a single member is the member. */
 export const ownParts = (type: TsirType): number => (type.k === "tuple" && type.elems.length > 0 ? type.elems.length - 1 : 1)

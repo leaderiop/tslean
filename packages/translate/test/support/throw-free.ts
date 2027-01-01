@@ -15,6 +15,7 @@ import { type Given, type Recorded, type Rows, askedOf, callerOf, givenOf, outco
 import { type Edit, NotAnswered, RUNS, type Site, edited, kindPrinter, libraryOf, typeTextOf } from "./throw-free-library.ts"
 import { resultsOf } from "./throw-free-results.ts"
 import { NotOfItsType } from "./scalar-terms.ts"
+import { withSmallStructures } from "./small-structures.ts"
 import { partsOf, valuePrinter } from "./value-printer.ts"
 
 /** Each way the model can stop, by its name (T-P6-528): any of them is one here, and Lean refuses the match when there is one more. */
@@ -421,6 +422,10 @@ const textsOf = (m: TsirModule): readonly string[] => [...DATES, ...new Set([...
 
 /** Every function of `modules` that says it throws nothing and is not in `done`, compared. Lean has the zone UTC, so `TZ` has to be `UTC` too. */
 export async function compareThrowFree(modules: readonly TsirModule[], options: Options, done: Set<string> = new Set()): Promise<readonly Compared[]> {
+  return withSmallStructures(modules, () => compareAll(modules, options, done))
+}
+
+async function compareAll(modules: readonly TsirModule[], options: Options, done: Set<string>): Promise<readonly Compared[]> {
   if (process.env.TZ !== "UTC") throw new Error("compareThrowFree: TZ is not UTC, the zone that Lean is given")
   const translation = translate(modules)
   const codec = valueCodec(programTypeTable(modules))

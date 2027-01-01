@@ -585,12 +585,15 @@ or, since T-P6-07 and T-TRK-55, one that holds `unknown`, a `RegExp`, a `Date` o
 
 **Tuples that are too large for a product (T-P6-450, CCR-EL-833).** A tuple `readonly [A, B, C]` is the product `A × (B × C)` in Lean. Lean's compiler
 writes a product out in all its parts, so a chain of pairs, each of the next one twice, doubles with each level. It stops at the name of a structure. So a
-tuple is a structure `Tuple_<n>_<hash>` of `Shapes.lean` where both hold:
+tuple is a structure `Tuple_<n>_<hash>` of `Shapes.lean` where all of these hold:
 
 - it has more than 589,823 parts, each product, list, option, function or library type and each leaf counted once on every path, and a record, a union or an enum
   counted as one (the largest size of a pair that Lean 4.34.0 built in every place measured: 18 levels of pairs of numbers). Only what stands in the
   Lean text counts, so two types that are one Lean type have one size: `() => R` and `(u: undefined) => R` are both `Unit → R`;
-- two of its members at the least have parts themselves. So `[string, V]`, the entry that the library gives and takes, is always a product.
+- two of its members at the least have parts themselves. So `[string, V]`, the entry that the library gives and takes, is always a product;
+- it mentions no declaration that holds such a tuple of itself, as `interface Tree { readonly kids: P }` does where `P` is a large tuple of `Tree`. `Tree` and all
+  that leads back to it are declared in one block, in which a tuple has no name. So `P` stays a product, which Lean judges up to 8,388,606 parts and the
+  translator refuses above (`TSL-E500`), with the advice to declare one level as an interface.
 
 Its field `fst` is the first member, and `snd` is the last one or the tuple of the others, which the same rule makes a product or a structure. The rule asks the
 type alone, so one type has one form in the whole program. `t.1`, `t.2` and `⟨a, b⟩` are the same for both forms; `(a, b)` is a product only. A record that
@@ -603,7 +606,8 @@ program. `drt` draws no value of more than about 100,000 parts (EL-COMP-009 §8.
 no tuple of this size is ever compared with Node, and the report names what was not run; `verify` builds it.
 
 Where the leaves of such a tuple are functions, Lean can still reach its 200,000 heartbeats, at the structure itself or at a function that takes it: a
-function type costs Lean more than a number does. Lean then gives up that declaration, and it is left out by name with those that need it (`gave-up.ts`).
+function type costs Lean more than a number does. So can a function that makes such a tuple into one of another type member by member, as a type predicate
+over the elements of a list does: at 30 levels Lean gave it up. Lean then gives up that declaration, and it is left out by name with those that need it (`gave-up.ts`).
 
 The encoder of `JSON.stringify`, the decoder of `JSON.parse` and the check of an operand of an external call are terms over the same types. A part that is
 large and repeats a part is bound in them by a `let` once (`term-once.ts`), as in a codec, so their text grows by a constant for each level.

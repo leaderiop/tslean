@@ -114,6 +114,7 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/translate/src/expr/ext-call.ts": "an external call in an Effect scope is refused TSL-E500 (`isEffectScope`)",
   "packages/translate/src/expr/lib-call.ts": "a `pkg:effect/` library call is emitted by the adapter",
   "packages/translate/src/held-types.ts": "the pass that types a value by what it holds asks the adapter for the channels of a computation and for what a row hands to its callback (`channelsIn`, `effectRowOf`, `handedByRow`, T-P6-225)",
+  "packages/translate/src/lean-parts.ts": "the types in the Lean text of an Effect type are the adapter's (`effectLeanType`, T-P6-450)",
   "packages/translate/src/operations.ts": "the function that a call of a service's operation calls is its receiver (`pkg:effect/Context#Service.op`), so the report says where the model may stop by the name that the source has (T-P6-429)",
   "packages/translate/src/oracle.ts": "an Effect-typed parameter or result has no oracle codec (`mentionsEffect`)",
   "packages/translate/src/stmt.ts": "`throw`/`try` in an Effect scope is refused TSL-E500 (an exception there is a defect)",

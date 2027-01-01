@@ -4,6 +4,8 @@ import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../../src/lean-names.ts"
 import { projName } from "../../src/names.ts"
 import { indexProgram } from "../../src/program.ts"
+import { typeText } from "../../src/shapes.ts"
+import { tupleTerm } from "../../src/tuple-forms.ts"
 import { typeofCtorName } from "../../src/typeof-unions.ts"
 import { ctorName } from "../../src/unions.ts"
 import { inWords, NotOfItsType, numberTerm, stringTerm, unknownTerm } from "./scalar-terms.ts"
@@ -52,6 +54,8 @@ export function partsOf(typeText: (type: TsirType) => string, name = "tslPart"):
 export function valuePrinter(modules: readonly TsirModule[], options: PrinterOptions = {}): TermOf {
   const types = programTypeTable(modules)
   const names = leanNames(indexProgram(modules), options.root ?? DEFAULT_LEAN_ROOT)
+
+  const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types).map((d) => [d.id, d]))
 
   /** The numbers and texts that the definition written now holds. */
   let held = 0
@@ -118,7 +122,7 @@ export function valuePrinter(modules: readonly TsirModule[], options: PrinterOpt
       case "tuple": {
         holds(Array.isArray(v) && v.length === type.elems.length, `a tuple of ${type.elems.length}`)
         const parts = type.elems.map((elem, i) => print((v as unknown[])[i], elem, `${at}[${i}]`))
-        return parts.length === 0 ? "()" : `(${parts.join(", ")})`
+        return parts.length === 0 ? "()" : tupleTerm(type, parts, decls, (at) => typeText(at, { program: decls, names }))
       }
       case "option":
         if (type.none === "both") return v === undefined ? "TsLean.Nilable.undef" : v === null ? "TsLean.Nilable.null" : `(TsLean.Nilable.val ${print(v, type.some, at)})`

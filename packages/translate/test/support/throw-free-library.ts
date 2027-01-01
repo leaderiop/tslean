@@ -5,7 +5,8 @@ import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir
 import { DEFAULT_LEAN_ROOT, leanNames } from "../../src/lean-names.ts"
 import { libraryArgTypes } from "../../src/library-args.ts"
 import { indexProgram } from "../../src/program.ts"
-import { canonicalShape, isShaped } from "../../src/shapes.ts"
+import { canonicalShape, isShaped, programShapes, sharedType } from "../../src/shapes.ts"
+import { isStructure } from "../../src/tuple-forms.ts"
 import type { Translation } from "../../src/translation.ts"
 import { leanType } from "../../src/types.ts"
 import { REPO } from "./lean-probe.ts"
@@ -120,7 +121,10 @@ export const kindPrinter = (modules: readonly TsirModule[], part: PrinterOptions
 export function typeTextOf(modules: readonly TsirModule[]): (type: TsirType) => string {
   const names = leanNames(indexProgram(modules), DEFAULT_LEAN_ROOT)
   const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types).map((d) => [d.id, d]))
-  return (type) => leanType(type, { decls, program: decls, names, err: "ε", refLean: (id) => {
+  // A structure has no other text. Any other type is written out: a value can have one that the program does not name.
+  const named = sharedType(programShapes(decls, names))
+  const shared: typeof named = (type, ...rest) => (isStructure(type, decls) ? named(type, ...rest) : undefined)
+  return (type) => leanType(type, { decls, program: decls, names, err: "ε", shared, refLean: (id) => {
     const decl = decls.get(id)
     return (decl === undefined || !isShaped(decl) ? undefined : canonicalShape(decl, decls, names)?.qualified) ?? names.ref(id, decl?.k)
   } })

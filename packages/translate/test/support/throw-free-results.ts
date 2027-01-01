@@ -1,10 +1,11 @@
-import { declEdges, declarationGroups, isUnknownType, programTypeTable } from "@ts-lean/tsir"
+import { declEdges, declarationGroups, isUnknownType, partsOfType, programTypeTable, unaliased } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { isDateValueType } from "@ts-lean/tsir/builtins"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../../src/lean-names.ts"
 import { indexProgram } from "../../src/program.ts"
 import { projName } from "../../src/names.ts"
-import { canonicalShape, derivable, isShaped } from "../../src/shapes.ts"
+import { canonicalShape, derivable, isShaped, typeText } from "../../src/shapes.ts"
+import { isStructure, structureNames } from "../../src/tuple-forms.ts"
 import { memberTags } from "../../src/typeof-unions.ts"
 import { ctorIdent } from "../../src/unions.ts"
 
@@ -40,11 +41,14 @@ export function resultsOf(modules: readonly TsirModule[]): Results {
   const decls = new Map<string, TsirTypeDecl>(modules.flatMap((m) => m.types).map((d) => [d.id, d]))
   const groups = declarationGroups(decls)
 
-  const without = (type: TsirType, open: ReadonlySet<string> = new Set()): NoValue | undefined => {
-    if (isUnknownType(type) || isDateValueType(type)) return undefined
-    const first = (parts: readonly TsirType[], within = open): NoValue | undefined => {
+  /** The types and declarations in which nothing is without a value. Each is walked once: a tuple can hold one type at many places (T-P6-450). */
+  const whole = new Set<TsirType | string>()
+  const without = (type: TsirType, met: Set<TsirType | string>): NoValue | undefined => {
+    if (isUnknownType(type) || isDateValueType(type) || whole.has(type) || met.has(type)) return undefined
+    met.add(type)
+    const first = (parts: readonly TsirType[]): NoValue | undefined => {
       for (const part of parts) {
-        const why = without(part, within)
+        const why = without(part, met)
         if (why !== undefined) return why
       }
       return undefined
@@ -62,10 +66,11 @@ export function resultsOf(modules: readonly TsirModule[]): Results {
         return first([type.key, type.value])
       case "ref": {
         const found = table.resolve(type)
-        if (found.k === "type") return without(found.ty, open)
+        if (found.k === "type") return without(found.ty, met)
         if (found.k !== "decl") return NO_VALUE.opaque
-        if (open.has(found.decl.id)) return undefined
-        return first(partsOf(found.decl), new Set([...open, found.decl.id]))
+        if (met.has(found.decl.id) || whole.has(found.decl.id)) return undefined
+        met.add(found.decl.id)
+        return first(partsOf(found.decl))
       }
       default:
         return undefined
@@ -83,6 +88,7 @@ export function resultsOf(modules: readonly TsirModule[]): Results {
       seen.add(group)
       const members = group.map((member) => decls.get(member)!)
       for (const decl of members) for (const edge of declEdges(decl)) visit(edge.id)
+      for (const decl of members) for (const type of partsOf(decl)) structures(type)
       const own = new Map(members.flatMap((decl) => (!isShaped(decl) || derivable({ k: "ref", decl: decl.id }, decls) || made.has(leanType(decl)) ? [] : [[leanType(decl), decl] as const])))
       if (own.size === 0) return
       for (const type of own.keys()) made.set(type, `tslSame_${made.size}`)
@@ -93,10 +99,38 @@ export function resultsOf(modules: readonly TsirModule[]): Results {
       }
       lines.push("end", ...[...own.keys()].map((type) => `instance : BEq ${type} := ⟨${made.get(type)!}⟩`))
     }
-    for (const type of types) for (const edge of declEdges({ k: "alias", target: type } as TsirTypeDecl)) visit(edge.id)
+    /** A tuple that is a structure has an equality of its own (T-P6-450): of its first member and of the rest. */
+    const walked = new Set<TsirType>()
+    const structures = (type: TsirType): void => {
+      const at = unaliased(type, decls)
+      if (at.k === "ref" || walked.has(at)) return
+      walked.add(at)
+      for (const part of partsOfType(at)) structures(part)
+      if (!isStructure(at, decls) || results.without(at) !== undefined) return
+      for (const name of structureNames(at, decls, (part) => typeText(part, { program: decls, names })).toReversed()) {
+        if (made.has(name)) continue
+        // A definition, which the compiler does not write out in the next one as it does an instance.
+        const own = `tslSame_${made.size}`
+        made.set(name, own)
+        lines.push(`partial def ${own} (a b : ${name}) : Bool := a.fst == b.fst && a.snd == b.snd`, `instance : BEq ${name} := ⟨${own}⟩`)
+      }
+    }
+    for (const type of types) {
+      for (const edge of declEdges({ k: "alias", target: type } as TsirTypeDecl)) visit(edge.id)
+      structures(type)
+    }
     return lines.join("\n")
   }
-  return { without: (type) => without(type), equalities }
+  const results: Results = {
+    without: (type) => {
+      const met = new Set<TsirType | string>()
+      const why = without(type, met)
+      if (why === undefined) for (const one of met) whole.add(one)
+      return why
+    },
+    equalities,
+  }
+  return results
 }
 
 /** Whether `a` and `b` are the same value of `decl`. Lean derives this too, but gives each function an equality of every type of the group: for 78

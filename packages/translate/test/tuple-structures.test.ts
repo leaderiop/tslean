@@ -13,6 +13,7 @@ import { leanType } from "../src/types.ts"
 import * as values from "./fixtures/tuple-structures/values.ts"
 import { HEADER, lean } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { STRUCTURE_FROM, withSmallStructures } from "./support/small-structures.ts"
 import { runsAsNode } from "./support/runs-as-node.ts"
 
 const recorded = recordings(import.meta.url)
@@ -60,6 +61,28 @@ describe("which tuples are structures", () => {
     ])
     expect(isStructure({ k: "ref", decl: "t:a.ts#Four" }, decls)).toBe(true)
     expect(isStructure(pairs(3, { k: "ref", decl: "t:a.ts#R" }), decls)).toBe(false)
+  })
+
+  it("none that leads back to the declaration which holds it: a type without a declaration has no name in a `mutual` block", () => {
+    const ref = (name: string): TsirType => ({ k: "ref", decl: `t:a.ts#${name}` })
+    const record = (name: string, type: TsirType): readonly [string, TsirTypeDecl] => [`t:a.ts#${name}`, { k: "record", id: `t:a.ts#${name}`, name, exact: true, fields: [{ name: "held", type, optional: false }] }]
+    const decls = new Map<string, TsirTypeDecl>([
+      record("Tree", pairs(4, { k: "option", some: ref("Branch"), none: "null" })), record("Branch", list(ref("Tree"))), ["t:a.ts#Alias", { k: "alias", id: "t:a.ts#Alias", name: "Alias", target: ref("Branch") }],
+      // A cycle without a large tuple, and a declaration outside that leads to one with.
+      record("Small", list(ref("Small"))), record("Above", ref("Tree")), record("Lost", ref("Nowhere")),
+    ])
+    const asked = ["Tree", "Branch", "Alias", "Small", "Above", "Lost"].map((name) => [name, isStructure(pairs(4, ref(name)), decls)])
+    expect(Object.fromEntries(asked)).toEqual({ Tree: false, Branch: false, Alias: false, Small: true, Above: true, Lost: false })
+    // One of other parts in the same program is a structure as before.
+    expect(isStructure(pairs(4), decls)).toBe(true)
+  })
+
+  it("the text of one is its name: whoever has no names is stopped at once, at any depth", () => {
+    const names = {} as LeanNames
+    expect(() => leanType(pairs(1000), { names })).toThrow("this tuple is a structure of `Shapes.lean`")
+    expect(() => leanType(list(pairs(4)), { names, decls: NONE })).toThrow("this tuple is a structure")
+    expect(leanType(pairs(4), { names, shared: () => "Named" })).toBe("Named")
+    expect(leanType(pairs(3), { names })).toMatch(/^\(\(/)
   })
 
   it("types that are one Lean type have one size: what the text does not have is not counted", () => {
@@ -244,6 +267,25 @@ describe("at the bound that users have", () => {
     expect(program(19)).toContain("set_option maxHeartbeats 1000000 in\n")
     // The text grows by a constant for each level.
     expect(program(30).length).toBeLessThan(2 * program(20).length)
+  })
+
+  it("whoever gives Lean every recorded program does so with a low bound for a program that has one, and only for that", async () => {
+    products.limit = PRODUCT_LIMIT
+    const holds = (levels: number): readonly TsirModule[] => [{ path: "deep.ts", functions: [], constants: [], externals: [], assumptions: [], types: [{ k: "alias", id: "t:deep.ts#A", name: "A", target: pairs(levels) }] } as unknown as TsirModule]
+    const limit = (levels: number): Promise<number> => withSmallStructures(holds(levels), () => products.limit)
+    expect([await limit(18), await limit(19)]).toEqual([PRODUCT_LIMIT, STRUCTURE_FROM])
+    await expect(withSmallStructures(holds(19), () => Promise.reject(new Error("stopped")))).rejects.toThrow("stopped")
+    expect(products.limit).toBe(PRODUCT_LIMIT)
+  })
+
+  it("a record that holds 30 levels of pairs of itself is refused with advice, as a product of that size is", () => {
+    products.limit = PRODUCT_LIMIT
+    const id = "t:deep.ts#Tree"
+    const mod = {
+      path: "deep.ts", functions: [], constants: [], externals: [], assumptions: [],
+      types: [{ k: "record", id, name: "Tree", exact: true, fields: [{ name: "held", type: pairs(30, { k: "option", some: { k: "ref", decl: id }, none: "null" }), optional: false }] }],
+    } as unknown as TsirModule
+    expect(translate([mod]).declarations.get(id)).toMatchObject({ status: "refused", code: "TSL-E500", detail: expect.stringContaining("declare one level of it as an interface with two fields") as unknown })
   })
 })
 

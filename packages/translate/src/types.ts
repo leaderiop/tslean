@@ -2,6 +2,10 @@ import { canDouble, isUnknownType, someType, unaliased } from "@ts-lean/tsir"
 import { isDateValueType, isRegExpValueType } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirField, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
+import { EFFECT_MODEL, NEVER_MODEL, OPTION_MODEL, RESULT_MODEL, effectLeanType, isNeverType, partsInLean } from "./lean-parts.ts"
+import { isStructure } from "./tuple-forms.ts"
+
+export { EFFECT_MODEL, NEVER_MODEL, OPTION_MODEL, isNeverType } from "./lean-parts.ts"
 
 /** TSIR type → Lean type text (T-P2-03 mapping, T-P2-09-F3).
  *
@@ -79,23 +83,7 @@ const SCALARS: Readonly<Record<string, string>> = {
   void: "TsLean.JsVoid",
 }
 
-const UNDEF: TsirType = { k: "undef" }
-
-/** The types whose Lean text stands in the Lean text of `type`, in its order: {@link leanType} writes these and no others, and whoever counts what Lean
- * is given counts them (`tuple-forms.ts`), so types that are one Lean type have one size (T-P6-450). What a function throws, the key of a map, the
- * elements of a set and the arguments of a library's type without a model stand in no text. A function of no parameter is one of `Unit`, as the
- * lambda `fun () => do …` that builds one is (T-P2-38): a bare `JsResult` would be computed where the function is created. */
-export function partsInLean(type: TsirType): readonly TsirType[] {
-  switch (type.k) {
-    case "array": return [type.elem]
-    case "tuple": return type.elems
-    case "option": return [type.some]
-    case "map": return [type.value]
-    case "fn": return [...(type.params.length === 0 ? [UNDEF] : type.params), type.result]
-    case "lib": return effectLeanType(type)?.parts ?? []
-    default: return []
-  }
-}
+const NO_DECLS: TypeDecls = new Map()
 
 /** Lean type text for `type`; compound types are parenthesized so the text
  * can be an application argument. */
@@ -106,6 +94,8 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
   const err = global(ctx.err ?? "TsLean.TslValue")
   const once = isWrittenWithParts(type) ? ctx.shared?.(type, err, ctx.captured) : undefined
   if (once !== undefined) return once
+  // Written out it would double with each level (T-P6-450): a caller without names is stopped at the type itself, and not after minutes at the longest text.
+  if (ctx.shared === undefined && type.k === "tuple" && isStructure(type, ctx.program ?? ctx.decls ?? NO_DECLS)) throw new Error("ts-lean internal error: this tuple is a structure of `Shapes.lean`, which has a name and is not written out: ask `shapes.ts#typeText` for its text, or `typeTextKey` for a key")
   const parts = partsInLean(type).map((part) => leanType(part, ctx))
   switch (type.k) {
     case "lit":
@@ -150,33 +140,11 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
   }
 }
 
-/** The library model of `Effect<A, E, R>` (EL-COMP-011 §10). */
-export const EFFECT_MODEL = "pkg:effect/Effect#Effect"
-
 /** The argument of a library's type that says which services a value of it waits for, for a type that has one. Whoever runs the value
  * supplies them. */
 export const servicesOf = (type: Extract<TsirType, { readonly k: "lib" }>): TsirType | undefined => (type.model === EFFECT_MODEL ? type.args[2] : undefined)
-/** The library model of an `Option` of Effect: an object in JavaScript, and Lean's `Option` (EL-COMP-011 §10). */
-export const OPTION_MODEL = "pkg:effect/Option#Option"
-/** The library model of a `never` channel (EL-COMP-011 §10). */
-export const NEVER_MODEL = "lib:ts/never#type"
-
 /** Lean's empty type, the carrier of `never`, spelled from the root: a source local named `Empty` cannot capture it. */
 const EMPTY_TYPE = "_root_.Empty"
-
-/** Is `type` the `never` of an Effect channel? */
-export const isNeverType = (type: TsirType): boolean => type.k === "lib" && type.model === NEVER_MODEL
-
-const RESULT_MODEL = "pkg:effect/Result#Result"
-
-/** The Lean type constructor of an Effect adapter type with its arguments in Lean's order (T-P5-03b, EL-COMP-011 §2, §4, §10); `undefined` for another
- * library type. No service is `Unit`, and a `never` anywhere else is the empty type. */
-function effectLeanType({ model, args }: Extract<TsirType, { readonly k: "lib" }>): { readonly name: string; readonly parts: readonly TsirType[] } | undefined {
-  if (model === EFFECT_MODEL && args.length === 3) return { name: "TsLean.Lib.Effect.EffM", parts: [isNeverType(args[2]!) ? UNDEF : args[2]!, args[1]!, args[0]!] }
-  if (model === RESULT_MODEL && args.length === 2) return { name: "TsLean.Lib.Effect.Either", parts: [args[1]!, args[0]!] }
-  if (model === OPTION_MODEL && args.length === 1) return { name: "Option", parts: args }
-  return undefined
-}
 
 /** The constructors of the Lean type of a library type whose values say with `_tag` which member they are, each as a pattern with its tag
  * (EL-COMP-011 §4, T-P6-267); `undefined` for any other type. */

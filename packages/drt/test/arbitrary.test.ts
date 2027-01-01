@@ -826,6 +826,16 @@ describe("a type whose values are too large (T-P6-448)", () => {
     for (const value of fc.sample(arbitraryFor(w, wide), { numRuns: 3, seed: SEED })) expect(partsOf(value)).toBeLessThan(2 * VALUE_LIMIT)
   })
 
+  it("in a list is never built: the list is drawn empty (T-P6-450)", () => {
+    const own = valueCodec(typeTable([{ k: "record", id: "t:m#Large" as TypeId, name: "Large", exact: true, fields: [{ name: "held", type: chain(30, pair), optional: false }] }]))
+    const list: TsirType = { k: "array", elem: { k: "ref", decl: "t:m#Large" as TypeId }, readonly: true }
+    expect(shallowerDepth(list, own)).toBe(-1)
+    expect(fc.sample(arbitraryFor(list, own), { numRuns: 3, seed: SEED })).toEqual([[], [], []])
+    // Beside a list of it, what fits is drawn as deep as before.
+    const beside: TsirType = { k: "tuple", elems: [{ k: "option", some: list, none: "undef" }, numTy], readonly: true }
+    expect(fc.sample(arbitraryFor(beside, own), { numRuns: 1, seed: SEED })).toEqual([[undefined, expect.any(Number)]])
+  })
+
   it("is not one of the corpus: those are drawn as before", () => {
     const { modules, codec: own } = corpus()
     const shallower = modules.flatMap((mod) => mod.functions.flatMap((fn) => fn.params.flatMap(({ name, type }) => {
