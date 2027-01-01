@@ -3,7 +3,7 @@ id: T-P6-794
 title: "The gate takes throw-free and the long generators from the preparation, and an early red of the readers ends nothing"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2026-12-31T20:39Z
 size: M
@@ -97,3 +97,9 @@ A place ends a round by hand once it knows that the repair touches a source of a
 ### 2027-01-01T00:10Z · a091-successor-2 · review → review (two points of ab8aa09ce4c03d8c2)
 - Did: a row that asks what ran while checks still run uses `soFar` of `tests/support/gate-world.ts`, which takes no line away; with `ran` a line could be lost, and the row waited its minute. A row in `tests/heavy-queue.test.ts`: a tree that changes no task is no prepared round.
 - Runs on d4e58a53f: the two rows 12 times in a row green; the new row is red without `tasks.length > 0`; the 13 test files that use the helper or hold the lists 477 passed; the typecheck of the tests and the lint of the plan green.
+
+### 2027-01-01T00:12Z · obj-O7-rev-421 · review → done (head 291351ad2, code d4e58a53f)
+- Read: the whole change, and the repair of the rows. All five acceptance points hold.
+- Runs: on 1d3da5732 the eleven named test files 486/486. On d4e58a53f `gate-stages` and `heavy-queue` 78/78, and the two rows that were red in 3 of 9 runs before the repair: 10 runs of 10 green.
+- Mutants by hand: 22, of which 21 are killed: 19 by the named files, "`--prepare` is a landing" by the whole `memory-scope.test.ts`, and "an unchanged tree is a round" by the new row. The one left, "a prepared result of another command counts", changes no answer today: there is one command.
+- Found and repaired during the review: two checks that compile Lean could run side by side while `throw-free` led; and the two rows above lost a line now and then.
