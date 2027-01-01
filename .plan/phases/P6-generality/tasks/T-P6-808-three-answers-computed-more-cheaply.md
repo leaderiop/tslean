@@ -108,3 +108,15 @@ Three commits, each can be taken back alone.
 - **What is shown** is the author's measurement of each place alone: the search for the theorems 1.1 to 1.3 s to 0.19 s, the comparison of an oracle program 2.7 to 2.9 s to 0.9 to 1.0 s, `isDate` 443 to 4 ms for 200,000 objects. The answers are the same and the cost of each is lower, so the task is done without its number.
 - **Suites: run by landing place 1, not by me.** First hold, 1bef364da: cli 124 files, translate and drt (51 files) green; front had one red file, `lower-panic-fixtures`, from T-P6-807 and repaired there. Second hold, c6daa4595 (T-P6-807 and this task on 2a63bd4cd), 08:35:47 to 09:00:44 local time: every check green; cli 64 files run and 63 taken over, front 371 and 29, translate 27 and 433, drt 2 and 49.
 - **Not run:** `pnpm check` (the sentinel, §9.2), mutation tests, and the files that the gate leaves to the check of main.
+
+### 2027-01-01T08:28Z · a091-successor-2 (obj-O3) · three files before and after, in pairs (done stays done)
+Processor time of a whole `vitest run` of one file, without the recorder: 8f4de25fc (before) and aec340dde (after), in turn, load about 100, every run green.
+
+| File | Before | After | Change |
+|---|---|---|---|
+| `library-takes-no-part` | 227.7, 232.4 s | 233.7, 186.5 s | +3 %, -20 % |
+| `lean-compiled-files` | 207.2, 213.9 s | 191.5, 218.2 s | -8 %, +2 % |
+| `proven-needs-extraction` | 145.5, 154.5 s | 133.0, 134.1 s | -9 %, -13 % |
+| All six pairs | 1,181 s | 1,097 s | -7 % |
+
+The spread of the pairs is larger than the mean. The goal of 500 to 650 s for the suite stays not shown. By decision of the coordinator nothing more is measured for it.
