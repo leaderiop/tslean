@@ -58,6 +58,7 @@ touches:
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
+  - "scripts/lib/gate-rules.mjs"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
