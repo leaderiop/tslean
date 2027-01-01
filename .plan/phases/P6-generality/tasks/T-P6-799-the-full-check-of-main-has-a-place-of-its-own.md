@@ -101,3 +101,10 @@ The suites were not faster, and the full check beside them ran 66 % longer, a pa
 - **The random key stays.** It proves that Lean ran now and that nobody wrote the report, so those 369 s cannot be reused.
 - **In a round:** 359 s are 830 to 1,100 s in a round that runs all cli tests. An average round of 2026-12-31 ran about 2,580 s of tests of all kinds, and all cli tests are 10,764 s: a quarter at most.
 - **Within one test file** there are almost no equal starts (3 s). Reuse between test files that run at once (form A) was dropped before.
+
+### 2027-01-01T10:19Z · a091-successor-2 · note, Node's compile cache for the cli tests: measured, below the bar
+- **Bar (coordinator, 2027-01-01):** built only if it saves about 300 s of processor time in an average round, and no result can depend on what lies in the cache.
+- **Measured per start, processor time without and with a filled cache:** `extract` 1.59 and 0.86 s, `translate` 0.94 and 0.49 s, the Node part of `verify` 3.05 and 2.15 s. The first start of each test file costs 0.12 to 0.16 s more, since the cache lies in the folder of that file.
+- **In a round:** 115 to 240 s of the 7,200 s of a round that runs all cli tests, so at most 3.3 %. An average round of 2026-12-31 ran about 2,580 s of tests, a quarter of all cli tests (10,764 s): at most about 60 s.
+- **Not measured:** the starts of our scripts in the tests of the other suites. For 300 s they would have to save about a sixth of all processor time of an average round.
+- **So it is not built.** Whether the record of what a test read stays the same with a cache was not tried.
