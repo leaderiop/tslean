@@ -194,10 +194,18 @@ function unionMembers(adapter: CheckerAdapter, type: CheckerType): readonly Chec
 /** The property that makes an object a schema of Effect; `Schema.isSchema` asks for the same key. */
 const SCHEMA_KEY = "~effect/Schema/Schema"
 
+/** The forms whose type can be that of a schema and that {@link isQuiet} can take. A literal or a function is a schema only where a type assertion says so. The checker is
+ * asked about no other constant: it is a request for each (`scale-sweep.test.ts` counts them). */
+const MAY_GIVE_SCHEMA: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.CallExpression, SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression, SyntaxKind.ElementAccessExpression, SyntaxKind.ConditionalExpression,
+  SyntaxKind.ParenthesizedExpression, SyntaxKind.AsExpression, SyntaxKind.SatisfiesExpression, SyntaxKind.TypeAssertionExpression, SyntaxKind.NonNullExpression,
+])
+
 /** Whether a constant with this initializer only carries type definitions: its value is an Effect schema, and making it runs no code but Effect's and what a
  * function of the program that gives one expression says. A constant whose initializer may do more, as throw while the module loads, is no wiring: it is lowered,
  * and so refused with a code. */
-export const isSchemaWiring = (adapter: CheckerAdapter, initializer: Node): boolean => isSchemaAt(adapter, initializer) && isQuiet(adapter, initializer, [initializer])
+export const isSchemaWiring = (adapter: CheckerAdapter, initializer: Node): boolean =>
+  MAY_GIVE_SCHEMA.has(initializer.kind) && isSchemaAt(adapter, initializer) && isQuiet(adapter, initializer, [initializer])
 
 /** Whether the value of `node` is an Effect schema: its type and the property {@link SCHEMA_KEY} are both declared in Effect's `Schema` module. No name of the
  * program is read, so an import under another name, a file of the project that hands the module on, a chain of calls and a constant that holds a schema are
