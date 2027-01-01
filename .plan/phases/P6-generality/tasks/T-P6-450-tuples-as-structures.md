@@ -3,7 +3,7 @@ id: T-P6-450
 title: "A tuple type that many paths lead through is a product in Lean, whose compiler writes it out: a chain of 18 levels takes seconds and one of 30 does not end"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O1
 claimed_at: 2027-01-01T08:38Z
 size: L
@@ -282,3 +282,10 @@ This entry corrects two sentences of the one above: **JSON of a structure at the
 - Bytes: all 624 recordings give the same Lean as 16cefa098, 19 of them without a program
 - Tests: the six throw-free files with `TSL_TEST_FRESH=1` → 6 passed; 21 near files, among them the walkers `every-name-has-an-owner`, `refused-type-takes-its-users`, `throw-free-rules` and `recorded-tsir` → 560 passed, and 5 of them again after the last change → 114 passed; `guards`, `source-readers`, `source-rows`, `test-lists` → green; `lean-of-recordings --only` for `large-types`, `tuple-structures`, `shared-types` → 0 failures
 - Not run by me: the whole suites of front, translate, cli and drt; the whole `lean-of-recordings`; `scripts/throw-free.mjs`; mutation (D-21)
+
+### 2027-01-01T17:51Z · obj-O6 (reviewer) · review → done (code head bfd2c10b6)
+- **Read:** every step up to ea33b6dd1, and the repair 19023f860, which is bfd2c10b6 here with the same patch. No finding is open.
+- **My first yes missed two reds.** The walks over every recorded program (throw-free) and one row of `name-capture` were red only in the gate. I had not run `name-capture` and had said so; the throw-free files I had run without `TSL_TEST_FRESH=1`, where each compares one small program. Both are repaired by the author.
+- **The repair of `name-capture`** changes tests only. I read it and ran nothing of it; my yes was on condition that `name-capture`, `core-name-guard`, `tuple-structures` and `cross-module-ref` are green, and they are part of the green translate suite below.
+- **Gate of landing place 2 on bfd2c10b6** (tree aaea001be), 2027-01-01, 18:34 to 18:50 local time, as place 2 reports it: 34 checks green, 9 of them kept from 558ccd42a. front 413 files, 24,090 tests; translate 470 files, 5,930 tests; cli 129 files, 3,169 tests and 1 skipped; drt 51 files, 1,115 tests and 1 skipped; also lean-build, outcomes, qadi-e2e, throw-free over every program, generality-census, generality-proofs, recorded-tsir and script-tests. Most results of the suites are reused file by file from earlier runs on the same inputs.
+- **Not run:** `pnpm check` (the sentinel, PROTOCOL §9.2), mutation (D-21).
