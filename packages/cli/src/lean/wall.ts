@@ -180,7 +180,8 @@ const WITH_FILTER = 'exec 9<"$1" 8<"$2" 3>&- 4>&-; shift 2; exec "$@"'
 
 /** What the program behind the wall can say of itself: whether it can write into each folder that is only read and into the
  * one that it may write, what is mounted there, its number and namespaces, and what each forbidden call answers. Those programs are started
- * in the `/tmp` of the wall: programs of the folder for temporary files may be forbidden (`noexec`). No name of a folder is read:
+ * in the `/tmp` of the wall: programs of the folder for temporary files may be forbidden (`noexec`). Where there is no wall, that is the `/tmp`
+ * of the machine: so the program has a name that nobody knows before, and is taken away. No name of a folder is read:
  * whatever lies beside our folders at that time would be an input of each test that starts a wall. */
 const probeOf = (calls: readonly ForbiddenCall[]): string => `name=$1; mine=$2; shift 2
 for dir in "$@"; do (: > "$dir/$name") 2>/dev/null && echo "wrote $dir"; done
@@ -188,7 +189,8 @@ for dir in "$@"; do (: > "$dir/$name") 2>/dev/null && echo "wrote $dir"; done
 while read -r mount; do printf 'mount %s\\n' "$mount"; done < /proc/self/mountinfo
 echo "process $$"
 for ns in ${NAMESPACES.join(" ")}; do echo "ns $ns $(readlink "/proc/self/ns/$ns")"; done
-for call in ${calls.map((_, i) => i).join(" ")}; do { cp "$mine/call-$call" /tmp/call && /tmp/call; } 2>/dev/null; echo "call $call $?"; done
+for call in ${calls.map((_, i) => i).join(" ")}; do { cp "$mine/call-$call" "/tmp/$name" && "/tmp/$name"; } 2>/dev/null; echo "call $call $?"; done
+rm -f "/tmp/$name"
 echo whole`
 
 const isThere = (path: string): boolean => {

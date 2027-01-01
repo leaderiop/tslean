@@ -310,6 +310,19 @@ describe("the wall", () => {
     expect(refusal([folder()])).toBe(`${at} was seen behind it`)
   })
 
+  it("the programs of the trial have no name that is known before, and none is left in a `/tmp` that is not the wall's", () => {
+    const outside = folder()
+    instead(edited(`s|^--tmpfs$|--bind\\n${outside}|`))
+    const words: string[] = []
+    const { reason } = openWall({ reads: [], run: (each) => {
+      words.push(...each.args)
+      return run({ ...each })
+    } }) as NoWall
+    expect([reason, readdirSync(outside)]).toEqual(["/tmp was seen behind it", []])
+    // Each place under `/tmp` that the trial names, without the folder of the wall itself.
+    expect(words.join("\n").match(/\/tmp\/(?!tsl-)[^ ;"]+/g)).toEqual(["/tmp/$name", "/tmp/$name", "/tmp/$name"])
+  })
+
   it("is none where the trial cannot say what is mounted", () => {
     const silent = (each: Walled): ReturnType<typeof run> => {
       const { exit, output } = run(each)
