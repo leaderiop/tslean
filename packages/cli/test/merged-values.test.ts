@@ -131,9 +131,9 @@ const STATED: Readonly<Record<string, readonly [lean: string, equates: boolean]>
   a_list_and_a_number: ["(xs : List JsNum) (n : JsNum) (_ : HEq xs n) : 0 ≤ 1 := Nat.zero_le _", false],
   numbers_handed_on: ["(P : (JsNum → Prop) → Prop) (x : JsNum) (_ : P (Eq x)) : 0 ≤ 1 := Nat.zero_le _", false],
   decided: ["(xs ys : List JsNum) (_ : decide (xs = ys) = true) : 0 ≤ xs.length := Nat.zero_le _", true],
-  // EL-COMP-013 §3 names these: a relation of Lean is not looked into.
-  member: ["(xs ys : List JsNum) (_ : xs ∈ [ys]) : 0 ≤ xs.length := Nat.zero_le _", false],
-  injective: ["(f : List JsNum → JsNum) (_ : Function.Injective f) : 0 ≤ 1 := Nat.zero_le _", false],
+  // A relation or a function of Lean that compares what it is given (EL-COMP-013 §3, T-P6-848).
+  member: ["(xs ys : List JsNum) (_ : xs ∈ [ys]) : 0 ≤ xs.length := Nat.zero_le _", true],
+  injective: ["(f : List JsNum → JsNum) (_ : Function.Injective f) : 0 ≤ 1 := Nat.zero_le _", true],
   no_equality: ["(xs : List Nat) : 0 ≤ xs.length := Nat.zero_le _", false],
 }
 
