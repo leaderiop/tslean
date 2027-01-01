@@ -36,6 +36,12 @@ touches:
   - "packages/translate/test/fixtures/effect-match/**"
   - "packages/translate/test/recorded/**"
   - "fixtures/provenance/**"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "tests/mutation-scope.test.ts"
+  - ".plan/mutation-scope.json"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
