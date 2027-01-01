@@ -35,7 +35,7 @@ describe("wall-arm.yml", () => {
 
   it("runs the tests of the wall and no others", () => {
     const tests = wall.steps.flatMap(({ run = "" }) => run.match(/\bpnpm (?!install).*|\bvitest .*|stryker.*/g) ?? [])
-    expect(tests).toEqual(["pnpm exec vitest run packages/cli/test/wall.test.ts -t '^(?!.*the programs of the trial were never run)'"])
+    expect(tests).toEqual(["pnpm exec vitest run packages/cli/test/lean-wall-trial.test.ts -t '^(?!.*the programs of the trial were never run)'"])
   })
 
   it("the line that lets AArch64 in for the trial still meets the list in wall.ts", () => {
