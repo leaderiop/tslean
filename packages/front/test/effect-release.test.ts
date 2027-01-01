@@ -324,6 +324,15 @@ export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(
     expect(await copiesOf(program({ kit: kit(FX, FX), fx: fork(PINNED) }))).toEqual(both)
     const mapped = FX.replace('"fx"', '"#fx"')
     expect(await copiesOf(program({ kit: kit(mapped, mapped, { more: { imports: { "#fx": "other" } } }), other: fork(PINNED) }))).toEqual(both)
+    // Of a name with `#` only the file is known, and a package.json beside that file does not make it another package.
+    const inner = { ...fork(PINNED), "dist/package.json": '{"name":"inner","type":"module"}' }
+    expect(await copiesOf(program({ kit: kit(mapped, mapped, { more: { imports: { "#fx": "other" } } }), other: inner }))).toEqual(both)
+  })
+
+  it("a package that Node does not find by its name, and the code loads its file", async () => {
+    const typesOnly = { ...fork(PINNED), "package.json": JSON.stringify({ name: "effect", version: PINNED, type: "module", exports: { ".": { types: "./dist/index.d.ts" } } }) }
+    const code = 'export { Effect as Fx } from "./node_modules/fx/dist/index.js"\n'
+    expect(await copiesOf(program({ kit: kit(FX, code, { below: { fx: typesOnly } }) }))).toEqual(both)
   })
 
   it("a link, to a folder of any name and place", async () => {
