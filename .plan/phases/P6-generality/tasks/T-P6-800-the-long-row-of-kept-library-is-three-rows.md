@@ -3,7 +3,7 @@ id: T-P6-800
 title: "The long row of kept-library is three rows with one shared build"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T02:24Z
 size: S
@@ -53,3 +53,9 @@ One row does three things one after the other: another project changes a compile
 - **Checks:** on 029907346 the quick checks other than the types, exit 0, and the file (13 passed; the reviewer's own run as well). On e9a51eff3 the static steps with the types and the readers, exit 0. The file did not run once more on e9a51eff3.
 - **Not run:** a whole gate; `pnpm check`.
 - **Next:** the review by ab8aa09ce4c03d8c2.
+
+### 2027-01-01T03:05Z · obj-O7-rev-421 · review → done (code e9a51eff3)
+- **Read with `git diff -w`:** each assertion of the old row is in the new ones. The library of a row is its own copy; the changed file comes from the memory of the process, and a build that fails in the first row is tried again in the next. No list and no other test names the old row.
+- **Run by me:** the file once, whole, at low weight on 029907346: 13 of 13. Not again on e9a51eff3, which only names an unused parameter.
+- **Not repeated by me:** the experiment with the damaged library, and each row started alone; both are the author's.
+- **Open, no condition:** the times in a gate. Whoever lands this writes them from the first gate.
