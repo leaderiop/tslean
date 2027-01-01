@@ -3,7 +3,7 @@ id: T-P6-269
 title: "With `noUncheckedIndexedAccess` off, an element inside a literal or a conditional at a place typed `T | undefined` is refused TSL-E246"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2027-01-01T03:07Z
 size: S
@@ -122,3 +122,10 @@ One thing is harder than at `unknown`: a place declared as a union is narrowed b
 - **The panic sweep** did not reach five new questions of `landing.ts`. The fixture `panic-element-in-a-literal` reaches them, and no lost answer makes a refused form accepted.
 - **Run:** 9 files, 848 tests, among them `lower-panic`, `lower-panic-queries`, `lower-panic-classes`, `lower-panic-fixtures`, `panic-survivors` and `recurring-panic-reads`: 846 green. The two reds were one pair of the sweep's list that the new fixture makes needless; it is out, and the tests of that list and that target were run again, green. Before that, 41 older files near the rule: these five reds and no other of 1433.
 - **Not run:** the whole suites, the censuses, `pnpm check`.
+
+### 2027-01-01T06:04Z · obj-O9 · review → done (head 641132212)
+- **Verdict:** approved, by a472f874521f06b62 (obj-O9). I read the source, the tests and the spec at 5e259678e. The source commits have the same patch here (`git range-diff`), and `landing.ts`, `absentable.ts`, `other-modules.ts`, the two tests of the task and the fixtures in `front` are byte for byte the same.
+- **Own checks at 5e259678e:** three test files, 174 of 174. 236 programs against Node on the earlier head d1cb45592: 125 accepted, 106 of them compared with Lean, none with another value. The 29 refused forms with a checker answer lost at each read of `properties` and `typeOfSymbol`: none becomes accepted. The same for the lines of `landing.ts` and `absentable.ts` that ask the checker, as far as a fixture reaches them; `absentable.ts` 145 to 147 is not reached, and this task does not change it.
+- **From the gate of landing place 2 on c115a4e5a, by its word; I did not read the logs:** `translate` 460 of 460 files, 5,861 of 5,861 tests, of which 38 files ran and 422 were taken over (record f47af044e80072da). generality-census and qadi-e2e green. 616 recordings fresh.
+- **`front`:** 393 of 396 files green. The three red ones, `external-and-callback-mutation` (19 rows), `array-like-by-name` (2) and `date-objects` (1), are red through the new texts of T-P6-330 and not through this task. On 641132212, where T-P6-330 has repaired them, they and `record-class-argument-unobservable` are green: 256 of 256.
+- **Not covered:** whole `front` has not run on 641132212. `cli` and gate-readers were still open when this was written; place 2 merges only when they are green. `pnpm check` is left to the sentinel.
