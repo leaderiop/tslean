@@ -30,6 +30,8 @@ const METHODS = ["getSymbolAtLocation", "getTypeAtLocation", "getResolvedSignatu
 /** What was asked, and the one of it that gets no answer. */
 let asked = new Set<string>()
 let silent: string | undefined
+/** Whether an answer for many nodes has the first one only. */
+let isShort = false
 let restore = (): void => {}
 
 const root = mkdtempSync(join(tmpdir(), "tsl-silent-"))
@@ -68,6 +70,7 @@ beforeAll(async () => {
         return key === silent
       }
       const given = answer.call(this, at, ...rest)
+      if (Array.isArray(at) && isShort && at.length > 1) return (given as readonly unknown[]).slice(0, 1)
       if (Array.isArray(at)) return (given as readonly unknown[]).map((one, i) => (isSilent((at as readonly Node[])[i]!) ? undefined : one))
       return isSilent(at as Node) ? undefined : given
     }
@@ -99,3 +102,21 @@ it.each(Object.entries(PROGRAMS))("%s", async (name, files) => {
   }
   expect(wrong).toEqual([])
 }, 120_000)
+
+// The scan for values of type `any` asks for many nodes at once (T-P6-829): a node that gets no place in the answer is not one with a harmless type.
+// So it is with a symbol: what runs before its value is there is found by the symbols of all names of a file.
+it("an answer for fewer nodes than were asked hides no value of type `any` and no early call", async () => {
+  const dir = write("short", { "input.ts": "export const read = (text: string): unknown => JSON.parse(text)\nexport const early = (): number => late\nexport const now = early()\nconst late = 1" })
+  const found = async (short: boolean): Promise<readonly string[]> => {
+    isShort = short
+    try {
+      const { program, outcomes } = await onKeptChecker(() => extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir }))
+      return [...program.modules.flatMap(({ assumptions }) => assumptions.map(({ id, span }) => `${id} at ${span.start}`)), ...outcomes.map(({ decl, status }) => `${decl}: ${status}`)].sort()
+    } finally {
+      isShort = false
+    }
+  }
+  const whole = await found(false)
+  expect(whole.filter((one) => one.startsWith("a:trust-"))).not.toEqual([])
+  expect(await found(true)).toEqual(whole)
+}, 60_000)
