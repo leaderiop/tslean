@@ -3,7 +3,7 @@ id: T-P6-342
 title: "The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T06:23Z
 size: S
@@ -121,3 +121,12 @@ T-P6-258 converts the value a row hands to its callback, but refuses a conversio
 - Deviations: none
 - Open: a file that has a class makes a constant of an interface type count as unknown, so `Effect.succeed(KN)` is refused there. It errs on the safe side and is older than this task.
 - Next: review, then the gate. Not before T-P6-812 and T-P6-806 are on main.
+
+### 2027-01-01T09:53Z · obj-O5 (reviewer) · review → done (f90ab1ed6)
+- **Read:** the whole difference of source, tests, fixtures and specification, and the repair after my first answer. No finding is left.
+- **The false result that the first version had:** `Effect.map(Effect.succeed<N>(new K()), (x: O) => x.z ?? 7)` with a get accessor `z` in `K` gave 7 in Lean and 99 in Node. It is refused TSL-E305 now; the same outside the rows is T-P6-812.
+- **Own programs:** about 85, in Node beside the verdict of the front and of the translator. None is accepted with a wrong value. A whole computation given to a wider name passes the front and is refused by the translator, on main too.
+- **Own mutants:** eight, seven killed. The eighth (only the last return counts) lived and led to the row `classReturnedFirst`; that it is red now is the report of the author, I did not run it again.
+- **Suites: run by landing place 1, not by me,** on 222685c96 (main 3e4e825bb with T-P6-809, 810, this task and the slice on the sweep): 28 checks, none red. Front 401 files run and 4 taken over from green runs; translate 458 and 4; cli 117 and 11; drt 51 run; `recorded-tsir` green. Source, tests and fixtures of this task are there as on f90ab1ed6; the three files of `effect-releases` differ from it by T-P6-810 alone.
+- **Recordings:** landing place 1 made four again on the joined tree, for the entry of T-P6-804, and deleted b5064ba2…, e06ab16e… and fdf96d78…, as the handoff says. I did not read these four; the check `recorded-tsir` of the gate compares them with what the front gives.
+- **Not run:** `pnpm check` and the files that the gate leaves to the check of main (the sentinel, §9.2); mutation tests.
