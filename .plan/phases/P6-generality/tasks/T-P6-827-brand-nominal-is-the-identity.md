@@ -11,6 +11,20 @@ priority: normal
 depends_on: [T-P6-825]
 human_gate: null
 touches:
+  - "packages/front/src/adapters/effect-types.ts"
+  - "packages/front/src/types/structural.ts"
+  - "packages/front/test/effect-match.test.ts"
+  - "packages/front/test/fixtures/effect-match/refused.ts"
+  - "packages/front/test/fixtures/panic-match/input.ts"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "scripts/effect-releases.mjs"
+  - "tests/effect-releases.test.ts"
+  - "spec/behaviors/007-p5-library-adapters.md"
+  - "spec/invariants.md"
+  - "spec/traceability.md"
+  - ".reports/tsl/census/**"
+  - ".github/README.md"
+  - ".plan/KPI-GATES.md"
   - "packages/front/src/adapters/effect.ts"
   - "packages/front/src/adapters/effect-brand.ts"
   - "packages/front/src/lower/module.ts"
