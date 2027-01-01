@@ -3,7 +3,7 @@ id: T-P6-537
 title: "A declaration for all files (`declare global`, a `global.d.ts`) costs nothing when it cannot fill in anything of a package"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O6
 claimed_at: "2026-12-31T11:32Z"
 size: S
@@ -104,3 +104,12 @@ nextjs-newsroom as it stands is refused whole with `TSL-E007`, on main too: `all
 - **Two reds of my own on the way**, found by the quick checks and repaired: a word in a comment that the hygiene check takes for code, and `global-declarations.test.ts` missing from `SPAWNING_TESTS`.
 - **Left to the gate of landing place 1**, started before the `done` by agreement with it and with the reviewer: whole `translate`, `cli` and `drt`, and the long generators 71-census-freshness, 88-census-generality-fresh, 88-qadi-e2e-fresh and 81-lean-scenarios. On this source I have not run them. **Not run**: `compare-outputs` and `pnpm check`.
 - **Baseline-only**: no.
+
+### 2027-01-01T01:40Z · obj-O1-rev-430 · review → done (head 1593e9856)
+- **Verdict:** approved. I read the source, the tests and the spec, in several rounds, and all that changed up to this head.
+- **Found in the review and repaired:** programs without any declaration for all files were refused where `target`, `lib`, `exactOptionalPropertyTypes` or `noUncheckedIndexedAccess` was set; a type that names itself in a default ended the whole extraction with a full stack; a class and a function inside a generic function were accepted although the project decides their type; `Math` and `JSON` were refused.
+- **Run by me:** probes for these cases on the earlier heads, and the last form of `writeAt` with my rows for the last two, before it was committed as 047723ac0. I ran nothing on the last head.
+- **The last head:** by `git range-diff` the 17 commits before the handoff are the same on afef29af5 (main 2167969fb), and the source has the same patch. bf1192b49 only adds the new sentence to 14 notes of the recording 32a5cfbf….
+- **Run by landing place 1 on afef29af5, green:** whole `translate` 5,832 of 5,832 (451 files: 62 ran, 389 by their records), whole `cli` 3,045 of 3,045, whole `drt` 1,114 with 1 skipped, the census of `generality` made again with nothing moved, qadi-e2e, the recordings, the outcomes, `drt-pr`, emission and the script tests. Lean accepts 850 of 860 programs; the 10 others are the known large types of T-P6-448.
+- **Open when this was written:** whole `front` on afef29af5 (green for the author on 8182aa95d, 22,834 tests), and there `features`, `throw-free`, `lean-scenarios` and `gate-readers`. The landing place merges only when they are green. This `done` does not cover a file that they change, nor a repair of a red: I read either one first.
+- **Accepted as the handoff states it:** 36 of the 46 mutants were killed on e1b1fa0fa and not run again on the last source; three mutants change no answer, by reading. `compare-outputs` and `pnpm check` were not run.
