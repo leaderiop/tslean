@@ -180,6 +180,9 @@ describe("a program names the copy of Effect that its rows rely on", () => {
     for (const files of [{ "a.ts": TWO, "b.ts": other }, { "b.ts": other, "a.ts": TWO }]) {
       expect((await judged(projectOf({ files, packages: { ...release, other: fork(PINNED) } }))).installedEffect).toEqual(both)
     }
+    const scoped = { "a.ts": TWO, "b.ts": TWO.replace('"effect"', '"@s/other/Effect"').replace("{ Effect }", "* as Effect") }
+    const exported = JSON.stringify({ name: "effect", version: PINNED, type: "module", exports: { "./*": { types: "./dist/*.d.ts", default: "./dist/*.js" } } })
+    expect((await judged(projectOf({ files: scoped, packages: { ...release, "@s/other": { ...fork(PINNED), "package.json": exported } } }))).installedEffect).toEqual(both)
     // In a folder of its own module.
     const nested = Object.fromEntries(Object.entries(fork(PINNED)).map(([name, text]) => [`sub/node_modules/effect/${name}`, text]))
     const dir = projectOf({ files: { "a.ts": TWO, "sub/b.ts": TWO }, packages: release })
@@ -198,6 +201,10 @@ describe("a program names the copy of Effect that its rows rely on", () => {
     const beside = projectOf({ files: { "a.ts": TWO }, packages: release })
     write(beside, nested)
     expect((await judged(beside)).installedEffect).toEqual([{ version: PINNED, compared: true }])
+    // Nor is one of another version, which would have been recognised if a result used it.
+    const unused = projectOf({ files: { "a.ts": TWO, "sub/b.ts": PLAIN }, packages: release })
+    write(join(unused, "sub/node_modules/effect"), fork("4.9.9"))
+    expect((await judged(unused)).installedEffect).toEqual([{ version: PINNED, compared: true }])
   })
 
   it("every module has the entry: an effect reaches one through the others", async () => {
@@ -211,6 +218,13 @@ describe("a program names the copy of Effect that its rows rely on", () => {
     expect(await judged(projectOf({ files: { "a.ts": `import { Effect } from "effect"\n${PLAIN}` }, packages: { effect: fork("4.9.9") } }))).toMatchObject(none)
     const refused = `import { Effect } from "effect"\nexport const started = (e: Effect.Effect<number>): Effect.Effect<number> => Effect.fork(e)\n${PLAIN}`
     expect(await judged(projectOf({ files: { "a.ts": refused }, packages: { effect: fork("4.9.9") } }))).toMatchObject({ outcomes: { started: "refused", plain: "extracted" }, ...none })
+    // A module that no row is in, and a version that the rows are not for: their declarations alone are believed.
+    const thing = { "dist/unstable/thing.d.ts": "export type Thing = number\n", "dist/unstable/thing.js": "export {}\n" }
+    const manifest = JSON.stringify({ name: "effect", version: "4.9.9", type: "module", exports: { "./*": { types: "./dist/*.d.ts", default: "./dist/*.js" } } })
+    const ofThing = `import type { Thing } from "effect/unstable/thing"\nexport const f = (n: Thing): Thing => n\n`
+    expect(await judged(projectOf({ files: { "a.ts": ofThing }, packages: { effect: { "package.json": manifest, ...thing } } }))).toMatchObject({ outcomes: { f: "extracted" }, ...none })
+    const old = { ...fork("3.10.0"), "dist/index.d.ts": `export * as Effect from "./Effect.js"\ndeclare global { interface Window2 { readonly n: 1 } }\n` }
+    expect(await judged(projectOf({ files: { "a.ts": `import "effect"\n${PLAIN}` }, packages: { effect: old } }))).toMatchObject({ outcomes: { plain: "extracted" }, ...none })
     // A package of another name is a matter of its declarations alone.
     const other = { "package.json": JSON.stringify({ name: "pkg", version: "4.0.0", types: "./index.d.ts" }), "index.d.ts": "export type N = number\n" }
     expect(await judged(projectOf({ files: { "a.ts": `import type { N } from "pkg"\nexport const f = (n: N): N => n\n` }, packages: { pkg: other } }))).toMatchObject(none)

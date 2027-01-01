@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
-import { basename, dirname, join } from "node:path"
+import { dirname, join } from "node:path"
 import type { Assumption, SourceSpan } from "@ts-lean/tsir"
 
 import { isEsLibraryPath } from "../origin.ts"
@@ -86,13 +86,13 @@ const packageNamed = (text: string): string | undefined => /^(?:@[^/]+\/)?[^./@#
  * loaded file finds, a package's too. */
 function copiesBeside({ program, sourceFiles }: LoadedFiles, versions: ReadonlySet<string>): ReadonlyMap<string, string> {
   const found = new Map<string, string | undefined>()
-  /** The folder of `name` for a file in `dir`, as Node looks for it. */
+  /** The folder of `name` for a file in `dir`, as `import` looks for it; the folder behind a link, so that a copy is read once. */
   const installed = (name: string, dir: string): string | undefined => {
     const key = `${name}\0${dir}`
     if (found.has(key)) return found.get(key)
     const here = join(dir, "node_modules", name)
     const above = dirname(dir)
-    const root = basename(dir) !== "node_modules" && existsSync(here) ? realpathSync(here) : above === dir ? undefined : installed(name, above)
+    const root = existsSync(here) ? realpathSync(here) : above === dir ? undefined : installed(name, above)
     found.set(key, root)
     return root
   }
