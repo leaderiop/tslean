@@ -25,6 +25,10 @@ touches:
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
+  - "packages/front/test/fixtures/panic-unlinked-names/**"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - "scripts/fixtures-without-provenance.json"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
@@ -88,3 +92,9 @@ TypeScript reports nothing, and `f` is extracted. Node: `SyntaxError: The reques
 - **Refused without need, one more:** a name in quotes with an escape on `exports` in a JavaScript file (`exports["\\u0076"] = 1`).
 - **`plan-state` is red in the worktree** for the files of the three tasks underneath alone, which are not on main yet.
 - **Review:** yes of a868d9042a7000864 for exactly this head, if its checks are green.
+
+### 2027-01-01T16:55Z · obj-O5 · a red panic row, and what it found
+- **Red on 742636e7a:** `lower-panic-fixtures`, 3 of 372. An import of an `interface`, as in any project, asked the checker whether the name is a value, and a panic there ended the extraction. The list of the sweep lacked the questions of this rule.
+- **Repaired in 4557443e8:** an interface or a type that a file exports under its own name is known by the syntax, and nothing is asked. The questions that remain are asked while the project is opened, and a panic ends the extraction, as for declared-twice.ts and script-files.ts (T-P6-679, T-P6-687); the fixture `panic-unlinked-names` and its row reach each of them.
+- **Found by that row:** one question was asked without `certain`, and a panic was caught together with "the alias leads nowhere". Both are apart now (`CheckerPanicError.missing`).
+- **Lands with** T-P6-835 and T-P6-842, which stand on it, as one branch of three commits.
