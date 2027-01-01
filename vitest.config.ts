@@ -242,6 +242,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/last-switch-clause.test.ts",
   "packages/translate/test/comments-and-checker-panic.test.ts",
   "packages/translate/test/literal-alias-text.test.ts",
+  "packages/translate/test/match-array-as-strings.test.ts",
   "packages/translate/test/math-computed-member.test.ts",
   "packages/translate/test/loose-equality-same-type.test.ts",
   "packages/translate/test/negated-option-in-union-test.test.ts",

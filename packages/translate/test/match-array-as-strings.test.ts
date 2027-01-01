@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { recordings } from "./support/recorded-tsir.ts"
+import { FALSE_GUARD, expectRejected } from "./support/rejected.ts"
 import { leanTerm } from "./support/value-printer.ts"
 
 /** T-P6-356: a match array where strings are expected. Each function of the fixture runs in Node and in the real Lean compiler on each text. */
@@ -42,8 +43,7 @@ describe("a match array where strings are expected (T-P6-356)", () => {
     expect(outcome.output).not.toContain("error")
     expect(outcome.status).toBe(0)
     // A wrong value is rejected.
-    const wrong = await probe([guard(names.find((f) => f.name === "rest")!, "ab", 1)])
-    expect(wrong.status).not.toBe(0)
+    expectRejected(await probe([guard(names.find((f) => f.name === "rest")!, "ab", 1)]), FALSE_GUARD)
   })
 
   it("a place whose value has another shape is refused", async () => {
