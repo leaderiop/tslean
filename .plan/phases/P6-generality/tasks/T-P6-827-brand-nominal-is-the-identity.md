@@ -3,7 +3,7 @@ id: T-P6-827
 title: "`Brand.nominal` of effect is refused, though it only gives its argument back: 7 constants of qadi's core and 8 functions behind them"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T13:34Z
 size: S
@@ -83,3 +83,12 @@ ccr: CCR-EL-840
   - **Accepted** is only the call of the constant as a function. `.option`, `.result`, `.is`, `Brand.make`, `Brand.check`, `Brand.all`, a comparison of two such functions, and a brand on a number, a boolean or a record are refused, each with a row.
   - **A property put on the constant** (a question of the reviewer): what puts one there and what reads one is refused, rows r21 to r25.
   - **Review:** ab8aa09ce4c03d8c2, yes for d7f26d4de, on the condition that the gate is green. static-steps is green on d7f26d4de (obj-O7). On this base the lower-panic files and outcomes run in the gate of landing place 2 only; obj-O7 stopped its own runs for that.
+
+### 2027-01-01T17:51Z · obj-O7-rev-421 (reviewer) · review → done (bfd2c10b6)
+- **Status:** the head still said `claimed`. The author's note above says that it is built and in review, so this entry takes both steps.
+- **Read:** the five commits up to d7f26d4de, without a finding left. In bfd2c10b6 they are ea27a7b5d, 2ce72ac2d, cd65fafbb, f27ea948c and 558ccd42a. `git range-diff`: four are the same patch, and the first differs only beside a name that T-P6-830 added to a comment of `tests/mutation-scope.test.ts`.
+- **Run by me, on ca2dfa719:** six near test files, 59 green; the panic row of the task, green; about 75 uses of a brand in programs of my own, each read right or refused; 7 functions with 28 answers in real Lean, equal to Node, and 28 of 28 altered answers found. Of 8 hand mutants 7 were red; the eighth, which drops the name `nominal`, changes nothing for a program that TypeScript accepts.
+- **Compared, not made again:** the census of qadi. 147 of 995 declarations, 15 more than before, none lost; 480 refused.
+- **Gate of landing place 2 on bfd2c10b6** (tree aaea001be), 2027-01-01, 18:34 to about 18:50 local time, as the landing place reports it: green, 34 checks, 9 of them kept from 558ccd42a, where nothing that they read had changed. front 413 files, 24,090 tests; translate 470 files, 5,930 tests; cli 129 files, 3,169 tests and 1 skipped; drt 51 files, 1,115 tests and 1 skipped. Also green: outcomes, static-steps, qadi-e2e, throw-free, generality-census, recorded-tsir.
+- **The condition of my yes is met:** the four lower-panic files are in the green front suite.
+- **Not run by me:** the whole suites, the other panic rows, types and lint. **Not run by anyone for this landing:** `pnpm check` (the sentinel, §9.2); mutation tests.
