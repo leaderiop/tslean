@@ -89,6 +89,7 @@ export const elementsOfABrand = S.Tuple([...(S.Tuple([S.String]).pipe(S.brand("B
 export const literalByCast = S.Literal(BIG as never as "a")
 export const literalOfAProduct = S.Literal(HUGE)
 export const multipleOfNone = S.Number.check(S.isMultipleOf(NONE))
+export const recordOfDefault = S.Record(S.String, S.flip(S.String.pipe(S.withDecodingDefaultKey(Effect.succeed("a")))))
 export const recordTwice = S.Record(S.Literals(["a", "a"]), S.String)
 export const recordTwiceBelow = S.Record(S.Union([S.Literal("a"), S.Literals(["b", "a"])]), S.String)
 export const withRestTwice = S.StructWithRest(S.Struct({}), [S.Record(S.Literal("a"), S.String), S.Record(S.Literal("a"), S.String)])

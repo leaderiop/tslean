@@ -87,8 +87,12 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
 
   it("a module that is extracted alone keeps its schemas, though the constants of other files that they wait for have no row", async () => {
     const { outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO, onlyModule: `${DIR}/named-accepted.ts` })
-    expect(outcomes.find(({ decl }) => decl.endsWith("#DAY"))).toBeUndefined()
+    expect(outcomes.filter(({ decl }) => /#(?:DAY|TITLE)$/.test(decl))).toEqual([])
     expect(outcomes.find(({ decl }) => decl.endsWith("#x"))?.status).toBe("typeOnly")
+  })
+
+  it("a schema does not wait for a constant of a namespace, which has no row: the code is the schema's own", async () => {
+    expect((await rows("in-a-namespace"))["x"]).toBe("TSL-E213")
   })
 
   it("each name that the rule lists is one that Effect has, and stands in a row that is made", () => {
@@ -121,9 +125,11 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     const entryOf = (file: string): string => join(REPO, DIR, `${file}${file.includes("-cycle") ? "-b" : ""}.ts`)
     const code = `for (const file of ${JSON.stringify(files.map(entryOf))}) await import(file).then(() => console.log("loads"), () => console.log("fails"))`
     const node = outputOf(process.execPath, ["--no-warnings", "--input-type=module", "-e", code]).trim().split("\n")
-    expect(files.filter((_, i) => node[i] === "loads")).toEqual(["accepted", "kept", "refused-late", "refused-table", "table", "tagged-field", "unlisted"].flatMap((name) => [`module-${name}`, `named-${name}`]).sort())
+    expect(files.filter((_, i) => node[i] === "loads")).toEqual(["accepted", "kept", "refused-late", "refused-table", "table", "tagged-field", "unlisted", "written-taken"].flatMap((name) => [`module-${name}`, `named-${name}`]).sort())
     for (const file of files) {
       const found = await rows(file)
+      // A list that its methods write, or that a callback or another name of it may: a record with its texts as keys.
+      if (/-written-(?:taken|in-a-callback|value-of)$/.test(file)) expect([found["x"], found["y"]], file).toEqual(["TSL-E401", "TSL-E217"])
       if (file.endsWith("-kept")) expect(found["fromMixed"], file).toBe("typeOnly")
       expect(found["x"], file).toEqual(/^(?:named|module)-(?:tagged-field|kept|accepted|table)$/.test(file) ? "typeOnly" : expect.stringMatching(/^TSL-E(?!241)/))
     }
