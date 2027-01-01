@@ -16,7 +16,7 @@ touches:
   - "packages/translate/src/types.ts"
   - "packages/cli/src/caller-inputs.ts"
   - "packages/cli/src/corpus.ts"
-  - "packages/cli/src/read-goldens.ts"
+  - "packages/cli/src/pipeline/read-goldens.ts"
   - "packages/cli/src/pipeline/corpus-place.ts"
   - "packages/cli/src/pipeline/target.ts"
   - "packages/cli/test/verdict.test.ts"
