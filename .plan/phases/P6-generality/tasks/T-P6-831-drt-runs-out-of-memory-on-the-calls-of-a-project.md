@@ -11,6 +11,8 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "vitest.config.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
   - "packages/cli/src/commands/drt.ts"
   - "packages/drt/src/compare.ts"
   - "packages/drt/src/effect-gate.ts"
