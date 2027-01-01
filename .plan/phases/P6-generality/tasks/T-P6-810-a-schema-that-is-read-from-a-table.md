@@ -28,6 +28,10 @@ touches:
   - "packages/front/test/fixtures/panic-schema-load/**"
   - "packages/front/src/adapters/effect-release.ts"
   - "packages/front/test/effect-release.test.ts"
+  - "fixtures/provenance/packages_front_test_fixtures_panic-named-record_tsconfig.json_input.ts.md"
+  - "packages/front/test/fixtures/panic-named-record/**"
+  - "packages/front/test/lower-panic-fixtures.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
