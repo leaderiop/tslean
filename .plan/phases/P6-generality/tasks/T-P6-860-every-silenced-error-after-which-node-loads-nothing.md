@@ -12,6 +12,8 @@ depends_on: [T-P6-858]
 human_gate: null
 touches:
   - ".plan/mutation-scope.json"
+  - "packages/front/src/imported-files.ts"
+  - "packages/front/src/lower/file-kind.ts"
   - "packages/front/src/node-parser.d.ts"
   - "packages/front/src/node-reads-child.ts"
   - "packages/front/src/node-reads.ts"
