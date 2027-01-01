@@ -370,7 +370,8 @@ describe("the raw checker types are not exported by tsapi.ts", () => {
       programConfig({
         // The planted file loads the declarations of the `typescript` package, which have errors of their own.
         compilerOptions: { strict: true, noEmit: true, allowImportingTsExtensions: true, module: "nodenext", moduleResolution: "nodenext", target: "es2022", skipLibCheck: true, types: [] },
-        files: ["planted.ts"],
+        // The adapter uses modules of Node, and the workspace has declarations of its own for them.
+        files: ["planted.ts", path.join(repositoryRoot, "packages/front/test/support/node-stubs.d.ts")],
       }),
     )
     writeFileSync(path.join(root, "planted.ts"), source.replaceAll("<tsapi>", adapterModule))

@@ -77,7 +77,6 @@
  *   bindingKind                   lower/stmt.ts (`let`/`const`), lower/module.ts and lower/module-init.ts (module bindings)
  */
 import { createRequire } from "node:module"
-import { dirname, join } from "node:path"
 
 import {
   API,
@@ -1291,7 +1290,9 @@ const newChecker = (cwd: string): CheckerProcess => {
 export function compilerProgram(): string {
   const { platform, arch } = process as unknown as { readonly platform: string; readonly arch: string }
   const typescript = createRequire(import.meta.url).resolve("typescript/package.json")
-  return join(dirname(createRequire(typescript).resolve(`@typescript/typescript-${platform}-${arch}/package.json`)), "lib", platform === "win32" ? "tsc.exe" : "tsc")
+  // The package gives no other file of its own by name.
+  const program = createRequire(typescript).resolve(`@typescript/typescript-${platform}-${arch}/package.json`)
+  return program.replace(/package\.json$/, platform === "win32" ? "lib/tsc.exe" : "lib/tsc")
 }
 
 /** Start the checker process with {@link CHECKER_GOGC}, unless the caller has set `GOGC` (an empty value included). The API has
