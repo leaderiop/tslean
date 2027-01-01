@@ -3,7 +3,7 @@ id: T-P6-796
 title: "A recursion that is given to a function of the program whose own `try` catches has no entry"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T00:52Z
 size: M
@@ -110,3 +110,12 @@ An Effect that wraps itself (open when this was filed): accepted, and no entry i
 - **Mutants by hand:** 23 of 23 killed on 6b9495d9b. In the first round one lived, for which the row with two `return`s was missing.
 - **Ran on 6b9495d9b, exit 0:** the type check and the 15 checks of the entry above; `caught-overflow` has 161 rows now.
 - **Not run:** the whole suites, `run-generators --long`, `pnpm check`.
+
+### 2027-01-01T05:07Z · obj-O1-rev-430 · review → done (head 78b500291)
+- **Verdict:** approved. I read the source, the tests and the spec in full, and after the repair all that it changed.
+- **Found in the review and repaired:** what a callback of `reduce` or `reduceRight` gives back is its first parameter the next time. Node gave -5 there, and no entry named it (5ef7481f7).
+- **Run by me:** 61 small programs on the repaired source. Each one that answers -5 in Node has an entry or is refused.
+- **The joined head:** by `git range-diff` the seven commits of source, tests and recordings have the same patch on 78b500291 as on 6b9495d9b; `caught-overflow.ts`, `extract.ts` and the test file are the same byte for byte. One recording was made again there.
+- **Run by landing place 2 on 78b500291, green:** whole `front`, 23,207 of 23,207 tests in 393 files (19 by their records; record c938cce717bd758f), and whole `translate`, 5,856 of 5,856 in 458 files (18 by their records; record 41fa9ec4ff3a7cd8).
+- **Open when this is written:** `cli` and `gate-readers` in the same gate. The landing place merges only when they are green. This `done` does not cover a repair of a red: I read it first.
+- **Accepted as the handoff states it:** the 23 hand mutants and the random programs, which I did not run again. `pnpm check` was not run; it is left to the sentinel.
