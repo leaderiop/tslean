@@ -448,9 +448,9 @@ export class Ways {
   }
 }
 
-/** What no plain object in the value may have: the model knows the keys of an object that `Object.keys` gives, and no other. `by`: what asks. */
+/** What no plain object in the value may have: the model knows the keys of an object that `Object.keys` gives, and no other. `by`: on what the claims rest that it breaks. */
 export const hidden = (by: string): string =>
-  `no own key of it is hidden (not enumerable): \`Object.defineProperty({}, "k", { value: 2 })\` has the key \`k\`, which the model does not hold, and breaks every claim that rests on that ${by}`
+  `no own key of it is hidden (not enumerable): \`Object.defineProperty({}, "k", { value: 2 })\` has the key \`k\`, which the model does not hold, and breaks every claim that rests ${by}`
 
 /** What the entry of a value says: the questions it can get to, and what each needs of the prototype. An `in` needs `Object.prototype`
  * itself; a read by key needs only that no key comes from the prototype. */
@@ -458,11 +458,12 @@ function noteOf(what: string, asked: Asked): string {
   const gets = [...(asked.in.length > 0 ? [`the \`in\` at ${asked.in.join(", ")}`] : []), ...(asked.key.length > 0 ? [`the read by key at ${asked.key.join(", ")}`] : [])]
   const needs = [
     ...(asked.in.length > 0
-      ? ["every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`", `it is also assumed that ${hidden("`in`")}`]
+      ? ["every plain object in it, however deep, is assumed to have exactly `Object.prototype` as its prototype, and `Object.prototype` to have its standard members only; `Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`"]
       : []),
     ...(asked.key.length > 0
-      ? ["every plain object in it, however deep, is assumed to get no key from its prototype: `Object.create({ x: 1 })`, whose prototype has the key `x`, breaks every claim that rests on that read, and so does a key added to `Object.prototype`; an object with no prototype at all, `Object.create(null)`, does not break that read", ...(asked.in.length > 0 ? [] : [`it is also assumed that ${hidden("read")}`])]
+      ? ["every plain object in it, however deep, is assumed to get no key from its prototype: `Object.create({ x: 1 })`, whose prototype has the key `x`, breaks every claim that rests on that read, and so does a key added to `Object.prototype`; an object with no prototype at all, `Object.create(null)`, does not break that read"]
       : []),
+    `it is also assumed that ${hidden([...(asked.in.length > 0 ? ["on that `in`"] : []), ...(asked.key.length > 0 ? ["on that read"] : [])].join(" or "))}`,
   ]
   return `prototype of a value from outside (EL-COMP-007 §10, ASSUMED): ${what} can get to ${gets.join(" and to ")}; ${needs.join("; ")}`
 }

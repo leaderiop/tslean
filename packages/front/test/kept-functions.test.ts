@@ -100,33 +100,47 @@ const NONE = (): object => Object.create(null) as object
 const FROM = (): object => Object.create({ x: 5 }) as object
 
 describe("a function that something keeps, and an object from outside (T-P6-421, T-P6-432, T-P6-440)", () => {
-  const entries = async (name: string): Promise<readonly (readonly [string, string])[]> => {
+  /** The entries of the program of `name`: its own, and those of the helpers it names, each under its declaration. */
+  const entries = async (name: string): Promise<{ readonly here: readonly string[]; readonly helpers: readonly (readonly [string, string])[] }> => {
     const { program, outcomes: found } = await extracted(name)
     expect(found.filter((o) => o.status === "refused")).toEqual([])
-    return program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(PROTOTYPE_PREFIX)).map((a) => [a.id, /ASSUMED\): (.* can get to .*?) at input/.exec(a.note.replaceAll(`${name}/`, ""))![1]!])
+    const all = program.modules.flatMap((m) => m.assumptions).filter((a) => a.id.startsWith(PROTOTYPE_PREFIX)).map((a) => [a.id.slice(PROTOTYPE_PREFIX.length), /ASSUMED\): (.* can get to .*?) at input/.exec(a.note.replaceAll(`${name}/`, ""))![1]!] as const)
+    return { here: all.filter(([id]) => id.startsWith(`${name}.`)).map(([, asks]) => asks), helpers: all.filter(([id]) => !id.startsWith(`${name}.`)) }
   }
   const IN = "the parameter `d` can get to the `in`"
   const KEY = "the parameter `d` can get to the read by key"
+  // Nobody outside reaches a helper, but a theorem can be about it, and speaks of every value of its parameter (T-P6-839).
+  /** `strIn` asks `in` of its own parameter. */
+  const STR_IN = ["strIn.1", "the parameter `v` can get to the `in`"] as const
+  /** `reads` reads `d["x"]` of its own parameter. */
+  const READS = ["reads.1", KEY] as const
+  /** `failing` asks nothing: it hands `d` on in its failure, which its caller reads. There are too many entries, never too few. */
+  const FAILING = ["failing.1", KEY] as const
   it.each(["askPush", "askUnshift", "askSplice", "askMapSet", "askConcat", "askWith", "askArrayOf", "askSeed", "askMapResult"])("%s: an entry for what the caller hands to it, and Node breaks it", async (name) => {
-    expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}${name}.1`, IN]])
+    expect(await entries(name)).toEqual({ here: [IN], helpers: [STR_IN] })
     expect([kept(name)({}), kept(name)(NONE())]).toEqual([true, false])
   })
   it.each([
     ...["readPush", "readUnshift", "readSplice", "readMapSet", "readConcat", "readWith", "readArrayOf", "readSeed"],
     ...["readSucceed", "readFail", "readSyncResult", "readEffectMapResult"],
   ])("%s: an entry for what the caller hands to it, and Node breaks it by a key of the prototype", async (name) => {
-    expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}${name}.1`, KEY]])
+    expect(await entries(name)).toEqual({ here: [KEY], helpers: [] })
     expect([kept(name)({}), kept(name)(NONE()), kept(name)(FROM())]).toEqual([0, 0, 5])
   })
   it("askNamed: the entry is of the function that is kept", async () => {
-    expect(await entries("askNamed")).toEqual([[`${PROTOTYPE_PREFIX}asks.1`, IN]])
+    expect(await entries("askNamed")).toEqual({ here: [], helpers: [["asks.1", IN], STR_IN] })
     expect([kept("askNamed")({}), kept("askNamed")(NONE())]).toEqual([true, false])
   })
   it.each(["readNamed", "readSucceedNamed", "readFailNamed"])("%s: the entry is of the function that is kept", async (name) => {
-    expect(await entries(name)).toEqual([[`${PROTOTYPE_PREFIX}reads.1`, KEY]])
+    expect(await entries(name)).toEqual({ here: [], helpers: [READS] })
     expect([kept(name)({}), kept(name)(FROM())]).toEqual([0, 5])
   })
-  it.each(["onlyMap", "onlyFilter", "onlySome", "keptBeside", "onlyEffectMap", "onlyEffectMapNamed", "onlyFlatMap", "onlyCatch", "onlySync", "onlyGen"])("%s: no entry", async (name) => {
-    expect(await entries(name)).toEqual([])
+  it.each([
+    ...["keptBeside", "onlyEffectMap", "onlyFlatMap", "onlySync", "onlyGen"].map((name) => [name, []] as const),
+    ...["onlyMap", "onlyFilter", "onlySome"].map((name) => [name, [STR_IN]] as const),
+    ["onlyEffectMapNamed", [READS]],
+    ["onlyCatch", [FAILING]],
+  ] as const)("%s: no entry, and the helper that it names has its own", async (name, helpers) => {
+    expect(await entries(name)).toEqual({ here: [], helpers })
   })
 })

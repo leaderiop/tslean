@@ -8,11 +8,15 @@ import * as input from "./fixtures/dictionary-prototype/input.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
 /** T-P6-432 (EL-COMP-007 §10): `d["x"]` of a dictionary that has no own key `x` is proven `undefined`, and Node reads it from the prototype
- * of `Object.create({ x: 1 })`. Each value from outside that can get to such a read has an entry; no other declaration has one. */
+ * of `Object.create({ x: 1 })`. Each value from outside that can get to such a read has an entry; no other declaration has one. The parameters of a function
+ * that nobody outside reaches count too: a theorem can be about it, and speaks of every value of them (T-P6-839). The entry also says that no own key is hidden:
+ * `Object.keys` does not give such a key, so the model does not hold it. */
 const ROOT = decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
 const DIR = "packages/front/test/fixtures/dictionary-prototype"
 const FILE = `${DIR}/input.ts`
 const START = "prototype of a value from outside (EL-COMP-007 §10, ASSUMED): "
+/** What a hidden key breaks (T-P6-839): the model does not hold it. */
+const hiddenKey = (by: string): string => `it is also assumed that no own key of it is hidden (not enumerable): \`Object.defineProperty({}, "k", { value: 2 })\` has the key \`k\`, which the model does not hold, and breaks every claim that rests ${by}`
 type D = Readonly<Record<string, number>>
 
 let program!: Extraction["program"]
@@ -29,8 +33,10 @@ const entries = (name?: string, file = FILE) =>
 
 const NONE = (): D => Object.create(null) as D
 const FROM = (): D => Object.create({ x: 5 }) as D
-/** The prototype of `d`, with own keys. */
-const withOwn = <T>(d: D, own: Readonly<Record<string, T>>) => Object.assign(Object.create(Object.getPrototypeOf(d) as object | null) as Record<string, T>, own)
+/** Its own key `x` is not enumerable. */
+const HIDDEN = (): D => Object.defineProperty({}, "x", { value: 5 })
+/** The prototype and the own keys of `d`, hidden ones too, with further own keys. */
+const withOwn = <T>(d: D, own: Readonly<Record<string, T>>) => Object.assign(Object.create(Object.getPrototypeOf(d) as object | null, Object.getOwnPropertyDescriptors(d)) as Record<string, T>, own)
 type Row = readonly [name: string, what: readonly string[], call: (d: D) => unknown]
 const rows: readonly Row[] = [
   ["byLiteral", ["the parameter `d`"], input.byLiteral],
@@ -71,12 +77,15 @@ const rows: readonly Row[] = [
 ]
 /** A read by an own key all the same, which the rule does not follow to `Object.keys(d)`, or by a text that is no key: the entry stays. */
 const notFollowed = ["keyWithText", "keyRenamed", "keysInVariable", "keysSorted", "keysFiltered", "keysFolded"] as const
+/** Not exported, and each asks its own parameter: `read(Object.create({ x: 5 }))` is 5, and `hasText(Object.create(null))` is false. */
+const helpers = ["read", "hasText"] as const
 
 describe("a read by key of a dictionary from outside (T-P6-432)", () => {
-  it.each(rows)("%s: Node breaks what the model says for a prototype with keys, for no other; its entries say so", (name, what, call) => {
+  it.each(rows)("%s: Node breaks what the model says for a prototype with keys and for a hidden key; its entries say so", (name, what, call) => {
     const model = call({})
     expect(call(NONE())).toEqual(model)
     expect(call(FROM())).not.toEqual(model)
+    expect(call(HIDDEN())).not.toEqual(model)
     const found = entries(name)
     expect(found.map((a) => a.note.slice(START.length).split(" can get to ")[0])).toEqual(what)
     for (const { k, note } of found) {
@@ -85,7 +94,7 @@ describe("a read by key of a dictionary from outside (T-P6-432)", () => {
     }
   })
   it("no other declaration has an entry", () => {
-    expect([...new Set(entries().map((a) => a.id.split(".")[1]))].sort()).toEqual([...rows.map(([name]) => name), "both", "ownOfSecond", ...notFollowed, "deletedByGiven"].sort())
+    expect([...new Set(entries().map((a) => a.id.split(".")[1]))].sort()).toEqual([...rows.map(([name]) => name), "both", "ownOfSecond", ...notFollowed, "deletedByGiven", ...helpers].sort())
   })
   it("in a comparator of the entries, the key of the first parameter has none; that of the second has one, which nothing breaks", () => {
     for (const call of [input.ownInSort, input.ownOfSecond]) for (const d of [NONE(), FROM()]) expect(call(withOwn(d, { b: 2, a: 1 }))).toEqual([1, 2])
@@ -103,17 +112,18 @@ describe("a read by key of a dictionary from outside (T-P6-432)", () => {
     const [note] = entries("twice").map((a) => a.note)
     const line = program.modules.flatMap((m) => m.functions).find((f) => f.name === "twice")!.span.line
     expect(note).toBe(
-      `${START}the parameter \`d\` can get to the read by key at ${FILE}:${line + 1}, ${FILE}:${line + 2}; every plain object in it, however deep, is assumed to get no key from its prototype: \`Object.create({ x: 1 })\`, whose prototype has the key \`x\`, breaks every claim that rests on that read, and so does a key added to \`Object.prototype\`; an object with no prototype at all, \`Object.create(null)\`, does not break that read`,
+      `${START}the parameter \`d\` can get to the read by key at ${FILE}:${line + 1}, ${FILE}:${line + 2}; every plain object in it, however deep, is assumed to get no key from its prototype: \`Object.create({ x: 1 })\`, whose prototype has the key \`x\`, breaks every claim that rests on that read, and so does a key added to \`Object.prototype\`; an object with no prototype at all, \`Object.create(null)\`, does not break that read; ${hiddenKey("on that read")}`,
     )
   })
 
   it("an `in` and a read by key of one value: one entry with both, each with what breaks it", () => {
-    expect([input.both({}), input.both(NONE()), input.both(FROM())]).toEqual([true, false, false])
+    expect([input.both({}), input.both(NONE()), input.both(FROM()), input.both(HIDDEN())]).toEqual([true, false, false, false])
     expect(entries("both")).toHaveLength(1)
     const [note] = entries("both").map((a) => a.note)
     const line = program.modules.flatMap((m) => m.functions).find((f) => f.name === "both")!.span.line
     expect(note).toContain(`can get to the \`in\` at ${FILE}:${line - 1} and to the read by key at ${FILE}:${line}; `)
     expect(note).toContain("`Object.create(null)` and `Object.create({ x: 1 })` break every claim that rests on that `in`; every plain object in it, however deep, is assumed to get no key from its prototype: ")
+    expect(note?.endsWith(`; ${hiddenKey("on that `in` or on that read")}`)).toBe(true)
   })
 
   it.each(["inheritedText", "inheritedMaker", "inheritedLink"] as const)("%s: extracted without an entry, as the model stops where Node inherits", (name) => {
@@ -182,7 +192,7 @@ describe("through the modelled calls of Effect (T-P6-432)", () => {
     for (const row of ["gen", ...Object.keys(EFFECT_ROWS)]) expect([row, new RegExp(`^export const by.*Effect\\.${row}\\(`, "m").test(text)]).toEqual([row, true])
   })
   it.each(passed)("%s: one entry, and Node breaks it", (name, what, call) => {
-    expect([call({}), call(NONE()), call(FROM())]).toEqual([0, 0, 5])
+    expect([call({}), call(NONE()), call(FROM()), call(HIDDEN())]).toEqual([0, 0, 5, 5])
     expect(entries(name, EFFECT_FILE).map((a) => a.note.slice(START.length).split(" can get to the read by key at ")[0])).toEqual(what)
   })
   it("askedText: an `in` behind one", () => {
@@ -192,8 +202,9 @@ describe("through the modelled calls of Effect (T-P6-432)", () => {
   })
   it("no other declaration has an entry: what the program made, a number, a value that is handed on", () => {
     for (const name of ["madeSucceed", "madeSync", "madeFail", "madeGen", "numbers", "handedOn"]) expect(outcomes.find((o) => o.decl === `v:${EFFECT_FILE}#${name}`)?.status).toBe("extracted")
-    // `hasText` too: what a refused declaration hands it is not known.
-    expect(entries(undefined, EFFECT_FILE).map((a) => a.id.slice(PROTOTYPE_PREFIX.length)).sort()).toEqual([...passed.map(([name]) => name), "askedText", "hasText"].map((name) => `${name}.1`).sort())
+    // Four are not exported. `hasText` and `read` ask their own parameter. `failed` and `lost` ask nothing: they only hand it on in their failure, which others read, so a
+    // theorem about one of them alone does not need the entry. There are too many entries, never too few.
+    expect(entries(undefined, EFFECT_FILE).map((a) => a.id.slice(PROTOTYPE_PREFIX.length)).sort()).toEqual([...passed.map(([name]) => name), "askedText", "hasText", "read", "failed", "lost"].map((name) => `${name}.1`).sort())
   })
   it.each([
     ["groupsGiven", "TSL-E214"],

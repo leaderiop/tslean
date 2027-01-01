@@ -58,7 +58,7 @@ export function ownKeyAssumptions(program: TsirProgram): ReadonlyMap<string, rea
     const gets = ofLists.length > 0 ? ofLists.join(" and to ") : `the \`Object.hasOwn\` at ${ofObjects.join(", ")}`
     const needs = [
       ...(ofLists.length > 0 ? ["every list in it, however deep, is assumed to have no own key but its elements and `length`: a match, `\"a\".match(/a/)`, has `index`, `input` and `groups` too, and breaks every claim that rests on that"] : []),
-      ...(ofObjects.length > 0 ? [`of every plain object in it, however deep, it is assumed that ${hidden("`Object.hasOwn`")}`] : []),
+      ...(ofObjects.length > 0 ? [`of every plain object in it, however deep, it is assumed that ${hidden("on that `Object.hasOwn`")}`] : []),
     ]
     return { decl: entry.decl, span: entry.span, note: `own keys of a value from outside (EL-COMP-007 §10, ASSUMED): ${entry.what} can get to ${gets}; ${needs.join("; ")}` }
   }))
