@@ -3,7 +3,7 @@ id: T-P6-261
 title: "A callback that declares no parameter (`ns.map(() => 1)`) makes the call an opaque external"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O1
 claimed_at: 2026-12-31T23:07Z
 size: M
@@ -75,9 +75,9 @@ export function held(x: unknown, ns: readonly number[]) { return ns.map(() => ({
 2. Give the function the parameters it ignores in one place, for every form with a callback. A named function is wrapped, never changed.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/callback-without-parameters.test.ts packages/translate/test/callback-without-parameters.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/callback-without-parameters.test.ts packages/translate/test/callback-without-parameters.test.ts` → exit 0, red before the fix, with Node-vs-Lean rows
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -94,3 +94,14 @@ export function held(x: unknown, ns: readonly number[]) { return ns.map(() => ({
 
 ### 2026-12-27T09:52Z · orchestrator · plan amendment (PROTOCOL §6.3, D-33)
 - `touches`: `front/src/lower/expr.ts` was split by T-P6-361. The task now names `expr/lib-call.ts`, `expr/lambda.ts`, chosen from its title and the functions it names; the table old name → new module is in the handoff of T-P6-361. The claim narrows or adds as the code asks.
+
+### 2027-01-01T02:24Z · obj-O1 · handoff
+- **Rule.** A callback of a list method, a `sort` comparator or `reduce` that declares fewer parameters than the method passes is the callback with the others ignored. One place decides it (`callback.all` and `arityRejection` in `forms.ts`), one place writes it (`droppingArguments` in `facade.ts`): a literal gets `_` parameters, any other function value is wrapped and evaluated once. CCR-EL-804, spec 014.
+- **Limits, all stay externals, as before.** `findIndex`, `findLast`, `findLastIndex`, `flatMap`, `reduceRight`, `Array.from(xs, f)`, `Object.groupBy`, `Map.groupBy`, `reduce` without a start and `replace(text, f)` have no form at the full number of parameters either. So do a callback with the third parameter, the list, and one whose index parameter is optional or has a default.
+- **Against Node in Lean,** on this base: three random families, 9741 cases, 7013 returned on both sides, 18 threw on both, 0 different. The rest stops in the model (an integer that is not safe, an external).
+- **Mutants by hand:** 23, all killed.
+- **Recordings.** Nine changed: in eight a call that was an external is modelled, in `8fefcaf1` only a name in messages. Three of them are made again on T-P6-537.
+- **Checks on 6eb641a82:** the changed tests and their neighbours, 15 files and 596 tests; `static-steps` and `source-readers` of the gate; goldens and corpus `--check`.
+- **Left to the landing place** (the rule of 2027-01-01): `packages/front`, `packages/translate` and `packages/tsir` whole, then `packages/cli`, `packages/drt` and `pnpm check`. I have no whole suite of this source, and have taken mine out of the queue.
+- **Base.** The branch stands on T-P6-537 (0f4803489), which is not on main yet.
+- **For a rebase.** T-P6-355 changes `packages/front/test/fixtures/external-lossy-arguments/input.ts` too. Whoever lands second runs the two `external-lossy-arguments` tests and `node scripts/record-tsir.mjs`.
