@@ -27,6 +27,17 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/CHANGES.md"
   - "spec/changes/CCR-EL-810.md"
+  - "packages/front/src/adapters/effect-schema.ts"
+  - "packages/front/test/schema-load.test.ts"
+  - "packages/front/test/fixtures/schema-load/**"
+  - "packages/front/test/fixtures/panic-schema-load/**"
+  - "fixtures/provenance/*schema-load*"
+  - "packages/front/test/support/lower-panic-sweep.ts"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "tests/t-p5-08-adapter-boundary.test.ts"
+  - "tests/import-layers.test.ts"
+  - "vitest.config.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []

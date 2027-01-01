@@ -34,6 +34,10 @@ touches:
   - "packages/translate/test/recorded/ff688b0b947f3ba45864c0e11bf28f58f941b51ca390eefdf25a0a6eb1872e2c.json.gz"
   - "packages/translate/test/recorded/d387bff4fae288c16262ddb50b6b55c5609e1313c8fb4f7b82cee72c17fe1cf0.json.gz"
   - "packages/translate/test/recorded/fa1bf22c8f29c41ba4932adddfbd0b3f35abcdf5f29e77f3267cf079faabcfa9.json.gz"
+  - "packages/front/test/flag-dependent-types.test.ts"
+  - "packages/front/test/fixtures/panic-element-in-a-literal/**"
+  - "fixtures/provenance/*panic-element-in-a-literal*"
+  - "packages/front/test/support/lower-panic-sweep.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
