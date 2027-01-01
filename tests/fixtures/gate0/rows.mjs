@@ -28,6 +28,7 @@ export const OPEN = [
   { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "next_2", decl: "v:main.ts#next", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },
   { id: "G0-10", project: "t38-a-name-that-the-module-wrapper-has", theorem: "inside_a", decl: "v:paths.ts#inside", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|wrapper of (?:a )?(?:CommonJS|Node)/i },
   { id: "G0-11", project: "t39-an-es-module-that-says-what-require-gives", theorem: "total_3", decl: "v:main.ts#total", words: /module\.exports/i },
+  { id: "G0-11", project: "t42-an-es-module-with-its-own-es-module-mark", theorem: "total_2", decl: "v:main.ts#total", words: /__esModule/ },
   { id: "G0-12", project: "t40-require-of-a-module-that-waits", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module) (?:that )?(?:does not|never|cannot) load|top-level await/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "total_3", decl: "v:main.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
   { id: "G0-13", project: "t41-a-constant-that-throws-at-load", theorem: "other_3", decl: "v:other.ts#total", words: /(?:file|module|loading) (?:that )?(?:does not|never|cannot|always|surely) (?:load|fail|throw)|(?:may|can|could) throw (?:while|when) (?:it|the (?:file|module)) loads/i },
