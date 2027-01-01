@@ -11,10 +11,13 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/drt/src/compare.ts"
+  - "packages/drt/src/effect-gate.ts"
+  - "packages/cli/src/lean-comparison.ts"
+  - "tests/census-against-node.test.ts"
+  - ".reports/tsl/census/generality/**"
   - "packages/drt/src/run.ts"
   - "packages/drt/src/report.ts"
-  - "packages/drt/src/index.ts"
-  - "packages/drt/src/arbitrary.ts"
   - "packages/drt/test/**"
   - "packages/cli/src/pipeline/against-node.ts"
   - "packages/cli/src/pipeline/own-calls.ts"
@@ -60,3 +63,9 @@ Where the memory goes: in drt's encoding of the argument (a value that holds its
   - **Node and Lean** were never asked: the cases are made before the first request. What the two large calls need there is measured with the repair.
   - It is not the fault of T-P6-450. But a value of 40 levels that each hold the level below twice is written out 2^40 times, so the repair needs a limit for that as well.
   - A call that has no encoding is dropped without a word today (`givenCases` in `packages/drt/src/run.ts`), so instruction 4 is a fault of its own.
+- **The repair (obj-O7, branch `tsl/T-P6-831`).**
+  - The encoder of a typed value refuses an object inside itself, as the two others do, and every encoder refuses a value of more than 4,000,000 parts (`PART_LIMIT`). Such an argument is no case; such a result of Node is `outside` as `node-size`, and never a difference.
+  - Every call that is left out is counted for its function with its reason (`own.left`), also one that could not be copied out of the test, which the recorder dropped without a word.
+  - **The whole core of qadi runs in one go** (200 cases per function, seed 0x5eed4050, on T-P6-825 and T-P6-827): 2 minutes, at Node's own limit of 4 GB. Of 147 values 144 are equal, none differs and 3 cannot be run (two regular expressions and a list of functions). 24,557 cases, 23,014 equal, the others outside.
+  - `childrenOf`: 214 cases, all equal; 14 are own calls, with both that have 1.25 million parts. Of the calls that could be copied, 1 holds itself, 2 are not of its type, and the others are equal to another case. 71 more could not be copied.
+  - What this shows of qadi's tests: 23,784 calls in all are too deep to be copied and 23,004 hold a function or a symbol, most of them calls of `not`, `permitWhen` and `rules` that build chains. They are counted now and not compared.
