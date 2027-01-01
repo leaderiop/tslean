@@ -3,7 +3,7 @@ id: T-P6-825
 title: "`Match` of effect over a tag or over literals is refused, though it is a switch: 15 declarations of qadi's core and 2 behind them"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2027-01-01T11:43Z
 size: L
@@ -73,3 +73,16 @@ Each `Match` of 14 files written as a `switch` in a copy (32 declarations; `Port
 Reviewer: ab8aa09ce4c03d8c2.
 
 ## Handoff
+
+### 2027-01-01T13:35Z · obj-O7 · claimed → review (head 45ad92492, five commits on 95f11c21e)
+- **Did.** `Match.type<T>().pipe(…)` as the constant of a module and a returned `Match.value(x).pipe(…)` are the `switch` that they say: `tagsExhaustive`, and `when` and `whenOr` with literals, closed by `exhaustive`. No new Lean; the TSIR is that of the written `switch`. Every other form is refused with its reason (EL-COMP-011 §4.1, CCR-EL-837).
+- **A constant with `Match.type` holds no state**, as an arrow function holds none (`module-init.ts#readsState`).
+- **Releases.** 43 programs run on 4.0.0-rc.117, 4.1.2 and 4.2.3. Six differ between them; they are named in `scripts/effect-releases.mjs`, and no accepted form meets one.
+- **Lists.** The two new modules of the adapter are in the closed lists of INV-EL-021, in BEH-EL-025 and in the mutation scope.
+- **Recordings.** The longer hint of `TSL-E401` changed two: schema-tagged-struct here, and getter-of-a-variant in fbd3e0a62 by landing place 1.
+- **Mutants by hand:** 14, all killed, 7 of them only after a new row; the control passes.
+- **Run on the code of this head:** static-steps and source-readers, both test files of `Match`. Before a field was renamed and the lists were completed: corpus (161), goldens (54), 378 neighbouring front tests.
+- **Number:** 132 of 995 declarations of qadi's core are extracted, 115 before, by the front end alone. Counted again after the landing.
+- **Review** (ab8aa09ce4c03d8c2, yes at 45ad92492): about 30 functions in Lean against Node, equal; some 70 forms through front and translator; 15 mutants. **Open:** two guards have no row that fails without them, the type of the parameter in `matcherFunction` and the added properties in `readsState`. The rows come with T-P6-827.
+- **Not run by me or the reviewer:** the whole suites, and anything on a joined tree.
+- **Left out:** `tag("A", "B", f)`, `discriminatorsExhaustive` and `orElse`. The count of T-P15-03 says that qadi would gain nothing from them.

@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 142 |
-| `claimed` | 14 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
-| `review` | 2 |
+| `review` | 3 |
 | `done` | 1138 |
 | `dropped` | 37 |
 | **total** | **1349** |
@@ -1295,7 +1295,7 @@ Sizes: S = 646, M = 539, L = 164 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-822](phases/P6-generality/tasks/T-P6-822-dear-tests-read-each-file-once-and-have-a-key.md) | Dear tests look at each file once | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-823](phases/P6-generality/tasks/T-P6-823-a-key-for-the-dear-tests-where-the-machine-cannot-change-them.md) | A key for the dear tests where the machine cannot change their result | process | S | ★ | — |  | `claimed` | obj-O3 |
 | [T-P6-824](phases/P6-generality/tasks/T-P6-824-the-note-of-a-waiting-build-names-the-one-that-holds.md) | The note of a build that waits names the process that holds the lock | process | S | ★ | — |  | `claimed` | obj-O3 |
-| [T-P6-825](phases/P6-generality/tasks/T-P6-825-match-as-a-switch.md) | `Match` of effect over a tag or over literals is refused, though it is a switch: 15 declarations of qadi's core and 2 behind them | front | L |  | — |  | `claimed` | obj-O7 |
+| [T-P6-825](phases/P6-generality/tasks/T-P6-825-match-as-a-switch.md) | `Match` of effect over a tag or over literals is refused, though it is a switch: 15 declarations of qadi's core and 2 behind them | front | L |  | — |  | `review` | obj-O7 |
 | [T-P6-826](phases/P6-generality/tasks/T-P6-826-a-name-that-no-file-gives.md) | A name that no file gives: a function beside an import of what only `declare` says is accepted, and Node loads nothing | front | M | ★ | T-P6-821 |  | `claimed` | obj-O5 |
 | [T-P6-827](phases/P6-generality/tasks/T-P6-827-brand-nominal-is-the-identity.md) | `Brand.nominal` of effect is refused, though it only gives its argument back: 7 constants of qadi's core and 8 functions behind them | front | S |  | T-P6-825 |  | `claimed` | obj-O7 |
 | [T-P6-828](phases/P6-generality/tasks/T-P6-828-unknown-that-is-only-carried.md) | A value typed `unknown` that is only stored or passed on is refused in a field of a data class or a generic instance and in a constant | front | L |  | T-P6-825, T-P6-827 |  | `todo` | — |
