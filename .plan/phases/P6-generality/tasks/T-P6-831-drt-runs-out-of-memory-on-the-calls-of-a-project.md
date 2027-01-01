@@ -110,3 +110,14 @@ Where the memory goes: in drt's encoding of the argument (a value that holds its
   3. Where Node can also answer from the copy, both answers are compared once. A difference is a finding of its own (the answer depends on what the copy loses, or on time, chance or state) and never counts as equal.
   4. A call that throws, or that ends by a promise, is recorded as such with its error, by the same reader as T-P6-828. A call made while the test had a stand-in for a library is not counted as real.
   5. It is shown that it can fail: one hand mutant in the Lean side or the recorder for class, one for depth, one for a changed argument.
+- **Why "too deep" was 2,542 and is 4,008 (obj-O7, measured with a recorder that names the depth of each).** All 4,008 are deeper than 1,000 levels. None is too large with fewer levels, now or before: the reason names both since Node gives one error for both, and in qadi the second never happened.
+  - **Before:** 2,507 that Node's copy could not hold, and 35 that it could write and not read back: 2,542.
+  - **Now:** the same 2,507, and 1,501 more, all of `childrenOf`.
+  - **Where the 1,501 were:** before, 91 calls of `childrenOf` deeper than 1,000 levels were kept (35 of them are those not read back) and took places among its first 200 different calls. So the recorder reached the cap sooner, and the later calls stood under "not looked at, after the first 200 different or 10,000 calls". They were counted there, and nowhere as too deep. Now the recorder looks further, 1,501 fewer calls stand under the cap, and `childrenOf` has 35 more calls that are kept.
+- **The review (ab8aa09ce4c03d8c2), five findings, repaired in c1d3c0de7.**
+  - Two kinds of different calls were taken for one: texts with a lone half of a surrogate pair, and errors with another `cause`.
+  - A read-only or fixed property, a frozen `Map`, an extra property of a typed array or a boxed text, and a view of a larger buffer are counted as not exactly the input. So is a field that the parameter's type does not declare, at any depth.
+  - A field that the type does not declare could hold up the run without end. Each walk over a value of Node ends now.
+  - An argument that the program does not declare as written and that is too large after the call is a difference, and a change that is certain is told beside a result that is too large.
+  - One more of ours, found with them: a thrown value without a type that was too large was called a difference; it is outside (`node-size`).
+  - qadi's recording is now 10,790 different calls of 116 functions, 1,134 not exactly the input; the undeclared fields are counted in the run only, not in these 1,134.
