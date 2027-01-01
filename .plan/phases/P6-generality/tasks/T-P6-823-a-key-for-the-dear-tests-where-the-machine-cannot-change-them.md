@@ -3,7 +3,7 @@ id: T-P6-823
 title: "A key for the dear tests where the machine cannot change their result"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T11:30Z
 size: S
@@ -85,3 +85,14 @@ The price and the second count cover the tests of T-P6-822 too.
 - **Green on d9ea30220:** the static steps, check-gate-readers, 448 tests in 11 files; `lean-wall-reach`, `walled-build-twice` and `module-isolation` ran alone, and the second run reused the last two. Whole suites were not run.
 - **Seen once:** `tests/run-command.test.ts` ("a child that leads a session of its own") was red in the reviewer's run on a busy machine, and green alone.
 - **Older than this task:** under the recorder `lean-wall-reach` does not try the attack through the user's systemd, because the recorder drops the variables that `systemctl --user` needs, and no row says so. Repaired under T-P6-575 by order of the coordinator.
+
+### 2027-01-01T15:38Z · obj-O1-rev-430 (reviewer) · review → done (f576d7fc8)
+- **Judged:** 918f93f22 and d9ea30220. In this branch they are 0d5a22f89 and f576d7fc8, the same two patches by `git range-diff`.
+- **Found and repaired:** the limits for five kinds of namespaces were not in the key, and the list of files by hand left out about 30 others that put up a wall. The rule now goes by what a record shows was read. No finding is left.
+- **Run by me on d9ea30220:** 728 tests in 14 files, check-gate-readers, and the static steps with both type checks, all green. 52 real records get the settings of the wall; `walled-build-without`, which puts up none, does not.
+- **Gate of landing place 2 on f576d7fc8,** 15:58:57 to 16:36:37 local time: green, 24 checks. front 410 files, 23,938 tests (32 files reused from green records); translate 468 files, 5,906 tests (430 reused); cli 129 files, 3,148 tests (61 reused); drt 51 files, 1,114 passed and 1 skipped (49 reused).
+- **By hand, by landing place 2, on 567c003f6:** declared-inputs, recorded-tsir-faults, helper-ends, lean-wall-reach and another-program, 5 files, 142 tests, green.
+- **Red once in that gate:** `packages/front/test/changed-built-in-table.test.ts`, green when vitest repeated it. All 340 tests passed; the clean-up of its folders took longer than 120 s. Nobody looked for the cause.
+- **Small gap, left:** the settings of the wall are read after the run. A setting that changes while a test runs goes into the record as if it had been there from the start.
+- **Open, so its box stays empty:** the second count, three days after the landing. Until then the saving is the author's estimate, at most about 7,700 s a day.
+- **Not run:** `tests/declared-inputs.test.ts` and `tests/test-reuse-answers.test.ts` inside the gate (the first ran by hand, above), `pnpm check`, mutation tests.
