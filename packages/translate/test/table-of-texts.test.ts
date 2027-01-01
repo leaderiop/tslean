@@ -75,11 +75,13 @@ describe("a table of texts (T-P6-814)", () => {
 
   it("in a function keeps the form that its proofs speak of, and its count: a constant that calls one compares every pair", () => {
     const words = Array.from({ length: 200 }, (_, i) => `w${i}`)
-    const made = (keys: readonly string[]) => ({ functions: [fnOf("made", [ret(field(setOf(keys), "size"))])], constants: [constOf("CALLED", add(call("made"), lit(1)))] })
+    const made = (keys: readonly string[], table = setOf) => ({ functions: [fnOf("made", [ret(field(table(keys), "size"))])], constants: [constOf("CALLED", add(call("made"), lit(1)))] })
     const text = (keys: readonly string[]): string => Object.values(translate([moduleOf(PATH, made(keys))]).files).join("\n")
     expect(text(["a", "b"])).toContain("TsLean.JsSet.ofValues (_root_.List.map TsLean.JsKey.str ")
     expect(text(["a", "b"])).not.toContain("ofTexts")
-    expect(refused(moduleOf(PATH, made(words)))).toEqual(["CALLED TSL-E502"])
+    const own = Object.values(translate([moduleOf(PATH, { constants: [constOf("SET", sizePlusOne(setOf(["a", "b"]))), constOf("MAP", sizePlusOne(mapOf(["a", "b"]))), constOf("OBJECT", fieldAt(["a", "b"], "b"))] })]).files).join("\n")
+    for (const form of ["JsSet.ofTexts", "JsMap.ofTexts", "JsMap.fromTexts"]) expect(own).toContain(`TsLean.${form} `)
+    for (const table of [setOf, mapOf]) expect(refused(moduleOf(PATH, made(words, table)))).toEqual(["CALLED TSL-E502"])
     expect(refused(moduleOf(PATH, { constants: [constOf("OWN", sizePlusOne(setOf(words)))] }))).toEqual([])
   })
 })

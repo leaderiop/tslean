@@ -299,6 +299,11 @@ describe("per-form emission (no Lean)", () => {
     expect(emit(call("Map.new:entries", { args: ["(xs)"], resultType: mapOf(NUM, STR) }))).toEqual({ fn: "TsLean.JsMap.ofEntriesM", monadic: true, args: [pairs("TsLean.JsKey.num")] })
   })
 
+  it("Object.fromEntries takes the pairs as they are, and in the text of a constant fromTexts does", () => {
+    expect(emit(call("Object.fromEntries:record", { args: ["(xs)"] }))).toEqual({ fn: "TsLean.JsMap.fromEntries", monadic: false, args: ["(xs)"] })
+    expect(emit(call("Object.fromEntries:record", { args: ["(xs)"], inConstant: true }))).toEqual({ fn: "TsLean.JsMap.fromTexts", monadic: false, args: ["(xs)"] })
+  })
+
   it("new Set(xs) maps the key over the list, by the result's element kind", () => {
     expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(STR) }))).toEqual({ fn: "TsLean.JsSet.ofValues", monadic: false, args: ["(_root_.List.map TsLean.JsKey.str (xs))"] })
     expect(emit(call("Set.new:array", { args: ["(xs)"], resultType: setOf(STR), inConstant: true }))).toEqual({ fn: "TsLean.JsSet.ofTexts", monadic: false, args: ["(xs)"] })
