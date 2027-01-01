@@ -44,6 +44,9 @@ touches:
   - "spec/traceability.md"
   - "packages/translate/test/recorded/89934eb763cc39027ddd30eb8c19573434609c893659ec3c414da4de9b1bf420.json.gz"
   - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/qadi-e2e.json"
+  - ".github/README.md"
+  - ".plan/KPI-GATES.md"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
@@ -88,3 +91,7 @@ Reviewer: ab8aa09ce4c03d8c2.
 - **Review** (ab8aa09ce4c03d8c2, yes at 45ad92492): about 30 functions in Lean against Node, equal; some 70 forms through front and translator; 15 mutants. **Open:** two guards have no row that fails without them, the type of the parameter in `matcherFunction` and the added properties in `readsState`. The rows come with T-P6-827.
 - **Not run by me or the reviewer:** the whole suites, and anything on a joined tree.
 - **Left out:** `tag("A", "B", f)`, `discriminatorsExhaustive` and `orElse`. The count of T-P15-03 says that qadi would gain nothing from them.
+
+### 2027-01-01T13:55Z · obj-O7 · why the committed counts of qadi change
+- **`.reports/tsl/census/qadi.json`** (each file of qadi opened as its own project): 128 of 986 declarations are extracted, 112 before. The 16 new ones are `traceShapeOf`, `claimOf`, `explanationChildrenOf`, `fieldStrategyText`, `knownCombiningText`, `CONTAINMENT_KEEP`, `describeEncodeRefusal`, `encodeRefusalAnnotations`, `encodeRefusalPath`, `matcherChildrenOf`, `refOf`, `childrenOf`, `fieldsOf`, `matcherOf`, `describeRemotePortFailure` and `mayHoldNonFinite`. Each is a `Match` of §4.1 or uses one. None is newly refused. 20 pass their `Match` and are refused for a later reason. Landing place 1 compared both files function by function and commits the new one.
+- **`.reports/tsl/census/qadi-e2e.json`** (the whole core as one project) and its sentence in `.github/README.md` and `.plan/KPI-GATES.md`: 132 of 995 by the front end, 115 before. The same 16, and `refusal` of `PortWireEncode.ts`, which needs what another file declares. What Lean accepts of them comes from the run of landing place 1.
