@@ -8,7 +8,7 @@ owner: obj-O7-rev-421
 claimed_at: 2026-12-31T20:27Z
 size: M
 priority: normal
-depends_on: [T-P6-786, T-P6-788, T-P6-312]
+depends_on: [T-P6-786, T-P6-788]
 human_gate: null
 touches:
   - "packages/tsir/src/builtins/forms.ts"
@@ -58,6 +58,8 @@ ccr: CCR-EL-795
 ---
 
 # T-P6-792 — A read of an element that may be `null` has no value: `m.get(k)` and `xs.at(i)` have no model, and `xs[i]`, `r[k]` and `xs.find(f)` are refused
+
+T-P6-312 is no dependency (2027-01-01): it only adds located entries of realm assumption 5 at a `try`, and no rule or test here reads them; the order was for `spec/components/007-ownership-tier1.md` and `vitest.config.ts` alone, which a rebase joins.
 
 > **Filed 2026-12-31T20:01Z under PROTOCOL §16** (O8) by obj-O7-rev-421, by order of the coordinator. Found by the random programs of a4acaf9379d5cf3d7, who reviews it.
 
