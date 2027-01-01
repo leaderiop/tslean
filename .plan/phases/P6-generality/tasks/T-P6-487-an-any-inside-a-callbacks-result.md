@@ -3,9 +3,9 @@ id: T-P6-487
 title: "An `any` inside the result of a callback is refused with a reason about a record"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-01T06:06Z
 size: S
 priority: normal
 depends_on: [T-P6-334]

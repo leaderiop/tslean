@@ -3,9 +3,9 @@ id: T-P6-673
 title: "A JavaScript file behind a declaration of the project that loads a file of the project refuses the state there"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-01T06:06Z
 size: M
 priority: normal
 depends_on: [T-P6-521]
@@ -15,10 +15,11 @@ touches:
   - "packages/front/src/extract.ts"
   - "packages/front/test/code-out-of-a-package.test.ts"
   - "spec/components/005-tsir-v0.md"
+  - "spec/changes/CCR-EL-823.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-823
 ---
 
 # T-P6-673 — A JavaScript file that loads the project
