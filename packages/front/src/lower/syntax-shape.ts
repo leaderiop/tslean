@@ -94,6 +94,9 @@ export function same(a: Node | undefined, b: Node | undefined): boolean {
   return a !== undefined && b !== undefined && a.kind === b.kind && a.pos === b.pos && a.end === b.end && sameFile(a, b)
 }
 
+/** Whether nothing of `whole` stands before `part`, which is in it: `a` of `a.b + 1`, not `b`. */
+export const standsFirst = (part: Node, whole: Node): boolean => part.getStart() === whole.getStart() && sameFile(part, whole)
+
 /** The place of a node as the key of a map or a set, with its file. */
 export const placeOf = (node: Node): string => `${(node.getSourceFile() as SourceFile).fileName}:${node.pos}:${node.end}`
 

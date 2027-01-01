@@ -34,18 +34,18 @@ const RUN = `
   const given = {}
   for (const name of readdirSync(process.argv[1]).filter((name) => /^p\\d+\\.[jt]s$/.test(name))) {
     let value
-    try { const { h, left } = await import(pathToFileURL(process.argv[1] + "/" + name).href); try { value = h(); value = value?.next === undefined ? shown(value) : shown(value.next().value) } catch (error) { value = "throws " + (error instanceof Error ? error.name : shown(error)) } value += " " + shown(left()) } catch (error) { value = error.name }
+    try { const { h, left } = await import(pathToFileURL(process.argv[1] + "/" + name).href); try { value = await h(); value = value?.next === undefined ? shown(value) : shown((await value.next()).value) } catch (error) { value = "throws " + (error instanceof Error ? error.name : shown(error)) } value += " " + shown(left()) } catch (error) { value = error.name }
     given[name.slice(1, -3)] = value
   }
   console.log(JSON.stringify(given))`
 
 /** The programs that run as another one and are not refused, those that run as the source means and are refused, and how many run as another one. One
  * that TypeScript refuses is not asked about. */
-function differences(asked: readonly string[]): { readonly missed: readonly string[]; readonly refused: readonly string[]; readonly others: number } {
+function differences(asked: readonly string[], options: object = {}): { readonly missed: readonly string[]; readonly refused: readonly string[]; readonly others: number } {
   const root = mkdtempSync(join(tmpdir(), "tsl-another-"))
   directories.push(root)
   writeFileSync(join(root, "package.json"), '{ "type": "module" }')
-  const compilerOptions = { target: "es2024", module: "esnext", moduleResolution: "bundler", strict: true, types: [], rootDir: ".", outDir: "out" }
+  const compilerOptions = { target: "es2024", module: "esnext", moduleResolution: "bundler", strict: true, types: [], rootDir: ".", outDir: "out", ...options }
   const whole = (text: string): string => `${HEAD}${text}\nexport const left = (): any => [x, y, o.q]\nvoid [C, g, n]\n`
   const refusals = (texts: readonly string[], config: string): ReadonlyMap<number, string> => {
     texts.forEach((text, index) => writeFileSync(join(root, `p${index}.ts`), whole(text)))
@@ -64,6 +64,8 @@ function differences(asked: readonly string[]): { readonly missed: readonly stri
   expect([...new Set(ours.values())].filter((code) => code !== "TSL-E015")).toEqual([])
   expect(programs.length).toBeGreaterThan(asked.length * 0.6)
   runCommand(process.execPath, [TSC, "-p", root])
+  // Node takes every form of an assertion out but this one.
+  programs.forEach((text, index) => writeFileSync(join(root, `p${index}.ts`), whole(text).replaceAll("<any>", "     ")))
   const run = (directory: string): Readonly<Record<string, string>> => JSON.parse(runCommand(process.execPath, ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", RUN, directory]).stdout) as Record<string, string>
   const [meant, written] = [run(root), run(join(root, "out"))]
   const isOther = (index: number): boolean => meant[index] !== written[index]
@@ -79,7 +81,7 @@ const VALUES = [
   "x", "-x", "+x", "--x", "++x", "- -x", "- --x", "-x!", "x--", "!x", "~x", "typeof x", "-1", "1", "1.5", "'s'", "`t`", "/a/g", "x + 1", "x ** 2", "x ?? y", "x || y", "x < y", "(x, y)", "(x ? x : y)", "(-x)", "o.q", "-o.q", "o?.q", "n?.q", "n?.q.r", "g()", "n?.()", "o.m()",
   "o.m", "new C()", "(() => 1)", "(z => z)", "(function () { return 1 })", "{ q: 1 }", "[x]", "null", "undefined",
 ]
-const ASSERTIONS: ReadonlyArray<(value: string) => string> = [(value) => `(${value} as any)`, (value) => `(${value} satisfies any)`, (value) => `((${value}) as any)`, (value) => `((${value} as any) as any)`, (value) => `(${value} as any)!`]
+const ASSERTIONS: ReadonlyArray<(value: string) => string> = [(value) => `(${value} as any)`, (value) => `(${value} satisfies any)`, (value) => `((${value}) as any)`, (value) => `((${value} as any) as any)`, (value) => `(${value} as any)!`, (value) => `(<any>${value})`]
 const returned = (text: string): string => `export function h(): any { return ${text} }`
 
 describe("the parentheses of an assertion are gone, and the program is refused exactly when it is another one", () => {
@@ -97,15 +99,27 @@ describe("the parentheses of an assertion are gone, and the program is refused e
 
   it("what stands first in a statement", () => {
     const FIRST = ["class {}", "class K {}", "class K { static q = 1 }", "function () {}", "function k() {}", "{}", "{ q: 1 }", "() => 1", "async () => 1"]
-    const AFTER = [".q", "?.q", ".q = 1", "('a')", "\n(1)", "\n[0]", ", 1"]
+    const AFTER = [".q", "?.q", ".q = 1", "('a')", "\n(1)", "\n[0]", ", 1", ""]
     const programs = FIRST.flatMap((first) => AFTER.flatMap((after) => ASSERTIONS.filter((_, index) => index !== 2).map((assertion) => `export function h(): any { ;${assertion(first)}${after}; return x }`)))
     const { missed, refused, others } = differences(programs)
-    // The name of a class with nothing but an index or a comma behind it: the value is the same, and the program is not.
+    // A class with a name is a declaration then, and the program another one, also where the value is the same.
     expect({ missed, refused: refused.filter((text) => !/class K/.test(text)) }).toEqual({ missed: [], refused: [] })
     expect(others).toBeGreaterThan(20)
   })
 
-  it("a comment in the parentheses, behind `return`, `yield` and `throw`", () => {
+  it.each([{}, { removeComments: true }, { target: "es2016" }])("a comment between two signs: %j", (options) => {
+    const COMMENTS = ["", " ", "/* a */", "/*! a */", "/* a\n */", "// a\n"]
+    const OVER: ReadonlyArray<(value: string, comment: string) => string> = [
+      (value, comment) => `(${comment} ${value} as any)`, (value, comment) => `${comment} (${value} as any)`, (value, comment) => `(<any>${comment} ${value})`, (value, comment) => `((${comment} ${value}) as any)`, (value, comment) => `(${comment} (${value} as any) as any)`,
+      (value, comment) => `((${comment} ${value} as any) as any)`, (value, comment) => `(${value} as any ${comment})`, (value, comment) => `(${comment} ${value})`, (value, comment) => `(${value} ${comment} as any)`,
+    ]
+    const programs = ["-", "+", "!", "x -", "x +"].flatMap((sign) => ["-x", "+x", "--x", "++x", "x"].flatMap((value) => OVER.flatMap((over) => COMMENTS.map((comment) => returned(`${sign}${over(value, comment)}`)))))
+    const { missed, refused, others } = differences(programs, options)
+    expect({ missed, refused }).toEqual({ missed: [], refused: [] })
+    expect(others).toBeGreaterThan(50)
+  })
+
+  it.each([{}, { removeComments: true }, { target: "es2017" }, { target: "es2016" }])("a comment in the parentheses, behind `return`, `yield` and `throw`: %j", (options) => {
     const COMMENTS: ReadonlyArray<(value: string) => string> = [
       (value) => `(/* a\n */ ${value} as any)`, (value) => `(/* a */ ${value} as any)`, (value) => `(/* a */\n ${value} as any)`, (value) => `(\n/* a */ ${value} as any)`, (value) => `(// a\n ${value} as any)`, (value) => `(/* a\n */ // b\n ${value} as any)`,
       (value) => `(/* a */ /* b\n */ ${value} satisfies any)`, (value) => `((/* a\n */ ${value}) as any)`, (value) => `(/* a\n */ (${value}) as any)`, (value) => `(/* a\n */ (/* b */ ${value} as any) as any)`, (value) => `(/* a */ (/* b\n */ ${value} as any) as any)`,
@@ -114,12 +128,17 @@ describe("the parentheses of an assertion are gone, and the program is refused e
     const BEHIND: ReadonlyArray<(value: string) => string> = [
       (value) => returned(value), (value) => returned(`${value} + 1`), (value) => returned(`${value}.q + 1`), (value) => returned(`${value} ? 1 : 2`), (value) => returned(`[${value}]`), (value) => returned(`1 + ${value}`), (value) => returned(`(${value} + 1 as any)`), (value) => returned(`${value}?.q + 1`),
       (value) => returned(`(${value})`), (value) => `export function h(): any { throw ${value} }`, (value) => `export function h(): any { throw ${value} + 1 }`, (value) => `export function* h(): any { yield ${value} }`, (value) => `export const h = (): any => ${value}`, (value) => `export function h(): any { x = ${value}; return }`,
+      (value) => `export const h = async (): Promise<any> => ${value}`, (value) => `export const h = async (): Promise<any> => ${value} + 1`, (value) => `export async function h(): Promise<any> { return await ${value} }`, (value) => `export async function h(): Promise<any> { const r = await ${value}; return r }`,
+      (value) => `export async function* h(): any { yield ${value} }`, (value) => `export async function* h(): any { return ${value} }`, (value) => `export async function* h(): any { const r = await ${value}; yield r }`, (value) => `export async function* h(): any { throw ${value} }`,
+      (value) => `export function* h(): any { yield* [${value}] }`, (value) => `export function* h(): any { const r = (q: any) => { return ${value} }; yield r(1) }`, (value) => `export async function* h(): any { const r = async () => ${value}; yield await r() }`,
     ]
     const IN_THEM = ["x", "-x", "x + 1", "o.q", "o?.q", "o.m()", "{ q: 1 }", "`t`", "new C()", "(x)", "(z: any) => z"]
     const programs = BEHIND.flatMap((behind) => COMMENTS.flatMap((comment) => IN_THEM.map((value) => behind(comment(value)))))
-    const { missed, refused, others } = differences(programs)
-    expect({ missed, refused }).toEqual({ missed: [], refused: [] })
-    expect(others).toBeGreaterThan(300)
+    const { missed, refused, others } = differences([...programs, ...COMMENTS.map((comment) => `export function* h(): any { yield* ${comment("[x]")} }`)], options)
+    // For a target below ES2020 the compiler makes a test of a `?.`, with parentheses of its own around what it asks.
+    expect({ missed, refused: Object.hasOwn(options, "target") ? refused.filter((text) => !text.includes("?.")) : refused }).toEqual({ missed: [], refused: [] })
+    if (Object.hasOwn(options, "removeComments")) expect(others).toBe(0)
+    else expect(others).toBeGreaterThan(300)
   })
 })
 

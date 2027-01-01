@@ -3,7 +3,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { fieldsDefined } from "./compiler-options.ts"
 import { hasValue } from "./declared-twice.ts"
 import { exactLiteralText } from "./literal-text.ts"
-import { hasModifier, isFunctionLike, isWrapper, same, textOf } from "./lower/syntax-shape.ts"
+import { hasModifier, isFunctionLike, isWrapper, same, standsFirst, textOf } from "./lower/syntax-shape.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { SyntaxKind, bindingKind, isTypeNode } from "./tsapi.ts"
 
@@ -24,13 +24,13 @@ export interface UnreadSyntax {
   readonly isOther?: true
 }
 
-type Options = { readonly target?: number; readonly experimentalDecorators?: boolean }
+type Options = { readonly target?: number; readonly experimentalDecorators?: boolean; readonly removeComments?: boolean }
 
 interface Form extends Omit<UnreadSyntax, "node"> {
   /** The text that every use of the form holds. */
   readonly text: RegExp
   /** @param isEsModule Node reads the file, or what the compiler makes of it, as an ES module. */
-  readonly is: (node: Node, isEsModule: boolean) => boolean
+  readonly is: (node: Node, isEsModule: boolean, options: Options) => boolean
   /** The compiler leaves the form in the JavaScript. */
   readonly stays: (options: Options) => boolean
 }
@@ -104,14 +104,16 @@ const isDropped = (node: Node): boolean => isWrapper(node) || node.kind === Synt
 
 const signOf = (node: Node): SyntaxKind | undefined => (node.kind === SyntaxKind.PrefixUnaryExpression ? (node as Node & { readonly operator: SyntaxKind }).operator : undefined)
 /** `-(-x as T)` is `--x` in the JavaScript. */
-function isSignBeforeSign(node: Node): boolean {
+function isSignBeforeSign(node: Node, { removeComments }: Options): boolean {
   const sign = signOf(node)
   if (sign !== SyntaxKind.MinusToken && sign !== SyntaxKind.PlusToken) return false
   const { operand } = node as Node & { readonly operand: Node }
   const { node: signed, isInParentheses } = withoutTypes(operand)
   if (isInParentheses || same(signed, operand)) return false
   const inner = signOf(signed)
-  if (commentsBefore(operand)?.includes("/*") !== false) return false
+  // A comment between the two stays there and keeps them apart.
+  const between = (node.getSourceFile() as SourceFile).text.slice(node.getStart() + 1, operand.getStart()) + (commentsBefore(operand) ?? "//")
+  if (removeComments !== true && /\/[/*]/.test(between)) return false
   return inner === sign || inner === (sign === SyntaxKind.MinusToken ? SyntaxKind.MinusMinusToken : SyntaxKind.PlusPlusToken)
 }
 
@@ -137,7 +139,7 @@ function startsOnNextLine(expression: Node): boolean {
     if (/\/\*(?:(?!\*\/)[^\n\r\u2028\u2029])*[\n\r\u2028\u2029]/.test(comments)) return true
     const { node, isInParentheses } = withoutTypes(at)
     const first: Node | undefined = isInParentheses ? undefined : node.forEachChild((child) => child)
-    if (first === undefined || first.getStart() !== node.getStart()) return false
+    if (first === undefined || !standsFirst(first, node)) return false
     // Before a `.` or a call the compiler gives most of them parentheses of its own, and a chain with `?.` where the next link has none.
     const inner = withoutTypes(first)
     const endsChain = isDropped(first) && isInOptionalChain(inner.node) && (node as Node & { readonly questionDotToken?: Node }).questionDotToken === undefined
@@ -151,22 +153,43 @@ const STANDS_FIRST: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.BigIntLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateExpression, SyntaxKind.RegularExpressionLiteral, SyntaxKind.ArrayLiteralExpression,
   SyntaxKind.ObjectLiteralExpression, SyntaxKind.FunctionExpression, SyntaxKind.ClassExpression, SyntaxKind.NewExpression, SyntaxKind.MetaProperty, SyntaxKind.NonNullExpression,
 ])
-const TAKES_NO_NEXT_LINE: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ReturnStatement, SyntaxKind.YieldExpression, SyntaxKind.ThrowStatement])
+const ES2017 = 4
+const ES2018 = 5
+/** What stands behind a `return`, a `yield` or a `throw` of the JavaScript, which take nothing from the next line. For a target below ES2017 the compiler
+ * writes a `yield` for an `await`, and a `return` for the body of an async arrow function. Below ES2018 it gives a call what an async generator gives. */
+function behindAWordOfTheLine(node: Node, { target = Infinity }: Options): Node | undefined {
+  const { expression, asteriskToken, body } = node as Node & { readonly expression?: Node; readonly asteriskToken?: Node; readonly body?: Node }
+  switch (node.kind) {
+    case SyntaxKind.ThrowStatement:
+      return expression
+    case SyntaxKind.ReturnStatement:
+      return target < ES2018 && isInAsyncGenerator(node) ? undefined : expression
+    case SyntaxKind.YieldExpression:
+      return asteriskToken !== undefined || (target < ES2018 && isInAsyncGenerator(node)) ? undefined : expression
+    case SyntaxKind.AwaitExpression:
+      return target < ES2017 && !isInAsyncGenerator(node) ? expression : undefined
+    case SyntaxKind.ArrowFunction:
+      return target < ES2017 && hasModifier(node, SyntaxKind.AsyncKeyword) && body?.kind !== SyntaxKind.Block ? body : undefined
+    default:
+      return undefined
+  }
+}
+function isInAsyncGenerator(node: Node): boolean {
+  let at = node.parent
+  while (!isFunctionLike(at) && at.parent !== undefined) at = at.parent
+  return hasModifier(at, SyntaxKind.AsyncKeyword) && (at as Node & { readonly asteriskToken?: Node }).asteriskToken !== undefined
+}
 
 /** A class that is no declaration in the source and stands first in a statement of the JavaScript, where the compiler sets no parentheses. */
 function isClassFirst(node: Node): boolean {
   if (node.kind !== SyntaxKind.ClassExpression) return false
   let at = node
-  let isAlone = true
   for (; at.parent.kind !== SyntaxKind.ExpressionStatement; at = at.parent) {
     if (isWrapper(at.parent)) {
       if (staysInJavaScript(at.parent)) return false
-    } else if (at.parent.getStart() === at.getStart()) isAlone = false
-    else return false
+    } else if (!standsFirst(at, at.parent)) return false
   }
-  // With a name and nothing behind it, it is a declaration there.
-  const holder = at.parent.parent
-  return !(isAlone && (node as Node & { readonly name?: Node }).name !== undefined && !BODIES.has(holder.kind) && holder.kind !== SyntaxKind.LabeledStatement)
+  return true
 }
 
 function isInOptionalChain(link: Node): boolean {
@@ -215,20 +238,20 @@ const FORMS: readonly Form[] = [
   {
     what: "a second sign under an assertion, which becomes `--` or `++`",
     hint: "Leave the assertion out, or give the value a name first.",
-    text: /[-+]\s*[(<]/,
-    is: isSignBeforeSign,
+    text: /[-+]\s*[(</]/,
+    is: (node, _, options) => isSignBeforeSign(node, options),
     stays: always,
     isOther: true,
   },
   {
     what: "a comment of several lines under an assertion behind `return`, `yield` or `throw`, which then end before the value",
     hint: "Put the comment above the statement, or write it with `//`.",
-    text: /\b(?:return|yield|throw)\b/,
-    is: (node) => {
-      const { expression } = node as Node & { readonly expression?: Node }
-      return TAKES_NO_NEXT_LINE.has(node.kind) && expression !== undefined && startsOnNextLine(expression)
+    text: /\b(?:return|yield|throw|async|await)\b/,
+    is: (node, _, options) => {
+      const value = behindAWordOfTheLine(node, options)
+      return value !== undefined && startsOnNextLine(value)
     },
-    stays: always,
+    stays: ({ removeComments }) => removeComments !== true,
     isOther: true,
   },
   {
@@ -300,7 +323,7 @@ function isNewPattern(literal: string): boolean {
 export function unreadSyntax(file: SourceFile, options: object, isEsModule: boolean): ReadonlyArray<UnreadSyntax> {
   return FORMS.flatMap(({ text, is, stays, ...said }) => {
     if (!stays(options)) return []
-    const node = firstOf(file, text, (each) => is(each, isEsModule))
+    const node = firstOf(file, text, (each) => is(each, isEsModule, options))
     return node === undefined ? [] : [{ node, ...said }]
   })
 }
