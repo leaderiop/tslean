@@ -13,25 +13,74 @@ export const BUILT = `${BUILD}/lib/lean`
 
 export const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() === true
 
-const MASK = (1n << 64n) - 1n
-const FACTOR = 0xc6a4a7935bd1e995n
-const times = (a: bigint): bigint => (a * FACTOR) & MASK
-const turned = (a: bigint): bigint => a ^ (a >> 47n)
+/** The factor of the hash below, 0xc6a4a7935bd1e995, in two halves of 32 bits. */
+const FACTOR_HIGH = 0xc6a4a793 | 0
+const FACTOR_LOW = 0x5bd1e995
+
+/** The upper 32 bits of the product of two numbers of 32 bits without a sign. */
+function upperOfProduct(a: number, b: number): number {
+  const [aLow, aHigh, bLow, bHigh] = [a & 0xffff, a >>> 16, b & 0xffff, b >>> 16]
+  const middle = aHigh * bLow + ((aLow * bLow) >>> 16)
+  const other = aLow * bHigh + (middle & 0xffff)
+  return (aHigh * bHigh + (middle >>> 16) + (other >>> 16)) | 0
+}
 
 /** What Lake calls a file of these bytes in the trace of the build that made it (`Lake.Hash.ofByteArray`): MurmurHash64A with the
- * seed 11, mixed with 1723. It finds damage and stray changes. Whoever wants another file with the same hash can make one. */
+ * seed 11, mixed with 1723. It finds damage and stray changes. Whoever wants another file with the same hash can make one.
+ *
+ * A number of 64 bits is two halves here, `high` and `low`: with `BigInt` the files behind an oracle took three seconds at each start
+ * (T-P6-808). `lake-hash.test.ts` has that form and compares the two. */
 export function lakeHash(bytes: Uint8Array): string {
   const whole = bytes.length - (bytes.length % 8)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  let h = 11n ^ times(BigInt(bytes.length))
-  for (let i = 0; i < whole; i += 8) h = times(h ^ times(turned(times(view.getBigUint64(i, true)))))
-  if (whole < bytes.length) {
-    let rest = 0n
-    for (let i = whole; i < bytes.length; i++) rest |= BigInt(bytes[i]!) << BigInt(8 * (i - whole))
-    h = times(h ^ rest)
+  let high = 0
+  let low = 0
+  const times = (): void => {
+    high = (upperOfProduct(low, FACTOR_LOW) + Math.imul(low, FACTOR_HIGH) + Math.imul(high, FACTOR_LOW)) | 0
+    low = Math.imul(low, FACTOR_LOW)
   }
-  h = turned(times(turned(h)))
-  return times(1723n ^ turned(times(h)) ^ FACTOR).toString(16).padStart(16, "0")
+  /** `x ^ (x >> 47)` */
+  const turn = (): void => {
+    low ^= high >>> 15
+  }
+  low = bytes.length | 0
+  high = Math.floor(bytes.length / 2 ** 32) | 0
+  times()
+  low ^= 11
+  let [hashHigh, hashLow] = [high, low]
+  for (let i = 0; i < whole; i += 8) {
+    low = view.getInt32(i, true)
+    high = view.getInt32(i + 4, true)
+    times()
+    turn()
+    times()
+    high ^= hashHigh
+    low ^= hashLow
+    times()
+    hashHigh = high
+    hashLow = low
+  }
+  if (whole < bytes.length) {
+    high = 0
+    low = 0
+    for (let i = whole; i < bytes.length; i++) {
+      const at = i - whole
+      if (at < 4) low |= bytes[i]! << (8 * at)
+      else high |= bytes[i]! << (8 * (at - 4))
+    }
+    high ^= hashHigh
+    low ^= hashLow
+    times()
+  }
+  turn()
+  times()
+  turn()
+  times()
+  turn()
+  low ^= 1723 ^ FACTOR_LOW
+  high ^= FACTOR_HIGH
+  times()
+  return [high, low].map((half) => (half >>> 0).toString(16).padStart(8, "0")).join("")
 }
 
 /** The trace of a build: what it made, and from what. `null` where there is none that can be read. */

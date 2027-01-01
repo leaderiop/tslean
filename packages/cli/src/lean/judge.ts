@@ -2,7 +2,7 @@
  * introspection. Each takes the toolchain to ask, so none of them is loaded to start Lean. */
 export { auditLibrary, formatAuditFinding, withFindings } from "./audit.ts"
 export type { LeanAudit, LeanAuditFinding } from "./audit.ts"
-export { alteredLine, alteredModules } from "./built.ts"
+export { alteredLine, alteredModules, lakeHash } from "./built.ts"
 export { changedFiles, misplacedModules, workspaceMarks } from "./compiled.ts"
 export type { FileMarks } from "./compiled.ts"
 export { JUDGE, compiledJudge, judgeBuilt, withCompiledJudge, withJudge } from "./judge-library.ts"

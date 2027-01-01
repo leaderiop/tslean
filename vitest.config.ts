@@ -143,6 +143,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/walled-build-twice.test.ts",
   "packages/cli/test/walled-build-without.test.ts",
   "packages/cli/test/kept-library.test.ts",
+  "packages/cli/test/lake-hash.test.ts",
   "packages/cli/test/lean-wall-reach.test.ts",
   "packages/cli/test/lean-wall.test.ts",
   "packages/cli/test/theorem-notes-on-screen.test.ts",
