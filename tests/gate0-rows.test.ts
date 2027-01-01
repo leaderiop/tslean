@@ -3,7 +3,7 @@
  * and a set that are there. No check runs the study itself: T-P6-316 does.
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import * as rows from "./fixtures/gate0/rows.mjs"
@@ -38,6 +38,16 @@ describe("the study for gate 0", () => {
     ["an exception", { EXCEPTIONS: [{ set: "programs3", decl: "v:f20-cls.ts#GONE", why: "" }] }, ["programs3: f20-cls.ts has no GONE"]],
   ])("says that %s is not there", (_, wrong, said) => {
     expect(notThere(wrong)).toEqual(said)
+  })
+
+  it("finds the types that a project names", () => {
+    const named = readdirSync(path.join(STUDY, "theorems")).flatMap((project) => {
+      const file = path.join(STUDY, "theorems", project, "tsconfig.json")
+      const { compilerOptions }: { compilerOptions: { typeRoots?: string[] } } = JSON.parse(readFileSync(file, "utf8"))
+      return (compilerOptions.typeRoots ?? []).map((root) => path.resolve(path.dirname(file), root))
+    })
+    expect(named.length).toBeGreaterThan(0)
+    expect(named.filter((root) => !existsSync(root))).toEqual([])
   })
 
   it("has no file that vitest would take for a test", () => {
