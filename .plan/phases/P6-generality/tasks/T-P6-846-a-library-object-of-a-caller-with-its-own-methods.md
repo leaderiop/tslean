@@ -12,7 +12,12 @@ depends_on: [T-P6-843]
 human_gate: null
 touches:
   - docs/getting-started.md
-  - "packages/front/src/ownership/**"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/src/ownership/library-object.ts"
+  - "packages/front/src/ownership/made-by-program.ts"
+  - "packages/front/src/ownership/realm.ts"
+  - "packages/front/src/ownership/value-kind.ts"
+  - "packages/front/src/no-prototype.ts"
   - "packages/front/src/extract.ts"
   - "packages/front/test/library-object-kind.test.ts"
   - "packages/front/test/fixtures/library-object-kind/**"
