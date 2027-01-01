@@ -9,6 +9,8 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.661 | 2027-01-01 | [CCR-EL-823](changes/CCR-EL-823.md) | T-P6-673 | components/005-tsir-v0, components/008-tsl-diagnostics | |
+| 1.660 | 2027-01-01 | [CCR-EL-815](changes/CCR-EL-815.md) | T-P6-805 | components/011-effect-adapter, components/001-effect-adapter-matrix | |
 | 1.659 | 2027-01-01 | [CCR-EL-817](changes/CCR-EL-817.md) | T-P6-236 | components/008-tsl-diagnostics | |
 | 1.658 | 2027-01-01 | [CCR-EL-816](changes/CCR-EL-816.md) | T-P6-230 | components/008-tsl-diagnostics | |
 | 1.657 | 2027-01-01 | [CCR-EL-827](changes/CCR-EL-827.md) | T-P6-502 | process/definitions-of-done | |

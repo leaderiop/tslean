@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 142 |
-| `claimed` | 14 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
-| `review` | 2 |
-| `done` | 1130 |
+| `review` | 0 |
+| `done` | 1134 |
 | `dropped` | 37 |
 | **total** | **1341** |
 
@@ -1144,7 +1144,7 @@ Sizes: S = 642, M = 537, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-670](phases/P6-generality/tasks/T-P6-670-the-generators-of-a-stack-hold-one-slot-together.md) | The generators that a stack asks for hold one slot together, from the first to the last | process | S | ★ | T-P6-662 |  | `done` | obj-O3 |
 | [T-P6-671](phases/P6-generality/tasks/T-P6-671-the-comparison-with-node-says-no-result.md) | A TypeScript server that ends under the comparison with Node stops the generality census | process | S |  | T-P6-314, T-P6-632, T-P6-625 |  | `done` | obj-O7-rev-421 |
 | [T-P6-672](phases/P6-generality/tasks/T-P6-672-a-library-type-of-several-arguments-is-written-once.md) | A library type with several arguments is written once and walked once, as a tuple is | front | M |  | T-P6-665 |  | `done` | obj-O7 |
-| [T-P6-673](phases/P6-generality/tasks/T-P6-673-a-javascript-file-that-loads-the-project.md) | A JavaScript file behind a declaration of the project that loads a file of the project refuses the state there | front | M |  | T-P6-521 |  | `claimed` | obj-O7 |
+| [T-P6-673](phases/P6-generality/tasks/T-P6-673-a-javascript-file-that-loads-the-project.md) | A JavaScript file behind a declaration of the project that loads a file of the project refuses the state there | front | M |  | T-P6-521 |  | `done` | obj-O7 |
 | [T-P6-674](phases/P6-generality/tasks/T-P6-674-our-own-packages-are-in-no-count.md) | Our own packages open as projects of their own, so that a count of programs has our own code in it | front | S |  | — |  | `done` | obj-O6 |
 | [T-P6-675](phases/P6-generality/tasks/T-P6-675-a-gate-row-asks-the-clock-of-the-files.md) | The rows of the gate that look at a time ask the clock that the gate asks | process | S |  | T-P6-668 |  | `done` | obj-O6 |
 | [T-P6-676](phases/P6-generality/tasks/T-P6-676-the-store-of-builds-asks-one-clock.md) | The store of builds tells the age of a folder by the clock of the files, so a run never removes its own | process | S |  | T-P6-636 |  | `done` | obj-O7 |
@@ -1275,7 +1275,7 @@ Sizes: S = 642, M = 537, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-802](phases/P6-generality/tasks/T-P6-802-a-schema-constant-that-hides-a-failed-load.md) | A constant that only carries a schema can hide that its module fails to load: an import cycle, a schema that Effect refuses to make, a getter or an iterator that the type hides | front | M | ★ | T-P6-801 |  | `done` | obj-O5 |
 | [T-P6-803](phases/P6-generality/tasks/T-P6-803-a-type-of-effect-that-we-do-not-model.md) | A type that the package `effect` declares and that we do not model counts as known: a type predicate in it is named by no assumption | front | S | ★ | T-P6-288, T-P6-801 |  | `done` | obj-O7-rev-421 |
 | [T-P6-804](phases/P6-generality/tasks/T-P6-804-the-installed-effect-is-named.md) | No assumption says that the installed `effect` behaves like the release that our rows were written for: a fork whose `map` ignores its function is extracted with the normal rows | front | M | ★ | T-P6-802, T-P6-803 |  | `done` | obj-O6 |
-| [T-P6-805](phases/P6-generality/tasks/T-P6-805-effect-4-1-2-is-compared-with-our-rows.md) | effect 4.1.2, which qadi uses, was never compared with our rows: of the 62 core files of 4.0.0-rc.117, 49 have other content there | front | M | ★ | T-P6-804, T-P6-806 |  | `claimed` | obj-O9 |
+| [T-P6-805](phases/P6-generality/tasks/T-P6-805-effect-4-1-2-is-compared-with-our-rows.md) | effect 4.1.2, which qadi uses, was never compared with our rows: of the 62 core files of 4.0.0-rc.117, 49 have other content there | front | M | ★ | T-P6-804, T-P6-806 |  | `done` | obj-O9 |
 | [T-P6-806](phases/P6-generality/tasks/T-P6-806-a-schema-that-one-release-of-effect-refuses.md) | A schema constant is accepted without a code although one release of Effect refuses its limit or its text, or gives another text than its type says | front | M | ★ | T-P6-802 |  | `done` | obj-O9 |
 | [T-P6-807](phases/P6-generality/tasks/T-P6-807-a-brand-of-effect-is-recognised-by-the-adapter.md) | A brand of Effect is recognised by a file path: not from a folder of another name, and from a release that we do not support too | front | S | ★ | T-P6-803 |  | `done` | obj-O7-rev-421 |
 | [T-P6-808](phases/P6-generality/tasks/T-P6-808-three-answers-computed-more-cheaply.md) | Three places compute the same answer with much less processor time | process | M | ★ | — |  | `done` | obj-O3 |
@@ -1285,9 +1285,9 @@ Sizes: S = 642, M = 537, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-812](phases/P6-generality/tasks/T-P6-812-a-new-object-of-a-class-is-not-exact-at-an-interface.md) | A new object of a class counts as one without further keys: a method or a getter that the class has is read through an interface, and Lean gives the value of an absent field | front | S | ★ | — |  | `done` | obj-O9 |
 | [T-P6-813](phases/P6-generality/tasks/T-P6-813-a-variant-leaves-the-getter-of-its-class-out.md) | A class with a getter is refused as a member of a union or of an intersection even where nobody reads the getter, while the class alone is accepted without it | front | M |  | T-P6-811, T-P6-812 |  | `claimed` | obj-O7-rev-421 |
 | [T-P6-814](phases/P6-generality/tasks/T-P6-814-tables-of-texts-without-pairs.md) | A Set or a Map of more than about 120 texts in a constant is refused, because Lean compares each text with all before it | translate | M |  | T-P6-236 |  | `claimed` | obj-O7 |
-| [T-P6-815](phases/P6-generality/tasks/T-P6-815-a-name-in-a-list-of-the-gate-runs-no-world.md) | A new name in a list of the gate runs only the tests that read the list | process | S | ★ | — |  | `review` | obj-O3 |
+| [T-P6-815](phases/P6-generality/tasks/T-P6-815-a-name-in-a-list-of-the-gate-runs-no-world.md) | A new name in a list of the gate runs only the tests that read the list | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-816](phases/P6-generality/tasks/T-P6-816-the-wall-is-tried-on-an-arm-runner.md) | The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall | process | S |  | T-P6-575 |  | `claimed` | obj-O9 |
-| [T-P6-817](phases/P6-generality/tasks/T-P6-817-a-green-complete-check-fills-the-net.md) | A green complete check fills the net, so main reuses again for 36 hours | process | S | ★ | — |  | `review` | obj-O3 |
+| [T-P6-817](phases/P6-generality/tasks/T-P6-817-a-green-complete-check-fills-the-net.md) | A green complete check fills the net, so main reuses again for 36 hours | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-818](phases/P6-generality/tasks/T-P6-818-tables-of-numbers-without-pairs.md) | A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it | translate | M |  | T-P6-814 |  | `claimed` | obj-O7 |
 | [T-P6-819](phases/P6-generality/tasks/T-P6-819-effect-4-2-3-is-compared-with-our-rows.md) | effect 4.2.3 is pinned as a release that was compared with our rows | front | S |  | T-P6-805 |  | `todo` | — |
 | [T-P6-820](phases/P6-generality/tasks/T-P6-820-long-texts-and-a-repeated-number.md) | A text of more than 7046 units with a lone surrogate, and a very long plain text, are accepted and Lean rejects them; one number 2000 times in a Set takes longer than the budget promises | translate | M |  | T-P6-818 |  | `claimed` | obj-O7 |
