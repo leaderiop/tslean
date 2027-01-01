@@ -3,7 +3,7 @@ id: T-P6-820
 title: "A text of more than 7046 units with a lone surrogate, and a very long plain text, are accepted and Lean rejects them; one number 2000 times in a Set takes longer than the budget promises"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2027-01-01T10:58Z
 size: M
@@ -72,3 +72,15 @@ No text that the translator accepts is rejected by Lean for its length, and a `S
 It changes `lean/`, so it lands with other work on `lean/`. The round of T-P6-814 and T-P6-818 does not wait for it.
 
 ## Handoff
+
+### 2027-01-01T13:16Z · obj-O7 · claimed → review (head 5eebc6cb4, five commits on 11c08ca94)
+- **Did.** A text of more than 1000 list elements is written in lists that are functions of their own (`TsLean.List.ofPieces`). `JsSet.addM` decides before it goes on, with `addM_eq`. CCR-EL-835.
+- **One count for all that a definition builds.** Lean's code generator ends at some 3700 elements that ONE definition builds, whatever they belong to: measured in a call, a record, a list, a comparison and a joined text. `literal-size.ts#BUILT_WHOLE` is 1800, and the threshold of T-P6-741 (a weight of 600, three elements each) is derived from it. In a definition that builds more, each long text is a `TsLean.piece`, and a concatenation is in pieces of at most 256 parts. No new name in Lean.
+- **Tags.** A tag or another constant of a type of more than 64 bytes is a piece wherever it is written (`unions.ts#tagTerm`): a codec has every tag of a type in one definition, and ten of 4000 bytes ended Lean there.
+- **Lost, and accepted by the coordinator and the reviewer:** a text with a lone surrogate of 6001 to 7046 units is refused, though Lean took it; so is a list past the new weight whose texts are mostly the same.
+- **Limits that stay:** a union with 40 tags of 7990 bytes runs out of heartbeats in `tsTag`, on main too. The price of a fraction, 3 elements, is an estimate: 590 in a constant beside each other pass.
+- **Mutants by hand:** 11 of the count, all killed after one new row, with a control that passes. The codec row fails with the old tag term. None of the edits in `emit.ts`, `str-concat.ts` and `flat-chains.ts`.
+- **Run:** `long-text-that-no-run-reads` (8), static-steps and source-readers at 5eebc6cb4. Corpus (161), goldens (54) and six files of codecs and shared types (126 tests) on the code of 499bb4ed6. The seven older files of texts and literals at 165db3ea8 or just before its commit, so before the tags were changed.
+- **Not run by me:** the whole suites, and no Lean on a head joined with T-P6-450. Landing place 2 runs the Lean build and the censuses on that join.
+- **Places that write a tag without a row for a long one:** `narrowedRecord`, `element-narrowing.ts`, `expr/tags.ts`, `chosenVariant`, `external-operands.ts`. Nobody has tried the last one with a long tag.
+- **Review** (a7fb9eca0ca867727): three rounds, each with a program that Lean refused: several long texts in one definition, texts that other constants read, the codec of an `as const` record. Yes to 5eebc6cb4 with no open finding.

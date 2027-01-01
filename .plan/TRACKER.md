@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 141 |
-| `claimed` | 14 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
-| `review` | 1 |
+| `review` | 2 |
 | `done` | 1138 |
 | `dropped` | 37 |
 | **total** | **1347** |
@@ -1290,7 +1290,7 @@ Sizes: S = 645, M = 539, L = 163 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-817](phases/P6-generality/tasks/T-P6-817-a-green-complete-check-fills-the-net.md) | A green complete check fills the net, so main reuses again for 36 hours | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-818](phases/P6-generality/tasks/T-P6-818-tables-of-numbers-without-pairs.md) | A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it | translate | M |  | T-P6-814 |  | `done` | obj-O7 |
 | [T-P6-819](phases/P6-generality/tasks/T-P6-819-effect-4-2-3-is-compared-with-our-rows.md) | effect 4.2.3 is pinned as a release that was compared with our rows | front | S |  | T-P6-805 |  | `claimed` | obj-O9 |
-| [T-P6-820](phases/P6-generality/tasks/T-P6-820-long-texts-and-a-repeated-number.md) | A text of more than 7046 units with a lone surrogate, and a very long plain text, are accepted and Lean rejects them; one number 2000 times in a Set takes longer than the budget promises | translate | M |  | T-P6-818 |  | `claimed` | obj-O7 |
+| [T-P6-820](phases/P6-generality/tasks/T-P6-820-long-texts-and-a-repeated-number.md) | A text of more than 7046 units with a lone surrogate, and a very long plain text, are accepted and Lean rejects them; one number 2000 times in a Set takes longer than the budget promises | translate | M |  | T-P6-818 |  | `review` | obj-O7 |
 | [T-P6-821](phases/P6-generality/tasks/T-P6-821-syntax-that-node-does-not-read.md) | Syntax that Node does not read: a function beside a deferred import is accepted, and Node loads nothing of the file | front | M | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-822](phases/P6-generality/tasks/T-P6-822-dear-tests-read-each-file-once-and-have-a-key.md) | Dear tests look at each file once | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-823](phases/P6-generality/tasks/T-P6-823-a-key-for-the-dear-tests-where-the-machine-cannot-change-them.md) | A key for the dear tests where the machine cannot change their result | process | S | ★ | — |  | `claimed` | obj-O3 |
