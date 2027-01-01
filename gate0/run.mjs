@@ -31,7 +31,7 @@ const js = path.join(out, "js")
 
 const tsc = path.join(repo, "node_modules/.bin/tsc")
 const t = (args) => { try { execFileSync(tsc, args, { cwd: repo, encoding: "utf8" }) } catch (e) { console.error(e.stdout); process.exit(2) } }
-t(["-p", path.join(sources, "tsconfig.calls.json"), "--pretty", "false"])
+if (fs.existsSync(path.join(sources, "tsconfig.calls.json"))) t(["-p", path.join(sources, "tsconfig.calls.json"), "--pretty", "false"])
 const extracted = await extractTypeValid(tsconfig, sources)
 const { program, declaredValues } = extracted
 t(["-p", tsconfig, "--noEmit", "false", "--outDir", js, "--rootDir", sources, "--module", "commonjs", "--moduleResolution", "bundler", "--rewriteRelativeImportExtensions", "true", "--target", "es2024", "--pretty", "false"])

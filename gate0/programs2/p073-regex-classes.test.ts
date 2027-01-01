@@ -1,0 +1,3 @@
+import * as p from "./p073-regex-classes.ts"
+const S = ["", "a", "Z", "_", " ", "\u00a0", "\ufeff", "\u180e", "\u2028", "\u0085", "\n", "\r", "ſ", "\u212a", "İ", "ı", "ß", "-", "+", ",", "AB", "😀", "\ud83d", "\ude00", "a😀b", "\0", "aab", "aabcc", "aabccc", "a{2}", "abac", "abcd", "baaabac", "aa", "one two", "a\nb\r\nc", "axxbx", "xx", "q@w.e", "a@b", "a b@c.d", "ÿ", "µ", "Μ", "μ"]
+for (const s of S) for (const f of [p.sp, p.nsp, p.ci, p.ciN, p.ciW, p.bnd, p.nbnd, p.ml, p.me, p.range, p.hex, p.ue, p.un, p.nu, p.cls, p.clsu, p.oct, p.quant, p.brace, p.neg, p.posl, p.star, p.greedy, p.emptyG, p.splitE, p.splitU, p.search, p.email]) f(s)
