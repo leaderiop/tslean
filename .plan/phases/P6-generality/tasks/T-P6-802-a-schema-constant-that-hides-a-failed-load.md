@@ -38,6 +38,7 @@ touches:
   - "tests/t-p5-08-adapter-boundary.test.ts"
   - "tests/import-layers.test.ts"
   - "vitest.config.ts"
+  - ".plan/reports/P6-open-task-uses/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
