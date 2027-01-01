@@ -3,7 +3,7 @@ id: T-P6-793
 title: "The report does not say that the keys of a `Record` from an assumed function must be in the order of JavaScript"
 phase: P6
 lane: evidence
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2026-12-31T20:38Z
 size: S
@@ -94,3 +94,10 @@ Real Lean, with a definition in place of the opaque constant: one that puts such
 - Not run: `packages/cli` whole; it comes from the landing place.
 - Found, not changed: `packages/translate/src/operations.ts` finds an operation of a service by `endsWith("/Context#Service.op")`. It is the same dependency hidden from the guard, and it deserves an open entry in the closed list too.
 - Open: nothing.
+
+### 2027-01-01T04:15Z · obj-O7-rev-421 (reviewer) · review → done (source 63e948a64, head 3b55a8689)
+- **Read:** the whole difference, source, tests and specs.
+- **Two findings on e853eb530, both repaired:** the sentence was missing where the theorem gives a function to one that calls it (`f m count`), and where it provides a service. A third point on b697a38f2: the model id of the service was spelled so that the guard of the core seams did not see it; it is an open entry now.
+- **Own probes on 63e948a64:** 149 small programs through `extractTypeValid`, `translate` and `keyOrders`. 53 are accepted and list the keys of an assumed object: the sentence is there in each. The others are refused or not emitted, and show nothing about the analysis. Writes through an alias that `roots` does not follow were all refused (TSL-E313, E314, E121, E107).
+- **Run:** `order-of-assumed-keys.test.ts` on 63e948a64, 46 of 46, with real Lean. The ten mutants and the checks on 2e53b138b are the author's results.
+- **Open for the landing:** `packages/cli` whole, and `pnpm check` (the sentinel, PROTOCOL §9.2).
