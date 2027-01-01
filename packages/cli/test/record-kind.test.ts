@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { beforeAll, describe, expect, it } from "vitest"
+import { readTsirGoldens } from "../src/corpus.ts"
+import { corpusFunctions } from "../src/pipeline/drt-corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import type { Report } from "./support/verify-run.ts"
@@ -91,4 +93,16 @@ describe("the kind of a value that a caller gives (T-P6-843)", () => {
     expect([refused["kindOfObject"]!(() => 0), refused["truth"]!("")]).toEqual(["function", 2])
     for (const name of ["kindOfObject", "truth"]) expect(report.declarations.find((d) => d.id === `v:b.ts#${name}`)?.extraction.status, name).toBe("refused")
   })
+})
+
+it("the comparison with Node keeps a record as it is for a function with the entry, and for one of Effect, whose worker makes no other kind (T-P6-843)", () => {
+  const repo = join(import.meta.dirname, "../../..")
+  const modules = readTsirGoldens(join(repo, "fixtures/golden/tsir")).modules.filter(({ path }) => path.startsWith("apps/"))
+  const { functions } = corpusFunctions(modules, join(repo, "fixtures"), { effects: "run" })
+  const kept = functions.filter((f) => f.kindsKept === true)
+  const named = kept.filter((f) => f.effect === undefined).map(({ key }) => key).sort()
+  expect(named).toEqual(["apps/field-path-project.ts#projectRec", "apps/simplify-policy.ts#flattenAllOf", "apps/simplify-policy.ts#flattenAnyOf", "apps/unknown-questions.ts#forgotten", "apps/unknown-questions.ts#plain"].map((key) => `v:${key}`))
+  const ofEffect = functions.filter((f) => f.effect !== undefined)
+  expect(ofEffect.length).toBeGreaterThan(5)
+  for (const f of ofEffect) expect(f.kindsKept, f.key).toBe(true)
 })

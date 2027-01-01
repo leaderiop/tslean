@@ -80,8 +80,8 @@ export interface DrtFunction {
    * entry assumes that it has none (`a:own-keys.<name>.<n>`, `a:prototype.<name>.<n>`). */
   readonly hiddenNames?: readonly string[]
   /** An entry of the report assumes of which kind a value is that is handed in (`a:realm.6.<name>.<n>`, T-P6-843), so no case hands in a function, a list or
-   * a text for a record or a dictionary. Absent: nothing is assumed. */
-  readonly kindAssumed?: true
+   * a text for a record or a dictionary. The worker of an Effect program makes none either. */
+  readonly kindsKept?: true
   /** The module export Node calls (the oracle entry's `exportName`): a monomorphized instance `f__<key>` is run through its
    * generic's export (`f`, or `default`; `tsir/0.11`, T-P4-17): the module exports no `f__<key>`, and type arguments are
    * erased, so the generic called with the instance's arguments is the instance. Absent: `name`. */

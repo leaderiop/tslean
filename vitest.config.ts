@@ -173,6 +173,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/declared-values.test.ts",
   "packages/drt/test/deep-values.test.ts",
   "packages/drt/test/one-throw.test.ts",
+  "packages/drt/test/other-kind.test.ts",
   "packages/drt/test/dropped-void-values.test.ts",
   "packages/drt/test/effect-gate.test.ts",
   "packages/drt/test/effect-oracle-port-data.test.ts",

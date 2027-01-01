@@ -43,7 +43,7 @@ describe("which records are handed in as another kind of value (T-P6-843)", () =
     const args = [codec.encode({ id: 1 }, record)]
     const asked = (more: object, index = 2) => calledWith({ name: "f", params: [record], mutatesParams: [], result: NUM, ...more }, { index, args } as unknown as DrtCase, codec)
     expect(asked({})).toMatchObject({ disguised: [{ of: { id: 1 }, as: "function" }], situations: expect.arrayContaining(["other-kind"]) })
-    for (const more of [{ kindAssumed: true }, { onObject: true }, { schemaDomains: [{}] }, { effect: {} }, { made: { args: 1 } }, { mutatesParams: [0] }, { callbacks: [{ param: 1, optional: true }] }]) expect(asked(more).disguised, JSON.stringify(more)).toBeUndefined()
+    for (const more of [{ kindsKept: true }, { onObject: true }, { schemaDomains: [{}] }, { made: { args: 1 } }, { mutatesParams: [0] }, { callbacks: [{ param: 1, optional: true }] }]) expect(asked(more).disguised, JSON.stringify(more)).toBeUndefined()
     for (const index of [0, 1, 3, 4]) expect(asked({}, index).disguised, String(index)).toBeUndefined()
   })
 })
