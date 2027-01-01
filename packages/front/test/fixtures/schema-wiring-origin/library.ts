@@ -78,7 +78,7 @@ export const evolvedTuple = S.Tuple([S.String]).mapElements(Tup.evolve([S.NullOr
 seen("evolvedTuple")
 export const evolvedFirst = S.Struct(St.evolve({ a: odd }, { a: S.NullOr }))
 seen("evolvedFirst")
-export const evolvedOuter = S.Struct(St.evolve({ a: S.NullOr })({ a: S.String }) as { a: S.NullOr<S.String> })
+export const evolvedOuter = S.Struct(St.evolve({ a: S.NullOr })(St.pick({ a: S.String }, ["a"])) as { a: S.NullOr<S.String> })
 seen("evolvedOuter")
 export const readByName = S.Literal(Fn.flow(St.get as (o: unknown, k: string) => (s: string) => string)(odd, "make")("abc"))
 seen("readByName")
