@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
 import { validateReport } from "../src/commands/verify.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
+import { JUDGE, mayBeMissing } from "../src/lean/judge.ts"
 import { givenText, neverLines, oneLine } from "../src/theorem-words.ts"
 import { removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
 import { jsonFrom } from "../../../tests/support/command-file.ts"
@@ -101,6 +102,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   // "Equal" without an equality (gate 0, t21).
   member: { lean: ": A.pair (ε := Unit) ∈ [A.pair (ε := Unit)] := List.mem_singleton.mpr rfl", equates: true },
   member_number: { lean: ": three ∈ [three] := List.mem_singleton.mpr rfl", equates: false },
+  member_unit: { lean: ": (58 : UInt16) ∈ [(58 : UInt16)] := List.mem_singleton.mpr rfl", equates: false },
   no_two_alike: { lean: ": [A.pair (ε := Unit)].Nodup := by simp", equates: true },
   no_two_numbers: { lean: ": [three].Nodup := by simp", equates: false },
   another_order: { lean: ": [A.pair (ε := Unit)].Perm [A.pair (ε := Unit)] := .refl _", equates: true },
@@ -192,6 +194,35 @@ describe("a statement that compares without an equality", () => {
   it.each(Object.entries(ROWS).filter(([, { equates }]) => equates !== undefined))("%s", (name, { equates }) => {
     expect(of(name)).toMatchObject({ status: "PROVEN", equates })
   })
+})
+
+describe("what the search says counts only when the kernel takes it", () => {
+  const searched = (search: string): readonly string[] => {
+    const text = `#eval TslInspect.reporting fun report => do\n  TslNever.run (← TslInspect.libraries #[\`TsLean]) #[\`\`absurd, \`\`Fin.elim0, \`\`Nat.le_of_lt] report (fun claim => ${search})\n`
+    const run = processToolchain(resolveLake()).inspect(process.cwd(), { name: "never", file: "Never.lean", text, library: JUDGE })
+    expect(run.lines.join("\n")).not.toMatch(/error/)
+    expect(run.exit).toBe(0)
+    return run.report!
+  }
+  it("an honest search: both premises of `absurd` together, the input of `Fin.elim0`, nothing of `Nat.le_of_lt`", () => {
+    expect(searched("TslNever.found? claim").map((line) => JSON.parse(line.slice("TSL_NEVER ".length)) as unknown)).toEqual([{ theorem: "absurd", one: null }, { theorem: "Fin.elim0", one: 1 }])
+  }, 120_000)
+  it.each([
+    ["a proof by `sorry`", "return some (← Lean.Meta.mkSorry claim false)"],
+    ["a proof of something else", "return some (Lean.mkConst ``True.intro)"],
+    ["a proof with a hole", "return some (← Lean.Meta.mkFreshExprMVar claim)"],
+    ["a proof by what compiled code answers", "return some (Lean.mkApp2 (Lean.mkConst ``False.elim [.zero]) claim (Lean.mkApp3 (Lean.mkConst ``Lean.ofReduceBool) (Lean.mkConst ``false) (Lean.mkConst ``true) (Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool) (Lean.mkConst ``true))))"],
+    ["an error", 'throwError "no"'],
+  ])("%s gives no remark", (_, search) => {
+    expect(searched(search)).toEqual([])
+  }, 120_000)
+})
+
+it("no search starts where each input surely has a value, and one starts for whatever is not known to", () => {
+  const given = (...types: readonly string[]) => types.map((type, i) => ({ binder: `x${i}`, type, premise: false }))
+  for (const types of [[], ["Nat"], ["Type", "x0", "List (Fin 0)"], ["Type u_1", "TsLean.JsNum", "Option Prm.Nobody"]]) expect(mayBeMissing(given(...types))).toBe(false)
+  for (const types of [["Fin 0"], ["Nat", "Prm.Nobody"], ["Type", "x1"], ["Nat → Fin 0"], ["Natural"], ["Nat × Fin 0"], ["{ n : Nat // n < 0 }"]]) expect(mayBeMissing(given(...types))).toBe(true)
+  expect(mayBeMissing([{ binder: "h", type: "Nat", premise: true }])).toBe(true)
 })
 
 it("the words, where a type is as long as the row allows and one more", () => {

@@ -451,7 +451,7 @@ where
 
 /-- The types of which the model has a value of its own for every one that Node tells apart (\`MERGED_VALUES\` names none of them), where
 their arguments are such types. -/
-def toldApart : NameSet := .ofList [\`\`Bool, \`\`Nat, \`\`Int, \`\`String, \`\`Char, \`\`Unit, \`\`PUnit, \`\`Empty, \`\`Option, \`\`Except, jsFault, modelError,
+def toldApart : NameSet := .ofList [\`\`Bool, \`\`Nat, \`\`Int, \`\`String, \`\`Char, \`\`UInt8, \`\`UInt16, \`\`UInt32, \`\`UInt64, \`\`USize, \`\`Unit, \`\`PUnit, \`\`Empty, \`\`Option, \`\`Except, jsFault, modelError,
   libPrefix ++ \`JsNum, libPrefix ++ \`JsString, libPrefix ++ \`JsVoid, libPrefix ++ \`JsKey, libPrefix ++ \`JsStrNum, libPrefix ++ \`JsTypeof, libPrefix ++ \`Nilable]
 
 /-- Can the type \`t\` hold two values that Node tells apart and the model does not: an object, a list, a function, an \`unknown\`? A type

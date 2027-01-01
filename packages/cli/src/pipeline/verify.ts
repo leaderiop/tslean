@@ -7,7 +7,7 @@ import type { TheoremEvidence } from "../claims.ts"
 import { FolderChanges, LeanToolchainError, LeanToolchainTimeout, NotCarried, giveUpKeptLibrary, withoutHash } from "../lean/index.ts"
 import { buildStore, giveUpStore, walledBuilds } from "../lean/walled-build.ts"
 import type { WalledBuilds } from "../lean/walled-build.ts"
-import { FORBIDDEN_EXTENSIONS, compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, misplacedModules, saidOfNothing, withFindings, workspaceMarks } from "../lean/judge.ts"
+import { FORBIDDEN_EXTENSIONS, compiledJudge, withJudge, auditAndIntrospect, auditLibrary, auditedLibraries, alteredModules, changedFiles, formatAuditFinding, introspect, mayBeMissing, misplacedModules, saidOfNothing, withFindings, workspaceMarks } from "../lean/judge.ts"
 import { notCopied } from "../lean/package-copy.ts"
 import type { LeanInspection, LeanRun, LeanToolchain, Theirs, Wall } from "../lean/index.ts"
 import type { FileMarks, AuditFinding, IntrospectedTheorem, Introspection, IntrospectionFailure, IntrospectionRequest, LeanAudit, Verdict } from "../lean/judge.ts"
@@ -513,7 +513,7 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       const steps = notPassed([...before, { step: "theorems", status, ...only }])
       const levels = intro.theorems.map((t) => judgeTheorem(evidence(t), steps).level)
       // The verdict stands: what is asked now adds a remark to what the kernel accepted, in a process of its own (`never.ts`).
-      const accepted = intro.theorems.filter((t, i) => levels[i] !== "UNPROVEN" && t.inputs?.length !== 0).map((t) => t.name)
+      const accepted = intro.theorems.filter((t, i) => levels[i] !== "UNPROVEN" && mayBeMissing(t.inputs ?? [])).map((t) => t.name)
       if (accepted.length > 0) {
         introspection = withRemarks(intro, accepted)
         await yieldForSignal(signal)

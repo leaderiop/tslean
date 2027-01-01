@@ -55,7 +55,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "b1c2a06c3e8c3daf6d43e7c0f2312002abed6497e87dc6e47c540e3a9d1fac9e"
+        "sha256": "c0d2baa22a913ff68032c5381e7f8daaf7603d5a798195ef4fb47415736e4f96"
       },
       "result": {
         "exit": 0,
@@ -63,8 +63,8 @@
         "lines": [],
         "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[\"propext\",\"sorryAx\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":7,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_claimed\",\"reaches\":[],\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 0)\"}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":10,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[\"propext\",\"sorryAx\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[],\"line\":7,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_claimed\",\"reaches\":[],\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 0)\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[{\"binder\":\"a\",\"premise\":false,\"type\":\"Int\"},{\"binder\":\"b\",\"premise\":false,\"type\":\"Int\"}],\"line\":10,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
           "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[],\"reasons\":[]}}"
         ]
       }
@@ -75,7 +75,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "110bde5412fb7005347d99fbb3ac979776c152d281ec1d08452e72c0bdac6c7a"
+        "sha256": "b3e4899f5005680b7c09d45d77584b45a5661c84ac0a2e07d9e49d0d87bbd4dd"
       },
       "result": {
         "exit": 0,

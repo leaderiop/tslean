@@ -67,7 +67,7 @@
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
-        "sha256": "a92826610a0bbfd95192d96c133f885de786899b0d140ef7f729c9e15a6b32a4"
+        "sha256": "2787b0809711cb0d40b2f31db3a8c82eb42ad12025ecdd2aa03459cce2146525"
       },
       "result": {
         "exit": 0,
@@ -96,7 +96,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "08e79ef069688a190dcebbecb59234a4ab20412b1fed28a4e408deac62aa0791"
+        "sha256": "bf98fd678632f2df24392551a2920668b85b328a75f0deca39f3f0e2b5010033"
       },
       "result": {
         "exit": 0,
@@ -104,14 +104,14 @@
         "lines": [],
         "report": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.bogus\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_axiom\",\"reaches\":[],\"statement\":\"1 = 2\"}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"sorryAx\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":19,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_decidable_hack\",\"reaches\":[],\"statement\":\"1 = 2\"}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_decide_native._native.decide.ax_1_1\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":14,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_decide_native\",\"reaches\":[],\"statement\":\"10 < 11\"}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_implemented_by._native.native_decide.ax_1_1\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":17,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_implemented_by\",\"reaches\":[],\"statement\":\"ProjProofs.specFalse 0 = true\"}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_native._native.native_decide.ax_1_1\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":13,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_native\",\"reaches\":[],\"statement\":\"10 < 11\"}",
-          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\",\"sorryAx\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":6,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_claimed\",\"reaches\":[],\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 4)\"}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":9,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
-          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.bogus\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"line\":20,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.uses_bad\",\"reaches\":[],\"statement\":\"1 = 2 ∧ True\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.bogus\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[],\"line\":12,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_axiom\",\"reaches\":[],\"statement\":\"1 = 2\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"sorryAx\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[],\"line\":19,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_decidable_hack\",\"reaches\":[],\"statement\":\"1 = 2\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_decide_native._native.decide.ax_1_1\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[],\"line\":14,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_decide_native\",\"reaches\":[],\"statement\":\"10 < 11\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_implemented_by._native.native_decide.ax_1_1\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[],\"line\":17,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_implemented_by\",\"reaches\":[],\"statement\":\"ProjProofs.specFalse 0 = true\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.by_native._native.native_decide.ax_1_1\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[],\"line\":13,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.by_native\",\"reaches\":[],\"statement\":\"10 < 11\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanProject.Index.double\"],\"axioms\":[\"propext\",\"sorryAx\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[],\"line\":6,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.double_two_claimed\",\"reaches\":[],\"statement\":\"TsLeanProject.Index.double (TsLean.JsNum.int 2) = pure (TsLean.JsNum.int 4)\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[{\"binder\":\"a\",\"premise\":false,\"type\":\"Int\"},{\"binder\":\"b\",\"premise\":false,\"type\":\"Int\"}],\"line\":9,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.int_add_comm_ok\",\"reaches\":[],\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
+          "TSL_THEOREM {\"about\":[],\"axioms\":[\"ProjProofs.bogus\"],\"equates\":false,\"full\":null,\"hides\":[],\"hypotheses\":[],\"inNode\":true,\"inputs\":[],\"line\":20,\"module\":\"ProjProofs\",\"name\":\"ProjProofs.uses_bad\",\"reaches\":[],\"statement\":\"1 = 2 ∧ True\"}",
           "TSL_DECL {\"deps\":[],\"lean\":\"TsLeanProject.Index.double\",\"opaques\":[],\"present\":true,\"stops\":{\"given\":[],\"later\":false,\"operations\":[{\"lean\":\"TsLean.JsNum.mul\",\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}],\"reasons\":[\"nonIntegral\",\"unsafeNumber\"]}}"
         ]
       }
@@ -122,7 +122,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "bb6fe9150a129cbe1bdc3c1161b1d21fb4ce42d2c3b127d1b1f049a2ce6eb337"
+        "sha256": "9e6f4d943389bc558727376e0ce9e39d5726b461c559d6814e5c49189475ae44"
       },
       "result": {
         "exit": 0,
@@ -139,7 +139,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "b1251ec0647ea9c1cf1d19ee485291a2ed4e1495cec9bcba4540bbb7708a71b0"
+        "sha256": "7c70cb946ba5e36d6658ccd5d8d21f14f8decafa95b4b715712524816698aa90"
       },
       "result": {
         "exit": 0,

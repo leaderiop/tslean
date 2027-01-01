@@ -1781,7 +1781,7 @@ where
 
 /-- The types of which the model has a value of its own for every one that Node tells apart (`MERGED_VALUES` names none of them), where
 their arguments are such types. -/
-def toldApart : NameSet := .ofList [``Bool, ``Nat, ``Int, ``String, ``Char, ``Unit, ``PUnit, ``Empty, ``Option, ``Except, jsFault, modelError,
+def toldApart : NameSet := .ofList [``Bool, ``Nat, ``Int, ``String, ``Char, ``UInt8, ``UInt16, ``UInt32, ``UInt64, ``USize, ``Unit, ``PUnit, ``Empty, ``Option, ``Except, jsFault, modelError,
   libPrefix ++ `JsNum, libPrefix ++ `JsString, libPrefix ++ `JsVoid, libPrefix ++ `JsKey, libPrefix ++ `JsStrNum, libPrefix ++ `JsTypeof, libPrefix ++ `Nilable]
 
 /-- Can the type `t` hold two values that Node tells apart and the model does not: an object, a list, a function, an `unknown`? A type
@@ -2366,31 +2366,38 @@ partial def close (goal : MVarId) (from_ : List FVarId) : StateRefT Nat MetaM Bo
     if ← attempt (way goal) then return true
   apart from_
 where
+  /-- The first of these that can be taken apart is. What the others say is looked for in each of its forms, so nothing is lost by it. -/
   apart : List FVarId → StateRefT Nat MetaM Bool
     | [] => return false
     | x :: rest => do
       if (← get) == 0 then return false
-      let saved ← Meta.saveState
-      let isApart ← goal.withContext do
-        let .const c _ := (← whnfD (← x.getType)).getAppFn | return false
-        let some (.inductInfo i) := (← getEnv).find? c | return false
-        -- A value of such a type says nothing of itself, and has another one inside.
-        if i.isRec && i.numIndices == 0 then return false
-        modify (· - 1)
-        let some goals ← observing? (goal.cases x) | return false
-        for g in goals do
-          let others := rest.filterMap fun f => (g.subst.apply (.fvar f)).fvarId?
-          unless ← close g.mvarId (g.fields.toList.filterMap (·.fvarId?) ++ others) do return false
-        return true
-      if isApart then return true
-      saved.restore
-      apart rest
+      let some goals ← goal.withContext (forms? x) | apart rest
+      modify (· - 1)
+      for g in goals do
+        let others := rest.filterMap fun f => (g.subst.apply (.fvar f)).fvarId?
+        unless ← close g.mvarId (g.fields.toList.filterMap (·.fvarId?) ++ others) do return false
+      return true
+  forms? (x : FVarId) : MetaM (Option (Array CasesSubgoal)) := do
+    let .const c _ := (← whnfD (← x.getType)).getAppFn | return none
+    let some (.inductInfo i) := (← getEnv).find? c | return none
+    -- A value of such a type says nothing of itself, and has another one inside.
+    if i.isRec && i.numIndices == 0 then return none
+    -- Nor does one of a type with several forms, unless it is a premise: the equalities on it are found without that.
+    if i.ctors.length > 1 && !(← isProp (← x.getType)) then return none
+    observing? (goal.cases x)
 
-/-- Has the kernel accepted a proof that nobody can give all of `xs`, inputs and premises of a statement with the universe levels `levels`?
-`axiomsOf`: the axioms that a constant reaches. -/
-def never (axiomsOf : Name → CoreM (Array Name)) (levels : List Name) (xs : Array Expr) : MetaM Bool := do
-  let claim ← instantiateMVars (← mkForallFVars xs (mkConst ``False))
-  if claim.hasFVar || claim.hasMVar then return false
+/-- Is `proof` a proof of `claim` that counts? The kernel says so, in `env` as the libraries gave it, and it rests on no axiom that a theorem may
+not rest on. This alone decides, whatever the search says of itself. `axiomsOf`: the axioms that a constant reaches. -/
+def accepted (env : Environment) (axiomsOf : Name → CoreM (Array Name)) (levels : List Name) (claim proof : Expr) : CoreM Bool := do
+  if claim.hasFVar || claim.hasMVar || proof.hasFVar || proof.hasMVar then return false
+  let decl := Declaration.thmDecl { name := `_tslNever, levelParams := levels, type := claim, value := proof }
+  if (env.addDeclCore work.toUSize 0 decl none) matches .error _ then return false
+  for c in claim.getUsedConstants ++ proof.getUsedConstants do
+    unless (← axiomsOf c).all TslKernelAudit.allowedAxioms.contains do return false
+  return true
+
+/-- What the search gives as a proof of `claim`. Nobody has checked it. -/
+def found? (claim : Expr) : MetaM (Option Expr) := do
   let saved ← Meta.saveState
   -- Nothing of the statement is in reach but what the claim speaks of.
   let found ← withLCtx {} {} <| tryCatchRuntimeEx
@@ -2401,13 +2408,7 @@ def never (axiomsOf : Name → CoreM (Array Name)) (levels : List Name) (xs : Ar
       return some (← instantiateMVars proof))
     fun _ => return none
   saved.restore
-  let some proof := found | return false
-  if proof.hasMVar || proof.hasFVar then return false
-  let decl := Declaration.thmDecl { name := `_tslNever, levelParams := levels, type := claim, value := proof }
-  if ((← getEnv).addDeclCore work.toUSize 0 decl none) matches .error _ then return false
-  for c in claim.getUsedConstants ++ proof.getUsedConstants do
-    unless (← axiomsOf c).all TslKernelAudit.allowedAxioms.contains do return false
-  return true
+  return found
 
 /-- `x`, after those of `xs` that its type speaks of. -/
 def withWhatItNeeds (xs : Array Expr) (x : Expr) : MetaM (Array Expr) := do
@@ -2419,8 +2420,8 @@ def withWhatItNeeds (xs : Array Expr) (x : Expr) : MetaM (Array Expr) := do
   return (xs.filter fun y => state.fvarSet.contains y.fvarId!).push x
 
 /-- Reports each of the theorems `names` of which nobody can give all inputs and premises: with the place of the one that never is there, or with
-nothing where it takes more than one. -/
-def run (env : Environment) (names : Array Name) (report : String → IO Unit) : CoreM Unit := do
+nothing where it takes more than one. `search` is another one in the tests only. -/
+def run (env : Environment) (names : Array Name) (report : String → IO Unit) (search : Expr → MetaM (Option Expr) := found?) : CoreM Unit := do
   let here ← getEnv
   let out := TslKernelAudit.outsideDecls env (← TslKernelAudit.toolchainModules env)
   setEnv (← TslInspect.onlyBorneOut here env)
@@ -2428,15 +2429,18 @@ def run (env : Environment) (names : Array Name) (report : String → IO Unit) :
   for n in names do
     if (← IO.getNumHeartbeats) - start > workOfAll then break
     let some ci := env.find? n | continue
-    let search : CoreM (Option Json) := MetaM.run' <| forallTelescope ci.type fun xs _ => do
-      let cannot := never (TslVerifyIntrospect.axiomsOf out) ci.levelParams
+    let asked : CoreM (Option Json) := MetaM.run' <| forallTelescope ci.type fun xs _ => do
+      let cannot (ys : Array Expr) : MetaM Bool := do
+        let claim ← instantiateMVars (← mkForallFVars ys (mkConst ``False))
+        let some proof ← search claim | return false
+        accepted env (TslVerifyIntrospect.axiomsOf out) ci.levelParams claim proof
       if xs.isEmpty then return none
       unless ← cannot xs do return none
       for (x, i) in xs.zipIdx do
         if ← cannot (← withWhatItNeeds xs x) then return some (toJson i)
       return some Json.null
     let found ← withCurrHeartbeats <| withReader (fun ctx => { ctx with openDecls := [], currNamespace := .anonymous, maxHeartbeats := work }) <|
-      tryCatchRuntimeEx search fun _ => return none
+      tryCatchRuntimeEx asked fun _ => return none
     if let some one := found then
       report s!"TSL_NEVER {(Json.mkObj [("theorem", Json.str n.toString), ("one", one)]).compress}"
 

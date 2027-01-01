@@ -1084,12 +1084,14 @@ can give all its inputs and premises (`packages/cli/src/lean/never.ts`). It look
 say at once (two different constructors are equal, or the same one with different arguments, a closed and decidable
 proposition is false, a type has no value), by two
 equalities with one side in common, by arithmetic on whole numbers, and by these again after a value was taken apart, up to twelve
-times. The kernel has to accept the proof, on the axioms that a theorem may rest on. Then the theorem has `never`: the place in
+times. What the search says does not count: the kernel has to accept the closed proof, in the environment as the libraries gave it,
+on the axioms that a theorem may rest on. Then the theorem has `never`: the place in
 `inputs` of the one that never is there, or `null` where it takes more than one. A line says it, in gate mode too:
 `theorem T SAYS NOTHING: its premise … can never hold`, `there is no value for its input …`, or `its premises can never hold together`.
 
 The theorem stays PROVEN and the verdict does not change. The search is a process of its own, behind the same wall as what reads
-the proof library, and it is bounded for each theorem and for all of them. Where it finds nothing, or does not come to its end,
+the proof library, and it is bounded for each theorem and for all of them. It leaves out a theorem without a premise whose inputs
+each have a type that surely has a value (`mayBeMissing`, `says-nothing.ts`, has the list), and no process starts when none is left. Where it finds nothing, or does not come to its end,
 nothing is said: a theorem without `never` was not shown to have premises that can hold. **Not looked for:** a conclusion that holds
 without the program (`… ∨ True`, `∃ f, …`). A proof of it says nothing of how much the theorem says, for that proof may be
 the very one that was wanted, so there is no exact rule.
