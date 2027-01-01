@@ -25,12 +25,12 @@
       {
         "step": "extract",
         "status": "pass",
-        "detail": "tsconfig.src.json: 73 modules, 995 declaration outcomes (512 refused); TSIR and manifest written to tsir/ in the workspace"
+        "detail": "tsconfig.src.json: 73 modules, 995 declaration outcomes (495 refused); TSIR and manifest written to tsir/ in the workspace"
       },
       {
         "step": "translate",
         "status": "pass",
-        "detail": "73 modules (TSIR tsir/0.21, strict decoder), 821 declarations translated, 0 refused by the translator; 185 files written under TsLeanQadi"
+        "detail": "73 modules (TSIR tsir/0.21, strict decoder), 850 declarations translated, 0 refused by the translator; 186 files written under TsLeanQadi"
       },
       {
         "step": "build",
@@ -45,22 +45,22 @@
       {
         "step": "theorems",
         "status": "pass",
-        "detail": "no proof library: 0 theorems, nothing is claimed; 821 of 821 translated declarations in the built environment; kernel replay of 0 declarations ok"
+        "detail": "no proof library: 0 theorems, nothing is claimed; 850 of 850 translated declarations in the built environment; kernel replay of 0 declarations ok"
       }
     ]
   },
   "summary": {
     "declarations": 995,
-    "extracted": 115,
+    "extracted": 132,
     "typeOnly": 309,
     "reexport": 59,
-    "refused": 512,
+    "refused": 495,
     "values": {
-      "total": 115,
-      "translated": 115,
+      "total": 132,
+      "translated": 132,
       "translationRefused": 0,
       "translationAbsent": 0,
-      "leanChecked": 115,
+      "leanChecked": 132,
       "leanFailed": 0,
       "leanBlocked": 0
     },
@@ -73,15 +73,15 @@
       "leanFailed": 0,
       "leanBlocked": 0
     },
-    "e2e": 115,
+    "e2e": 132,
     "proven": 0,
-    "e2eRate": 0.1156,
+    "e2eRate": 0.1327,
     "synthesizedTypes": {
-      "total": 595,
-      "translated": 595,
+      "total": 607,
+      "translated": 607,
       "translationRefused": 0,
       "translationAbsent": 0,
-      "leanChecked": 595,
+      "leanChecked": 607,
       "leanFailed": 0,
       "leanBlocked": 0
     },
@@ -94,12 +94,12 @@
     "translatorCodeRanking": [],
     "frontCodeRanking": [
       {
-        "code": "TSL-E401",
-        "count": 126
+        "code": "TSL-E101",
+        "count": 115
       },
       {
-        "code": "TSL-E101",
-        "count": 104
+        "code": "TSL-E401",
+        "count": 91
       },
       {
         "code": "TSL-E122",
@@ -107,7 +107,7 @@
       },
       {
         "code": "TSL-E217",
-        "count": 47
+        "count": 48
       },
       {
         "code": "TSL-E107",
@@ -119,7 +119,7 @@
       },
       {
         "code": "TSL-E214",
-        "count": 16
+        "count": 17
       },
       {
         "code": "TSL-E251",
@@ -142,6 +142,10 @@
         "count": 9
       },
       {
+        "code": "TSL-E111",
+        "count": 7
+      },
+      {
         "code": "TSL-E205",
         "count": 7
       },
@@ -150,24 +154,20 @@
         "count": 7
       },
       {
+        "code": "TSL-E104",
+        "count": 6
+      },
+      {
+        "code": "TSL-E115",
+        "count": 6
+      },
+      {
         "code": "TSL-E305",
         "count": 6
       },
       {
-        "code": "TSL-E104",
-        "count": 5
-      },
-      {
         "code": "TSL-E108",
         "count": 5
-      },
-      {
-        "code": "TSL-E115",
-        "count": 5
-      },
-      {
-        "code": "TSL-E111",
-        "count": 4
       },
       {
         "code": "TSL-E303",
@@ -290,9 +290,9 @@
       "lean": "TsLeanQadi.Src.Decision",
       "leanStatus": "built",
       "declared": 33,
-      "extracted": 4,
-      "translated": 4,
-      "leanChecked": 4
+      "extracted": 5,
+      "translated": 5,
+      "leanChecked": 5
     },
     {
       "source": "src/DecisionCache.ts",
@@ -353,9 +353,9 @@
       "lean": "TsLeanQadi.Src.DecisionWire",
       "leanStatus": "built",
       "declared": 8,
-      "extracted": 1,
-      "translated": 1,
-      "leanChecked": 1
+      "extracted": 2,
+      "translated": 2,
+      "leanChecked": 2
     },
     {
       "source": "src/DecodeDepthGuard.ts",
@@ -416,18 +416,18 @@
       "lean": "TsLeanQadi.Src.Explanation",
       "leanStatus": "built",
       "declared": 39,
-      "extracted": 3,
-      "translated": 3,
-      "leanChecked": 3
+      "extracted": 6,
+      "translated": 6,
+      "leanChecked": 6
     },
     {
       "source": "src/FieldLattice.ts",
       "lean": "TsLeanQadi.Src.FieldLattice",
       "leanStatus": "built",
       "declared": 15,
-      "extracted": 3,
-      "translated": 3,
-      "leanChecked": 3
+      "extracted": 4,
+      "translated": 4,
+      "leanChecked": 4
     },
     {
       "source": "src/FieldPath.ts",
@@ -479,9 +479,9 @@
       "lean": "TsLeanQadi.Src.JsonRefusal",
       "leanStatus": "built",
       "declared": 10,
-      "extracted": 1,
-      "translated": 1,
-      "leanChecked": 1
+      "extracted": 4,
+      "translated": 4,
+      "leanChecked": 4
     },
     {
       "source": "src/Lifecycle.ts",
@@ -497,9 +497,9 @@
       "lean": "TsLeanQadi.Src.Matcher",
       "leanStatus": "built",
       "declared": 72,
-      "extracted": 22,
-      "translated": 22,
-      "leanChecked": 22
+      "extracted": 24,
+      "translated": 24,
+      "leanChecked": 24
     },
     {
       "source": "src/Obligation.ts",
@@ -524,9 +524,9 @@
       "lean": "TsLeanQadi.Src.Policy",
       "leanStatus": "built",
       "declared": 107,
-      "extracted": 18,
-      "translated": 18,
-      "leanChecked": 18
+      "extracted": 21,
+      "translated": 21,
+      "leanChecked": 21
     },
     {
       "source": "src/PortAccess.ts",
@@ -641,18 +641,18 @@
       "lean": "TsLeanQadi.Src.PortWire",
       "leanStatus": "built",
       "declared": 10,
-      "extracted": 0,
-      "translated": 0,
-      "leanChecked": 0
+      "extracted": 1,
+      "translated": 1,
+      "leanChecked": 1
     },
     {
       "source": "src/PortWireEncode.ts",
       "lean": "TsLeanQadi.Src.PortWireEncode",
       "leanStatus": "built",
       "declared": 10,
-      "extracted": 1,
-      "translated": 1,
-      "leanChecked": 1
+      "extracted": 2,
+      "translated": 2,
+      "leanChecked": 2
     },
     {
       "source": "src/Ports.ts",
@@ -713,9 +713,9 @@
       "lean": "TsLeanQadi.Src.RenderablePredicate",
       "leanStatus": "built",
       "declared": 29,
-      "extracted": 4,
-      "translated": 4,
-      "leanChecked": 4
+      "extracted": 5,
+      "translated": 5,
+      "leanChecked": 5
     },
     {
       "source": "src/Resource.ts",
@@ -3349,18 +3349,15 @@
     },
     {
       "decl": "v:src/Decision.ts#traceShapeOf",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Decision.ts#traceStep",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E214"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3591,7 +3588,7 @@
       "decl": "v:src/DecisionRecord.ts#stampRecordMatch",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3643,12 +3640,9 @@
     },
     {
       "decl": "v:src/DecisionWire.ts#claimOf",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/DecisionWire.ts#common",
@@ -3832,18 +3826,15 @@
     },
     {
       "decl": "v:src/Explanation.ts#explanationChildrenOf",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Explanation.ts#explanationStep",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E111"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3859,12 +3850,9 @@
     },
     {
       "decl": "v:src/Explanation.ts#fieldStrategyText",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Explanation.ts#foldAligned",
@@ -3897,7 +3885,7 @@
       "decl": "v:src/Explanation.ts#isAtomic",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E217"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3910,12 +3898,9 @@
     },
     {
       "decl": "v:src/Explanation.ts#knownCombiningText",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Explanation.ts#matcherText",
@@ -3948,7 +3933,7 @@
       "decl": "v:src/Explanation.ts#refText",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -3988,12 +3973,9 @@
     },
     {
       "decl": "v:src/FieldLattice.ts#CONTAINMENT_KEEP",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/FieldLattice.ts#FAIL_CLOSED",
@@ -4420,30 +4402,21 @@
     },
     {
       "decl": "v:src/JsonRefusal.ts#describeEncodeRefusal",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/JsonRefusal.ts#encodeRefusalAnnotations",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/JsonRefusal.ts#encodeRefusalPath",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/JsonRefusal.ts#where",
@@ -4873,12 +4846,9 @@
     },
     {
       "decl": "v:src/Matcher.ts#matcherChildrenOf",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Matcher.ts#matcherDepth",
@@ -4893,7 +4863,7 @@
       "decl": "v:src/Matcher.ts#matcherStep",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E111"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -4921,12 +4891,9 @@
     },
     {
       "decl": "v:src/Matcher.ts#refOf",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Matcher.ts#referencesAction",
@@ -5326,12 +5293,9 @@
     },
     {
       "decl": "v:src/Policy.ts#childrenOf",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#decodePolicyUnknown",
@@ -5377,12 +5341,9 @@
     },
     {
       "decl": "v:src/Policy.ts#fieldsOf",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#foldPolicyCases__ref(t:src/Explanation.ts%23Explanation)",
@@ -5596,12 +5557,9 @@
     },
     {
       "decl": "v:src/Policy.ts#matcherOf",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/Policy.ts#maxOf",
@@ -5640,7 +5598,7 @@
       "decl": "v:src/Policy.ts#policyStep",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E111"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6129,7 +6087,7 @@
       "decl": "v:src/PortRemote.ts#replyOutcome",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E104"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6232,12 +6190,9 @@
     },
     {
       "decl": "v:src/PortWire.ts#describeRemotePortFailure",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/PortWireEncode.ts#WIRE_MAX_DEPTH",
@@ -6274,12 +6229,9 @@
     },
     {
       "decl": "v:src/PortWireEncode.ts#refusal",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E217"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/PortWireEncode.ts#sameAnswer__bool",
@@ -6447,7 +6399,7 @@
       "decl": "v:src/Predicate.ts#columnPredicate",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E217"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6483,7 +6435,7 @@
       "decl": "v:src/Predicate.ts#constantRef",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E217"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6492,7 +6444,7 @@
       "decl": "v:src/Predicate.ts#dispatchPredicate",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6510,7 +6462,7 @@
       "decl": "v:src/Predicate.ts#formulaFor",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6603,7 +6555,7 @@
       "decl": "v:src/Predicate.ts#run",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -6975,7 +6927,7 @@
       "decl": "v:src/RenderablePredicate.ts#dispatch",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E115"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7003,12 +6955,9 @@
     },
     {
       "decl": "v:src/RenderablePredicate.ts#mayHoldNonFinite",
-      "extraction": "refused",
-      "extractionCodes": [
-        "TSL-E401"
-      ],
-      "translation": "not-reached",
-      "lean": "not-reached"
+      "extraction": "extracted",
+      "translation": "translated",
+      "lean": "lean-checked"
     },
     {
       "decl": "v:src/RenderablePredicate.ts#nullGuardFor",
@@ -7602,7 +7551,7 @@
       "decl": "v:src/SinkCodec.ts#outcomeOf",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7620,7 +7569,7 @@
       "decl": "v:src/SinkCodec.ts#preEncodeHazard",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7629,7 +7578,7 @@
       "decl": "v:src/SinkCodec.ts#project",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7638,7 +7587,7 @@
       "decl": "v:src/SinkCodec.ts#rebuild",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7647,7 +7596,7 @@
       "decl": "v:src/SinkCodec.ts#rebuildOutcome",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -7791,7 +7740,7 @@
       "decl": "v:src/SubjectSet.ts#toFilteredOutcome",
       "extraction": "refused",
       "extractionCodes": [
-        "TSL-E401"
+        "TSL-E101"
       ],
       "translation": "not-reached",
       "lean": "not-reached"
@@ -8910,12 +8859,22 @@
       "lean": "lean-checked"
     },
     {
+      "decl": "t:src/Explanation.ts#EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
       "decl": "t:src/Explanation.ts#EnumAdvisory-ac069095f0a7",
       "translation": "translated",
       "lean": "lean-checked"
     },
     {
       "decl": "t:src/Explanation.ts#EnumAllAny",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/Explanation.ts#EnumAllAnyNamedNegatedOwingRequirementTable",
       "translation": "translated",
       "lean": "lean-checked"
     },
@@ -9540,6 +9499,11 @@
       "lean": "lean-checked"
     },
     {
+      "decl": "t:src/Policy.ts#EnumAllOfAnyOfHasActedHasActionHasAttributeHasCustomHasNotActed-72d91053a6c2",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
       "decl": "t:src/Policy.ts#EnumAnyResource",
       "translation": "translated",
       "lean": "lean-checked"
@@ -10025,6 +9989,11 @@
       "lean": "lean-checked"
     },
     {
+      "decl": "t:src/PortWire.ts#EnumRefusedTransportUnavailableUndecodable",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
       "decl": "t:src/PortWire.ts#RecordMessage-5e38f1ded601",
       "translation": "translated",
       "lean": "lean-checked"
@@ -10220,6 +10189,11 @@
       "lean": "lean-checked"
     },
     {
+      "decl": "t:src/Predicate.ts#EnumActionRefLiteralRefResourceRefSubjectIdRefSubjectRef",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
       "decl": "t:src/Predicate.ts#EnumAndCompareFalseMemberOfNegateOr",
       "translation": "translated",
       "lean": "lean-checked"
@@ -10231,6 +10205,16 @@
     },
     {
       "decl": "t:src/Predicate.ts#EnumAndCompareMemberOfNegateOrTrue",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/Predicate.ts#EnumAskActedAskAttributeColumnConjunctionConstantDisjunction-0eda4ce20cbc",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/Predicate.ts#EnumContainsDominatesEqEveryMatchExistsFieldMatchGteInLtNeqSize-09aebdd16e6d",
       "translation": "translated",
       "lean": "lean-checked"
     },
@@ -10385,6 +10369,16 @@
       "lean": "lean-checked"
     },
     {
+      "decl": "t:src/Predicate.ts#RecordCompareGte-de039b29480a",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/Predicate.ts#RecordCompareLt-af3ccb62a0e3",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
       "decl": "t:src/Predicate.ts#RecordConditionEffect-8646d13b4c0e",
       "translation": "translated",
       "lean": "lean-checked"
@@ -10436,6 +10430,16 @@
     },
     {
       "decl": "t:src/Predicate.ts#RecordSubjectRef-376040968c75",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/Predicate.ts#RecordTrue-a98e8e64c076",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/Predicate.ts#RecordTrue-b9b184fdb78f",
       "translation": "translated",
       "lean": "lean-checked"
     },
@@ -10571,6 +10575,11 @@
     },
     {
       "decl": "t:src/RenderablePredicate.ts#EnumDeclaredUnknown",
+      "translation": "translated",
+      "lean": "lean-checked"
+    },
+    {
+      "decl": "t:src/RenderablePredicate.ts#EnumDeclaredUnknownUnrepresentable",
       "translation": "translated",
       "lean": "lean-checked"
     },
