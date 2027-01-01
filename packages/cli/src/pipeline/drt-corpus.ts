@@ -6,7 +6,7 @@
 import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
 import { functionInputDuties, idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
-import type { DeclaredValues, GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
+import type { Assumption, DeclaredValues, GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { holdsOpenObject, literalPools, loadSchema } from "@ts-lean/drt/without-runner"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
 import { DEFAULT_LEAN_ROOT } from "@ts-lean/translate"
@@ -37,6 +37,14 @@ export interface CorpusView {
   readonly declared?: DeclaredValues
 }
 
+/** The entries that say what no case may hand in: their note is read, or only their id. */
+const FUNCTION_INPUT = /^a:function-input\.(.*)\.\d+$/
+const OWN_KEYS = /^a:(own-keys|prototype)\.(.*)\.\d+$/
+
+/** What a comparison with Node reads of the assumptions of a module. The others, and the words of an entry of which only the id is read, decide no case. */
+export const assumptionsOfRun = (assumptions: readonly Assumption[]): readonly Assumption[] =>
+  assumptions.flatMap((a) => (FUNCTION_INPUT.test(a.id) ? [a] : OWN_KEYS.test(a.id) ? [{ ...a, note: "" }] : []))
+
 /** The corpus as the DRT run sees it: every function/constant with its
  * oracle entry, effect summary and TypeScript file. */
 export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: string, view: CorpusView = {}): { functions: DrtFunction[]; codec: ValueCodec; literals: Map<string, LiteralPools> } {
@@ -45,14 +53,14 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
   const byId = new Map(modules.flatMap((m) => m.functions.map((f) => [f.id as string, f] as const)))
   const assumed = new Map<string, string>()
   for (const m of modules) for (const a of m.assumptions) {
-    const at = /^a:function-input\.(.*)\.\d+$/.exec(a.id)
+    const at = FUNCTION_INPUT.exec(a.id)
     if (at !== null) assumed.set(`v:${m.path}#${at[1]}`, `${assumed.get(`v:${m.path}#${at[1]}`) ?? ""}${a.note}`)
   }
   // The table is the same under every root: the oracle this command runs is the corpus's.
   const { oracle } = translating(modules, { root: DEFAULT_LEAN_ROOT })
   const literals = new Map(modules.map((m) => [m.path as string, literalPools(m, codec.types)] as const))
   const assumedKeys = new Set(modules.flatMap((m) => m.assumptions.flatMap((a) => {
-    const at = /^a:(own-keys|prototype)\.(.*)\.\d+$/.exec(a.id)
+    const at = OWN_KEYS.exec(a.id)
     return at === null ? [] : [`${at[1]} v:${m.path}#${at[2]}`]
   })))
   const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [e.made.member])))

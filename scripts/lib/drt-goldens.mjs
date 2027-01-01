@@ -5,7 +5,8 @@
  *
  * Left out, each as the empty value its strict decoder asks for:
  *
- * - the `assumptions` of a module: what the report of `ts-lean verify` states of it. The gate runs the code.
+ * - of the `assumptions` of a module, all but those that say what no case may hand in (`assumptionsOfRun`, T-P6-839): the others are what the report
+ *   of `ts-lean verify` states of it.
  * - of the manifest, all but the versions, the list of the modules and the schemas an argument is drawn from.
  *
  * Every other field stays, by omission and not by a list of what is kept: a new field of the TSIR is in the copy and in the
@@ -15,11 +16,12 @@
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { assumptionsOfRun } from "../../packages/cli/src/pipeline/drt-corpus.ts"
 import { toCanonicalJson } from "../../packages/tsir/src/canonical.ts"
 import { MANIFEST_FILE, PROGRAM_INDEX } from "../../packages/tsir/src/goldens.ts"
 
 /** A module document without what the gate has no use for. */
-export const moduleOfRun = (module) => ({ ...module, assumptions: [] })
+export const moduleOfRun = (module) => ({ ...module, assumptions: assumptionsOfRun(module.assumptions) })
 /** The manifest without what the gate has no use for. */
 export const manifestOfRun = (manifest) => ({ ...manifest, source: "", scope: "", refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] })
 

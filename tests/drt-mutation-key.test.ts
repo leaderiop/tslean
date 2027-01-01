@@ -227,7 +227,7 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     for (const m of all.filter((x) => !synthetic(x))) expect(keys.inputs.shared[keys.keyOf(m, { escalated: false, node: "v0" }).shared]!["the versions of the TSIR"]).toBe(`${goldenVersion} ${schemaVersion}`)
   })
 
-  it("the key is the digest of the text a run is given, which leaves out the assumptions and no other field, one that the schema gets later included", () => {
+  it("the key is the digest of the text a run is given, which leaves out the assumptions that no run reads and no other field, one that the schema gets later included", () => {
     const { lean, all } = enumerateMutants(root, corpusFiles(root))
     const keys = mutantKeys({ repo: root, root, corpus: lean, scope: scopeOf(lean), prog: program, mutantLean: MUTANT_LEAN, settings })
     const mutant = all.find((m) => m.id.startsWith("apps/label-lattice.ts#"))!
@@ -242,7 +242,15 @@ describe("the key of a result (T-P6-402): a planted change makes exactly the mut
     const module = JSON.parse(readFileSync(join(root, goldens, LATTICE), "utf8")) as Record<string, unknown>
     const fields = Object.keys((TsirModule as unknown as { readonly fields: object }).fields)
     expect(Object.keys(module).sort()).toEqual([...fields].sort())
-    expect([...fields, "aFieldOfLater"].filter((field) => textOf({ ...module, [field]: "planted" }) === textOf(module))).toEqual(["assumptions"])
+    expect([...fields, "aFieldOfLater"].filter((field) => textOf({ ...module, [field]: field === "assumptions" ? [] : "planted" }) === textOf(module))).toEqual(["assumptions"])
+    // An entry that says what no case may hand in decides cases, and so does the note of one for a function.
+    const withEntry = (id: string, note: string): string => textOf({ ...module, assumptions: [{ id, k: "external", span: {}, note }] })
+    expect(withEntry("a:realm.5", "one")).toBe(textOf(module))
+    for (const id of ["a:own-keys.join.1", "a:prototype.join.1"]) {
+      expect(withEntry(id, "one")).not.toBe(textOf(module))
+      expect(withEntry(id, "one")).toBe(withEntry(id, "two"))
+    }
+    expect(withEntry("a:function-input.join.1", "one")).not.toBe(withEntry("a:function-input.join.1", "two"))
   })
 
   it("the gate is run on that text: the command reads the directory the run wrote", async () => {

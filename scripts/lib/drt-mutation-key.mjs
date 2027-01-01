@@ -7,7 +7,7 @@
  *   of buggy definitions when the edit imports it.
  * - `program`: the inputs that differ from module to module. For each module of the run: its Lean files and those of the
  *   corpus modules it imports, its oracle and that oracle's entry in the table, its TSIR and the TSIR it refers to as the
- *   gate gets them (`drt-goldens.mjs`: without the assumptions, which no run is given), its
+ *   gate gets them (`drt-goldens.mjs`: with the assumptions alone that a run reads), its
  *   declarations as the gate sees them, and its TypeScript with what that imports.
  * - `shared`: the inputs (nearly) every result has. The versions of the TSIR and of its goldens. The modules of `lean/TsLean` that the oracles import, `Shapes.lean`
  *   and `External.lean`, the frame of the table, the Lean version and the lake files, the harness (the code that runs and
