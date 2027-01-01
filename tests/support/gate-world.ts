@@ -93,14 +93,14 @@ if (process.argv.includes("--stress") && existsSync(process.env.GATE_NOTES + "/s
 const RULES = `
 import { existsSync } from "node:fs"
 import * as real from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-words.mjs"))}
-export const { ALWAYS, CODE, CONFIG_ROWS, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, SUITES } = real
+export const { ALWAYS, CODE, CONFIG_ROWS, givesOneResult, insideSlot, isPlan, leftToTheSentinel, matchesAny, notASuite, SUITES } = real
 const fake = (name, ms = 0) => ["node", "fake.mjs", name, String(ms)]
 export const FRONT_SUITE = { whole: [fake("whole")], first: [fake("first")], stress: [fake("stress", 1500)], cheap: { whole: [fake("cheap-whole")], first: [fake("cheap-first")] } }
 /** The processor has room for the second stage while \`ahead\` is there when the gate begins. */
 export const AHEAD = { ms: 200, idle: existsSync(process.env.GATE_NOTES + "/ahead") ? 0 : 2 }
 export const CHECKS = [
   { name: "slow-quick", first: true, seconds: 9, when: ALWAYS, reads: CODE, run: [fake("slow-quick")], why: "w" },
-  { name: "plan", first: true, seconds: 1, when: ALWAYS, run: ({ tasks, above }) => [["node", "fake.mjs", "plan", "0", ...tasks, ...(above === undefined ? [] : ["--above", above])]], why: "w" },
+  { name: "plan", first: true, planOnly: true, seconds: 1, when: ALWAYS, run: ({ tasks, above }) => [["node", "fake.mjs", "plan", "0", ...tasks, ...(above === undefined ? [] : ["--above", above])]], why: "w" },
   ...[2, 3, 4].map((seconds) => ({ name: "quick-of-" + seconds, first: true, seconds, when: ["quick/"], run: [fake("quick-of-" + seconds)], why: "w" })),
   { name: "lean-build", seconds: 5, when: ["lean/"], run: [fake("lean-build", 200)], why: "w" },
   { name: "a", seconds: 30, builds: true, when: ["a/"], reads: ["shared/"], run: () => (existsSync("fake.mjs") ? [fake("a", 700)] : []), why: "the reason of a" },

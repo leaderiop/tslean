@@ -23,9 +23,12 @@ export const CONFIG_ROWS = "vitest.config.ts, rows only"
  * @typedef {{ paths: readonly string[], tasks: readonly string[], everything?: boolean, above?: string }} Asked
  * @typedef {readonly string[]} Command
  * @typedef {{ name: string, seconds: number, why: string, when: typeof ALWAYS | readonly string[], run: readonly Command[] | ((asked: Asked) => readonly Command[]),
- *   first?: boolean, last?: boolean, stage?: 1 | 2, within?: string, builds?: boolean, compiles?: boolean, leads?: boolean, reads?: typeof CODE | readonly string[],
+ *   first?: boolean, planOnly?: boolean, last?: boolean, stage?: 1 | 2, within?: string, builds?: boolean, compiles?: boolean, leads?: boolean, reads?: typeof CODE | readonly string[],
  *   trial?: { tests: readonly string[], reads: readonly string[] }, early?: (since: number) => Command }} Check
  */
+
+/** A long check of the first stage whose result is one for the whole. The `-first` part of a suite keeps one for each test file, so the next head runs only what its change can affect (T-P6-856). */
+export const givesOneResult = ({ name, stage, leads = false }) => leads || (stage === 1 && !name.endsWith("-first"))
 
 /** The command of `run` without its place in the queue, for a process that holds one. */
 export const insideSlot = (run) => (run[1] === "scripts/heavy.mjs" ? run.slice(run.indexOf("--") + 1) : run)
