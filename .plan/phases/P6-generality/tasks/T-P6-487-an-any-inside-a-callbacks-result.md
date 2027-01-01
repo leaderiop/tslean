@@ -3,7 +3,7 @@ id: T-P6-487
 title: "An `any` inside the result of a callback is refused with a reason about a record"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T06:06Z
 size: S
@@ -77,3 +77,12 @@ Unchanged: an `any` alone (`TSL-E100` before too), a result without an `any` tha
 
 Ran: the 26 rows of `any-given-back-by-a-callback.test.ts` (17 are for the new reason); with the callers of the changed functions and the guards 562 green; before the rebase 86 files of the front end (4,471 tests) and 11 of 11 hand mutants killed. Not run: the whole suites of front, translate, cli and drt. `source-readers` was red once, because the search spread a list of types into `push`; it uses `pushAll` now.
 - **After the review (place 2):** `lower-panic-fixtures` was red: no swept fixture reached 11 of the new reads. New fixture `panic-any-given-back`, the last target, with 8 calls that are refused and one that is accepted; no lost read accepts one of the 8 or changes the accepted one. The row, the list of pairs and the 13 sweeps of the target are green. Not run: the other targets of that file and `lower-panic-queries`, which the gate runs. Tests only.
+
+### 2027-01-01T10:59Z · obj-O7-rev-421 (reviewer) · review → done (f2bf636b9)
+- **Read:** the whole difference of source, tests and specification, the repair 2581ebdcc, and the swept fixture with its pairs and its provenance. The new question is asked only after the relation has refused, so it can accept nothing. Two findings were repaired: the refusal is recorded like the others, and a method of a class is no field.
+- **Own programs:** 169, on the base and on the branch. No status changes; each difference is TSL-E305 to TSL-E100 at the same place.
+- **One remark, left open:** a get accessor of a class is no field either, and `isOfClass` asks only for a method. So a getter of type `any` beside a field that does not relate changes the reason of the refusal. No task is filed.
+- **Run by me:** on fa0ffd4e2, the scans, the list of pairs and the new pairs of the panic sweep, 16 tests green. The commit after it adds the provenance file only.
+- **Suites: run by landing place 2, not by me,** on 039dde16b (main ee4b98b33 with T-P6-487, 502, 728, 230 and 236), where the commits of this task are 536481ac3 and five others with the same patches. At 11:58 local time, before the gate had ended: front 406 files and 23,666 tests green, the four `lower-panic` files among them; cli 128 and 3,125 green; drt 51 and 1,114 green, 1 skipped. Translate 464 files with one red test, of T-P6-236. Two files of time limits, `changed-built-in-table` and `cli/drt.test.ts`, were red at a load of 99 to 126 and green alone.
+- **Open at this time:** the tests of the scripts and some script checks of that gate. Place 2 merges only when they are green.
+- **Not run:** `pnpm check` (the sentinel, §9.2); mutation tests.
