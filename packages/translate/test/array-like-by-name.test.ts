@@ -50,12 +50,16 @@ function instances(mod: TsirModule, text: string): string[] {
     "instance : Element (Option TsLean.JsNum) (Option TsLean.JsNum) := ⟨id⟩",
     "instance : Element (Option TsLean.JsString) (Option TsLean.JsString) := ⟨id⟩",
     "instance : Element Unit (Option TsLean.JsNum) := ⟨fun _ => none⟩",
+    // What the element is at an index that is not there: `undefined`.
+    "class Absent (β : Type) where absent : β",
+    "instance {α : Type} : Absent (Option α) := ⟨none⟩",
+    "instance : Absent Unit := ⟨()⟩",
     "class Indexed (α : Type) (β : Type) where (length : α → TsLean.JsNum) (given : α → List (Nat × β))",
     ...made.values(),
     // §23.1.2.1 steps 7 to 12 and ToLength (§7.1.20), of a whole length.
-    "def arrayFrom {ε α β γ : Type} [Indexed α β] (o : α) (absent : β) (f : β → TsLean.JsNum → TsLean.JsResult ε γ) : TsLean.JsResult ε (List γ) :=",
+    "def arrayFrom {ε α β γ : Type} [Indexed α β] [Absent β] (o : α) (f : β → TsLean.JsNum → TsLean.JsResult ε γ) : TsLean.JsResult ε (List γ) :=",
     "  let n := match Indexed.length β o with | .int n => n.toNat | _ => 0",
-    "  (List.range n).mapM fun k => f (((Indexed.given o : List (Nat × β)).lookup k).getD absent) (.int k)",
+    "  (List.range n).mapM fun k => f (((Indexed.given o : List (Nat × β)).lookup k).getD Absent.absent) (.int k)",
   ]
 }
 
@@ -65,7 +69,7 @@ function running(sig: ExternalSignature): string {
   // Without a callback the list has the elements themselves.
   const [element, index] = callback ?? [/JsResult ε \(List (\(.*\))\)$/.exec(sig.decl)![1]!]
   const f = callback === undefined ? "(fun x _ => pure x)" : index === undefined ? "(fun x _ => p1 x)" : "p1"
-  return `${sig.decl.replace(/^opaque /, "def ").replace("{α0 : Type}", `{α0 : Type} [Indexed α0 ${element}]`)} := arrayFrom p0 (${element === "Unit" ? "()" : "none"} : ${element}) ${f}`
+  return `${sig.decl.replace(/^opaque /, "def ").replace("{α0 : Type}", `{α0 : Type} [Indexed α0 ${element}]`)} := arrayFrom (β := ${element}) p0 ${f}`
 }
 
 it("Array.from of an object that has a name gives the list of Node for each whole length, and a fraction ends the run", { timeout: 900_000 }, async () => {
