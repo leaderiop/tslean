@@ -128,3 +128,4 @@ What is claimed is the effect. When a container around `verify` refuses these ca
 - **Not explained either:** the red first try of `kept-library.test.ts` under the recorder, told above. It was green in the gate. The coordinator decided that the task lands with it.
 - **Open at this time:** the short hold of place 1 on bad157484. It merges only when that is green.
 - **Not run:** `pnpm check` (the sentinel, §9.2); mutation tests; any program on AArch64 (T-P6-816).
+- **After the `done`, documents only (2027-01-01T14:22Z, landing place 2):** 3305fa495 comes from T-P6-816 and lands under this task, by decision of the coordinator, before the code of T-P6-816. It says in `docs/cli.md`, `docs/getting-started.md` and `spec/components/013-tsl-report.md` that code behind the wall can go on when `verify` is stopped. Read by obj-O7-rev-421. T-P6-816 stays `claimed`.
