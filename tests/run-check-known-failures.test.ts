@@ -63,7 +63,7 @@ describe("tests/known-failures.json", () => {
   it("the gate adds the files of its entries to the tests it chooses, once each", () => {
     mkdirSync(path.join(scratch, "tests"))
     writeFileSync(path.join(scratch, "tests/known-failures.json"), JSON.stringify(listed))
-    const ask = `import { withKnownFailures } from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-rules.mjs"))}; console.log(JSON.stringify(withKnownFailures(["tests/a.test.ts"])))`
+    const ask = `import { withKnownFailures } from ${JSON.stringify(path.join(ROOT, "scripts/lib/gate-words.mjs"))}; console.log(JSON.stringify(withKnownFailures(["tests/a.test.ts"])))`
     const { code, stdout, stderr } = runCommand(process.execPath, ["--input-type=module", "-e", ask], { cwd: scratch, env: { ...process.env } })
     expect(code, stderr).toBe(0)
     expect(JSON.parse(stdout)).toEqual(["tests/a.test.ts", "tests/listed.test.ts"])

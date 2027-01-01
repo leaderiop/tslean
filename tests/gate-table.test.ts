@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { REGENERATED } from "../scripts/check-plan.mjs"
 import { aboutTheReuse, affecting, ALWAYS, ALWAYS_IS_ENOUGH, asksFor, CHECKS, CONFIG_ROWS, FRONT_SUITE, GENERATED, insideSlot, leftToTheSentinel, MAKERS, matchesAny, NOT_MADE, notASuite, pick, runOnce, runsWhole, SUITES, TEST_LISTERS, testsNaming, unjudged, unknownPaths, whyNoTest } from "../scripts/lib/gate-rules.mjs"
 import { MADE_BY_STEP } from "../scripts/lib/generators.mjs"
+import { recorded } from "../scripts/lib/made-record.mjs"
 import { CLOSE, FIGURE_DOCUMENTS, FIGURE_FILE, figuresIn, OPEN } from "../scripts/lib/qadi-figure.mjs"
 import { TS_LEAN_FILES, TSLEAN_FILES } from "../scripts/lib/step-record.mjs"
 import { STRESS_TESTS } from "../scripts/lib/stress-lane.mjs"
@@ -570,6 +571,22 @@ describe("the table (T-P6-385)", () => {
     expect(old("guards", ".plan/TRACKER.md")).toBe(false)
     expect(old("guards", "docs/a.md")).toBe(true)
     expect(old("plan-state", ".plan/TRACKER.md")).toBe(true)
+  })
+
+  it("every maker names a check of the table (T-P6-443)", () => {
+    for (const { check } of MAKERS) expect(CHECKS.map(({ name }) => name)).toContain(check)
+  })
+
+  it("each maker without a step runs as its answer is kept (T-P6-718), with its place of the queue before it", () => {
+    const short = MAKERS.filter(({ step }) => step === undefined)
+    expect(short.length).toBeGreaterThan(5)
+    for (const each of short) {
+      const words = recorded(each)
+      const at = words.indexOf("scripts/make-recorded.mjs")
+      expect([...words.slice(0, at - 1), ...words.slice(at + 2)]).toEqual(each.run)
+      expect(JSON.parse(words[at + 1]!)).toEqual(each.writes.map(([pattern]) => pattern))
+      expect(recorded(each, true)).toEqual(words.slice(at - 1))
+    }
   })
 })
 

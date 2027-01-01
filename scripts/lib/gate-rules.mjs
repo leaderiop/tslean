@@ -34,7 +34,7 @@ import { checkProfile, excludedTests } from "./check-profile.mjs"
 import { MADE_BY_STEP, QUEUED_GENERATORS } from "./generators.mjs"
 import { FIGURE_DOCUMENTS, FIGURE_FILE } from "./qadi-figure.mjs"
 import * as words from "./gate-words.mjs"
-import { ALWAYS, CODE, CONFIG_ROWS, matchesAny, PACKAGES, SHARED } from "./gate-words.mjs"
+import { ALWAYS, CODE, CONFIG_ROWS, matchesAny, PACKAGES, SHARED, withKnownFailures } from "./gate-words.mjs"
 
 /** The TSIR of the corpus programs. */
 const GOLDENS = "fixtures/golden/tsir/"

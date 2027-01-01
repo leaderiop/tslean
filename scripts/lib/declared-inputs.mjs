@@ -77,7 +77,9 @@ export const DECLARED = {
   "tests/kept-results.test.ts": { reads: TOOLS, clock: true },
   // It runs generators under the tracer, in repositories that hold copies of the scripts of the gate (T-P6-718).
   "tests/made-record.test.ts": {
-    reads: [...TOOLS, "scripts/run-generators.mjs", "scripts/make-recorded.mjs", "scripts/gate.mjs", "scripts/gate-together.mjs", "scripts/spec-changes.mjs", ...["file-time", "main-lock", "required-tools", "stress-lane", "temporary-room"].map((name) => `scripts/lib/${name}.mjs`)],
+    reads: [...TOOLS, "scripts/make-recorded.mjs", "scripts/lib/step-record.mjs"],
+    // It copies these, and a copy loads what is beside it: the lists of the gate there are its own, so the real ones are not read (T-P6-815).
+    there: ["gate", "gate-together", "run-generators", "spec-changes", ...["file-time", "gate-paths", "gate-rebase", "handed-over", "left-files", "main-lock", "package-store", "required-tools", "spec-changes", "stress-lane"].map((name) => `lib/${name}`)].map((name) => `scripts/${name}.mjs`),
     clock: true,
   },
   "tests/test-reuse-during.test.ts": { reads: TOOLS, clock: true },
