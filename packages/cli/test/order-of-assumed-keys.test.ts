@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeAll, describe, expect, it } from "vitest"
-import { extractProgram } from "@ts-lean/front"
+import { extractTypeValid } from "@ts-lean/front"
 import { translate } from "@ts-lean/translate"
 import type { KeyOrder } from "../src/key-order.ts"
 import { keyOrders } from "../src/key-order.ts"
@@ -175,7 +175,7 @@ describe("each way alone", () => {
   let orderOf: (way: string, about: readonly string[], stated?: "stated") => KeyOrder | undefined
   beforeAll(async () => {
     const root = tsProject(Object.fromEntries(Object.entries(ALONE).map(([way, text]) => [`${way}.ts`, `${HEAD}${text}\n`])))
-    const { program, outcomes } = await extractProgram(join(root, "tsconfig.json"), { repoRoot: root })
+    const { program, outcomes } = await extractTypeValid(join(root, "tsconfig.json"), { repoRoot: root })
     expect(outcomes.filter((o) => o.status === "refused").map((o) => [o.decl, o.codes])).toEqual([])
     const operations = new Map([...translate(program.modules).declarations].flatMap(([id, d]) => (d.status === "emitted" ? [[id as string, d.operations] as const] : [])))
     const assumed = [...new Set([...operations.values()].flat().flatMap((o) => o.names).filter((n) => n.endsWith(constant)))]
