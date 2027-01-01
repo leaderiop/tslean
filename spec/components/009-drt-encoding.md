@@ -1653,7 +1653,7 @@ given: `ownCalls` (`packages/cli/src/pipeline/own-calls.ts`) runs every test fil
 process of its own with a fixed clock and a test framework that only calls what
 it is given. It keeps the arguments of each call of a module-level function, by the
 test or by another function of the library: the first 200 different lists, in the order of the files
-and of the calls. The recording ends when nothing is left that could still go on, never by a clock; a test that
+and of the calls. Two lists are the same when their values are, whatever bytes Node writes for them, so two recordings give the same calls. The recording ends when nothing is left that could still go on, never by a clock; a test that
 does not come to rest is an error. Of Node's modules a test gets those that only compute (`path`, `util`, ...). Of packages it
 gets `effect` and `fast-check` as the project has them, since the arguments are made with them, and for any other a stand-in that answers
 everything; an argument that holds it is no input of a caller. What a test of `effect` returns only says what to do, so it is run, under the test clock of
@@ -1664,7 +1664,10 @@ it holds itself, when it or the calls of its function together are too large to 
 run makes a part of the function's inputs itself (a function that is handed in, the replies of a port), and when it could not be copied out
 of the test (a function, a symbol, a stand-in, a value too deep for Node's structured clone: some 2,400 to 4,800 levels), and when it came
 after the first 200 different ones or the first 10,000 of its function, two numbers that the reason names. The report has the sum of each reason (`totals.left`), and the last
-lines of a run say it. One that is equal to another case was compared with it and is counted as such (`own.same`). A function of whose own calls none was compared
+lines of a run say it. One that is equal to another case was compared with it and is counted as such (`own.same`). Node's structured clone drops
+without a word the class of an object, a symbol key, a hidden property, an accessor, the fields of an error, and that an object cannot be changed. Both sides
+get the same copy, so the comparison holds, for the copy: such a call is counted as **compared on a copy that is not exactly the input**
+(`own.inexact`, `totals.inexact`), unless the tests make the same call exactly too. A function of whose own calls none was compared
 is equal **on drawn values only**, and the report names it with that. The modules that got the stand-in are named too, with how many functions that
 were handed to the test framework ended with an error, since what they would have called after it is not known. Node runs the tests without
 the right to write any file but the result, to start a program or a worker, or, from Node 25 on, to open a connection, which holds for the

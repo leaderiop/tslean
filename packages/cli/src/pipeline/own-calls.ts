@@ -29,6 +29,9 @@ const NOW = Date.UTC(2024, 0, 15, 12)
 export interface OwnCalls {
   /** By the key of the function: the argument lists, one value for each parameter. */
   readonly calls: ReadonlyMap<string, readonly (readonly unknown[])[]>
+  /** The argument lists among `calls` whose copy is not exactly what the test gave: an object of it lost its class, a symbol key, a hidden
+   * property or an accessor, an error its fields, or it could not be changed before and can be now. Both sides get the same copy, so the comparison holds, for that copy. */
+  readonly inexact: ReadonlySet<readonly unknown[]>
   /** By the key of the function: how many of the calls looked at could not be copied out of the tests, by reason. */
   readonly lost: ReadonlyMap<string, Readonly<Record<string, number>>>
   /** The test files that ran, and those that could not be loaded to their end, by their path in the project. */
@@ -48,7 +51,8 @@ const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u
 
 /* A test framework that only runs what it is given: every function handed to it is called, and its answers have every member. */
 const RECORDER = String.raw`"use strict"
-const { serialize } = require("node:v8")
+const { createHash } = require("node:crypto")
+const { deserialize, serialize } = require("node:v8")
 const { writeFileSync } = require("node:fs")
 const Module = require("node:module")
 const { join, sep } = require("node:path")
@@ -73,11 +77,73 @@ const effect = (() => {
   try { return Effect === undefined || Clock === undefined ? undefined : { Effect: require(Effect), layer: () => require(Clock).layer() } } catch { return undefined }
 })()
 
+// Whether Node's copy of the arguments says less than they do. It keeps the own, visible values of plain objects and lists, and the contents of
+// what the language itself makes, and it drops everything else without a word.
+const OPEN = new Set([Object.prototype, Array.prototype])
+const CLOSED = new Set([Map, Set, HostDate, ArrayBuffer, DataView, Boolean, Number, String, BigInt, BigInt64Array, BigUint64Array, Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array].map((c) => c.prototype))
+const losesSomething = (args) => {
+  const met = new Set()
+  const open = [...args]
+  while (open.length > 0) {
+    const x = open.pop()
+    if (typeof x !== "object" || x === null || met.has(x)) continue
+    met.add(x)
+    const proto = Object.getPrototypeOf(x)
+    if (CLOSED.has(proto)) {
+      // A view or a boxed text has its parts as own keys.
+      if (!ArrayBuffer.isView(x) && !(x instanceof String) && Reflect.ownKeys(x).length > 0) return true
+      if (x instanceof Map) for (const [k, v] of x) open.push(k, v)
+      else if (x instanceof Set) for (const v of x) open.push(v)
+      continue
+    }
+    if (!OPEN.has(proto) || !Object.isExtensible(x)) return true
+    for (const key of Reflect.ownKeys(x)) {
+      if (key === "length" && Array.isArray(x)) continue
+      const own = Object.getOwnPropertyDescriptor(x, key)
+      if (typeof key === "symbol" || !own.enumerable || !("value" in own)) return true
+      open.push(own.value)
+    }
+  }
+  return false
+}
+
+const sumOf = (data) => createHash("sha256").update(data).digest("base64")
+// What tells two copies apart: their values. Their bytes do not, for the engine writes one value in several ways, by how it holds it just then.
+const valueOf = (args) => {
+  const met = new Map()
+  const said = []
+  const open = [args]
+  while (open.length > 0) {
+    const x = open.pop()
+    if (typeof x === "string") said.push("s" + x.length + ":" + x)
+    else if (typeof x !== "object" || x === null) said.push(Object.is(x, -0) ? "-0" : typeof x + String(x))
+    else if (met.has(x)) said.push("#" + met.get(x))
+    else {
+      met.set(x, met.size)
+      const kind = Object.prototype.toString.call(x)
+      if (x instanceof Map) { said.push(kind + x.size); for (const [k, v] of x) open.push(v, k) }
+      else if (x instanceof Set) { said.push(kind + x.size); for (const v of x) open.push(v) }
+      else if (ArrayBuffer.isView(x)) said.push(kind + Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString("hex"))
+      else if (x instanceof ArrayBuffer) said.push(kind + Buffer.from(x).toString("hex"))
+      else if (x instanceof HostDate) said.push(kind + x.getTime())
+      else if (x instanceof RegExp) said.push(kind + x)
+      else if (x instanceof Error) { said.push(kind); open.push(x.message, x.name) }
+      else if (x instanceof Number || x instanceof String || x instanceof Boolean || x instanceof BigInt) { said.push(kind); open.push(x.valueOf()) }
+      else {
+        const keys = Object.keys(x)
+        said.push(kind + (Array.isArray(x) ? x.length + "," : "") + keys.length)
+        for (const key of keys) { said.push("s" + key.length + ":" + key); open.push(x[key]) }
+      }
+    }
+  }
+  return sumOf(said.join("|"))
+}
+
 const kept = new Map()
 const wrapped = new WeakSet()
 globalThis.__tslOwn = (key, given) => {
   if (typeof given !== "function" || wrapped.has(given)) return given
-  if (!kept.has(key)) kept.set(key, { looked: 0, texts: new Set(), lost: {} })
+  if (!kept.has(key)) kept.set(key, { looked: 0, texts: new Map(), bytes: new Map(), inexact: new Set(), lost: {} })
   const of = kept.get(key)
   const lose = (why) => { of.lost[why] = (of.lost[why] ?? 0) + 1 }
   const own = new Proxy(given, { apply(target, self, args) {
@@ -85,7 +151,16 @@ globalThis.__tslOwn = (key, given) => {
     else {
       of.looked += 1
       // What cannot be copied cannot be given to the model either.
-      try { of.texts.add(serialize([...args]).toString("base64")) } catch (failure) {
+      try {
+        const copy = serialize([...args])
+        const bytes = sumOf(copy)
+        if (!of.bytes.has(bytes)) of.bytes.set(bytes, valueOf(deserialize(copy)))
+        const value = of.bytes.get(bytes)
+        const isNew = !of.texts.has(value)
+        if (isNew) of.texts.set(value, copy.toString("base64"))
+        // One call that the copy holds exactly is enough: then it is an input of the tests.
+        if (isNew ? losesSomething(args) : of.inexact.has(value) && !losesSomething(args)) { if (isNew) of.inexact.add(value); else of.inexact.delete(value) }
+      } catch (failure) {
         lose(failure instanceof RangeError ? TOO_DEEP : holdsStandIn(args) ? "holds a stand-in for a package that the recording does not load" : "holds what cannot be copied, as a function or a symbol")
       }
     }
@@ -172,7 +247,7 @@ for (const file of files) {
 }
 // Node says so when nothing is left that could still go on: every test has ended, or waits for what never comes. No clock decides it, so a
 // loaded machine loses no call; a test that never comes to rest is stopped by the caller's limit, and that is an error.
-process.once("beforeExit", () => { writeFileSync(out, JSON.stringify({ unread, standIns: [...standIns].sort(), stopped, calls: [...kept].map(([key, { texts, lost }]) => [key, [...texts], lost]) })) })
+process.once("beforeExit", () => { writeFileSync(out, JSON.stringify({ unread, standIns: [...standIns].sort(), stopped, calls: [...kept].map(([key, { texts, inexact, lost }]) => [key, [...texts].map(([value, text]) => [text, inexact.has(value)]), lost]) })) })
 `
 
 const exec = (file: string, args: readonly string[], options: { readonly cwd: string; readonly env?: Readonly<Record<string, string>>; readonly timeout?: number }): Promise<{ readonly error: Error | null; readonly text: string }> =>
@@ -203,7 +278,7 @@ const atParameters = (fn: DrtFunction, args: readonly unknown[]): unknown[] =>
 /** The calls that the tests under `sources` make of `functions`. `work`: an empty folder. A member of a class is not among them. */
 export async function ownCalls({ tsconfig, sources, repository, work, functions, limitMs = LIMIT_MS }: { readonly tsconfig: string; readonly sources: string; readonly repository: string; readonly work: string; readonly functions: readonly DrtFunction[]; readonly limitMs?: number }): Promise<OwnCalls> {
   const tests = testsIn(sources).sort()
-  if (tests.length === 0) return { calls: new Map(), lost: new Map(), files: 0, unread: [], standIns: [], stopped: 0 }
+  if (tests.length === 0) return { calls: new Map(), inexact: new Set(), lost: new Map(), files: 0, unread: [], standIns: [], stopped: 0 }
   const root = join(work, "js")
   const config = join(work, "tsconfig.json")
   const compilerOptions = { noEmit: false, noCheck: true, outDir: root, rootDir: sources, module: "commonjs", moduleResolution: "bundler", rewriteRelativeImportExtensions: true, target: "es2024", types: [] }
@@ -233,15 +308,20 @@ export async function ownCalls({ tsconfig, sources, repository, work, functions,
   const { error, text } = await exec(process.execPath, [...WITHOUT_RIGHTS, `--allow-fs-write=${out}`, recorder, root, listed, out, dirname(resolve(tsconfig))], { cwd: root, env: { TZ: "UTC" }, timeout: limitMs })
   const written = textOf(out)
   if (error !== null || written === undefined) throw new Error(`the calls of the tests of ${tsconfig} were not recorded: ${text.split("\n")[0] || error?.message || "no result"}`)
-  const got = JSON.parse(written) as { readonly unread: readonly string[]; readonly standIns: readonly string[]; readonly stopped: number; readonly calls: readonly (readonly [string, readonly string[], Readonly<Record<string, number>>])[] }
+  const got = JSON.parse(written) as { readonly unread: readonly string[]; readonly standIns: readonly string[]; readonly stopped: number; readonly calls: readonly (readonly [string, readonly (readonly [string, boolean])[], Readonly<Record<string, number>>])[] }
   const calls = new Map<string, unknown[][]>()
+  const inexact = new Set<readonly unknown[]>()
   const lost = new Map<string, Record<string, number>>()
   for (const [key, texts, why] of got.calls) {
     const read: unknown[][] = []
     let deep = 0
-    for (const t of texts) {
+    for (const [t, loses] of texts) {
       // To read a copy takes more of the stack than to make it.
-      try { read.push(atParameters(byKey.get(key)!, deserialize(Buffer.from(t, "base64")) as unknown[])) } catch (failure) {
+      try {
+        const args = atParameters(byKey.get(key)!, deserialize(Buffer.from(t, "base64")) as unknown[])
+        read.push(args)
+        if (loses) inexact.add(args)
+      } catch (failure) {
         if (!(failure instanceof RangeError)) throw failure
         deep += 1
       }
@@ -250,5 +330,5 @@ export async function ownCalls({ tsconfig, sources, repository, work, functions,
     const left = deep === 0 ? why : { ...why, [TOO_DEEP]: (why[TOO_DEEP] ?? 0) + deep }
     if (Object.keys(left).length > 0) lost.set(key, left)
   }
-  return { calls, lost, files: tests.length, unread: got.unread.map((file) => file.replace(/\.js$/, ".ts")), standIns: got.standIns, stopped: got.stopped }
+  return { calls, inexact, lost, files: tests.length, unread: got.unread.map((file) => file.replace(/\.js$/, ".ts")), standIns: got.standIns, stopped: got.stopped }
 }

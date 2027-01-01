@@ -165,6 +165,8 @@ export interface DrtOptions {
   /** Argument lists that a function is given besides the drawn ones, by its key (T-P6-632): calls that somebody made of it. One that does not
    * fit the parameters, or repeats another case, is left out. Not read of an Effect function, of a member of a class, or of a function that takes one. */
   readonly given?: ReadonlyMap<string, readonly (readonly unknown[])[]>
+  /** The argument lists of `given` that are a copy and not exactly what somebody gave. The report counts those that were compared. */
+  readonly givenInexact?: ReadonlySet<readonly unknown[]>
   /** By the key of the function: how many more calls somebody made of it that could not be given, by reason. The report counts them as left out. */
   readonly notGiven?: ReadonlyMap<string, Readonly<Record<string, number>>>
   /** Parallel lanes (an oracle process and module workers each). Results do
@@ -1046,22 +1048,24 @@ export const LEFT_OUT = {
 /** The characters of all requests that are made of the calls given for one function: they are held until the last one is answered. */
 const GIVEN_TEXT = 64_000_000
 
-/** The cases of `opts.given` for `fn`, numbered after the drawn ones, how many calls are equal to another case, and how many are none, by reason. */
-function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions): { readonly cases: readonly DrtCase[]; readonly same: number; readonly left: Readonly<Record<string, number>> } {
+/** The cases of `opts.given` for `fn`, numbered after the drawn ones, how many calls are equal to another case, how many of both are no exact input, and how many are no case, by reason. */
+function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions): { readonly cases: readonly DrtCase[]; readonly same: number; readonly inexact: number; readonly left: Readonly<Record<string, number>> } {
   const given = opts.given?.get(fn.key) ?? []
   const left: Record<string, number> = { ...opts.notGiven?.get(fn.key) }
   const leave = (reason: string, n = 1): void => { left[reason] = (left[reason] ?? 0) + n }
   // Without inputs every call is the one case that is drawn.
-  if (given.length === 0 || !hasInputs(fn)) return { cases: [], same: given.length, left }
+  if (given.length === 0 || !hasInputs(fn)) return { cases: [], same: given.length, inexact: 0, left }
   if (isEffectFunction(fn) || fn.made !== undefined || (fn.callbacks ?? []).length > 0) {
     leave(LEFT_OUT.made, given.length)
-    return { cases: [], same: 0, left }
+    return { cases: [], same: 0, inexact: 0, left }
   }
   const met = new Set(drawn.map((c) => c.request))
   const out: DrtCase[] = []
   let text = 0
   let same = 0
+  let inexact = 0
   for (const args of given) {
+    const loses = opts.givenInexact?.has(args) === true ? 1 : 0
     const c = makeCase(fn, args, drawn.length + out.length, opts.codec)
     if (c.illTyped) {
       leave(c.illTypedReason!.endsWith(CYCLIC) ? LEFT_OUT.cyclic : c.illTypedReason!.endsWith(TOO_MANY_PARTS) ? LEFT_OUT.size : LEFT_OUT.type)
@@ -1069,6 +1073,7 @@ function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions
     }
     if (met.has(c.request)) {
       same += 1
+      inexact += loses
       continue
     }
     if (text + c.request.length > GIVEN_TEXT) {
@@ -1078,8 +1083,9 @@ function givenCases(fn: DrtFunction, drawn: readonly DrtCase[], opts: DrtOptions
     text += c.request.length
     met.add(c.request)
     out.push(c)
+    inexact += loses
   }
-  return { cases: out, same, left }
+  return { cases: out, same, inexact, left }
 }
 
 const CHUNK = 2000
@@ -1216,7 +1222,7 @@ async function runFunction(fn: DrtFunction, lane: Lane, opts: DrtOptions, isolat
     key: fn.key,
     seed,
     cases: cases.length,
-    ...(cases.length === drawn && given.same === 0 && Object.keys(given.left).length === 0 ? {} : { given: { cases: cases.length - drawn, ok: givenOk, ...(given.same === 0 ? {} : { same: given.same }), ...(Object.keys(given.left).length === 0 ? {} : { left: given.left }) } }),
+    ...(cases.length === drawn && given.same === 0 && Object.keys(given.left).length === 0 ? {} : { given: { cases: cases.length - drawn, ok: givenOk, ...(given.same === 0 ? {} : { same: given.same }), ...(given.inexact === 0 ? {} : { inexact: given.inexact }), ...(Object.keys(given.left).length === 0 ? {} : { left: given.left }) } }),
     ...(opts.countAnswers === true && !isEffectFunction(fn) ? { answers: answers.size } : {}),
     distinctInputs: new Set(cases.map((c) => c.request)).size,
     ok,

@@ -41,8 +41,9 @@ export interface FunctionReport {
   readonly seed: number
   readonly cases: number
   /** Of these, how many were given and not drawn ({@link DrtOptions.given}), and how many of them agreed on a value. `same`: how many
-   * more are equal to another case, so that they were compared with it. `left`: how many are no case, by reason. Absent: none was given. */
-  readonly given?: { readonly cases: number; readonly ok: number; readonly same?: number; readonly left?: Readonly<Record<string, number>> }
+   * more are equal to another case, so that they were compared with it. `inexact`: how many of both were
+   * compared on a copy that is not exactly the input ({@link DrtOptions.givenInexact}). `left`: how many are no case, by reason. Absent: none was given. */
+  readonly given?: { readonly cases: number; readonly ok: number; readonly same?: number; readonly inexact?: number; readonly left?: Readonly<Record<string, number>> }
   /** How many different answers the cases in `ok` gave: the result, and what the call left in the arguments it writes. Only with {@link DrtOptions.countAnswers},
    * and of no Effect function. */
   readonly answers?: number
@@ -171,6 +172,8 @@ export interface DrtReport {
     readonly harness: number
     /** The sums of `FunctionReport.given.left`: calls that somebody made and that were not compared. Absent: none. */
     readonly left?: Readonly<Record<string, number>>
+    /** The sum of `FunctionReport.given.inexact`. Absent: none. */
+    readonly inexact?: number
   }
   readonly functions: readonly FunctionReport[]
   readonly notRun: readonly NotRun[]
@@ -371,6 +374,7 @@ export function finalizeReport(
     flaky,
     harness: harness.length,
     ...(left.size === 0 ? {} : { left: sortedRecord(left) }),
+    ...(functions.some((f) => f.given?.inexact !== undefined) ? { inexact: sum((f) => f.given?.inexact ?? 0) } : {}),
   }
   // A `fault` divergence belongs to no case, so the case counts stay as they were and the record itself fails the gate.
   const pass = divergences.length === 0 && totals.divergences === 0 && totals.harness === 0 && flaky === 0 && totals.cases === totals.agree + totals.outOfModel + totals.divergences + sum((f) => f.harness)

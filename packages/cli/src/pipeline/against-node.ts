@@ -39,8 +39,8 @@ export interface ComparedWithNode {
   readonly answers?: number
   readonly oneValued?: true
   /** Of these, the calls that the project's own tests make of it, and how many of them gave an equal value. `same`: how many more are equal to
-   * another case; `left`: how many more are no case, by reason. Absent: there was none. */
-  readonly own?: { readonly cases: number; readonly returned: number; readonly same?: number; readonly left?: Readonly<Record<string, number>> }
+   * another case; `inexact`: how many of both were compared on a copy that is not exactly the input; `left`: how many more are no case, by reason. Absent: there was none. */
+  readonly own?: { readonly cases: number; readonly returned: number; readonly same?: number; readonly inexact?: number; readonly left?: Readonly<Record<string, number>> }
   /** Of these, the cases outside the model, by reason. */
   readonly outside: Readonly<Record<string, number>>
   /** Of these, the cases that differ. */
@@ -155,7 +155,7 @@ export function verdictsOf(functions: readonly Pick<DrtFunction, "key" | "kind">
     .map(({ key: id, kind }): ComparedWithNode => {
       const f = ran.get(id)
       if (f === undefined) return { id, kind, verdict: "not-run", cases: 0, returned: 0, threw: 0, outside: {}, differing: 0, reason: reasons.get(id) ?? "the run says nothing of it" }
-      const counts = { cases: f.cases, returned: f.ok, threw: f.throw, ...(f.given === undefined ? {} : { own: { cases: f.given.cases, returned: f.given.ok, ...(f.given.same === undefined ? {} : { same: f.given.same }), ...(f.given.left === undefined ? {} : { left: f.given.left }) } }), ...(f.answers === undefined ? {} : { answers: f.answers }), outside: Object.fromEntries(Object.entries(f.outside).sort(([a], [b]) => (a < b ? -1 : 1))), differing: f.divergences }
+      const counts = { cases: f.cases, returned: f.ok, threw: f.throw, ...(f.given === undefined ? {} : { own: { cases: f.given.cases, returned: f.given.ok, ...(f.given.same === undefined ? {} : { same: f.given.same }), ...(f.given.inexact === undefined ? {} : { inexact: f.given.inexact }), ...(f.given.left === undefined ? {} : { left: f.given.left }) } }), ...(f.answers === undefined ? {} : { answers: f.answers }), outside: Object.fromEntries(Object.entries(f.outside).sort(([a], [b]) => (a < b ? -1 : 1))), differing: f.divergences }
       if (f.divergences > 0) {
         const found = report.divergences.find((d) => d.key === id)
         return { id, kind, verdict: "different", ...counts, reason: `smallest input found: ${JSON.stringify(found?.minimal?.input ?? found?.input ?? null)}` }
@@ -196,7 +196,7 @@ export async function compareProjectWithNode(options: AgainstNodeOptions): Promi
   const corpus = corpusFunctions(program.modules, js, { effects: "run", declared: declaredValues })
   const own = join(options.work, "own")
   mkdirSync(own)
-  const { calls, lost, files, unread, standIns, stopped } = await ownCalls({ tsconfig: resolve(options.tsconfig), sources, repository: options.repository, work: own, functions: corpus.functions })
+  const { calls, inexact, lost, files, unread, standIns, stopped } = await ownCalls({ tsconfig: resolve(options.tsconfig), sources, repository: options.repository, work: own, functions: corpus.functions })
   const functions = exportInner(corpus.functions)
   const oracle = await (options.buildOracle ?? processProgramOracleAsync)({ modules: program.modules, repository: options.repository }, join(options.work, "lean"))
   if ("unavailable" in oracle) throw new Error(oracle.unavailable)
@@ -204,6 +204,6 @@ export async function compareProjectWithNode(options: AgainstNodeOptions): Promi
   const oneValued = new Set(functions.filter((f) => hasOneValue(f.result, corpus.codec)).map((f) => f.key))
   const instants = zone === undefined ? [] : lastChanges(zone.table, CHANGES)
   const literals = new Map([...corpus.literals].map(([module, pools]) => [module, { ...pools, instants }] as const))
-  const report = await runDrt({ functions, codec: corpus.codec, literals, given: calls, notGiven: lost, oracle, countAnswers: true, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node", ...(zone === undefined ? {} : { zone }) })
+  const report = await runDrt({ functions, codec: corpus.codec, literals, given: calls, givenInexact: inexact, notGiven: lost, oracle, countAnswers: true, modules: [], seed, casesPerFunction, timeoutMs, profile: "against-node", ...(zone === undefined ? {} : { zone }) })
   return { seed, casesPerFunction, readsLocalTime: functions.some((f) => f.readsLocalTime === true), declarations: verdictsOf(functions, report).map((d) => (oneValued.has(d.id) ? { ...d, oneValued: true as const } : d)), tests: { files, unread, standIns, stopped }, trouble: troubleOf(report) }
 }

@@ -240,6 +240,50 @@ it("x", () => {
     expect(lost).toEqual(new Map([["v:src/lib.ts#n", { "holds what cannot be copied, as a function or a symbol": 2, "holds a stand-in for a package that the recording does not load": 1, "too deep or too large to be copied": 1 }]]))
   })
 
+  it("whose copy is not exactly what the test gave are named, and a call that the copy holds exactly is not (T-P6-831)", { timeout: 120000 }, async () => {
+    const { calls, inexact } = await ownOf(`import { it } from "vitest"
+import { n } from "./lib"
+class Box { a = 1 }
+const all: Record<string, unknown> = {
+  failure: Object.assign(new Error("e"), { code: 3 }),
+  box: new Box(),
+  bare: Object.assign(Object.create(null), { a: 2 }),
+  symbol: { a: 3, [Symbol("k")]: 1 },
+  hidden: Object.defineProperty({ a: 4 }, "h", { value: 1, enumerable: false }),
+  getter: { get a() { return 5 } },
+  frozen: Object.freeze({ a: 6 }),
+  named: Object.assign(new Map([[1, 2]]), { more: 1 }),
+  within: new Map([["k", new Set([[new Box()]])]]),
+  plain: { a: 7, b: [1, , { c: undefined }], d: new Date(0), e: new Map([["k", new Set([1n])]]), f: new Uint8Array(2), g: Object("s") },
+  listed: Object.assign([1], { extra: 1 }),
+}
+it("x", () => {
+  for (const [name, x] of Object.entries(all)) n(name, x)
+  n("both", new Box())
+  n("both", { a: 1 })
+  n("again", { a: 1 })
+  n("again", new Box())
+})
+`).own
+    const named = calls.get("v:src/lib.ts#n")!
+    expect(named).toHaveLength(13)
+    expect(named.filter((args) => !inexact.has(args)).map((args) => (args[0] as string))).toEqual(["plain", "listed", "both", "again"])
+  })
+
+  it("are told apart by their values, and not by how the engine holds them (T-P6-831)", { timeout: 120000 }, async () => {
+    const { calls } = await ownOf(`import { it } from "vitest"
+import { n } from "./lib"
+it("x", () => {
+  const mixed = [1.5, 2]
+  n(2); n(mixed[1]); n(mixed.slice(1)); n([2])
+  const shared = { a: 1 }
+  const [holes, none]: unknown[][] = [[, 1], [undefined, 1]]
+  for (const x of [0, -0, "0", 0n, null, undefined, "undefined", false, [], {}, [shared, shared], [{ a: 1 }, { a: 1 }], { a: 1, b: 2 }, { b: 2, a: 1 }, holes, none, ["a", "b"], ["ab"], new Map([[1, 2]]), new Set([1, 2]), new Date(1), new Date(2), /a/g, /a/u, new Uint8Array([1]), new Uint8Array([2]), new Int8Array([1]), Object(1), Object("1"), new Error("a"), new TypeError("a")]) { n(x); n(structuredClone(x)) }
+})
+`).own
+    expect(calls.get("v:src/lib.ts#n")).toHaveLength(2 + 31)
+  })
+
   it("of a function that is called often are the first 200 different ones, and the others are counted (T-P6-831)", { timeout: 120000 }, async () => {
     const { calls, lost } = await ownOf('import { it } from "vitest"\nimport { n } from "./lib"\nit("x", () => { for (let i = 0; i < 250; i++) { n(i); n(0) } })\n').own
     expect(calls.get("v:src/lib.ts#n")).toHaveLength(200)

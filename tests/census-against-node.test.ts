@@ -66,6 +66,7 @@ describe("the end-to-end values compared with Node", () => {
     const own = (over: object | undefined) => renderAgainstNode(censusOf({ ...LIB, againstNode: { ...LIB.againstNode, declarations: [compared("v:a.ts#f", "function", "equal", { returned: 40, ...(over === undefined ? {} : { own: { cases: 0, returned: 0, ...over } }) })] } }))
     expect(own({ left: { "a symbol": 3 } })).toContain("Equal on drawn values only, since no call of the library's own tests could be compared: `a.ts#f` (every call was left out).")
     expect(own(undefined)).toContain("`a.ts#f` (no test calls it).")
+    expect(own({ same: 1, inexact: 1 })).toContain("0 of 0; 1 equal to another case; 1 of these compared on a copy that is not exactly the input |")
     expect(own({ same: 1 })).not.toContain("Equal on drawn values only")
   })
 })

@@ -31,12 +31,14 @@ const report = (functions: readonly FunctionReport[], notRun: readonly NotRun[],
 
 it("calls that were given and not compared are told for each function, also where all were left out, and summed in the first line (T-P6-831)", () => {
   const [A, B, C] = ["v:a.ts#f", "v:b.ts#g", "v:c.ts#h"]
-  const r = report([ran(A, { given: { cases: 1, ok: 1, same: 1, left: { "a value holds itself": 1, "too deep": 3 } } }), ran(B, { given: { cases: 0, ok: 0, left: { "too deep": 5 } } }), ran(C, { given: { cases: 1, ok: 1 } })], [])
+  const r = report([ran(A, { given: { cases: 1, ok: 1, same: 1, inexact: 2, left: { "a value holds itself": 1, "too deep": 3 } } }), ran(B, { given: { cases: 0, ok: 0, left: { "too deep": 5 } } }), ran(C, { given: { cases: 1, ok: 1 } })], [])
   expect(comparedLines(r)).toEqual([
-    `drt: of the calls given for ${A}, 2 were compared and not compared were 4 (1 a value holds itself; 3 too deep)`,
+    `drt: of the calls given for ${A}, 2 were compared (2 compared on a copy that is not exactly the input) and not compared were 4 (1 a value holds itself; 3 too deep)`,
     `drt: of the calls given for ${B}, 0 were compared and not compared were 5 (5 too deep); it was compared on drawn values only`,
   ])
-  expect(summaryLine(r)).toMatch(/divergences 0, flaky 0, harness 0, calls given and not compared 9 \(1 a value holds itself; 8 too deep\)$/)
+  expect(summaryLine(r)).toMatch(/divergences 0, flaky 0, harness 0, calls given and not compared 9 \(1 a value holds itself; 8 too deep\), calls given and compared on a copy that is not exactly the input 2$/)
+  const copied = report([ran(C, { given: { cases: 1, ok: 1, inexact: 1 } })], [])
+  expect(comparedLines(copied)).toEqual([`drt: of the calls given for ${C}, 1 were compared (1 compared on a copy that is not exactly the input)`])
   expect(summaryLine(report([ran(C, { given: { cases: 1, ok: 1 } })], []))).toMatch(/harness 0$/)
 })
 

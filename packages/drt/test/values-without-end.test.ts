@@ -69,6 +69,15 @@ describe("calls that are given to a function", { timeout: 50_000 }, () => {
     expect((await runDrt({ ...opts, functions: [fnOf("top", { callbacks: [{ param: 0, arity: 1, takes: null, drops: true, optional: true, objects: true, writes: [{ arg: 0 }] }] } as unknown as Partial<DrtFunction>)], given: new Map([[fn.key, [[leaf(1)], [leaf(2)]]]]) })).totals.left).toEqual({ [LEFT_OUT.made]: 2 })
   })
 
+  it("that are a copy and not exactly what was given are counted among the compared ones, and not among those left out", async () => {
+    const fn = fnOf("top")
+    const [exact, copied, again, endless] = [[leaf(1234.5)], [leaf(77.25)], [leaf(1234.5)], [loop()]]
+    const report = await runDrt({ functions: [fn], codec, oracle: { command: execPath, args: [join(dir, "oracle.mjs")], cwd: dir }, modules: [], seed: 1, casesPerFunction: 5, timeoutMs: 20_000, profile: "test", given: new Map([[fn.key, [exact!, copied!, again!, endless!]]]), givenInexact: new Set([copied!, again!, endless!]) })
+    expect(report.functions[0]!.given).toEqual({ cases: 2, ok: 2, same: 1, inexact: 2, left: { [LEFT_OUT.cyclic]: 1 } })
+    expect(report.totals.inexact).toBe(2)
+    expect((await drt(fn, new Map([[fn.key, [exact!]]]))).totals).not.toHaveProperty("inexact")
+  })
+
   it("that are all left out are still told, and none is told where none was given or left", async () => {
     expect((await drt(fnOf("top"), new Map([["v:m.mjs#top", [[loop()]]]]))).functions[0]).toMatchObject({ cases: 5, given: { cases: 0, ok: 0, left: { [LEFT_OUT.cyclic]: 1 } } })
     expect((await drt(fnOf("top"))).functions[0]).not.toHaveProperty("given")

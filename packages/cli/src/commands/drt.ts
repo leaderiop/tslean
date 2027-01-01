@@ -586,10 +586,12 @@ export function summaryLine(report: DrtReport): string {
   const t = report.totals
   const runnerFaults = report.divergences.filter((d) => d.kind === "fault").length
   const pendingModules = report.warnings.filter(isObservabilityWarning).filter((w) => !w.startsWith("runner fault: ")).length
-  return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}${t.dropped === undefined ? "" : `; in ${t.dropped} of them a value at a void place was not compared`}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}${pendingModules === 0 ? "" : ` (${pendingModules} module(s) still hold pending timers past the settle bound: later faults are not observable)`}${t.left === undefined ? "" : `, calls given and not compared ${leftOut(t.left)}`}`
+  return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}${t.dropped === undefined ? "" : `; in ${t.dropped} of them a value at a void place was not compared`}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}${pendingModules === 0 ? "" : ` (${pendingModules} module(s) still hold pending timers past the settle bound: later faults are not observable)`}${t.left === undefined ? "" : `, calls given and not compared ${leftOut(t.left)}`}${t.inexact === undefined ? "" : `, calls given and ${INEXACT} ${t.inexact}`}`
 }
 
 /** How many calls that somebody made were not compared, and why. */
+/** What is said of a call whose copy lost a part of it (T-P6-831). */
+const INEXACT = "compared on a copy that is not exactly the input"
 const leftOut = (left: Readonly<Record<string, number>>): string => `${Object.values(left).reduce((n, x) => n + x, 0)} (${Object.entries(left).map(([why, n]) => `${n} ${why}`).join("; ")})`
 
 /** The pin holds: no outside count rose, none may have risen unseen in a case that was cut short (T-P6-408), and the pin
@@ -648,7 +650,7 @@ export function comparedLines(report: DrtReport, notExtracted = 0): string[] {
   const unseen = new Map<string, string[]>()
   for (const f of report.functions) for (const what of f.notCompared ?? []) unseen.set(what, [...(unseen.get(what) ?? []), f.key])
   return [
-    ...report.functions.flatMap(({ key, given }) => (given?.left === undefined ? [] : [`drt: of the calls given for ${key}, ${given.cases + (given.same ?? 0)} were compared and not compared were ${leftOut(given.left)}${given.cases + (given.same ?? 0) === 0 ? "; it was compared on drawn values only" : ""}`])),
+    ...report.functions.flatMap(({ key, given }) => (given?.left === undefined && given?.inexact === undefined ? [] : [`drt: of the calls given for ${key}, ${given.cases + (given.same ?? 0)} were compared${given.inexact === undefined ? "" : ` (${given.inexact} ${INEXACT})`}${given.left === undefined ? "" : ` and not compared were ${leftOut(given.left)}`}${given.cases + (given.same ?? 0) === 0 ? "; it was compared on drawn values only" : ""}`])),
     ...[...unseen].map(([what, keys]) => `drt: not compared in ${plural(keys.length, "function")}: ${what}: ${keys.join(", ")}`),
     ...(report.totals.compared === 0 || none.length === 0 ? [] : [`drt: nothing was compared with Node in ${plural(none.length, "module")}: ${none.join(", ")}`]),
     ...(notExtracted === 0 ? [] : [`drt: ${plural(notExtracted, "function or constant", "functions or constants")} refused by the front end, never compared and in no number here`]),
