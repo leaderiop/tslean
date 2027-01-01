@@ -20,6 +20,13 @@ touches:
   - "packages/cli/src/caller-inputs.ts"
   - "packages/cli/test/**"
   - "packages/drt/src/own-keys.ts"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "fixtures/provenance/packages_front_test_fixtures_own-keys_tsconfig.json_input.ts_other.ts.md"
+  - ".plan/mutation-scope.json"
+  - "tests/mutation-scope.test.ts"
+  - "tests/import-layers.test.ts"
+  - ".reports/tsl/drt/pr.json"
+  - ".reports/tsl/verify/report.json"
   - "packages/drt/src/as-called.ts"
   - "packages/drt/src/run.ts"
   - "packages/drt/src/probe.ts"
@@ -100,5 +107,5 @@ In the model a list has its elements and nothing else, and an object has its enu
 - **The cost of the refusal (instruction 1):** none. No match of qadi's core or of the five outside projects (compare-versions, luxon, std-semver, tempo, zod) can get to such a question.
 - **The new entry (instruction 7), number of declarations:** 1 of the 132 extracted of qadi's core (`exceedsJsonDepth`), 0 of the outside projects, 13 of our corpus (8 in `unknown-questions`, 3 in the two depth guards, 2 in `json-get-by-path`).
 - **Wider than needed in one place:** the two depth guards get the entry although they ask only an object that `Array.isArray` has sorted out. The flow does not read guards, and T-P6-840 takes the entry away.
-- **The `in` of a list needs neither the entry nor the refusal:** the model stops there, so nothing can be proven. Rows `ofIn` and `stops_at_in`. A hidden key of an object at `in` stays with `a:prototype.*`.
+- **The `in` of a list needs neither the entry nor the refusal:** the model stops there, so no answer of it is proven, and a theorem that rests on the stop has the boundary `stop-unseen` (EL-COMP-013 §3). Rows `ofIn` and `stops_at_in`. A hidden key of an object at `in` stays with `a:prototype.*`.
 - **The comparison with Node on the new TSIR:** 229 of 229 functions, PASS. The report has the same number of declarations at each level as before. Head eec6e216a, rebased on main with T-P6-821, 830 and 816.
