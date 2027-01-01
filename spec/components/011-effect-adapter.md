@@ -353,8 +353,9 @@ corpus use.
   of a `Schema` module may give: `S.optional`, not `S.toRepresentation` nor `Effect.runSync`.
 - **Limits: `typeOnly` does not promise that the module loads.** No code is given for a
   schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), for
-  a getter or an iterator that the declared type of a value does not show, and for a constant of
-  another file that an import cycle reads before it has its value.
+  a getter or an iterator that the declared type of a value does not show, for a constant of
+  another file that an import cycle reads before it has its value, and for a function of a schema
+  that is read by `Struct.get` and called (`pipe(X, Struct.get("make"), Function.apply("a"))`).
 - **`Schema.Defect`** types a defect payload: the value flows to the defect
   channel (§2), never the typed `E` channel.
 - **`Schema.isPattern`** is an opaque predicate: it lowers to a boolean-
