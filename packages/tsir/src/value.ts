@@ -1,3 +1,4 @@
+import { types } from "node:util"
 import { fieldValueType } from "./decls.ts"
 import type { TypeTable, VariantTag } from "./decls.ts"
 import { deeper, listed, settle, textOf, walked } from "./graph.ts"
@@ -94,15 +95,7 @@ export const encodeDate = (x: Date): Extract<TslValue, { readonly k: "date" }> =
 }
 const decodeDate = (time: string | null): Date => new Date(time === null ? Number.NaN : Number(time))
 /** A `Date` of this realm or another: the slot decides, so `Object.create(Date.prototype)` is none. */
-export const isDate = (x: unknown): x is Date => {
-  if (typeof x !== "object" || x === null) return false
-  try {
-    Date.prototype.getTime.call(x)
-    return true
-  } catch {
-    return false
-  }
-}
+export const isDate = (x: unknown): x is Date => types.isDate(x)
 
 const isLoneHigh = (s: string, i: number): boolean => {
   const u = s.charCodeAt(i)
