@@ -2,7 +2,7 @@ import { pushAll } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { isEsLibraryPath } from "../../origin.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
-import type { Node, SignatureRef } from "../../tsapi.ts"
+import type { Node, SignatureRef, SymbolRef } from "../../tsapi.ts"
 import { mapType } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { unionMembers } from "../../types/substitution.ts"
@@ -222,6 +222,10 @@ function holdsAny(ctx: LowerContext, type: CheckerType): boolean {
   return false
 }
 
+/** A method of a class belongs to the class, and is no field of the value. */
+const isOfClass = (ctx: LowerContext, member: SymbolRef): boolean =>
+  ctx.adapter.symbolFacts(member).has("method") && certain(() => ctx.adapter.primaryDeclaration(member))?.parent?.kind === SyntaxKind.ClassDeclaration
+
 /** The types of what an object of `type` holds and of what its functions take and give. */
 function partsOf(ctx: LowerContext, type: CheckerType): readonly CheckerType[] {
   const { adapter } = ctx
@@ -231,7 +235,7 @@ function partsOf(ctx: LowerContext, type: CheckerType): readonly CheckerType[] {
   const shapes = certain(() => adapter.callSignatures(type)).map((signature) => adapter.signatureShape(signature))
   return [
     ...given,
-    ...certain(() => adapter.properties(type)).map((property) => certain(() => adapter.typeOfSymbol(property))),
+    ...certain(() => adapter.properties(type)).filter((property) => !isOfClass(ctx, property)).map((property) => certain(() => adapter.typeOfSymbol(property))),
     ...certain(() => adapter.indexInfos(type)).map(({ value }) => value),
     ...shapes.flatMap((shape) => [certain(() => shape.returnType), ...certain(() => shape.parameters).map((parameter) => certain(() => adapter.typeOfSymbol(parameter)))]),
   ].filter((part) => part !== undefined)

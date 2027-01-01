@@ -12,6 +12,7 @@ import { spanOf } from "../span.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
 import { anyOfCallback, typeArgumentAtItsPlace } from "./expr/demanded-type.ts"
 import { LANDED } from "./expr/landing.ts"
+import { refuseType } from "./expr/lowered.ts"
 import type { Lowered } from "./expr/lowered.ts"
 
 /** Non-record values passed to a library or external call (T-P3-15, spec 007
@@ -1144,7 +1145,7 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string, l
   if (finding === undefined) return undefined
   // No type of the program relates to an `any`, so the relation says nothing of a callback that gives one back (T-P6-487).
   const given = anyOfCallback(ctx, node, finding.index)
-  if (given !== undefined) return typeDiagnostic(ctx.types, "TSL-E100", finding.at, `the callback gives back \`${certain(() => ctx.adapter.typeText(given, finding.at))}\`, which has an \`any\` in it`)
+  if (given !== undefined) return refuseType(ctx, { refusal: typeDiagnostic(ctx.types, "TSL-E100", finding.at, `the callback gives back \`${certain(() => ctx.adapter.typeText(given, finding.at))}\`, which has an \`any\` in it`) })
   return refuseExpr(ctx, "TSL-E305", finding.at, finding.message)
 }
 
@@ -1165,7 +1166,7 @@ export type OpaqueCallNode =
 /** The only constructor of `libCall` / `extCall` nodes (T-FLOW-08, D-02
  * Decision 7). It always runs the non-record relation between every source
  * argument and the checker-resolved parameter type before it returns the node,
- * so a new lowering path cannot skip it. A located `TSL-E305` is returned (never
+ * so a new lowering path cannot skip it. A located `TSL-E305` or `TSL-E100` is returned (never
  * thrown) when the relation finds a flow; the node otherwise, with the span of
  * `at`. `describe` names the callee in the refusal message. */
 export function lowerOpaqueCall(ctx: LowerContext, site: OpaqueCallSite, node: OpaqueCallNode, at: Node, describe: string): Lowered {

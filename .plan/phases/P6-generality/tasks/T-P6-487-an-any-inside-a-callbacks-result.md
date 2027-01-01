@@ -62,7 +62,7 @@ A wrong text, no wrong result: each is refused before and after. Where the `any`
 - [x] No recording changes
 
 ## Handoff notes
-2027-01-01, obj-O7. `libraryCallFlowRefusal` asks first whether the callback gives back a type with an `any` in it (`callback-place.ts#anyGivenBack`, `holdsAny`), and then the code is `TSL-E100` with the type: "the callback gives back `any[]`, which has an `any` in it". The search goes through unions, intersections, type arguments, members, index types and the parameters and results of functions. It knows each type it saw and ends after 500 types: for a type that grows without end and has no `any` up to there, the old reason stays. Of a type of the library it reads the type arguments alone, since its own members have an `any` somewhere.
+2027-01-01, obj-O7. `libraryCallFlowRefusal` asks first whether the callback gives back a type with an `any` in it (`callback-place.ts#anyGivenBack`, `holdsAny`), and then the code is `TSL-E100` with the type: "the callback gives back `any[]`, which has an `any` in it". The search goes through unions, intersections, type arguments, members, index types and the parameters and results of functions. It knows each type it saw and ends after 500 types: for a type that grows without end and has no `any` up to there, the old reason stays. Of a type of the library it reads the type arguments alone, since its own members have an `any` somewhere. A method of a class is no field of the value and is not read (review: agent ab8aa09ce4c03d8c2).
 
 **What changes.** Only refusals, and only their reason. For a callback whose result holds an `any` inside of something:
 
@@ -75,4 +75,4 @@ A wrong text, no wrong result: each is refused before and after. Where the `any`
 
 Unchanged: an `any` alone (`TSL-E100` before too), a result without an `any` that goes to another type (`TSL-E305`), and the accepted forms of T-P6-334 with `{ ...q, kids: [] }`. No code, status or text of a program in `fixtures/` changes: all 616 recordings, the 161 files of the corpus and the 54 goldens are what the front end gives. So the list for the fixture programs is empty.
 
-Ran: the 25 rows of `any-given-back-by-a-callback.test.ts` (17 are for the new reason); with the callers of the changed functions and the guards 562 green; before the rebase 86 files of the front end (4,471 tests) and 11 of 11 hand mutants killed. Not run: the whole suites of front, translate, cli and drt. `source-readers` was red once, because the search spread a list of types into `push`; it uses `pushAll` now.
+Ran: the 26 rows of `any-given-back-by-a-callback.test.ts` (17 are for the new reason); with the callers of the changed functions and the guards 562 green; before the rebase 86 files of the front end (4,471 tests) and 11 of 11 hand mutants killed. Not run: the whole suites of front, translate, cli and drt. `source-readers` was red once, because the search spread a list of types into `push`; it uses `pushAll` now.

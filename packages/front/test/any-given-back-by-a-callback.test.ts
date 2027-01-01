@@ -47,6 +47,7 @@ const OTHER: Readonly<Record<string, readonly [program: string, code: string | u
   "an `any` of `JSON.parse`": [typed(`readonly { readonly j: unknown; ${K} }[]`, 'v.map(() => ({ j: JSON.parse("1"), k: [] }))'), "TSL-E100"],
   "no `any` in the result, and one that goes in": [proved(`readonly { readonly x: string; ${K} }[]`, "v.map((x) => ({ x: x as string, k: [] }))"), "TSL-E305"],
   "a type that grows": [ENDLESS, "TSL-E305"],
+  "a class whose method takes an `any`, beside a field of another type": ["class Meth { readonly n: number = 1; go(a: any): number { return 1 } }\nexport function f(v: readonly { readonly o: unknown; readonly e: Meth }[]): readonly { readonly m: unknown; readonly e: Meth; readonly k: readonly number[] }[] { return v.map((q) => ({ m: q.o, e: q.e, k: [] })) }", "TSL-E305"],
   "an element with a type": [proved(`readonly { readonly x: string; ${K} }[]`, "v.map((x: string) => ({ x, k: [] }))"), undefined],
   "a list of its own kind": [typed("readonly F[]", "v.map((q) => ({ ...q, kids: [] }))", KIDS), undefined],
   "one by `flatMap`": [typed("readonly F[]", "v.flatMap((q) => [{ ...q, kids: [] }])", KIDS), undefined],
