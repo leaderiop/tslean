@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types/brand.ts"
   - "packages/front/src/types/map-type.ts"
   - "packages/front/src/adapters/effect-types.ts"
+  - "packages/front/src/types/class-shape.ts"
   - "packages/front/test/brand-of-effect.test.ts"
   - "packages/front/test/branded-string-intersection.test.ts"
   - "packages/front/test/fixtures/branded-string-intersection/**"
