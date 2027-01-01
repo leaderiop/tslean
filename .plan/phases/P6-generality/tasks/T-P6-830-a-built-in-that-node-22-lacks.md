@@ -3,7 +3,7 @@ id: T-P6-830
 title: "A built-in that Node 22 does not have is accepted: `Math.f16round`, which we say throws nothing, and `RegExp.escape`"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01T14:30Z
 size: M
@@ -78,10 +78,30 @@ Measured: 22.12.0 and 22.22.0 have the same 2,178 members with the same kind and
 5. The user documents say what was tried: 22.22.0 and 26.13.0, and 22.12 only for its list of members. They name `**` and `Math.pow`, whose last digit can differ, and what Lean says there. A row for `10 ** -5` keeps it so.
 
 ## Acceptance criteria
-- [ ] No entry of the list is accepted, called, read or through an alias
-- [ ] The list is what the script makes from the two versions
-- [ ] The count is in the handoff
+- [x] No entry of the list is accepted, called, read or through an alias
+- [x] The list is what the script makes from the two versions
+- [x] The count is in the handoff
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T14:49Z · obj-O6 · claimed → review (code head 954c71bf1, one commit on e30543d78)
+
+**What it does.** `scripts/node-lacks.mjs` records what Node 26.13.0 has and both 22.12.0 and 22.22.0 lack: 40 entries, with what is inside them 709 members. A function that calls, reads, destructures or asks the `typeof` of one, also through an alias, is refused with `TSL-E255`. The text names the built-in, Node 22 and what to write instead. No exception for `engines`.
+
+**Corrections to the text above.**
+- 709 missing members is the number that counts.
+- Three were accepted before, not two: `Math.f16round`, `RegExp.escape` and `Error.isError` of a text.
+
+**Found on the way, repaired in the same commit.** Whether a program can make the word "constructor" (`text-makers.ts`) asked the engine that runs the compiler for the names of the members. Under Node 22 `toBase64` counted as a name of the program, so the same program had another answer than under Node 26. The list is added to those names now; the two versions give one answer.
+
+**Count.** qadi 0 places (control: 234 of its files call `.map`). compare-versions, std-semver and zod 0. luxon 2, in JavaScript that asks for `getWeekInfo` before it calls it. tempo in `formatDuration.ts` and its test, through `any`.
+
+**Values that differ.** In the sample only the last digit of `**` and `Math.pow`, and what depends on Unicode 16 or 17. The model gives no value there; rows for `10 ** -5` and `1e21 ** 6` keep it.
+
+**Limit.** Through `any` nothing says which built-in a name means, so this rule does not see it. `[Symbol.dispose]` of an iterator is not told apart from others; `TSL-E102` refuses it.
+
+**Checks.** Node 26: `node-lacks`, `builtins-lib`, `ownership-params` 954 green; `text-makers` and `node-lacks` 289 green; the files of `packages/tsir` and the neighbours 3,758 green, 2 pinned tables red and recorded since. Node 22.22.0: `node-lacks`, `built-ins-that-cannot-throw`, `exponentiation` 165 green; `text-makers` green but for the two blocks that need `Promise.try`, which T-P6-829 repairs. `tsc` on `packages` has no error. Time on zod: no difference that can be measured.
+
+**Not run.** The whole suites of front, translate, cli and drt, and `pnpm check`: for the gate.
