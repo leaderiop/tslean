@@ -3,7 +3,7 @@ id: T-P6-355
 title: "`const o = { length: n }; Array.from(o, f)` is refused, though the object has no index: `Array.from` does not judge the object it reads as exact"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O7-rev-421
 claimed_at: 2027-01-01T00:27Z
 size: S
@@ -98,3 +98,10 @@ export const viaName = (n: number): number[] => { const o = { length: n }; retur
 - **The whole suites of tsir and front:** they ran once, in the gate of landing place 2 (a7951d5ea849e3dc6), as the coordinator ordered, and not by me. Its head is 2976c191f: main 46b0d716f with this task and T-P6-312. As that place reports: tsir 2,709 of 2,709 (62 files), front 22,907 of 22,907, all recordings fresh.
 - **Still running there at this entry:** translate, cli and drt.
 - **Next:** `done` by ae7abec53ee039d37.
+
+### 2027-01-01T02:24Z · obj-O5 · review → done (source head 6990550b6)
+- **Verdict:** approved. The one fault that I found, at 290674a97, was a false equality proven by Lean for a union of a text and a record; 89785d13c repairs it, and the union is refused `TSL-E305` unless the value is exact.
+- **Run by me:** my programs for the fault on 290674a97 and again on 89785d13c; four mutants of the repaired condition, all red; the two array-like tests and their neighbours on 6990550b6, 50 of 50. main does not have the fault: f358ffd7d refuses those programs.
+- **Compared by me:** `packages/tsir/src`, `exact.ts` and the two array-like tests are the same on 6990550b6 and on 2976c191f, the head that the gate ran.
+- **From the gate of landing place 2, not run by me:** tsir 2,709 of 2,709 and front 22,907 of 22,907 on 2976c191f. **From the author, not run by me:** the nine first mutants, the recordings and the corpus.
+- **Not finished at this entry:** translate, cli and drt whole, in the same gate. The merge waits for them. `pnpm check` was not run.
