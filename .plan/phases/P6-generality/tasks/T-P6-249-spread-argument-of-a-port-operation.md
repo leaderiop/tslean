@@ -102,3 +102,9 @@ is refused TSL-E214. `lowerPortOperation` (`adapters/effect.ts`) lowers each arg
 - **Regenerated:** one recording changed (`port-operation-argument`) and one is new. `gen-tsir-goldens --check` 54 and `gen-corpus-lean --check` 161, byte-identical.
 - **Found, older, and not repaired:** a service whose operations are typed by a literal in the class (`Context.Service<Svc, { readonly op: … }>()`) has each of its calls refused, TSL-E214, without a spread too. None of the vendored programs writes that, by a search of the text.
 - **Not run yet:** the whole suites of tsir, front and translate. They are in the queue, and their numbers follow. `pnpm check`, cli and drt are left to the gate.
+
+### 2027-01-01T02:06Z · obj-O7 · rebased on 0f4803489 (T-P6-537), content as approved at 6ad45726f
+- **The source is the same:** the patches of `front/src`, `tsir/src`, `translate/src` and `spec` have the ids they had. `check-lost-lines` has nothing to read.
+- **Recordings:** `record-tsir --all` wrote two, `port-operation-argument` (the one conflict) and `port-operation-spread`. The first differs from its base by as many lines as before the rebase.
+- **Run on this head:** type check, the touched tests, `vitest-projects` and `gates-on-the-repository`, all green.
+- **Whole suites:** tsir 2,708 passed, 62 files, on 6ad45726f before the rebase. front and translate are run by the gate of landing place 1, as agreed with the coordinator.
