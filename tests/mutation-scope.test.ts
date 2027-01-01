@@ -18,6 +18,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
 
 /** The D-16 front-core members (decision 2a), expanded, plus every later new front source file (core by default, decision 2a):
  * `types/brand.ts` (T-P6-71, new code, not part of the `types.ts` split), `types/substitution.ts` (T-P6-65, new code),
+ * `adapters/effect-match.ts` and `adapters/effect-match-place.ts` (T-P6-825, new code), `lower/case-label.ts` (T-P6-825, out of `lower/stmt.ts`),
  * `external-reads.ts` (T-P6-89, new code), `ownership/callers.ts` (T-P6-110, new code), `lower/claimed-results.ts`
  * (T-P6-301, new code), `foreign-writes.ts`, `foreign-reach.ts` and `object-names.ts` (T-P6-302, new code),
  * `no-prototype.ts` (T-P6-423, new code), `builtin-at.ts` (T-P6-321, new code), `class-members.ts` (T-P6-320, new code), `types/other-modules.ts` (T-P6-413, new code), `types/plain-types.ts` (T-P6-647, new code), `types/declared-values.ts` (T-P6-678, new code), `annotation-places.ts` (T-P6-681, new code),
@@ -31,8 +32,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `lower/text-makers.ts` and `lower/text-harmless.ts` (T-P6-585, new code), `lower/node-globals.ts` (T-P6-533, new code),
  * `lower/typeof-test.ts` (T-P6-574, out of `function-through-a-key.ts`), `export-names.ts` (T-P6-643, new code), `form-names.ts` (T-P6-330, new code),
  * `lower/exports-object.ts` and `lower/file-kind.ts` (T-P6-609, new code), `lower/unread-code.ts` and `lower/node-global-members.ts` (T-P6-521, new code),
- * `adapters/effect-schema.ts` (T-P6-802, new code), `adapters/effect-match.ts` and `adapters/effect-match-place.ts` (T-P6-825, new code),
- * `lower/case-label.ts` (T-P6-825, out of `lower/stmt.ts`). */
+ * `adapters/effect-schema.ts` (T-P6-802, new code), `node-syntax.ts` (T-P6-505, new code). */
 const FRONT_CORE = front([
   "adapters/effect-match-place.ts",
   "adapters/effect-match.ts",
