@@ -92,6 +92,7 @@ export function landsAbsent(ctx: LowerContext, node: Node): boolean {
     const { site, parent } = valueUseOf(ctx, at)
     const holder = holderOf(parent, site)
     if (holder !== undefined) {
+      if (isUndecided(ctx, holder)) return false
       if (!held && holder.kind !== SyntaxKind.ConditionalExpression) {
         if (!staysAbsentIn(ctx, holder, parent!, site)) return false
         held = true
@@ -126,6 +127,37 @@ function functionOf(node: Node): Node | undefined {
 
 const FUNCTIONS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression, SyntaxKind.FunctionDeclaration, SyntaxKind.MethodDeclaration, SyntaxKind.GetAccessor, SyntaxKind.SetAccessor, SyntaxKind.Constructor])
 
+/** The type of the property `key` of a value of type `place`. */
+function typeInPlace(ctx: LowerContext, place: CheckerType, key: string): CheckerType | undefined {
+  const property = certain(() => ctx.adapter.properties(place)).find((each) => ctx.adapter.symbolName(each) === key)
+  return property === undefined ? indexSignaturesOf(ctx, place)[0]?.value : propertyType(ctx, property)
+}
+
+const staticKeyOf = (ctx: LowerContext, property: Node): string | undefined => {
+  const { name } = property as unknown as { readonly name?: Node }
+  return name === undefined ? undefined : staticPropertyKey(ctx.sf, name)
+}
+
+/** Does each property of `literal` fit the member `place` of a union? */
+function fitsPlace(ctx: LowerContext, literal: Node, place: CheckerType): boolean {
+  return (literal as unknown as { readonly properties: readonly Node[] }).properties.every((property) => {
+    const key = staticKeyOf(ctx, property)
+    const wanted = key === undefined ? undefined : typeInPlace(ctx, place, key)
+    const value = property.kind === PROPERTY_ASSIGNMENT ? (property as unknown as { readonly initializer: Node }).initializer : undefined
+    const given = value === undefined ? undefined : certain(() => ctx.adapter.typeAt(value))
+    return wanted === undefined || given === undefined || certain(() => ctx.adapter.isAssignable(given, wanted)) !== false
+  })
+}
+
+/** Is `holder` a literal at a union that fits none of its members as it stands? Its tag is then typed by a union itself
+ * (`{ ok: b, v: xs[0] }`): the checker accepts it by taking the tag apart, and the literal is lowered at its own type. */
+function isUndecided(ctx: LowerContext, holder: Node): boolean {
+  if (holder.kind !== OBJECT_LITERAL_EXPRESSION) return false
+  const context = checkerContextualType(ctx, holder)
+  const places = context === undefined ? [] : unionMembers(ctx.adapter, context)
+  return places.length > 1 && !places.some((place) => fitsPlace(ctx, holder, place))
+}
+
 /** Does each type that the literal `holder` can be of, by its position, take `undefined` where `site` is, its item or the value of its
  * property `member`? A union is narrowed to those of its members that the literal is assignable to, as the checker types it: one that
  * another property of the literal does not fit (`kind: "a"`) is none. */
@@ -144,25 +176,11 @@ function staysAbsentIn(ctx: LowerContext, holder: Node, member: Node, site: Node
       return element === undefined || takes(element)
     })
   }
-  const properties = (holder as unknown as { readonly properties: readonly Node[] }).properties
-  const keyOf = (property: Node): string | undefined => ((name) => (name === undefined ? undefined : staticPropertyKey(ctx.sf, name)))((property as unknown as { readonly name?: Node }).name)
-  const typeIn = (place: CheckerType, key: string): CheckerType | undefined => {
-    const property = certain(() => ctx.adapter.properties(place)).find((each) => ctx.adapter.symbolName(each) === key)
-    return property === undefined ? indexSignaturesOf(ctx, place)[0]?.value : propertyType(ctx, property)
-  }
-  const fits = (place: CheckerType): boolean =>
-    properties.every((property) => {
-      if (property.kind !== PROPERTY_ASSIGNMENT || same(property, member)) return true
-      const key = keyOf(property)
-      const wanted = key === undefined ? undefined : typeIn(place, key)
-      const given = certain(() => ctx.adapter.typeAt((property as unknown as { readonly initializer: Node }).initializer))
-      return wanted === undefined || given === undefined || certain(() => ctx.adapter.isAssignable(given, wanted)) !== false
-    })
-  const key = keyOf(member)
+  const key = staticKeyOf(ctx, member)
   if (key === undefined) return false
   return places.every((place) => {
-    const type = typeIn(place, key)
-    return type === undefined || takes(type) || !fits(place)
+    const type = typeInPlace(ctx, place, key)
+    return type === undefined || takes(type) || !fitsPlace(ctx, holder, place)
   })
 }
 

@@ -31,7 +31,7 @@ describe("an element inside a literal or a conditional, `noUncheckedIndexedAcces
     const { outcomes } = await unchecked
     const refused = outcomes.flatMap((o) => (o.status === "refused" && o.decl.startsWith(`v:${DIR}/refused.ts#`) ? [[o.decl.split("#").pop()!, ...o.codes]] : []))
     const names = exportedOf("refused.ts")
-    expect(names.length).toBe(23)
+    expect(names.length).toBe(29)
     expect(refused.sort()).toEqual(names.sort().map((name) => [name, "TSL-E246"]))
   })
 })

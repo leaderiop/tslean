@@ -5,6 +5,9 @@ interface B { readonly v: string | undefined }
 type P = readonly [string | undefined, number]
 type Either = { readonly v: string } | { readonly v: undefined }
 type Tagged = { readonly kind: "a"; readonly v: string | undefined } | { readonly kind: "b"; readonly v: string }
+type Three = { readonly kind: "a"; readonly v: string | undefined } | { readonly kind: "b"; readonly v: string } | { readonly kind: "c"; readonly v: string | undefined }
+type Flagged = { readonly ok: true; readonly v: string } | { readonly ok: false; readonly v: string | undefined }
+type Around = { readonly ok: true; readonly held: { readonly v: string | undefined } } | { readonly ok: false; readonly held: { readonly v: string | undefined }; readonly n?: number }
 const WORDS: string[] = ["q"]
 function same<T>(v: T): T { return v }
 function held<T>(b: { readonly v: T }): T { return b.v }
@@ -17,6 +20,12 @@ export function afterSpread(xs: string[], two: readonly [string, string | undefi
 export function eitherRecord(xs: string[]): string { const o: Either = { v: xs[0] }; return o.v === undefined ? "none" : o.v }
 export function eitherReturned(xs: string[]): Either { return { v: xs[0] } }
 export function otherTag(xs: string[]): number { const o: Tagged = { kind: "b", v: xs[0] }; return o.v.length }
+export function tagOfBoth(xs: string[], b: boolean): Flagged { return { ok: b, v: xs[0] } }
+export function tagOfAnArm(xs: string[], b: boolean): number { const o: Tagged = { kind: b ? "a" : "b", v: xs[0] }; return o.kind === "b" ? o.v.length : 0 }
+export function tagOfAName(xs: string[], kind: "a" | "b"): Tagged { return { kind: kind, v: xs[0] } }
+export function tagShort(xs: string[], kind: "a" | "b"): Tagged { return { kind, v: xs[0] } }
+export function taggedOfAUnion(xs: string[], kind: "a" | "c"): string { const o: Three = { kind: kind, v: xs[0] }; return o.v ?? "none" }
+export function tagAround(xs: string[], b: boolean): Around { return { ok: b, held: { v: xs[0] } } }
 export function eitherList(xs: string[]): number { const l: string[] | (string | undefined)[] = [xs[0]]; return l[0]!.length }
 export function armDeclared(xs: string[], b: boolean): number { const o: string | undefined = b ? xs[0] : "d"; return o.length }
 export function armCopied(xs: string[], b: boolean): number { const o: string | undefined = b ? xs[0] : "d"; const p = o; return p.length }
