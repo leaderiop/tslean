@@ -3,9 +3,9 @@ id: T-P6-819
 title: "effect 4.2.3 is pinned as a release that was compared with our rows"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2027-01-01T11:28Z
 size: S
 priority: normal
 depends_on: [T-P6-805]

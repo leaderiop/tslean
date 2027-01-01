@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 142 |
-| `claimed` | 14 |
+| `todo` | 141 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1289,7 +1289,7 @@ Sizes: S = 643, M = 538, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-816](phases/P6-generality/tasks/T-P6-816-the-wall-is-tried-on-an-arm-runner.md) | The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall | process | S |  | T-P6-575 |  | `claimed` | obj-O9 |
 | [T-P6-817](phases/P6-generality/tasks/T-P6-817-a-green-complete-check-fills-the-net.md) | A green complete check fills the net, so main reuses again for 36 hours | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-818](phases/P6-generality/tasks/T-P6-818-tables-of-numbers-without-pairs.md) | A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it | translate | M |  | T-P6-814 |  | `claimed` | obj-O7 |
-| [T-P6-819](phases/P6-generality/tasks/T-P6-819-effect-4-2-3-is-compared-with-our-rows.md) | effect 4.2.3 is pinned as a release that was compared with our rows | front | S |  | T-P6-805 |  | `todo` | — |
+| [T-P6-819](phases/P6-generality/tasks/T-P6-819-effect-4-2-3-is-compared-with-our-rows.md) | effect 4.2.3 is pinned as a release that was compared with our rows | front | S |  | T-P6-805 |  | `claimed` | obj-O9 |
 | [T-P6-820](phases/P6-generality/tasks/T-P6-820-long-texts-and-a-repeated-number.md) | A text of more than 7046 units with a lone surrogate, and a very long plain text, are accepted and Lean rejects them; one number 2000 times in a Set takes longer than the budget promises | translate | M |  | T-P6-818 |  | `claimed` | obj-O7 |
 | [T-P6-821](phases/P6-generality/tasks/T-P6-821-syntax-that-node-does-not-read.md) | Syntax that Node does not read: a function beside a deferred import is accepted, and Node loads nothing of the file | front | M | ★ | — |  | `claimed` | obj-O5 |
 | [T-P6-822](phases/P6-generality/tasks/T-P6-822-dear-tests-read-each-file-once-and-have-a-key.md) | Dear tests read each file once, and have a key where the machine cannot change their result | process | S | ★ | — |  | `claimed` | obj-O3 |
