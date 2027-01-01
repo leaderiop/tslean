@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 148 |
-| `claimed` | 17 |
+| `todo` | 147 |
+| `claimed` | 18 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -975,7 +975,7 @@ Sizes: S = 637, M = 533, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-499](phases/P6-generality/tasks/T-P6-499-a-build-that-has-nothing-to-build-waits-for-nobody.md) | Tests run into their time limit while they wait for the Lean build of another check: a build with nothing to build waits for nobody, and one that waits says for whom | process | S | ★ | T-P6-422 |  | `done` | obj-O2 |
 | [T-P6-500](phases/P6-generality/tasks/T-P6-500-the-typescript-canary-measures-nothing.md) | The canary for new TypeScript versions measures nothing since 7.x has two versions on npm: it asks for a package that does not exist | process | S |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-501](phases/P6-generality/tasks/T-P6-501-the-nightly-report-comes-back.md) | Every nightly run is red and its report never reaches the repository: the committed one is a month old, although each night compares a million cases | process | M |  | T-P6-500 |  | `done` | obj-O1-rev-401 |
-| [T-P6-502](phases/P6-generality/tasks/T-P6-502-the-library-on-the-next-lean.md) | The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings | lean | M |  | — |  | `todo` | — |
+| [T-P6-502](phases/P6-generality/tasks/T-P6-502-the-library-on-the-next-lean.md) | The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings | lean | M |  | — |  | `claimed` | obj-O6 |
 | [T-P6-503](phases/P6-generality/tasks/T-P6-503-the-last-printers-of-their-own.md) | 11 tests that compare Lean with Node still have a printer that can hide a difference, and 99 one of their own that hides none | translate | M | ★ | T-P6-427 |  | `done` | obj-O2 |
 | [T-P6-504](phases/P6-generality/tasks/T-P6-504-the-order-is-ours-not-the-checkers.md) | The order of the fields and variants of a type comes from the TypeScript checker, and changes with its version | front | M |  | — |  | `done` | obj-O1-rev-401 |
 | [T-P6-505](phases/P6-generality/tasks/T-P6-505-the-move-to-typescript-7-1.md) | The move to TypeScript 7.1.2: the paths and three calls of its API have changed | front | M |  | T-P6-504 |  | `todo` | — |

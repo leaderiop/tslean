@@ -3,9 +3,9 @@ id: T-P6-502
 title: "The Lean library does not build on Lean 4.38.0-rc2: three modules break, and the canary shows only warnings"
 phase: P6
 lane: lean
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O6
+claimed_at: 2027-01-01T07:04Z
 size: M
 priority: normal
 depends_on: []
