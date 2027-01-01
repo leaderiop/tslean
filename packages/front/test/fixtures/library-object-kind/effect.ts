@@ -10,6 +10,6 @@ export const notAsked = (e: E): E => Effect.map(e, (n) => n)
 export const ownEffect = (): E => Effect.gen(function* () { const n = yield* Effect.succeed(1); return n + (yield* made(2)) })
 const made = (n: number): E => Effect.succeed(n)
 
-/** `yield*` of a service asks no `Effect`: the service is no value from outside. */
+/** A service is an `Effect` too, and its class stands in the program. */
 export class Port extends Context.Service<Port, { readonly n: number }>()("Port") {}
 export const askedService = (): Effect.Effect<number, never, Port> => Effect.gen(function* () { const p = yield* Port; return p.n })

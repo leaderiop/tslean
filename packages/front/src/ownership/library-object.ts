@@ -13,9 +13,6 @@ type LibraryObject = "Date" | "Map" | "Set"
 /** The kind of library object that `type` is; a dictionary is none. */
 const libraryObject = (type: TsirType): LibraryObject | undefined => (type.k === "map" && type.plain !== true ? "Map" : type.k === "set" ? "Set" : isDateValueType(type) ? "Date" : undefined)
 
-/** The model of `Effect<A, E, R>`. */
-const isEffect = (type: TsirType): boolean => type.k === "lib" && type.model === "pkg:effect/Effect#Effect"
-
 /** What keeps an argument as it is, and asks it nothing. Any other built-in may ask: `xs.concat(m)` asks `m` whether it is to be spread. */
 const KEEPS_ARGUMENTS: ReadonlySet<string> = new Set(["add", "fill", "of", "push", "set", "splice", "toSpliced", "unshift", "with"])
 
@@ -81,7 +78,8 @@ function reliancesOf(decl: DeclId, visit: (visitor: TsirVisitor) => void, decls:
       else if (expr.k === "field") asksFor(expr, `\`${expr.name}\``, given(expr.obj))
       else if (expr.k === "typeTest" && expr.op === "instanceof") asksFor(expr, "`instanceof`", given(expr.arg))
       else if (expr.k === "array") for (const { k, value } of expr.items) { if (k === "spread") asksFor(value, "a spread", given(value)) }
-      else if (expr.k === "yieldStar" && isEffect(unaliased(expr.arg.type, decls)) && !isMade(expr.arg)) rely(expr, EFFECT_ITERATOR, "`yield*` asks an `Effect` for its iterator, and the `Effect` may come from outside the program")
+      // A `yield*` is of an `Effect` always: of anything else it is refused (`TSL-E401`).
+      else if (expr.k === "yieldStar" && !isMade(expr.arg)) rely(expr, EFFECT_ITERATOR, "`yield*` asks an `Effect` for its iterator, and the `Effect` may come from outside the program")
     },
     stmt: (stmt) => { if (stmt.k === "forOf") asksFor(stmt.iterable, "`for…of`", given(stmt.iterable)) },
   })
