@@ -3,9 +3,9 @@ id: T-P6-342
 title: "The value given to a row of `Effect` is at no flow site: a conversion that fills an optional field, or lands in a channel, is refused"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O9
+claimed_at: 2027-01-01T06:23Z
 size: S
 priority: normal
 depends_on: [T-P6-243, T-P6-258]
@@ -18,12 +18,18 @@ touches:
   - "packages/translate/test/fixtures/effect-row-flows/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/011-effect-adapter.md"
-  - "spec/README.md"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/test/effect-row-flows.test.ts"
+  - "packages/translate/test/effect-gen-emission.test.ts"
+  - "packages/translate/test/effect-callback-body.test.ts"
+  - "packages/translate/test/effect-callback-parameter.test.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/changes/CCR-EL-824.md"
   - "fixtures/README.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-824
 ---
 
 # T-P6-342 — flow sites of an Effect row
