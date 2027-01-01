@@ -496,7 +496,7 @@ describe("the weight of a run", () => {
     // Writes each weight once, until the whole one is there.
     const follow = `const fs = require("node:fs"); const file = "/sys/fs/cgroup" + fs.readFileSync("/proc/self/cgroup", "utf8").trim().slice(3) + "/cpu.weight"; let last; setInterval(() => { const now = fs.readFileSync(file, "utf8").trim(); if (now !== last) console.log("WEIGHT " + (last = now)); if (now === "100") process.exit() }, 20)`
     answered(ANSWER_MAX_MS - 5000)
-    const { code, stdout, stderr } = runCommand(process.execPath, [HEAVY, "--kind", "full", "--", process.execPath, "-e", follow], { env: environment({ TSL_HEAVY_WEIGHT_LOOK_MS: "50" }), limitMs: 40_000 })
+    const { code, stdout, stderr } = runCommand(process.execPath, [HEAVY, "--kind", "full", "--", process.execPath, "-e", follow], { env: environment({ TSL_HEAVY_YIELD_LOOK_MS: "50" }), limitMs: 40_000 })
     expect([code, stdout.match(/WEIGHT \d+/g)], stderr).toEqual([0, [`WEIGHT ${FULL_WEIGHT}`, "WEIGHT 100"]])
     expect(stderr).toMatch(/this full check has the weight 50 of 100, until \d\d:\d\d at the latest\n[^]*this full check has the weight of a landing now, 100\n/)
   }, 60_000)

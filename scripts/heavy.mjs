@@ -349,6 +349,7 @@ const generates = isGenerator(command)
 const givesWay = !waits(kind, train) && !generates && startedBy(mayGoFirst) !== true
 /** What is run ahead for a round whose tasks are all done goes before the runs of authors (T-P6-794). */
 const prepares = !waits(kind, train) && startedBy(belowPreparation) === true && isReviewed(process.cwd())
+/** How often a suite of a task looks whether it must give way. `TSL_HEAVY_YIELD_LOOK_MS` sets it in a test, and `WEIGHT_LOOK_MS` of a full check, which never gives way. */
 const YIELD_LOOK_MS = 5000
 const YIELD_END_MS = 10_000
 
@@ -400,6 +401,7 @@ if (readCpu !== undefined) {
   setInterval(keepOne, KEEP_READING_MS).unref()
 }
 
+/** How often a full check looks whether its weight must rise. */
 const WEIGHT_LOOK_MS = 30_000
 const clock = (at) => new Date(at).toTimeString().slice(0, 5)
 /** Gives the scope of a full check the weight of a landing once `lowerUntil` has passed (T-P6-799). Returns what stops this. */
@@ -408,7 +410,7 @@ function raiseWeight(unit, startedAt) {
     if (Date.now() < lowerUntil(startedAt, lastAnswer(dir)) || !setWeight(unit, RUN_WEIGHT)) return
     clearInterval(looking)
     console.error(`heavy: this full check has the weight of a landing now, ${RUN_WEIGHT}`)
-  }, knob("TSL_HEAVY_WEIGHT_LOOK_MS", WEIGHT_LOOK_MS))
+  }, knob("TSL_HEAVY_YIELD_LOOK_MS", WEIGHT_LOOK_MS))
   return () => clearInterval(looking)
 }
 
