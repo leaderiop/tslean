@@ -56,7 +56,7 @@ No root, no mount option, no change of the file system itself.
 - [x] Each place that crossed the border between a worktree and another folder has a row that fails without its repair
 - [x] A test shows that the script makes a subvolume where it can and an ordinary folder where it cannot, and that it installs from the common store
 - [x] The quick checks and the tests of the scripts are green in such a worktree, and records made there count in an ordinary one and the other way round
-- [ ] The handoff compares the rounds of place 1 before and after
+- [x] The handoff compares the rounds of place 1 before and after
 
 ## Handoff log
 
@@ -83,3 +83,20 @@ No root, no mount option, no change of the file system itself.
 - Runs in a subvolume on 8eb7fe5e4: the files of this change, `gate-main-moved`, `gate-stages` and those that name `output-baseline.mjs`, 190/190.
 - Mutants by hand: 14, 9 killed. Left: "the original removed first" loses the start version when a run is killed in that moment; only my crash runs see it, a row for it is wished with the next change of that script. "The note after the file" leaves one file beside the target after a kill. "The note kept" and "the original kept" change nothing, since the record goes as a whole. "Clears also of the living" needs two that put back at once.
 - Found and repaired during the review: when git stopped halfway, the script ended with a raw error of `rmdir` and did not say what was left; the message of `gate.mjs` named the plain `pnpm install`, which stops in a subvolume; the files of a subvolume had the SELinux type `unlabeled_t`.
+
+### 2027-01-01T05:00Z · a091-successor-2 (obj-O3) · the rounds of place 1 before and after (done stays done)
+- **Result: no gain in time is shown.** Place 1 is `tsl-landing-1b`, a subvolume, since 2027-01-01 02:08. Two of its rounds were green with all suites whole (02:08 and 05:25), one was red because of its content (03:54).
+- **How often the threads of the cli suite waited for the disk or for a lock of the file system,** the share of all looks, every recorded suite:
+
+| Suite | Place | Load, mean | Files that ran | Share | Clock | Processor time of the files |
+|---|---|---|---|---|---|---|
+| 02:00 | place 2, ordinary folder | 94 | 114 | 3.3 % | 1,630 s | 6,640 s |
+| 02:09 | new place 1 | 85 | 80 | 0.4 % | 1,243 s | 5,350 s |
+| 02:55 | new place 1 | 110 | 79 | 4.2 % | 1,740 s | 6,121 s |
+| 04:10 | new place 1 | 104 | 115 | 0.4 % | 2,089 s | 7,028 s |
+| 05:28 | new place 1 | 92 | 115 | 0.3 % | 1,717 s | 6,916 s |
+
+- Three of four are lower than in the ordinary folder, one is not. In every one of them the threads had or wanted a processor for 88 to 90 % of the time. So the file system is a few per cent at most, and the processor is what the suites lack.
+- **Whole suites by the gate's own lines,** 2026-12-30 04:00 to 2027-01-01 05:57: processor time of cli 5,503 to 9,470 s in the ordinary folders and 6,249, 6,984, 8,434 and 8,005 s in the new place; of front 5,221 to 6,582 s and 5,521, 5,875, 6,290 and 5,794 s. Nothing beyond the spread. The clock of these lines contains the wait in the queue (up to 1,935 s), so it is no measure here.
+- **The next waiting place:** at 05:58, load 69 to 83, 0.01 threads waited at any moment in all worktrees, `~/.cache/tslean` and `.git` together (2026-12-31 23:17, load 128: 13.6). Neither of the two has become one.
+- **Not shown:** a comparison at the same load of 128.

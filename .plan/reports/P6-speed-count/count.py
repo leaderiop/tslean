@@ -15,7 +15,7 @@ import collections, datetime, glob, json, os, re, statistics, subprocess, sys
 
 REPO = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
 SINCE, UNTIL = (datetime.datetime.strptime(text, "%Y-%m-%d %H:%M").timestamp() for text in sys.argv[1:3])
-PLACES = ("tsl-landing-1", "tsl-landing-2")
+PLACES = ("tsl-landing-1", "tsl-landing-1b", "tsl-landing-2")
 UNIT = r"tsl-(?:run|low|check)-\d+-[0-9a-f]+"
 SECONDS = {"w": 604800, "d": 86400, "h": 3600, "min": 60, "s": 1, "ms": 0.001}
 git = lambda *args: subprocess.run(["git", "--git-dir", REPO, *args], capture_output=True, text=True, check=True).stdout
