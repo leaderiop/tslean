@@ -125,7 +125,7 @@ export function kindAnswers(type: TsirType, asks: KindQuestion, decls: DeclTable
     for (const record of records) {
       const kinds = OTHER_ANSWER[asks].filter((kind) => !isOfClass(record) && fits(record, PLAIN[kind], decls))
       // `object` and `{}` are one record here, and only the second takes a text.
-      const of = kinds.find((kind) => kind === "function" && allFields(record).length === 0) ?? kinds[0]
+      const of = allFields(record).length === 0 && kinds.includes("function") ? "function" : kinds[0]
       if (of !== undefined) return [{ k: "refused", of, record }]
     }
     // Every primitive is a `{}`, and a `{}` has any type whose fields are all optional. No other one gets to a primitive without a cast.

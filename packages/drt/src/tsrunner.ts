@@ -809,8 +809,8 @@ let busy = false
 function disguise(args, disguised) {
   const kinds = new Map(disguised.map(({ of, as }) => [of, as]))
   const real = new Map()
-  const isPlainObject = (v) => Object.getPrototypeOf(v) === Object.prototype
-  const holds = (v) => v !== null && typeof v === "object" && (Array.isArray(v) || v instanceof Map || v instanceof Set || isPlainObject(v))
+  const isLiteral = (v) => Object.getPrototypeOf(v) === Object.prototype
+  const holds = (v) => v !== null && typeof v === "object" && (Array.isArray(v) || v instanceof Map || v instanceof Set || isLiteral(v))
   // An object that a constructor of the module has made holds what it was given. One with a slot of its own (a Date, a Promise) is no such object.
   const isInstance = (v) => v !== null && typeof v === "object" && !holds(v) && Object.prototype.toString.call(v) === "[object Object]"
   const partsOf = (v) => (v instanceof Map ? [...v].flat() : v instanceof Set ? [...v] : Object.values(Object.getOwnPropertyDescriptors(v)).flatMap((d) => ("value" in d ? [d.value] : [])))
