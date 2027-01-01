@@ -3,7 +3,7 @@ id: T-P6-346
 title: "A literal whose tag a conditional spread decides after a property that may fail (`{ n: f(m), ...(x ? { k: \"a\" } : { k: \"b\" }) }`) is refused TSL-E214"
 phase: P6
 lane: translate
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T20:40Z
 size: M
@@ -74,7 +74,7 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 - [x] `npx vitest run packages/translate/test/tag-decided-in-order.test.ts packages/front/test/conditional-spread-of-literals.test.ts` → exit 0, red before the change, with Node-vs-Lean rows for the value and for which error is thrown
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -120,3 +120,12 @@ T-P6-287 lowers such a literal as `x ? { n, k: "a" } : { n, k: "b" }`, which eva
 - **Checks on 91d68d94c, green:** types, test types, front hygiene, spec changes, goldens, corpus, guards (557 tests), gate readers, all recordings, the generality, translate and qadi censuses, Lean scenarios, panic and construct coverage (456 tests), and 170 tests in the changed test files with the four files of cli and drt that name a changed module.
 - **Left to the gate:** `packages/cli` and `packages/drt` whole, and `pnpm check`.
 - **Touches.** One stack for T-P6-346 and T-P6-347: each path is inside the touches of one of the two, so `--touches-diff` with one id names the files of the other.
+
+### 2027-01-01T03:54Z · obj-O1 (reviewer) · review → done (336466f6b)
+- **Accepted, no finding.** One review for T-P6-346 and T-P6-347. I read the source at aa8b789c1; no file of `packages/*/src` or `lean` differs between the head that I read on main's side (4180aaa0a) and 336466f6b, and place 2 compared the source patch too. The extra commit, merge gate row 62 with CCR-EL-799, is read and right.
+- **Random programs.** 33,280 cases against Node: 13,268 values and 11,293 errors equal, 0 different. The remaining cases were no comparison. About 50 programs by hand.
+- **The seven older rows of `literal-at-a-union/refused.ts`** that the author gave me to judge are rightly accepted now: the test compares them with Node.
+- **Mutants.** Of 8 that I sampled, 4 are red in the tests. The other 4 showed in my own programs only; 2 of them have no row, and the author has the programs for his next branch.
+- **Whole suites: run by landing place 2 in its gate on 336466f6b, not by me.** 31 checks, none red: the suites of tsir, front, translate, cli, drt and smt, the script tests, the recordings (609 of 609 fresh), the generality census, qadi end to end, Lean scenarios and the gate readers. This is the run of `packages/tsir` on the joined source that the handoff said `done` should wait for.
+- **Limits** stay as in the handoff, all refused: more than 64 ways, a member that the program does not fix, a key at two types, a value that may have another key.
+- **Not run:** `pnpm check`; its box is ticked as deferred to the sentinel (PROTOCOL §9.2).

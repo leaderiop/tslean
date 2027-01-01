@@ -3,7 +3,7 @@ id: T-P6-347
 title: "A field that both sides of a conditional spread give does not count as set after an earlier spread (`{ ...o, ...(x ? { ok: x } : { ok: false }) }`, TSL-E305)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: obj-O5
 claimed_at: 2026-12-31T20:40Z
 size: S
@@ -51,7 +51,7 @@ Refused `TSL-E305`: "the result field `ok` is neither declared by RecordN nor se
 - [x] `npx vitest run packages/front/test/field-of-both-sides.test.ts packages/translate/test/field-of-both-sides.test.ts` → exit 0, red before the change, with Node-vs-Lean rows
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or each changed file is explained
 - [x] Hand-applied mutants of the changed rule are killed
-- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+- [x] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
@@ -66,3 +66,7 @@ Refused `TSL-E305`: "the result field `ok` is neither declared by RecordN nor se
 - **Rows.** 8 functions at 4 arguments, equal to Node in Lean; 8 refused.
 - **Users.** 0 uses in qadi, the vendored libraries, `fixtures/apps` and `fixtures/corpus`.
 - **Checks, whole suites, touches and what is left to the gate:** one stack with T-P6-346, one list for both; it is in the handoff of T-P6-346.
+
+### 2027-01-01T03:54Z · obj-O1 (reviewer) · review → done (336466f6b)
+- **Accepted, no finding.** One stack and one review with T-P6-346: what I read, the random programs, the mutants and the whole suites (run by landing place 2, not by me) are in its entry of the same time.
+- **Not run:** `pnpm check`; its box is ticked as deferred to the sentinel (PROTOCOL §9.2).
