@@ -1,5 +1,4 @@
-// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
-import { existsSync, readFileSync, realpathSync } from "node:fs"
+import { readFileSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { pushAll } from "@ts-lean/tsir"
@@ -7,7 +6,7 @@ import { filesFor, isNoCode, loadsOf } from "../lower/loads-the-project.ts"
 import { sourcesOf } from "../imported-files.ts"
 import { filesOfNode } from "../node-file.ts"
 import { isEsLibraryPath } from "../origin.ts"
-import type { SourceFile } from "../tsapi.ts"
+import type { CheckerAdapter, SourceFile } from "../tsapi.ts"
 
 /**
  * Which copies of `effect` can run in a program (T-P6-859)?
@@ -15,12 +14,14 @@ import type { SourceFile } from "../tsapi.ts"
  * TypeScript reads one copy of a package for all that have its name and its version, and nothing in the program tells of the others. So this asks the
  * disk, and no name of a folder: an import is a file, as Node finds it, and the file lies in a package, whose package.json has the name.
  *
- * The imports are those of every loaded file, the declarations of packages too. A declaration can name one copy where the code beside it loads another, so
- * the code is read as well: of each package whose declarations lead to `effect`, and of all that this code loads.
+ * The imports are those of every loaded file, the declarations of packages too. The declarations that the checker reads for an import can name one copy where
+ * the code that Node loads for it takes another. So where they lead to `effect`, that code is read, and all that it loads. The two are asked apart, for they
+ * need not lie in one package: `@types/kit` declares `kit`, and so can a `declare module` of the program, or a file that `paths` names.
  */
 
 /** The files of a program, as `LoadedProject` has them. */
 export interface ProgramFiles {
+  readonly adapter: Pick<CheckerAdapter, "symbolsAt" | "declarationPaths">
   readonly program: { readonly getSourceFileNames: () => readonly string[]; readonly getSourceFile: (name: string) => SourceFile | undefined }
 }
 
@@ -30,9 +31,6 @@ interface Package {
   readonly name: string | undefined
   readonly version: string
 }
-
-/** The package that a text of an import names: `effect` of `effect/Option`, `@s/pkg` of `@s/pkg/sub`. */
-const packageNamed = (text: string): string | undefined => /^(?:@[^/]+\/)?[^./@#][^/]*(?=\/|$)/.exec(text)?.[0]
 
 const realOf = (path: string): string => {
   try {
@@ -75,53 +73,47 @@ class Packages {
 }
 const isBelowModules = (root: string): boolean => /[\\/]node_modules[\\/]/.test(root)
 
-/** By folder, the version of each copy of `effect` that a loaded file imports, in one of the `versions`, and of each that the code of a package loads which
- * hands on `effect`, in any. */
-export function copiesThatRun({ program }: ProgramFiles, versions: ReadonlySet<string>): ReadonlyMap<string, string> {
+/** By folder, the version of each copy of `effect` that a loaded file imports, in one of the `versions`, and of each that code loads whose declarations lead to
+ * `effect`, in any. */
+export function copiesThatRun({ adapter, program }: ProgramFiles, versions: ReadonlySet<string>): ReadonlyMap<string, string> {
   const ask = filesOfNode()
   const packages = new Packages()
   const copies = new Map<string, string>()
-  const installed = new Map<string, string | undefined>()
-  /** The folder of `name` for a file in `dir`. An import that only the type checker can follow has no file for Node, and names a package all the same. */
-  const folderOf = (name: string, dir: string): string | undefined => {
-    const key = `${name}\0${dir}`
-    if (installed.has(key)) return installed.get(key)
-    const here = join(dir, "node_modules", name)
-    const above = dirname(dir)
-    const root = existsSync(here) ? realOf(here) : above === dir ? undefined : folderOf(name, above)
-    installed.set(key, root)
-    return root
-  }
-
-  /** The code that the imports of a package's users start with, by the folder of the package; and the packages that each package imports. */
-  const entries = new Map<string, Set<string>>()
+  /** By the folder of the package that declares it, the code that Node loads for an import; and the packages that import what a package declares. */
+  const code = new Map<string, Set<string>>()
   const importing = new Map<string, Set<string>>()
   const handing = new Set<string>()
+  const open: string[] = []
   const loaded = new Map(program.getSourceFileNames().filter((name) => !isEsLibraryPath(name)).map((name) => [realOf(name), name]))
-  for (const [file, name] of loaded) {
+  const imports = [...loaded].flatMap(([file, name]) => {
     const own = packages.of(dirname(file))
-    if (own.name === "effect" && isBelowModules(own.root)) continue
-    for (const node of program.getSourceFile(name)?.imports ?? []) {
-      const { text } = node as unknown as { readonly text: string }
-      const named = packageNamed(text)
-      const folder = named === undefined ? undefined : folderOf(named, dirname(file))
-      const files = filesFor(ask, file, text).map(realOf)
-      for (const { root, name: of, version } of new Set([...files.map((each) => packages.of(dirname(each))), ...(folder === undefined ? [] : [packages.of(folder)])])) {
-        if (root === own.root) continue
-        if (of === "effect") {
-          if (versions.has(version)) copies.set(root, version)
-          handing.add(own.root)
-        } else importing.set(root, (importing.get(root) ?? new Set()).add(own.root))
-      }
-      for (const each of files) {
-        const { root } = packages.of(dirname(each))
-        entries.set(root, (entries.get(root) ?? new Set()).add(each))
+    return own.name === "effect" && isBelowModules(own.root) ? [] : (program.getSourceFile(name)?.imports ?? []).map((node) => ({ file, own, node }))
+  })
+  adapter.symbolsAt(imports.map(({ node }) => node)).forEach((module, index) => {
+    const { file, own, node } = imports[index]!
+    const files = filesFor(ask, file, (node as unknown as { readonly text: string }).text).map(realOf)
+    const others: string[] = []
+    for (const each of files) {
+      const { root, name, version } = packages.of(dirname(each))
+      if (root === own.root || name !== "effect") others.push(each)
+      else if (versions.has(version)) copies.set(root, version)
+    }
+    // With no answer of the checker nobody knows what the import is taken for.
+    if (module === undefined) pushAll(open, others)
+    else for (const path of adapter.declarationPaths(module)) {
+      const { root, name } = packages.of(dirname(realOf(path)))
+      if (root !== own.root && name === "effect") {
+        handing.add(own.root)
+        pushAll(open, others)
+      } else {
+        code.set(root, new Set([...(code.get(root) ?? []), ...others]))
+        importing.set(root, (importing.get(root) ?? new Set()).add(own.root))
       }
     }
-  }
+  })
   for (const root of handing) for (const user of importing.get(root) ?? []) handing.add(user)
+  for (const root of handing) pushAll(open, [...(code.get(root) ?? [])])
 
-  const open = [...handing].flatMap((root) => [...(entries.get(root) ?? [])])
   const seen = new Set<string>()
   for (let file = open.pop(); file !== undefined; file = open.pop()) {
     // What the compiler makes of a source of the program loads what the source imports.

@@ -63,9 +63,11 @@ that it is not a copy that was compared with them. Nothing is refused for it.
   file lies in counts by the name and the version in its `package.json`, never by its
   folder (T-P6-859, `packages/front/src/adapters/effect-copies.ts`): an alias of npm, a
   link and a name that `imports` gives are seen. Declarations can name one copy where the
-  code beside them loads another. So for each package whose declarations lead to `effect`
-  the code that its importers load is followed through everything that it loads, and every
-  copy found there counts, of any version.
+  code beside them loads another. So for each import whose declarations, as the checker
+  finds them, lead to `effect`, the code that Node loads for it is followed through
+  everything that it loads, and every copy found there counts, of any version. The
+  declarations can lie elsewhere than the code: in `@types/kit`, in a `declare module` of
+  the program, in a file that `paths` names.
 - *What is not seen.* A load whose name the code of a package computes (`require(x)`).
   Nor is it asked whether a package that hands on `Effect` gives the one that it loads:
   its code can export a function of its own under that name.

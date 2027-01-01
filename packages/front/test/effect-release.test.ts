@@ -124,12 +124,15 @@ interface Program {
   readonly files: Readonly<Record<string, string>>
   /** By the folder below `node_modules`: the files of the package, or the folder that a link leads to. */
   readonly packages?: Readonly<Record<string, Readonly<Record<string, string>> | string>>
+  /** Files that the project does not list. */
+  readonly beside?: Readonly<Record<string, string>>
+  readonly paths?: Readonly<Record<string, readonly string[]>>
 }
-function projectOf({ files, packages = {} }: Program): string {
+function projectOf({ files, packages = {}, beside = {}, paths = {} }: Program): string {
   const dir = folder()
   mkdirSync(join(dir, "node_modules"))
-  const compilerOptions = { target: "ESNext", strict: true, module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, noEmit: true, types: [] }
-  write(dir, { "package.json": '{"type":"module"}', "tsconfig.json": programConfig({ compilerOptions, files: Object.keys(files) }), ...files })
+  const compilerOptions = { target: "ESNext", strict: true, module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, noEmit: true, types: [], paths }
+  write(dir, { "package.json": '{"type":"module"}', "tsconfig.json": programConfig({ compilerOptions, files: Object.keys(files) }), ...files, ...beside })
   for (const [name, given] of Object.entries(packages)) {
     if (typeof given === "string") symlinkSync(given, join(dir, "node_modules", name))
     else write(join(dir, "node_modules", name), given)
@@ -364,6 +367,32 @@ export const either = (n: number): Effect.Effect<number> => (n > 0 ? Effect.map(
     expect(await copiesOf(program({ kit: kit(from, from), core }))).toEqual(both)
     expect(await copiesOf(program({ kit: kit(from, FX, { below: { fx: fork(PINNED) } }), core: kit(types, types, { name: "core" }) }))).toEqual(both)
     expect(await copiesOf(program({ kit: kit(types, 'const { Effect } = require("fx")\nexports.Fx = Effect\n', { more: { type: "commonjs" }, below: { fx: fork(PINNED) } }) }))).toEqual(both)
+  })
+
+  it("the declarations of an import lie in another place than its code", async () => {
+    const code = (more: object = {}): Readonly<Record<string, string>> => {
+      const { "index.d.ts": _, ...files } = kit("", FX, { more: { types: undefined, ...more }, below: { fx: fork(PINNED) } })
+      return files
+    }
+    const types = 'export { Effect as Fx } from "effect"\n'
+    const runsOther = async (dir: string): Promise<void> => {
+      const { second } = (await import(pathToFileURL(join(dir, "a.ts")).href)) as { readonly second: (n: number) => unknown }
+      expect(second(1)).toEqual({ v: 1 })
+      expect(await copiesOf(dir)).toEqual(both)
+    }
+    // A package of types.
+    await runsOther(program({ kit: code(), "@types/kit": { "package.json": '{"name":"@types/kit","version":"1.0.0","type":"module","types":"./index.d.ts"}', "index.d.ts": types } }))
+    // A module that the program declares.
+    await runsOther(projectOf({ files: { "a.ts": USES, "shim.d.ts": `declare module "kit" {\n  ${types}}\n` }, packages: { effect: INSTALLED, kit: code() } }))
+    // `paths`: to a file of the program, and to the declarations of Effect themselves.
+    await runsOther(projectOf({ files: { "a.ts": USES }, packages: { effect: INSTALLED, kit: code() }, beside: { "types/kit.d.ts": types }, paths: { kit: ["./types/kit.d.ts"] } }))
+    await runsOther(projectOf({ files: { "a.ts": USES.replace("{ Fx }", "{ Effect as Fx }") }, packages: { effect: INSTALLED, kit: { ...code(), "index.js": 'export { Effect } from "fx"\n' } }, paths: { kit: ["./node_modules/effect/dist/index.d.ts"] } }))
+    // JavaScript of the program with its declarations beside it.
+    await runsOther(projectOf({ files: { "a.ts": USES.replace('"kit"', '"./glue.js"') }, packages: { effect: INSTALLED, fx: fork(PINNED) }, beside: { "glue.d.ts": types, "glue.js": FX } }))
+    // Of a program with the name of Effect too, whose own code is then a copy that nobody compared.
+    const named = projectOf({ files: { "a.ts": USES.replace('"kit"', '"./glue.js"') }, packages: { effect: INSTALLED, fx: fork(PINNED) }, beside: { "glue.d.ts": types, "glue.js": FX } })
+    write(named, { "package.json": '{"name":"effect","version":"0.0.1","type":"module"}' })
+    expect(JSON.stringify(await copiesOf(named))).toContain(OTHER)
   })
 
   it("no other copy runs", async () => {
