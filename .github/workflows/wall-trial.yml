@@ -1,0 +1,30 @@
+# A trial for T-P6-816, on a branch of its own. It is not for main. It asks why code behind the wall goes on when `bwrap` is killed on
+# Ubuntu 26.04, and whether a held namespace ends it there. Every program ends by itself within 10 s. No secrets, and it may only read.
+name: wall-trial
+on:
+  push:
+    branches: [tsl/T-P6-816-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: command -v bwrap || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends bubblewrap; }
+      - name: The system as it is
+        run: sh scripts/wall-trial.sh "as it is"
+      - name: The same bwrap without its profile
+        # Only on this machine, which is thrown away: without the restriction a copy of bwrap, which no profile names, can make a wall.
+        run: |
+          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
+          sh scripts/wall-trial.sh "the restriction is off, bwrap has its profile"
+          mkdir "$RUNNER_TEMP/copy" && cp /usr/bin/bwrap "$RUNNER_TEMP/copy/bwrap"
+          PATH="$RUNNER_TEMP/copy:$PATH" sh scripts/wall-trial.sh "the restriction is off, bwrap has no profile"
