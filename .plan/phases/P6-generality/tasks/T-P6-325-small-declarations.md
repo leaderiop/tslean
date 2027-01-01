@@ -48,6 +48,7 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - ".reports/tsl/census/qadi-e2e.json"
   - ".reports/tsl/census/generality/census.json"
+  - "packages/front/src/lower/module-init.ts"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -122,3 +123,6 @@ let limit = 10                          // never written: E231
 
 ### 2027-01-01T01:01Z · obj-O1-rev-430 · touches + one older test and its fixture
 - Whole `front` was red in `derived-class-constructor.test.ts`: it pinned the old refusal of a class with a default or a pattern in its constructor. The comment of its fixture said the same.
+
+### 2027-01-01T04:15Z · obj-O1-rev-430 · touches + the analysis of module state
+- `module-init.ts`: it calls a default export without a name `default`, as its declaration is called. Found at landing place 1, with a crash of T-P6-511 that the joined tree showed.
