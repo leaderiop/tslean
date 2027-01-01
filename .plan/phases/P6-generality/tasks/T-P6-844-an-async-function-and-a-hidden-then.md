@@ -56,6 +56,10 @@ The same kind of entry as in T-P6-843: "has no `then`, of its own or inherited",
 2. From outside: a located entry at the theorem, "has no member `then` that can be called", for object types in such a place. A `then` that never calls back also makes the call never end: the words cover that too. A number, a text and the like need none; lists, `Map`, `Date` and the values of Effect need it as well.
 Rows: both functions of t32, `return await`, an async arrow, `for await` if it is accepted, a promise inside a list. Order: T-P6-843, T-P6-846, then this.
 
+**Which places (measured by the study, 2027-01-01; `gate0/programsT/t03-then-passed-on.ts`, 118f18d0a).** The place is the object itself as the result of an async function and as the operand of `await`, not every object that lives on over an `await`. Twelve rows:
+- Node differs when an async function gives back the object itself: with a plain `await`, in `try`/`catch`, in `try`/`finally`, as an element of `Promise.all`, in a loop, with the type `N | undefined`, through two functions.
+- Node agrees: the field copied out first, the object inside a list, or in a field of another object, held over an `await` and not given back, and a `then` that is no function.
+
 ## Instructions
 1. Make the table first: `return`, `await`, what an arrow gives back, `Promise.resolve`, `Promise.all`, `then` with a callback that gives an object, `Effect.promise`, for a record, a class, a union with a tag, a dictionary, a list, a tuple, a `Map`, a function, an option of each, and `unknown`. Each with Node beside it. What else is PROVEN and false goes to the coordinator before the code.
 2. What the program builds itself: an object whose `then` the type has lost by widening may not get to such a place, or is refused.
