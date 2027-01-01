@@ -18,6 +18,8 @@ touches:
   - "packages/cli/test/lean-wall-trial.test.ts"
   - "packages/cli/test/support/walled-library.ts"
   - "packages/cli/src/lean/toolchain.ts"
+  - "packages/cli/src/lean/adapter.ts"
+  - "packages/cli/src/lean/node-lean.d.ts"
   - "vitest.config.ts"
   - "scripts/lib/gate-rules.mjs"
   - "spec/components/013-tsl-report.md"
@@ -72,3 +74,6 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 - Regenerated artifacts: none
 - Open: the run on ARM. AArch64 has no wall until it is green, and the documents say so. The task stays `claimed` until then.
 - Next: the gate; then the run, `SHOWN_ON` and the documents.
+
+### 2027-01-01T15:03Z · obj-O9 · note, two more files
+- `touches` + `packages/cli/src/lean/adapter.ts` and `packages/cli/src/lean/node-lean.d.ts`: a further safeguard of the wall, in a commit of its own on the same branch. It lands together with the rest.
