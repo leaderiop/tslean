@@ -84,3 +84,12 @@ GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`
 ### 2027-01-01T16:10Z · obj-landing-1 · note, a row of the queue
 - `touches` + `tests/heavy-queue.test.ts`: a task about the wall repairs a row of the queue because that row went red in the joint gate of this round (head fcb6efef2, line 346) and no open task has the file; the coordinator gave it to this task, whose author found the cause.
 - `touches` + `tests/heavy-guards.test.ts`: the row moves there. It reads nothing of the machine, and that file has the helper that waits for a reason without a time limit.
+
+### 2027-01-01T16:23Z · obj-O9 · note, the row of the queue is repaired
+- Did: a49ba44da, tests only. The row about two generators moved from `tests/heavy-queue.test.ts` to `tests/heavy-guards.test.ts`, and waits for the reason in the ticket (`heldBackBy`).
+- Cause: the row gave made-up readings but only 600 ms. `acquireSlot` looks at its limit after each attempt, and an idle share needs two readings. `heavy.mjs` measures without a limit and `run-check.mjs` has a limit without measuring, so no real run meets it; the queue stays as it is.
+- Shown with each reading slowed by 700 ms: the old row red with the message of the gate, the new one green.
+- Shown for a reason that never comes: red after 20 s (limit of the helper) for the suite, after 120 s (limit of the test) for the generator. No process and no folder left.
+- The second generator must now name its place. The old words, "in the queue", were also true of "next in the queue; measuring ...".
+- Both files green as a whole (91 and 65). Review: ab8aa09ce4c03d8c2, yes.
+- Regenerated artifacts: none
