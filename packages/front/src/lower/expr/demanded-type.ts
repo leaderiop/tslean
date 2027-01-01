@@ -6,7 +6,7 @@ import type { Node } from "../../tsapi.ts"
 import { declarations, mapType } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import type { LowerContext } from "../context.ts"
-import { callAtItsPlace, demandedOfCallback, fixedByItsPlace } from "./callback-place.ts"
+import { anyGivenBack, callAtItsPlace, demandedOfCallback, fixedByItsPlace } from "./callback-place.ts"
 import { typeAt } from "./lowered.ts"
 import type { TypeAt } from "./lowered.ts"
 import { childOf, isPartOfValue, useOf } from "./syntax.ts"
@@ -73,6 +73,9 @@ export function checkerContextualType(ctx: LowerContext, node: Node): CheckerTyp
 
 /** {@link fixedByItsPlace}, by the contextual type of the call. */
 export const typeArgumentAtItsPlace = (ctx: LowerContext, call: Node, index: number): ReturnType<typeof fixedByItsPlace> => fixedByItsPlace(ctx, call, index, (at) => checkerContextualType(ctx, at))
+
+/** {@link anyGivenBack}, by the contextual type of the call. */
+export const anyOfCallback = (ctx: LowerContext, call: Node, index: number): CheckerType | undefined => anyGivenBack(ctx, call, index, (at) => checkerContextualType(ctx, at))
 
 /** The type of a call that the checker types by its callback, when the place of the call demands one ({@link callAtItsPlace}). */
 export function callTypeAtItsPlace(ctx: LowerContext, call: Node): TypeAt | undefined {

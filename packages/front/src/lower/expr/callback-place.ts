@@ -1,6 +1,7 @@
 import type { TsirType } from "@ts-lean/tsir"
+import { isEsLibraryPath } from "../../origin.ts"
 import { SyntaxKind, certain } from "../../tsapi.ts"
-import type { Node } from "../../tsapi.ts"
+import type { Node, SignatureRef } from "../../tsapi.ts"
 import { mapType } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
 import { unionMembers } from "../../types/substitution.ts"
@@ -173,7 +174,7 @@ function demandedResult(ctx: LowerContext, call: Node, args: readonly Node[], in
   if (fixed === undefined) return undefined
   const elsewhere = args.some((_, i) => i !== index && mentions(ctx, certain(() => adapter.parameterType(declared, i)), fixed))
   // A callback that gives an `any` back has no result that is only too narrow: the call is refused for the `any`.
-  const inferred = certain(() => adapter.typeArgumentsOf(resolved!, call)).find(({ parameter: own }) => adapter.typeId(own) === adapter.typeId(fixed))?.argument
+  const inferred = inferredFor(ctx, call, resolved!, fixed)
   if (inferred !== undefined && adapter.typeFacts(inferred).has("any")) return undefined
   const isFixed = (type: CheckerType): boolean => adapter.typeId(type) === adapter.typeId(fixed)
   const members = unionMembers(adapter, given)
@@ -186,6 +187,54 @@ function demandedResult(ctx: LowerContext, call: Node, args: readonly Node[], in
 }
 
 const mentions = (ctx: LowerContext, type: CheckerType | undefined, parameter: CheckerType): boolean => type !== undefined && certain(() => ctx.adapter.mentionsTypeParameter(type, [parameter])) !== false
+
+/** What the checker infers for the type parameter `fixed` of the callee. */
+const inferredFor = (ctx: LowerContext, call: Node, resolved: SignatureRef, fixed: CheckerType): CheckerType | undefined =>
+  certain(() => ctx.adapter.typeArgumentsOf(resolved, call)).find(({ parameter }) => ctx.adapter.typeId(parameter) === ctx.adapter.typeId(fixed))?.argument
+
+/** The checker's own type of what the callback `args[index]` gives back, when the place of the call decides another ({@link demandedOfCallback})
+ * and an `any` is anywhere in it: where the call is refused, that is why. */
+export function anyGivenBack(ctx: LowerContext, call: Node, index: number, placeOf: (call: Node) => CheckerType | undefined): CheckerType | undefined {
+  const placed = fixedByItsPlace(ctx, call, index, placeOf)
+  const inferred = placed === undefined ? undefined : inferredFor(ctx, call, certain(() => ctx.adapter.resolvedSignature(call))!, placed.parameter)
+  return inferred !== undefined && holdsAny(ctx, inferred) ? inferred : undefined
+}
+
+/** The most types that {@link holdsAny} looks through: a generic type can hold a larger one of its own without end. */
+const MOST_TYPES = 500
+
+/** Is an `any` anywhere in a value of `type` (T-P6-487)? Of a type of the library that is in its type arguments: its own members have some. */
+function holdsAny(ctx: LowerContext, type: CheckerType): boolean {
+  const { adapter } = ctx
+  const seen = new Set<number>()
+  const open = [type]
+  for (let at = open.pop(); at !== undefined && seen.size < MOST_TYPES; at = open.pop()) {
+    const own = at
+    if (seen.has(adapter.typeId(own))) continue
+    seen.add(adapter.typeId(own))
+    const facts = adapter.typeFacts(own)
+    if (facts.has("any")) return true
+    if (facts.has("union")) open.push(...certain(() => adapter.unionParts(own)))
+    else if (facts.has("intersection")) open.push(...certain(() => adapter.intersectionParts(own)))
+    else if (facts.has("object")) open.push(...partsOf(ctx, own))
+  }
+  return false
+}
+
+/** The types of what an object of `type` holds and of what its functions take and give. */
+function partsOf(ctx: LowerContext, type: CheckerType): readonly CheckerType[] {
+  const { adapter } = ctx
+  const given = certain(() => adapter.typeArguments(type)) ?? []
+  const symbol = certain(() => adapter.typeSymbol(type))
+  if (symbol !== undefined && !adapter.typeFacts(type).has("mapped") && adapter.declarationPaths(symbol).some(isEsLibraryPath)) return given
+  const shapes = certain(() => adapter.callSignatures(type)).map((signature) => adapter.signatureShape(signature))
+  return [
+    ...given,
+    ...certain(() => adapter.properties(type)).map((property) => certain(() => adapter.typeOfSymbol(property))),
+    ...certain(() => adapter.indexInfos(type)).map(({ value }) => value),
+    ...shapes.flatMap((shape) => [certain(() => shape.returnType), ...certain(() => shape.parameters).map((parameter) => certain(() => adapter.typeOfSymbol(parameter)))]),
+  ].filter((part) => part !== undefined)
+}
 
 /** A function written in place. */
 function isWrittenFunction(node: Node | undefined): boolean {

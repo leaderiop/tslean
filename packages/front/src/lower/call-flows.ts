@@ -1,6 +1,7 @@
 import { allFields, fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl, metAgain, typeKey } from "@ts-lean/tsir"
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
 import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
+import { typeDiagnostic } from "../types/codes.ts"
 import { declarations, type CheckerType, type TypeMapContext } from "../types/context.ts"
 import { withDetachedMapper, type DetachedMapper } from "../types/detached.ts"
 import { orderedProperties } from "../types/member-order.ts"
@@ -9,7 +10,7 @@ import { throughSubstitution } from "../types/substitution.ts"
 import { describeType, elementOrigins, fieldOrigins, flowReason, nonRecordFlow, originsOf, resultOrigins, type Origin } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
 import { refuseExpr, type LowerContext } from "./context.ts"
-import { typeArgumentAtItsPlace } from "./expr/demanded-type.ts"
+import { anyOfCallback, typeArgumentAtItsPlace } from "./expr/demanded-type.ts"
 import { LANDED } from "./expr/landing.ts"
 import type { Lowered } from "./expr/lowered.ts"
 
@@ -1086,7 +1087,7 @@ const isGeneratorFunction = (node: Node): boolean =>
 const loweredNode = (node: Node): Node =>
   node.kind === SyntaxKind.ParenthesizedExpression || node.kind === SyntaxKind.SatisfiesExpression ? loweredNode((node as unknown as { readonly expression: Node }).expression) : node
 
-/** A located `TSL-E305` when a library, external or adapter call (or a `new`
+/** A located `TSL-E305`, or `TSL-E100` for a callback that gives an `any` back, when a library, external or adapter call (or a `new`
  * on a library constructor) hands a non-record value to a parameter whose
  * resolved type is a declared record (at any depth), or undefined. `lowered` are the operands of the call as it is lowered: the one
  * at the place of a source argument is its value, which shows more than its type (T-P6-297). */
@@ -1131,16 +1132,20 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string, l
       if (relation.k === "flow") {
         const where = relation.path === "" ? "" : ` at \`${relation.path}\``
         const given = argMapped === undefined ? certain(() => ctx.adapter.typeText(argType, at)) : describeType(argMapped, declarations(ctx.types))
-        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${given}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: ${flowReason(relation.kind)} (spec 007 R-Exact)` }
+        return { at, index: i, message: `structural flow of argument ${i + 1} of ${callee} (${given}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: ${flowReason(relation.kind)} (spec 007 R-Exact)` }
       }
       if (relation.k === "residual") {
         const kind = through.k === "unanswered" ? UNANSWERED : relation.kind
-        return { at, message: `the parameter type \`${relation.typeText}\` of ${callee} (a ${kind}) cannot be related to argument ${i + 1}: a non-record value could land at a declared record there (spec 007 §6)` }
+        return { at, index: i, message: `the parameter type \`${relation.typeText}\` of ${callee} (a ${kind}) cannot be related to argument ${i + 1}: a non-record value could land at a declared record there (spec 007 §6)` }
       }
     }
     return undefined
   })
-  return finding === undefined ? undefined : refuseExpr(ctx, "TSL-E305", finding.at, finding.message)
+  if (finding === undefined) return undefined
+  // No type of the program relates to an `any`, so the relation says nothing of a callback that gives one back (T-P6-487).
+  const given = anyOfCallback(ctx, node, finding.index)
+  if (given !== undefined) return typeDiagnostic(ctx.types, "TSL-E100", finding.at, `the callback gives back \`${certain(() => ctx.adapter.typeText(given, finding.at))}\`, which has an \`any\` in it`)
+  return refuseExpr(ctx, "TSL-E305", finding.at, finding.message)
 }
 
 /** Where an opaque call comes from: a source call (or `new`, or adapter call)
