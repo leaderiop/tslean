@@ -3,7 +3,7 @@ id: T-P6-799
 title: "The full check of main has a place of its own in the queue and never holds back a landing"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T02:00Z
 size: M
@@ -48,10 +48,23 @@ On 2027-01-01 the full check of main stood first in the queue from 01:54:55 and 
 
 ## Acceptance
 
-- [ ] No full check, live or waiting, holds a run of a landing back; a test for it that is red with the old rule
-- [ ] A full check starts beside four suites when the memory is there, and the memory is asked first; numbers from the kept logs show that the memory is enough
-- [ ] The weight is low only for a stated time, and normal when main's last answer is older than 60 minutes or not known
-- [ ] A holder that dies frees the place; an old and a new copy never both hold it, tested with the real old copy and a private queue
+- [x] No full check, live or waiting, holds a run of a landing back; a test for it that is red with the old rule
+- [x] A full check starts beside four suites when the memory is there, and the memory is asked first; numbers from the kept logs show that the memory is enough
+- [x] The weight is low only for a stated time, and normal when main's last answer is older than 60 minutes or not known
+- [x] A holder that dies frees the place; an old and a new copy never both hold it, tested with the real old copy and a private queue
 - [ ] Ten rounds before and ten after: the time the front suite waits, and the time from the start of main's full check to its answer
 
 ## Handoff log
+
+### 2027-01-01T03:40Z · a091-successor-2 (obj-O3) · claimed → review (code 6ff10e45a)
+- **Did:** a full check waits with a ticket of its own, `own-…`, and has its own place, `slot-full-0`. The order of the suites counts suites only. It asks for its memory and the memory pressure, not for the processor, and waits 15 minutes at most unless another full check is live. Its weight is 50 and rises to 100 after 30 minutes, or when main's last answer is 60 minutes old or not known.
+- **Its need of memory** is 26 GiB in the sum before the start (the most that 96 full checks took was 25.8), and the suites that run count on top. When it starts after its longest wait without that memory, the log says so in one line, `MEMORY SHORT`, with what was free.
+- **Old and new copies side by side:** the real old copy (T-P6-797's worktree) and this one, in a private queue: 16 full checks at once, never two together. A killed holder of either version was replaced by the other. The reviewer repeated it with main's copy.
+- **Altered versions, from the list that the coordinator allowed:** 11 faults in 12 versions, all found by a row. None was refused by the safety check and none is committed. Before each run the tests prove that their queue folder is a temporary one of their own (`tests/support/own-queue.ts`). The worktree had no difference afterwards, and the real queue had no entry of this worktree. Two of them end at the limit of the row, because the fault is a wait without end.
+- **A row of `tests/heavy-killed.test.ts` was red now and then, without any fault in the queue:** the stand-in wrote its marker before its lines had left it, and was killed then. It writes the marker afterwards now.
+- **Checks on 6ff10e45a:** all quick checks, 23 files that use the queue (1,247 passed) and the readers, exit 0.
+- **Before, for the last point.** The wait of the whole front suite of a landing, the ten runs in the kept logs from 2026-12-31 23:16 to 2027-01-01 03:20: 54, 395, 58, 3, 1, 1, 1078, 19, 2 and 1,800 s; median 36, mean 341. Main's full check, ten that ended, from 2026-12-31 21:08 to 2027-01-01 01:23, start to end with the wait in brackets: 1,952 (1,024), 1,238 (597), 308 (0), 1,340 (0), 2,095 (1,412), 710 (0), 1,773 (1,064), 1,470 (1,028), 1,450 (0), 1,879 s (1,173). The one after them began at 01:54 and still ran at 04:38.
+- **Open:** ten rounds after the merge, from the use on main.
+- **Not run:** a whole gate; `pnpm check`.
+- **For whoever merges it:** between two rounds, after both places have been told. Old and new copies may run side by side.
+- **Next:** the review by ab8aa09ce4c03d8c2.
