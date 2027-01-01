@@ -568,6 +568,7 @@ export const BARE: Readonly<Record<string, string>> = {
   "src/types/map-type.ts|rest.map((p) => ctx.adapter.typeText(p)).join(\" | \"),": MESSAGE_ONLY,
   "src/types/structural.ts|return typeDiagnostic(ctx, \"TSL-E113\", at, `map key type ${ctx.adapter.typeText(args[0]!)}`)": MESSAGE_ONLY,
   "src/types/structural.ts|`recursive type ${ctx.adapter.typeText(type)} has no non-generic declaration to refer to`,": MESSAGE_ONLY,
+  "src/types/structural.ts|if (indexInfos.length > 1) return `several index signatures: ${indexInfos.map((info) => `\\`${ctx.adapter.typeText(info.keyType)}\\``).join(\", \")}: a dictionary has one type of key`": MESSAGE_ONLY,
   "src/types/structural.ts|return refuse(\"TSL-E310\", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)": MESSAGE_ONLY,
 }
 
@@ -729,7 +730,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "panic-nameless-signature": ["resolveAll"],
   "nonnull-type-parameter": ["typeSymbol", "typeText"],
   "false-any": ["symbolAt", "typeAt", "literalsAsKinds", "isAssignable", "shorthandValueSymbol"],
-  "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures"],
+  "panic-schema-wiring": ["typeAt", "propertyNamed", "properties", "?", "typeText", "symbolAt", "primaryDeclaration", "resolveAll", "callSignatures"],
 }
 
 /** The test files of the sweep (T-P6-119). Vitest runs the tests of one file one after the other, so one file for the whole sweep
