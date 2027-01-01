@@ -23,6 +23,7 @@ touches:
   - "packages/front/test/import-cycles.test.ts"
   - "packages/front/test/node-reads-once.test.ts"
   - "packages/front/test/node-reads.test.ts"
+  - "packages/front/test/src-memo-order.test.ts"
   - "packages/front/test/support/silenced-programs.ts"
   - "spec/changes/CCR-EL-860.md"
   - "spec/components/008-tsl-diagnostics.md"
