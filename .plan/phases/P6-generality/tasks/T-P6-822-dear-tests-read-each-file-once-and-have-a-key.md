@@ -14,6 +14,7 @@ touches:
   - "stryker.config.vitest.mjs"
   - "tests/stryker-lean-skip.test.ts"
   - "tests/translate-front-free-guard.test.ts"
+  - "scripts/lib/gate-rules.mjs"
 kpis: []
 adrs: []
 evidence: []
@@ -51,3 +52,4 @@ No row is dropped, and no limit is raised.
 - **Key:** `stryker-lean-skip` has one now, without a waiver. The run that it starts had the settings of the repository; with settings of its own its record no longer says that it lists the processes.
 - **The sets** of all six packages are those of the old form, compared once with the old file itself: 329 for translate, 1 for drt, none for the others.
 - **New rows:** each file is looked at once (both tests), and the set of each package is that of a walk for each test alone. Three mutants are killed: no memory in the settings, no memory in the guard, and walks that share what they have seen.
+- **9c2c5a00e, a second commit:** the row that compares the walks stands in `SOURCE_ROWS`, since tests/source-rows-guard was red in the gate without it. Green after it: source-rows-guard, gate-table, both files of this task (145 tests), and `check-gate-readers --any`.
