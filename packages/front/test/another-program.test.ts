@@ -90,11 +90,13 @@ describe("the parentheses of an assertion are gone, and the program is refused e
     (value) => `x / ${value}`, (value) => `${value} ?? x`, (value) => `x || ${value}`, (value) => `${value} ? 1 : 2`, (value) => `${value}?.q`, (value) => `o[${value}]`, (value) => `\`\${${value}}\``, (value) => `(() => ${value})()`,
     (value) => `new ${value}()`, (value) => `new ${value}`, (value) => `${value}()`, (value) => `${value}.q`, (value) => `${value}.q.r`, (value) => `${value}[0]`, (value) => `${value} * x`, (value) => `x * ${value}`, (value) => `x < ${value}`, (value) => `[...${value}]`,
   ]
-  it("an expression in each place of an expression", () => {
-    const programs = PLACES.flatMap((place) => VALUES.flatMap((value) => ASSERTIONS.map((assertion) => returned(place(assertion(value))))))
+  // Each group of places has the time of a test for itself. The signs, and with them every program that is another one, stand in the first.
+  const GROUP = 6
+  it.each(PLACES.flatMap((_, index) => (index % GROUP === 0 ? [index] : [])))("an expression in each place of an expression, from place %i on", (from) => {
+    const programs = PLACES.slice(from, from + GROUP).flatMap((place) => VALUES.flatMap((value) => ASSERTIONS.map((assertion) => returned(place(assertion(value))))))
     const { missed, refused, others } = differences(programs)
     expect({ missed, refused }).toEqual({ missed: [], refused: [] })
-    expect(others).toBeGreaterThan(50)
+    expect(others).toBe(from === 0 ? 90 : 0)
   })
 
   it("what stands first in a statement", () => {
@@ -119,7 +121,7 @@ describe("the parentheses of an assertion are gone, and the program is refused e
     expect(others).toBeGreaterThan(50)
   })
 
-  it.each([{}, { removeComments: true }, { target: "es2017" }, { target: "es2016" }])("a comment in the parentheses, behind `return`, `yield` and `throw`: %j", (options) => {
+  it.each<[object, number, number]>([[{}, 0, 6], [{}, 6, 11], [{ removeComments: true }, 0, 11], [{ target: "es2017" }, 0, 11], [{ target: "es2016" }, 0, 11]])("a comment in the parentheses, behind `return`, `yield` and `throw`: %j, from value %i on", (options, from, to) => {
     const COMMENTS: ReadonlyArray<(value: string) => string> = [
       (value) => `(/* a\n */ ${value} as any)`, (value) => `(/* a */ ${value} as any)`, (value) => `(/* a */\n ${value} as any)`, (value) => `(\n/* a */ ${value} as any)`, (value) => `(// a\n ${value} as any)`, (value) => `(/* a\n */ // b\n ${value} as any)`,
       (value) => `(/* a */ /* b\n */ ${value} satisfies any)`, (value) => `((/* a\n */ ${value}) as any)`, (value) => `(/* a\n */ (${value}) as any)`, (value) => `(/* a\n */ (/* b */ ${value} as any) as any)`, (value) => `(/* a */ (/* b\n */ ${value} as any) as any)`,
@@ -133,11 +135,12 @@ describe("the parentheses of an assertion are gone, and the program is refused e
       (value) => `export function* h(): any { yield* [${value}] }`, (value) => `export function* h(): any { const r = (q: any) => { return ${value} }; yield r(1) }`, (value) => `export async function* h(): any { const r = async () => ${value}; yield await r() }`,
     ]
     const IN_THEM = ["x", "-x", "x + 1", "o.q", "o?.q", "o.m()", "{ q: 1 }", "`t`", "new C()", "(x)", "(z: any) => z"]
-    const programs = BEHIND.flatMap((behind) => COMMENTS.flatMap((comment) => (Object.keys(options).length === 0 ? IN_THEM : ["x", "x + 1", "o?.q"]).map((value) => behind(comment(value)))))
+    const programs = BEHIND.flatMap((behind) => COMMENTS.flatMap((comment) => (Object.keys(options).length === 0 ? IN_THEM.slice(from, to) : ["x", "x + 1", "o?.q"]).map((value) => behind(comment(value)))))
     const { missed, refused, others } = differences([...programs, ...COMMENTS.map((comment) => `export function* h(): any { yield* ${comment("[x]")} }`)], options)
     // For a target below ES2020 the compiler makes a test of a `?.`, with parentheses of its own around what it asks. Whether it writes a `return` for
     // the body of an arrow function depends on the whole function and on the target.
     const isKnown = (text: string): boolean => (Object.hasOwn(options, "target") && text.includes("?.")) || / => (?!\{)/.test(text)
+    expect(IN_THEM.length).toBe(11)
     expect({ missed, refused: refused.filter((text) => !isKnown(text)) }).toEqual({ missed: [], refused: [] })
     if (Object.hasOwn(options, "removeComments")) expect(others).toBe(0)
     else expect(others).toBeGreaterThan(200)
