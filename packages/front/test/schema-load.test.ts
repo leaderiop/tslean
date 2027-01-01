@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
 import { constantOf, KEEPING_RULES, SCHEMA_RULES } from "../src/adapters/effect-schema.ts"
 import { extractProgram, extractTypeValid, ProjectErrors } from "../src/index.ts"
-import { extractCached } from "./support/extract-cache.ts"
+import { extractCached, type Extraction } from "./support/extract-cache.ts"
 import { programConfig } from "./support/program-config.ts"
 import { LOADS_ON_4_1_2, PROGRAMS, REFUSED_THOUGH_MADE } from "./support/schema-load-programs.ts"
 
@@ -25,9 +25,11 @@ const REPO = join(import.meta.dirname, "../../..")
 const DIR = "packages/front/test/fixtures/schema-load"
 const textOf = (file: string): string => readFileSync(join(REPO, DIR, `${file}.ts`), "utf8")
 
+/** All fixtures. A row asks once, before its loop: where no test uses the work of another (`TSL_TEST_FRESH=1`, each complete check of main), every question extracts them all again. */
+const project = (): Promise<Extraction> => extractCached(`${DIR}/tsconfig.json`, REPO)
 /** What the constants of a fixture file are, by name. */
-async function rows(file: string): Promise<Readonly<Record<string, string>>> {
-  const { outcomes } = await extractCached(`${DIR}/tsconfig.json`, REPO)
+const rows = async (file: string): Promise<Readonly<Record<string, string>>> => rowsOf(await project(), file)
+function rowsOf({ outcomes }: Extraction, file: string): Readonly<Record<string, string>> {
   return Object.fromEntries(outcomes.filter((o) => o.decl.startsWith(`v:${DIR}/${file}.ts#`)).map((o) => [o.decl.slice(o.decl.indexOf("#") + 1), o.status === "refused" ? o.codes.join(",") : o.status]))
 }
 
@@ -68,19 +70,21 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
   })
 
   it("a length, a text and a range are taken where both releases of Effect make the schema and its type is right, and have a code where not (T-P6-806)", async () => {
+    const extraction = await project()
     for (const [file, count, node, outcome] of [
       ["arranged-makes", 21, "made", /^typeOnly$/],
       ["arranged-stricter", 16, "made", /^TSL-E401$/],
       ["arranged-texts", 12, "made", /^TSL-E401$/],
       ["arranged-throws", 19, expect.stringMatching(/^throws/), /^TSL-E401$/],
     ] as const) {
-      const [found, outcomes] = [await rows(file), made(file)]
+      const [found, outcomes] = [rowsOf(extraction, file), made(file)]
       expect(Object.keys(outcomes).length, file).toBe(count)
       for (const [name, is] of Object.entries(outcomes)) expect([is, found[name]], `${file} ${name}`).toEqual([node, expect.stringMatching(outcome)])
     }
   })
 
   it("the fields of a schema without some of them make a schema (T-P6-809), and a table that a function makes holds one (T-P6-810); what throws on the way has a code", async () => {
+    const extraction = await project()
     for (const [file, count, node, outcome] of [
       ["fields-makes", 9, "made", /^typeOnly$/],
       ["fields-throws", 11, expect.stringMatching(/^throws/), /^TSL-E(?!241)/],
@@ -89,7 +93,7 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
       ["tables-makes", 21, "made", /^typeOnly$/],
       ["tables-throws", 20, expect.stringMatching(/^throws/), /^TSL-E(?!241)/],
     ] as const) {
-      const [found, outcomes] = [await rows(file), made(file)]
+      const [found, outcomes] = [rowsOf(extraction, file), made(file)]
       expect(Object.keys(outcomes).length, file).toBe(count)
       for (const [name, is] of Object.entries(outcomes)) expect([is, found[name]], `${file} ${name}`).toEqual([node, expect.stringMatching(outcome)])
     }
@@ -155,7 +159,7 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
   })
 
   it("the message names the constant that is the cause and its code, or the function of Effect that may throw", async () => {
-    const { program } = await extractCached(`${DIR}/tsconfig.json`, REPO)
+    const { program } = await project()
     const said = (file: string, name: string): readonly string[] => {
       const line = textOf(file).split("\n").findIndex((text) => text.startsWith(`export const ${name} `)) + 1
       return program.diagnostics.filter(({ span }) => span.file === `${DIR}/${file}.ts` && span.line === line).map(({ code, message }) => `${code} ${message.slice(message.indexOf(": ") + 2)}`)
@@ -217,8 +221,9 @@ describe("a schema that Effect may refuse to make (T-P6-802)", () => {
     const code = `for (const file of ${JSON.stringify(files.map(entryOf))}) await import(file).then(() => console.log("loads"), () => console.log("fails"))`
     const node = outputOf(process.execPath, ["--no-warnings", "--input-type=module", "-e", code]).trim().split("\n")
     expect(files.filter((_, i) => node[i] === "loads")).toEqual(["accepted", "kept", "refused-late", "refused-table", "table", "tagged-field", "unlisted", "written-taken"].flatMap((name) => [`module-${name}`, `named-${name}`]).sort())
+    const extraction = await project()
     for (const file of files) {
-      const found = await rows(file)
+      const found = rowsOf(extraction, file)
       // A list that its methods write, or that a callback or another name of it may: a record with its texts as keys.
       if (/-written-(?:taken|in-a-callback|value-of)$/.test(file)) expect([found["x"], found["y"]], file).toEqual(["TSL-E401", "TSL-E217"])
       if (file.endsWith("-kept")) expect(found["fromMixed"], file).toBe("typeOnly")
