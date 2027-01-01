@@ -19,6 +19,8 @@ touches:
   - "spec/changes/CCR-EL-828.md"
   - "docs/cli.md"
   - "docs/getting-started.md"
+  - "scripts/lib/test-record-trace.c"
+  - "tests/test-record.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
