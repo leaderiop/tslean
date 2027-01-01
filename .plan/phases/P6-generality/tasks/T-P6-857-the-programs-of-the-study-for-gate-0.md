@@ -13,7 +13,7 @@ human_gate: null
 touches:
   - "tests/fixtures/gate0/**"
   - "tests/gate0-rows.test.ts"
-  - "fixtures/provenance/tests_gate0.md"
+  - "fixtures/provenance/tests_fixtures_gate0.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
