@@ -25,6 +25,7 @@ touches:
   - "packages/front/test/support/lower-panic-sweep.ts"
   - "scripts/effect-releases.mjs"
   - "tests/effect-releases.test.ts"
+  - "packages/front/test/fixtures/panic-schema-load/**"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
@@ -83,3 +84,6 @@ The review of the first version (a7fb9eca0ca867727, 2027-01-01) found one cause 
 ### 2027-01-01T06:51Z · obj-O1-rev-430 · scope + the cause that the review found
 - The repair stands first in the branch, then T-P6-809, then the table. Both tasks land together, with or right after T-P6-806 (coordinator).
 - `touches` + the table of programs, the script and the test that compare two releases, and the list of the sweep of panics.
+
+### 2027-01-01T07:45Z · obj-O1-rev-430 · touches + the fixture of the sweep
+- The sweep of panics has to reach the new reads of the checker.
