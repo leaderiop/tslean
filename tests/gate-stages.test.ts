@@ -80,9 +80,9 @@ describe("the long checks begin beside the quick ones", { timeout: 200_000 }, ()
 
   it("a red quick check ends a suite with all that it started, which leaves no record; the other quick checks and what was green stay", () => {
     const made = world({ "a/x": "1", "b/x": "1" })
-    const { dir, gate, ran, after } = made
+    const { dir, gate, ran, after, kept } = made
     for (const file of ["red-slow-quick", "slow", "hold-a"]) writeFileSync(path.join(dir, file), "")
-    after("slow-quick", "start a", "end b")
+    after("slow-quick", "start a", kept("b"))
     after("plan", "end slow-quick")
     const { status, out } = gate()
     expect(status, out).toBe(1)

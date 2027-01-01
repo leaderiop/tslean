@@ -231,6 +231,8 @@ export interface World {
   readonly said: (text: string) => Promise<void>
   /** `name` does not end before each of these files has its text; without a file it is the list of what ran. */
   readonly after: (name: string, ...wanted: readonly (string | readonly [file: string, text: string])[]) => void
+  /** For `after`: the gate has kept the green result of this check. A check writes its line `end <name>` before that, while its process still runs. */
+  readonly kept: (name: string) => readonly [file: string, text: string]
   /** What ran since the last call. */
   readonly ran: () => string[]
   /** The lines so far, and none is taken away: `ran` reads and then removes the file, so a line that a check writes in between is lost. For whoever asks while checks run. */
@@ -302,6 +304,7 @@ export function world(files: Record<string, string> = { "a/x": "1" }): World {
     },
     said: (text) => until(() => existsSync(path.join(dir, "said.txt")) && readFileSync(path.join(dir, "said.txt"), "utf8").includes(text)),
     after: (name, ...wanted) => writeFileSync(path.join(dir, `after-${name}`), JSON.stringify(wanted.map((each) => (typeof each === "string" ? [path.join(dir, "ran.txt"), `${each}\n`] : each)))),
+    kept: (name) => [path.join(git(work, "rev-parse", "--absolute-git-dir"), `tsl-gate/${name}.json`), '"ok":true'],
     soFar: () => (existsSync(path.join(dir, "ran.txt")) ? readFileSync(path.join(dir, "ran.txt"), "utf8").trim().split("\n") : []),
     ran: () => {
       const notes = path.join(dir, "ran.txt")

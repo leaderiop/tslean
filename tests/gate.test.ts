@@ -198,8 +198,8 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
   })
 
   it("a red quick check is a red gate, with its output; the next call runs it again, and nothing that was green by then", () => {
-    const { dir, gate, ran, after } = world()
-    after("plan", "end a", "end slow-quick")
+    const { dir, gate, ran, after, kept } = world()
+    after("plan", kept("a"), kept("slow-quick"))
     writeFileSync(path.join(dir, "red-plan"), "")
     const { status, out } = gate()
     expect(status).toBe(1)

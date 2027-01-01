@@ -58,6 +58,29 @@ describe.concurrent("hand-mutants: the file comes back", { timeout: 120_000 }, (
     await answers(root, [[{ id: "x", file: "src/data.json", old: "1", new: "2", tests: ["test/data.test.ts"] }, "KILLED", "has a size"]])
   })
 
+  it("not while its folder cannot be written: the record keeps the start version until the file is back (T-P6-798)", async () => {
+    const root = repository()
+    const { pid, tests, ended } = await held(root)
+    for (const each of [guardOf(pid), pid, -tests]) process.kill(each, "SIGKILL")
+    await ended
+    const mutants = [{ file: "src/a.ts", old: "a < b", new: "a > b" }]
+    chmodSync(path.join(root, "src"), 0o555)
+    try {
+      const { code, output } = await run(root, mutants)
+      expect(output).toContain("EACCES")
+      expect(code).not.toBe(0)
+      expect(source(root)).toBe(MUTATED)
+      // That run left an empty record of its own beside the one of the killed run.
+      const starts = records(root).map((name) => path.join(root, ".git/hand-mutants", name, "original")).filter((file) => existsSync(file))
+      expect(starts.map((file) => readFileSync(file, "utf8"))).toEqual([SOURCE])
+    } finally {
+      chmodSync(path.join(root, "src"), 0o755)
+    }
+    expect((await run(root, mutants)).code).toBe(0)
+    expect(source(root)).toBe(SOURCE)
+    expect(records(root)).toEqual([])
+  })
+
   // As in a worktree that is a subvolume of its own: no rename and no hard link goes from one device to the other.
   it.runIf(existsSync("/dev/shm") && statSync("/dev/shm").dev !== statSync(tmpdir()).dev)("also when its record is on another device, and what a killed run left beside it goes (T-P6-797)", async () => {
     const root = repository()
