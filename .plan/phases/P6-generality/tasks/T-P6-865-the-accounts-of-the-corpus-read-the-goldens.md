@@ -3,7 +3,7 @@ id: T-P6-865
 title: "The accounts of the corpus read the committed TSIR instead of extracting the corpus again"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O6
 claimed_at: 2027-01-01T22:20Z
 size: S
@@ -15,6 +15,10 @@ touches:
   - "packages/front/test/record-field-accounting.test.ts"
   - "packages/front/test/lower-module.test.ts"
   - "packages/front/test/support/corpus-goldens.ts"
+  - "packages/front/test/adapter-effect.test.ts"
+  - "packages/front/test/explicit-stack-walk.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/front/test/value-sources.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -43,9 +47,17 @@ The rows that account for fixtures/apps are far below their limit of 30 s on Git
 
 ## Acceptance
 
-- [ ] The rows are red when a declaration, a field or a callee is taken out of the goldens, and when a refusal has no error
-- [ ] The processor time of the three files before and after is written here
-- [ ] No limit is higher than before
+- [x] The rows are red when a declaration, a field or a callee is taken out of the goldens, and when a refusal has no error
+- [x] The processor time of the three files before and after is written here
+- [x] No limit is higher than before
 - [ ] The nine quick checks and the front files that are touched are green
 
 ## Handoff log
+
+### 2027-01-01T22:55Z · obj-O6 · claimed → review (branch `tsl/T-P6-865`, on main)
+- **What it does:** `support/corpus-goldens.ts` reads the committed TSIR and its manifest with the strict reader of the package. All rows that only ask what became of fixtures/apps use it: three in record-field-accounting, one each in corpus-accounting, lower-module, value-sources, explicit-stack-walk and adapter-effect, two in receiver-mutation. In front five extractions of their own are gone, and the shared one is no longer asked for.
+- **Processor time here (user and system, each file alone, load above 100):** corpus-accounting 18.2 s → 8.6 s, record-field-accounting 37.6 s → 8.9 s, lower-module 17.6 s → 8.1 s. What is left is mostly the start. The row that was red on GitHub takes 0.2 s on the clock.
+- **Limits:** none is higher. Four of these rows have no limit of their own any more and take a few milliseconds to a quarter of a second; that of the interfaces keeps its 30 s and takes 2 s, since it asks the checker.
+- **New:** five exported constants of the corpus only stand for a type (schemas, tags of services). The old row let such a constant pass without a word; they are named now. Four rows put a fault into a copy of the goldens and ask that the account finds it.
+- **Shown red by hand, in the files of the goldens:** a field out of a record, a record out of a module, no error in the manifest.
+- **What a reader must know:** a change of the front end that loses a declaration is no longer seen by these rows alone. It makes `72-tsir-goldens` and the row of type-order.test.ts red first, and these rows when somebody writes the goldens anew with the loss in them.
