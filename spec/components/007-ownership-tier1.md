@@ -1374,6 +1374,12 @@ value shadowing a realm name (a local object called `Reflect`) is unaffected. A 
 resumption order is not modeled in v0); every other value that another job can write and the function
 reads after an `await` has a located entry (§9, *A value read after code outside*). The remaining assumptions are reported, not enforced.
 
+**By whatever way a type reaches the member (T-P6-811).** The question is asked where a member becomes a field of a record (`types/naming.ts#fieldNameOf`), so it
+holds for an interface, an instance of a generic type, each member of an intersection and of a union, and an interface that extends a class. A mapped type
+(`Pick<C, "x">`, `Readonly<C>`) makes a new property of a getter, whose declaration is still the getter: it is refused too. A mapped type that leaves the getter out
+(`Omit<C, "x">`) is accepted. One that only names the key (`Record<keyof C, number>`) says no more than `{ readonly x: number }`: for a value of it the realm
+assumption stands, and a value of the type `C` is not taken for one (`TSL-E512`). A `#` member of a class is no field either (`TSL-E107`).
+
 **Built-ins that the project changes (T-P6-490).** The first assumption, "builtins unmodified", is for what the source of the project
 does not show. Where a file of the project shows a write to a built-in, each declaration that uses it is refused `TSL-E244`, and every
 user of that one `TSL-E217`; the message names the file and the line of the write,

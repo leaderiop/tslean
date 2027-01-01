@@ -8,14 +8,12 @@ import { SyntaxKind, certain } from "../tsapi.ts"
 import { dataClassOfType, registerDataClassRecord } from "../adapters/effect-types.ts"
 import { isEsLibraryPath } from "../origin.ts"
 import { DATE_VALUE_TYPE, REGEXP_MATCH_ARRAY_TYPE, REGEXP_VALUE_TYPE } from "@ts-lean/tsir/builtins"
-import { accessorRefusal } from "../ownership/realm.ts"
 import { instanceKey } from "../mono.ts"
 import { caches, checkpointTypeMap, declarations, declareType, instanceHandle, isOfAnotherModule, mapType, noteDeclSite, noteRefusedType, noteReusedSites, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, GenericInstance, ShapeRecord, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { declaredName, declaredTypeNames, DEFAULT_EXPORT, symbolKeyOf } from "./names.ts"
-import { absentKinds, anonymousRecordIdentity, declIdOrRefusal, inexactNameRefusal, isEsMapKey, isGenericDeclaration, isMapKey, isRealmMember, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, recordField, registerAnonymousRecord, relativeDeclFile, symbolKeyRefusal } from "./naming.ts"
-import { exactPropertyName } from "./exact-text.ts"
+import { declaredName, declaredTypeNames, DEFAULT_EXPORT } from "./names.ts"
+import { absentKinds, anonymousRecordIdentity, declIdOrRefusal, fieldNameOf, isEsMapKey, isGenericDeclaration, isMapKey, mapPropertyField, mapSetOf, memberKey, nonPositiveDeclarations, passthroughField, propertyShape, realmRefusal, recordField, registerAnonymousRecord, relativeDeclFile } from "./naming.ts"
 import { typeArgumentsOf } from "./substitution.ts"
 import { noteRecord } from "./declared-values.ts"
 import { orderedProperties } from "./member-order.ts"
@@ -236,16 +234,13 @@ export function mapObject(
     return { k: "map", key, value, plain: true }
   }
 
-  const realmRefusal = (prop: SymbolRef): Diagnostic | undefined => {
-    if (!isRealmMember(ctx.adapter, prop)) return undefined
-    return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(ctx.adapter.typeText(type), ctx.adapter.symbolName(prop)), ctx.repoRoot)
-  }
+  const owner = (): string => ctx.adapter.typeText(type)
 
   // A member of a union the module declares is that union's variant, whatever its fields map to (T-P6-208).
   const ownRecord = isDeclaredInterface(ctx, type)
   const variant = ownRecord ? undefined : declaredVariantOf(ctx, type)
   if (variant !== undefined) {
-    const refusal = properties.map(realmRefusal).find((found) => found !== undefined)
+    const refusal = properties.map((prop) => realmRefusal(ctx, prop, at, owner)).find((found) => found !== undefined)
     if (refusal !== undefined) return refusal
     if (dataClass !== undefined) registerDataClassRecord(ctx, variant, dataClass)
     return { k: "ref", decl: variant }
@@ -297,12 +292,8 @@ export function mapObject(
   const mapFields = (): Diagnostic | undefined => {
     for (const prop of orderedProperties(ctx.adapter, type, dataClass)) {
       if (dataClass !== undefined && !dataClass.fields.has(ctx.adapter.symbolName(prop))) continue
-      const realm = realmRefusal(prop)
-      if (realm !== undefined) return realm
-      const symbolKey = symbolKeyOf(ctx.adapter, prop)
-      if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
-      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
-      if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
+      const fieldName = fieldNameOf(ctx, prop, at, owner)
+      if (typeof fieldName !== "string") return fieldName
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)

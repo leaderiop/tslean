@@ -4,19 +4,16 @@ import type { MemberKind, TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SymbolRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
-import { refuse } from "../diagnostics.ts"
 import { anyFrom } from "../form-names.ts"
 import { spanOf } from "../span.ts"
-import { accessorRefusal } from "../ownership/realm.ts"
 import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion, refuseUngovernedMember } from "../adapters/effect-types.ts"
 import { caches, checkpointTypeMap, declaredSince, declareType, isOfAnotherModule, mapType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import { mappedOnce } from "./mapped-once.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { refusedAtUse, typeOfAnotherModule } from "./other-modules.ts"
 import { ANY_ORIGIN_TEXT, anyOrigin, isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { CONVENTIONAL_TAGS, absentKinds, capitalize, declIdOrRefusal, inexactNameRefusal, inexactStringLiteral, isRealmMember, isVariantOf, literalParts, literalValue, mapPropertyField, numberLiteralMember, passthroughField, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, symbolKeyRefusal, synthesizedIdentity, synthesizedName, recordField } from "./naming.ts"
-import { exactPropertyName } from "./exact-text.ts"
-import { namesAType, propertyNameOf, symbolKeyOf } from "./names.ts"
+import { CONVENTIONAL_TAGS, absentKinds, capitalize, declIdOrRefusal, fieldNameOf, inexactStringLiteral, isVariantOf, literalParts, literalValue, mapPropertyField, numberLiteralMember, passthroughField, propertyShape, registerAnonymousRecord, registerMemberUnion, registerVariantRecords, structuralName, synthesizedIdentity, synthesizedName, recordField } from "./naming.ts"
+import { memberText, namesAType, propertyNameOf } from "./names.ts"
 import { orderedProperties } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, constantFields, heldFields, inheritedFieldRefusal, hasOwnRecord, mapObject, mapTuple, namedUnionOf, objectRecordIdentity } from "./structural.ts"
 import { fieldSignature } from "./record-shape.ts"
@@ -440,8 +437,9 @@ function signatureOf(ctx: TypeMapContext, type: CheckerType, at: Node): string |
   for (const property of orderedProperties(adapter, type)) {
     const of = certain(() => adapter.typeOfSymbol(property))
     const field = of === undefined ? undefined : mapType(ctx, of, at, 1)
-    if (field === undefined || isDiagnostic(field)) return undefined
-    fields.push(recordField(ctx, adapter.symbolName(property), field, property, of!))
+    const name = fieldNameOf(ctx, property, at, () => adapter.typeText(type))
+    if (field === undefined || isDiagnostic(field) || typeof name !== "string") return undefined
+    fields.push(recordField(ctx, name, field, property, of!))
   }
   return fieldSignature(fields)
 }
@@ -786,11 +784,8 @@ function mapUntaggedRecords(ctx: TypeMapContext, members: readonly CheckerType[]
     if (mapped.k !== "ref" || (caches(ctx).decls.get(mapped.decl)?.k ?? "record") !== "record") return `${textOf(member)} is no record`
     for (const prop of tables[i]!.values()) {
       // The members of an interface of this module are asked only when it is collected, after the aliases.
-      if (isRealmMember(ctx.adapter, prop)) return refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(idName(mapped.decl), ctx.adapter.symbolName(prop)), ctx.repoRoot)
-      const symbolKey = symbolKeyOf(ctx.adapter, prop)
-      if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
-      const name = exactPropertyName(ctx.adapter, ctx, prop)
-      if (name === undefined) return inexactNameRefusal(ctx, at, "")
+      const name = fieldNameOf(ctx, prop, at, () => idName(mapped.decl))
+      if (typeof name !== "string") return name
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       if (propType === undefined) return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${name}`)
       const type = mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, at, depth + 1, passthroughField(ctx, prop))
@@ -1067,15 +1062,9 @@ function mapDiscriminatedUnion(
       const props = orderedProperties(ctx.adapter, member, data)
       for (const prop of props) {
         if (data !== undefined && !data.fields.has(ctx.adapter.symbolName(prop))) continue
-        const symbolKey = symbolKeyOf(ctx.adapter, prop)
-        if (symbolKey !== undefined) {
-          // A symbol-keyed member is no field (`symbolKeyOf`).
-          memberFailure = symbolKeyRefusal(ctx, at, `union ${name}: `, symbolKey)
-          break
-        }
-        const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
-        if (fieldName === undefined) {
-          memberFailure = inexactNameRefusal(ctx, at, `union ${name}: `)
+        const fieldName = fieldNameOf(ctx, prop, at, () => ctx.adapter.typeText(member), `union ${name}: `)
+        if (typeof fieldName !== "string") {
+          memberFailure = fieldName
           break
         }
         const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
@@ -1215,7 +1204,7 @@ export function discriminantOf(
       if (repeated !== undefined) why = `has the value ${JSON.stringify(repeated)} in two members`
     }
     if (why === undefined) qualifying.set(name, tags)
-    else if (literals.some((l) => l !== undefined)) failures.push({ name, why })
+    else if (literals.some((l) => l !== undefined)) failures.push({ name: memberText(ctx.adapter, symbols[0]!), why })
   }
   const tagField = CONVENTIONAL_TAGS.find((name) => qualifying.has(name)) ?? [...qualifying.keys()][0]
   return { discriminant: tagField === undefined ? undefined : { tagField, tags: qualifying.get(tagField)! }, failures }
@@ -1316,10 +1305,8 @@ export function mapIntersection(
   const merged = new Map<string, MergedField[]>()
   for (const member of members) {
     for (const prop of orderedProperties(ctx.adapter, member)) {
-      const symbolKey = symbolKeyOf(ctx.adapter, prop)
-      if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, "", symbolKey)
-      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
-      if (fieldName === undefined) return inexactNameRefusal(ctx, at, "")
+      const fieldName = fieldNameOf(ctx, prop, at, () => ctx.adapter.typeText(member))
+      if (typeof fieldName !== "string") return fieldName
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))
       if (propType === undefined) {
         return typeDiagnostic(ctx, "TSL-E116", at, `no type found for property ${fieldName}`)

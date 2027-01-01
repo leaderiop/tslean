@@ -8,14 +8,12 @@ import type { SymbolRef } from "../tsapi.ts"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from "../tsapi.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { dataClassOf, registerDataClassRecord, serviceTable } from "../adapters/effect-types.ts"
-import { accessorRefusal } from "../ownership/realm.ts"
 import { caches, checkpointTypeMap, declarationSpan, declareType, mapType, noteDeclSite, retractType, rollbackTypeMap } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { TYPE_CODES, isDiagnostic, typeDiagnostic } from "./codes.ts"
 import type { TypeDiagnosticCode } from "./codes.ts"
-import { declIdOrRefusal, declRefs, inexactNameRefusal, isGenericDeclaration, isRealmMember, symbolKeyRefusal, literalValue, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyShape, recordField, typeRefs } from "./naming.ts"
-import { declarationNames, declaredName, symbolKeyOf } from "./names.ts"
-import { exactPropertyName } from "./exact-text.ts"
+import { declIdOrRefusal, declRefs, fieldNameOf, isGenericDeclaration, literalValue, mapPropertyField, nonPositiveDeclarations, passthroughField, propertyShape, recordField, typeRefs } from "./naming.ts"
+import { declarationNames, declaredName } from "./names.ts"
 import { mapAliasTargetNode } from "./alias-target.ts"
 import { orderedProperties } from "./member-order.ts"
 import { callableObjectRefusal, callableShape, inheritedFieldRefusal, notADictionary, unsettledRecords } from "./structural.ts"
@@ -470,18 +468,9 @@ function collectTypeDeclsOnce(
     const ownFields = data?.fields ?? (recordClass === undefined ? undefined : new Set(recordClass.fields.map((field) => field.key)))
     for (const prop of orderedProperties(ctx.adapter, entry.type, data)) {
       if (ownFields !== undefined && !ownFields.has(ctx.adapter.symbolName(prop))) continue
-      if (isRealmMember(ctx.adapter, prop)) {
-        failure = refuse("TSL-E310", entry.declaration, ctx.sourceFile, accessorRefusal(entry.name, ctx.adapter.symbolName(prop)), ctx.repoRoot)
-        break
-      }
-      const symbolKey = symbolKeyOf(ctx.adapter, prop)
-      if (symbolKey !== undefined) {
-        failure = symbolKeyRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `, symbolKey)
-        break
-      }
-      const fieldName = exactPropertyName(ctx.adapter, ctx, prop)
-      if (fieldName === undefined) {
-        failure = inexactNameRefusal(ctx, entry.declaration, `${label} ${entry.name} is refused: `)
+      const fieldName = fieldNameOf(ctx, prop, entry.declaration, () => entry.name, `${label} ${entry.name} is refused: `)
+      if (typeof fieldName !== "string") {
+        failure = fieldName
         break
       }
       const propType = certain(() => ctx.adapter.typeOfSymbol(prop))

@@ -4,7 +4,7 @@ import { writtenAt, writtenDetail } from "../lower/written-names.ts"
 import { isEsGlobalAt } from "../origin.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { certain, SyntaxKind } from "../tsapi.ts"
-import { declarationNames, symbolKeyOf } from "./names.ts"
+import { declarationNames, memberText, symbolKeyOf } from "./names.ts"
 
 /* What a class declares, read from its syntax and symbols: a record with methods, an error class, or why it is neither. No
  * type is mapped. */
@@ -260,7 +260,7 @@ function addedMember(statement: Node, adapter: CheckerAdapter, chain: readonly N
  * private name (`__#<symbol id>@#x`) holds a symbol id, which differs between runs, so neither reaches the message. */
 export function memberPhrase(adapter: CheckerAdapter, property: SymbolRef): string {
   const symbolKey = symbolKeyOf(adapter, property)
-  return symbolKey === undefined ? `the member ${adapter.symbolName(property).replace(/^__#\d+@/, "")}` : `the member keyed by the symbol \`${symbolKey}\``
+  return symbolKey === undefined ? `the member ${memberText(adapter, property)}` : `the member keyed by the symbol \`${symbolKey}\``
 }
 
 /** The member kind a class member outside the record+methods shape is (T-P6-09), named so the refusal says which kind:

@@ -3,15 +3,17 @@ import { holdsUnknown } from "../unknown-holders.ts"
 import { UNKNOWN_TYPE, canonicalJson, declEdges, declarationGroups, structuralName as namedByContent, someType } from "@ts-lean/tsir"
 import type { TsirConstantField, TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
-import { certain } from "../tsapi.ts"
+import { certain, SyntaxKind } from "../tsapi.ts"
 import { isEsDeclaration, isEsLibraryPath } from "../origin.ts"
 import { isPrimitiveIdentityType } from "../ownership/identity.ts"
+import { accessorRefusal } from "../ownership/realm.ts"
+import { refuse } from "../diagnostics.ts"
 import { noteRecord } from "./declared-values.ts"
 import { caches, declarations, mapType, noteDeclSite } from "./context.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
 import { isDiagnostic, typeDiagnostic } from "./codes.ts"
-import { exactStringLiteralOf } from "./exact-text.ts"
-import { declaredTypeNames } from "./names.ts"
+import { exactPropertyName, exactStringLiteralOf } from "./exact-text.ts"
+import { declaredTypeNames, memberText, privateNameOf, symbolKeyOf } from "./names.ts"
 import { unionMembers } from "./substitution.ts"
 
 /** The absent values (`undefined`, `null`) a mapped type can hold as a VALUE
@@ -345,15 +347,25 @@ export function passthroughField(ctx: TypeMapContext, prop: SymbolRef): boolean 
   return ctx.adapter.declarationPaths(prop).length > 0 && !isEsDeclaration(ctx.adapter, prop)
 }
 
+/** A `get`, a `set`, or an `accessor` field. */
+const isAccessor = (declaration: Node): boolean =>
+  declaration.kind === SyntaxKind.GetAccessor || declaration.kind === SyntaxKind.SetAccessor || ((declaration as unknown as { readonly modifiers?: readonly Node[] }).modifiers?.some(({ kind }) => kind === SyntaxKind.AccessorKeyword) ?? false)
+
+/** The refusal of a member that runs code when it is read ({@link isRealmMember}), of the type that `owner` names. */
+export const realmRefusal = (ctx: TypeMapContext, prop: SymbolRef, at: Node, owner: () => string): Diagnostic | undefined =>
+  isRealmMember(ctx.adapter, prop) ? refuse("TSL-E310", at, ctx.sourceFile, accessorRefusal(owner(), memberText(ctx.adapter, prop)), ctx.repoRoot) : undefined
+
 /** Is `prop` a realm member (spec 007 §10, T-BUG-05/T-P3-12): a `get`/`set`
  * accessor, or named `valueOf`, `toString` or the well-known
  * `[Symbol.toPrimitive]` (late-bound as `__@toPrimitive@<n>` by the
- * checker)? Read from the symbol's own flags/name, never from source text.
+ * checker)? Read from the symbol's own flags/name and the kinds of its
+ * declarations, never from source text: a mapped type (`Pick`, `Readonly`) makes
+ * a plain property of an accessor and keeps its declarations (T-P6-811).
  * A member declared only in the ES lib (`Map.prototype.size`; the realm.ts
  * header) is excluded — modelled built-ins are not user data types; a member
  * with no declaration (synthetic) is treated as user code, the conservative
  * (over-refusing, never under-refusing) side of ADR-EL-012. */
-export function isRealmMember(adapter: CheckerAdapter, prop: SymbolRef): boolean {
+function isRealmMember(adapter: CheckerAdapter, prop: SymbolRef): boolean {
   const facts = adapter.symbolFacts(prop)
   const name = adapter.symbolName(prop)
   const isAccessorOrNamed =
@@ -361,19 +373,33 @@ export function isRealmMember(adapter: CheckerAdapter, prop: SymbolRef): boolean
     facts.has("setAccessor") ||
     name === "valueOf" ||
     name === "toString" ||
-    name.startsWith("__@toPrimitive@")
+    name.startsWith("__@toPrimitive@") ||
+    certain(() => adapter.declarationsOf(prop)).some(isAccessor)
   if (!isAccessorOrNamed) return false
   const paths = adapter.declarationPaths(prop)
   return paths.length === 0 || paths.some((path) => !isEsLibraryPath(path))
 }
 
+/** The name of the field that `prop` is in a record, or why it is none. Every field of a record has its name from here: the checker's own name of a member
+ * that is keyed by a symbol, or private, holds a number that the other files of the program change, and the names and digests of types are made of those
+ * of their fields. A member that runs code when it is read is none either (T-P6-811). `owner` names the type that has the member, and `where` opens the message. */
+export function fieldNameOf(ctx: TypeMapContext, prop: SymbolRef, at: Node, owner: () => string, where = ""): string | Diagnostic {
+  const realm = realmRefusal(ctx, prop, at, owner)
+  if (realm !== undefined) return realm
+  const symbolKey = symbolKeyOf(ctx.adapter, prop)
+  if (symbolKey !== undefined) return symbolKeyRefusal(ctx, at, where, symbolKey)
+  const privateName = privateNameOf(ctx.adapter, prop)
+  if (privateName !== undefined) return typeDiagnostic(ctx, "TSL-E107", at, `${where}the member ${privateName} is private to a class, and a record value has no private slot`)
+  return exactPropertyName(ctx.adapter, ctx, prop) ?? inexactNameRefusal(ctx, at, where)
+}
+
 /** The refusal of a symbol-keyed member of a record (`symbolKeyOf`): TSL-E102, a symbol is outside the verified subset. */
-export function symbolKeyRefusal(ctx: TypeMapContext, at: Node, where: string, description: string): Diagnostic {
+function symbolKeyRefusal(ctx: TypeMapContext, at: Node, where: string, description: string): Diagnostic {
   return typeDiagnostic(ctx, "TSL-E102", at, `${where}the member keyed by the symbol \`${description}\` is no string-keyed data field, and a record models only those`)
 }
 
 /** The refusal of a property whose exact name is unknown (`exactPropertyName`). */
-export function inexactNameRefusal(ctx: TypeMapContext, at: Node, where: string): Diagnostic {
+function inexactNameRefusal(ctx: TypeMapContext, at: Node, where: string): Diagnostic {
   return typeDiagnostic(ctx, "TSL-E100", at, `${where}a property name holds U+FFFD, which the checker also reports for a lone surrogate, and no declaration of the property spells it (a mapped or synthesized property), so its exact code units are unknown`)
 }
 

@@ -4,6 +4,7 @@ import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef,
 import { declarations, type CheckerType, type TypeMapContext } from "../types/context.ts"
 import { withDetachedMapper, type DetachedMapper } from "../types/detached.ts"
 import { orderedProperties } from "../types/member-order.ts"
+import { memberText } from "../types/names.ts"
 import { throughSubstitution } from "../types/substitution.ts"
 import { describeType, elementOrigins, fieldOrigins, flowReason, nonRecordFlow, originsOf, resultOrigins, type Origin } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
@@ -907,7 +908,7 @@ function relateUnmappedPair(walk: Walk, arg: CheckerType, declared: CheckerType,
       for (const info of certain(() => walk.adapter.indexInfos(param))) verdicts.push(below(relateUnmapped(walk, given.sides.value, info.value, depth + 1), "(value)"))
       for (const property of orderedProperties(walk.adapter, param)) {
         const type = certain(() => walk.adapter.typeOfSymbol(property))
-        verdicts.push(type === undefined ? residualOf(walk, param, UNMAPPED) : below(relateUnmapped(walk, given.sides.value, type, depth + 1), walk.adapter.symbolName(property)))
+        verdicts.push(type === undefined ? residualOf(walk, param, UNMAPPED) : below(relateUnmapped(walk, given.sides.value, type, depth + 1), memberText(walk.adapter, property)))
       }
     }
     return firstOf(verdicts, "R1")

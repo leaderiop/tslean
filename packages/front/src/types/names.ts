@@ -112,6 +112,19 @@ export function symbolKeyOf(adapter: CheckerAdapter, prop: SymbolRef): string | 
   return late[1]!
 }
 
+/** The name of a private member of a class (`#x`), else undefined. The checker names it `__#<symbol id>@#x`, whose number differs between programs as that
+ * of {@link symbolKeyOf}. */
+export function privateNameOf(adapter: CheckerAdapter, prop: SymbolRef): string | undefined {
+  const name = /^__#\d+@(#.*)$/.exec(adapter.symbolName(prop))?.[1]
+  return name !== undefined && certain(() => adapter.declarationsOf(prop)).some((declaration) => (declaration as unknown as { readonly name?: Node }).name?.kind === SyntaxKind.PrivateIdentifier) ? name : undefined
+}
+
+/** The name of a member in a message: `a`, `#x`, `[iterator]`. No number of the checker is in it. */
+export function memberText(adapter: CheckerAdapter, prop: SymbolRef): string {
+  const symbolKey = symbolKeyOf(adapter, prop)
+  return symbolKey === undefined ? privateNameOf(adapter, prop) ?? adapter.symbolName(prop) : `[${symbolKey}]`
+}
+
 /** The text of `at` as the name of a declaration, or `""`. */
 export function nameSpelledAt(adapter: CheckerAdapter, at: Node): string {
   let referenceName = propertyNameOf(adapter, at)

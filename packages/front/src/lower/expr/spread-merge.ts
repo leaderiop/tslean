@@ -3,6 +3,7 @@ import { SyntaxKind, certain } from "../../tsapi.ts"
 import type { Node, SymbolRef } from "../../tsapi.ts"
 import { allFields } from "@ts-lean/tsir"
 import { orderedProperties } from "../../types/member-order.ts"
+import { memberText } from "../../types/names.ts"
 import { hiddenNils } from "../../types/naming.ts"
 import { declarations } from "../../types.ts"
 import type { CheckerType } from "../../types.ts"
@@ -29,7 +30,7 @@ export function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr)
         ctx,
         "TSL-E216",
         node,
-        `object spread of a source whose optional key \`${ctx.adapter.symbolName(property)}\` may hold an explicit undefined (indistinguishable from an absent key)`,
+        `object spread of a source whose optional key \`${memberText(ctx.adapter, property)}\` may hold an explicit undefined (indistinguishable from an absent key)`,
       )
     }
     // ADR-EL-006 clause (e) (T-P6-27): with `exactOptionalPropertyTypes` off, `k?: T` itself admits an explicit
@@ -39,7 +40,7 @@ export function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr)
         ctx,
         "TSL-E246",
         node,
-        `object spread of a source whose optional key \`${ctx.adapter.symbolName(property)}\` may hold an explicit undefined with \`exactOptionalPropertyTypes\` off (indistinguishable from an absent key in the model)`,
+        `object spread of a source whose optional key \`${memberText(ctx.adapter, property)}\` may hold an explicit undefined with \`exactOptionalPropertyTypes\` off (indistinguishable from an absent key in the model)`,
       )
     }
   }
