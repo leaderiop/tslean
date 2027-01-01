@@ -6,7 +6,7 @@
 // SPAWNING_TESTS files (they start lean, lake or the CLI: seconds per test, which a per-mutant re-run cannot afford;
 // the mutants only they would kill show up as survivors, never as a false kill).
 //
-// T-P2-68: the exception is LEAN_PROBE_ONLY_TESTS, the spawning files whose only process start is the Lean probe
+// T-P2-68: the exception is `leanProbeOnlyTests`, the spawning files whose only process start is the Lean probe
 // (packages/translate/test/support/lean-probe.ts). The mutation run keeps them with TSL_LEAN_PROBE=skip: the probe then
 // reports each test that would compile with Lean as skipped (never passed), so the text assertions before it count.
 //
@@ -51,20 +51,25 @@ function resolveImport(from, specifier) {
   return typeof target === "string" ? path.join(dir, target) : undefined
 }
 
+/** What a walk asks of `file`: whether it names a child-process API, and the files that it imports. */
+export function look(file) {
+  const text = readFileSync(path.resolve(ROOT, file), "utf8")
+  const starts = CHILD_PROCESS_API.test(text)
+  return { starts, imports: starts ? [] : importsOf(text).map((specifier) => resolveImport(file, specifier)).filter((next) => next !== undefined) }
+}
+
 /** Walks `file` (repository-relative or absolute; itself included) through its relative and workspace imports, not into
  * the Lean probe: the first file that names a child-process API (`spawn`), and whether the walk reached the probe (`probe`). */
-export function processStarts(start, seen = new Set()) {
+export function processStarts(start, seen = new Set(), lookAt = look) {
   const file = path.relative(ROOT, path.resolve(ROOT, start))
   if (file === LEAN_PROBE) return { spawn: undefined, probe: true }
   if (seen.has(file)) return { spawn: undefined, probe: false }
   seen.add(file)
-  const text = readFileSync(path.resolve(ROOT, file), "utf8")
-  if (CHILD_PROCESS_API.test(text)) return { spawn: file, probe: false }
+  const { starts, imports } = lookAt(file)
+  if (starts) return { spawn: file, probe: false }
   let probe = false
-  for (const specifier of importsOf(text)) {
-    const next = resolveImport(file, specifier)
-    if (next === undefined) continue
-    const found = processStarts(next, seen)
+  for (const next of imports) {
+    const found = processStarts(next, seen, lookAt)
     if (found.spawn !== undefined) return found
     probe ||= found.probe
   }
@@ -72,13 +77,21 @@ export function processStarts(start, seen = new Set()) {
 }
 
 /** A test whose only process start is the Lean probe: it reaches the probe and nothing else that spawns. */
-export function isLeanProbeOnly(file) {
-  const found = processStarts(file)
+export function isLeanProbeOnly(file, lookAt = look) {
+  const found = processStarts(file, new Set(), lookAt)
   return found.probe && found.spawn === undefined
 }
 
-/** The SPAWNING_TESTS files the mutation run keeps, with the Lean step skipped (derived, not listed by hand). */
-export const LEAN_PROBE_ONLY_TESTS = SPAWNING_TESTS.filter(isLeanProbeOnly)
+/** The SPAWNING_TESTS files of package `name` that the mutation run keeps, with the Lean step skipped (derived, not listed by hand). Only when asked: it looks
+ * at all that they import, and a run of one package needs none of the others. They import the same files, so it looks at each once. */
+export function leanProbeOnlyTests(name, lookAt = look) {
+  const known = new Map()
+  const once = (file) => {
+    if (!known.has(file)) known.set(file, lookAt(file))
+    return known.get(file)
+  }
+  return SPAWNING_TESTS.filter((file) => file.startsWith(`packages/${name}/`) && isLeanProbeOnly(file, once))
+}
 
 /**
  * The packages whose mutation run isolates test files (one worker per file). Empty since T-P2-103: Stryker's vitest
@@ -97,7 +110,7 @@ export const ISOLATED_PACKAGES = []
  * spawning file but the package's Lean-probe-only ones; when it keeps any, TSL_LEAN_PROBE=skip. Isolation: ISOLATED_PACKAGES.
  */
 export function mutationRunOf(name) {
-  const kept = LEAN_PROBE_ONLY_TESTS.filter((file) => file.startsWith(`packages/${name}/`))
+  const kept = leanProbeOnlyTests(name)
   const keeps = kept.length > 0
   return { exclude: SPAWNING_TESTS.filter((file) => !kept.includes(file)), env: keeps ? { TSL_LEAN_PROBE: "skip" } : {}, isolate: ISOLATED_PACKAGES.includes(name) }
 }

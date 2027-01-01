@@ -1,11 +1,11 @@
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LEAN_PROBE_ENV, REPO, lean, leanBuild } from "../packages/translate/test/support/lean-probe.ts"
 import { expectRejected } from "../packages/translate/test/support/rejected.ts"
 import { configDefaults } from "vitest/config"
-import { ISOLATED_PACKAGES, LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, SKIP_SETUP, SKIP_TESTS_ENV, SOURCE_TEXT_TESTS, configOf, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
+import { ISOLATED_PACKAGES, LEAN_PROBE, SKIP_SETUP, SKIP_TESTS_ENV, SOURCE_TEXT_TESTS, configOf, isLeanProbeOnly, leanProbeOnlyTests, look, mutationRunOf } from "../stryker.config.vitest.mjs"
 import { SPAWNING_TESTS } from "../vitest.config.ts"
 import { runCommand } from "./support/run-command.mjs"
 
@@ -40,14 +40,19 @@ interface JsonAssertion {
   readonly status: string
 }
 
+const SELF = "tests/stryker-lean-skip.test.ts"
+
 describe("TSL_LEAN_PROBE switch", () => {
   it("set to skip, the same probe tests are reported skipped, not passed (a child vitest run)", { timeout: 400_000 }, () => {
     const dir = mkdtempSync(path.join(tmpdir(), "stryker-lean-skip-"))
     try {
       const report = path.join(dir, "report.json")
+      // Settings of its own. Those of the repository end what earlier runs left, and ask for all processes of the machine: then this test would have no record.
+      const config = path.join(dir, "vitest.config.mjs")
+      writeFileSync(config, `export default ${JSON.stringify({ root: REPO, test: { include: [SELF] } })}\n`)
       const run = runCommand(
         process.execPath,
-        [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", "tests/stryker-lean-skip.test.ts", "-t", "lean probe targets", "--cache=false", "--reporter=json", `--outputFile=${report}`],
+        [path.join(REPO, "node_modules/vitest/vitest.mjs"), "run", SELF, "--config", config, "-t", "lean probe targets", "--cache=false", "--reporter=json", `--outputFile=${report}`],
         { cwd: REPO, env: { ...process.env, [LEAN_PROBE_ENV]: "skip" }, limitMs: 380_000 },
       )
       expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(0)
@@ -115,6 +120,7 @@ describe("TSL_LEAN_PROBE switch", () => {
 })
 
 describe("the derived set of Lean-probe-only test files", () => {
+  const KEPT = leanProbeOnlyTests("translate")
   // Synthetic test files in a temporary directory; they reach the repository through relative paths.
   let dir = ""
   const file = (name: string, text: string): string => {
@@ -161,13 +167,32 @@ describe("the derived set of Lean-probe-only test files", () => {
   })
 
   it("on the repository: a probe-only translate file is kept, one that also spawns is not, and every kept file is a spawning one", () => {
-    expect(LEAN_PROBE_ONLY_TESTS).toContain("packages/translate/test/recursive.test.ts")
+    expect(KEPT).toContain("packages/translate/test/recursive.test.ts")
     // It has the helper that builds its own target from lean-probe.ts: with a direct import of it the run would lose the file (T-P6-760).
-    expect(LEAN_PROBE_ONLY_TESTS).toContain("packages/translate/test/minus-zero-census.test.ts")
-    expect(LEAN_PROBE_ONLY_TESTS).not.toContain("packages/translate/test/oracle.test.ts")
-    expect(LEAN_PROBE_ONLY_TESTS).not.toContain("packages/translate/test/lean-reserved-names.test.ts")
-    for (const kept of LEAN_PROBE_ONLY_TESTS) expect(SPAWNING_TESTS).toContain(kept)
-    expect(LEAN_PROBE_ONLY_TESTS.filter((kept) => kept.startsWith("packages/translate/")).length).toBeGreaterThan(50)
+    expect(KEPT).toContain("packages/translate/test/minus-zero-census.test.ts")
+    expect(KEPT).not.toContain("packages/translate/test/oracle.test.ts")
+    expect(KEPT).not.toContain("packages/translate/test/lean-reserved-names.test.ts")
+    for (const kept of KEPT) expect(SPAWNING_TESTS).toContain(kept)
+    expect(KEPT.length).toBeGreaterThan(50)
+  })
+
+  it("looks at each file once for a package, and finds for each package what a walk of its own for each test finds", () => {
+    const packages = readdirSync(path.join(REPO, "packages")).filter((name) => SPAWNING_TESTS.some((file) => file.startsWith(`packages/${name}/`)))
+    expect(packages).toEqual(expect.arrayContaining(["cli", "drt", "front", "smt", "translate"]))
+    expect(leanProbeOnlyTests("tsir"), "no test of it starts a process").toEqual([])
+    const answers = new Map<string, ReturnType<typeof look>>()
+    for (const name of packages) {
+      const looks = new Map<string, number>()
+      const kept = leanProbeOnlyTests(name, (file: string) => {
+        looks.set(file, (looks.get(file) ?? 0) + 1)
+        if (!answers.has(file)) answers.set(file, look(file))
+        return answers.get(file)!
+      })
+      expect([...looks].filter(([, times]) => times > 1), name).toEqual([])
+      expect(looks.size, name).toBeGreaterThan(0)
+      // Nothing but the files themselves passes from one walk to the next: here each test is asked about alone.
+      expect(kept, name).toEqual(SPAWNING_TESTS.filter((file) => file.startsWith(`packages/${name}/`) && isLeanProbeOnly(file, (at: string) => answers.get(at) ?? look(at))))
+    }
   })
 
   it("only the translate run changes: it keeps those files and sets the switch; no run isolates files (T-P2-103); the other packages' runs are as before", () => {
@@ -177,7 +202,7 @@ describe("the derived set of Lean-probe-only test files", () => {
     expect(translate.isolate).toBe(false)
     expect(translate.exclude).toContain("packages/translate/test/oracle.test.ts")
     expect(translate.exclude).not.toContain("packages/translate/test/recursive.test.ts")
-    expect(translate.exclude).toEqual(SPAWNING_TESTS.filter((spawning) => !(spawning.startsWith("packages/translate/") && LEAN_PROBE_ONLY_TESTS.includes(spawning))))
+    expect(translate.exclude).toEqual(SPAWNING_TESTS.filter((spawning) => !KEPT.includes(spawning)))
     for (const other of ["tsir", "front"]) expect(mutationRunOf(other)).toEqual({ exclude: SPAWNING_TESTS, env: {}, isolate: false })
   })
 

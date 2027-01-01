@@ -118,7 +118,19 @@ function reachesFront(file: string, read: (file: string) => string | undefined, 
   return undefined
 }
 
-const readRepository = (file: string): string | undefined => (statSync(file, { throwIfNoEntry: false })?.isFile() === true ? readFileSync(file, "utf8") : undefined)
+/** Each file once: the tests import the same ones, and under the tracer of the records each look costs. */
+function once<A>(read: (file: string) => A): (file: string) => A {
+  const known = new Map<string, A>()
+  return (file) => {
+    if (!known.has(file)) known.set(file, read(file))
+    return known.get(file)!
+  }
+}
+const looks = new Map<string, number>()
+const readRepository = once((file) => {
+  looks.set(file, (looks.get(file) ?? 0) + 1)
+  return statSync(file, { throwIfNoEntry: false })?.isFile() === true ? readFileSync(file, "utf8") : undefined
+})
 
 describe("the tests of the translator leave the front end", () => {
   const list = JSON.parse(readFileSync(LIST, "utf8")) as List
@@ -127,6 +139,11 @@ describe("the tests of the translator leave the front end", () => {
   it("the list is exactly the test files that still start it, and it only shrinks", () => {
     const found = faults(list, reaching)
     expect(found, found.join("\n")).toEqual([])
+  })
+
+  it("no file was looked at twice for it", () => {
+    expect(looks.size).toBeGreaterThan(500)
+    expect([...looks].filter(([, times]) => times > 1)).toEqual([])
   })
 
   it("the reader of the recordings does not reach it", () => {
