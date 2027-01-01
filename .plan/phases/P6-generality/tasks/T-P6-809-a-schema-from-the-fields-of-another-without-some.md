@@ -8,7 +8,7 @@ owner: obj-O1-rev-430
 claimed_at: 2027-01-01T06:04Z
 size: S
 priority: critical-path
-depends_on: [T-P6-806]
+depends_on: [T-P6-806, T-P6-810]
 human_gate: null
 touches:
   - "packages/front/src/adapters/effect-types.ts"
@@ -56,3 +56,6 @@ In qadi five declarations hang on it, measured over the sources of core, http, r
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T06:51Z · obj-O1-rev-430 · order
+- The first commit of T-P6-810 (a part that is asked for has to be known) comes before this one in the branch. They land together.
