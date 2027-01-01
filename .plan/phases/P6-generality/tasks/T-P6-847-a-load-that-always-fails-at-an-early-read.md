@@ -11,6 +11,14 @@ priority: critical-path
 depends_on: [T-P6-842]
 human_gate: null
 touches:
+  - "packages/translate/test/recorded/**"
+  - "packages/translate/test/fixtures/unsound-programs/src/h15b.ts"
+  - "packages/translate/test/fixtures/constant-initialiser-16/**"
+  - "packages/translate/test/fixtures/constant-calls-function/**"
+  - "packages/translate/test/constant-initialiser-16.test.ts"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "packages/front/test/support/refusal-projects.ts"
+  - "packages/cli/test/function-input-register.test.ts"
   - ".plan/mutation-scope.json"
   - "packages/front/src/lower/failing-load.ts"
   - "packages/front/src/lower/load-order.ts"

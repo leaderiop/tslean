@@ -11,6 +11,7 @@ priority: critical-path
 depends_on: [T-P6-821]
 human_gate: null
 touches:
+  - "packages/front/test/code-out-of-a-package.test.ts"
   - ".plan/mutation-scope.json"
   - "docs/getting-started.md"
   - "docs/unsupported-features.md"
