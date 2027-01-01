@@ -2,5 +2,5 @@
 export function viaD(): number {
   return D + 1
 }
-export const C: number = viaD()
+export const C: number = true ? viaD() : 0
 export const D: number = 4

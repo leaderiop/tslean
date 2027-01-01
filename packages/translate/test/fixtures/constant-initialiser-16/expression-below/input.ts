@@ -1,5 +1,5 @@
 // A function EXPRESSION bound to a `const` is no declaration: it is not hoisted either, and `viaLater` is.
-export const C: number = viaLater(1)
+export const C: number = true ? viaLater(1) : 0
 export function viaLater(n: number): number {
   return later(n)
 }

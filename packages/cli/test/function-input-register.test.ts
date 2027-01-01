@@ -59,7 +59,8 @@ const SOURCE = [
   // T-P6-640: `limit` has no value yet where `tooSoon` is called.
   "export const tooSoon = (): number => limit",
   "export const callsTooSoon = (): number => tooSoon()",
-  "tooSoon()",
+  // Behind a condition: nothing of a file is accepted whose loading surely fails (T-P6-847).
+  "if (true) tooSoon()",
   "export const limit: number = 2",
   // T-P6-560: `s` is a text by its type only. An object could stand there, with a `concat` of its own.
   "const BOX = { v: 3 }",

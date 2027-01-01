@@ -2,5 +2,5 @@
 export function readLater(): number {
   return LATER
 }
-export const C: number = readLater()
+export const C: number = true ? readLater() : 0
 export const LATER = 5

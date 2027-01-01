@@ -578,10 +578,11 @@ parameter `m` that is given `Math`; `const m: { ext?: () => unknown } = Math; m.
 `a:realm.1` assumes of every module that none is. It does not speak of a new global, and therefore the global object has the rule above. Such a
 program has two `external` assumptions, and each names every such code with its places:
 
-- `a:unread-code`: none of this code, no text that it runs and no function that it hands back writes state of the project, and no package hands on what the
+- `a:unread-code`: none of this code, no text that it runs and no function that it hands back writes state of the project or loads a file of the project,
+  for that or for anything else, and no package hands on what the
   project gave it under the name of a method that the package declares. It stands on each declaration that holds or reads
-  module state, those that fall where the program loads code by a name that is not shown (`refusedForState`), with a short entry of the declaration's own,
-  `a:unread-code.<name>.1`. A number and a list that is frozen all the way down are no such state.
+  module state, or a value that is read too early if such code loads a file of the project (*An import cycle*, below), those that fall where the program loads code by a name that is not shown (`refusedForState`), with a short entry of the declaration's own,
+  `a:unread-code.<name>.1`. A number and a list that is frozen all the way down are no such state; the order in which the files run matters to them too.
 - `a:unread-code.debugger`: none of this code uses the debugger of the host. It stands on every declaration, also in a module that uses no such code: a package with a
   session of `node:inspector` makes `(n) => n + 1` answer 42 for 1. That somebody attaches a debugger from outside is assumed of no program, and said in `docs/getting-started.md`.
 
@@ -593,13 +594,16 @@ a choice, a part of a template; and whichever way the function came from the pac
 *JavaScript of the project that loads the project* (T-P6-673). Behind a declaration that the project wrote (`x.d.mts`, `x.d.ts`, `declare module`) can stand a JavaScript file that
 loads the file which holds the state. Then it has the object in its hands, and no type stops a write. `packages/front/src/lower/loads-the-project.ts` finds the files that such an import can load, reads
 them and the JavaScript that they load in turn, and looks for `from "x"`, `import "x"`, `import()` and `require`. The state of each file of the project that is loaded there, and of each file that this one
-imports, is refused `TSL-E244` with the place of the load. A name that is computed can be any file, so it refuses the state of every file; so does every use of `require`, of
+imports, is refused `TSL-E244` with the place of the load. A package is read in the same way, from file to file and on into other packages (T-P6-847): a workspace can have one that loads the project back. What
+`outDir` and `rootDir` make of a file of the project counts as that file, also before it is built. In JavaScript of the project a name that is computed can be any file, so it refuses the state of every file; so does every use of `require`, of
 `module` and of the module that was started (`require.main`, `module.parent`, `process.mainModule`) but a few that hand nothing on: a comparison, a test, `module.exports`, `id`, `filename` and the like. So does each use
-of Node's `module` that can make a loader, by whatever name the file has it, unless the loader gets the name `require`. The state of other files keeps the assumption.
+of Node's `module` that can make a loader, by whatever name the file has it, unless the loader gets the name `require`. The state of other files keeps the assumption. Such a load in a package refuses nothing, for
+most packages know nothing of the project; the assumption names the package.
 
-Known limits: the JavaScript is read as words, so a load inside a text that is run as code is not seen; nor is `arguments` of a CommonJS file where it stands inside braces, or a load on one line after
-a function that is written as a value and divided (`x = function () {} / import(…) / 1`); a package is not looked into, for its author knows nothing of the project;
-and where no file is found behind the declaration nothing is known. The assumption `a:unread-code` names the code in each of these cases.
+Known limits: the JavaScript is read as words, so these are not seen: a load on one line after a function that is written as a value and divided (`x = function () {} / import(…) / 1`);
+a member whose name is joined from parts, but for one of `process` (`globalThis["ev" + "al"]`); the `constructor` of a function that is not called where it is taken (`const F = (() => 0).constructor`);
+and `process` or the global object under another name. Seen, as code whose loads nobody knows, are `eval` and `Function` wherever somebody can get them, a call of `.constructor(…)`, and every
+import of `node:vm` and `node:repl`. Where no file is found behind the declaration nothing is known. The assumption `a:unread-code` names the code in each of these cases.
 
 *An import cycle* (T-P6-543). A constant also denotes its value only where every read of it comes after its module has run. Of two modules whose imports lead
 back to each other, the one that is loaded first runs last, and each module of the program can be the first. So a constant, a class or an `export default` whose
@@ -625,7 +629,14 @@ read by that way is refused as well, in functions too.
 the cycle may hold already. No later read is right then, so with a file of a cycle that has one of the two, every declaration that names a value by way of it is refused, whenever it runs. A file that names
 the variables `module` or `exports` of CommonJS, a `var` of its own with such a name, or `this` outside of functions, can write its exports itself and is taken the same way.
 
-An `import()` is no load, for the module that it asks for runs later. Known limit: a cycle through a package, whose code nobody reads.
+An `import()` is no load, for the module that it asks for runs later.
+
+*Code that is not of the program loads files too* (T-P6-847). There is one graph of who loads whom. In it stand the files of the program, the JavaScript of the project behind a declaration, and the packages, which are read
+as words, as above. What such code is seen to load of the program is a possible load of the file that imports it, and the rule for cycles then works as for any other; its message names the import that the way back goes
+through. What a package loads can also be a file of the project that is the output of none of its sources: a bundle, or what another tool than TypeScript wrote, also by the name of the project's own
+package. It can hold the constants of the project, so it counts as code whose loads nobody sees. For all such code (that, a computed name, a text that is run as code, a binary file, a file that is not found) the front end asks the same rule once more, as if it loaded every
+file of the program. A declaration that only this second answer refuses stays, and has `a:unread-code.<name>.1`. Without such code there is no entry: the look has shown that the order of the files does not depend on it.
+No result rests on a particular entry file: each file of the program is taken as one that can be loaded first, and the message of `TSL-E249` says with which one the value comes too late.
 
 *The exports of a CommonJS file* (T-P6-609). There `export const x = 5` is a member of an ordinary object, and whoever imports `x` reads that member each time. Code that has the
 object can write it, a number too: `Object.assign(r, { x: 7 })` after `import * as r`, `exports.x = 7`, `module.exports = { … }`. So the front end follows each expression that gives such an
@@ -676,8 +687,8 @@ including a computed key that reads it at compile time and leaves no reference
 in the TSIR — is refused `TSL-E217`. The rule does not depend on which module
 loads first: every write that can run at any time is counted.
 
-The statement itself is refused `TSL-E242`, located. A `throw` there always ends the loading, so it refuses every declaration of
-its module, and of each module that surely loads it, as well (T-P6-640, EL-COMP-007 §9). An ambient declaration
+The statement itself is refused `TSL-E242`, located. A `throw` there always ends the loading, as does a read that surely comes before its value,
+so it refuses every declaration of its module, and of each module that surely loads it, as well (T-P6-640, T-P6-847, EL-COMP-007 §9). An ambient declaration
 (`declare …`, `declare module "m"`, `declare global`) has no run-time code; a
 value it declares has no value in the program and is refused `TSL-E243`, its
 readers `TSL-E217`.

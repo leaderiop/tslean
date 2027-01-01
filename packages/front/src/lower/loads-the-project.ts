@@ -1,11 +1,10 @@
 import { readFileSync, realpathSync, statSync } from "node:fs"
 import { basename, dirname, resolve } from "node:path"
 import type { TsirProgram } from "@ts-lean/tsir"
-import { idModule, idName, pushAll } from "@ts-lean/tsir"
+import { idModule, idName } from "@ts-lean/tsir"
 import type { LateRefusal } from "../diagnostics.ts"
 import { sourcesOf } from "../imported-files.ts"
 import { filesOfNode, type FileOfNode } from "../node-file.ts"
-import { declarationPackage } from "../origin.ts"
 import type { LoadedProject } from "../project.ts"
 import { SyntaxKind, createScanner, type Node, type SourceFile } from "../tsapi.ts"
 import { projectCode } from "./project-code.ts"
@@ -17,7 +16,8 @@ import { isModule } from "./syntax-shape.ts"
  * to state: it has the object in its hands, and no type stops a write. So the state of each file that it gets at is refused. What it does not visibly get at
  * keeps the assumption: a file is read as words here, and a text that `eval` runs does not show.
  *
- * A package is not looked into: its author knows nothing of the project. */
+ * A package is read too (T-P6-847): a workspace can have one that loads the project back. Of a load in it that does not say what it loads nothing is refused, for
+ * most packages know nothing of the project; the assumption names the package then. What a file loads also decides which code runs first (`load-order.ts`). */
 interface Loader {
   /** What the project imports, and where. */
   readonly name: string
@@ -30,8 +30,9 @@ interface Loader {
   readonly reaches: ReadonlySet<string>
 }
 
-/** `isOutside`: it stands in no braces. */
-type Word = { readonly kind: SyntaxKind; readonly text: string; readonly start: number; readonly isOutside: boolean }
+/** `isOutside`: it stands in no braces. `isOfFile`: in no function that has its own `arguments`. `isFirst`: before it on its line stand only comments.
+ * `isJoined`: nothing stands between it and the word before. */
+type Word = { readonly kind: SyntaxKind; readonly text: string; readonly start: number; readonly isOutside: boolean; readonly isOfFile: boolean; readonly isFirst: boolean; readonly isJoined: boolean }
 /** What a file loads: a name, or `undefined` for one that is computed. */
 interface Load {
   readonly name: string | undefined
@@ -46,6 +47,8 @@ const ENDS_A_VALUE: ReadonlySet<SyntaxKind> = new Set([
 ])
 /** After a word of these in `(…)` stands a statement. */
 const HEADS: ReadonlySet<string> = new Set(["if", "while", "for", "with"])
+/** After a word of these and `(…)` the `{` begins no function. */
+const CONTROLS: ReadonlySet<string> = new Set([...HEADS, "switch", "catch"])
 /** A `{` after one of these begins a block or the body of something. */
 const BEFORE_A_BLOCK: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.SemicolonToken, SyntaxKind.CloseParenToken, SyntaxKind.CloseBraceToken, SyntaxKind.EqualsGreaterThanToken, SyntaxKind.ElseKeyword, SyntaxKind.DoKeyword, SyntaxKind.TryKeyword,
@@ -53,12 +56,29 @@ const BEFORE_A_BLOCK: ReadonlySet<SyntaxKind> = new Set([
 ])
 const isMemberName = (words: readonly Word[], at: number): boolean => words[at - 1]?.kind === SyntaxKind.DotToken || words[at - 1]?.kind === SyntaxKind.QuestionDotToken
 
+/** What stands before the `(` that comes next: the word of a statement, `function` with or without `*` and a name, or something else. */
+function headOf(words: readonly Word[]): "statement" | "function" | "other" {
+  const [before, second, third] = [words.at(-1), words.at(-2), words.at(-3)]
+  if (CONTROLS.has(before?.text ?? "") || (before?.kind === SyntaxKind.AwaitKeyword && second?.kind === SyntaxKind.ForKeyword)) return "statement"
+  return [before, second, third].some((word, i) => word?.kind === SyntaxKind.FunctionKeyword && (i < 2 || second?.kind === SyntaxKind.AsteriskToken)) ? "function" : "other"
+}
+
+/** Is the word at `i` a key of an object, `{ name: …`? In `a ? name : b` it is a value. */
+const isKey = (words: readonly Word[], i: number): boolean =>
+  words[i + 1]?.kind === SyntaxKind.ColonToken && (words[i - 1]?.kind === SyntaxKind.OpenBraceToken || words[i - 1]?.kind === SyntaxKind.CommaToken)
+
 /** The words of a file. A `/` after a value divides, and elsewhere it begins a regular expression, in which a quote begins no text. So each bracket is kept with what
  * it is: after `if (x)` and after a block comes a statement, and after `(x)` and an object a `/` divides. */
 function wordsOf(text: string): readonly Word[] {
   const scanner = createScanner(true, undefined, text.replace(/^#!.*/, (line) => " ".repeat(line.length)))
   const words: Word[] = []
   const open: ("template" | "block" | "value")[] = []
+  /** For each `(` what stands before it, and for each `{` whether the body of a function begins there that has `arguments` of its own. An arrow function has none. In
+   * doubt it is none: a method can have its `{` on the next line, and so can a block below a call. */
+  const heads: ("statement" | "function" | "other")[] = []
+  const bodies: boolean[] = []
+  let head: (typeof heads)[number] | undefined
+  let end = 0
   let braces = 0
   /** Whether a statement comes after the last word, a `)` or a `}`. */
   let ends = false
@@ -84,12 +104,23 @@ function wordsOf(text: string): readonly Word[] {
     if (kind === SyntaxKind.OpenBraceToken || kind === SyntaxKind.OpenParenToken) open.push(opened(kind))
     if (kind === SyntaxKind.TemplateHead) open.push("template")
     if (kind === SyntaxKind.CloseBraceToken && open.at(-1) === "template") kind = scanner.reScanTemplateToken(false)
-    if (kind === SyntaxKind.OpenBraceToken) braces += 1
-    if (kind === SyntaxKind.CloseBraceToken) braces -= 1
+    const start = scanner.getTokenStart()
+    const isFirst = words.length === 0 || /[\n\r\u2028\u2029]/.test(text.slice(end, start))
+    if (kind === SyntaxKind.OpenParenToken) heads.push(headOf(words))
+    if (kind === SyntaxKind.CloseParenToken) head = heads.pop()
+    if (kind === SyntaxKind.OpenBraceToken) {
+      braces += 1
+      bodies.push(words.at(-1)?.kind === SyntaxKind.CloseParenToken && (head === "function" || (head === "other" && !isFirst)))
+    }
+    if (kind === SyntaxKind.CloseBraceToken) {
+      braces -= 1
+      bodies.pop()
+    }
     if (kind === SyntaxKind.CloseBraceToken || kind === SyntaxKind.CloseParenToken || kind === SyntaxKind.TemplateTail) ends = open.pop() === "block"
     // At a sign the scanner still has the text of the word before it.
     const isSign = kind >= SyntaxKind.OpenBraceToken && kind < SyntaxKind.Identifier
-    words.push({ kind, text: isSign ? "" : scanner.getTokenValue(), start: scanner.getTokenStart(), isOutside: braces === 0 })
+    words.push({ kind, text: isSign ? "" : scanner.getTokenValue(), start, isOutside: braces === 0, isOfFile: !bodies.includes(true), isFirst, isJoined: start === end })
+    end = scanner.getTokenEnd()
   }
   return words
 }
@@ -133,8 +164,7 @@ function givesModule(words: readonly Word[], i: number): boolean {
   const [before, next, member] = [words[i - 1]?.kind, words[i + 1]?.kind, words[i + 2]]
   if (isDot(words[i + 1]) && (EXPORTS.has(member?.text ?? "") || member?.kind === SyntaxKind.RequireKeyword)) return false
   if (isDot(words[i + 1]) && MAIN.has(member?.text ?? "")) return !isAsked(words, i, i + 3)
-  const isKey = next === SyntaxKind.ColonToken && (before === SyntaxKind.OpenBraceToken || before === SyntaxKind.CommaToken)
-  return !isKey && next !== SyntaxKind.EqualsToken && !isAsked(words, i, i + 1)
+  return !isKey(words, i) && next !== SyntaxKind.EqualsToken && !isAsked(words, i, i + 1)
 }
 
 /** The names that `{ a, b as c }`, `{ a, b: c }`, `M` or `* as M` gives to the module or to a member of it, without those that give no loader. */
@@ -199,7 +229,34 @@ function loadersMade(words: readonly Word[]): readonly Load[] {
 
 /** What the words of a file load: `from "x"`, `import "x"`, a dynamic `import`, and `require`, in every use of it that does not say what it loads too. */
 export function loadsOf(text: string): readonly Load[] {
-  const words = wordsOf(text)
+  return loadsIn(wordsOf(text))
+}
+
+/** Whether the file is a module of ES, by a statement that only such a file can have. There `module` and `arguments` are names like any other. */
+const isOfEs = (words: readonly Word[]): boolean =>
+  words.some(({ kind, isOutside }, i) => isOutside && !isMemberName(words, i) && (kind === SyntaxKind.ExportKeyword || (kind === SyntaxKind.ImportKeyword && words[i + 1]?.kind !== SyntaxKind.OpenParenToken && !isDot(words[i + 1]))))
+
+/** Whether the file can make code out of a text: nobody sees what that code loads. `eval` counts wherever it stands, for `(0, eval)(text)` runs the text too, and `Function`
+ * wherever somebody can get it. */
+const runsText = (words: readonly Word[]): boolean =>
+  words.some((word, i) => {
+    const [before, next] = [words[i - 1]?.kind, words[i + 1]]
+    const isInBrackets = before === SyntaxKind.OpenBracketToken && next?.kind === SyntaxKind.CloseBracketToken
+    if (isText(word)) return RUNS_TEXT.has(word.text) || (isInBrackets && [EVAL, FUNCTION, CONSTRUCTOR].some((names) => names.has(word.text)))
+    if (EVAL.has(word.text)) return true
+    if (CONSTRUCTOR.has(word.text)) return isMemberName(words, i) && (next?.kind === SyntaxKind.OpenParenToken || next?.kind === SyntaxKind.QuestionDotToken)
+    return FUNCTION.has(word.text) && before !== SyntaxKind.InstanceOfKeyword && !ASKED_BEFORE.has(before) && !(isDot(next) && PROTOTYPE.has(words[i + 2]?.text ?? ""))
+  })
+/** The parts of Node that run a text. */
+const RUNS_TEXT: ReadonlySet<string> = new Set(["vm", "node:vm", "repl", "node:repl"])
+const EVAL: ReadonlySet<string> = new Set(["eval"])
+const FUNCTION: ReadonlySet<string> = new Set(["Function"])
+const CONSTRUCTOR: ReadonlySet<string> = new Set(["constructor"])
+const PROTOTYPE: ReadonlySet<string> = new Set(["prototype"])
+const PROCESS: ReadonlySet<string> = new Set(["process"])
+
+function loadsIn(words: readonly Word[]): readonly Load[] {
+  const isEs = isOfEs(words)
   const shown = words.flatMap((word, i): readonly Load[] => {
     const [before, next, given] = [words[i - 1], words[i + 1], words[i + 2]]
     const hidden: readonly Load[] = [{ name: undefined, start: word.start }]
@@ -209,6 +266,14 @@ export function loadsOf(text: string): readonly Load[] {
       return [{ name: isText(name) && (end === SyntaxKind.CloseParenToken || end === SyntaxKind.CommaToken) ? name!.text : undefined, start: word.start }]
     }
     const isMember = isMemberName(words, i)
+    // A file that is no module of ES can have the comments of HTML, `<!--` and `-->`. The scanner reads on in them, so what comes after is not known.
+    if (word.kind === SyntaxKind.LessThanToken && next?.kind === SyntaxKind.ExclamationToken && given?.kind === SyntaxKind.MinusMinusToken && next.isJoined && given.isJoined) return hidden
+    if (word.kind === SyntaxKind.MinusMinusToken && word.isFirst && next?.kind === SyntaxKind.GreaterThanToken && next.isJoined) return hidden
+    // `process[name]`, and with `?.`
+    if (PROCESS.has(word.text)) {
+      const at = next?.kind === SyntaxKind.QuestionDotToken ? i + 2 : i + 1
+      if (words[at]?.kind === SyntaxKind.OpenBracketToken && !(isText(words[at + 1]) && words[at + 2]?.kind === SyntaxKind.CloseBracketToken)) return hidden
+    }
     if (word.kind === SyntaxKind.FromKeyword) return isText(next) && !isMember ? [{ name: next!.text, start: word.start }] : []
     if (word.kind === SyntaxKind.ImportKeyword) {
       if (isMember) return []
@@ -220,15 +285,18 @@ export function loadsOf(text: string): readonly Load[] {
     // `module["require"](…)`, and the word alone in a place where it can be a key of `module`.
     if (isText(word)) return LOADER.has(word.text) && before?.kind === SyntaxKind.OpenBracketToken && next?.kind === SyntaxKind.CloseBracketToken ? hidden : []
     if (MAIN_OF_PROCESS.has(word.text)) return isAsked(words, isMember ? i - 2 : i, i + 1) ? [] : hidden
-    if (BUILT_IN.has(word.text)) return next?.kind === SyntaxKind.OpenParenToken && called(i + 1)[0]!.name !== undefined ? [] : hidden
+    if (BUILT_IN.has(word.text)) {
+      const open = next?.kind === SyntaxKind.QuestionDotToken ? i + 2 : i + 1
+      return words[open]?.kind === SyntaxKind.OpenParenToken && called(open)[0]!.name !== undefined ? [] : hidden
+    }
     // A CommonJS file is the body of a function, and `require` is its second argument.
-    if (ARGUMENTS.has(word.text)) return word.isOutside && !isMember ? hidden : []
-    if (word.kind === SyntaxKind.ModuleKeyword) return !isMember && givesModule(words, i) ? hidden : []
+    if (ARGUMENTS.has(word.text)) return word.isOfFile && !isMember && !isEs && !isKey(words, i) ? hidden : []
+    if (word.kind === SyntaxKind.ModuleKeyword) return !isMember && !isEs && givesModule(words, i) ? hidden : []
     if (word.kind !== SyntaxKind.RequireKeyword || (isMember && words[i - 2]?.kind !== SyntaxKind.ModuleKeyword)) return []
     if (next?.kind === SyntaxKind.OpenParenToken) return called(i + 1)
     // Its `main` asks who was started, and its `resolve` gives a path. Its `cache` has every module.
     if (next?.kind === SyntaxKind.DotToken) return RESOLVE.has(given?.text ?? "") || (MAIN.has(given?.text ?? "") && isAsked(words, i, i + 3)) ? [] : hidden
-    return next?.kind === SyntaxKind.EqualsToken || next?.kind === SyntaxKind.ColonToken || before?.kind === SyntaxKind.TypeOfKeyword ? [] : hidden
+    return next?.kind === SyntaxKind.EqualsToken || isKey(words, i) || before?.kind === SyntaxKind.TypeOfKeyword ? [] : hidden
   })
   return [...shown, ...loadersMade(words)].toSorted((a, b) => a.start - b.start)
 }
@@ -239,15 +307,24 @@ export const isNoCode = (path: string): boolean => /\.(?:json|node|wasm|d\.[cm]?
 const isInPackages = (path: string): boolean => /[\\/]node_modules[\\/]/.test(path)
 
 /** The files that `name` can be in `importer`. Whether the import becomes a `require` is a matter of options, so both are asked; and beside the file that
- * Node loads stands the source that the compiler makes it of. */
-export function filesFor(ask: FileOfNode, importer: string, name: string): readonly string[] {
-  const found = (["import", "require"] as const).flatMap((how) => {
+ * Node loads stands the source that the compiler makes it of. `isKnown`: Node has the module itself, or it is clear that there is no other file.
+ * `missing`: where Node looked for a file that is not there. */
+export function filesFor(ask: FileOfNode, importer: string, name: string, isOne: (path: string) => boolean = isFile): { readonly files: readonly string[]; readonly missing: readonly string[]; readonly isBuiltIn: boolean; readonly isKnown: boolean } {
+  const answers = (["import", "require"] as const).flatMap((how) => {
     const { answer, otherwise } = ask(importer, name, how)
-    return [answer, ...otherwise.map((other) => other.answer)].flatMap((file) => (file.is === "file" ? [file.path] : file.is === "none" && file.wanted !== undefined ? [file.wanted] : []))
+    return [answer, ...otherwise.map((other) => other.answer)]
   })
+  const found = answers.flatMap((file) => (file.is === "file" ? [file.path] : file.is === "none" && file.wanted !== undefined ? [file.wanted] : []))
   const plain = /^\.{0,2}\//.test(name) ? resolve(dirname(importer), name) : undefined
   const sources = plain === undefined ? [] : [plain, `${plain}.ts`, `${plain}.tsx`, `${plain}/index.ts`, `${plain}/index.tsx`]
-  return [...new Set([...found, ...sources].flatMap((path) => [path, ...sourcesOf(path)]))].filter(isFile)
+  const places = [...new Set([...found, ...sources].flatMap((path) => [path, ...sourcesOf(path)]))]
+  const files = places.filter(isOne)
+  return {
+    files,
+    missing: files.length > 0 ? [] : places,
+    isBuiltIn: answers.some(({ is }) => is === "builtin"),
+    isKnown: answers.every(({ is }) => is !== "unknown"),
+  }
 }
 
 function placeIn(text: string, at: number): string {
@@ -264,14 +341,213 @@ const pathsIn = (repoRoot: string): ((path: string) => string) => {
   }
 }
 
-/** What the JavaScript behind each declaration of the project loads of the project: the first load of each import. */
+/** What one file outside of the project loads, by its words. */
+interface FileLoads {
+  /** Other such files. */
+  readonly others: readonly string[]
+  /** Files of the project, and where the load of each stands. */
+  readonly own: readonly { readonly file: SourceFile; readonly start: number }[]
+  /** Where the first load stands that does not say what it loads. */
+  readonly hidden: number | undefined
+  /** It can load what nobody sees: such a load, code that it makes of a text, or a file that is no JavaScript. */
+  readonly isOpen: boolean
+  readonly text: string
+}
+
+/** What the code behind an import loads of the project. */
+export interface LoadsBack {
+  /** The files of the project, by their paths in small letters. */
+  readonly files: readonly string[]
+  /** It can load others, and nobody sees which. */
+  readonly isOpen: boolean
+}
+
+/** What TypeScript writes for each file of the project, by its path in small letters. Without `rootDir` the folder that the output starts from is the one of the
+ * configuration, and before TypeScript 6 the lowest one that holds every file: both are taken. Without `outDir` it stands beside the source. */
+function outputsOf({ options }: LoadedProject, code: readonly SourceFile[]): ReadonlyMap<string, SourceFile> {
+  const { outDir, rootDir, noEmit, configFilePath } = options as { readonly outDir?: string; readonly rootDir?: string; readonly noEmit?: boolean; readonly configFilePath?: string }
+  const written = (path: string): string => path.replace(/\.([cm]?)[jt]sx?$/i, ".$1js").toLowerCase()
+  if (outDir === undefined) return new Map(noEmit === true ? [] : code.map((file) => [written(file.fileName), file] as const))
+  if (configFilePath === undefined) return new Map()
+  const config = dirname(configFilePath)
+  const folders = code.map(({ fileName }) => dirname(fileName).split("/"))
+  const shared = (folders[0] ?? []).filter((_, i, first) => folders.every((folder) => folder.slice(0, i + 1).join("/") === first.slice(0, i + 1).join("/"))).join("/")
+  const roots = rootDir === undefined ? [config, shared] : [resolve(config, rootDir)]
+  return new Map(roots.flatMap((root) => code.filter(({ fileName }) => fileName.startsWith(`${root}/`)).map((file) => [written(resolve(config, outDir, file.fileName.slice(root.length + 1))), file] as const)))
+}
+
+/** The folder of the package that a file belongs to: below `node_modules` the one there, else the nearest with a `package.json` that has a name; one without a name only says
+ * which kind of module a file is. `""` where there is none. */
+function packageFolder(path: string): { readonly folder: string; readonly name: string | undefined } {
+  for (let folder = dirname(path); ; folder = dirname(folder)) {
+    const name = nameIn(resolve(folder, "package.json"))
+    if (name !== undefined || /[\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^@\\/][^\\/]*$/.test(folder)) return { folder, name }
+    if (dirname(folder) === folder) return { folder: "", name: undefined }
+  }
+}
+function nameIn(manifest: string): string | undefined {
+  if (!isFile(manifest)) return undefined
+  try {
+    const { name } = JSON.parse(readFileSync(manifest, "utf8")) as { readonly name?: unknown }
+    return typeof name === "string" ? name : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The files that run with the project and that nobody read as a program: its own JavaScript behind a declaration, and packages (T-P6-673, T-P6-847). Each is read
+ * once, as words. */
+class Outside {
+  /** The files of the project whose code is read, by their paths in small letters. */
+  readonly own: ReadonlyMap<string, SourceFile>
+  private readonly byRealPath: ReadonlyMap<string, SourceFile>
+  /** The file of the project that TypeScript makes each output of, built or not. */
+  private readonly byOutput: ReadonlyMap<string, SourceFile>
+  /** The packages that the files of the project belong to, by their folders and by their names. */
+  private readonly ownPackages: ReadonlySet<string>
+  private readonly ownNames: ReadonlySet<string>
+  private readonly declarations: ReadonlyMap<string, SourceFile>
+  private readonly ask = filesOfNode()
+  private readonly read = new Map<string, FileLoads>()
+  private readonly back = new Map<string, LoadsBack>()
+  private readonly project: LoadedProject
+
+  constructor(project: LoadedProject) {
+    const code = projectCode(project.sourceFiles)
+    this.project = project
+    this.own = new Map(code.map((file) => [file.fileName.toLowerCase(), file] as const))
+    this.byRealPath = new Map(code.map((file) => [realpathSync(file.fileName).toLowerCase(), file] as const))
+    this.byOutput = outputsOf(project, code)
+    const packages = code.map(({ fileName }) => packageFolder(realpathSync(fileName)))
+    this.ownPackages = new Set(packages.map(({ folder }) => folder))
+    this.ownNames = new Set(packages.flatMap(({ name }) => (name === undefined ? [] : [name])))
+    this.declarations = new Map(project.sourceFiles.filter((file) => file.isDeclarationFile).map((file) => [file.fileName.toLowerCase(), file] as const))
+  }
+
+  /** The files that an import of `name` in the project can load. An option can give the text a file that Node does not find (`paths`): then it is the one beside the
+   * declarations. A file of `declare module` is beside nothing. */
+  behind(importer: string, name: string): { readonly files: readonly string[]; readonly isKnown: boolean } {
+    const target = this.project.importsOf(importer).find(({ text, target }) => text === name && target !== undefined)?.target
+    const declaration = target === undefined ? undefined : this.declarations.get(target.toLowerCase())
+    const beside = declaration !== undefined && isModule(declaration) ? [declaration.fileName.replace(/\.d\.([cm]?)ts$/i, ".$1js")].filter(isFile) : []
+    const { files, isBuiltIn, isKnown } = this.filesFor(importer, name)
+    const all = [...new Set([...files, ...beside])]
+    return { files: all, isKnown: isBuiltIn || (isKnown && all.length > 0) }
+  }
+
+  fileAt(path: string): SourceFile | undefined {
+    return this.byOutput.get(path.toLowerCase()) ?? (isFile(path) ? this.byRealPath.get(realpathSync(path).toLowerCase()) : undefined)
+  }
+
+  private filesFor(importer: string, name: string): ReturnType<typeof filesFor> {
+    return filesFor(this.ask, importer, name, (path) => this.byOutput.has(path.toLowerCase()) || isFile(path))
+  }
+
+  /** Whether a load by this name ends at the package of the project itself, at a file that TypeScript makes of none of its sources: a bundle, or what another tool
+   * wrote. It can hold the constants of the project, and nobody sees what it runs. JavaScript that the project has beside its sources is loaded by a path, from a file
+   * of the project. */
+  private isOwnBuild(from: string | undefined, name: string, files: readonly string[], missing: readonly string[]): boolean {
+    const isNamed = !/^\.{0,2}\//.test(name)
+    if (!isNamed && (from === undefined || this.isOwn(from))) return false
+    if (files.length === 0 && isNamed && [...this.ownNames].some((own) => name === own || name.startsWith(`${own}/`))) return true
+    return [...files, ...missing].some((path) => this.fileAt(path) === undefined && !isNoCode(path) && this.isOwn(path))
+  }
+
+  private isOwn(path: string): boolean {
+    return this.ownPackages.has(packageFolder(path).folder)
+  }
+
+  loads(path: string): FileLoads {
+    const known = this.read.get(path)
+    if (known !== undefined) return known
+    const text = readFileSync(path, "utf8")
+    const words = wordsOf(text)
+    const others: string[] = []
+    const own: { readonly file: SourceFile; readonly start: number }[] = []
+    let hidden: number | undefined
+    let isOpen = runsText(words)
+    for (const { name, start } of loadsIn(words)) {
+      if (name === undefined) {
+        hidden ??= start
+        continue
+      }
+      const { files, missing, isKnown, isBuiltIn } = this.filesFor(path, name)
+      if (!isBuiltIn && (!isKnown || this.isOwnBuild(path, name, files, missing))) isOpen = true
+      for (const each of files) {
+        const file = this.fileAt(each)
+        if (file !== undefined) own.push({ file, start })
+        else if (isNoCode(each)) isOpen ||= /\.(?:node|wasm)$/i.test(each)
+        else others.push(each)
+      }
+    }
+    // A loader that the file makes itself has any name: each text that something is called with can be one that it gets.
+    if (hidden !== undefined && words.some((word) => isText(word) && NODE_MODULE.has(word.text))) {
+      for (const [i, word] of words.entries()) {
+        if (!isText(word) || words[i - 1]?.kind !== SyntaxKind.OpenParenToken) continue
+        for (const each of this.filesFor(path, word.text).files) {
+          const file = this.fileAt(each)
+          if (file !== undefined) own.push({ file, start: word.start })
+          else if (!isNoCode(each)) others.push(each)
+        }
+      }
+    }
+    const found = { others, own, hidden, isOpen: isOpen || hidden !== undefined, text }
+    this.read.set(path, found)
+    return found
+  }
+
+  /** What the code behind an import loads of the project, from file to file and from package to package. */
+  loadsBack(importer: string, name: string): LoadsBack {
+    const { files, isKnown } = this.behind(importer, name)
+    const isBuild = this.isOwnBuild(undefined, name, files, [])
+    const key = `${isKnown && !isBuild} ${files.join("\n")}`
+    const known = this.back.get(key)
+    if (known !== undefined) return known
+    const own = new Set<string>()
+    let isOpen = !isKnown || isBuild
+    const open = new Set(files)
+    // A set grows while it is walked.
+    for (const path of open) {
+      const file = this.fileAt(path)
+      if (file !== undefined) own.add(file.fileName.toLowerCase())
+      else if (isNoCode(path)) isOpen ||= /\.(?:node|wasm)$/i.test(path)
+      else {
+        const loads = this.loads(path)
+        for (const { file: each } of loads.own) own.add(each.fileName.toLowerCase())
+        for (const other of loads.others) open.add(other)
+        isOpen ||= loads.isOpen
+      }
+    }
+    const found = { files: [...own], isOpen }
+    this.back.set(key, found)
+    return found
+  }
+}
+
+const READ = new WeakMap<LoadedProject, Outside>()
+function outsideOf(project: LoadedProject): Outside {
+  const known = READ.get(project)
+  if (known !== undefined) return known
+  const made = new Outside(project)
+  READ.set(project, made)
+  return made
+}
+
+/** What the code behind an import of `name` in the file `importer` loads of the project (T-P6-847). */
+export const loadsBackOf = (project: LoadedProject) => (importer: string, name: string): LoadsBack => outsideOf(project).loadsBack(importer, name)
+
+/** Whether some import leads to code that can load what nobody sees: then the order in which the files run rests on that it does not. */
+export const canLoadUnseen = (project: LoadedProject): boolean => {
+  const outside = outsideOf(project)
+  return [...outside.own.values()].some(({ fileName }) =>
+    project.importsOf(fileName).some(({ text, target, written }) => written !== "type" && !(target !== undefined && outside.own.has(target.toLowerCase())) && outside.loadsBack(fileName, text).isOpen))
+}
+
+/** What the code behind each import of the project that is not read loads of the project: the first load of each import. */
 function loaders(project: LoadedProject, repoRoot: string): readonly Loader[] {
   const shown = pathsIn(repoRoot)
-  const code = projectCode(project.sourceFiles)
-  const own = new Map(code.map((file) => [file.fileName.toLowerCase(), file] as const))
-  const byRealPath = new Map(code.map((file) => [realpathSync(file.fileName).toLowerCase(), file] as const))
-  const declarations = new Map(project.sourceFiles.filter((file) => file.isDeclarationFile).map((file) => [file.fileName.toLowerCase(), file] as const))
-  const ask = filesOfNode()
+  const outside = outsideOf(project)
+  const { own } = outside
   const runs = (file: SourceFile) => project.importsOf(file.fileName).filter(({ written }) => written !== "type")
 
   /** `file` and what it loads of the project, and so on: it can hand out what it got. */
@@ -281,44 +557,32 @@ function loaders(project: LoadedProject, repoRoot: string): readonly Loader[] {
     return all
   }
 
-  /** The first load of a file of the project, from these files on. A name that is computed can be any file, so it comes after one that is shown. */
+  /** The first load of a file of the project, from these files on. A name that is computed can be any file, so it comes after one that is shown; in a package it
+   * counts for nothing. */
   const search = (first: readonly string[]): Omit<Loader, "name" | "at" | "statement"> | undefined => {
-    const open = [...first]
-    const seen = new Set<string>()
+    const open = new Set(first)
     const reached = new Set<string>()
     let visible: { readonly line: string; readonly loads: string } | undefined
     let hidden: string | undefined
-    for (let path = open.shift(); path !== undefined; path = open.shift()) {
-      if (seen.has(path) || isInPackages(path) || isNoCode(path)) continue
-      seen.add(path)
-      const text = readFileSync(path, "utf8")
-      for (const { name, start } of loadsOf(text)) {
-        const line = `${shown(path)}:${placeIn(text, start)}`
-        if (name === undefined) {
-          hidden ??= line
-          continue
-        }
-        const files = filesFor(ask, path, name)
-        for (const each of files) {
-          const file = byRealPath.get(realpathSync(each).toLowerCase())
-          if (file === undefined) continue
-          visible ??= { line, loads: shown(file.fileName) }
-          for (const one of withImports(file)) reached.add(one)
-        }
-        pushAll(open, files.filter((each) => !byRealPath.has(realpathSync(each).toLowerCase())))
+    for (const path of open) {
+      if (isNoCode(path)) continue
+      const { text, own: files, others, hidden: at } = outside.loads(path)
+      const lineOf = (start: number): string => `${shown(path)}:${placeIn(text, start)}`
+      if (at !== undefined && !isInPackages(path)) hidden ??= lineOf(at)
+      for (const { file, start } of files) {
+        visible ??= { line: lineOf(start), loads: shown(file.fileName) }
+        for (const one of withImports(file)) reached.add(one)
       }
+      for (const other of others) open.add(other)
     }
     if (hidden !== undefined) return { line: hidden, loads: undefined, reaches: new Set(own.keys()) }
     return visible === undefined ? undefined : { ...visible, reaches: reached }
   }
 
-  return code.flatMap((file) =>
+  return [...own.values()].flatMap((file) =>
     runs(file).flatMap(({ text: name, pos, target }): readonly Loader[] => {
-      if (target !== undefined && (own.has(target.toLowerCase()) || declarationPackage(project.adapter, target) !== undefined)) return []
-      // An option can give the text a file that Node does not find (`paths`): then it is the one beside the declarations. A file of `declare module` is beside nothing.
-      const declaration = target === undefined ? undefined : declarations.get(target.toLowerCase())
-      const beside = declaration !== undefined && isModule(declaration) ? [declaration.fileName.replace(/\.d\.([cm]?)ts$/i, ".$1js")].filter(isFile) : []
-      const found = search([...new Set([...filesFor(ask, file.fileName, name), ...beside])])
+      if (target !== undefined && own.has(target.toLowerCase())) return []
+      const found = search(outside.behind(file.fileName, name).files)
       return found === undefined ? [] : [{ name, at: `${shown(file.fileName)}:${placeIn(file.text, pos)}`, statement: file.statements.find(({ end }) => end > pos)!, ...found }]
     }),
   )

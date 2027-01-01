@@ -192,6 +192,7 @@ describe("a constant that calls a hoisted function declared below it is a value 
 describe("what stays refused: each is a ReferenceError (or a failed load) in a fresh Node (T-OUT-16)", () => {
   const deadZone = /reaches `(\w+)`, declared after it in the module \(JavaScript evaluates the initialiser at its place in the load, when `\1` is not yet initialised: a ReferenceError/
   // A direct read of what is declared below is an error of TypeScript, and is refused by the front end where a comment silences it (T-P6-762).
+  // A file whose loading surely fails is refused there as a whole (T-P6-847): each early read stands behind a condition, which leaves it to the translator.
   const rows: ReadonlyArray<readonly [dir: string, constant: string, reached: string, node: RegExp]> = [
     // a function EXPRESSION bound to a const below
     ["expression-below", "C", "later", /ReferenceError.*'later'/],

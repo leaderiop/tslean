@@ -199,6 +199,12 @@ const say = (files: Files, options: object = {}): readonly string[] => {
   return withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ errors }) => errors.map(({ code, message, span, hint }) => `${code} ${span.file}:${span.line}:${span.column} ${message} ${hint}`))
 }
 
+it("a `declare const enum` that is handed on stays where the output keeps such enums, and Node finds none", () => {
+  const groups = ["export declare const enum w { A }", "export const enum w { A }"].map((given, i): Files => ({ [`kept/b${i}.ts`]: given, [`kept/a${i}.ts`]: `export { w } from './b${i}.ts'` }))
+  expect(differences(groups, { preserveConstEnums: true }, true)).toEqual({ missed: [], refused: [], apart: 1 })
+  expect(differences(groups, {}, true)).toEqual({ missed: [], refused: [], apart: 0 })
+})
+
 it.each<[object, number]>([[{}, 9], [{ isolatedModules: true }, 9], [{ verbatimModuleSyntax: true }, 9]])("an `import r = k.q` that nothing uses is dropped, and the import of `k` with it: %j", (options, least) => {
   const GIVEN = ["declare namespace w { namespace q { const q: 1 } }", "namespace w { export namespace q { export const q = 1 } }", "declare namespace w { namespace q { type q = 1 } }"]
   const ALIASES = [

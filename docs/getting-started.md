@@ -177,7 +177,7 @@ declaration. Such code can change a list of your project, a `readonly` one too, 
 use the debugger of Node to change a number inside a function. TypeScript does not
 prevent it. Where your program runs such code, the report says so in two
 assumptions, each with every package and place: `a:unread-code`, for what reads a
-list, an object or a class of a module, and `a:unread-code.debugger`, for every
+list, an object or a class of a module, or depends on the order in which your files load, and `a:unread-code.debugger`, for every
 claim. If you do not trust a package with that, do not trust those claims.
 Somebody who attaches a debugger from outside is not in the report: that can change
 any program.

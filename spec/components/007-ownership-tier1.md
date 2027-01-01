@@ -1302,8 +1302,30 @@ A `function` declaration exists before the first line of its module, so a value 
 such value and the code that can have the function. A module that merely can throw while it loads gives no entry: without one of these ways
 nobody gets the function, for Node drops a module whose loading threw, and an `import()` or a `require` that asks again throws again.
 
-A `throw` that stands at module level, itself or in a bare block, always ends the loading. Every declaration of that module, and of each
-module that surely loads it, is refused `TSL-E242`: nobody ever has it.
+*A loading that always ends with an error* (T-P6-640, T-P6-847). Every declaration of such a module, and of each module that surely loads it,
+is refused `TSL-E242`: nobody ever has it. An error is a `throw`, or a read of a `const`, a `let` or a class that has no value yet, and it counts
+when it stands in code that runs whenever the module is loaded: at module level, in a bare block, in a static field or block of a class there,
+or in a function of the program that such code calls by its name. Not when it may be skipped: behind `&&`, `||`, `??`, `?.` or `? :`, in a
+branch, a loop or a `try`, as a default, or below a statement that may `return`. An `async` function and a generator hand no error on.
+
+Without its value is what stands below in the same file, in whatever order the modules are loaded. So is, among ES modules, each name of a
+file that has not run. In an import cycle this depends on the file that is loaded first, so it counts only when the loading fails from every
+file of the cycle, and only when the order is known: no file of the cycle, nor one that it loads, waits, loads code that nobody read, or
+loads a file perhaps. What gives `undefined` and no error does not count: a `var`, an `enum`, a name below a `using` at module level, and
+under CommonJS an `export const` and every name of another file. When the checker has no answer about such code, the module is refused too.
+
+A loading that fails by the value of a call, as `export const k = g(1)` with a `g` that throws for 1, is not found. It is one that merely can
+throw.
+
+> Counterexample: Node ends with a `ReferenceError` whenever this file is loaded; the model proves that `f` answers its argument.
+>
+> ```ts
+> const g = (): number => q
+> export const k = g()
+> const q = 1
+> export function f(x: number): number { return x }
+> ```
+
 
 > Counterexample: JS prints `undefined`, or throws a `ReferenceError` as an ES module; the model proves that `g` answers `2`.
 >

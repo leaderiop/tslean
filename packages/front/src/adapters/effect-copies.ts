@@ -106,7 +106,7 @@ export function copiesThatRun({ adapter, program }: ProgramFiles, versions: Read
   })
   adapter.symbolsAt(imports.map(({ node }) => node)).forEach((module, index) => {
     const { file, own, node } = imports[index]!
-    const files = filesFor(ask, file, (node as unknown as { readonly text: string }).text).map(realOf)
+    const files = filesFor(ask, file, (node as unknown as { readonly text: string }).text).files.map(realOf)
     const others: string[] = []
     for (const each of files) {
       const { root, name, version } = packages.of(dirname(each))
@@ -140,7 +140,7 @@ export function copiesThatRun({ adapter, program }: ProgramFiles, versions: Read
     seen.add(file)
     const { root, name, version } = packages.of(dirname(file))
     if (name === "effect") copies.set(root, version)
-    else if (!isNoCode(file)) for (const load of loadsOf(readFileSync(file, "utf8"))) if (load.name !== undefined) pushAll(open, filesFor(ask, file, load.name).map(realOf))
+    else if (!isNoCode(file)) for (const load of loadsOf(readFileSync(file, "utf8"))) if (load.name !== undefined) pushAll(open, filesFor(ask, file, load.name).files.map(realOf))
   }
   return copies
 }

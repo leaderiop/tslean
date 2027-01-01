@@ -67,6 +67,13 @@ describe("the kind of a file is what the compiler writes for it", () => {
   })
 })
 
+it("a file of types alone has the kind that its ending says, with `preserve` too", () => {
+  const names = ["a.ts", "a.mts", "a.cts"]
+  const root = projectOf({ "package.json": "{}", ...Object.fromEntries(names.map((name) => [name, "export type T = 1\n"])) }, { module: "preserve", moduleResolution: "bundler" })
+  const kinds = withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ sourceFiles, program }) => names.map((name) => fileKinds(program.getCompilerOptions().module)(sourceFiles.find(({ fileName }) => fileName.endsWith(`/${name}`))!)))
+  expect(kinds).toEqual(["es", "es", "commonjs"])
+})
+
 describe("no value rests on a file that `preserve` writes as CommonJS and is taken for an ES module", () => {
   const PROGRAMS: ReadonlyArray<[string, Files, string, string]> = [
     ["a cycle: the importer keeps the object from before `export =`", { "b.ts": "import a = require('./a')\nfunction f(): boolean { return a.n === 1 }\nexport = f\n", "a.ts": "import b = require('./b')\nconst t = { n: 1 }\nexport = t\nsetTimeout(() => console.log(b()), 1)\n" }, "b.ts#f", "false"],

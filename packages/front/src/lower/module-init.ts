@@ -12,7 +12,7 @@ import type { DiagnosticCode } from "../diagnostics.ts"
 import { regexSourceAt } from "./expr.ts"
 import { handsOutLoader, HARMLESS_OF_COMMONJS, LOADING_MEMBERS, LOADING_MEMBERS_NOT_OF_PROGRAM, LOADING_MEMBERS_OF_TEST, ENGINE_OPTIONS, WRITABLE, isDebugger, isOfNode, mayNameDebugger, namesDebugger, OPENS_DEBUGGER, mayNameEngine, memberOfNode, moduleInside, type Taken } from "./node-modules.ts"
 import { exportsUse, filesAskedFor, type ExportsPlace, type ExportsUse } from "./exports-object.ts"
-import { earlyReads, filesThatNeverLoad, type EarlyRead } from "./load-order.ts"
+import { earlyReads, filesThatNeverLoad, type EarlyRead, type LoadedProgram } from "./load-order.ts"
 import { ShownValues } from "./shown-value.ts"
 import { children, handedOn, hasModifier, isAssignmentTarget, isCalled, isDeclaredName, isFunctionLike, isModule, isWrapper, modifiersOf, outermost, placeOf, same, storedInto, strip, textOf, within } from "./syntax-shape.ts"
 import { inertEvalCall } from "./written-names.ts"
@@ -352,6 +352,9 @@ export interface ModuleInitInputs {
   readonly foreign?: CodeOnBuiltIn | undefined
   /** Where the project writes to an object that Node loads modules with (T-P6-533). */
   readonly loading?: readonly Node[]
+  /** What code that is not of the program loads of it, and which files can load what nobody sees, if that is taken as loaded (`load-order.ts`, T-P6-847). */
+  readonly loadsBack?: LoadedProgram<Unit>["loadsBack"]
+  readonly unseen?: ReadonlySet<string> | undefined
 }
 
 /** Code that the project puts on a built-in object (T-P6-490): it can get the built-in Function. */
@@ -409,16 +412,20 @@ export function moduleInitJudgement(inputs: ModuleInitInputs, present: ReadonlyS
  * function of a CommonJS file whose name it does not write (T-P6-640). */
 export const loaderAt = (inputs: ModuleInitInputs): Node | undefined => new ModuleInitAnalysis(inputs).loaderAt()
 
-/** The declarations of the files whose loading surely throws (T-P6-640): none of them has a value in Node, or can be called when it is over. */
-function neverLoaded({ adapter, program, sourceFiles, repoRoot, wiring = NO_WIRING }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
+/** The declarations of the files whose loading surely ends with an error (T-P6-640, T-P6-847): none of them has a value in Node, or can be called when it is over. */
+function neverLoaded({ adapter, program, sourceFiles, repoRoot, loadsBack, wiring = NO_WIRING }: ModuleInitInputs, present: ReadonlySet<string>): readonly ModuleInitRefusal[] {
   const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
-  const never = new Map([...filesThatNeverLoad({ adapter, options: program.getCompilerOptions(), files, unitsOf: () => [], unitOf: () => undefined })].map(([key, at]) => [relPath(repoRoot, files.get(key)!.fileName), at] as const))
+  const never = new Map([...filesThatNeverLoad({ adapter, options: program.getCompilerOptions(), files, unitsOf: () => [], unitOf: () => undefined, loadsBack })].map(([key, end]) => [relPath(repoRoot, files.get(key)!.fileName), end] as const))
   if (never.size === 0) return []
   return [...present, ...wiring.decls].flatMap((decl): readonly ModuleInitRefusal[] => {
-    const at = never.get(idModule(decl) ?? "")
-    if (at === undefined) return []
+    const end = never.get(idModule(decl) ?? "")
+    if (end === undefined) return []
+    const { at, name, isUnknown } = end
     const place = spanOf(at, at.getSourceFile() as SourceFile, repoRoot)
-    return [{ decl: decl as DeclId, code: "TSL-E242", message: `the \`throw\` at module level (${place.file}:${place.line}:${place.column}) always ends the loading of ${idModule(decl)}, so ${idName(decl)} is never there for anybody` }]
+    const where = `(${place.file}:${place.line}:${place.column})`
+    if (isUnknown) return [{ decl: decl as DeclId, code: "TSL-E242", message: `the checker has no answer about the code at module level ${where}, so nobody can say whether ${idModule(decl)} ever loads and ${idName(decl)} is there` }]
+    const what = name === undefined ? `the \`throw\` ${where}, which runs whenever the module is loaded,` : `\`${name}\` is read before it has its value ${where}, whichever module is loaded first. This`
+    return [{ decl: decl as DeclId, code: "TSL-E242", message: `${what} always ends the loading of ${idModule(decl)}, so ${idName(decl)} is never there for anybody` }]
   })
 }
 
@@ -484,6 +491,7 @@ class ModuleInitAnalysis {
   private ownFiles: ReadonlySet<string> | undefined
   private readonly foreign: CodeOnBuiltIn | undefined
   private readonly loading: readonly Node[]
+  private readonly outside: Pick<ModuleInitInputs, "loadsBack" | "unseen">
 
   private readonly believesNothing: boolean
   private readonly refusesGiven: boolean
@@ -507,6 +515,7 @@ class ModuleInitAnalysis {
     this.absent = inputs.absent
     this.foreign = inputs.foreign
     this.loading = inputs.loading ?? []
+    this.outside = { loadsBack: inputs.loadsBack, unseen: inputs.unseen }
     for (const file of projectCode(inputs.sourceFiles)) {
       this.files.set(file.fileName.toLowerCase(), file)
       const rel = relPath(this.repoRoot, file.fileName)
@@ -3066,7 +3075,7 @@ class ModuleInitAnalysis {
   private earlyUnits: ReturnType<typeof earlyReads<Unit>> | undefined
   /** What the code that runs at load reads of a file that has not run yet. No other rule changes it, so it is asked once. */
   private early(): ReturnType<typeof earlyReads<Unit>> {
-    this.earlyUnits ??= earlyReads<Unit>({ adapter: this.adapter, options: this.program.getCompilerOptions(), ...this.ofFiles(), keepsIn: (unit) => (this.wiring.decls.has(`v:${unit.rel}#${unit.name}`) ? this.wiring.keeps : undefined) })
+    this.earlyUnits ??= earlyReads<Unit>({ adapter: this.adapter, options: this.program.getCompilerOptions(), ...this.ofFiles(), ...this.outside, keepsIn: (unit) => (this.wiring.decls.has(`v:${unit.rel}#${unit.name}`) ? this.wiring.keeps : undefined) })
     return this.earlyUnits
   }
 
@@ -3817,11 +3826,13 @@ class ModuleInitAnalysis {
   }
 }
 
-function tooEarly(unit: Unit, { at, name, from, isKept }: EarlyRead, repoRoot: string): string {
+function tooEarly(unit: Unit, { at, name, from, isKept, isOnCycle, through }: EarlyRead, repoRoot: string): string {
   const place = spanOf(at, at.getSourceFile() as SourceFile, repoRoot)
   const where = `${name} of ${relPath(repoRoot, from.fileName)}`
+  const by = through === undefined ? undefined : spanOf(through.at, through.at.getSourceFile() as SourceFile, repoRoot)
+  const way = by === undefined ? "" : `. The way back goes through the code of \`${through!.name}\` (${by.file}:${by.line}:${by.column}), which loads a file of the project`
   if (isKept === true) return `${unit.name} reads ${where} (${place.file}:${place.line}:${place.column}) through files whose imports lead back to each other. An \`export default\` copies a value once, and CommonJS an \`export *\` and an \`export =\` too, perhaps before ${name} is there, and then no later read finds it`
-  return `${unit.name} needs ${where} while the modules load (${place.file}:${place.line}:${place.column}), and ${unit.rel} can run before ${name} has a value: the imports of the two files lead back to each other, or the import stands below the code`
+  return `${unit.name} needs ${where} while the modules load (${place.file}:${place.line}:${place.column}), and ${unit.rel} can run before ${name} has a value: the imports of the two files lead back to each other, or the import stands below the code${isOnCycle === true ? `. So it is in a program that loads ${relPath(repoRoot, from.fileName)} first` : ""}${way}`
 }
 
 /** A class whose construction defines a member on `this`: a field, or a parameter that is one. */

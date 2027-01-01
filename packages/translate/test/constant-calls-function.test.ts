@@ -20,7 +20,9 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
  * runs the `JsResult _root_.Empty` computation and extracts its value, and Lean's kernel checks the computation completes
  * (`rfl`). Every other binding initialiser is refused (`TSL-E502`) with a detail that names the call. The
  * shapes below are extracted by the front end, translated, and run in the real Lean compiler against a fresh Node run;
- * the refused ones are the programs whose JavaScript fails to load or computes what Lean cannot hold. */
+ * the refused ones are the programs whose JavaScript fails to load or computes what Lean cannot hold.
+ * An early read stands behind a condition (`true ? LATER : 0`): without it the front end refuses the whole file (T-P6-847),
+ * and nothing is left for the translator to judge. */
 
 const DIR = "packages/translate/test/fixtures/constant-calls-function"
 const REL = `${DIR}/input.ts`
@@ -334,7 +336,7 @@ describe("a constant whose JavaScript fails to load is never a Lean value (T-OUT
 
 describe("a constant that reaches a constant declared after it is refused TSL-E502 (T-OUT-18, C10.15)", () => {
   // JavaScript initialises a `const` at its place in the module; a read of one that starts later is a ReferenceError that fails
-  // the load (the temporal dead zone). The front end does not refuse it, and the translator orders callee-first, which
+  // the load (the temporal dead zone). The front end refuses it only where it is sure, and the translator orders callee-first, which
   // hides it: the judgement is by SOURCE position. Each module below fails to load in a fresh Node.
   const deadZone = /^reads a constant declared after it \(temporal dead zone\): it reaches `\w+`, declared after it in the module/
   const hazards: ReadonlyArray<readonly [dir: string, refused: readonly string[], readers: ReadonlyArray<readonly [reader: string, because: string]>, node: RegExp]> = [

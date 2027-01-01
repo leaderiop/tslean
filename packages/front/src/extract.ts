@@ -12,7 +12,7 @@ import type { Assumption, DeclaredValues, DeclId, Diagnostic, SourceSpan, TsirPr
 import type { LoadedProject } from "./project.ts"
 import { classFieldsDefined, importsHelpers } from "./compiler-options.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, refusedForState, type StatePlaces, type DeclarationOutcome as LoweredOutcome, loaderOfProject, writersNotVerified } from "./lower/module.ts"
-import { refusedForLoaders } from "./lower/loads-the-project.ts"
+import { canLoadUnseen, refusedForLoaders } from "./lower/loads-the-project.ts"
 import { unreadCode, unreadCodeAssumptions } from "./lower/unread-code.ts"
 import { spanOf } from "./span.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
@@ -359,8 +359,14 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       classMembers = classMembersOf(files, outcomes)
       // Every claim that rests on module state, where the program reaches code that nobody read (T-P6-521).
       const unread = [...unreadCode(project.adapter, project.sourceFiles, importsHelpers(project.program)), ...runsText.map((at) => ({ what: "a text that is run as code, a file that is loaded while the program runs, or a part of Node that can do it", at }))]
-      const underUnread = unread.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, { ...placesOf(builtIns), loading: unread.map(({ at }) => at) })
-      const ofUnread = unreadCodeAssumptions(program, unread.map(({ what, at }) => ({ what, at: spanOf(at, at.getSourceFile() as SourceFile, options.repoRoot) })), new Set(underUnread.map(({ decl }) => decl)))
+      // Code that can load what nobody sees can change the order in which the files run (T-P6-847).
+      const unseen = runsText.length > 0 || (unread.length > 0 && canLoadUnseen(project)) ? new Set(runsText.map((at) => (at.getSourceFile() as SourceFile).fileName.toLowerCase())) : undefined
+      const underUnread = unread.length === 0 ? [] : refusedForState(program, project, outcomes, options.repoRoot, { ...placesOf(builtIns), loading: unread.map(({ at }) => at), unseen })
+      // A function that reads a value of its module is one of them too: a file that is loaded early can call it before the value is there.
+      const named = (held: ReadonlyMap<string, readonly Assumption[]>): readonly string[] => [...held].flatMap(([path, all]) => all.map(({ id }) => `v:${path}#${/^a:held-early\.(.*)\.1$/.exec(id)![1]}`))
+      const known = new Set(named(early))
+      const late = unseen !== undefined ? named(heldEarlyAssumptions(program, outcomes, project, options.repoRoot, () => undefined, unseen)).filter((decl) => !known.has(decl)) : []
+      const ofUnread = unreadCodeAssumptions(program, unread.map(({ what, at }) => ({ what, at: spanOf(at, at.getSourceFile() as SourceFile, options.repoRoot) })), new Set([...underUnread.map(({ decl }) => decl as string), ...late]))
       for (const module of program.modules) {
         const span: SourceSpan = { file: module.path, start: 0, end: 0, line: 1, column: 1 }
         const own = (id: string): boolean => idModule(id) === module.path

@@ -2,4 +2,4 @@
 function readLater(): number {
   return LATER
 }
-export const C: number = readLater(), LATER: number = 5
+export const C: number = true ? readLater() : 0, LATER: number = 5

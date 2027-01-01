@@ -2,6 +2,7 @@ import { dirname, resolve } from "node:path"
 import { pushAll, stronglyConnected } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, bindingKind, SyntaxKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "../tsapi.ts"
+import { comesAfter, SureEnds, unitsAt, type SureEnd } from "./failing-load.ts"
 import { fileKinds } from "./file-kind.ts"
 import { isOfNode } from "./node-modules.ts"
 import { isWrapper, same } from "./syntax-shape.ts"
@@ -16,6 +17,9 @@ import { isWrapper, same } from "./syntax-shape.ts"
  *
  * Whether a file loads another one is not always known: TypeScript drops an import that only types need, and a `require` in a function may
  * never run. So each load is possible or certain. The possible ones decide what a cycle is; only certain ones show that a file has run.
+ *
+ * Code that is not of the program loads files of it too: JavaScript of the project behind a declaration, and a package (T-P6-847). What it is seen to load is a
+ * possible load of the file that imports it.
  */
 
 /** A top-level statement, or one variable of it. */
@@ -33,6 +37,10 @@ export interface EarlyRead {
   readonly from: SourceFile
   /** The reader keeps what it got too early, so a read that comes later is wrong as well. */
   readonly isKept?: true
+  /** The two files are on one cycle, so the reader runs first where `from` is the file that somebody loads first. */
+  readonly isOnCycle?: true
+  /** A load of that cycle that goes through code which is not of the program: the text of the import, and where it stands. */
+  readonly through?: { readonly name: string; readonly at: Node }
 }
 
 export interface LoadedProgram<U extends LoadedUnit> {
@@ -44,6 +52,11 @@ export interface LoadedProgram<U extends LoadedUnit> {
   readonly unitOf: (file: SourceFile, declaration: Node) => U | undefined
   /** Of a unit whose value is made without running what it holds: the calls that only keep what they are given (T-P6-802). */
   readonly keepsIn?: (unit: U) => ((call: Node) => boolean) | undefined
+  /** What the code behind an import that leads out of the program loads of it, by path in lower case, and whether it can load what nobody sees. */
+  readonly loadsBack?: ((importer: string, name: string) => { readonly files: readonly string[]; readonly isOpen: boolean }) | undefined
+  /** Code that can load what nobody sees is taken to load each file of the program: what is read too early then rests on that it does not. These files of the program,
+   * by path in lower case, have such code themselves, a text that is run for one; `loadsBack` says it of the code behind an import. */
+  readonly unseen?: ReadonlySet<string> | undefined
 }
 
 /** Which kind of modules the files are, as far as the options and the names of the files show it. A program can have both. */
@@ -92,6 +105,7 @@ interface Load {
   /** Where it stands: CommonJS loads the file there. A `require` in a function runs wherever somebody calls it, and has -1. */
   readonly at: number
   readonly isCertain: boolean
+  readonly through?: { readonly name: string; readonly at: Node }
 }
 
 /** The path of a file that the checker could not name: it can be any. */
@@ -145,14 +159,16 @@ export function earlyReads<U extends LoadedUnit>(program: LoadedProgram<U>): Rea
   const cycles = stronglyConnected(imports.keys(), (key) => imports.get(key)!.loads.map(({ path }) => path))
   for (const cycle of cycles) {
     const lateFor = lateFiles(cycle, imports, hoists)
+    const members = new Set(cycle)
+    const through = cycle.flatMap((key) => imports.get(key)!.loads).find((load) => load.through !== undefined && members.has(load.path))?.through
     for (const key of cycle) {
       for (const unit of program.unitsOf(program.files.get(key)!)) {
         const { loads, lastAt, copiesUntil } = imports.get(key)!
         // Outside of a cycle only an import that stands below the code comes too late, and only CommonJS loads it there. A file can import itself.
         const hasAll = cycle.length < 2 && !loads.some(({ path }) => path === key) && (hoists || lastAt < unit.node.pos)
         if (hasAll && copiesUntil < unit.node.pos) continue
-        const read = new Loading(program, kinds, imports, new Set(cycle), hasAll ? () => false : lateFor(key, unit.node.pos), handedOn, unit).read()
-        if (read !== undefined) found.set(unit.key, read)
+        const read = new Loading(program, kinds, imports, members, hasAll ? () => false : lateFor(key, unit.node.pos), handedOn, unit).read()
+        if (read !== undefined) found.set(unit.key, cycle.length < 2 || !members.has(keyOf(read.from)) ? read : { ...read, isOnCycle: true, ...(through === undefined ? {} : { through }) })
       }
     }
   }
@@ -215,24 +231,54 @@ export function loadOrder<U extends LoadedUnit>(program: LoadedProgram<U>): Load
 
 const importsOfAll = <U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, Imports> => new Map([...program.files].map(([key, file]) => [key, importsOf(program, file)] as const))
 
-/** The files whose loading surely throws, each with the `throw` that does it (T-P6-640): one that stands bare at module level, or in a
- * block there, in the file or in one that it surely loads. */
-export function filesThatNeverLoad<U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, Node> {
-  const never = new Map<string, Node>()
-  const thrown = (statements: readonly Node[]): Node | undefined => {
-    for (const statement of statements) {
-      const at = statement.kind === SyntaxKind.ThrowStatement ? statement : statement.kind === SyntaxKind.Block ? thrown(children(statement)) : undefined
-      if (at !== undefined) return at
+/** Why a file never loads: the place where its loading surely ends, or the one where the checker had no answer. */
+export type NeverLoads = SureEnd & { readonly isUnknown?: true }
+
+/** The files whose loading surely ends with an error (T-P6-640, T-P6-847): by their own code, in whatever order the program is loaded, by a file that they
+ * surely load, or in a cycle whose files fail whichever of them is loaded first. */
+export function filesThatNeverLoad<U extends LoadedUnit>(program: LoadedProgram<U>): ReadonlyMap<string, NeverLoads> {
+  const never = new Map<string, NeverLoads>()
+  const { adapter, files, options } = program
+  const kindOf = fileKinds(options.module)
+  const isEs = (file: SourceFile): boolean => kindOf(file) === "es"
+  const ends = new SureEnds(adapter, files, isEs)
+  const firstEnd = (file: SourceFile, isUnset: (declaration: Node, unit: Node) => boolean): NeverLoads | undefined => {
+    for (const unit of unitsAt(file)) {
+      try {
+        const end = ends.endOf(unit, (declaration) => isUnset(declaration, unit))
+        if (end !== undefined) return end
+      } catch (error) {
+        if (!(error instanceof CheckerPanicError)) throw error
+        return { at: unit, isUnknown: true }
+      }
     }
     return undefined
   }
-  for (const [key, file] of program.files) {
-    const at = thrown(children(file))
-    if (at !== undefined) never.set(key, at)
+  for (const [key, file] of files) {
+    const end = firstEnd(file, comesAfter)
+    if (end !== undefined) never.set(key, end)
+  }
+  const imports = importsOfAll(program)
+  const loadsOf = (key: string): readonly string[] => imports.get(key)!.loads.map(({ path }) => path)
+  for (const cycle of stronglyConnected(imports.keys(), loadsOf)) {
+    if (cycle.length < 2 || cycle.some((key) => never.has(key) || !isEs(files.get(key)!))) continue
+    const isKnown = runOrder(cycle[0]!, loadsOf).every((key) => !imports.get(key)!.waits && imports.get(key)!.loads.every(({ isCertain }) => isCertain))
+    if (!isKnown) continue
+    // None of these files ends at a value of its own, or it would be known by now.
+    const members = new Set(cycle)
+    const failing: NeverLoads[] = []
+    for (const entry of cycle) {
+      const order = runOrder(entry, loadsOf).filter((key) => members.has(key))
+      const place = new Map(order.map((key, at) => [key, at] as const))
+      const end = order.map((key) => firstEnd(files.get(key)!, (declaration) => (place.get(keyOf(declaration.getSourceFile() as SourceFile)) ?? -1) > place.get(key)!)).find((found) => found !== undefined)
+      if (end === undefined) break
+      failing.push(end)
+    }
+    if (failing.length === cycle.length) cycle.forEach((key, at) => never.set(key, failing[at]!))
   }
   if (never.size === 0) return never
   const loaders = new Map<string, string[]>()
-  for (const [key, { loads }] of importsOfAll(program)) for (const { path, isCertain } of loads) if (isCertain) loaders.set(path, [...(loaders.get(path) ?? []), key])
+  for (const [key, { loads }] of imports) for (const { path, isCertain } of loads) if (isCertain) loaders.set(path, [...(loaders.get(path) ?? []), key])
   // A map grows while it is walked.
   for (const [key, at] of never) for (const loader of loaders.get(key) ?? []) if (!never.has(loader)) never.set(loader, at)
   return never
@@ -281,8 +327,15 @@ function runOrder(entry: string, loads: (key: string) => readonly string[]): str
 }
 
 /** What the file loads while it runs. An import that only types need is none, unless the project keeps it. */
-function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProgram<U>, file: SourceFile): Imports {
+function importsOf<U extends LoadedUnit>({ adapter, options, files, loadsBack, unseen }: LoadedProgram<U>, file: SourceFile): Imports {
   const loads: Load[] = []
+  /** What code outside of the program loads of it, when an import at `node` loads that code. */
+  const bringBack = (name: string, node: Node, at: number): void => {
+    const back = loadsBack?.(file.fileName, name)
+    if (back === undefined) return
+    const through = { name, at: node }
+    pushAll(loads, (back.isOpen && unseen !== undefined ? [...files.keys()] : back.files).map((path) => ({ path, at, isCertain: false, through })))
+  }
   const names = new Map<string, Handed>()
   const handed = new Map<string, Handed>()
   const own: { readonly name: string; readonly local: string }[] = []
@@ -301,7 +354,10 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
       const symbol = certain(() => adapter.symbolAt(specifier))
       const path = symbol === undefined ? undefined : adapter.declarationPaths(symbol)[0]?.toLowerCase()
       if (path === undefined || !files.has(path)) {
-        if (!isOfNode(textOf(specifier) ?? "")) isUnread = true
+        if (!isOfNode(textOf(specifier) ?? "")) {
+          isUnread = true
+          bringBack(textOf(specifier) ?? "", specifier, at)
+        }
         return undefined
       }
       const found = { path, at, isCertain }
@@ -379,7 +435,9 @@ function importsOf<U extends LoadedUnit>({ adapter, options, files }: LoadedProg
     const name = textOf(argument)
     const asks = name === undefined ? [...files.values()] : /^[./]/.test(name) ? filesNamed(files, resolve(dirname(file.fileName), name)) : []
     pushAll(loads, asks.map((asked) => ({ path: keyOf(asked), at, isCertain: false })))
+    if (name !== undefined && asks.length === 0 && !isOfNode(name)) bringBack(name, argument!, at)
   }
+  if (unseen?.has(keyOf(file)) === true) pushAll(loads, [...files.keys()].map((path) => ({ path, at: 0, isCertain: false })))
   if (writesExports(adapter, file)) isReplaced = true
   const copiesUntil = copies.reduce((last, { by, alias }) => (alias === undefined ? last : Math.max(last, by.pos)), -1)
   return { loads, lastAt, copiesUntil, names, handed, stars, fromOutside, isReplaced, waits: waits || isUnread, isUnread }

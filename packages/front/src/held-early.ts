@@ -3,6 +3,7 @@ import { stronglyConnected, type Assumption, type SourceSpan, type TsirProgram }
 import { loadOrder, type LoadedProgram, type LoadedUnit, type LoadOrder } from "./lower/load-order.ts"
 import { isAmbientStatement, isInstantiatedNamespace } from "./lower/module-init.ts"
 import type { DeclarationOutcome } from "./lower/module.ts"
+import { loadsBackOf } from "./lower/loads-the-project.ts"
 import { projectCode } from "./lower/project-code.ts"
 import { allAround, children, hasModifier, holdersIn, isFunctionLike, same, spanWithin, textOf } from "./lower/syntax-shape.ts"
 import type { LoadedProject } from "./project.ts"
@@ -246,7 +247,7 @@ class Holders {
   private readonly loaderAt: () => Node | undefined
   private asked: { readonly at: Node | undefined } | undefined
 
-  constructor(adapter: CheckerAdapter, options: LoadedProgram<Unit>["options"], files: ReadonlyMap<string, SourceFile>, isEsModule: (file: string) => boolean, loaderAt: () => Node | undefined) {
+  constructor(adapter: CheckerAdapter, options: LoadedProgram<Unit>["options"], files: ReadonlyMap<string, SourceFile>, isEsModule: (file: string) => boolean, loaderAt: () => Node | undefined, outside: Pick<LoadedProgram<Unit>, "loadsBack" | "unseen">) {
     this.adapter = adapter
     this.loaderAt = loaderAt
     this.isEsModule = isEsModule
@@ -262,7 +263,7 @@ class Holders {
       if (span === undefined) this.spans.set(unit.path, { path: unit.path, from: number, to: number + 1 })
       else span.to = number + 1
     }
-    this.order = loadOrder<Unit>({ adapter, options, files, unitsOf: (file) => this.units.get(file.fileName.toLowerCase()) ?? [], unitOf: (file, declaration) => this.unitAt(file.fileName.toLowerCase(), declaration) })
+    this.order = loadOrder<Unit>({ adapter, options, files, unitsOf: (file) => this.units.get(file.fileName.toLowerCase()) ?? [], unitOf: (file, declaration) => this.unitAt(file.fileName.toLowerCase(), declaration), ...outside })
     this.values = this.none()
     for (const [number, { isValue, statement, path }] of this.sorted.entries()) if (isValue && !(isLoading(statement) && this.isWhole(path))) this.values[number >>> 5]! |= 1 << (number & 31)
   }
@@ -567,8 +568,9 @@ class Holders {
 }
 
 /** The functions, and the constants and classes with one, that can run before a value they read is there: one assumption for each, by the
- * path of its module. */
-export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly DeclarationOutcome[], { adapter, program: checked, sourceFiles }: LoadedProject, repoRoot: string, loaderAt: () => Node | undefined): ReadonlyMap<string, readonly Assumption[]> {
+ * path of its module. `unseen`: as if the code that can load what nobody sees loaded each file of the program (`load-order.ts`). */
+export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly DeclarationOutcome[], project: LoadedProject, repoRoot: string, loaderAt: () => Node | undefined, unseen?: ReadonlySet<string>): ReadonlyMap<string, readonly Assumption[]> {
+  const { adapter, program: checked, sourceFiles } = project
   const files = new Map(projectCode(sourceFiles).map((file) => [file.fileName.toLowerCase(), file] as const))
   const options = checked.getCompilerOptions()
   // Node takes a file for an ES module by its ending or by the nearest package.json, unless TypeScript writes CommonJS. The checker says it only
@@ -576,7 +578,7 @@ export function heldEarlyAssumptions(program: TsirProgram, outcomes: readonly De
   const isEsModule = (path: string): boolean => options.module !== COMMON_JS && checked.getSourceFileMetadata(files.get(path)!.fileName)?.impliedNodeFormat === ES_FORMAT
   const out = new Map<string, Assumption[]>()
   const modules = new Map(program.modules.map((module) => [module.path as string, module]))
-  for (const { unit, value, holder, loader } of new Holders(adapter, options, files, isEsModule, loaderAt).held()) {
+  for (const { unit, value, holder, loader } of new Holders(adapter, options, files, isEsModule, loaderAt, { loadsBack: loadsBackOf(project), unseen }).held()) {
     const span = spanOf(unit.statement, unit.file, repoRoot)
     const module = modules.get(span.file)
     if (module === undefined) continue

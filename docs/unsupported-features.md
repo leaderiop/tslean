@@ -756,8 +756,8 @@ Instead: Move what both modules need into a third one that imports neither, read
 import { b } from "./b.ts"
 export const a: number = b + 1
 // b.ts
-import { a } from "./a.ts"
-export const b: number = a + 1
+import "./a.ts"
+export const b: number = 1
 ```
 
 ### TSL-E251: Generator function is not owned by a registered block entry

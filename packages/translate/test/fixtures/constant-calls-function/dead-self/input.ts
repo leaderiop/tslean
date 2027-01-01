@@ -1,2 +1,2 @@
 // A constant that reads itself.
-export const S: number = S + 1
+export const S: number = true ? S + 1 : 0

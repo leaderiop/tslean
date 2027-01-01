@@ -751,7 +751,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "hardening": ["typeAt", "symbolAt", "typeOfSymbol", "properties"],
   "types": ["typeText", "resolveAll"],
   "module-statements": ["nodeText", "symbolAt", "typeArguments", "baseConstraint"],
-  "panic-module-state": ["resolveAll", "symbolAt", "canonicalSymbol", "typesAt", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "resolvedSignature", "declaredSignature", "parameterType"],
+  "panic-module-state": ["resolveAll", "symbolAt", "typesAt", "unionParts", "shorthandValueSymbol", "primaryDeclaration", "resolvedSignature", "declaredSignature", "parameterType"],
   "panic-module-state-any-code": [],
   "panic-function-key": ["symbolAt", "resolveAll", "typeAt", "unionParts", "callSignatures", "constructSignatures"],
   "panic-visible-calls/package": ["shorthandValueSymbol", "resolveAll", "typeAt", "symbolAt", "primaryDeclaration", "canonicalSymbol", "typeOfSymbol", "unionParts", "intersectionParts", "callSignatures", "get returnType [as returnType]", "propertyNamed", "get parameters [as parameters]", "get rest [as rest]", "sourceFileOf", "aliasedSymbol", "symbolsAt", "symbolsAtPlaces", "typeSymbol", "?", "properties", "get typeParameters [as typeParameters]", "get thisParameter [as thisParameter]", "predicateOf", "constructSignatures", "indexInfos", "declaresConstraint", "baseConstraint", "tupleElements", "typeText", "stringLiteralText", "typeArguments", "typeParameterDefault", "declaredTypeOfSymbol"],

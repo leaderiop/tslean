@@ -1,5 +1,5 @@
 // Two hoisted functions deep: `a` calls `b`, `b` reads the constant `LATER` declared after `C`.
-export const C: number = a(1)
+export const C: number = true ? a(1) : 0
 export function a(n: number): number {
   return b(n) + 1
 }
