@@ -4,11 +4,11 @@ import { arch, homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { NoWall, Wall } from "../src/lean/index.ts"
-import { withNothingElse } from "../src/lean/adapter.ts"
+import { handedOn, withNothingElse } from "../src/lean/adapter.ts"
 import { FORBIDDEN, likelyCause, openWall } from "../src/lean/wall.ts"
 import type { Walled } from "../src/lean/wall.ts"
 import { runCommand } from "../../../tests/support/run-command.mjs"
-import { ENV, exists, removeScratch } from "./support/verify-run.ts"
+import { ENV, REPO, exists, removeScratch } from "./support/verify-run.ts"
 import { folder, instead, put } from "./support/walled-library.ts"
 
 /* T-P6-472: the wall itself. No row needs Lean, so the file runs on a machine without it. What `verify` does with the wall is in lean-wall.test.ts. */
@@ -36,8 +36,8 @@ interface Said {
   readonly output: string
   readonly stdout: string
 }
-const runWith = ({ path, args, env }: Walled, fds: Descriptors): Said => {
-  const { status, stdout, stderr, error } = startSync(path, args, { env, encoding: "utf8", timeout: 100_000, killSignal: "SIGKILL", stdio: ["pipe", "pipe", "pipe", ...fds] })
+const runWith = ({ path, args, env }: Walled, fds: Descriptors, timeout = 100_000): Said => {
+  const { status, stdout, stderr, error } = startSync(path, args, { env, encoding: "utf8", timeout, killSignal: "SIGKILL", stdio: ["pipe", "pipe", "pipe", ...fds] })
   if (status === null) throw error ?? new Error(`${path} was ended by a signal`)
   return { exit: status, output: stdout + stderr, stdout }
 }
@@ -59,6 +59,21 @@ const behind = (script: string, { reads = [], writes = [folder()], env = {} }: {
   }
 }
 describe("the wall", () => {
+  const GIVEN = "was started with descriptors that go on to each program, as GitHub does it"
+  it(`this file ${GIVEN}`, ({ skip }) => {
+    skip(handedOn().length === 0)
+    expect(handedOn().length).toBeGreaterThan(0)
+  })
+  // Without the rows that end programs at many moments, which are the slow ones, and without this one.
+  it.skipIf(handedOn().length > 0)("the rows hold as well where the runner of the tests hands on what it has open", { timeout: 400_000 }, () => {
+    const fds = Array.from({ length: 143 }, (_, i) => ([142, 145].includes(i + 3) ? "pipe" as const : "ignore" as const))
+    const args = [join(REPO, "node_modules/vitest/vitest.mjs"), "run", "packages/cli/test/lean-wall-trial.test.ts", "--root", REPO, "--reporter", "verbose", "-t", "^(?!.*(?: ends when |the rows hold as well))"]
+    const { exit, stdout } = runWith({ path: process.execPath, args, env: { ...ENV, NO_COLOR: "1" } as Record<string, string> }, fds, 380_000)
+    expect(stdout.match(/^.*(?:×|FAIL).*$/gm) ?? []).toEqual([])
+    expect(exit).toBe(0)
+    expect(stdout).toMatch(new RegExp(`✓.*${GIVEN}`))
+  })
+
   it("shows only what it is given: no variable, no home, no temporary file of others, no service, no network, no process, no terminal", () => {
     const [shown, hidden] = [folder(), folder()]
     put(shown, { a: "A" })
@@ -273,7 +288,8 @@ describe("the wall", () => {
       const fd = openSync(file, "r+")
       try {
         const fds = Array.from({ length: Math.max(...numbers) - 2 }, (_, i) => (numbers.includes(i + 3) ? fd : "ignore" as const))
-        const { exit, output } = runWith({ path: process.execPath, args: ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", code, OPEN], env: ENV as Record<string, string> }, fds)
+        // It has these numbers alone, without what the runner of the tests was started with.
+        const { exit, output } = withNothingElse(fds, (alone) => runWith({ path: process.execPath, args: ["--no-warnings", "--experimental-strip-types", "--input-type=module", "-e", code, OPEN], env: ENV as Record<string, string> }, alone))
         const forgotten = output.split("\n")[0]
         // One who hands it on all the same has no wall.
         expect(forgotten).toMatch(/^the system refused it \(exit code 255\): the program behind the wall would get descriptor (?:20|1234) of the caller$/)
@@ -349,14 +365,16 @@ describe("the wall", () => {
     const cases: readonly (readonly [string, string])[] = [
       ["echo not allowed >&2; exit 1", "the system refused it (exit code 1): not allowed"],
       ["exit 0", "the system refused it (exit code 0)"],
-      // It starts the program with no wall at all.
-      ['while [ "$1" != -- ]; do shift; done; shift; exec "$@"', "a folder that is only read could be written behind it"],
+      // It starts the program with no wall at all: what was open for `bwrap` is seen first. Then `bwrap` closes that, and shows all of the machine.
+      ['while [ "$1" != -- ]; do shift; done; shift; exec "$@"', "behind the wall descriptor "],
+      [`exec 8</dev/null 9<&-; exec ${real} --dev-bind / / "$@"`, "a folder that is only read could be written behind it"],
       [edited("s/^--ro-bind$/--bind/"), "a folder that is only read could be written behind it"],
       [edited("/^--unshare-all$/d"), "--as-pid-1 requires --unshare-pid"],
       [edited("/^--unshare-all$/d; /^--as-pid-1$/d"), "the program behind it is not in a namespace of its own (net)"],
       [edited("/^--as-pid-1$/d"), "the program behind it is not the first process there"],
       [`exec ${real} --share-net "$@"`, "is not in a namespace of its own"],
-      [edited("/^--seccomp$/,/^9$/d"), "the calls to the keyrings of the kernel are not refused behind it"],
+      [edited("/^--seccomp$/,/^9$/d"), "behind the wall descriptor 9 is open: "],
+      [`exec 9<&-; ${edited("/^--seccomp$/,/^9$/d")}`, "the calls to the keyrings of the kernel are not refused behind it"],
     ]
     const reads = folder()
     for (const [script, reason] of cases) {
@@ -408,7 +426,7 @@ describe("the wall", () => {
     }
     const [refuses, allows] = [ours(), filterFile([ALLOW])]
     expect([refuses, allows].map(wallUnder)).toEqual(["a wall", "a wall"])
-    instead(edited("/^--seccomp$/,/^9$/d"))
+    instead(`exec 9<&-; ${edited("/^--seccomp$/,/^9$/d")}`)
     expect([refuses, allows].map(wallUnder)).toEqual(["a wall", "the calls to the keyrings of the kernel are not refused behind it (add_key)"])
   })
 
@@ -492,14 +510,11 @@ describe("the wall", () => {
     ;(wall as Wall).close()
   })
 
-  it.each([
-    ["whose calls the filter does not know", "riscv64", "its filter of calls knows x86-64 and AArch64, and this is riscv64"],
-    ["where the programs of the trial were never run", "arm64", "the programs that try its filter of calls were never run on a machine like this one (arm64), so nothing shows that it holds here"],
-  ])("is none on a machine %s", (_, machine, reason) => {
+  it("is none on a machine whose calls the filter does not know", () => {
     const real = Object.getOwnPropertyDescriptor(process, "arch")!
-    Object.defineProperty(process, "arch", { ...real, value: machine })
+    Object.defineProperty(process, "arch", { ...real, value: "riscv64" })
     try {
-      expect(openWall({ reads: [], run: () => expect.unreachable() })).toEqual({ reason })
+      expect(openWall({ reads: [], run: () => expect.unreachable() })).toEqual({ reason: "its filter of calls knows x86-64 and AArch64, and this is riscv64" })
     } finally {
       Object.defineProperty(process, "arch", real)
     }

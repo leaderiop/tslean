@@ -236,11 +236,11 @@ its own for users, files, processes, network, messages and the name of the host.
   generated library or of the repository.
 - It has no variable of the run, a home folder of its own, no network, no `/run`
   with the services of the system and of the user, and no key of the kernel's
-  keyrings. When the call ends by itself, all its processes have ended. When it is cut
-  short (the run is interrupted or killed, or the bound of `--lake-timeout` expires), the code can
-  go on until it ends by itself (T-P6-816): **on Ubuntu 26.04 at any time**, and on Fedora 44
-  when that happens while the wall is being made. It is still behind the wall, and can write
-  only the folder of that run, from which nothing is kept and which no other run reads.
+  keyrings. Nothing that the one who starts `verify` has open is open there: it finds an empty
+  input and the two outputs that `verify` reads, and where anything else is open it is not started.
+- When the call ends, all its processes end, also when the run is interrupted or killed or the bound
+  of `--lake-timeout` expires (T-P6-816). The wall is made in an outer namespace, whose first
+  process waits for the end of a pipe that only the call holds; the system closes it however the call dies.
 - The kernel audit and the introspection (§3) read the compiled files behind the
   same wall, where they find of each package its settings, its `.lake` and its libraries.
 
@@ -256,10 +256,8 @@ be answered with "not permitted" (T-P6-575). Whose filter refuses it does not
 matter, so a container that forbids these calls is as good as our own filter; a
 kernel without the table of the 32-bit x86 stops the program, and that holds too when
 the program said just before that it is at its call. On
-another machine than x86-64 there is no wall. For AArch64 the filter and the
-programs are written, but the programs were never run on such a machine, only read
-with a disassembler; so nothing shows that the trial works there, and it has no wall
-until somebody has run it. A 32-bit program is not tried; our filter refuses its calls. When one answer is not the right one
+AArch64 there is one table. These programs were run on both machines; on any other there is no wall.
+A 32-bit program is not tried; our filter refuses its calls. When one answer is not the right one
 there is no wall, and the build step fails with the reason; no code of the
 library runs. This is the case on every system but Linux (T-P6-550).
 
