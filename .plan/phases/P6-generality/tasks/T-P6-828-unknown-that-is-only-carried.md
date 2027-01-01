@@ -16,6 +16,8 @@ touches:
   - "packages/front/src/lower/unknown-uses.ts"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/adapters/effect-types.ts"
+  - "packages/drt/src/effect.ts"
+  - "packages/drt/test/effect-cause.test.ts"
   - "packages/front/test/unknown-carried.test.ts"
   - "packages/front/test/fixtures/unknown-carried/**"
   - "packages/translate/test/unknown-carried.test.ts"
@@ -37,18 +39,35 @@ ccr: CCR-EL-841
 
 # T-P6-828 — An `unknown` that is only carried
 
-> **Filed 2027-01-01** by obj-O7, on the order of the coordinator. A new feature, no finding. **No code before the coordinator has accepted the rule.**
+> **Filed 2027-01-01** by obj-O7, on the order of the coordinator. A new feature, no finding.
 
 ## Goal
 T-P0-46 lets a field of a plain record of the program carry an `unknown`. The same holds for a field of a data class, a field of a generic instance, and a constant whose type holds one. Handing the value to an operation that looks at it (`String(v)`, `JSON.stringify(v)`, `Number.isFinite(v)`) stays refused.
 
-## The rule must answer
-What Lean knows of such a value; equality of objects that hold one, `Equal.equals` included; what comes out when it is encoded, thrown or written; a mutable object behind it that somebody changes, and whether a getter or a proxy behind it can run when it is only moved; `cause` of `Error`; how drt draws such values.
+## The rule (accepted by the coordinator on 2027-01-01, with the three conditions below)
+An `unknown` may stand in a field of a data class, in a field of a generic instance, and in the type of a constant. There it may be stored, read, passed and returned, as in a plain record (T-P0-46). Nothing else is new.
+
+1. **What Lean knows.** The one carrier `TsLean.Unknown` (H-14), no second opaque type. A `Date`, a function or an instance is only `other` with its `typeof`, so two different Dates are one value in Lean. The spec says that equality in a theorem is no identity in JavaScript.
+2. **Equality.** `===` of two such values or objects stays `TSL-E303`, and `Equal.equals` stays refused. Effect compares deeply: two Dates of the same time are equal to it.
+3. **Encoded, thrown, written.** The oracle writes plain data by its typed form. Any other value has no form: the run is refused and never counted as equal. `throw` and `JSON.stringify` of such an object stay refused, and so does an encoding by a schema (`Schema.Defect` makes `{name, message}` of an `Error`).
+4. **A mutable object behind it.** A write in the same function after storing stays refused (`TSL-E313`, `TSL-E314`), with rows. A write from outside or by a callback is the assumption `a:unwritten`.
+5. **Getter and proxy.** Moving the value runs none: on 4.0.0-rc.117, 4.1.2 and 4.2.3 a getter behind it ran 0 times and a proxy saw no trap, construction included.
+6. **Constants.** At the `unknown` place itself only a primitive, `null` or `undefined`; an object or a function there is refused, since it could be module state that nobody sees. `const NO_CHILDREN: readonly Trace[] = []` holds no such value and is accepted.
+7. **`cause` of an error class.** On all three releases it is not enumerable when it is truthy, and is when it is falsy. So `{...e}`, a rest, `Object.keys(e)` and `JSON.stringify(e)` differ from the record: refused today for a typed `cause`, and each gets a row for `unknown`. Reading `e.cause` is right. A data class that is no error has an ordinary `cause`.
+8. **drt.** It draws nested plain data, NaN and -0 included, but no Date, function or instance: those get rows by hand in Node, where the same object must come back.
+
+Handing the value to `String(v)`, `JSON.stringify(v)`, `Number.isFinite(v)` and the like stays refused.
+
+## Conditions of the coordinator, which the reviewer checks too
+1. **One carrier is sound only when no accepted operation can tell apart two values that Lean holds for one** (two Dates, two functions, two instances). That is a rule in the spec. List every operation that is accepted today on `TsLean.Unknown` or on something that holds it: `typeof`, comparisons with `null`, `undefined` and literals, narrowing, `in`, `instanceof`, `Array.isArray`, `switch`, truthiness, spread, and what else there is. Each gets a row with two different values of the same kind in Node. One that can tell them apart is refused, or is a fault of today and goes to the coordinator at once.
+2. **The repair of drt comes first**, with a row that is red before: `packages/drt/src/effect.ts#asRecords` copies an error instance by `Object.keys` and loses a truthy `cause`; it must read the declared fields. Say whether any program accepted today was compared as equal although only `cause` differed. Run the rows with an error and a typed `cause` again after the repair, and report the result even when nothing changes.
+3. **`a:unwritten` appears in the report of every program that carries such a value and whose theorem speaks about its contents.** A row for it.
 
 ## Estimate, to be compared in the handoff
 51 declarations of 995 in qadi's core, 31 of them types (T-P15-03). None in the outside projects.
 
 ## Instructions
-1. The handoff gives the new number of qadi and says what was wrong in the estimate.
+1. T-P6-827 comes first.
+2. The handoff gives the new number of qadi and says what was wrong in the estimate.
 
 ## Handoff
