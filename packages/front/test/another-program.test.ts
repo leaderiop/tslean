@@ -215,6 +215,23 @@ describe("a comment on a line of its own, without an assertion", () => {
   })
 })
 
+it.each<[string, number]>([["es2016", 50], ["es2017", 20], ["es2018", 0], ["es2022", 0]])("an `await` in the computed name of a method, for the target %s", (target, least) => {
+  const AROUND: ReadonlyArray<(text: string) => string> = [
+    (text) => `export async function h(): Promise<any> { return ${text} }`, (text) => `export async function* h(): any { const r = ${text}; yield r }`, (text) => `export const h = async (): Promise<any> => ${text}`, (text) => `export async function h(): Promise<any> { return await (async () => ${text})() }`,
+    (text) => `export const h = { async m(): Promise<any> { return ${text} } }.m`,
+  ]
+  const METHODS = ["", "async ", "*", "async *", "get "]
+  const programs = AROUND.flatMap((around) => ["x", "await x", "'a' + (await x)", "await (async () => await x)()"].flatMap((name) => [
+    ...METHODS.flatMap((kind) => [`Object.keys({ ${kind}[${name}]() { return 1 as any } }).join()`, `Object.getOwnPropertyNames(class { static ${kind}[${name}]() { return 1 as any } }).sort().join()`]),
+    `Object.keys(Object.getOwnPropertyDescriptors(class { static accessor [${name}] = 1 })).sort().join()`,
+    `Object.keys({ [${name}]: 1 }).join()`, `Object.keys({ [${name}]: async () => await x }).join()`, `Object.keys({ async *m() { await x; yield 1 } }).join() + (${name})`,
+  ]).map(around))
+  const { missed, refused, others } = differences(programs, { target })
+  expect({ missed, refused }).toEqual({ missed: [], refused: [] })
+  if (least === 0) expect(others).toBe(0)
+  else expect(others).toBeGreaterThan(least)
+})
+
 /** This asks the compiler and no list of ours: a comment stands in each gap of each program, and whatever makes the line of a word end before its value
  * in the JavaScript has to be refused. A new version of TypeScript is asked the same. */
 describe("no word of the JavaScript ends its line before its value", () => {

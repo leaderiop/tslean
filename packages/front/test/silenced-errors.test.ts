@@ -161,6 +161,8 @@ const NOT_LOADED: readonly (readonly [code: number, text: string])[] = [
   [1548, "switch (1 as number) { case 1: await using a = null }"],
   [18011, "class K { #a = 1; m() { delete this.#a } }"],
   [18012, "class K { #constructor = 1 }"],
+  [1451, "class K { #a = 1; m() { return #a } }"],
+  [5076, "const k = (1 as any) ?? 2 || 3"],
   [18013, "class K { #a = 1 } new K().#a"],
   [18016, "f.#a"],
   [18024, "enum E { #a = 1 }"],

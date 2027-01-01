@@ -52,7 +52,7 @@ describe("a form that the compiler leaves and Node does not read: the project is
   const DECORATED = ["a decorator", LOWER] as const
   const ACCESSOR = ["an accessor field", LOWER] as const
   const AWAIT = ["the name `await` in a module", "Give it another name."] as const
-  const STRICT = ["a class, an enum, a namespace or an `import … =` with the name `eval` or `arguments`", "Give it another name."] as const
+  const STRICT = ["a class, an enum, a namespace or an import with the name `eval` or `arguments`", "Give it another name."] as const
   const HALF = ["a name of an export with half a pair of units", "Give the export another name."] as const
   const PRIVATE = ["a private name in a destructuring pattern", "Read the field by itself: `const y = o.#x`."] as const
   const BODY = ["a function or a class that is the whole body of an `if` or a loop", "Put braces around it."] as const

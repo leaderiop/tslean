@@ -3,7 +3,7 @@ import { pushAll } from "@ts-lean/tsir"
 import { fieldsDefined } from "./compiler-options.ts"
 import { hasValue } from "./declared-twice.ts"
 import { exactLiteralText } from "./literal-text.ts"
-import { hasModifier, isFunctionLike, isWrapper, same, standsFirst, textOf } from "./lower/syntax-shape.ts"
+import { hasModifier, isDeclaredName, isFunctionLike, isWrapper, same, standsFirst, textOf } from "./lower/syntax-shape.ts"
 import type { Node, SourceFile } from "./tsapi.ts"
 import { SyntaxKind, bindingKind, isTypeNode } from "./tsapi.ts"
 
@@ -24,13 +24,20 @@ export interface UnreadSyntax {
   readonly isOther?: true
 }
 
-type Options = { readonly target?: number; readonly experimentalDecorators?: boolean; readonly removeComments?: boolean }
+type Options = { readonly target?: number; readonly experimentalDecorators?: boolean; readonly removeComments?: boolean; readonly verbatimModuleSyntax?: boolean }
+
+/** How the file runs. */
+interface Runs {
+  /** Node reads the file, or what the compiler makes of it, as an ES module. */
+  readonly isEsModule: boolean
+  /** The compiler keeps an import that nothing uses. */
+  readonly keepsImports: boolean
+}
 
 interface Form extends Omit<UnreadSyntax, "node"> {
   /** The text that every use of the form holds. */
   readonly text: RegExp
-  /** @param isEsModule Node reads the file, or what the compiler makes of it, as an ES module. */
-  readonly is: (node: Node, isEsModule: boolean, options: Options) => boolean
+  readonly is: (node: Node, file: Runs, options: Options) => boolean
   /** The compiler leaves the form in the JavaScript. */
   readonly stays: (options: Options) => boolean
 }
@@ -42,6 +49,7 @@ export function isErased(node: Node): boolean {
   // What a class extends is a value, and a type node for the API.
   if ((isTypeNode(node) && node.kind !== SyntaxKind.ExpressionWithTypeArguments) || node.kind === SyntaxKind.InterfaceDeclaration || node.kind === SyntaxKind.TypeAliasDeclaration || hasModifier(node, SyntaxKind.DeclareKeyword)) return true
   if (isFunctionLike(node)) return (node as Node & { readonly body?: Node }).body === undefined
+  if (node.kind === SyntaxKind.HeritageClause) return (node as Node & { readonly token: SyntaxKind }).token === SyntaxKind.ImplementsKeyword
   // Asked of these alone: the API reads another flag of an object or a `new.target` under the same name.
   return IMPORT_OR_EXPORT.has(node.kind) && (node as Node & { readonly isTypeOnly?: boolean }).isTypeOnly === true
 }
@@ -71,8 +79,9 @@ function boundName(node: Node): string | undefined {
 }
 const CLASSES: readonly SyntaxKind[] = [SyntaxKind.ClassDeclaration, SyntaxKind.ClassExpression]
 const OBJECTS: readonly SyntaxKind[] = [...CLASSES, SyntaxKind.EnumDeclaration, SyntaxKind.ModuleDeclaration, SyntaxKind.ImportEqualsDeclaration]
+const IMPORTS: readonly SyntaxKind[] = [SyntaxKind.ImportClause, SyntaxKind.ImportSpecifier, SyntaxKind.NamespaceImport]
 const BINDS: ReadonlySet<SyntaxKind> = new Set([
-  ...OBJECTS, SyntaxKind.Parameter, SyntaxKind.VariableDeclaration, SyntaxKind.BindingElement, SyntaxKind.FunctionDeclaration, SyntaxKind.FunctionExpression,
+  ...OBJECTS, ...IMPORTS, SyntaxKind.Parameter, SyntaxKind.VariableDeclaration, SyntaxKind.BindingElement, SyntaxKind.FunctionDeclaration, SyntaxKind.FunctionExpression,
 ])
 /** What strict code cannot bind, and the code of a class, of an ES module and of `strict` is strict. */
 const OF_STRICT_CODE: ReadonlySet<string> = new Set(["eval", "arguments"])
@@ -83,7 +92,31 @@ const BODIES: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.IfStatement, SyntaxKind.WhileStatement, SyntaxKind.DoStatement, SyntaxKind.ForStatement, SyntaxKind.ForInStatement, SyntaxKind.ForOfStatement,
 ])
 
+/** Whether the JavaScript of `file` names `name`. Without that the compiler drops the import of it. */
+function isUsed(name: string, file: SourceFile): boolean {
+  return firstOf(file, /\b(?:eval|arguments)\b|\\u/, (node) => {
+    if (node.kind !== SyntaxKind.Identifier || textOf(node) !== name) return false
+    const { parent } = node
+    if (parent.kind === SyntaxKind.ShorthandPropertyAssignment) return true
+    if (same((parent as Node & { readonly label?: Node }).label, node)) return false
+    if (parent.kind !== SyntaxKind.ExportSpecifier) return !isDeclaredName(node)
+    const { propertyName, name: exported } = parent as Node & { readonly propertyName?: Node; readonly name: Node }
+    return same(propertyName ?? exported, node) && (parent.parent.parent as Node & { readonly moduleSpecifier?: Node }).moduleSpecifier === undefined
+  }) !== undefined
+}
+
 type Holder = Node & { readonly expression: Node }
+type ArrayLike = Node & { readonly elements: readonly Node[] }
+type ObjectLike = Node & { readonly properties: readonly Node[] }
+
+/** No comma follows the rest of a pattern. That the rest is the last one is TS2462. */
+function isRestLast(pattern: Node): boolean {
+  const list = pattern.kind === SyntaxKind.ObjectLiteralExpression ? (pattern as ObjectLike).properties : (pattern as ArrayLike).elements
+  const last = list[list.length - 1]
+  return last === undefined || !isRest(last) || !/^(?:\s|\/\/.*|\/\*[^]*?\*\/)*,/.test((pattern.getSourceFile() as SourceFile).text.slice(last.end, pattern.end))
+}
+const isRest = (node: Node): boolean => node.kind === SyntaxKind.SpreadElement || node.kind === SyntaxKind.SpreadAssignment || (node.kind === SyntaxKind.BindingElement && (node as Node & { readonly dotDotDotToken?: Node }).dotDotDotToken !== undefined)
+const PATTERNS: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ArrayBindingPattern, SyntaxKind.ObjectBindingPattern])
 
 /** The compiler drops the parentheses that stand directly around an assertion with it. */
 function staysInJavaScript(wrapper: Node): boolean {
@@ -125,18 +158,22 @@ function commentsBefore(node: Node): string | undefined {
     const { type, expression } = node as Holder & { readonly type?: Node }
     if (node.kind !== SyntaxKind.ParenthesizedExpression && node.kind !== SyntaxKind.TypeAssertionExpression) continue
     const between = text.slice(type?.end ?? node.getStart() + 1, expression.getStart())
-    if (between.replace(/\/\*[^]*?\*\//g, "").includes("//")) return undefined
+    if (hasLineComment(between)) return undefined
     comments += between
   }
   return comments
 }
+
+/** What is between two tokens has a comment of several lines, or one with `//`. */
+const OF_LINES = /\/\*(?:(?!\*\/)[^\n\r\u2028\u2029])*[\n\r\u2028\u2029]/
+const hasLineComment = (between: string): boolean => between.replace(/\/\*[^]*?\*\//g, "").includes("//")
 
 /** A comment of several lines that stands first in parentheses which the compiler drops. `return`, `yield` and `throw` take nothing from the line after it. */
 function startsOnNextLine(expression: Node): boolean {
   for (let at = expression; ; ) {
     const comments = commentsBefore(at)
     if (comments === undefined) return false
-    if (/\/\*(?:(?!\*\/)[^\n\r\u2028\u2029])*[\n\r\u2028\u2029]/.test(comments)) return true
+    if (OF_LINES.test(comments)) return true
     const { node, isInParentheses } = withoutTypes(at)
     const first: Node | undefined = isInParentheses ? undefined : node.forEachChild((child) => child)
     if (first === undefined || !standsFirst(first, node)) return false
@@ -180,10 +217,36 @@ function behindAWordOfTheLine(node: Node, { target = Infinity }: Options): Node 
   }
 }
 function isInAsyncGenerator(node: Node): boolean {
-  let at = node.parent
-  while (!isFunctionLike(at) && at.parent !== undefined) at = at.parent
-  return hasModifier(at, SyntaxKind.AsyncKeyword) && (at as Node & { readonly asteriskToken?: Node }).asteriskToken !== undefined
+  let at = node
+  while (!belongsTo(at, at.parent) && at.parent.parent !== undefined) at = at.parent
+  return isAsyncGenerator(at.parent)
 }
+const isAsyncGenerator = (node: Node): boolean => hasModifier(node, SyntaxKind.AsyncKeyword) && (node as Node & { readonly asteriskToken?: Node }).asteriskToken !== undefined
+
+/** An `await` in the computed name of a method, which the compiler rewrites as if it stood in the method, and below es2017 one in what a class
+ * outside of a function extends. An `accessor` becomes two methods. */
+function isAwaitOfName(node: Node, { target = Infinity }: Options): boolean {
+  if (node.kind !== SyntaxKind.AwaitExpression || target >= ES2018) return false
+  const isMethod = (whole: Node): boolean => isFunctionLike(whole) || (whole.kind === SyntaxKind.PropertyDeclaration && hasModifier(whole, SyntaxKind.AccessorKeyword))
+  let at = node
+  while (at.parent !== undefined && !isMethod(at.parent)) at = at.parent
+  if (at.parent === undefined) return target < ES2017 && isExtended(node)
+  if (at.kind !== SyntaxKind.ComputedPropertyName || !same((at.parent as Node & { readonly name?: Node }).name, at)) return false
+  const [isInner, isOuter] = [isAsyncGenerator(at.parent), isInAsyncGenerator(node)]
+  if (!isInFunction(node)) return isInner || (target < ES2017 && isExtended(node))
+  return target < ES2017 ? !(isInner && isOuter) : isInner !== isOuter
+}
+function isInFunction(node: Node): boolean {
+  for (let at = node; at.parent !== undefined; at = at.parent) if (belongsTo(at, at.parent)) return true
+  return false
+}
+function isExtended(node: Node): boolean {
+  for (let at: Node | undefined = node; at !== undefined; at = at.parent) if (at.kind === SyntaxKind.HeritageClause) return true
+  return false
+}
+
+/** Whether `part` runs in the function `whole`: the name of a method is computed around it. */
+const belongsTo = (part: Node, whole: Node): boolean => isFunctionLike(whole) && part.kind !== SyntaxKind.Decorator && !(part.kind === SyntaxKind.ComputedPropertyName && same((whole as Node & { readonly name?: Node }).name, part))
 
 /** A comment on a line of its own before the body of an arrow function without a block, or behind an `await`, a `delete` or a `class`. Where the compiler writes a
  * `return` or a `yield` there, or takes the `delete` away, the comment comes to stand behind such a word and ends its line, with no assertion anywhere. */
@@ -247,6 +310,162 @@ const WRITTEN_SINCE: ReadonlyMap<SyntaxKind, number> = new Map([
 ])
 const isOfAccessors = (node: Node): boolean => node.forEachChild((member) => hasModifier(member, SyntaxKind.AccessorKeyword) || undefined) === true
 
+/** The comments that begin on the line of what they follow. The compiler drops a line break and what comes after it. */
+const ENDS_THE_LINE = /^(?:[^\S\n\r\u2028\u2029]|\/\*(?:(?!\*\/)[^\n\r\u2028\u2029])*\*\/)*(?:\/\/|\/\*(?:(?!\*\/)[^\n\r\u2028\u2029])*[\n\r\u2028\u2029])/
+/** Within something else that it drops, it leaves each comment on its line. */
+const ENDS_A_LINE = /[\n\r\u2028\u2029][^]*\*\//
+
+/** A comment that stands last in parentheses which the compiler drops, and ends its line. `++` and `--` belong to nothing on the line before them. */
+function endsOnLineBefore(operand: Node): boolean {
+  const { text } = operand.getSourceFile() as SourceFile
+  for (let node = operand; isDropped(node) && !staysInJavaScript(node); node = (node as Holder).expression) {
+    if (node.kind !== SyntaxKind.ParenthesizedExpression) continue
+    const comments = text.slice((node as Holder).expression.end, node.end - 1)
+    if (ENDS_THE_LINE.test(comments) || (!same(node, operand) && (ENDS_A_LINE.test(comments) || hasLineComment(comments)))) return true
+  }
+  return false
+}
+
+/** An `in` that loses its parentheses and then stands by itself in the first part of a `for`, which would be a `for … in`. */
+function isBareIn(node: Node, { target = Infinity }: Options): boolean {
+  if (node.kind !== SyntaxKind.BinaryExpression || (node as Binary).operatorToken.kind !== SyntaxKind.InKeyword) return false
+  let at = node
+  // The compiler writes `yield` for an `await`, with parentheses of its own beside all but these.
+  let isYield = false
+  for (;;) {
+    const { parent } = at
+    if (isWrapper(parent)) {
+      if (staysInJavaScript(parent)) return false
+    } else {
+      switch (parent.kind) {
+        case SyntaxKind.ForStatement:
+          return same((parent as Node & { readonly initializer?: Node }).initializer, at)
+        case SyntaxKind.VariableDeclaration:
+        case SyntaxKind.VariableDeclarationList:
+        case SyntaxKind.YieldExpression:
+          break
+        case SyntaxKind.AwaitExpression:
+          if (target >= ES2017 || isInAsyncGenerator(parent)) return false
+          isYield = true
+          break
+        case SyntaxKind.ArrowFunction:
+          if (!same((parent as Node & { readonly body: Node }).body, at) || (target < ES2017 && hasModifier(parent, SyntaxKind.AsyncKeyword))) return false
+          break
+        case SyntaxKind.ConditionalExpression:
+          if (same((parent as Node & { readonly whenTrue: Node }).whenTrue, at) || (isYield && same((parent as Node & { readonly condition: Node }).condition, at))) return false
+          break
+        case SyntaxKind.BinaryExpression: {
+          // The compiler sets parentheses where the other operator binds more closely.
+          const { left, operatorToken: { kind } } = parent as Binary
+          if (CLOSER.has(kind) || (RELATIONS.has(kind) && !same(left, at)) || (isYield && !isAssignment(kind) && kind !== SyntaxKind.CommaToken)) return false
+          break
+        }
+        default:
+          return false
+      }
+    }
+    at = parent
+  }
+}
+const isAssignment = (kind: SyntaxKind): boolean => kind >= SyntaxKind.FirstAssignment && kind <= SyntaxKind.LastAssignment
+const RELATIONS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.LessThanToken, SyntaxKind.GreaterThanToken, SyntaxKind.LessThanEqualsToken, SyntaxKind.GreaterThanEqualsToken, SyntaxKind.InKeyword, SyntaxKind.InstanceOfKeyword,
+])
+const CLOSER: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.LessThanLessThanToken,
+  SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
+])
+
+/** `for (async of …)`, without `await`: JavaScript expects an arrow function there. TypeScript says it only outside an async function. */
+function isAsyncOf(node: Node): boolean {
+  if (node.kind !== SyntaxKind.ForOfStatement) return false
+  const { initializer, awaitModifier } = node as Node & { readonly initializer: Node; readonly awaitModifier?: Node }
+  const { node: written, isInParentheses } = withoutTypes(initializer)
+  return awaitModifier === undefined && !isInParentheses && written.kind === SyntaxKind.Identifier && (written.getSourceFile() as SourceFile).text.slice(written.getStart(), written.end) === "async"
+}
+
+/** `("use strict" as T)` among the first statements of a function, where the compiler makes a directive of it. JavaScript takes none beside a default
+ * value, a pattern or a rest among the parameters. */
+function isStrictOfManyForms(node: Node): boolean {
+  if (node.kind !== SyntaxKind.ExpressionStatement || !isText(node, /^.use strict.$/) || (node as Holder).expression.kind === SyntaxKind.StringLiteral) return false
+  const of = node.parent.parent as (Node & { readonly parameters?: readonly Parameter[] }) | undefined
+  const { statements } = node.parent as Node & { readonly statements?: readonly Node[] }
+  if (statements === undefined || of === undefined || !isFunctionLike(of) || of.parameters!.every(({ name, initializer, dotDotDotToken }) => name.kind === SyntaxKind.Identifier && initializer === undefined && dotDotDotToken === undefined)) return false
+  return statements.slice(0, statements.findIndex((each) => same(each, node))).every((each) => each.kind === SyntaxKind.ExpressionStatement && isText(each, /^/))
+}
+type Parameter = Node & { readonly name: Node; readonly initializer?: Node; readonly dotDotDotToken?: Node }
+/** Whether a statement is a text that `is` takes, once the types are gone. */
+function isText(statement: Node, is: RegExp): boolean {
+  const { node, isInParentheses } = withoutTypes((statement as Holder).expression)
+  return !isInParentheses && node.kind === SyntaxKind.StringLiteral && is.test((node.getSourceFile() as SourceFile).text.slice(node.getStart(), node.end))
+}
+
+/** `arguments` in a field or a static block of a class, where no function gives it. */
+function isArgumentsOfClass(node: Node, options: Options): boolean {
+  if (node.kind !== SyntaxKind.Identifier || textOf(node) !== "arguments" || (isDeclaredName(node) && node.parent.kind !== SyntaxKind.ShorthandPropertyAssignment)) return false
+  for (let at = node; at.parent !== undefined; at = at.parent) {
+    const { parent } = at
+    // The compiler puts the decorators of a member into a static block.
+    if (parent.kind === SyntaxKind.ClassStaticBlockDeclaration || (at.kind === SyntaxKind.Decorator && options.experimentalDecorators !== true && !isClass(parent))) return true
+    if (parent.kind === SyntaxKind.PropertyDeclaration) {
+      const { initializer, name } = parent as Node & { readonly initializer?: Node; readonly name: Node }
+      // Without fields of its own the compiler sets a public one in the constructor, and the computed name of a field in a static block.
+      const isMoved = fieldsDefined(options) === false
+      if (same(initializer, at)) return !isMoved || name.kind === SyntaxKind.PrivateIdentifier || hasModifier(parent, SyntaxKind.StaticKeyword) || hasModifier(parent, SyntaxKind.AccessorKeyword)
+      if (isMoved && same(name, at)) return true
+    } else if (belongsTo(at, parent) && parent.kind !== SyntaxKind.ArrowFunction) return false
+  }
+  return false
+}
+
+/** An `await` or a `yield` that the compiler puts into a function of its own: a class with a decorator as a whole, an enum, a namespace. */
+function isInMadeFunction(node: Node, { experimentalDecorators }: Options): boolean {
+  if (node.kind !== SyntaxKind.AwaitExpression && node.kind !== SyntaxKind.YieldExpression && (node as Node & { readonly awaitModifier?: Node }).awaitModifier === undefined) return false
+  for (let at = node; at.parent !== undefined && !belongsTo(at, at.parent); at = at.parent) {
+    const { kind } = at.parent
+    if (kind === SyntaxKind.ModuleDeclaration || kind === SyntaxKind.EnumDeclaration || (experimentalDecorators !== true && isClass(at.parent) && isDecorated(at.parent))) return true
+  }
+  return false
+}
+const isClass = (node: Node): boolean => node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression
+const membersOf = (node: Node): readonly Node[] => (node as Node & { readonly members: readonly Node[] }).members
+const hasCode = (member: Node): boolean => !isErased(member) && !hasModifier(member, SyntaxKind.AbstractKeyword)
+const isDecorated = (node: Node): boolean => hasDecorator(node) || membersOf(node).some((member) => hasCode(member) && hasDecorator(member))
+
+/** `export default class` without a name, with a member for which the compiler uses a name of its own. It writes that name where the class has a
+ * decorator, and where no member has one only for a static field or a static block that it sets below the class. */
+function isDefaultWithoutName(node: Node, options: Options): boolean {
+  const { target = Infinity, experimentalDecorators } = options
+  if (node.kind !== SyntaxKind.ClassDeclaration || (node as Node & { readonly name?: Node }).name !== undefined) return false
+  const members = membersOf(node)
+  // The older decorators can stand at a parameter and at a field without code, and take no private name.
+  const isOlder = experimentalDecorators === true
+  const atParameter = ({ parameters }: Node & { readonly parameters?: readonly Node[] }): boolean => isOlder && parameters?.some(hasDecorator) === true
+  if (hasDecorator(node) || members.some((member) => member.kind === SyntaxKind.Constructor && atParameter(member))) return false
+  const isPrivate = ({ name }: Node & { readonly name?: Node }): boolean => name?.kind === SyntaxKind.PrivateIdentifier
+  const isStatic = (member: Node): boolean => hasModifier(member, SyntaxKind.StaticKeyword)
+  const isAccessor = (member: Node): boolean => hasModifier(member, SyntaxKind.AccessorKeyword)
+  const isProperty = ({ kind }: Node): boolean => kind === SyntaxKind.PropertyDeclaration
+  const hasMember = isOlder ? members.some((member) => !isPrivate(member) && (hasDecorator(member) || atParameter(member))) : isDecorated(node)
+  const isDefined = fieldsDefined(options) ?? target >= ES2022
+  const written = members.filter(hasCode)
+  if (target >= ES2022) return isDefined && !hasMember && written.some((member) => isStatic(member) && isAccessor(member))
+  if (hasMember) return written.some((member) => isPrivate(member) || isAccessor(member))
+  if (written.some((member) => member.kind === SyntaxKind.ClassStaticBlockDeclaration || (isStatic(member) && isProperty(member)))) return false
+  return written.some((member) => {
+    const { name, initializer } = member as Node & { readonly name?: Node; readonly initializer?: Node }
+    if (isPrivate(member) || !isProperty(member)) return isPrivate(member)
+    return name!.kind === SyntaxKind.ComputedPropertyName ? (isDefined || initializer !== undefined) && !isAccessor(member) && !isInline((name as Holder).expression) : isAccessor(member)
+  })
+}
+const hasDecorator = (node: Node): boolean => (node as Node & { readonly modifiers?: readonly Node[] }).modifiers?.some(({ kind }) => kind === SyntaxKind.Decorator) === true
+/** A computed name that the compiler writes twice without a variable. */
+function isInline(name: Node): boolean {
+  const { node, isInParentheses } = withoutTypes(name)
+  return !isInParentheses && INLINE.has(node.kind)
+}
+const INLINE: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.StringLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NullKeyword])
+
 /** A class that is no declaration in the source and stands first in a statement of the JavaScript, where the compiler sets no parentheses. */
 function isClassFirst(node: Node): boolean {
   if (node.kind !== SyntaxKind.ClassExpression) return false
@@ -259,11 +478,81 @@ function isClassFirst(node: Node): boolean {
   return true
 }
 
+/** ECMA-262 §13.15.1 and §13.15.5.1: whether JavaScript writes to `written`, which is a pattern only where `takesPattern`. */
+function isTarget(written: Node, takesPattern: boolean): boolean {
+  const { node, isInParentheses } = withoutTypes(written)
+  switch (node.kind) {
+    case SyntaxKind.Identifier:
+      return !OF_STRICT_CODE.has(textOf(node)!)
+    case SyntaxKind.PropertyAccessExpression:
+    case SyntaxKind.ElementAccessExpression:
+      return !isInOptionalChain(node)
+    case SyntaxKind.ArrayLiteralExpression:
+      return takesPattern && !isInParentheses && isRestLast(node) && (node as ArrayLike).elements.every(isElementTarget)
+    case SyntaxKind.ObjectLiteralExpression:
+      return takesPattern && !isInParentheses && isRestLast(node) && (node as ObjectLike).properties.every(isPropertyTarget)
+    default:
+      return false
+  }
+}
+
+const isElementTarget = (node: Node): boolean =>
+  node.kind === SyntaxKind.OmittedExpression || isTarget(node.kind === SyntaxKind.SpreadElement ? (node as Holder).expression : withoutDefault(node), true)
+
+function isPropertyTarget(node: Node): boolean {
+  switch (node.kind) {
+    case SyntaxKind.PropertyAssignment:
+      return isTarget(withoutDefault((node as Node & { readonly initializer: Node }).initializer), true)
+    case SyntaxKind.ShorthandPropertyAssignment:
+      return isTarget((node as Node & { readonly name: Node }).name, false)
+    case SyntaxKind.SpreadAssignment:
+      return isTarget((node as Holder).expression, false)
+    default:
+      return false
+  }
+}
+
+type Binary = Node & { readonly left: Node; readonly operatorToken: Node }
+/** `x` of `x = 1` in a pattern. */
+const withoutDefault = (node: Node): Node => (node.kind === SyntaxKind.BinaryExpression && (node as Binary).operatorToken.kind === SyntaxKind.EqualsToken ? (node as Binary).left : node)
+
 function isInOptionalChain(link: Node): boolean {
   for (let at = link; CHAIN.has(at.kind); at = (at as Holder).expression) if ((at as Node & { readonly questionDotToken?: Node }).questionDotToken !== undefined) return true
   return false
 }
 const CHAIN: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.PropertyAccessExpression, SyntaxKind.ElementAccessExpression, SyntaxKind.CallExpression, SyntaxKind.NonNullExpression])
+
+/** Node reads a write to a call, as browsers do, and throws when it runs: not in a pattern, and not with `&&=`, `||=` and `??=`. */
+function isCall(written: Node): boolean {
+  const { node } = withoutTypes(written)
+  return node.kind === SyntaxKind.CallExpression && !isInOptionalChain(node) && !NOT_CALLED.has((node as Holder).expression.kind)
+}
+const NOT_CALLED: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.ImportKeyword, SyntaxKind.SuperKeyword])
+const LOGICAL: ReadonlySet<SyntaxKind> = new Set([SyntaxKind.AmpersandAmpersandEqualsToken, SyntaxKind.BarBarEqualsToken, SyntaxKind.QuestionQuestionEqualsToken])
+
+/** The operators that write, and the two words in the head of a loop. */
+const WRITES = /(?<![=!<>])=(?![=>])|(?:<<|>>)=|\+\+|--|\b(?:of|in)\b/
+
+function isBadWrite(node: Node): boolean {
+  switch (node.kind) {
+    case SyntaxKind.BinaryExpression: {
+      const { left, operatorToken: { kind } } = node as Binary
+      return isAssignment(kind) && !isTarget(left, kind === SyntaxKind.EqualsToken) && (LOGICAL.has(kind) || !isCall(left))
+    }
+    case SyntaxKind.PrefixUnaryExpression:
+    case SyntaxKind.PostfixUnaryExpression: {
+      const { operator, operand } = node as Node & { readonly operator: SyntaxKind; readonly operand: Node }
+      return (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) && !isTarget(operand, false) && !isCall(operand)
+    }
+    case SyntaxKind.ForInStatement:
+    case SyntaxKind.ForOfStatement: {
+      const { initializer } = node as Node & { readonly initializer: Node }
+      return initializer.kind !== SyntaxKind.VariableDeclarationList && !isTarget(initializer, true) && !isCall(initializer)
+    }
+    default:
+      return false
+  }
+}
 
 const FORMS: readonly Form[] = [
   {
@@ -292,14 +581,27 @@ const FORMS: readonly Form[] = [
     what: "the name `await` in a module",
     hint: "Give it another name.",
     text: /\bawait\b|\\u/,
-    is: (node, isEsModule) => isEsModule && (boundName(node) === "await" || (node.kind === SyntaxKind.LabeledStatement && textOf((node as Node & { readonly label: Node }).label) === "await")),
+    is: (node, { isEsModule }) => isEsModule && (boundName(node) === "await" || (node.kind === SyntaxKind.LabeledStatement && textOf((node as Node & { readonly label: Node }).label) === "await")),
     stays: always,
   },
   {
-    what: "a class, an enum, a namespace or an `import … =` with the name `eval` or `arguments`",
+    what: "a class, an enum, a namespace or an import with the name `eval` or `arguments`",
     hint: "Give it another name.",
     text: /\b(?:eval|arguments)\b|\\u/,
-    is: (node) => OBJECTS.includes(node.kind) && OF_STRICT_CODE.has(boundName(node)!),
+    is: (node, file) => {
+      if (!OF_STRICT_CODE.has(boundName(node)!)) return false
+      if (OBJECTS.includes(node.kind) && (node.kind !== SyntaxKind.ImportEqualsDeclaration || hasModifier(node, SyntaxKind.ExportKeyword))) return true
+      // CommonJS has a constant for `* as` alone.
+      const isKept = IMPORTS.includes(node.kind) ? file.isEsModule || node.kind === SyntaxKind.NamespaceImport : node.kind === SyntaxKind.ImportEqualsDeclaration
+      return isKept && (file.keepsImports || isUsed(boundName(node)!, node.getSourceFile()))
+    },
+    stays: always,
+  },
+  {
+    what: "a write to what JavaScript cannot write to",
+    hint: "Write to a variable, to a member without `?.`, or to a pattern without parentheses. `eval` and `arguments` are no variables.",
+    text: WRITES,
+    is: isBadWrite,
     stays: always,
   },
   {
@@ -328,6 +630,84 @@ const FORMS: readonly Form[] = [
     is: (node, _, options) => isPushedToTheNextLine(node, options),
     stays: ({ removeComments }) => removeComments !== true,
     isOther: true,
+  },
+  {
+    what: "an `await` in the computed name of a method, or for a target below es2017 in what a class outside of a function extends",
+    hint: "Give the value a name in a statement of its own before, in an async function.",
+    text: /\bawait\b/,
+    is: (node, _, options) => isAwaitOfName(node, options),
+    stays: always,
+    isOther: true,
+  },
+  {
+    what: "a comment of several lines under an assertion before `++` or `--`, which then stand on a line of their own",
+    hint: "Leave the assertion out, or put the comment above the statement.",
+    text: /\+\+|--/,
+    is: (node) => node.kind === SyntaxKind.PostfixUnaryExpression && endsOnLineBefore((node as Node & { readonly operand: Node }).operand),
+    stays: ({ removeComments }) => removeComments !== true,
+    isOther: true,
+  },
+  {
+    what: "an `in` under an assertion in the first part of a `for`",
+    hint: "Give the value a name above the loop.",
+    text: /\bin\b/,
+    is: (node, _, options) => isBareIn(node, options),
+    stays: always,
+  },
+  {
+    what: "a text \"use strict\" under an assertion, which becomes a directive, in a function with a default value, a pattern or a rest among its parameters",
+    hint: "Leave the statement out.",
+    text: /use strict/,
+    is: isStrictOfManyForms,
+    stays: always,
+  },
+  {
+    what: "the name `async` between `for (` and `of`",
+    hint: "Give the variable another name.",
+    text: /\basync\b/,
+    is: isAsyncOf,
+    stays: always,
+  },
+  {
+    what: "`arguments` in a field or a static block of a class",
+    hint: "Read it in the constructor.",
+    text: /\barguments\b|\\u/,
+    is: (node, _, options) => isArgumentsOfClass(node, options),
+    // For a lower target the compiler moves both into functions.
+    stays: ({ target = Infinity }) => target >= ES2022,
+  },
+  {
+    what: "an `await` or a `yield` in a class with a decorator, in an enum or in a namespace, which the compiler puts into a function of its own",
+    hint: "Give the value a name in a statement of its own before.",
+    text: /\b(?:await|yield)\b/,
+    is: (node, _, options) => isInMadeFunction(node, options),
+    stays: always,
+    isOther: true,
+  },
+  {
+    what: "a default class without a name, for which the compiler uses a name that it does not write",
+    hint: "Give the class a name.",
+    text: /\bdefault\b[^]*\bclass\b/,
+    is: (node, _, options) => isDefaultWithoutName(node, options),
+    stays: (options) => !isNewest(options),
+  },
+  {
+    what: "a comma behind the rest of a pattern",
+    hint: "Leave the comma out.",
+    text: /\.\.\./,
+    is: (node) => PATTERNS.has(node.kind) && !isRestLast(node),
+    stays: always,
+  },
+  {
+    what: "a `delete` of a variable or of a private field",
+    hint: "Delete a member with a public name.",
+    text: /\bdelete\b/,
+    is: (node) => {
+      if (node.kind !== SyntaxKind.DeleteExpression) return false
+      const { node: deleted } = withoutTypes((node as Holder).expression)
+      return deleted.kind === SyntaxKind.Identifier || (deleted as Node & { readonly name?: Node }).name?.kind === SyntaxKind.PrivateIdentifier
+    },
+    stays: always,
   },
   {
     what: "a class under an assertion at the start of a statement",
@@ -396,9 +776,10 @@ function isNewPattern(literal: string): boolean {
 
 /** The first use of each form in `file`, which is no declaration file. */
 export function unreadSyntax(file: SourceFile, options: object, isEsModule: boolean): ReadonlyArray<UnreadSyntax> {
+  const runs = { isEsModule, keepsImports: (options as Options).verbatimModuleSyntax === true }
   return FORMS.flatMap(({ text, is, stays, ...said }) => {
     if (!stays(options)) return []
-    const node = firstOf(file, text, (each) => is(each, isEsModule, options))
+    const node = firstOf(file, text, (each) => is(each, runs, options))
     return node === undefined ? [] : [{ node, ...said }]
   })
 }
