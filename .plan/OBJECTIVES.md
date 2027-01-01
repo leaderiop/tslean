@@ -337,6 +337,7 @@ Cases:
 - T-P6-773 — A value in an instance of a generic function is emitted at the wrong Lean type wherever nobody named the place (after T-P6-767)
 - T-P6-774 — A generic instance whose element or chained field is only `undefined` gives a wrong value, on main too
 - T-P6-775 — An error of Lean with a name (`error(lean.invalidField): …`) loses its place when the output is read
+- T-P6-803 — A type of the package `effect` that we do not model counts as known, so a type predicate in it is named by no assumption (critical-path, after T-P6-801)
 
 Found on the way (one line each: the program, what happens, what should happen):
 - (T-P6-353 takes the named function, `five as F`; the function written under the cast stays open.) `const c = ((n: number) => n + 1) as F` (and `as F | undefined`, or `five as F | undefined`): the constant is refused, `TSL-E502`, and all that reads it; the same cast in a function is accepted, and so is `5 as number | undefined` in a constant. A cast that only widens should be accepted (seen in T-P6-353).
