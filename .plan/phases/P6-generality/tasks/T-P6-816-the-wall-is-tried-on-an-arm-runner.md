@@ -1,0 +1,55 @@
+---
+id: T-P6-816
+title: "The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall"
+phase: P6
+lane: process
+status: todo
+owner: null
+claimed_at: null
+size: S
+priority: normal
+depends_on: [T-P6-575]
+human_gate: null
+touches:
+  - ".github/workflows/wall-arm.yml"
+  - "tests/wall-arm-workflow.test.ts"
+  - "packages/cli/src/lean/wall.ts"
+  - "packages/cli/test/lean-wall.test.ts"
+  - "spec/components/013-tsl-report.md"
+  - "docs/cli.md"
+  - "docs/getting-started.md"
+kpis: [TSL-S2]
+adrs: []
+evidence: []
+ccr: null
+---
+
+# T-P6-816 — The wall is tried on an ARM runner
+
+> **Filed 2027-01-01 under PROTOCOL §16** by obj-O9, on the order of the coordinator.
+
+## Goal
+
+`verify` has a wall on AArch64 when the tests of the wall were green on such a machine, and not before.
+
+## Why
+
+T-P6-575 wrote programs for AArch64 that nobody has run, so it took the wall from AArch64. Who had one before has none now.
+
+GitHub offers Linux runners with ARM for public repositories: `ubuntu-26.04-arm`, `ubuntu-24.04-arm`, `ubuntu-22.04-arm`. Its page on the runners says: "Use of the standard GitHub-hosted runners is free and unlimited on public repositories." This repository is public (both read on 2027-01-01).
+
+## Instructions
+
+1. A workflow of its own, with one small job on `ubuntu-26.04-arm`: it runs only the tests of the wall, without secrets, with `contents: read`, started by hand and when a file of the wall changes. No mutation tests. `check.yml` tried bwrap on the image with x86-64; the step that installs it is the same.
+2. For the trial the job adds `arm64` to the list `SHOWN_ON` in its own checkout. No switch for it comes into `wall.ts`: it would open the wall without evidence.
+3. Green: the run is named as the evidence, `arm64` goes into the list, the trial step goes out, and the documents say it. Red, or a runner that allows no wall: AArch64 stays out, and the documents say what was seen.
+
+## Acceptance criteria
+
+- [ ] The job has read permission only and names no secret; a test reads that from the file
+- [ ] A run on the ARM runner is named, with what it said
+- [ ] `SHOWN_ON` and the documents say what that run showed
+- [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
+
+## Handoff log
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
