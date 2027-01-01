@@ -43,6 +43,7 @@ touches:
   - "spec/invariants.md"
   - "spec/traceability.md"
   - "packages/translate/test/recorded/89934eb763cc39027ddd30eb8c19573434609c893659ec3c414da4de9b1bf420.json.gz"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
