@@ -154,6 +154,18 @@ const ROWS: Readonly<Record<string, Row>> = {
     breaksWith: { "node_modules/pkg/index.js": 'export const make = () => ({ k: "x" })\n' },
     holds: 'return M.f((await import("pkg")).make())', breaks: 'return M.f((await import("pkg")).make())', words: "a value of a type that a declaration file states is one of those it states", why: "the code of the package makes one with a text for `k`",
   },
+  "installed-effect": {
+    files: {
+      "a.ts": 'import { Effect } from "effect"\nexport const f = (n: number): Effect.Effect<number> => Effect.map(Effect.succeed(n), (x) => x + 1)\n',
+      "node_modules/effect/package.json": '{ "name": "effect", "version": "4.9.9", "type": "module", "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } } }',
+      "node_modules/effect/dist/index.d.ts": 'export * as Effect from "./Effect.js"\n', "node_modules/effect/dist/index.js": 'export * as Effect from "./Effect.js"\n',
+      "node_modules/effect/dist/Effect.d.ts": `export interface Effect<out A, out E = never, out R = never> { readonly "~effect/Effect": { readonly _A: A; readonly _E: E; readonly _R: R } }
+export declare const succeed: <A>(value: A) => Effect<A>\nexport declare const map: <A, E, R, B>(self: Effect<A, E, R>, f: (a: A) => B) => Effect<B, E, R>\n`,
+      "node_modules/effect/dist/Effect.js": "export const succeed = (v) => ({ v })\nexport const map = (self, f) => ({ v: f(self.v) })\n",
+    },
+    breaksWith: { "node_modules/effect/dist/Effect.js": "export const succeed = (v) => ({ v })\nexport const map = (self) => self\n" },
+    holds: "return M.f(1).v === 2", breaks: "return M.f(1).v === 2", words: "the installed effect@4.9.9 is not a copy that we compared with our rows; we assume that it behaves as they say", why: "its `map` ignores the function",
+  },
   "function-input": {
     files: one("export const f = (g: (n: number) => number): boolean => g(1) === g(1)"), holds: "return M.f((n) => n)", breaks: "let n = 0; return M.f(() => ++n)",
     words: "answers equal calls equally", why: "the function given counts its calls",
@@ -282,14 +294,14 @@ function write(row: Pick<Row, "files" | "options" | "usesEffect">, instead: Read
 }
 /** The report of a program, as `tsl verify` assembles it; only the Lean side is made up. */
 async function reported(dir: string, schemaDomains: readonly GoldenSchemaDomain[] = []): Promise<{ readonly report: Report; readonly refused: ReadonlySet<string> }> {
-  const { program, outcomes, realmReliances } = await recorded(join(dir, "tsconfig.json"), { root: dir })
+  const { program, outcomes, realmReliances, installedEffect } = await recorded(join(dir, "tsconfig.json"), { root: dir })
   const modules = program.modules as readonly TsirModule[]
   const { files, translation } = leanCorpusTranslation({ refused: [] }, [...modules], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
   const names = maps.flatMap(({ entries }) => entries.map(({ lean }) => lean))
   const report = assembleReport({
     root: dir, lakeRoot: dir, proofBase: dir, proofBuild: null, proofs: "TsLeanProofs",
-    manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances, schemaDomains },
+    manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: modules.map((m) => m.path), refused: [], typeSpans: [], errorDiagnostics: [], realmReliances, schemaDomains, ...(installedEffect === undefined ? {} : { installedEffect }) },
     modules, leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])), maps,
     intro: { kernel: { ok: true, checked: names.length, error: null }, decls: names.map((lean) => ({ lean, present: true, deps: [], opaques: [], stops: { reasons: [], operations: [], given: [], later: false } })), hypotheses: [], theorems: [] },
   } as unknown as Parameters<typeof assembleReport>[0], steps) as Report

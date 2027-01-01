@@ -66,6 +66,7 @@ export interface RecordedExtract {
   readonly exactnessFindings: readonly { readonly decl: string; readonly code: string; readonly message: string }[]
   readonly realmReliances: readonly { readonly decl: string; readonly assumption: string; readonly id: string; readonly span: SourceSpan; readonly note: string }[]
   readonly declaredTypes?: readonly { readonly package: string | null; readonly files: readonly string[] }[]
+  readonly installedEffect?: readonly { readonly version: string; readonly compared: boolean }[]
 }
 export type ProjectError = { readonly code: string; readonly message: string; readonly span: SourceSpan }
 /** What the front end made of the program: a result, or the errors for which it refused the project. */
