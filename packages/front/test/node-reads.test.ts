@@ -91,8 +91,12 @@ describe("what Node says, in the place where it stands in the source", () => {
   it("in a CommonJS file", () => {
     expect(errorsOf("commonjs", { "package.json": "{}", "a.ts": TEXT })).toEqual([expect.stringMatching(REGEX)])
   })
-  it("after a character that ends a line for TypeScript and not for a source map", () => {
-    expect(errorsOf("separator", { "a.ts": TEXT.replace("type T = 1", 'type T = "\u2028é𝒳"') })).toEqual([expect.stringMatching(/^a\.ts:5:\d+ TSL-E015 .*Invalid regular expression/)])
+  it("after characters that end a line for the compiler and not for every program", () => {
+    const text = TEXT.replace("type T = 1\n", 'type T = "\u2028é𝒳"\r\ntype U = 1\r').replace("/(/", "/(/\nexport const last = 1\n")
+    const column = /y\?: T\): RegExp => /.exec(text)
+    if (column === null) throw new Error("the text has no regular expression")
+    const before = text.slice(0, column.index + column[0].length)
+    expect(errorsOf("separator", { "a.ts": text })).toEqual([expect.stringMatching(new RegExp(`^a\\.ts:6:${before.length - before.lastIndexOf("\n")} TSL-E015 .*Invalid regular expression`))])
   })
   it("in a function that Node reads only when it is called", () => {
     expect(errorsOf("lazy", { "a.ts": "export function f(): unknown {\n  return class { m() { return () => {\n// @ts-ignore\nreturn /(/ } } }\n}" })).toEqual([expect.stringMatching(REGEX)])
@@ -118,6 +122,16 @@ describe("what Node says, in the place where it stands in the source", () => {
     files.write("referring/tsconfig.json", programConfig({ compilerOptions: OPTIONS, files: ["a.ts"], references: [{ path: "./below" }] }))
     const errors = withProject({ repoRoot: join(files.root, "referring"), tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, span }) => `${span.file}:${span.line} ${code}`))
     expect(errors).toEqual(["below/c.ts:4 TSL-E015"])
+  })
+  it("in a file that only the options of such a project leave as Node does not read it: the target of this one would write its decorator as a call", () => {
+    files.write("newer/below/tsconfig.json", programConfig({ compilerOptions: { ...OPTIONS, target: "esnext", noEmit: false, composite: true, outDir: "out" }, files: ["c.ts"] }))
+    files.write("newer/below/c.ts", "const mark = (_: unknown, _of: unknown): void => {}\nexport class C { @mark m(): void {} }")
+    files.write("newer/below/out/c.d.ts", "export declare class C {\n    m(): void;\n}\n")
+    files.write("newer/package.json", '{"type":"module"}')
+    files.write("newer/a.ts", 'import { C } from "./below/c.js"\nexport const g: unknown = C')
+    files.write("newer/tsconfig.json", programConfig({ compilerOptions: OPTIONS, files: ["a.ts"], references: [{ path: "./below" }] }))
+    const errors = withProject({ repoRoot: join(files.root, "newer"), tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, message, span }) => `${span.file}:${span.line} ${code} ${message}`))
+    expect(errors).toEqual([expect.stringMatching(/^below\/c\.ts:2 TSL-E015 Syntax that Node does not read: SyntaxError: .*, says Node /)])
   })
   it("also where the program that runs ts-lean has options for Node of its own", () => {
     vi.stubEnv("NODE_OPTIONS", "--import=data:text/javascript,console.log(1)")

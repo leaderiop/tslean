@@ -474,8 +474,8 @@ function unreadSyntaxErrors(file: SourceFile, isEsModule: boolean, program: Prog
 
 /** TSL-E015 where Node itself says that it does not read the file (T-P6-860). */
 function unreadByNodeError({ file, message, version, line, column }: Unread, source: SourceFile, program: Program, tsconfig: string, repoRoot: string): ProjectError {
-  // The lines that a source map counts, so not those of `getLineStarts`, which also ends one at U+2028.
-  const start = line === undefined ? 0 : source.text.split("\n").slice(0, line).reduce((length, text) => length + text.length + 1, 0) + (column ?? 0)
+  // The source map counts the lines of the source as the compiler does, which also ends one at a lone carriage return and at U+2028.
+  const start = line === undefined ? 0 : (source.getLineStarts()[line] ?? 0) + (column ?? 0)
   return {
     code: "TSL-E015",
     category: "error",
