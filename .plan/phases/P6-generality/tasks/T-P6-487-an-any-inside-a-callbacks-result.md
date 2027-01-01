@@ -15,6 +15,7 @@ touches:
   - "packages/front/src/lower/expr/demanded-type.ts"
   - "packages/front/src/lower/call-flows.ts"
   - "packages/front/test/any-given-back-by-a-callback.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
   - "spec/changes/CCR-EL-825.md"
   - "packages/front/test/element-of-narrowed-unknown.test.ts"
   - "packages/front/test/fixtures/element-of-narrowed-unknown/refused.ts"
