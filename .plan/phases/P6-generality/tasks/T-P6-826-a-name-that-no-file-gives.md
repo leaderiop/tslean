@@ -11,19 +11,24 @@ priority: critical-path
 depends_on: [T-P6-821]
 human_gate: null
 touches:
+  - ".plan/mutation-scope.json"
   - "docs/getting-started.md"
   - "docs/unsupported-features.md"
   - "packages/front/src/diagnostics.ts"
-  - "packages/front/src/node-syntax.ts"
   - "packages/front/src/project.ts"
-  - "packages/front/test/node-syntax.test.ts"
-  - "packages/front/test/silenced-errors.test.ts"
+  - "packages/front/src/tsapi.ts"
+  - "packages/front/src/unlinked-names.ts"
+  - "packages/front/test/support/refusal-projects.ts"
+  - "packages/front/test/unlinked-names.test.ts"
+  - "spec/changes/CCR-EL-845.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
   - "vitest.config.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-845
 ---
 
 # T-P6-826 — A name that no file gives
@@ -63,3 +68,10 @@ TypeScript reports nothing, and `f` is extracted. Node: `SyntaxError: The reques
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T14:57Z · obj-O5 · the rule is written, and no real project has a refusal
+- **The rule (TSL-E016, `unlinked-names.ts`):** each name that an ES module asks for, and each that it exports, is followed through the JavaScript of the files of the project: import, `export … from`, `export *`, chains and cycles. An import that only types use, and that the compiler drops, stays accepted.
+- **Compared with Node:** generated pairs, triples and chains at six sets of options in the test, and sixteen in the search before it; nothing missed. Refused for nothing: a `declare const enum` under `preserveConstEnums`.
+- **Declaration files and packages:** what a `.d.ts` promises is believed, as before; docs/getting-started.md names this trust. CommonJS and JSON are right as they are.
+- **Counts:** 670 files of qadi and the five outside projects, no TSL-E016.
+- **Branch:** tsl/T-P6-826, on top of the second part of T-P6-821 (tsl/O5-second-part), which is not on main yet and lands before it.
