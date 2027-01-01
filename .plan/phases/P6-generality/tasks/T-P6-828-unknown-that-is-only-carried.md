@@ -8,7 +8,7 @@ owner: obj-O7
 claimed_at: 2027-01-01T15:59Z
 size: L
 priority: normal
-depends_on: [T-P6-825, T-P6-827, T-P6-831]
+depends_on: [T-P6-825, T-P6-827, T-P6-831, T-P6-840]
 human_gate: null
 touches:
   - "packages/front/src/types/naming.ts"
@@ -74,7 +74,10 @@ To the repair of drt (condition 2) belongs what the recorder of T-P6-831 loses: 
 2. The handoff gives the new number of qadi and says what was wrong in the estimate.
 
 ## Handoff
-- **First step, the repair of drt (obj-O7; written, not committed yet).**
+- **First step, the repair of drt (obj-O7; committed on the branch).**
   - **What was lost:** the `message` of an error of effect whenever it is given, and its `cause` when it is truthy. Both are hidden properties, and `asRecords` and the recorder read only the visible ones. Now one reader serves both (`DATA_RECORDS_SOURCE`).
   - **Was a program compared as equal although only these fields differed?** None was found. Every `new` of a data class is refused (`TSL-E205`), and the values that drt draws are plain records. The rows with a typed `cause` and a typed `message` give the same bytes before and after.
   - **qadi's recording:** 10,895 different calls, 1,275 of them not exactly the input; T-P6-831 had 10,750 and 1,129. The 146 new ones were checked, all and not only ten: the key that T-P6-831 would have given each was already taken by another call of the same function. They are 123 of `encodeRefusalAnnotations`, 12 of `errorCode` and 11 of `classifyEnforcementError`, each with an error of effect whose own fields differ (for example `AccessDenied` and `UndischargedObligation`, or two `SinkRecordNotEncodable` with another `refusal`); Node's copy had dropped those fields. 10,750 and 146 make 10,896 and not 10,895, since one call at the edge of Node's depth was there in one run and not in the other. Both totals are from before the fixed limit of 1,000 levels (T-P6-831, 8916666b8: 10,785 in place of 10,750), which comes here with the rebase.
+- **The numbers of the first step in the run of the core:** 144 of 147 equal, 0 differ, 3 not run; 33,413 cases; 9,986 own cases, 9,770 equal; 1,258 compared on a copy that is not exactly the input. `classifyEnforcementError` now has 12 own calls that are compared, each equal to a drawn case. `packages/drt/test` and the files of the step: 1,177 tests green; two rows of `t-p5-08-adapter-boundary.test.ts` were red, which 8da4ac65a of T-P6-831 repairs; not run again yet.
+- **Condition 1, first pass:** two values that Lean holds as one `other` were asked with 13 accepted uses in Node. Only `Object.keys`, `Object.values` and `includes` tell some of them apart, and the model stops there. For a list and an object there is a fault of today: T-P6-839.
+- The task waits for T-P6-840, which changes the same carrier (coordinator, 2027-01-01).
