@@ -32,6 +32,7 @@ touches:
   - "vitest.config.ts"
   - "packages/front/test/computed-key-of-a-class.test.ts"
   - "packages/front/test/support/computed-keys.ts"
+  - "packages/front/test/getter-is-no-field.test.ts"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
