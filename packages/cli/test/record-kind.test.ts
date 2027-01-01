@@ -101,7 +101,8 @@ it("the comparison with Node keeps a record as it is for a function with the ent
   const { functions } = corpusFunctions(modules, join(repo, "fixtures"), { effects: "run" })
   const kept = functions.filter((f) => f.kindsKept === true)
   const named = kept.filter((f) => f.effect === undefined).map(({ key }) => key).sort()
-  expect(named).toEqual(["apps/field-path-project.ts#projectRec", "apps/simplify-policy.ts#flattenAllOf", "apps/simplify-policy.ts#flattenAnyOf", "apps/unknown-questions.ts#forgotten", "apps/unknown-questions.ts#plain"].map((key) => `v:${key}`))
+// Those that ask the question, the callers of them, and one with an entry for a union.
+  expect(named).toEqual(["field-path-project.ts#project", "field-path-project.ts#projectRec", "payment-service.ts#withStoredReceipt", "simplify-policy.ts#flattenAllOf", "simplify-policy.ts#flattenAnyOf", "simplify-policy.ts#simplify", "unknown-questions.ts#forgotten", "unknown-questions.ts#plain", "unknown-questions.ts#stillPlain"].map((key) => `v:apps/${key}`))
   const ofEffect = functions.filter((f) => f.effect !== undefined)
   expect(ofEffect.length).toBeGreaterThan(5)
   for (const f of ofEffect) expect(f.kindsKept, f.key).toBe(true)
