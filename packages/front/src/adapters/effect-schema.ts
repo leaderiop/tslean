@@ -21,9 +21,11 @@ export interface EffectNames {
   readonly at: (adapter: CheckerAdapter, node: Node) => Name | undefined
   readonly called: (adapter: CheckerAdapter, call: Node) => Name | undefined
   readonly isSchema: (adapter: CheckerAdapter, node: Node) => boolean
+  /** The type of this call is one that Effect declares, and no schema: an effect, an option, a brand. */
+  readonly givesOther: (adapter: CheckerAdapter, call: Node) => boolean
 }
 
-/** A schema that is made. What is not known is `undefined`, and satisfies no condition. */
+/** A schema that is made, and what is known of it. */
 interface Made {
   readonly k: "schema"
   readonly shape: "suspend" | "objects" | "arrays" | "union" | "other" | undefined
@@ -56,13 +58,16 @@ interface Made {
 type Scope = ReadonlyMap<Node, Known | undefined>
 type Arguments = readonly (Known | undefined)[]
 
-/** What is known of a value without running the program. */
+/** What is known of a value without running the program. Of a value that is not known, `undefined`, and of one that is known to be something else, no part is asked:
+ * where a rule needs a schema, a list or an object and is not given one, Effect may throw (T-P6-810). */
 type Known =
   | Made
+  /** What Effect gave: a schema of which nothing else is known, or a check, an effect, a transformation. */
+  | { readonly k: "given"; readonly isSchema: boolean }
   | { readonly k: "literal"; readonly value: string | number | bigint | boolean | null }
   /** A value of a type that no number is in. */
   | { readonly k: "noNumber" }
-  /** A number that is not known, or a value of a type that is no object. */
+  /** A number that is not known, a value of a type that is no object, or none: a member or an argument that is not there. */
   | { readonly k: "primitive" }
   | { readonly k: "list"; readonly items: Arguments }
   | { readonly k: "object"; readonly entries: ReadonlyMap<string, Known | undefined> }
@@ -71,11 +76,18 @@ type Known =
   | { readonly k: "effect"; readonly name: Name; readonly given?: Arguments }
 
 const NO_NUMBER: Known = { k: "noNumber" }
+const NOTHING: Known = { k: "primitive" }
+/** A schema of which nothing else is known. */
+const SOME_SCHEMA: Known = { k: "given", isSchema: true }
+/** A check, an effect, or another value of Effect that is no schema. */
+const SOME_VALUE: Known = { k: "given", isSchema: false }
 const THROWS = Symbol("may throw")
 type Result = Known | undefined | typeof THROWS
 
 const made = (facts: Partial<Made>): Made => ({ k: "schema", shape: "other", optional: false, encoded: false, wireOptional: false, flips: true, ...facts })
 const isMade = (value: Known | undefined): value is Made => value?.k === "schema"
+const isSchema = (value: Known | undefined): boolean => isMade(value) || (value?.k === "given" && value.isSchema)
+const isOther = (value: Known | undefined): boolean => value?.k === "given" && !value.isSchema
 const literalOf = (value: Known | undefined): string | number | bigint | boolean | null | undefined => (value?.k === "literal" ? value.value : undefined)
 const isFiniteNumber = (value: Known | undefined): boolean => Number.isFinite(literalOf(value))
 /** A literal that `Schema.Literal` takes: any but a number that is not finite. */
@@ -124,9 +136,21 @@ interface Rule {
   readonly make: (given: Arguments, rest: Arguments, making: Making) => Result
 }
 
-const quiet = (...names: readonly string[]): readonly (readonly [string, Rule])[] => names.map((name) => [name, { make: () => undefined }])
-const on = (make: (self: Made | undefined, given: Arguments, making: Making) => Result): Rule => ({ last: true, make: (given, [self], making) => make(isMade(self) ? self : undefined, given, making) })
-const of = (make: (self: Made | undefined, given: Arguments) => Result): Rule => ({ make: (given) => make(isMade(given[0]) ? given[0] : undefined, given) })
+/** The checks: what each gives is none of a schema. */
+const quiet = (...names: readonly string[]): readonly (readonly [string, Rule])[] => names.map((name) => [name, { make: () => SOME_VALUE }])
+/** The schema that is asked for has to be one. `self` is `undefined` where nothing else is known of it, and so is then what the rule gives. */
+const from = (self: Known | undefined, make: (self: Made | undefined) => Result): Result => (isSchema(self) ? (make(isMade(self) ? self : undefined) ?? SOME_SCHEMA) : THROWS)
+const on = (make: (self: Made | undefined, given: Arguments, making: Making) => Result): Rule => ({ last: true, make: (given, [self], making) => from(self, (known) => make(known, given, making)) })
+const of = (make: (self: Made | undefined, given: Arguments) => Result): Rule => ({ make: (given) => from(given[0], (known) => make(known, given)) })
+/** The fields of a struct, each a schema. */
+const fieldsIn = (fields: Known | undefined, then: (fields: ReadonlyMap<string, Known | undefined>) => Result): Result => {
+  const entries = entriesOf(fields)
+  return entries !== undefined && [...entries.values()].every(isSchema) ? then(entries) : THROWS
+}
+const schemasIn = (list: Known | undefined, then: (schemas: Arguments) => Result): Result => {
+  const items = itemsOf(list)
+  return items?.every(isSchema) === true ? then(items) : THROWS
+}
 const when = (holds: boolean, value: Known | undefined): Result => (holds ? value : THROWS)
 
 const struct = (fields: ReadonlyMap<string, Known | undefined> | undefined): Made => made({ shape: "objects", isWhole: true, fields, flips: fields !== undefined && all([...fields.values()], (field) => field.flips) })
@@ -163,16 +187,16 @@ const fieldsOf = (self: Made | undefined): ReadonlyMap<string, Known | undefined
 const membersOf = (self: Made | undefined): Arguments | undefined => (self?.isWhole === true ? self.members : undefined)
 /** A check is not put on a `suspend`. */
 const mayBeChecked = (self: Made | undefined): boolean => self?.shape !== undefined && self.shape !== "suspend"
-const checked = on((self) => when(mayBeChecked(self), self))
+const checked = on((self, checks) => when(mayBeChecked(self) && checks.every(isOther), self))
 const refined = on((self) => when(mayBeChecked(self), bare(self)))
-const finite: Rule = { make: ([bound]) => when(isFiniteNumber(bound), undefined) }
-const bothFinite: Rule = { make: ([minimum, maximum]) => when(isFiniteNumber(minimum) && isFiniteNumber(maximum), undefined) }
+const finite: Rule = { make: ([bound]) => when(isFiniteNumber(bound), SOME_VALUE) }
+const bothFinite: Rule = { make: ([minimum, maximum]) => when(isFiniteNumber(minimum) && isFiniteNumber(maximum), SOME_VALUE) }
 const nullish = of((self) => union([self, constantOf("Null")]))
 
 const classOf = (fields: Known | undefined, tag?: Known): Result => {
   const isStruct = isMade(fields)
   const own = isStruct ? fieldsOf(fields) : entriesOf(fields)
-  if (isStruct && own === undefined) return THROWS
+  if (own === undefined || ![...own.values()].every(isSchema)) return THROWS
   const withTag = own === undefined || tag === undefined ? own : new Map([["_tag", literal(tag)], ...own])
   return made({ encoded: true, isWhole: true, fields: withTag, flips: isStruct ? fields.flips : all([...(own?.values() ?? [undefined])], (field) => field.flips) })
 }
@@ -200,11 +224,11 @@ function renamed(self: Made | undefined, mapping: Known | undefined): Result {
 
 export const SCHEMA_RULES: ReadonlyMap<string, Rule> = new Map([
   // What arranges schemas that are made.
-  ["Struct", { make: ([fields]) => struct(entriesOf(fields)) }],
-  ["TaggedStruct", { make: ([tag, fields]) => when(isLiteral(tag), struct(entriesOf(fields) === undefined ? undefined : new Map([["_tag", literal(tag)], ...entriesOf(fields)!]))) }],
-  ["TaggedUnion", { make: () => made({ shape: "union", flips: false }) }],
-  ["fieldsAssign", on((self, [fields]) => when(fieldsOf(self) !== undefined, struct(merged(fieldsOf(self), entriesOf(fields)))))],
-  ["Union", { make: ([members]) => union(itemsOf(members)) }],
+  ["Struct", { make: ([fields]) => fieldsIn(fields, struct) }],
+  ["TaggedStruct", { make: ([tag, fields]) => fieldsIn(fields, (own) => when(isLiteral(tag), struct(new Map([["_tag", literal(tag)], ...own])))) }],
+  ["TaggedUnion", { make: ([cases]) => when([...(entriesOf(cases)?.values() ?? [undefined])].every((each) => fieldsIn(each, () => SOME_VALUE) !== THROWS), made({ shape: "union", flips: false })) }],
+  ["fieldsAssign", on((self, [fields]) => fieldsIn(fields, (own) => when(fieldsOf(self) !== undefined, struct(merged(fieldsOf(self), own)))))],
+  ["Union", { make: ([members]) => schemasIn(members, union) }],
   ["NullOr", nullish], ["UndefinedOr", nullish], ["NullishOr", nullish],
   ["Array", of((item) => made({ shape: "arrays", flips: item?.flips === true }))],
   ["NonEmptyArray", of((item) => made({ shape: "arrays", flips: item?.flips === true }))],
@@ -216,8 +240,8 @@ export const SCHEMA_RULES: ReadonlyMap<string, Rule> = new Map([
   ["mutable", of((self) => when(self?.shape === "arrays" && !self.encoded, bare(self)))],
   ["suspend", { make: () => made({ shape: "suspend" }) }],
   ["optionalKey", of(optional)], ["optional", of(orUndefined)], ["mutableKey", of(bare)],
-  ...quiet("requiredKey", "required", "readonlyKey"),
-  ["Opaque", { last: true, make: (_, [self]) => self }],
+  ...["requiredKey", "required", "readonlyKey"].map((name): readonly [string, Rule] => [name, of(() => undefined)]),
+  ["Opaque", on((self) => self)],
   // Literals.
   ["Literal", { make: ([value]) => when(isLiteral(value), literal(value)) }],
   ["Literals", { make: ([values]) => literals(values) }],
@@ -228,8 +252,8 @@ export const SCHEMA_RULES: ReadonlyMap<string, Rule> = new Map([
   // What a schema is given on the way.
   ["annotate", same], ["annotateKey", same], ["brand", on(bare)], ["withConstructorDefault", on(bare)],
   ["check", checked], ["refine", refined], ["fromBrand", refined],
-  ["decodeTo", on((self, [to]) => decoded(self, isMade(to) ? to : undefined))],
-  ["encodeTo", on((self, [to]) => decoded(isMade(to) ? to : undefined, self))],
+  ["decodeTo", on((self, [to]) => from(to, (known) => decoded(self, known)))],
+  ["encodeTo", on((self, [to]) => from(to, (known) => decoded(known, self)))],
   ["decode", on((self) => decoded(self, self))],
   ["encode", on((self) => when(self?.flips === true, decoded(self, self) as Made))],
   ["withDecodingDefaultKey", withDefault], ["withDecodingDefault", withDefault],
@@ -246,8 +270,12 @@ export const SCHEMA_RULES: ReadonlyMap<string, Rule> = new Map([
   ["fromJsonString", of((self) => decoded(constantOf("String"), self))],
   // Values of other kinds.
   ["declare", { make: () => constantOf("declare") }], ["instanceOf", { make: () => constantOf("instanceOf") }],
-  ["declareConstructor", { last: true, make: (_, [parameters]) => holding(itemsOf(parameters) ?? [undefined]) }],
-  ...["Option", "Result", "Redacted", "Chunk", "HashSet", "HashMap", "ReadonlySet", "ReadonlyMap"].map((name): readonly [string, Rule] => [name, { make: (given) => holding(given.filter((part) => part === undefined || isMade(part))) }]),
+  ["declareConstructor", { last: true, make: (_, [parameters]) => schemasIn(parameters, holding) }],
+  ...["Option", "Result", "Redacted", "Chunk", "HashSet", "HashMap", "ReadonlySet", "ReadonlyMap"].map((name): readonly [string, Rule] => [name, of((_, given) => {
+    // Options may follow.
+    const parts = given.filter((part, i) => i === 0 || !isHolder(part))
+    return when(parts.every(isSchema), holding(parts))
+  })]),
   ...["OptionFromNullOr", "OptionFromUndefinedOr", "OptionFromNullishOr"].map((name): readonly [string, Rule] => [name, of((self) => holding([self]))]),
   ...["OptionFromOptionalKey", "OptionFromOptional"].map((name): readonly [string, Rule] => [name, of((self) => ({ ...holding([self]), wireOptional: true }))]),
   ["Defect", { make: () => constantOf("Defect") }], ["ErrorInstance", { make: () => constantOf("ErrorInstance") }],
@@ -259,12 +287,12 @@ export const SCHEMA_RULES: ReadonlyMap<string, Rule> = new Map([
   ...["isMinLength", "isMaxLength", "isMinSize", "isMaxSize", "isMinProperties", "isMaxProperties"].map((name): readonly [string, Rule] => [name, finite]),
   ...["isLengthBetween", "isSizeBetween", "isPropertiesLengthBetween"].map((name): readonly [string, Rule] => [name, bothFinite]),
   ["isGreaterThan", finite], ["isGreaterThanOrEqualTo", finite], ["isLessThan", finite], ["isLessThanOrEqualTo", finite],
-  ["isBetween", { make: ([bounds]) => when(["minimum", "maximum"].every((bound) => isFiniteNumber(entriesOf(bounds)?.get(bound))), undefined) }],
-  ["isMultipleOf", { make: ([divisor]) => when(isFiniteNumber(divisor) && literalOf(divisor) !== 0, undefined) }],
+  ["isBetween", { make: ([bounds]) => when(["minimum", "maximum"].every((bound) => isFiniteNumber(entriesOf(bounds)?.get(bound))), SOME_VALUE) }],
+  ["isMultipleOf", { make: ([divisor]) => when(isFiniteNumber(divisor) && literalOf(divisor) !== 0, SOME_VALUE) }],
   // The methods.
-  ["mapFields", on((self, [f], making) => struct(entriesOf(making.apply(f, [ofEntries(fieldsOf(self))]))))],
+  ["mapFields", on((self, [f], making) => fieldsIn(making.apply(f, [ofEntries(fieldsOf(self))]), struct))],
   ["mapElements", on((self, [f], making) => tuple(itemsOf(making.apply(f, [listOf(membersOf(self))]))))],
-  ["mapMembers", on((self, [f], making) => union(itemsOf(making.apply(f, [listOf(membersOf(self))]))))],
+  ["mapMembers", on((self, [f], making) => schemasIn(making.apply(f, [listOf(membersOf(self))]), union))],
   ["pick", on((_, [values]) => literals(values))],
   ["transform", on((_, [to]) => (itemsOf(to) === undefined ? when(isLiteral(to), undefined) : literals(to) === THROWS ? THROWS : undefined))],
 ])
@@ -354,30 +382,51 @@ const ARRANGED: ReadonlyMap<string, Arranging> = new Map([
     arity: 2,
     make: ([start, end]) => {
       const [from, to] = [literalOf(start), literalOf(end)]
-      return when(typeof from === "number" && typeof to === "number" && to - from < LONGEST, undefined)
+      return when(typeof from === "number" && typeof to === "number" && to - from < LONGEST, SOME_VALUE)
     },
   }],
   ["function/identity", { arity: 1, make: ([value]) => value }],
-  ["array/map", { arity: 2, make: ([list, f], making) => mapped(itemsOf(list), f, making) }],
+  ["array/map", { arity: 2, make: ([list, f], making) => ofList(list, (items) => mapped(items, f, making)) }],
   ["array/make", { arity: 0, make: (given) => ({ k: "list", items: given }) }],
   ["array/of", { arity: 1, make: ([value]) => ({ k: "list", items: [value] }) }],
+  ["array/append", { arity: 2, make: ([list, item]) => ofList(list, (items) => [...items, item]) }],
+  ["array/prepend", { arity: 2, make: ([list, item]) => ofList(list, (items) => [item, ...items]) }],
+  ["array/appendAll", { arity: 2, make: ([list, more]) => ofList(list, (items) => ofList(more, (others) => [...items, ...others])) }],
+  ["array/prependAll", { arity: 2, make: ([list, more]) => ofList(list, (items) => ofList(more, (others) => [...others, ...items])) }],
+  ["array/reverse", { arity: 1, make: ([list]) => ofList(list, (items) => [...items].reverse()) }],
   ["tuple/make", { arity: 0, make: (given) => ({ k: "list", items: given }) }],
-  ["tuple/appendElement", { arity: 2, make: ([list, item]) => (itemsOf(list) === undefined ? undefined : { k: "list", items: [...itemsOf(list)!, item] }) }],
-  ["tuple/evolve", { arity: 2, make: ([list, by], making) => (itemsOf(list) === undefined || itemsOf(by) === undefined ? undefined : { k: "list", items: itemsOf(list)!.map((item, i) => (i < itemsOf(by)!.length ? making.apply(itemsOf(by)![i], [item]) : item)) }) }],
-  ["struct/assign", { arity: 2, make: ([a, b]) => ofEntries(merged(entriesOf(a), entriesOf(b))) }],
-  ["struct/evolve", { arity: 2, make: ([a, by], making) => (entriesOf(a) === undefined || entriesOf(by) === undefined ? undefined : ofEntries(new Map([...entriesOf(a)!].map(([key, value]) => [key, entriesOf(by)!.has(key) ? making.apply(entriesOf(by)!.get(key), [value]) : value])))) }],
-  ["struct/map", { arity: 2, make: ([a, f], making) => (entriesOf(a) === undefined ? undefined : ofEntries(new Map([...entriesOf(a)!].map(([key, value]) => [key, making.apply(f, [value])])))) }],
+  ["tuple/appendElement", { arity: 2, make: ([list, item]) => ofList(list, (items) => [...items, item]) }],
+  ["tuple/appendElements", { arity: 2, make: ([list, more]) => ofList(list, (items) => ofList(more, (others) => [...items, ...others])) }],
+  ["tuple/evolve", { arity: 2, make: ([list, by], making) => ofList(list, (items) => ofList(by, (changes) => items.map((item, i) => (i < changes.length ? making.apply(changes[i], [item]) : item)))) }],
+  ["struct/assign", { arity: 2, make: ([a, b]) => ofObject(a, (own) => ofObject(b, (more) => new Map([...own, ...more]))) }],
+  ["struct/evolve", { arity: 2, make: ([a, by], making) => ofObject(a, (own) => ofObject(by, (changes) => new Map([...own].map(([key, value]) => [key, changes.has(key) ? making.apply(changes.get(key), [value]) : value])))) }],
+  ["struct/map", { arity: 2, make: ([a, f], making) => ofObject(a, (own) => new Map([...own].map(([key, value]) => [key, making.apply(f, [value])]))) }],
   ["struct/pick", { arity: 2, make: ([a, keys]) => chosen(a, keys, true) }],
   ["struct/omit", { arity: 2, make: ([a, keys]) => chosen(a, keys, false) }],
-  ["record/keys", { arity: 1, make: ([a]) => (entriesOf(a) === undefined ? undefined : { k: "list", items: [...entriesOf(a)!.keys()].map((value) => ({ k: "literal", value })) }) }],
-  ["record/values", { arity: 1, make: ([a]) => (entriesOf(a) === undefined ? undefined : { k: "list", items: [...entriesOf(a)!.values()] }) }],
+  ["struct/keys", { arity: 1, make: ([a]) => keysOf(a) }],
+  ["record/keys", { arity: 1, make: ([a]) => keysOf(a) }],
+  ["record/values", { arity: 1, make: ([a]) => (entriesOf(a) === undefined ? THROWS : { k: "list", items: [...entriesOf(a)!.values()] }) }],
+  ["record/map", { arity: 2, make: ([a, f], making) => ofObject(a, (own) => new Map([...own].map(([key, value]) => [key, making.apply(f, [value, { k: "literal", value: key }])]))) }],
 ])
+const isResult = (value: Arguments | ReadonlyMap<string, Known | undefined> | Result): value is Result => value === THROWS || value === undefined || "k" in value
+/** What a function makes of a list, or of an object, that it has to be given. */
+const ofList = (list: Known | undefined, make: (items: Arguments) => Arguments | Result): Result => {
+  const items = itemsOf(list)
+  const result = items === undefined ? THROWS : make(items)
+  return isResult(result) ? result : { k: "list", items: result }
+}
+const ofObject = (from: Known | undefined, make: (entries: ReadonlyMap<string, Known | undefined>) => ReadonlyMap<string, Known | undefined> | Result): Result => {
+  const entries = entriesOf(from)
+  const result = entries === undefined ? THROWS : make(entries)
+  return isResult(result) ? result : { k: "object", entries: result }
+}
+const keysOf = (a: Known | undefined): Result => (entriesOf(a) === undefined ? THROWS : { k: "list", items: [...entriesOf(a)!.keys()].map((value) => ({ k: "literal", value })) })
 const listOf = (items: Arguments | undefined): Known | undefined => (items === undefined ? undefined : { k: "list", items })
 const ofEntries = (entries: ReadonlyMap<string, Known | undefined> | undefined): Known | undefined => (entries === undefined ? undefined : { k: "object", entries })
-const mapped = (items: Arguments | undefined, f: Known | undefined, making: Making): Known | undefined => (items === undefined ? undefined : { k: "list", items: items.map((item, value) => making.apply(f, [item, { k: "literal", value }])) })
-function chosen(from: Known | undefined, keys: Known | undefined, isPicked: boolean): Known | undefined {
+const mapped = (items: Arguments, f: Known | undefined, making: Making): Arguments => items.map((item, value) => making.apply(f, [item, { k: "literal", value }]))
+function chosen(from: Known | undefined, keys: Known | undefined, isPicked: boolean): Result {
   const names = itemsOf(keys)?.map(literalOf)
-  return entriesOf(from) === undefined || names === undefined || names.includes(undefined) ? undefined : ofEntries(new Map([...entriesOf(from)!].filter(([key]) => names.includes(key) === isPicked)))
+  return names === undefined || names.includes(undefined) ? THROWS : ofObject(from, (entries) => new Map([...entries].filter(([key]) => names.includes(key) === isPicked)))
 }
 
 /** What the initializer of a constant holds. */
@@ -406,6 +455,28 @@ function readInitializer(adapter: CheckerAdapter, names: EffectNames, initialize
   return known.get(initializer)
 }
 
+/** The arguments of a function that somebody else calls: only their types are known. */
+const ANYTHING: Arguments = [undefined]
+
+/** `async` and `function*` give no value of their body at once. */
+export const isLater = (declared: Node): boolean => hasModifier(declared, SyntaxKind.AsyncKeyword) || n(declared)["asteriskToken"] !== undefined
+
+/** What an object holds that another file may write: where that file leaves it alone, the same parts are schemas. Which ones is not said. */
+function schemasOnly(value: Known | undefined): Known | undefined {
+  if (value?.k === "list") return { k: "list", items: value.items.map(schemasOnly) }
+  if (value?.k === "object") return { k: "object", entries: new Map([...value.entries].map(([key, part]) => [key, schemasOnly(part)])) }
+  return isSchema(value) ? SOME_SCHEMA : isOther(value) ? SOME_VALUE : undefined
+}
+
+/** What both values have in common. */
+function either(a: Known | undefined, b: Known | undefined): Known | undefined {
+  if (isSchema(a) && isSchema(b)) return SOME_SCHEMA
+  if (isOther(a) && isOther(b)) return SOME_VALUE
+  const isSimple = (value: Known | undefined): boolean => value?.k === "literal" || value?.k === "noNumber" || value?.k === "primitive"
+  if (!isSimple(a) || !isSimple(b)) return undefined
+  return [a, b].every((value) => value?.k !== "primitive" && typeof literalOf(value) !== "number" && literalOf(value) !== null) ? NO_NUMBER : NOTHING
+}
+
 const written = ({ module, name }: Name): string => `\`${name}\` of effect/${module}`
 
 /** One reading of an initializer, in the order in which Node runs it. */
@@ -422,7 +493,22 @@ class Making {
   }
 
   value(node: Node, scope: Scope): Known | undefined {
-    return this.read(strip(node), scope) ?? this.typed(strip(node))
+    const at = strip(node)
+    const value = this.read(at, scope)
+    // What a function was given was read where it was given: the type of its parameter says no more, and may be asserted.
+    return value ?? (at.kind === SyntaxKind.Identifier && this.isBound(at, scope) ? undefined : this.typed(at))
+  }
+
+  private isBound(at: Node, scope: Scope): boolean {
+    const symbol = certain(() => this.adapter.symbolAt(at))
+    const declaration = symbol === undefined ? undefined : certain(() => this.adapter.primaryDeclaration(symbol))
+    return declaration !== undefined && scope.has(declaration)
+  }
+
+  /** It reads a part of a value that is not known, or that has none. */
+  private unknown(what: string, at: Node): undefined {
+    this.doubt ??= `${what} \`${textOf(at)}\`, of which it is not known what it holds`
+    return undefined
   }
 
   private read(at: Node, scope: Scope): Known | undefined {
@@ -439,8 +525,14 @@ class Making {
       case SyntaxKind.BigIntLiteral:
       case SyntaxKind.TrueKeyword:
       case SyntaxKind.FalseKeyword:
-      case SyntaxKind.NullKeyword:
         return NO_NUMBER
+      case SyntaxKind.NullKeyword:
+        return { k: "literal", value: null }
+      case SyntaxKind.ConditionalExpression: {
+        const { condition, whenTrue, whenFalse } = n(at) as unknown as Record<"condition" | "whenTrue" | "whenFalse", Node>
+        this.value(condition, scope)
+        return either(this.value(whenTrue, scope), this.value(whenFalse, scope))
+      }
       case SyntaxKind.PrefixUnaryExpression: {
         const value = literalOf(this.value(n(at)["operand"] as Node, scope))
         return typeof value !== "number" ? undefined : n(at)["operator"] === SyntaxKind.MinusToken ? { k: "literal", value: -value } : n(at)["operator"] === SyntaxKind.PlusToken ? { k: "literal", value } : undefined
@@ -460,7 +552,7 @@ class Making {
       case SyntaxKind.ElementAccessExpression:
         return this.named(at, scope)
       default:
-        // The parts run too: an arm of a conditional.
+        // The parts run too.
         for (const child of children(at)) this.value(child, scope)
         return undefined
     }
@@ -484,14 +576,14 @@ class Making {
     let entries: Map<string, Known | undefined> | undefined = new Map()
     for (const property of n(at)["properties"] as readonly Node[]) {
       const name = n(property)["name"] as Node | undefined
-      if (name?.kind === SyntaxKind.ComputedPropertyName) this.value(n(name)["expression"] as Node, scope)
+      const computedKey = name?.kind === SyntaxKind.ComputedPropertyName ? literalOf(this.value(n(name)["expression"] as Node, scope)) : undefined
       if (property.kind === SyntaxKind.SpreadAssignment) {
         const more = entriesOf(this.value(n(property)["expression"] as Node, scope))
         entries = entries === undefined || more === undefined ? undefined : new Map([...entries, ...more])
         continue
       }
       const value = property.kind === SyntaxKind.PropertyAssignment ? this.value(n(property)["initializer"] as Node, scope) : property.kind === SyntaxKind.ShorthandPropertyAssignment ? this.named(name!, scope, true) : undefined
-      const key = memberKey(this.adapter, name)
+      const key = memberKey(this.adapter, name) ?? (typeof computedKey === "string" || typeof computedKey === "number" ? String(computedKey) : undefined)
       if (key === undefined) entries = undefined
       else entries?.set(key, value)
     }
@@ -503,10 +595,11 @@ class Making {
     const effect = isShorthand ? undefined : this.names.at(this.adapter, at)
     // A member of a value that Effect gives, as `.fields` of a schema, is declared there too: the value before the dot is made first.
     if (effect !== undefined && (at.kind === SyntaxKind.Identifier || this.isModule(n(at)["expression"] as Node, effect.module))) return this.ofEffect(at, effect)
-    if (at.kind !== SyntaxKind.Identifier) return this.member(at, scope)
-    const symbol = certain(() => (isShorthand ? this.adapter.shorthandValueSymbol(at.parent!) : this.adapter.symbolAt(at)))
+    if (at.kind !== SyntaxKind.Identifier && !this.isOfNamespace(at)) return this.member(at, scope)
+    const symbol = certain(() => (isShorthand ? this.adapter.shorthandValueSymbol(at.parent!) : this.adapter.symbolAt(at.kind === SyntaxKind.Identifier ? at : (n(at)["name"] as Node))))
     const declaration = symbol === undefined ? undefined : certain(() => this.adapter.primaryDeclaration(certain(() => this.adapter.canonicalSymbol(symbol))))
-    if (declaration === undefined) return undefined
+    // `undefined` is declared nowhere.
+    if (declaration === undefined) return symbol !== undefined && this.adapter.symbolName(symbol) === "undefined" ? NOTHING : undefined
     if (scope.has(declaration)) return scope.get(declaration)
     if (declaration.kind === SyntaxKind.FunctionDeclaration) return { k: "function", node: declaration, scope: new Map() }
     // The members of an enum with two declarations stand in both.
@@ -523,7 +616,14 @@ class Making {
     const isLeft = [n(declaration)["name"] as Node, at].every((name, i) => (i > 0 && sameNode(at.getSourceFile() as Node, declaration.getSourceFile() as Node)) || this.isLeftAlone(name, value))
     if (read === undefined) this.doubt ??= READS_ITSELF
     else if (!isLeft) this.doubt ??= `it reads \`${textOf(at)}\`, an object or a list that other code of the file may write`
-    return isLeft && !isOpen(declaration) ? value : undefined
+    return !isLeft ? undefined : isOpen(declaration) ? schemasOnly(value) : value
+  }
+
+  /** `Parts.name` of `import * as Parts`: the name stands for a declaration of that file. */
+  private isOfNamespace(at: Node): boolean {
+    const receiver = at.kind === SyntaxKind.PropertyAccessExpression ? strip(n(at)["expression"] as Node) : undefined
+    const symbol = receiver?.kind === SyntaxKind.Identifier ? certain(() => this.adapter.symbolAt(receiver)) : undefined
+    return symbol !== undefined && certain(() => this.adapter.primaryDeclaration(certain(() => this.adapter.canonicalSymbol(symbol))))?.kind === SyntaxKind.SourceFile
   }
 
   /** An initializer whose value is not known, and can be an object or a list that somebody writes. */
@@ -588,20 +688,25 @@ class Making {
   }
 
   private ofEffect(at: Node, name: Name): Known | undefined {
-    if (name.module === "schema" && !SCHEMA_RULES.has(name.name)) {
-      const type = certain(() => this.adapter.typeAt(at))
-      if (type !== undefined && certain(() => this.adapter.callSignatures(type)).length === 0) return constantOf(name.name)
-    }
+    const type = name.module === "schema" && SCHEMA_RULES.has(name.name) ? undefined : certain(() => this.adapter.typeAt(at))
+    if (type !== undefined && certain(() => this.adapter.callSignatures(type)).length === 0) return name.module === "schema" && this.names.isSchema(this.adapter, at) ? constantOf(name.name) : SOME_VALUE
     return { k: "effect", name }
   }
 
   private member(at: Node, scope: Scope): Known | undefined {
     const from = this.value(n(at)["expression"] as Node, scope)
-    const key = at.kind === SyntaxKind.PropertyAccessExpression ? textOf(n(at)["name"] as Node) : stringLiteral(this.adapter, n(at)["argumentExpression"] as Node)
+    const key = at.kind === SyntaxKind.PropertyAccessExpression ? textOf(n(at)["name"] as Node) : this.keyAt(n(at)["argumentExpression"] as Node)
     if (key === undefined) return undefined
-    if (from?.k === "object") return from.entries.get(key)
+    // What every object has, as `constructor`, is not among its entries.
+    if (from?.k === "object") return from.entries.has(key) ? from.entries.get(key) : key in Object.prototype ? undefined : NOTHING
+    if (from?.k === "list" && /^\d+$/.test(key)) return Number(key) < from.items.length ? from.items[Number(key)] : NOTHING
+    if (from === undefined || from.k === "primitive" || from.k === "noNumber" || literalOf(from) === null) return this.unknown("it reads a member of", n(at)["expression"] as Node)
     if (!isMade(from)) return undefined
     return key === "fields" ? ofEntries(fieldsOf(from)) : key === (from.shape === "arrays" ? "elements" : "members") ? listOf(membersOf(from)) : undefined
+  }
+
+  private keyAt(key: Node): string | undefined {
+    return strip(key).kind === SyntaxKind.NumericLiteral ? String(Number(textOf(strip(key)))) : stringLiteral(this.adapter, key)
   }
 
   private enumOf(declaration: Node): Known | undefined {
@@ -621,13 +726,15 @@ class Making {
     const isMethod = receiver !== undefined && !this.isModule(receiver, name.module)
     const self = isMethod ? this.value(receiver, scope) : undefined
     const given = this.given(at, scope)
+    // A schema is asked by the rule of the method.
+    if (isMethod && name.module !== "schema" && !isSchema(self) && !isOther(self)) this.unknown(`it calls \`${name.name}\` of`, receiver)
     if (name.name === "pipe" && (name.module === "pipeable" || name.module === "function")) return (isMethod ? given : given.slice(1)).reduce<Known | undefined>((value, f) => this.apply(f, [value]), isMethod ? self : given[0])
-    const result = this.run(name, given)
+    const result = this.run(name, given) ?? (this.names.givesOther(this.adapter, at) ? SOME_VALUE : undefined)
     return isMethod && result?.k === "effect" && result.given !== undefined ? this.apply(result, [self]) : result
   }
 
   private given(call: Node, scope: Scope): Arguments {
-    return (n(call)["arguments"] as readonly Node[]).flatMap((argument) => (argument.kind === SyntaxKind.SpreadElement ? (itemsOf(this.value(n(argument)["expression"] as Node, scope)) ?? [undefined]) : [this.value(argument, scope)]))
+    return (n(call)["arguments"] as readonly Node[]).flatMap((argument) => (argument.kind === SyntaxKind.SpreadElement ? (itemsOf(this.value(n(argument)["expression"] as Node, scope)) ?? [this.unknown("it hands out the list", n(argument)["expression"] as Node)]) : [this.value(argument, scope)]))
   }
 
   /** A function of Effect with what it is given. */
@@ -635,7 +742,8 @@ class Making {
     if (name.module.startsWith("schema")) {
       const rule = name.module === "schema" ? SCHEMA_RULES.get(name.name) : undefined
       if (rule !== undefined) return rule.last === true ? { k: "effect", name, given } : this.judged(name, rule.make(given, [], this))
-      if (KEEPING_RULES.get(name.module)?.has(name.name) !== true) this.doubt ??= `${written(name)} is not in the list of functions that are known to throw nothing`
+      if (KEEPING_RULES.get(name.module)?.has(name.name) === true) return SOME_VALUE
+      this.doubt ??= `${written(name)} is not in the list of functions that are known to throw nothing`
       return undefined
     }
     if (name.module === "function" && (name.name === "flow" || name.name === "constant")) return { k: "effect", name, given }
@@ -650,7 +758,10 @@ class Making {
   /** What a function gives. */
   apply(f: Known | undefined, given: Arguments): Known | undefined {
     if (f?.k === "function") return this.body(f.node, f.scope, given)
-    if (f?.k !== "effect") return undefined
+    if (f?.k !== "effect") {
+      this.doubt ??= "it calls a function that is not known"
+      return undefined
+    }
     if (f.given === undefined) return this.run(f.name, given)
     if (f.name.module === "schema") return this.judged(f.name, SCHEMA_RULES.get(f.name.name)!.make(f.given, given, this))
     if (f.name.name === "constant") return f.given[0]
@@ -669,18 +780,19 @@ class Making {
       this.doubt ??= "a function that it calls calls itself"
       return undefined
     }
+    if (isLater(declared)) this.doubt ??= "a function that it calls gives its value later"
     const { parameters, body } = n(declared) as unknown as { readonly parameters: readonly Node[]; readonly body?: Node }
     const gives = body?.kind === SyntaxKind.Block ? returned(body) : body
     if (gives === undefined) return undefined
     this.running.push(declared)
-    const value = this.value(gives, new Map([...scope, ...parameters.map((parameter, i) => [parameter, given[i]] as const)]))
+    const value = this.value(gives, new Map([...scope, ...parameters.flatMap((parameter, i) => (given === ANYTHING ? [] : [[parameter, n(parameter)["dotDotDotToken"] !== undefined ? ({ k: "list", items: given.slice(i) } as const) : i < given.length ? given[i] : NOTHING] as const]))]))
     this.running.pop()
     return value
   }
 
   /** A function that may be called with anything. */
   private handedOut(value: Known | undefined): void {
-    if (value?.k === "function" || value?.k === "effect") this.apply(value, [undefined])
+    if (value?.k === "function" || value?.k === "effect") this.apply(value, ANYTHING)
     else for (const part of itemsOf(value) ?? entriesOf(value)?.values() ?? []) this.handedOut(part)
   }
 

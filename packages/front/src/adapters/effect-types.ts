@@ -12,7 +12,7 @@ import { memberPhrase } from "../types/class-shape.ts"
 import { mapType } from "../types/context.ts"
 import { registerAnonymousRecord } from "../types/naming.ts"
 import { typeArgumentsOf } from "../types/substitution.ts"
-import { constantInitializer, KEEPING_RULES, isOfModule, doubtAtLoad, SCHEMA_RULES, type EffectNames } from "./effect-schema.ts"
+import { constantInitializer, isLater, isOfModule, KEEPING_RULES, doubtAtLoad, SCHEMA_RULES, type EffectNames } from "./effect-schema.ts"
 import { hasModifier, memberKey, n, stringLiteral, textOf } from "./effect-syntax.ts"
 
 /* What the Effect adapter says of a type or a declaration, with no lowering of an expression: `effect.ts` lowers by it, and the type
@@ -231,6 +231,11 @@ const NAMES: EffectNames = {
   at: (adapter, node) => effectNameAt(adapter, node),
   called: (adapter, call) => calledName(adapter, call),
   isSchema: (adapter, node) => isSchemaAt(adapter, node),
+  givesOther: (adapter, call) => {
+    const type = certain(() => adapter.typeAt(call))
+    const name = type === undefined ? undefined : effectTypeName(adapter, type)
+    return name !== undefined && !isSchemaAt(adapter, call)
+  },
 }
 interface Quiet {
   readonly waits: ReadonlySet<Node>
@@ -498,7 +503,7 @@ function isQuietFunction(adapter: CheckerAdapter, callee: Node, within: Within, 
   const declared = isFunctionLike(callee) ? callee : declaredFunction(adapter, callee)
   if (declared === undefined || within.nodes.includes(declared)) return false
   const { parameters, body } = n(declared) as unknown as { readonly parameters?: readonly Node[]; readonly body?: Node }
-  const isPlain = parameters?.every((parameter) => n(parameter)["initializer"] === undefined && (n(parameter)["name"] as Node).kind === SyntaxKind.Identifier) === true
+  const isPlain = !isLater(declared) && parameters?.every((parameter) => n(parameter)["initializer"] === undefined && (n(parameter)["name"] as Node).kind === SyntaxKind.Identifier) === true
   const given = body?.kind === SyntaxKind.Block ? firstReturn(body) : body
   if (!isPlain || given === undefined) return false
   const inside = { ...within, nodes: [...within.nodes, declared] }
