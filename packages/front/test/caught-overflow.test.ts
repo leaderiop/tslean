@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import * as nodeModule from "node:module"
+import { Effect } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import { extractTypeValid } from "../src/extract.ts"
 import { REALM_ASSUMPTIONS, REALM_FIVE } from "../src/ownership/realm.ts"
@@ -18,9 +19,17 @@ afterAll(() => {
   for (const dir of scratch) rmSync(dir, { recursive: true, force: true })
 })
 
-async function judged(text: string) {
+/** A folder for a program, where `effect` is the library of this repository. */
+function folder(): string {
   const dir = mkdtempSync(join(tmpdir(), "tsl-caught-overflow-"))
   scratch.push(dir)
+  mkdirSync(join(dir, "node_modules"))
+  symlinkSync(realpathSync(join(import.meta.dirname, "../../../node_modules/effect")), join(dir, "node_modules", "effect"))
+  return dir
+}
+
+async function judged(text: string) {
+  const dir = folder()
   writeFileSync(join(dir, "tsconfig.json"), programConfig({ compilerOptions: { target: "es2024", lib: ["ES2024"], strict: true, types: [], module: "esnext", moduleResolution: "bundler" }, include: ["*.ts"] }))
   writeFileSync(join(dir, "a.ts"), text)
   const { program, outcomes, realmReliances } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
@@ -120,9 +129,35 @@ const CAUGHT: Readonly<Record<string, { readonly text: string; readonly node: un
   "a type in a circle, asked before the one with the function": { text: `${DOWN}type F = (k: number) => number\ninterface A { readonly b: B | null }\ninterface B { readonly a: A | null; readonly g: F }\nexport function f(n: number): number { const e: A = { b: null }; const b: B = { a: e, g: down }; try { const h = b.g; return h(n) } catch { return -5 } }`, node: -5, says: "leads to" },
   // The parameter of a callback is given what the list holds.
   "a `try` in a callback that is given the recursion": { text: `${DOWN}export function f(n: number): number { return [down].map((h) => { try { return h(n) } catch { return -5 } })[0]! }`, node: -5, says: "`h` leads to" },
+  // The `try` stands in a function that is given the recursion (T-P6-796).
+  "given to a declared function that catches": { text: `${DOWN}type F = (k: number) => number\nconst run = (n: number, g: F): number => { try { return g(n) } catch { return -5 } }\nexport const f = (n: number): number => run(n, down)`, node: -5, ids: ["a:realm.5.run.1"], says: "`g` leads to" },
+  "a chain given to a declared function that catches": { text: `type F = (k: number) => number\nconst run = (g: F): number => { try { return g(0) } catch { return -5 } }\nexport function f(n: number): number { let g: F = (k) => k; for (let i = 0; i < n; i++) { const h = g; g = (k) => h(k) + 1 } return run(g) }`, node: -5, ids: ["a:realm.5.run.1"], says: "`g` leads to" },
+  "handed on to a declared function that catches": { text: `${DOWN}type F = (k: number) => number\nconst run = (n: number, g: F): number => { try { return g(n) } catch { return -5 } }\nconst pass = (n: number, h: F): number => run(n, h)\nexport const f = (n: number): number => pass(n, down)`, node: -5, ids: ["a:realm.5.run.1"], says: "`g` leads to" },
+  "given to a rest parameter": { text: `${DOWN}type F = (k: number) => number\nconst run = (n: number, ...gs: readonly F[]): number => { const g = gs[1]!; try { return g(n) } catch { return -5 } }\nexport const f = (n: number): number => run(n, (k) => k, down)`, node: -5, ids: ["a:realm.5.run.1"], says: "`g` leads to" },
+  "given in a record": { text: `${DOWN}type F = (k: number) => number\ninterface R { readonly g: F }\nconst run = (n: number, r: R): number => { const g = r.g; try { return g(n) } catch { return -5 } }\nexport const f = (n: number): number => run(n, { g: down })`, node: -5, ids: ["a:realm.5.run.1"], says: "`g` leads to" },
+  "given to a constructor that catches": { text: `${DOWN}type F = (k: number) => number\nclass R { readonly v: number; constructor(n: number, g: F) { let r = 0; try { r = g(n) } catch { r = -5 } this.v = r } }\nexport const f = (n: number): number => new R(n, down).v`, node: -5, ids: ["a:realm.5.R.constructor.1"], says: "`g` leads to" },
+  "given to a static method that catches": { text: `${DOWN}type F = (k: number) => number\nclass R { static run(n: number, g: F): number { try { return g(n) } catch { return -5 } } }\nexport const f = (n: number): number => R.run(n, down)`, node: -5, ids: ["a:realm.5.R.run.1"], says: "`g` leads to" },
+  "given to a local function that catches": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const run = (h: F): number => { try { return h(n) } catch { return -5 } }; return run(down) }`, node: -5, says: "`h` leads to" },
+  "a declared function that catches, called back": { text: `${DOWN}type F = (k: number) => number\nconst guard = (h: F): number => { try { return h(1e6) } catch { return -5 } }\nexport function f(n: number): number { return n < 0 ? 0 : [down].map(guard)[0]! }`, node: -5, ids: ["a:realm.5.guard.1"], says: "`h` leads to" },
+  "a local function that catches, called back": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const run = (h: F): number => { try { return h(n) } catch { return -5 } }; return [down].map(run)[0]! }`, node: -5, says: "`h` leads to" },
+  "a callback that catches, called by a function of the program": { text: `${DOWN}type F = (k: number) => number\nconst each = (h: F, c: (h: F) => number): number => c(h)\nexport function f(n: number): number { return each(down, (h) => { try { return h(n) } catch { return -5 } }) }`, node: -5, says: "`h` leads to" },
+  "a function of a list that catches": { text: `${DOWN}type F = (k: number) => number\nexport function f(n: number): number { const rs = [(h: F): number => { try { return h(n) } catch { return -5 } }]; const r = rs[0]!; return r(down) }`, node: -5, says: "`h` leads to" },
+  "a helper that is given the recursion in the `try`": { text: `${DOWN}type F = (k: number) => number\nconst ap = (h: F, n: number): number => h(n)\nexport const other = (n: number): number => ap(down, n)\nexport function f(n: number): number { try { return ap(down, n) } catch { return -5 } }`, node: -5, says: "can call itself" },
+  // The `try` runs inside the recursion, which is given the function it stands in. Only at a depth or two is its body the one call too many: there
+  // Node gave `f(13916) === 13911` for the first of these, and the model has 13917. The depth is another on each machine, so the rows name no value.
+  "a callback that catches, at the end of a recursion": { text: `type F = (k: number) => number\nconst walk = (n: number, h: F): number => (n <= 0 ? h(1) : 1 + walk(n - 1, h))\nexport const f = (n: number): number => walk(n, (k) => { try { return Math.abs(k) } catch { return -5 } })`, node: undefined, says: "it runs inside a function that calls itself" },
+  "a declared function that catches, at the end of a recursion": { text: `type F = (k: number) => number\nconst safe = (k: number): number => { try { return Math.abs(k) } catch { return -5 } }\nconst walk = (n: number, h: F): number => (n <= 0 ? h(1) : 1 + walk(n - 1, h))\nexport const f = (n: number): number => walk(n, safe)`, node: undefined, ids: ["a:realm.5.safe.1"], says: "it runs inside a function that calls itself" },
+  "handed on to the recursion, and by it": { text: `type F = (k: number) => number\nconst ap = (h: F, n: number): number => h(n)\nconst walk = (n: number, h: F): number => (n <= 0 ? ap(h, 1) : 1 + walk(n - 1, h))\nconst start = (n: number, h: F): number => walk(n, h)\nexport const f = (n: number): number => start(n, (k) => { try { return Math.abs(k) } catch { return -5 } })`, node: undefined, says: "it runs inside a function that calls itself" },
+  "a callback that catches, at the end of a chain": { text: `type F = (k: number) => number\ntype H = (h: F) => number\nexport function f(n: number): number { let g: H = (h) => h(1); for (let i = 0; i < n; i++) { const p = g; g = (h) => p(h) + 1 } return g((k) => { try { return Math.abs(k) } catch { return -5 } }) }`, node: undefined, says: "it runs inside a function that calls itself" },
 }
 
 const NONE: Readonly<Record<string, string>> = {
+  "a function that catches is given one without a recursion": `type F = (k: number) => number\nconst run = (n: number, g: F): number => { try { return g(n) } catch { return -5 } }\nexport const f = (n: number): number => run(n, (k) => k + 1)`,
+  "the recursion goes to another parameter than the one in the `try`": `${DOWN}type F = (k: number) => number\nconst run = (n: number, g: F, h: F): number => { const z = h(1); try { return g(n) + z } catch { return -5 } }\nexport const f = (n: number): number => run(n, (k) => k + 1, down)`,
+  "a helper that another function gives the recursion": `${DOWN}type F = (k: number) => number\nconst ap = (h: F, n: number): number => h(n)\nexport const other = (n: number): number => ap(down, n)\nexport function f(n: number): number { try { return ap((k) => k, n) } catch { return -5 } }`,
+  "a helper whose argument calls the helper": `type F = (k: number) => number\nconst ap = (h: F, n: number): number => h(n)\nexport function f(n: number): number { try { return ap((k) => ap((m) => m + 1, k), n) } catch { return -5 } }`,
+  "a helper that calls its argument twice": `type F = (k: number) => number\nconst ap = (h: F, n: number): number => h(h(n))\nexport function f(n: number): number { try { return ap((k) => k + 1, n) } catch { return -5 } }`,
+  "a callback that catches, beside a recursion and not in it": `type F = (k: number) => number\nconst walk = (n: number): number => (n <= 0 ? 0 : 1 + walk(n - 1))\nconst ap = (h: F, n: number): number => h(n)\nexport const f = (n: number): number => walk(3) + ap((k) => { try { return Math.abs(k) } catch { return -5 } }, n)`,
   "a local function that calls a local function": `export function f(n: number): number { const a = (k: number): number => k + 1; const b = (k: number): number => a(k) * 2; try { return b(n) } catch { return -7 } }`,
   "a local function that calls a declared one by a local name": `const inc = (k: number): number => k + 1\nexport function f(n: number): number { const a = inc; const b = (k: number): number => a(k) * 2; try { return b(n) } catch { return -7 } }`,
   "a local function that reads a number from around it": `export function f(n: number): number { const m = n + 1; const b = (k: number): number => k + m; try { return b(n) } catch { return -7 } }`,
@@ -191,6 +226,59 @@ export const wrap = (h: F): F => { try { const r: F = (k) => { try { return Math
   ])("refused: a function of a body that calls itself, `%s`", async (go) => {
     const { refused } = await judged(`export function f(n: number): number { ${go}; try { return go(n) } catch { return -5 } }`)
     expect(refused).toEqual(["v:a.ts#f"])
+  })
+
+  // Node has the last word on Effect too: none of its functions that the subset has answers for a full stack.
+  const EFFECT = `import { Effect } from "effect"\n${DOWN}type X = Effect.Effect<number, string>\nconst deep = (n: number): X => Effect.flatMap(Effect.succeed(n), (k): X => (k < 0 ? Effect.fail("neg") : Effect.succeed(down(k))))\n`
+  const looped = (init: string, step: string): string =>
+    `import { Effect } from "effect"\nexport function f(n: number): Effect.Effect<number> { let e: Effect.Effect<number> = ${init}; for (let i = 0; i < n; i++) { const h = e; e = ${step} } return e }`
+  const withEffect = async (text: string): Promise<(n: number) => Effect.Effect<number>> => {
+    const file = join(folder(), "a.mjs")
+    writeFileSync(file, stripTypeScriptTypes(text))
+    return ((await import(file)) as { readonly f: (n: number) => Effect.Effect<number> }).f
+  }
+  it.each([
+    ["catch", "Effect.catch(deep(n), () => Effect.succeed(-5))"],
+    ["option", 'Effect.map(Effect.option(deep(n)), (o) => (o._tag === "None" ? -5 : o.value))'],
+    ["result", 'Effect.map(Effect.result(deep(n)), (r) => (r._tag === "Failure" ? -5 : r.success))'],
+  ])("`Effect.%s` lets the error of a full stack go outside", async (_, body) => {
+    const text = `${EFFECT}export const f = (n: number): Effect.Effect<number> => ${body}`
+    const { refused, entries } = await judged(text)
+    expect(refused).toEqual([])
+    expect(entries).toEqual([])
+    const f = await withEffect(text)
+    expect(await Effect.runPromise(f(-1)), "it answers for an error of the program").toBe(-5)
+    await expect(Effect.runPromise(f(DEEP))).rejects.toThrow(RangeError)
+  })
+  it.each([
+    ["map", looped("Effect.succeed(0)", "Effect.map(h, (x) => x + 1)")],
+    ["flatMap", looped("Effect.succeed(0)", "Effect.flatMap(h, (x) => Effect.succeed(x + 1))")],
+    ["gen", looped("Effect.succeed(0)", "Effect.gen(function* () { const x = yield* h; return x + 1 })")],
+  ])("a chain of Effects that a loop makes by `Effect.%s` does not fill the stack", async (_, text) => {
+    const { refused, entries } = await judged(text)
+    expect(refused).toEqual([])
+    expect(entries).toEqual([])
+    expect(await Effect.runPromise((await withEffect(text))(100_000))).toBe(100_000)
+  })
+
+  // A recursion that no name and no chain of closures shows: a function that gets at itself through its parameter, or through a place that it reads.
+  // `caughtOverflows` counts on it that each is refused: what a parameter is given makes no recursion there. Whoever accepts one has to change that (T-P6-796).
+  it.each([
+    `interface N { readonly run: (s: N, k: number) => number }\nexport function f(n: number): number { const o: N = { run: (s, k) => { const r = s.run; return k <= 0 ? 0 : 1 + r(s, k - 1) } }; const r = o.run; try { return r(o, n) } catch { return -5 } }`,
+    `interface N { readonly run: (s: N, k: number) => number }\nconst go = (s: N, k: number): number => { const r = s.run; return k <= 0 ? 0 : 1 + r(s, k - 1) }\nexport function f(n: number): number { const o: N = { run: go }; const r = o.run; try { return r(o, n) } catch { return -5 } }`,
+    `interface N { readonly run: (s: readonly N[], k: number) => number }\nexport function f(n: number): number { const o: N = { run: (s, k) => { const r = s[0]!.run; return k <= 0 ? 0 : 1 + r(s, k - 1) } }; const r = o.run; try { return r([o], n) } catch { return -5 } }`,
+    `type R = (s: R, k: number) => number\nexport function f(n: number): number { const o: R = (s, k) => (k <= 0 ? 0 : 1 + s(s, k - 1)); try { return o(o, n) } catch { return -5 } }`,
+    `export function f(n: number): number { const o = (s: unknown, k: number): number => (k <= 0 || typeof s !== 'function' ? 0 : 1 + (s as (s: unknown, k: number) => number)(s, k - 1)); try { return o(o, n) } catch { return -5 } }`,
+    `class N { readonly run: (s: N, k: number) => number; constructor(run: (s: N, k: number) => number) { this.run = run } }\nexport function f(n: number): number { const o = new N((s, k) => { const r = s.run; return k <= 0 ? 0 : 1 + r(s, k - 1) }); const r = o.run; try { return r(o, n) } catch { return -5 } }`,
+    `type F = (k: number) => number\nexport function f(n: number): number { let g: F = (k) => k; const set = (h: F): void => { g = h }; set((k) => (k <= 0 ? 0 : 1 + g(k - 1))); try { return g(n) } catch { return -5 } }`,
+    `type F = (k: number) => number\nconst M = new Map<string, F>()\nexport function f(n: number): number { M.set('a', (k) => (k <= 0 ? 0 : 1 + M.get('a')!(k - 1))); const g = M.get('a')!; try { return g(n) } catch { return -5 } }`,
+    `type F = (k: number) => number\nlet G: F = (k) => k\nexport function f(n: number): number { G = (k) => (k <= 0 ? 0 : 1 + G(k - 1)); try { return G(n) } catch { return -5 } }`,
+    `type F = (k: number) => number\nconst put = (m: Map<string, F>, h: F): void => { m.set('a', h) }\nexport function f(n: number): number { const m = new Map<string, F>(); put(m, (k) => (k <= 0 ? 0 : 1 + m.get('a')!(k - 1))); const g = m.get('a')!; try { return g(n) } catch { return -5 } }`,
+    `type F = (k: number) => number\nexport function f(n: number): number { const m = new Map<string, F>(); m.set('a', (k) => { const g = m.get('a'); return k <= 0 || g === undefined ? 0 : 1 + g(k - 1) }); const g = m.get('a')!; try { return g(n) } catch { return -5 } }`,
+    `const ap = <T>(h: (x: T) => number, x: T): number => h(x)\nexport function f(n: number): number { const go = (k: number): number => (k <= 0 ? 0 : 1 + ap(go, k - 1)); try { return go(n) } catch { return -5 } }`,
+  ])("refused: a recursion without a name, `%s`", async (text) => {
+    const { refused } = await judged(text)
+    expect(refused).toContain("v:a.ts#f")
   })
 
   // The other ways to put a function into a local list, `Map`, `Set` or object. Where one is accepted some day, a row above has to show its entry.

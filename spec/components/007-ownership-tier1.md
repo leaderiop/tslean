@@ -1716,7 +1716,14 @@ a `catch`, or with a `finally` that always leaves, and
 A local that can hold a function leads to what each value that it is given names: `const g = down`,
 `const g = (k) => down(k)`, a list of functions. So it does to what a call puts into it: `l.push(down)`, also
 `unshift` and `splice`, and `m.set("a", down)`. The parameter of a callback leads to what its call has beside it:
-`[down].map((h) => …)`. A number that a recursion gave leads nowhere.
+`[down].map((h) => …)`. A parameter of the function that the `try` stands in leads to what the calls in the program give it
+(`run(n, down)`), by place. Where a call does not show which function it calls (a parameter, a function out of a list), that is what
+each function can be given that the program uses as a value. A parameter of a function that the `try` only calls adds nothing: the call in the
+`try` shows what it gives. What a recursion is given runs inside it, at any depth. A number that a recursion gave leads nowhere.
+
+What a parameter is given leads to a recursion and makes none. A function that gets at itself without a name would need a type
+that holds a function of that type (refused, `TSL-E109`, `TSL-E118`), or a place that it reads and that another call wrote (refused too), or
+a chain of closures.
 
 Closures that come to hold each other are a recursion too: a chain of a million of them fills the stack like a function
 that calls itself (`const h = g; g = (k) => h(k) + 1` in a loop, `xs.reduce((acc, _x) => (k) => acc(k) + 1, id)`). The
@@ -1729,10 +1736,11 @@ way is not followed. Each closure that has a function from around it counts as o
 This can name a `try` too many: a recursion that always ends early has an entry too, and so has a local
 that is given itself with more and never calls itself (`l = [...l, h]`): `g = wrap(g)` in a loop looks the same
 and fills the stack. So has a closure that wraps a function once (`const twice = (h) => (k) => h(h(k))`). No entry of its own have
-a recursion or a chain that is given to a function of the program, declared, local or a callback, whose own `try` catches
-(`run(n, down)`, `[down].map(run)`, `each(down, (h) => { try { … } … })`; T-P6-796), a deep value that a
-built-in walks (`JSON.stringify`), an error that an Effect catches, and a list pattern (`const [a, b] = xs`)
+a deep value that a
+built-in walks (`JSON.stringify`) and a list pattern (`const [a, b] = xs`)
 in a function that a recursion calls: Node calls the iterator there, and the TSIR has reads of the places. The module-wide entry covers them.
+An Effect needs no entry: `Effect.catch` and `Effect.option` do not answer for the `RangeError`, which goes outside, and a chain of Effects that a loop
+makes does not use the stack.
 
 The ninth (T-P6-322) is about the engine, as the fifth is, and it is module-wide only. In
 the model a text, a list, a `Map`, a `Set` and a `bigint` have any size. An engine has a greatest one:

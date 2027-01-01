@@ -1,7 +1,8 @@
 import { addReaching, idName, partsOfType, programTypeTable, stronglyConnected, walkExpr, walkStmts } from "@ts-lean/tsir"
-import type { SourceSpan, TsirExpr, TsirProgram, TsirStmt, TsirType, TsirTypeDecl, TsirVisitor, TypeTable } from "@ts-lean/tsir"
+import type { SourceSpan, TsirExpr, TsirParam, TsirProgram, TsirStmt, TsirType, TsirTypeDecl, TsirVisitor, TypeTable } from "@ts-lean/tsir"
 import { REALM_ASSUMPTIONS } from "./ownership/realm.ts"
 import type { DateReliance } from "./ownership/realm.ts"
+import type { Body, FunctionSources, Source } from "./function-sources.ts"
 import { completesNormally } from "./tsir-completion.ts"
 import { writeCallOf } from "./value-sources.ts"
 
@@ -57,6 +58,8 @@ function partsOfDeclaration(decl: Declared): readonly TsirType[] {
 type Lambda = Extract<TsirExpr, { readonly k: "lambda" }>
 /** What a closure leads to that can hold the closure made before it by the same code. */
 const CHAIN = "closures that hold each other"
+/** What a function is given by the calls that do not show which function they call. */
+const UNSHOWN = "what a call gives to a function that it does not show"
 
 /** The closures of a body that can come to hold each other, however the program hands them on (a loop, `reduce`, a list, a field, a function that wraps
  * its argument): each that has a function from around it, `(k) => h(k) + 1`. Not one whose every such function is a `const` that is written as a function,
@@ -85,6 +88,9 @@ function chainedClosures(walk: Walk, holdsFunction: HoldsFunction): Lambda[] {
 /** One thing that can hold code: a declaration, or a local of one that can hold a function. */
 interface Holder {
   readonly names: Set<string>
+  /** What a parameter is given by the calls. It can lead to a recursion and makes none: a function that gets at itself through its parameters alone would
+   * have a type that holds a function of that type, and such a type is refused (TSL-E109, TSL-E118). */
+  readonly given: Set<string>
   /** Each `try` in its code that can answer for a full stack. */
   readonly tries: Set<TsirStmt>
 }
@@ -92,30 +98,60 @@ interface Holder {
 /** Every `try` that can answer for a full stack, by declaration in source order. The stack can be full in its body where the body names something that
  * leads to a function that calls itself, or where its code runs inside such a function, at any depth: then any call can be the one too many, and
  * `for...of` over a list calls its iterator. A function that is only named counts as called. A local that can hold a function leads to what each value
- * that it is given names, also by a call that writes it (`push`, `set`), so closures that a loop puts into each other are a recursion too. Two locals of one name count as one. */
-export function caughtOverflows(program: TsirProgram): DateReliance[] {
+ * that it is given names, also by a call that writes it (`push`, `set`), and a parameter to what the calls give it, so closures that a loop puts into each other are a recursion too. Two locals of one name count as one. */
+export function caughtOverflows(program: TsirProgram, sources: FunctionSources): DateReliance[] {
   const holdsFunction = functionHolders(programTypeTable(program.modules))
   const holders = new Map<string, Holder>()
   const decls = program.modules.flatMap((module) => [
-    ...module.functions.map((fn) => ({ id: fn.id, isCode: true, walk: inBody(fn.body) })),
-    ...module.constants.map((constant) => ({ id: constant.id, isCode: holdsFunction(constant.type), walk: inValue(constant.value) })),
+    ...module.functions.map((fn) => ({ id: fn.id, isCode: true, scope: sources.scopeOf(fn), walk: inBody(fn.body) })),
+    ...module.constants.map((constant) => ({ id: constant.id, isCode: holdsFunction(constant.type), scope: sources.scopeOf(constant), walk: inValue(constant.value) })),
   ])
+  const codes = new Set<string>(decls.map(({ id }) => id))
   /** A name in the code of `owner`: a local is one of that declaration. */
   const keyIn = (owner: string, name: string): string => (name.startsWith("l:") ? `${owner} ${name}` : name)
-  const chained = new Set<TsirExpr>()
-  const add = (key: string, owner: string, walk: Walk): void => {
-    const holder = holders.get(key) ?? { names: new Set(), tries: new Set() }
+  const chained = new Map<TsirExpr, { readonly closure: Lambda; readonly owner: string }>()
+  const holderOf = (key: string): Holder => {
+    const holder = holders.get(key) ?? { names: new Set(), given: new Set(), tries: new Set() }
     holders.set(key, holder)
-    for (const name of namesOf(walk)) holder.names.add(keyIn(owner, name))
-    walk({ expr: (e) => void (chained.has(e) && holder.names.add(CHAIN)) })
+    return holder
+  }
+  const add = (key: string, owner: string, walk: Walk, as: "names" | "given" = "names"): void => {
+    const holder = holderOf(key)
+    for (const name of namesOf(walk)) holder[as].add(keyIn(owner, name))
+    walk({ expr: (e) => void (chained.has(e) && holder[as].add(CHAIN)) })
     walk({ stmt: (s) => void (s.k === "try" && swallows(s) && holder.tries.add(s)) })
   }
   // Looked for in the whole code of a declaration: a part of it does not show how each name in it is written.
   for (const { id, walk } of decls) for (const closure of chainedClosures(walk, holdsFunction)) {
-    chained.add(closure)
+    chained.set(closure, { closure, owner: id })
     add(CHAIN, id, inValue(closure))
   }
-  for (const { id, isCode, walk } of decls) {
+  // What the parameters of a function are given, by its code. A function that is used as a value can be one that a call does not show.
+  const takers = new Map<Body, { readonly owner: string; readonly params: readonly TsirParam[] }>()
+  const parametersOf = new Map<string, readonly string[]>([[CHAIN, [...chained.values()].flatMap(({ closure, owner }) => [CHAIN, ...closure.params.map((param) => keyIn(owner, param.id))])]])
+  for (const module of program.modules) for (const fn of module.functions) {
+    takers.set(fn.body, { owner: fn.id, params: fn.params })
+    parametersOf.set(fn.id, fn.params.map((param) => keyIn(fn.id, param.id)))
+  }
+  for (const { id, walk } of decls) walk({ expr: (e) => void (e.k === "lambda" && takers.set(e.body, { owner: id, params: e.params })) })
+  /** Each of `args` goes to the parameter at its place, in every function that is called; to each parameter where a built-in calls it. */
+  const give = (called: readonly Source[], args: readonly TsirExpr[], owner: string, inOrder: boolean): void => {
+    for (const source of called) {
+      const taker = source === "unknown" ? undefined : takers.get(source.body)
+      for (const [at, arg] of args.entries()) {
+        if (!holdsFunction(arg.type)) continue
+        if (taker === undefined) add(UNSHOWN, owner, inValue(arg), "given")
+        else for (const [place, param] of taker.params.entries()) {
+          if (holdsFunction(param.type) && (!inOrder || place === at || (param.rest === true && place < at))) add(keyIn(taker.owner, param.id), owner, inValue(arg), "given")
+        }
+      }
+    }
+  }
+  const takesUnshown = (source: Source): void => {
+    const taker = source === "unknown" ? undefined : takers.get(source.body)
+    for (const param of taker?.params ?? []) if (holdsFunction(param.type)) holderOf(keyIn(taker!.owner, param.id)).given.add(UNSHOWN)
+  }
+  for (const { id, isCode, scope, walk } of decls) {
     if (isCode) add(id, id, walk)
     walk({
       stmt: (s) => {
@@ -124,12 +160,12 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
         else if (s.k === "forOf" && holdsFunction(s.iterable.type)) add(keyIn(id, s.binding), id, inValue(s.iterable))
       },
       expr: (e) => {
+        if (e.k === "lambda" || (e.k === "var" && sources.appliedAs(e.type) === "function")) for (const source of sources.of(e, scope)) takesUnshown(source)
+        if (e.k === "call") give(sources.ofName(e.callee, scope), e.args, id, true)
         if (e.k !== "extCall" && e.k !== "libCall") return
-        // The parameter of a callback leads to what the call has beside the callback: `[down].map((h) => h(n))`.
-        for (const callback of e.args) {
-          if (callback.k !== "lambda") continue
-          for (const param of callback.params) if (holdsFunction(param.type)) for (const given of [e.receiver ?? null, ...e.args]) if (given !== null && given !== callback) add(keyIn(id, param.id), id, inValue(given))
-        }
+        // A built-in calls a function with what the call has beside it: `[down].map((h) => h(n))`.
+        const beside = [...(e.receiver === undefined || e.receiver === null ? [] : [e.receiver]), ...e.args]
+        for (const callback of e.args) if (sources.appliedAs(callback.type) === "function") give(sources.of(callback, scope), beside.filter((given) => given !== callback), id, false)
         const written = writeCallOf(e)?.operand
         if (written === undefined || written === null) return
         const locals = [...namesOf(inValue(written))].filter((name) => name.startsWith("l:"))
@@ -137,12 +173,17 @@ export function caughtOverflows(program: TsirProgram): DateReliance[] {
       },
     })
   }
-  const next = (key: string): ReadonlySet<string> => holders.get(key)?.names ?? new Set()
-  const recursive = new Set(stronglyConnected(holders.keys(), next).filter((group) => group.length > 1 || next(group[0]!).has(group[0]!)).flat())
-  const leads = addReaching(new Set(recursive), holders.keys(), next)
-  // A set is walked with what is added to it on the way.
-  const inside = new Set(recursive)
-  for (const key of inside) for (const called of next(key)) if (holders.has(called)) inside.add(called)
+  const none: ReadonlySet<string> = new Set()
+  const named = (key: string): ReadonlySet<string> => holders.get(key)?.names ?? none
+  /** Also what a parameter is given, for the locals of the function that is judged. Not for those of a function that it calls: that call shows what it gives. */
+  const inFrame = (key: string): readonly string[] => (codes.has(key) ? [] : [...named(key), ...(holders.get(key)?.given ?? none)])
+  const recursive = new Set(stronglyConnected(holders.keys(), named).filter((group) => group.length > 1 || named(group[0]!).has(group[0]!)).flat())
+  const leads = addReaching(addReaching(new Set(recursive), holders.keys(), named), holders.keys(), inFrame)
+  // What a function that calls itself is given runs inside it. A set is walked with what is added to it on the way.
+  const handed = new Set([...recursive].flatMap((key) => parametersOf.get(key) ?? [key]).filter((key) => holders.has(key)))
+  for (const key of handed) for (const next of inFrame(key)) if (holders.has(next)) handed.add(next)
+  const inside = new Set([...recursive, ...handed])
+  for (const key of inside) for (const next of named(key)) if (holders.has(next)) inside.add(next)
   const triesInside = new Set([...inside].flatMap((key) => [...holders.get(key)!.tries]))
 
   const out: DateReliance[] = []

@@ -330,7 +330,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       }
       // The reliances on the fifth (T-P6-312): one located `a:realm.5.<name>.<n>` per `try` that can answer for a full stack.
       const fiveCounters = new Map<string, number>()
-      for (const { decl, span, note } of caughtOverflows(program)) {
+      for (const { decl, span, note } of caughtOverflows(program, functionSources(program, EFFECT_APPLICATIONS))) {
         const n = (fiveCounters.get(decl) ?? 0) + 1
         fiveCounters.set(decl, n)
         records.push({ decl, assumption: REALM_FIVE, id: `${REALM_FIVE}.${idName(decl)}.${n}` as Assumption["id"], span, note })
