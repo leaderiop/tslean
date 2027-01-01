@@ -1067,6 +1067,24 @@ the opaque constants it reaches. A hypothesis that reaches none is a
 precondition on the inputs (`colonFree s`), or a proposition about defined
 constants. A false one makes the theorem vacuous, never unsound.
 
+Lean breaks a long proposition into lines. The id of its entry is one line: each
+line break with the indentation behind it is one space there, and two
+propositions whose texts are equal after that are told apart as above, by a number (T-P6-848).
+
+**What the screen says of premises (T-P6-848).** The row of a theorem says under how many
+premises it is proven, and writes out the first three that have at most 80
+characters; the report has all of them. An assumption on code outside the model is not among them: it stands with
+what the theorem rests on. Like the list of the report, the number does not count a premise that stands in
+a definition (`theorem t : Claim`) or in the conclusion.
+
+A theorem may say nothing, because an input or a premise of it never is there: `three = pure 5 → three = pure 4` where
+`three` gives 3, or anything about each `i : Fin 0`. Where Lean finds a proof of that from this one input or premise
+(`packages/cli/src/lean/never.ts`: it is closed and decidable, it says that two different constructors are equal, or its type
+has no value), the theorem has `never: { binder, type, premise }`, and a line says it, in gate mode too:
+`theorem T SAYS NOTHING: its premise … never holds`, or `there is no value for its input …`. The kernel has to accept the proof, on the axioms that a
+theorem may rest on. The theorem stays PROVEN and the verdict does not change. Without a proof nothing is said, so a silent
+report does not mean that the premises can hold, nor that they can hold together.
+
 **Assumptions elsewhere in a statement (T-P6-454).** A statement can assume
 without a Prop binder: in a definition it is stated by (`theorem t : Claim`),
 in the type of an input (`(x : {n // Total})`, a structure with such a field),

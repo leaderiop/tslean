@@ -39,6 +39,7 @@ import { ANSWERS_LEAN } from "./answers.ts"
 import { JUDGE } from "./judge-library.ts"
 import { parseAudits } from "./kernel-audit.ts"
 import type { AuditFinding } from "./kernel-audit.ts"
+import { NEVER_LEAN } from "./never.ts"
 import { SHOWN_LEAN } from "./shown.ts"
 import { visible } from "./visible.ts"
 import type { LeanToolchain } from "./toolchain.ts"
@@ -92,6 +93,7 @@ export const askedLean = (proofLib: string | null, corpusNames: readonly string[
 /** `TslVerifyIntrospect.run`: needs `INSPECT_LEAN`, `KERNEL_AUDIT_LEAN` and `AUDIT_LEAN` before it (`judge-library.ts`). */
 export const INTROSPECT_LEAN = `${SHOWN_LEAN}
 ${ANSWERS_LEAN}
+${NEVER_LEAN}
 open Lean Meta
 
 namespace TslVerifyIntrospect
@@ -227,6 +229,10 @@ partial def opaquesOf (env : Environment) (o : Opaques) (roots : Array Name) : A
       if isOpaque ci then found := found.insert n
       work := (leadsTo ci).toList ++ work
   return sortNames found.toList.toArray
+
+/-- \`text\` on one line, as the id of an entry has it (\`oneLine\`, \`theorem-words.ts\`). -/
+def onOneLine (text : String) : String :=
+  String.intercalate " " ((text.splitOn "\\n").map fun line => String.ofList (line.toList.dropWhile (· == ' ')))
 
 /-- A hypothesis of a statement, or an assumption that it holds elsewhere. \`inside\`: the constant that is not
 followed, so the assumption MAY be in it. -/
@@ -866,12 +872,16 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
     let axioms ← axiomsOf out n
     let mod := (moduleOf env n).map (·.toString) |>.getD ""
     let o := { o with theorem_ := n }
-    let hyps ← MetaM.run' <| forallTelescope ci.type fun xs body => do
+    let (hyps, never) ← MetaM.run' <| forallTelescope ci.type fun xs body => do
       let mut acc : Array Assumed := #[]
       for x in xs do
         let t ← inferType x
         if (← isProp t) || o.hits t then acc := acc.push (← assumed o (← x.fvarId!.getUserName) t)
-      return acc ++ (← assumptions o body)
+      let never ← (← TslNever.first? (axiomsOf out) xs).mapM fun x => do
+        let t ← inferType x
+        return Json.mkObj [("binder", Json.str (← x.fvarId!.getUserName).eraseMacroScopes.toString),
+          ("type", Json.str (← TslInspect.shown t s!"a part of the statement of {n} that Lean cannot print")), ("premise", Json.bool (← isProp t))]
+      return (acc ++ (← assumptions o body), never.getD Json.null)
     for h in hyps do
       if let (false, some c) := (h.externals.isEmpty, h.constant) then hypDefs := hypDefs.insert c
     let mut alike : Array (List (String × Json)) := #[]
@@ -879,7 +889,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
       if h.externals.isEmpty then
         alike := alike.push []
         continue
-      let key := ((h.constant.map toString).getD h.type, h.inside.isSome)
+      let key := ((h.constant.map toString).getD (onOneLine h.type), h.inside.isSome)
       let there := named.getD key #[]
       let at_ := (there.findIdx? (·.1 == h.proposition)).getD there.size
       if at_ == there.size then named := named.insert key (there.push (h.proposition, n))
@@ -899,6 +909,7 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
         ("constant", match h.constant with | some c => Json.str c.toString | none => Json.null),
         ("externals", strs h.externals),
         ("type", Json.str h.type)] ++ (match h.inside with | some c => [("inside", Json.str c.toString)] | none => []) ++ other))),
+      ("never", never),
       ("about", strs (reach env ci.type.getUsedConstants)),
       ("inNode", Json.bool inNode),
       ("equates", Json.bool (equatesMerged env ci.type)),
@@ -962,12 +973,21 @@ export interface IntrospectedHypothesis {
   readonly alike?: { readonly number: number; readonly theorem: string }
 }
 
+/** An input (`i : Fin 0`) or a premise that no caller can give. */
+export interface NeverThere {
+  readonly binder: string
+  readonly type: string
+  readonly premise: boolean
+}
+
 export interface IntrospectedTheorem {
   readonly name: string
   readonly module: string
   readonly line: number
   readonly axioms: readonly string[]
   readonly hypotheses: readonly IntrospectedHypothesis[]
+  /** The first input or premise that never is there, as Lean proved (`never.ts`); `null`: no proof was found. An answer from before T-P6-848 has none. */
+  readonly never?: NeverThere | null
   readonly about: readonly string[]
   /** Every opaque constant the statement reaches, assumed or only mentioned. */
   readonly reaches: readonly string[]

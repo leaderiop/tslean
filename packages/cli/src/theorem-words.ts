@@ -122,3 +122,24 @@ export function mergedLines(command: string, theorems: readonly { readonly name:
     ...(equal.length === 0 && !duties.has("answers") ? [] : [`${command}: the model holds as one: ${mergedValuesInWords()}`]),
   ]
 }
+
+/** What Lean printed over several lines, on one: an id of the register is one line, and so is a row of the screen (T-P6-848). Only the ends of the lines are
+ * layout; a space inside a text of the program is part of it. */
+export const oneLine = (printed: string): string => printed.replace(/\n */g, " ")
+
+/** How long a premise may be to stand in the row of its theorem, and how many of them do. */
+const SHORT_PREMISE = 80
+const MOST_PREMISES = 3
+/** What the row of a theorem says of its premises: how many there are, and the short ones (T-P6-848). What it assumes of code outside the model is no premise. */
+export function premisesText(hypotheses: readonly { readonly kind: string; readonly type: string }[]): string {
+  const premises = hypotheses.filter(({ kind }) => kind === "premise").map(({ type }) => oneLine(type))
+  if (premises.length === 0) return ""
+  const shown = premises.filter((type) => type.length <= SHORT_PREMISE).slice(0, MOST_PREMISES)
+  const left = premises.length - shown.length
+  const texts = [...shown.map((type) => `\`${type}\``), ...(left === 0 ? [] : [shown.length === 0 ? "see the report" : `and ${left} more in the report`])]
+  return ` · under ${premises.length} premise${premises.length === 1 ? "" : "s"}: ${texts.join(", ")}`
+}
+
+/** One line for each theorem that says nothing, since an input or a premise of it never is there. */
+export const neverLines = (command: string, theorems: readonly { readonly name: string; readonly never?: { readonly binder: string; readonly type: string; readonly premise: boolean } }[]): string[] =>
+  theorems.flatMap(({ name, never }) => (never === undefined ? [] : [`${command}: theorem ${name} SAYS NOTHING: ${never.premise ? `its premise \`${oneLine(never.type)}\` never holds` : `there is no value for its input \`${never.binder} : ${oneLine(never.type)}\``}`]))

@@ -73,7 +73,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "callers", kinds: ["caller-input"], id: /^c:callers$/ },
   { name: "schema", kinds: ["input-domain"], id: /^s:.+$/ },
   { name: "fixture", kinds: ["fixture-deviation"], id: /^d:fixture\..+$/, noProgram: "it says that a file of this repository differs from its origin, and is a fact about the two files" },
-  { name: "hypothesis", kinds: ["external-hypothesis"], id: /^h:.+$/, noProgram: "its text is the hypothesis that the author of the theorem wrote" },
+  { name: "hypothesis", kinds: ["external-hypothesis"], id: /^h:[^]+$/, noProgram: "its text is the hypothesis that the author of the theorem wrote" },
   { name: "proof-build", kinds: ["proof-build"], id: /^a:proof-build$/, noProgram: "it is about the build of the proofs, not about the program" },
   { name: "limits of the tool", kinds: ["model-boundary"], id: new RegExp(`^(?:${LIMIT_IDS.join("|")})$`), noProgram: "it says what a claim does not cover, and assumes nothing of the program" },
 ]

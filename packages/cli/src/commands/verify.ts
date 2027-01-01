@@ -40,7 +40,7 @@ import { keyOrders } from "../key-order.ts"
 import type { KeyOrder } from "../key-order.ts"
 import { evidenceIn, lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
-import { BOUNDARY_WORDS, assumptionsText, boundariesText, boundaryLines, functionInputsText, keyOrderText, mergedLines, runText } from "../theorem-words.ts"
+import { assumptionsText, boundariesText, BOUNDARY_WORDS, boundaryLines, functionInputsText, keyOrderText, mergedLines, neverLines, oneLine, premisesText, runText } from "../theorem-words.ts"
 import type { AssumptionKind } from "../theorem-words.ts"
 import { realmReliance, realmRelianceLine, reportDeclarations, restsOnKeyedReads, runningScore, runningScoreLine, scoreValidity, tslC3, tslC3Line } from "../tsl-c3.ts"
 import type { RealmReliance, TslC3 } from "../tsl-c3.ts"
@@ -713,12 +713,12 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       if (h.kind !== "external") return { binder: h.binder, kind: h.kind, constant: h.constant, externals: h.externals, type: h.type, register: null }
       const constant = h.constant
       // The same constant may be a hypothesis of one theorem and what another proves.
-      const id = `h:${constant ?? h.type}${h.inside === undefined ? "" : " (inside)"}${h.alike === undefined ? "" : ` (${h.alike.number})`}`
+      const id = `h:${constant ?? oneLine(h.type)}${h.inside === undefined ? "" : " (inside)"}${h.alike === undefined ? "" : ` (${h.alike.number})`}`
       const def = constant === null ? undefined : hypDefs.get(constant)
       addRegister({
         id,
         kind: "external-hypothesis",
-        statement: `a hypothesis on opaque external(s) ${h.externals.map(externalName).join(", ")}: ${h.type}${h.inside === undefined ? "" : `; it may be inside ${h.inside} (not followed)`}${h.alike === undefined ? "" : `; not the same proposition as others with this name: it is the one of theorem ${h.alike.theorem}`}`,
+        statement: `a hypothesis on opaque external(s) ${h.externals.map(externalName).join(", ")}: ${oneLine(h.type)}${h.inside === undefined ? "" : `; it may be inside ${h.inside} (not followed)`}${h.alike === undefined ? "" : `; not the same proposition as others with this name: it is the one of theorem ${h.alike.theorem}`}`,
         scope: "theorem",
         source: def === undefined ? null : { file: moduleFile(def.module), line: def.line, column: 1 },
       }, null, [])
@@ -750,6 +750,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       externals,
       ...(keyOrder === undefined ? {} : { keyOrder }),
       hypotheses,
+      ...(t.never === undefined || t.never === null ? {} : { never: t.never }),
       assumptions: [...assumptions].sort(byString),
       callers: [...callers].sort(byString),
       reads,
@@ -1061,7 +1062,7 @@ export function validateReport(report: unknown): string[] {
   if (!Array.isArray(report.theorems)) problems.push("report.theorems: not an array")
   else report.theorems.forEach((t, i) => {
     const at = `report.theorems[${i}]`
-    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "equates", "boundaries", "statement"], ["reason", "unread", "unknown", "keyOrder"])) return
+    if (!keys(at, t, ["name", "file", "line", "status", "kernelChecked", "axioms", "about", "externals", "hypotheses", "assumptions", "callers", "reads", "hides", "full", "equates", "boundaries", "statement"], ["reason", "unread", "unknown", "keyOrder", "never"])) return
     str(`${at}.name`, t.name)
     oneOf(`${at}.status`, t.status, ["PROVEN", "CONDITIONAL", "UNPROVEN"])
     strArr(`${at}.axioms`, t.axioms)
@@ -1077,6 +1078,11 @@ export function validateReport(report: unknown): string[] {
     if ("keyOrder" in t && keys(`${at}.keyOrder`, t.keyOrder, ["externals", "by"])) {
       strArr(`${at}.keyOrder.externals`, t.keyOrder.externals)
       strArr(`${at}.keyOrder.by`, t.keyOrder.by)
+    }
+    if ("never" in t && keys(`${at}.never`, t.never, ["binder", "type", "premise"])) {
+      str(`${at}.never.binder`, t.never.binder)
+      str(`${at}.never.type`, t.never.type)
+      if (typeof t.never.premise !== "boolean") problems.push(`${at}.never.premise: not a boolean`)
     }
     strArr(`${at}.reads`, t.reads)
     if (!Array.isArray(t.hides)) problems.push(`${at}.hides: not an array`)
@@ -1153,7 +1159,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
   const refuted = refutedUnder(report.declarations as readonly DeclRow[])
   if (!gate) {
     // The row of a declaration has its own assumptions. A theorem rests on those of all it reaches too, so each has a row (T-P6-441).
-    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly reason?: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly reads: readonly string[]; readonly about: readonly string[]; readonly boundaries: readonly TheoremBoundary[] }[]
+    const theorems = report.theorems as readonly { readonly name: string; readonly status: string; readonly reason?: string; readonly assumptions: readonly string[]; readonly callers: readonly string[]; readonly reads: readonly string[]; readonly about: readonly string[]; readonly hypotheses: readonly { readonly kind: string; readonly type: string }[]; readonly boundaries: readonly TheoremBoundary[] }[]
     const kindOf = new Map((report.assumptions as readonly RegisterEntry[]).map((a) => [a.id, a.kind]))
     const statementOf = new Map((report.assumptions as readonly RegisterEntry[]).map((a) => [a.id, a.statement]))
     const declOf = new Map((report.declarations as readonly DeclRow[]).map((d) => [d.id, d]))
@@ -1163,7 +1169,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
       const by = refuted(t.about).map(idName).join(", ")
       return `${by === "" ? "" : `${t.status === "UNPROVEN" ? "," : " OF THE LEAN MODEL ONLY,"} REFUTED BY NODE in ${by}`}${t.reason === undefined ? "" : ` (${t.reason})`}`
     }
-    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status}${standing(t)} · rests on ${t.assumptions.length === 0 ? "no assumption" : assumptionsText(t.assumptions, kindOf)}${functionInputsText(t.assumptions, statementOf)}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}${boundariesText(t.boundaries, stopping(t.about))}`]))
+    const rowOf = new Map(theorems.map((t) => [t.name, `    ${t.name}: ${t.status}${standing(t)}${premisesText(t.hypotheses)} · rests on ${t.assumptions.length === 0 ? "no assumption" : assumptionsText(t.assumptions, kindOf)}${functionInputsText(t.assumptions, statementOf)}${t.callers.length === 0 ? "" : ` · every caller of ${t.callers.map(idName).join(", ")} passes values of the declared types`}${t.reads.length === 0 ? "" : ` · no wrong value changes ${t.reads.map(idName).join(", ")}`}${boundariesText(t.boundaries, stopping(t.about))}`]))
     const alone = new Set(theorems.filter((t) => t.boundaries.includes(NOT_COMPARED_BOUNDARY)).map((t) => t.name))
     for (const d of (report.declarations as readonly DeclRow[])) {
       const ex = d.extraction.status === "refused" ? `refused ${d.extraction.codes.join(",")}` : "extracted"
@@ -1188,6 +1194,7 @@ export function textSummary(report: Record<string, unknown>, gate: boolean, c3: 
     if (assumed.size > 0) lines.push(`verify: theorem ${t.name} assumes something of ${[...assumed].sort(byString).map(externalName).join(", ")}, which the model does not define${order([...assumed].sort(byString))}`)
     if (mentioned.length > 0) lines.push(`verify: theorem ${t.name} mentions ${mentioned.map(externalName).join(", ")}, which the model does not define; no assumption about it was found in the statement${order(mentioned)}`)
   }
+  pushAll(lines, neverLines("verify", report.theorems as Parameters<typeof neverLines>[1]))
   // What the text of a statement does not show and a library gave to it, in gate mode too.
   const line = (text: string): string => text.replace(/\s+/g, " ")
   for (const t of report.theorems as readonly { readonly name: string; readonly hides: readonly { readonly what: string; readonly in: string | null }[]; readonly full: string | null }[]) {

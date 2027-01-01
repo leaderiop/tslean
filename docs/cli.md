@@ -521,6 +521,10 @@ with `--bench` are checked (a forged entry fails the verdict) but not listed: th
 seeded functions are not declarations of the verified program (EL-COMP-013
 section 7).
 
+**Under which premises.** `PROVEN · under 2 premises: `n < 5`, `0 ≤ n`` says that the theorem speaks only of inputs for which both hold. Long
+premises are counted here and stand in the report. `theorem T SAYS NOTHING: its premise … never holds` means that Lean proved
+that no input is left, so the theorem is true of any program. Without that line the premises may still contradict each other: read them.
+
 **What a theorem rests on.** Beside each theorem stand the trust points it needs. `a:unwritten.<name>.<n>` says that nothing the front end
 could not follow writes the constant `<name>`: no code outside the program, and, in an entry of its own, no function that a value could
 hide although its type shows none, by a cast for example, and no object in the place of a text (`s.replace(R, "")` with `s: string`). That
