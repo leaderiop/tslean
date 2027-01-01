@@ -3,16 +3,27 @@ id: T-P6-844
 title: "An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O1
+claimed_at: 2027-01-01T23:31Z
 size: S
 priority: critical-path
-depends_on: [T-P6-843]
+depends_on: [T-P6-843, T-P6-846]
 human_gate: null
 touches:
-  - "packages/front/src/ownership/**"
+  - "packages/front/src/ownership/async-result.ts"
+  - "packages/front/src/ownership/made-by-program.ts"
+  - "packages/front/src/ownership/realm.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/test/record-kind.test.ts"
+  - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/src/caller-inputs.ts"
+  - "packages/cli/src/theorem-words.ts"
+  - "packages/cli/test/**"
+  - "packages/drt/test/**"
+  - ".plan/mutation-scope.json"
+  - "tests/**"
+  - "spec/behaviors/**"
   - "packages/front/test/thenable.test.ts"
   - "packages/front/test/fixtures/thenable/**"
   - "packages/translate/test/recorded/**"
@@ -24,7 +35,7 @@ touches:
 kpis: [TSL-S2]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-867
 ---
 
 # T-P6-844 — An async function gives back an object with a hidden `then`
@@ -61,6 +72,13 @@ Rows: both functions of t32, `return await`, an async arrow, `for await` if it i
 - Node agrees: the field copied out first, the object inside a list, or in a field of another object, held over an `await` and not given back, and a `then` that is no function.
 
 **The rows of gate 0 (T-P6-857, 2027-01-01).** The study moves from `gate0/` to `tests/fixtures/gate0/`, so each path `gate0/…` in this file is there now. The rows of this task in `rows.mjs`: `t32` `inside_1`, `from_caller` (G0-7), and the set `programsT`; `inside_1` is green too when the comparison gives Node's value. Each is red until the declaration is refused or the theorem names why. `TZ=UTC node scripts/low.mjs -- node --experimental-strip-types tests/fixtures/gate0/all.mjs --part t32,programsT`, with Node 22.22.0. Where the entry says it in other words, `words` of the row is changed, and the reviewer reads the words against the value in `node.spec`.
+
+**After the table (coordinator, 2027-01-02).** The table and its rows are in the message of obj-O1; they become the test. Places that are open: only the result of an async function.
+1. Inside: in a program with an async function in the accepted subset, an object literal, a class or `Object.fromEntries` that gives an object a member `then`, or a member whose key is not known, is refused. Excepted are only the types of which the grammar says that they can never be called (number, text, boolean, bigint, null, undefined, lists, records without a call), one row each: a type parameter, `object`, `{}` and a future form are refused. The message names the member and one such async function with its file, since they can stand in different files.
+2. From outside: a located entry at each `return` of an async function whose value can be an object and is not made by the program. Made by the program in form and from outside in content, as `{ ...o }`, has it too; so has what the program makes and then hands out, since the one who gets it can add a `then` without a cast.
+3. A type that shows a callable `then` is refused at that `return`.
+4. What an `await` gave has the entry like any other value. Node asked it once, at that moment (run in Node, 2027-01-02): a getter `then` that gives a function only the second time is taken by `return await save(u)`, and so is an object that was handed out after the `await`. No words exclude the getter: `a:realm.3` speaks of "data types" only.
+5. What is refused today for another reason (`Object.assign`, `d[k] = f` with a key that is not known, the class or a function given back, a package's function) has a test row that says so, and turns red when a later task accepts it.
 
 ## Instructions
 1. Make the table first: `return`, `await`, what an arrow gives back, `Promise.resolve`, `Promise.all`, `then` with a callback that gives an object, `Effect.promise`, for a record, a class, a union with a tag, a dictionary, a list, a tuple, a `Map`, a function, an option of each, and `unknown`. Each with Node beside it. What else is PROVEN and false goes to the coordinator before the code.
