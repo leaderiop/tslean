@@ -9,6 +9,9 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.674 | 2027-01-01 | [CCR-EL-846](changes/CCR-EL-846.md) | T-P6-816 | components/013-tsl-report | |
+| 1.673 | 2027-01-01 | [CCR-EL-843](changes/CCR-EL-843.md) | T-P6-830 | components/008-tsl-diagnostics, components/006-jsnum-semantics | |
+| 1.672 | 2027-01-01 | [CCR-EL-838](changes/CCR-EL-838.md) | T-P6-821 | components/008-tsl-diagnostics | |
 | 1.671 | 2027-01-01 | [CCR-EL-837](changes/CCR-EL-837.md) | T-P6-825 | components/011-effect-adapter, components/009-discriminated-unions, components/008-tsl-diagnostics | |
 | 1.670 | 2027-01-01 | [CCR-EL-842](changes/CCR-EL-842.md) | T-P6-821 | components/008-tsl-diagnostics | |
 | 1.669 | 2027-01-01 | [CCR-EL-839](changes/CCR-EL-839.md) | T-P6-821 | components/008-tsl-diagnostics | |

@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 143 |
-| `claimed` | 17 |
+| `claimed` | 15 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
 | `review` | 7 |
-| `done` | 1145 |
+| `done` | 1147 |
 | `dropped` | 37 |
 | **total** | **1364** |
 
@@ -1286,7 +1286,7 @@ Sizes: S = 653, M = 545, L = 166 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-813](phases/P6-generality/tasks/T-P6-813-a-variant-leaves-the-getter-of-its-class-out.md) | A class with a getter is refused as a member of a union or of an intersection even where nobody reads the getter, while the class alone is accepted without it | front | M |  | T-P6-811, T-P6-812 |  | `done` | obj-O7-rev-421 |
 | [T-P6-814](phases/P6-generality/tasks/T-P6-814-tables-of-texts-without-pairs.md) | A Set or a Map of more than about 120 texts in a constant is refused, because Lean compares each text with all before it | translate | M |  | T-P6-236 |  | `done` | obj-O7 |
 | [T-P6-815](phases/P6-generality/tasks/T-P6-815-a-name-in-a-list-of-the-gate-runs-no-world.md) | A new name in a list of the gate runs only the tests that read the list | process | S | ★ | — |  | `done` | obj-O3 |
-| [T-P6-816](phases/P6-generality/tasks/T-P6-816-the-wall-is-tried-on-an-arm-runner.md) | The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall | process | S |  | T-P6-575 |  | `claimed` | obj-O9 |
+| [T-P6-816](phases/P6-generality/tasks/T-P6-816-the-wall-is-tried-on-an-arm-runner.md) | The tests of the wall run on a runner with an ARM processor, and only a green run gives AArch64 a wall | process | S |  | T-P6-575 |  | `done` | obj-O9 |
 | [T-P6-817](phases/P6-generality/tasks/T-P6-817-a-green-complete-check-fills-the-net.md) | A green complete check fills the net, so main reuses again for 36 hours | process | S | ★ | — |  | `done` | obj-O3 |
 | [T-P6-818](phases/P6-generality/tasks/T-P6-818-tables-of-numbers-without-pairs.md) | A Set or a Map of more than 129 numbers in a constant is refused, because Lean compares each number with all before it | translate | M |  | T-P6-814 |  | `done` | obj-O7 |
 | [T-P6-819](phases/P6-generality/tasks/T-P6-819-effect-4-2-3-is-compared-with-our-rows.md) | effect 4.2.3 is pinned as a release that was compared with our rows | front | S |  | T-P6-805 |  | `done` | obj-O9 |
@@ -1300,7 +1300,7 @@ Sizes: S = 653, M = 545, L = 166 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-827](phases/P6-generality/tasks/T-P6-827-brand-nominal-is-the-identity.md) | `Brand.nominal` of effect is refused, though it only gives its argument back: 7 constants of qadi's core and 8 functions behind them | front | S |  | T-P6-825 |  | `claimed` | obj-O7 |
 | [T-P6-828](phases/P6-generality/tasks/T-P6-828-unknown-that-is-only-carried.md) | A value typed `unknown` that is only stored or passed on is refused in a field of a data class or a generic instance and in a constant | front | L |  | T-P6-825, T-P6-827, T-P6-831, T-P6-840 |  | `claimed` | obj-O7 |
 | [T-P6-829](phases/P6-generality/tasks/T-P6-829-the-complete-check-on-github.md) | GitHub's complete check of main has been red since 2026-12-26: 22 test files that hold only on the machine of the owner | process | M | ★ | — |  | `claimed` | obj-O6 |
-| [T-P6-830](phases/P6-generality/tasks/T-P6-830-a-built-in-that-node-22-lacks.md) | A built-in that Node 22 does not have is accepted: `Math.f16round`, which we say throws nothing, and `RegExp.escape` | front | M | ★ | — |  | `claimed` | obj-O6 |
+| [T-P6-830](phases/P6-generality/tasks/T-P6-830-a-built-in-that-node-22-lacks.md) | A built-in that Node 22 does not have is accepted: `Math.f16round`, which we say throws nothing, and `RegExp.escape` | front | M | ★ | — |  | `done` | obj-O6 |
 | [T-P6-831](phases/P6-generality/tasks/T-P6-831-drt-runs-out-of-memory-on-the-calls-of-a-project.md) | The comparison with Node runs out of 8 GB of memory on 19 calls that qadi's own tests make of `childrenOf`, and then says nothing of any function | translate | M |  | — |  | `claimed` | obj-O7 |
 | [T-P6-832](phases/P6-generality/tasks/T-P6-832-a-round-in-two-stages.md) | A round in two stages: the dear tests begin when the cheap ones are green | process | M | ★ | — |  | `review` | obj-O3 |
 | [T-P6-833](phases/P6-generality/tasks/T-P6-833-a-gate-follows-main-at-its-start.md) | A gate that begins behind main rebases by itself | process | S | ★ | — |  | `review` | obj-O3 |
