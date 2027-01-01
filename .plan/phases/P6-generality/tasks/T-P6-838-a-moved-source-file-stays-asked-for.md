@@ -35,6 +35,7 @@ touches:
   - "scripts/gen-corpus-lean.mjs"
   - "scripts/grids/fraction.mjs"
   - "scripts/lib/fraction-literal.mjs"
+  - "scripts/lib/gate-not-asked.mjs"
   - "scripts/lib/gate-rules.mjs"
   - "scripts/tsl-census-e2e.mjs"
   - "scripts/tsl-census-generality.mjs"
