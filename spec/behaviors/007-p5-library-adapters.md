@@ -129,7 +129,10 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   `packages/drt/src/tsrunner.ts` (the real-TS runner embeds the adapter's
   worker source, `EFFECT_WORKER_SOURCE`), `packages/drt/src/run.ts` (an
   Effect function's cases are sampled, captured and classified by the
-  adapter's gate, `effectCaseArbitrary`, `captureEffect`, `classifyEffect`).
+  adapter's gate, `effectCaseArbitrary`, `captureEffect`, `classifyEffect`);
+  CLI: `packages/cli/src/key-order.ts` (the order of the keys of an assumed
+  object: what the read of a service gives, `pkg:effect/Context#Service`, can
+  come from the theorem that provides the service, T-P6-793).
   Adding a seam SHALL be a change of
   this behavior; recognising Effect by a source name is never one.
 REQUIREMENT: No module of the foundational Lean library SHALL import

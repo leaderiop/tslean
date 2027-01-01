@@ -553,7 +553,7 @@ of each): `packages/front/src/lower/expr/call.ts`,
 `packages/translate/src/types.ts`,
 `packages/translate/src/codec.ts`, `packages/translate/src/oracle.ts`,
 `packages/tsir/src/flows.ts`, `packages/drt/src/tsrunner.ts`,
-`packages/drt/src/run.ts`.
+`packages/drt/src/run.ts`, `packages/cli/src/key-order.ts`.
 **Implication**: forecloses an ecosystem-specific dependency entering every
 verification path: an Effect node kind in TSIR, an Effect name test in a core
 pass, the core Lean library depending on the adapter's semantics, and a new

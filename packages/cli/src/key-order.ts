@@ -92,8 +92,7 @@ export function keyOrders(modules: readonly TsirModule[], operations: ReadonlyMa
 const argumentOf = (decl: string): string => `argument of ${decl}`
 /** And what a service gives, which the program reads and a theorem can provide. */
 const PROVIDED = "a service"
-/** The read of a service, in the library that has them: the core names no library. */
-const readsService = (e: TsirExpr): boolean => e.k === "libCall" && e.model.endsWith("/Context#Service")
+const PORT_READ = "pkg:effect/Context#Service"
 
 interface Listed {
   /** For each declaration that lists keys, whose objects it may list. */
@@ -254,7 +253,7 @@ function listedExternals(modules: readonly TsirModule[], operations: ReadonlyMap
           const args = union(e.args.map(value))
           // The operation of a service is its receiver: a function of the program can stand behind it.
           const behind = receiver === null ? NONE : union([value(receiver), ...(receiver.type.k === "fn" ? [held.get(GAVE) ?? NONE] : [])])
-          const all = union([args, behind, new Set(readsService(e) ? [PROVIDED] : []), new Set(e.k === "extCall" ? constants.get(decl)?.get(at(e.span)) : [])])
+          const all = union([args, behind, new Set(e.k === "libCall" && e.model === PORT_READ ? [PROVIDED] : []), new Set(e.k === "extCall" ? constants.get(decl)?.get(at(e.span)) : [])])
           if (e.k === "libCall" && listsKeys(e.form)) add(listed, decl, all)
           for (const fn of operands) if (fn.type.k === "fn") calledWith(fn, all)
           // A member can put what it is given into what it is called on: `out.push(r)`.

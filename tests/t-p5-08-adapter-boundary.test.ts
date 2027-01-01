@@ -75,6 +75,7 @@ const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
  * source name. Keep this list, BEH-EL-025 and INV-EL-021 (and the traceability §1 row) the same set.
  */
 const EFFECT_SEAMS: Readonly<Record<string, string>> = {
+  "packages/cli/src/key-order.ts": "what the read of a service gives (`pkg:effect/Context#Service`) can come from the theorem that provides the service, so the order of the keys of an assumed object is followed through it (T-P6-793)",
   "packages/drt/src/run.ts": "an Effect function's cases are sampled, captured and classified by the adapter's DRT gate",
   "packages/drt/src/tsrunner.ts": "the real-TS runner embeds the adapter's worker source for Effect programs",
   "packages/front/src/index.ts": "the package barrel re-exports the adapter's `schemaInputDomains`, so the CLI records each schema input domain (T-P5-12)",
