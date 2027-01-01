@@ -20,7 +20,7 @@ export interface AssumptionFamily {
 
 /** The assumptions that spec 007 §10 numbers, in the words of the screen: each says another thing, so the words of their kind would hide it (T-P6-848). */
 const REALMS = [
-  [1, "nothing, native code included, has changed the built-in objects"],
+  [1, "nothing, native code included, has changed the built-in objects or a value of the program"],
   [2, "no object is a `Proxy`"],
   [3, "no getter and no `valueOf` runs code when data is read"],
   [4, "nothing else changes shared data while an `await` waits"],
@@ -56,13 +56,19 @@ export const BOUNDARY_ENTRIES = {
 export type LimitId = NonNullable<(typeof BOUNDARY_ENTRIES)[TheoremBoundary]> | typeof PROOF_BUILD_ID
 export const LIMIT_IDS: readonly LimitId[] = [...new Set<LimitId>([...Object.values(BOUNDARY_ENTRIES).filter((id) => id !== null), PROOF_BUILD_ID])]
 
+/** What an entry at one place says and the one of the module does not. */
+const LOCATED: Readonly<Partial<Record<number, string>>> = {
+  5: "a `catch`, or a `finally` that always leaves, never sees the error of a full stack",
+  6: "an object is an ordinary one, and its fields are plain data of its own",
+}
+
 export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   ...REALMS.map(([n, words]): AssumptionFamily => ({ name: `realm.${n}`, kinds: ["realm"], id: new RegExp(`^a:realm\\.${n}$`), isModuleWide: true, words })),
   { name: "a write whose target is not shown", kinds: ["realm"], id: /^a:realm\.1\.(?:(?<decl>.+)\.)?unshown$/, entry: UNSHOWN_ID, words: "a write whose target the source does not show changes no built-in object" },
   { name: "a built-in handed to a package", kinds: ["realm"], id: /^a:realm\.1\.(?!unshown$).+\.(?!unshown$)[^.]+$/, words: "a package changes no built-in object that it is handed" },
   { name: "await", kinds: ["realm"], id: /^a:realm\.4\.(?<decl>.+)$/, words: REALMS[3][1] },
   ...([5, 6, 7, 8] as const).map(
-    (n): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`), words: n === 5 ? "a `catch`, or a `finally` that always leaves, never sees the error of a full stack" : REALMS[n - 1]![1] }),
+    (n): AssumptionFamily => ({ name: `realm.${n}, located`, kinds: ["realm-reliance"], id: new RegExp(`^a:realm\\.${n}\\..+\\.\\d+$`), words: LOCATED[n] ?? REALMS[n - 1]![1] }),
   ),
   { name: "sequential", kinds: ["realm"], id: /^a:effect\.sequential\.(?<decl>.+)$/, words: "an effect runs to its end, and no other fiber runs beside it" },
   { name: "files", kinds: ["external"], id: /^a:files\.1$/, isModuleWide: true },

@@ -52,7 +52,7 @@
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
-        "sha256": "9b16471b6b07f40ef0cc6675dd08137b7a1c430626c18a2ecda69eb86e691e12"
+        "sha256": "ac846d32765c4aeb33a8b1ea2125ed6f0c8d2f5936bb6c4e413af364614df892"
       },
       "result": {
         "exit": 1,
@@ -75,7 +75,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "2a7bdfa084dacc9ed7e48218412399a1562909cf57948f0f9167960b4919d4c3"
+        "sha256": "ea36da7faf90dfb7abef9075d8ee8bfc8f051624d5cc9f60f9e73fcd7044a4f1"
       },
       "result": {
         "exit": 1,
@@ -98,7 +98,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "2b49f5eca10c9441f0c9286d67b827a5f921799e4df06487d709fce758670931"
+        "sha256": "bb75beef8ab09b59535d31ae0c03c9ab8937999b0b4c2b8f5e6bbd2700fc5585"
       },
       "result": {
         "exit": 0,
@@ -115,7 +115,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "98c33df5078534bf1a35804f2c1dfa387857bc0bc812e4743078190514eb79b6"
+        "sha256": "8bb86d32c4aca662f9f92ce5b1d3f285207d5e281c10683585164472ca6b0635"
       },
       "result": {
         "exit": 0,

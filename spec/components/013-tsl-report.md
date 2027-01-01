@@ -939,7 +939,7 @@ values can hold such a one is not. A relation of the proof library that is no de
 inductive one) is read by its constructors. Lean and other libraries have relations and functions that compare values inside:
 `xs ∈ [ys]`, `[ys].contains xs`, `l.Nodup`, `xs.Perm ys`, `Function.Injective f`, `Subsingleton α`. They count too (T-P6-848): a
 constant that is not of the proof library, whose answer is a proposition or a truth value, counts where one of its type
-arguments can hold such values, and any constant that is given a way to compare them (`[BEq α]`, `[DecidableEq α]`). Of a membership only the
+arguments can hold such values, and any constant that is given a way to compare them (`[BEq α]`, `[DecidableEq α]`, `[Ord α]`; not `[Hashable α]`, since equal hashes do not say that the values are equal). Of a membership only the
 type of the element counts. Those known to compare nothing are listed (`comparesNothing`: `Exists`, `List.isEmpty`, `Option.isSome` and others). The printed report names these theorems in one line, in gate mode too, and
 the list of the values stands once below it.
 
@@ -1074,7 +1074,7 @@ propositions whose texts are equal after that are told apart as above, by a numb
 
 **What a theorem is given (T-P6-848).** `inputs` of a theorem lists all that whoever uses it gives, in the order of the
 statement: `{ binder, type, premise }` for each input, such as `i : Fin 0`, and each premise. The row of the theorem has them
-all: `for every `n m : Nat`, `i : Fin 3``, then `under 2 premises: …`. A type of more than 80 characters stands there by its
+all: `` for every `n m : Nat`, `i : Fin 3` ``, then `under 2 premises: …`. A type of more than 80 characters stands there by its
 name, and the report has it. An assumption on code outside the model is in `inputs` too, but in the row it stands with what
 the theorem rests on. A premise in a definition (`theorem t : Claim`) is not in the list.
 
@@ -1087,7 +1087,7 @@ equalities with one side in common, by arithmetic on whole numbers, and by these
 times. What the search says does not count: the kernel has to accept the closed proof, in the environment as the libraries gave it,
 on the axioms that a theorem may rest on. Then the theorem has `never`: the place in
 `inputs` of the one that never is there, or `null` where it takes more than one. A line says it, in gate mode too:
-`theorem T SAYS NOTHING: its premise … can never hold`, `there is no value for its input …`, or `its premises can never hold together`.
+`theorem T SAYS NOTHING: its premise … can never hold`, `there is no value for its input …`, `its premises can never hold together`, or `its inputs and premises can never be given together`.
 
 The theorem stays PROVEN and the verdict does not change. The search is a process of its own, behind the same wall as what reads
 the proof library, and it is bounded for each theorem and for all of them. It leaves out a theorem without a premise whose inputs

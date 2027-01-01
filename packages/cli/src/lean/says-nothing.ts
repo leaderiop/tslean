@@ -3,13 +3,27 @@ import type { TheoremInput } from "./introspect.ts"
 import { JUDGE } from "./judge-library.ts"
 
 /** The types that surely have a value, as Lean prints them. What is not here is searched, so a type that is missing costs time and no remark. */
-const HAS_A_VALUE = /^(?:Nat|Int|Bool|String|Char|Unit|Prop|Type(?: \S+)?|TsLean\.JsNum|(?:List|Option|Array) .+)$/
+const HAS_A_VALUE = /^(?:Nat|Int|Bool|String|Char|Unit|Prop|Type(?: \S+)?|TsLean\.JsNum)$/
+/** A list, an optional value and an array of anything, which can be empty. Only an application is one: `List Nat × Fin 0` is a pair. */
+const CAN_BE_EMPTY = /^(?:List|Option|Array) (.+)$/
+
+/** Is `text` one argument: a name, or something in one pair of brackets? */
+function isOneArgument(text: string): boolean {
+  if (/^[\w.«»✝']+$/.test(text)) return true
+  let depth = 0
+  return text.startsWith("(") && [...text].every((c, i) => {
+    if (c === "(") depth++
+    else if (c === ")") depth--
+    return depth > 0 || i === text.length - 1
+  })
+}
+const hasAValue = (type: string): boolean => HAS_A_VALUE.test(type) || isOneArgument(CAN_BE_EMPTY.exec(type)?.[1] ?? "")
 
 /** Can it be that nobody can give all of `inputs`? Not where each is a value of a type that surely has one: of the list, or of a type that is an input itself
  * (`(α : Type) (x : α)`), for whoever gives that can take one with a value. */
 export function mayBeMissing(inputs: readonly TheoremInput[]): boolean {
   const types = new Set(inputs.filter(({ type }) => /^Type(?: \S+)?$/.test(type)).map(({ binder }) => binder))
-  return inputs.some(({ type, premise }) => premise || !(HAS_A_VALUE.test(type) || types.has(type)))
+  return inputs.some(({ type, premise }) => premise || !(hasAValue(type) || types.has(type)))
 }
 
 /** The theorems among `names` of which nobody can give all inputs and premises (`never.ts`): each with the place of the one that never is there, or

@@ -153,7 +153,7 @@ export function neverLines(command: string, theorems: readonly ({ readonly name:
   return theorems.flatMap(({ name, inputs = [], never }) => {
     if (never === undefined) return []
     const one = never === null ? undefined : inputs[never]
-    const why = one === undefined ? `its ${inputs.some(({ premise }) => premise) ? "premises" : "inputs"} can never hold together` : one.premise ? `its premise \`${oneLine(one.type)}\` can never hold` : `there is no value for its input \`${one.binder} : ${oneLine(one.type)}\``
+    const why = one === undefined ? `its ${inputs.every(({ premise }) => premise) ? "premises can never hold together" : `${inputs.some(({ premise }) => premise) ? "inputs and premises" : "inputs"} can never be given together`}` : one.premise ? `its premise \`${oneLine(one.type)}\` can never hold` : `there is no value for its input \`${one.binder} : ${oneLine(one.type)}\``
     return [`${command}: theorem ${name} SAYS NOTHING: ${why}`]
   })
 }

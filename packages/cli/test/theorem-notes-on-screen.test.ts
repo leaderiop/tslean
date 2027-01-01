@@ -6,7 +6,6 @@ import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import type { TheoremBoundary } from "../src/claims.ts"
 import { ASSUMPTION_FAMILIES } from "../src/assumption-families.ts"
 import { ASSUMPTION_WORDS, BOUNDARY_WORDS, assumptionsText } from "../src/theorem-words.ts"
-import { REALM_ASSUMPTIONS } from "../../front/src/ownership/realm.ts"
 import type { AssumptionKind } from "../src/theorem-words.ts"
 import { realmReliance, tslC3 } from "../src/tsl-c3.ts"
 import { REPO, removeScratch, tempDir, tsProject, verifyInProcess } from "./support/verify-run.ts"
@@ -257,17 +256,21 @@ describe("whatever the report file says of a theorem is on the screen", () => {
   // T-P6-848: ten assumptions had the words of the first and the fourth, so the full stack and the greatest sizes were on no screen.
   it("each realm assumption has words of its own, and each family of them has some", () => {
     const wordsOf = (id: string): string => /^a:\S+ \((.*)\)$/.exec(assumptionsText([id], new Map([[id, "realm"]])))![1]!
-    const realms = REALM_ASSUMPTIONS.map((_, i) => wordsOf(`a:realm.${i + 1}`))
-    expect(new Set([...realms, ASSUMPTION_WORDS.realm]).size).toBe(REALM_ASSUMPTIONS.length + 1)
-    expect(realms[4]).toContain("stack")
-    expect(realms[8]).toContain("greatest size")
+    // Those of the recorded report: a module carries each of them.
+    const { assumptions } = JSON.parse(readFileSync(new URL("../../../.reports/tsl/verify/report.json", import.meta.url), "utf8")) as { assumptions: readonly { id: string }[] }
+    const ids = assumptions.map(({ id }) => id).filter((id) => /^a:realm\.\d+$/.test(id))
+    expect(ids.length).toBeGreaterThan(9)
+    const realms = ids.map(wordsOf)
+    expect(new Set([...realms, ASSUMPTION_WORDS.realm]).size).toBe(ids.length + 1)
+    expect(wordsOf("a:realm.5")).toContain("stack")
+    expect(wordsOf("a:realm.9")).toContain("greatest size")
     expect(ASSUMPTION_FAMILIES.filter((family) => family.kinds.includes("realm") && family.words === undefined)).toEqual([])
   })
   it("two families have the same words only where one is the other, located", () => {
     const own = ASSUMPTION_FAMILIES.flatMap(({ name, words }) => (words === undefined ? [] : [{ name, words }]))
     const words = [...own.map((each) => each.words), ...Object.values(BOUNDARY_WORDS), ...Object.entries(ASSUMPTION_WORDS).filter(([k]) => k !== "exact").map(([, w]) => w)]
     const twice = [...new Set(words.filter((each, i) => words.indexOf(each) !== i))].map((each) => own.filter(({ words }) => words === each).map(({ name }) => name))
-    expect(twice.sort()).toEqual([["realm.4", "await"], ["realm.6", "realm.6, located"], ["realm.7", "realm.7, located"], ["realm.8", "realm.8, located"]])
+    expect(twice.sort()).toEqual([["realm.4", "await"], ["realm.7", "realm.7, located"], ["realm.8", "realm.8, located"]])
   })
   it("the kinds of the committed report of the corpus are among them", () => {
     const doc = JSON.parse(readFileSync(join(REPO, ".reports/tsl/verify/report.json"), "utf8")) as Document

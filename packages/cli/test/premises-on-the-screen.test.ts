@@ -58,7 +58,7 @@ instance unproved : Decidable Odd_ := .isFalse sorry
 `
 
 /** `never`: the binder of the input or premise that never is there; `null`: only all together never are. `equates`: does the statement say that values are equal
- * which Node may tell apart (`theorem-equality.test.ts` has the rows of the equalities themselves)? */
+ * which Node may tell apart (`merged-values.test.ts` has the rows of the equalities themselves)? */
 type Row = { readonly lean: string; readonly never?: string | null; readonly equates?: boolean }
 const ROWS: Readonly<Record<string, Row>> = {
   long_text: { lean: `(h : ${LONG}) : True := trivial` },
@@ -72,6 +72,8 @@ const ROWS: Readonly<Record<string, Row>> = {
   index_of_none: { lean: "(i : Fin 0) : three = pure (.int 2) := i.elim0", never: "i" },
   index_behind_exists: { lean: "(h : ∃ i : Fin 0, i = i) : True := trivial", never: "h" },
   empty_type: { lean: "(n : Nat) (x : Nobody) : n = n := rfl", never: "x" },
+  empty_behind_a_list: { lean: "(x : List Nat × Fin 0) : x = x := rfl", never: "x" },
+  empty_behind_an_option: { lean: "(x : Option Nat × Nobody) : x = x := rfl", never: "x" },
   empty_field: { lean: "(x : Holder) : x = x := rfl", never: "x" },
   no_constructor_fits: { lean: "(h : Even 1) : True := trivial", never: "h" },
   on_an_earlier_input: { lean: "(n : Nat) (h : n.succ = 0) : n = 7 := by cases h", never: "h" },
@@ -106,6 +108,8 @@ const ROWS: Readonly<Record<string, Row>> = {
   member: { lean: ": A.pair (ε := Unit) ∈ [A.pair (ε := Unit)] := List.mem_singleton.mpr rfl", equates: true },
   member_number: { lean: ": three ∈ [three] := List.mem_singleton.mpr rfl", equates: false },
   member_unit: { lean: ": (58 : UInt16) ∈ [(58 : UInt16)] := List.mem_singleton.mpr rfl", equates: false },
+  by_an_order: { lean: "(f g : Nat → Nat) [Ord (Nat → Nat)] (_ : compare f g = .eq) : 0 ≤ 1 := Nat.zero_le _", equates: true },
+  by_a_hash: { lean: "(f g : Nat → Nat) [Hashable (Nat → Nat)] (_ : hash f = hash g) : 0 ≤ 1 := Nat.zero_le _", equates: false },
   no_two_alike: { lean: ": [A.pair (ε := Unit)].Nodup := by simp", equates: true },
   no_two_numbers: { lean: ": [three].Nodup := by simp", equates: false },
   another_order: { lean: ": [A.pair (ε := Unit)].Perm [A.pair (ε := Unit)] := .refl _", equates: true },
@@ -178,7 +182,7 @@ describe("what nobody can give", () => {
     const one = typeof t.never === "number" ? t.inputs[t.never]! : null
     expect(one?.binder ?? null).toBe(never)
     expect(line).toHaveLength(1)
-    expect(line[0]).toContain(one === null ? "its premises can never hold together" : one.premise ? `its premise \`${one.type}\` can never hold` : `there is no value for its input \`${never} : ${one.type}\``)
+    expect(line[0]).toContain(one === null ? "its inputs and premises can never be given together" : one.premise ? `its premise \`${one.type}\` can never hold` : `there is no value for its input \`${never} : ${one.type}\``)
   })
   it("is checked in a report that is read", () => {
     const withThat = (never: unknown, premise: unknown = false): string => {
@@ -223,8 +227,8 @@ describe("what the search says counts only when the kernel takes it", () => {
 
 it("no search starts where each input surely has a value, and one starts for whatever is not known to", () => {
   const given = (...types: readonly string[]) => types.map((type, i) => ({ binder: `x${i}`, type, premise: false }))
-  for (const types of [[], ["Nat"], ["Type", "x0", "List (Fin 0)"], ["Type u_1", "TsLean.JsNum", "Option Prm.Nobody"]]) expect(mayBeMissing(given(...types))).toBe(false)
-  for (const types of [["Fin 0"], ["Nat", "Prm.Nobody"], ["Type", "x1"], ["Nat → Fin 0"], ["Natural"], ["Nat × Fin 0"], ["{ n : Nat // n < 0 }"]]) expect(mayBeMissing(given(...types))).toBe(true)
+  for (const types of [[], ["Nat"], ["Type", "x0", "List (Fin 0)", "Option (List (Fin 0) × Fin 0)"], ["Type u_1", "TsLean.JsNum", "Option Prm.Nobody"]]) expect(mayBeMissing(given(...types))).toBe(false)
+  for (const types of [["Fin 0"], ["Nat", "Prm.Nobody"], ["Type", "x1"], ["Nat → Fin 0"], ["Natural"], ["Nat × Fin 0"], ["List Nat × Fin 0"], ["Option Nat × Prm.Nobody"], ["List Nat → Fin 0"], ["List (Nat) × (Fin 0)"], ["{ n : Nat // n < 0 }"]]) expect(mayBeMissing(given(...types))).toBe(true)
   expect(mayBeMissing([{ binder: "h", type: "Nat", premise: true }])).toBe(true)
 })
 
@@ -238,5 +242,6 @@ it("the words, where a type is as long as the row allows and one more", () => {
   expect(givenText({ hypotheses: [{ kind: "external", binder: "h", type: "p" }], inputs: [given("h", "p", true)] })).toBe("")
   const lines = (never: number | null, ...inputs: ReturnType<typeof given>[]): string[] => neverLines("verify", [{ name: "T", hypotheses: [] }, { name: "U", hypotheses: [], inputs, never }])
   expect(lines(0, given("h", "a\n  b", true))).toEqual(["verify: theorem U SAYS NOTHING: its premise `a b` can never hold"])
-  expect(lines(null, given("x", "A", false), given("y", "B", false))).toEqual(["verify: theorem U SAYS NOTHING: its inputs can never hold together"])
+  expect(lines(null, given("x", "A", false), given("y", "B", false))).toEqual(["verify: theorem U SAYS NOTHING: its inputs can never be given together"])
+  expect(lines(null, given("h", "A", true), given("k", "B", true))).toEqual(["verify: theorem U SAYS NOTHING: its premises can never hold together"])
 })

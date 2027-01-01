@@ -520,7 +520,7 @@ def typesCompared (env : Environment) (fn : Name) (args : Array Expr) : List Exp
     let t := (if t.isOutParam then t.appArg! else t).instantiateRev (args.extract 0 i)
     if asks && t.isSort && !t.isProp && (fn != \`\`Membership.mem || i == 0) then out := a :: out
     if let .app (.const c _) of := t then
-      if c == \`\`BEq || c == \`\`DecidableEq then out := of :: out
+      if c == \`\`BEq || c == \`\`DecidableEq || c == \`\`Ord then out := of :: out
     type := b
   return out
 
