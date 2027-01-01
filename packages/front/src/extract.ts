@@ -22,7 +22,8 @@ import { filesAssumption } from "./imported-files.ts"
 import { scriptFilesAssumption } from "./script-files.ts"
 import { silencedErrorRefusals } from "./silenced-errors.ts"
 import { classMembers as classMembersOf, type ClassMembers } from "./class-members.ts"
-import { declaredTypesAssumption, declaredTypesOf, type DeclaredTypes } from "./declared-types.ts"
+import { installedEffectAssumption, installedEffectsIn, type InstalledEffect } from "./adapters/effect-release.ts"
+import { declaredTypesAssumption, declaredTypesIn, filesBelieved, type DeclaredTypes } from "./declared-types.ts"
 import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { callersInSource, classesInSource, reachedInSource } from "./ownership/callers.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
@@ -107,6 +108,8 @@ export interface ExtractResult {
   readonly realmReliances: readonly RealmRelianceRecord[]
   /** The declaration files whose types the results believe, all of them (T-P6-554): the entry `a:declared-types.1` names five of a package. Absent: none. */
   readonly declaredTypes?: readonly DeclaredTypes[]
+  /** The copies of `effect` whose behaviour the results rely on (T-P6-804), about which the entry `a:installed-effect.1` is. Absent: none. */
+  readonly installedEffect?: readonly InstalledEffect[]
   /** The members that hold code of each class that writes some, refused or not (T-P6-320). Absent: none. */
   readonly classMembers?: readonly ClassMembers[]
 }
@@ -166,6 +169,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
   let exactnessFindings: readonly ExactnessViolation[] = []
   let realmReliances: readonly RealmRelianceRecord[] = []
   let declaredTypes: readonly DeclaredTypes[] = []
+  let installedEffect: readonly InstalledEffect[] = []
   let classMembers: readonly ClassMembers[] = []
   let types: readonly string[] | undefined
   let annotations: Annotations = new Map()
@@ -352,7 +356,10 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
       // Every function that can run before a value it reads is there (T-P6-640).
       const early = heldEarlyAssumptions(program, outcomes, project, options.repoRoot, () => loaderOfProject(program, project, outcomes, options.repoRoot))
       // The declaration files whose types a result believes (T-P6-554).
-      declaredTypes = declaredTypesOf(files, project, outcomes, options.repoRoot)
+      const stating = [...filesBelieved(files, project, outcomes)]
+      declaredTypes = declaredTypesIn(project.adapter, stating, options.repoRoot)
+      // The copies of Effect that the rows rely on (T-P6-804).
+      installedEffect = installedEffectsIn(project, stating)
       classMembers = classMembersOf(files, outcomes)
       // Every claim that rests on module state, where the program reaches code that nobody read (T-P6-521).
       const unread = [...unreadCode(project.adapter, project.sourceFiles, importsHelpers(project.program)), ...runsText.map((at) => ({ what: "a text that is run as code, a file that is loaded while the program runs, or a part of Node that can do it", at }))]
@@ -368,6 +375,8 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
         if (alone !== undefined) assumptions.push(alone)
         const stated = declaredTypesAssumption(declaredTypes, span)
         if (stated !== undefined) assumptions.push(stated)
+        const installed = installedEffectAssumption(installedEffect, span)
+        if (installed !== undefined) assumptions.push(installed)
         pushAll(assumptions, records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })))
         // Every surviving async function: no concurrent interleaving is modelled (T-P5-05, realm assumption 4, located).
         pushAll(assumptions, asyncAssumptions(module))
@@ -391,7 +400,7 @@ async function extract(tsconfigPath: string, options: FrontExtractOptions, onBui
   // T-PS-12: `//@ requires` / `//@ ensures` reach TsirFunction.specs (one
   // extra project pass, only when some module carries an annotation).
   return attachSpecAnnotations(
-    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances, ...(declaredTypes.length === 0 ? {} : { declaredTypes }), ...(classMembers.length === 0 ? {} : { classMembers }) },
+    { ...lowered, outcomes: lowered.outcomes as readonly LoweredOutcome[], exactnessFindings, realmReliances, ...(declaredTypes.length === 0 ? {} : { declaredTypes }), ...(installedEffect.length === 0 ? {} : { installedEffect }), ...(classMembers.length === 0 ? {} : { classMembers }) },
     annotations,
     tsconfigPath,
     options.repoRoot,

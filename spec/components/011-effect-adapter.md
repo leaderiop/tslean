@@ -38,6 +38,28 @@ declares the function, or else the declared name: `Effect.catch` is declared `ca
 exported `as catch`. A value that is no row is refused with one code and under that name,
 read as a member (`Effect.void`) or by an imported name (`void as unit`).
 
+**The installed copy is assumed to behave as the rows say** (T-P6-804,
+`packages/front/src/adapters/effect-release.ts`). Recognition reads a name and a
+version, never code: with a fork `effect@4.9.9` whose `map` ignores its function,
+`Effect.map(Effect.succeed(n), (x) => x + 1)` is modelled as `n + 1`, and Node gives
+`n`. A program of which a result uses Effect has one assumption for that,
+`a:installed-effect.1`, on every module. The report says of each copy, with its version,
+either that it has the files of the published release that the rows were written for, or
+that it is not a copy that was compared with them. Nothing is refused for it.
+
+- *What is compared.* `package.json`, and by name and content each file that is no
+  declaration and no source map in the folders that hold the code behind `dist/index.js`.
+  For `4.0.0-rc.117` these are 203 files and the others beside them. Every module that a
+  row can be in is one of them. A file that is missing, added or changed makes it another
+  copy. The rest of `effect/unstable/…` is not compared, and no row is there.
+- *Which copies.* The one that a declaration was recognised in, in a folder of any name.
+  Of two packages with one name and one version TypeScript reads one for both, and the
+  program knows nothing of the other. So each package of that version counts too that an
+  import of the program's own files names, or that lies where a loaded file finds `effect`.
+  A package that brings such a second copy under a name other than `effect` is not seen.
+- *When.* A copy is read once in a process, and only when its version is one that was
+  compared and a result uses Effect.
+
 The range is enforced where a declaration is matched to the adapter: every
 registry entry of the Effect area (`pkg:effect/…`) carries it as its
 `packageRange` (`4.x`; EL-COMP-001's matrix row is its specification; the

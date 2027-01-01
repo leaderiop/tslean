@@ -1,0 +1,227 @@
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { afterAll, describe, expect, it } from "vitest"
+import { COMPARED_RELEASES, digestOfCopy, INSTALLED_EFFECT_ID } from "../src/adapters/effect-release.ts"
+import { extractTypeValid } from "../src/extract.ts"
+import { shareChecker } from "./support/kept-checker.ts"
+import { programConfig } from "./support/program-config.ts"
+
+shareChecker()
+
+/** T-P6-804: the rows rely on the copy of `effect` that is installed, and the report says which one that is. */
+
+const PINNED = "4.0.0-rc.117"
+const RELEASE = COMPARED_RELEASES.get(PINNED)!
+const INSTALLED = realpathSync(join(import.meta.dirname, "../../../node_modules/effect"))
+
+const scratch: string[] = []
+afterAll(() => {
+  for (const dir of scratch) rmSync(dir, { recursive: true, force: true })
+})
+const folder = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), "tsl-effect-release-"))
+  scratch.push(dir)
+  return dir
+}
+const write = (dir: string, files: Readonly<Record<string, string>>): void => {
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true })
+    writeFileSync(join(dir, name), text)
+  }
+}
+
+/** The installed package without its source maps, each file a copy. */
+function copyOfInstalled(to = join(folder(), "effect")): string {
+  for (const at of ["", ...RELEASE.folders]) {
+    mkdirSync(join(to, at), { recursive: true })
+    for (const entry of readdirSync(join(INSTALLED, at), { withFileTypes: true })) if (entry.isFile() && !entry.name.endsWith(".map")) copyFileSync(join(INSTALLED, at, entry.name), join(to, at, entry.name))
+  }
+  return to
+}
+
+describe("the comparison of a copy with the release", () => {
+  const same = (root: string): boolean => digestOfCopy(root, RELEASE.folders) === RELEASE.sha256
+
+  it("the installed package is the release, and so is a copy without what does not run", () => {
+    expect(same(INSTALLED)).toBe(true)
+    const copy = copyOfInstalled()
+    expect(same(copy)).toBe(true)
+    write(copy, { "dist/Effect.d.ts": "export {}", "dist/Effect.js.map": "{}", "README.md": "other" })
+    expect(same(copy)).toBe(true)
+  })
+
+  it("every other change makes it another copy", () => {
+    const copy = copyOfInstalled()
+    /** The verdict under a change, which is taken back. */
+    const under = (file: string, change: (path: string) => void): boolean => {
+      const path = join(copy, file)
+      const before = readdirSync(dirname(path)).includes(path.slice(path.lastIndexOf("/") + 1)) ? readFileSync(path) : undefined
+      change(path)
+      const verdict = same(copy)
+      rmSync(path, { force: true })
+      if (before !== undefined) writeFileSync(path, before)
+      return verdict
+    }
+    const append = (path: string): void => writeFileSync(path, `${readFileSync(path, "utf8")}\n`)
+    for (const at of RELEASE.folders) for (const name of readdirSync(join(copy, at)).filter((each) => each.endsWith(".js")).slice(0, 2)) expect(under(`${at}/${name}`, append), `${at}/${name}`).toBe(false)
+    expect(under("package.json", append)).toBe(false)
+    expect(under("dist/Effect.js", (path) => rmSync(path))).toBe(false)
+    expect(under("dist/Added.js", (path) => writeFileSync(path, ""))).toBe(false)
+    // Node reads the files of this folder as CommonJS then.
+    expect(under("dist/unstable/package.json", (path) => writeFileSync(path, "{}"))).toBe(false)
+    expect(same(copy)).toBe(true)
+    // Two files that change their places: the contents are the same ones.
+    renameSync(join(copy, "dist/Option.js"), join(copy, "dist/kept"))
+    renameSync(join(copy, "dist/Result.js"), join(copy, "dist/Option.js"))
+    renameSync(join(copy, "dist/kept"), join(copy, "dist/Result.js"))
+    expect(same(copy)).toBe(false)
+    rmSync(join(copy, "dist/internal"), { recursive: true })
+    expect(digestOfCopy(copy, RELEASE.folders)).toBeUndefined()
+  })
+
+  it("the folders have all the code behind `index.js`, and every module that a row can be in", () => {
+    const reached = new Set<string>()
+    const open = ["dist/index.js", ...readdirSync(join(INSTALLED, "dist")).filter((name) => name.endsWith(".js")).map((name) => `dist/${name}`)]
+    for (let file = open.pop(); file !== undefined; file = open.pop()) {
+      if (reached.has(file)) continue
+      reached.add(file)
+      for (const [, from] of readFileSync(join(INSTALLED, file), "utf8").matchAll(/^(?:import|export)\b[^"';]*?["'](\.[^"']+)["']/gm)) open.push(join(dirname(file), from!))
+    }
+    expect(reached.size).toBe(203)
+    expect([...new Set([...reached].map((file) => dirname(file)))].filter((at) => !RELEASE.folders.includes(at))).toEqual([])
+  })
+})
+
+const TWO = `import { Effect } from "effect"\nexport const two = (n: number): Effect.Effect<number> => Effect.map(Effect.succeed(n), (x) => x + 1)\n`
+const PLAIN = "export const plain = (n: number): number => n + 1\n"
+
+/** A package with the name `effect` whose `map` ignores its function. */
+const fork = (version: string): Readonly<Record<string, string>> => ({
+  "package.json": JSON.stringify({ name: "effect", version, type: "module", exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } } }),
+  "dist/index.d.ts": `export * as Effect from "./Effect.js"\n`,
+  "dist/index.js": `export * as Effect from "./Effect.js"\n`,
+  "dist/Effect.d.ts": `export interface Effect<out A, out E = never, out R = never> { readonly "~effect/Effect": { readonly _A: A; readonly _E: E; readonly _R: R } }
+export declare const succeed: <A>(value: A) => Effect<A>
+export declare const map: <A, E, R, B>(self: Effect<A, E, R>, f: (a: A) => B) => Effect<B, E, R>
+export declare const fork: <A, E, R>(self: Effect<A, E, R>) => Effect<A, E, R>
+`,
+  "dist/Effect.js": "export const succeed = (v) => ({ v })\nexport const map = (self) => self\nexport const fork = (self) => self\n",
+})
+
+interface Program {
+  readonly files: Readonly<Record<string, string>>
+  /** By the folder below `node_modules`: the files of the package, or the folder that a link leads to. */
+  readonly packages?: Readonly<Record<string, Readonly<Record<string, string>> | string>>
+}
+function projectOf({ files, packages = {} }: Program): string {
+  const dir = folder()
+  mkdirSync(join(dir, "node_modules"))
+  const compilerOptions = { target: "ESNext", strict: true, module: "nodenext", moduleResolution: "nodenext", allowImportingTsExtensions: true, noEmit: true, types: [], skipLibCheck: true }
+  write(dir, { "package.json": '{"type":"module"}', "tsconfig.json": programConfig({ compilerOptions, files: Object.keys(files) }), ...files })
+  for (const [name, given] of Object.entries(packages)) {
+    if (typeof given === "string") symlinkSync(given, join(dir, "node_modules", name))
+    else write(join(dir, "node_modules", name), given)
+  }
+  return dir
+}
+async function judged(dir: string) {
+  const { program, outcomes, installedEffect } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+  return {
+    outcomes: Object.fromEntries(outcomes.map(({ decl, status }) => [decl.slice(decl.indexOf("#") + 1), status])),
+    installedEffect,
+    entries: program.modules.map(({ assumptions }) => assumptions.filter(({ id }) => id === INSTALLED_EFFECT_ID).length),
+    program,
+  }
+}
+
+describe("a program names the copy of Effect that its rows rely on", () => {
+  it("a fork whose `map` ignores its function is extracted with the rows, and is no copy that was compared", async () => {
+    const dir = projectOf({ files: { "a.ts": TWO }, packages: { effect: fork("4.9.9") } })
+    const { program, ...rest } = await judged(dir)
+    expect(rest).toEqual({ outcomes: { two: "extracted" }, installedEffect: [{ version: "4.9.9", compared: false }], entries: [1] })
+    expect(JSON.stringify(program.modules)).toContain("pkg:effect/Effect#map")
+    // What the row says is 2.
+    const { two } = (await import(pathToFileURL(join(dir, "a.ts")).href)) as { readonly two: (n: number) => unknown }
+    expect(two(1)).toEqual({ v: 1 })
+  })
+
+  it("the version alone says nothing", async () => {
+    expect(await judged(projectOf({ files: { "a.ts": TWO }, packages: { effect: fork(PINNED) } }))).toMatchObject({ installedEffect: [{ version: PINNED, compared: false }], entries: [1] })
+  })
+
+  it("the release, in a folder of its name or of another one", async () => {
+    const compared = { outcomes: { two: "extracted" }, installedEffect: [{ version: PINNED, compared: true }], entries: [1] }
+    expect(await judged(projectOf({ files: { "a.ts": TWO }, packages: { effect: INSTALLED } }))).toMatchObject(compared)
+    expect(await judged(projectOf({ files: { "a.ts": TWO.replace('"effect"', '"other"') }, packages: { other: INSTALLED } }))).toMatchObject(compared)
+  })
+
+  it("a module of the package by its path", async () => {
+    const files = { "a.ts": 'import * as Option from "effect/Option"\nexport const f = (o: Option.Option<number>): Option.Option<number> => o\n' }
+    expect((await judged(projectOf({ files, packages: { effect: INSTALLED } }))).installedEffect).toEqual([{ version: PINNED, compared: true }])
+  })
+
+  it("two copies are two", async () => {
+    const files = { "a.ts": TWO, "b.ts": TWO.replace('"effect"', '"other"') }
+    expect(await judged(projectOf({ files, packages: { effect: INSTALLED, other: fork("4.9.9") } }))).toMatchObject({
+      installedEffect: [{ version: PINNED, compared: true }, { version: "4.9.9", compared: false }],
+      entries: [1, 1],
+    })
+    // The same copy twice is one.
+    expect((await judged(projectOf({ files, packages: { effect: fork("4.9.9"), other: fork("4.9.9") } }))).installedEffect).toEqual([{ version: "4.9.9", compared: false }])
+  })
+
+  // TypeScript reads one of them for both, the one that it meets first, and the other is in no file of the program.
+  it("a fork with the version of the release, beside the release", async () => {
+    const both = [{ version: PINNED, compared: false }, { version: PINNED, compared: true }]
+    const release = { effect: INSTALLED }
+    const other = TWO.replace('"effect"', '"other"')
+    for (const files of [{ "a.ts": TWO, "b.ts": other }, { "b.ts": other, "a.ts": TWO }]) {
+      expect((await judged(projectOf({ files, packages: { ...release, other: fork(PINNED) } }))).installedEffect).toEqual(both)
+    }
+    // In a folder of its own module.
+    const nested = Object.fromEntries(Object.entries(fork(PINNED)).map(([name, text]) => [`sub/node_modules/effect/${name}`, text]))
+    const dir = projectOf({ files: { "a.ts": TWO, "sub/b.ts": TWO }, packages: release })
+    write(dir, nested)
+    expect((await judged(dir)).installedEffect).toEqual(both)
+    // In a package that hands it on.
+    const pkg = {
+      "package.json": JSON.stringify({ name: "pkg", version: "1.0.0", type: "module", exports: { ".": { types: "./index.d.ts", default: "./index.js" } } }),
+      "index.d.ts": 'export { Effect } from "effect"\n',
+      "index.js": 'export { Effect } from "effect"\n',
+      ...Object.fromEntries(Object.entries(fork(PINNED)).map(([name, text]) => [`node_modules/effect/${name}`, text])),
+    }
+    const handed = { "a.ts": TWO, "b.ts": TWO.replace('"effect"', '"pkg"') }
+    expect((await judged(projectOf({ files: handed, packages: { ...release, pkg } }))).installedEffect).toEqual(both)
+    // One that no file of the program finds is not one of its copies.
+    const beside = projectOf({ files: { "a.ts": TWO }, packages: release })
+    write(beside, nested)
+    expect((await judged(beside)).installedEffect).toEqual([{ version: PINNED, compared: true }])
+  })
+
+  it("every module has the entry: an effect reaches one through the others", async () => {
+    const files = { "a.ts": TWO, "b.ts": `import { two } from "./a.ts"\nexport const three = (n: number) => two(n + 1)\n`, "c.ts": PLAIN }
+    expect(await judged(projectOf({ files, packages: { effect: fork("4.9.9") } }))).toMatchObject({ outcomes: { two: "extracted", three: "extracted", plain: "extracted" }, entries: [1, 1, 1] })
+  })
+
+  it("a program of which no result uses Effect has none", async () => {
+    const none = { installedEffect: undefined, entries: [0] }
+    expect(await judged(projectOf({ files: { "a.ts": PLAIN }, packages: { effect: fork("4.9.9") } }))).toMatchObject(none)
+    expect(await judged(projectOf({ files: { "a.ts": `import { Effect } from "effect"\n${PLAIN}` }, packages: { effect: fork("4.9.9") } }))).toMatchObject(none)
+    const refused = `import { Effect } from "effect"\nexport const started = (e: Effect.Effect<number>): Effect.Effect<number> => Effect.fork(e)\n${PLAIN}`
+    expect(await judged(projectOf({ files: { "a.ts": refused }, packages: { effect: fork("4.9.9") } }))).toMatchObject({ outcomes: { started: "refused", plain: "extracted" }, ...none })
+    // A package of another name is a matter of its declarations alone.
+    const other = { "package.json": JSON.stringify({ name: "pkg", version: "4.0.0", types: "./index.d.ts" }), "index.d.ts": "export type N = number\n" }
+    expect(await judged(projectOf({ files: { "a.ts": `import type { N } from "pkg"\nexport const f = (n: N): N => n\n` }, packages: { pkg: other } }))).toMatchObject(none)
+  })
+
+  it("a copy is read once in a process", async () => {
+    const dir = projectOf({ files: { "a.ts": TWO } })
+    const copy = copyOfInstalled(join(dir, "node_modules", "effect"))
+    const compared = [{ version: PINNED, compared: true }]
+    expect((await judged(dir)).installedEffect).toEqual(compared)
+    writeFileSync(join(copy, "dist/Effect.js"), "")
+    expect((await judged(dir)).installedEffect).toEqual(compared)
+  })
+})

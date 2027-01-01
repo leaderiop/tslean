@@ -59,6 +59,7 @@ const read = (file: string): string => readFileSync(path.join(ROOT, file), "utf8
 const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
   "packages/drt/src/effect.ts", // the DRT runner of Effect programs (`EFFECT_WORKER_SOURCE`)
   "packages/drt/src/effect-gate.ts", // the DRT gate of an Effect run: port-reply sampling, channel capture, classification
+  "packages/front/src/adapters/effect-release.ts", // the front-end adapter: which copy of the package is installed (T-P6-804)
   "packages/front/src/adapters/effect.ts", // the front-end lowering: rows, port operations, `yield*`, refusals
   "packages/front/src/adapters/effect-schema.ts", // the front-end adapter: the functions of `Schema` that are known not to throw while a module loads
   "packages/front/src/adapters/effect-syntax.ts", // the front-end adapter: what it reads of a syntax node
@@ -79,11 +80,12 @@ const EFFECT_ADAPTER_MODULES: ReadonlyArray<string> = [
 const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/cli/src/assumption-families.ts": "the list of the families of assumptions has the one that the adapter gives each computation (`a:effect.sequential.<name>`), so the report can count and explain it",
   "packages/cli/src/key-order.ts": "what the read of a service gives (`pkg:effect/Context#Service`) can come from the theorem that provides the service, so the order of the keys of an assumed object is followed through it (T-P6-793)",
+  "packages/cli/src/commands/verify.ts": "the report says of each installed copy of `effect` whether it was compared with the rows (`installedEffectStatement`, T-P6-804)",
   "packages/drt/src/run.ts": "an Effect function's cases are sampled, captured and classified by the adapter's DRT gate",
   "packages/drt/src/tsrunner.ts": "the real-TS runner embeds the adapter's worker source for Effect programs",
   "packages/front/src/index.ts": "the package barrel re-exports the adapter's `schemaInputDomains`, so the CLI records each schema input domain (T-P5-12)",
   "packages/front/src/diagnostics.ts": "the diagnostic catalogue registers the adapter's codes TSL-E400..TSL-E405, as for every lane",
-  "packages/front/src/extract.ts": "every surviving declaration holding an Effect computation carries the adapter's sequential-only assumption (`effectAssumptions`, T-P5-17)",
+  "packages/front/src/extract.ts": "every surviving declaration holding an Effect computation carries the adapter's sequential-only assumption (`effectAssumptions`, T-P5-17), and every module the one on the installed copy (`installedEffectAssumption`, T-P6-804)",
   "packages/front/src/lower/expr/call.ts": "a call whose origin is an Effect row is lowered or refused by the adapter (`lowerEffectCall`)",
   "packages/front/src/lower/expr/field.ts": "so is a member reference, and a member of a data class outside its declared fields is refused by the adapter (`refuseEffectMember`, `refuseDataClassMember`)",
   "packages/front/src/lower/expr/index-read.ts": "that member read by a key (`refuseDataClassMember`)",
@@ -181,7 +183,8 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     expect(importersOf("packages/front/src/adapters/effect.ts")).toEqual(["packages/front/src/extract.ts", "packages/front/src/index.ts", "packages/front/src/lower/expr/call.ts", "packages/front/src/lower/expr/field.ts", "packages/front/src/lower/expr/index-read.ts", "packages/front/src/lower/expr/var.ts", "packages/front/src/lower/expr/yield-star.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module-init.ts"])
     expect(importersOf("packages/front/src/adapters/effect-syntax.ts")).toEqual(["packages/front/src/adapters/effect-schema.ts", "packages/front/src/adapters/effect-types.ts", "packages/front/src/adapters/effect.ts"])
     expect(importersOf("packages/front/src/adapters/effect-schema.ts")).toEqual(["packages/front/src/adapters/effect-types.ts"])
-    expect(importersOf("packages/front/src/adapters/effect-types.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/lower/expr/call.ts", "packages/front/src/lower/expr/union-key.ts", "packages/front/src/lower/expr/wider-record.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module.ts", "packages/front/src/predicate-uses.ts", "packages/front/src/types/brand.ts", "packages/front/src/types/classes.ts", "packages/front/src/types/collect.ts", "packages/front/src/types/map-type.ts", "packages/front/src/types/structural.ts"])
+    expect(importersOf("packages/front/src/adapters/effect-release.ts")).toEqual(["packages/front/src/extract.ts"])
+    expect(importersOf("packages/front/src/adapters/effect-types.ts")).toEqual(["packages/front/src/adapters/effect-release.ts", "packages/front/src/adapters/effect.ts", "packages/front/src/lower/expr/call.ts", "packages/front/src/lower/expr/union-key.ts", "packages/front/src/lower/expr/wider-record.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module.ts", "packages/front/src/predicate-uses.ts", "packages/front/src/types/brand.ts", "packages/front/src/types/classes.ts", "packages/front/src/types/collect.ts", "packages/front/src/types/map-type.ts", "packages/front/src/types/structural.ts"])
     expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/effect-gate.ts", "packages/drt/src/tsrunner.ts"])
     expect(importersOf("packages/drt/src/effect-gate.ts")).toEqual(["packages/drt/src/run.ts"])
     expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/expr/call.ts", "packages/translate/src/expr/emit.ts", "packages/translate/src/expr/lib-call.ts"])

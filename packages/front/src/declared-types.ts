@@ -6,7 +6,7 @@ import type { LoadedProject } from "./project.ts"
 import { declarationPackage, isEsLibraryPath } from "./origin.ts"
 import { relativeToRoot } from "./span.ts"
 import { hasOneIn, holdersIn, isModule, textOf } from "./lower/syntax-shape.ts"
-import { CheckerPanicError, SyntaxKind, certain, type Node, type SourceFile } from "./tsapi.ts"
+import { CheckerPanicError, SyntaxKind, certain, type CheckerAdapter, type Node, type SourceFile } from "./tsapi.ts"
 
 /**
  * Which declaration files does a result believe (T-P6-554)?
@@ -144,7 +144,7 @@ export interface DeclaredTypes {
 
 /** The files that `filesRead` finds, or every one that the program has loaded, where it cannot tell or the checker fails at one of its
  * questions: the entry must not lack one. */
-function filesBelieved(files: ReadonlyMap<string, SourceFile>, project: Loaded, outcomes: readonly DeclarationOutcome[], isFollowed: (kind: SyntaxKind) => boolean): Iterable<string> {
+export function filesBelieved(files: ReadonlyMap<string, SourceFile>, project: Loaded, outcomes: readonly DeclarationOutcome[], isFollowed: (kind: SyntaxKind) => boolean = isTypeOfNames): Iterable<string> {
   try {
     return filesRead(files, project, outcomes, isFollowed) ?? statedFiles(project.program)
   } catch (error) {
@@ -154,10 +154,14 @@ function filesBelieved(files: ReadonlyMap<string, SourceFile>, project: Loaded, 
 }
 
 /** The declaration files that the results of the program believe, the program's own first, then by package. */
-export function declaredTypesOf(files: ReadonlyMap<string, SourceFile>, project: Loaded, outcomes: readonly DeclarationOutcome[], repoRoot: string, isFollowed = isTypeOfNames): readonly DeclaredTypes[] {
+export const declaredTypesOf = (files: ReadonlyMap<string, SourceFile>, project: Loaded, outcomes: readonly DeclarationOutcome[], repoRoot: string, isFollowed = isTypeOfNames): readonly DeclaredTypes[] =>
+  declaredTypesIn(project.adapter, filesBelieved(files, project, outcomes, isFollowed), repoRoot)
+
+/** The same, of the files that {@link filesBelieved} gave. */
+export function declaredTypesIn(adapter: CheckerAdapter, believed: Iterable<string>, repoRoot: string): readonly DeclaredTypes[] {
   const byOwner = new Map<string | null, Set<string>>()
-  for (const path of filesBelieved(files, project, outcomes, isFollowed)) {
-    const installed = declarationPackage(project.adapter, path)
+  for (const path of believed) {
+    const installed = declarationPackage(adapter, path)
     const { name, version } = installed?.manifest ?? { name: installed?.installedAs ?? null, version: undefined }
     const owner = version === undefined ? name : `${name}@${version}`
     const file = installed === undefined ? (relativeToRoot(path, repoRoot) ?? path.slice(path.lastIndexOf("/") + 1)) : path.replaceAll("\\", "/").slice(installed.directory.length + 1)

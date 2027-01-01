@@ -72,7 +72,7 @@ const moduleSpan = (modulePath: string): SourceSpan => ({ file: modulePath, star
  * outcomes the TSIR does not (front-end refusals, type statement spans, error
  * diagnostics, realm-assumption-6 reliances, schema input domains). */
 export function tsirGoldenFiles(
-  result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances" | "declaredTypes" | "classMembers"> & { readonly schemaDomains?: readonly SchemaInputDomain[]; readonly notEs?: readonly string[] },
+  result: Pick<ExtractResult, "program" | "outcomes" | "realmReliances" | "declaredTypes" | "installedEffect" | "classMembers"> & { readonly schemaDomains?: readonly SchemaInputDomain[]; readonly notEs?: readonly string[] },
   options: { readonly prefix: string; readonly source: string; readonly scope: string },
 ): { readonly files: Readonly<Record<string, string>>; readonly manifest: GoldenManifest } {
   const inScope = (decl: string): boolean => (idModule(decl) ?? "").startsWith(options.prefix)
@@ -151,6 +151,7 @@ export function tsirGoldenFiles(
     receivers,
     ...(result.notEs === undefined ? {} : { notEs: result.notEs }),
     declaredTypes: result.declaredTypes ?? [],
+    ...(result.installedEffect === undefined ? {} : { installedEffect: result.installedEffect }),
     ...(classMembers.length === 0 ? {} : { classMembers }),
     ...(generics.size === 0 ? {} : { generics: [...generics].map(([decl, instances]) => ({ decl, instances })) }),
     // The program's content hash is deliberately NOT recorded: it hashes the in-memory program

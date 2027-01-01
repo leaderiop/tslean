@@ -1281,6 +1281,7 @@ located realms, and a type predicate beside an `as`.
 | `external` | `a:files.1` | every module, when the program has an import whose file for Node is not known from the files alone (EL-COMP-008) | TSIR module `assumptions` (T-P6-546) |
 | `external` | `a:script-files.1` | each module that is a file without import and export, when the program has a second one, or when its source does not show that no code of it can reach the names of the file (EL-COMP-008) | TSIR module `assumptions` (T-P6-687) |
 | `external` | `a:declared-types.1` | every module, when the program uses a type that a declaration file apart from TypeScript's own states (EL-COMP-007 §9) | TSIR module `assumptions`; its `files: [{ package, files }]` from the manifest's `declaredTypes` (T-P6-554): every such file, by package (`package: null`: the program itself), where the statement names five of a package |
+| `external` | `a:installed-effect.1` | every module, when a result of the program uses Effect (EL-COMP-011 §1) | TSIR module `assumptions`; its statement from the manifest's `installedEffect` (T-P6-804): each copy of `effect` with its version, and whether it has the files of the release that the rows were written for |
 | `realm-reliance` | `a:realm.5.<name>.<n>`, `a:realm.6.<name>.<n>`, `a:realm.7.<name>.<n>`, `a:realm.8.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11, T-P6-52, T-P6-54, T-P6-312) |
 | `input-domain` | `s:<module>#<fn>.<param name>` | `<fn>` (scope `declaration`) | manifest `schemaDomains` (EL-COMP-005 §8.2, T-P5-12): a parameter declared with an Effect schema's decoded type, of an extracted declaration; carries a `discharge` (below) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
@@ -1487,7 +1488,7 @@ TSIR's when one verified module carries it, and `<id>@<module>`
 do: one entry per module, with that module's `statement`, `source`, `modules`
 and `decls`, and the declaration's row and the theorems that reach it list
 that entry. A reliance is resolved by its id and its module, never by the id
-alone. Only the module-wide `a:realm.<n>`, `a:files.1`, `a:script-files.1`, `a:declared-types.1` and `a:unread-code.debugger` are one entry of every module that they are about.
+alone. Only the module-wide `a:realm.<n>`, `a:files.1`, `a:script-files.1`, `a:declared-types.1`, `a:installed-effect.1` and `a:unread-code.debugger` are one entry of every module that they are about.
 
 **An assumption of the whole program (T-P6-490, T-P6-574).** The writes whose target the source does not show are one assumption,
 `a:realm.1.unshown` (EL-COMP-007 §10). The register has it once, with every module and every declaration that rests on it. Its `uses`,

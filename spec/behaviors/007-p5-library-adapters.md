@@ -48,7 +48,9 @@ REQUIREMENT: The TSIR schema SHALL have no node kind specific to a library.
 REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
   lowering `packages/front/src/adapters/effect.ts` with
   `packages/front/src/adapters/effect-types.ts` (what it says of a type or a
-  declaration, with no lowering) and `packages/front/src/adapters/effect-syntax.ts`
+  declaration, with no lowering), `packages/front/src/adapters/effect-release.ts`
+  (which copy of the package is installed, T-P6-804) and
+  `packages/front/src/adapters/effect-syntax.ts`
   (what it reads of a syntax node), the registry area
   `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`: the one table of
   the admitted rows), the translator `packages/translate/src/effect.ts` and
@@ -115,7 +117,8 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   the adapter's `schemaInputDomains`, so the CLI records each schema input
   domain, T-P5-12), `packages/front/src/extract.ts` (every surviving
   declaration that holds an Effect computation carries the adapter's
-  sequential-only assumption, `effectAssumptions`, T-P5-17) and
+  sequential-only assumption, `effectAssumptions`, T-P5-17, and every module
+  the one on the installed copy, `installedEffectAssumption`, T-P6-804) and
   `packages/front/src/diagnostics.ts` (the catalogue registers the adapter's
   codes, as for every lane); translator:
   `packages/translate/src/expr/lib-call.ts` (a `pkg:effect/` library call is
@@ -148,7 +151,9 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   object: what the read of a service gives, `pkg:effect/Context#Service`, can
   come from the theorem that provides the service, T-P6-793),
   `packages/cli/src/assumption-families.ts` (the list of the families of
-  assumptions has the adapter's `a:effect.sequential.<name>`).
+  assumptions has the adapter's `a:effect.sequential.<name>`);
+  report: `packages/cli/src/commands/verify.ts` (it says of each installed copy
+  whether it was compared with the rows, `installedEffectStatement`, T-P6-804).
   Adding a seam SHALL be a change of
   this behavior; recognising Effect by a source name is never one.
 REQUIREMENT: No module of the foundational Lean library SHALL import

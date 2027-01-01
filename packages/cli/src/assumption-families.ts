@@ -24,6 +24,8 @@ const REALMS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
 export const UNSHOWN_ID = "a:realm.1.unshown"
 /** The one entry on the types that declaration files state (T-P6-554, EL-COMP-007 §9). */
 export const DECLARED_TYPES_ID = "a:declared-types.1"
+/** On the copies of `effect` that the rows rely on (T-P6-804). */
+export const INSTALLED_EFFECT_ID = "a:installed-effect.1"
 /** What a program that runs code which nobody read is assumed not to do, of its module state and of everything (T-P6-521, EL-COMP-005 §2.1). */
 const UNREAD_ID = "a:unread-code"
 export const UNREAD_DEBUGGER_ID = `${UNREAD_ID}.debugger`
@@ -55,6 +57,7 @@ export const ASSUMPTION_FAMILIES: readonly AssumptionFamily[] = [
   { name: "files", kinds: ["external"], id: /^a:files\.1$/, isModuleWide: true },
   { name: "script-files", kinds: ["external"], id: /^a:script-files\.1$/, isModuleWide: true },
   { name: "declared-types", kinds: ["external"], id: /^a:declared-types\.1$/, isModuleWide: true },
+  { name: "installed-effect", kinds: ["external"], id: /^a:installed-effect\.1$/, isModuleWide: true },
   { name: "code that nobody read", kinds: ["external"], id: /^a:unread-code(?:\.(?<decl>.+)\.1)?$/, entry: UNREAD_ID },
   { name: "the debugger of the host", kinds: ["external"], id: /^a:unread-code\.debugger$/, isModuleWide: true },
   ...["function-input", "unwritten", "held-early", "prototype", "keyed-reads"].map((name): AssumptionFamily => ({ name, kinds: ["external"], id: new RegExp(`^a:${name}\\.(?<decl>.+)\\.\\d+$`) })),

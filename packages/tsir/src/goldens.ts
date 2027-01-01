@@ -66,6 +66,9 @@ export interface GoldenManifest {
   /** The declaration files whose types the results believe, by package (T-P6-554, EL-COMP-013 §4): what the entry
    * `a:declared-types.1` names in part. `package: null`: files of the program itself. Absent in an older manifest: not known. */
   readonly declaredTypes?: readonly { readonly package: string | null; readonly files: readonly string[] }[]
+  /** The copies of `effect` that the results rely on (T-P6-804, EL-COMP-013 §4), about which the entry `a:installed-effect.1` is. `compared`: the copy
+   * has the files of a release that the rows were compared with. Absent: none, or an older manifest. */
+  readonly installedEffect?: readonly { readonly version: string; readonly compared: boolean }[]
   /** The members that hold code of each class that writes some, refused or not: the rows of the class in TSL-C3 (T-P6-320, EL-COMP-013 §4).
    * `within`: the declaration whose definition has the code of a function that a field holds. Absent: none, or an older manifest. */
   readonly classMembers?: readonly { readonly decl: string; readonly members: readonly { readonly id: string; readonly within?: string }[] }[]
@@ -116,7 +119,7 @@ function decodeManifest(data: unknown): GoldenManifest {
     str(`${path}.file`, o.file)
     for (const k of ["start", "end", "line", "column"]) if (!Number.isInteger(o[k])) fail(`${path}.${k}`, "not an integer")
   }
-  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers", "notEs", "declaredTypes", "classMembers", "generics"])
+  const m = record("manifest", data, ["goldenVersion", "schemaVersion", "source", "scope", "modules", "refused", "typeSpans", "errorDiagnostics", "realmReliances"], ["schemaDomains", "receivers", "notEs", "declaredTypes", "installedEffect", "classMembers", "generics"])
   for (const k of ["goldenVersion", "schemaVersion", "source", "scope"]) str(k, m[k])
   arr("modules", m.modules, str)
   arr("refused", m.refused, (p, x) => {
@@ -157,6 +160,11 @@ function decodeManifest(data: unknown): GoldenManifest {
     const o = record(p, x, ["package", "files"])
     if (o.package !== null) str(`${p}.package`, o.package)
     arr(`${p}.files`, o.files, str)
+  })
+  if (m.installedEffect !== undefined) arr("installedEffect", m.installedEffect, (p, x) => {
+    const o = record(p, x, ["version", "compared"])
+    str(`${p}.version`, o.version)
+    if (typeof o.compared !== "boolean") fail(`${p}.compared`, "not a boolean")
   })
   if (m.classMembers !== undefined) arr("classMembers", m.classMembers, (p, x) => {
     const o = record(p, x, ["decl", "members"])

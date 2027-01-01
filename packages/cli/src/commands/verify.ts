@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { BOUNDARY_ENTRIES, DECLARED_TYPES_ID, familyOf, isModuleWide, isOfTheProgram, namedBy, PROOF_BUILD_ID, UNREAD_DEBUGGER_ID } from "../assumption-families.ts"
+import { BOUNDARY_ENTRIES, DECLARED_TYPES_ID, familyOf, INSTALLED_EFFECT_ID, isModuleWide, isOfTheProgram, namedBy, PROOF_BUILD_ID, UNREAD_DEBUGGER_ID } from "../assumption-families.ts"
 import type { LimitId } from "../assumption-families.ts"
 import { NUMBERS_HELD, modelStops, stopsProblems, stopsText } from "../model-stops.ts"
 import type { ModelFault, ModelStop } from "../model-stops.ts"
@@ -412,6 +412,14 @@ function declaredTypesProblems(report: Record<string, unknown>): string[] {
   })
 }
 
+/** What the report says of the copies of `effect` (T-P6-804); `undefined`: the manifest does not name them. */
+const installedEffectStatement = (installed: GoldenManifest["installedEffect"]): string | undefined =>
+  installed === undefined || installed.length === 0
+    ? undefined
+    : installed.map(({ version, compared }) => compared
+      ? `the installed effect@${version} has the files of the published release that our rows were written for; we assume that it behaves as they say`
+      : `the installed effect@${version} is not a copy that we compared with our rows; we assume that it behaves as they say`).join(". ")
+
 /** The declarations of a module whose TSIR holds the `assumeCast` node of each cast and non-null assertion, by the
  * assumption's id: in a body, an initialiser or a `//@` specification (T-P6-101). */
 function castHolders(mod: TsirModule): ReadonlyMap<string, ReadonlySet<string>> {
@@ -612,7 +620,7 @@ export function assembleReport(ctx: BuildContext, steps: readonly ReportStep[]):
       const decls = named !== undefined ? [named] : members.length > 0 ? members : moduleWide ? [] : [...(holders.get(a.id) ?? smallestAround(owners, a.span))]
       const kind = moduleWide ? a.k : reliance !== undefined ? "realm-reliance" : isExact ? "exact-boundary" : a.k
       const files = a.id === DECLARED_TYPES_ID ? { files: ctx.manifest.declaredTypes ?? [] } : {}
-      const id = addRegister({ ...files, id: registerIdOf(mod.path, a.id), kind, statement: a.k === "numberInput" ? `no assumption, a note: ${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
+      const id = addRegister({ ...files, id: registerIdOf(mod.path, a.id), kind, statement: a.id === INSTALLED_EFFECT_ID ? (installedEffectStatement(ctx.manifest.installedEffect) ?? a.note) : a.k === "numberInput" ? `no assumption, a note: ${a.note}; ${NUMBERS_HELD}` : a.note, scope: decls.length === 0 ? "module" : "declaration", source: moduleWide || a.span === undefined ? null : { file: tsPath(layout.sourceRoot, a.span.file), line: a.span.line, column: a.span.column } }, mod.path, decls)
       for (const row of rows) {
         if (row.module !== mod.path) continue
         if (decls.length === 0 || decls.includes(row.id)) row.assumptions.push(id)

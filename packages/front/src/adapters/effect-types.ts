@@ -96,6 +96,14 @@ function effectDeclarationAt(adapter: CheckerAdapter, path: string): EffectDecla
   return { module: m === null ? undefined : m[1]!.toLowerCase(), ungoverned }
 }
 
+/** The folder and the version of the governed package, for a file that is one of its modules. */
+export function governedRootOf(adapter: CheckerAdapter, path: string): { readonly root: string; readonly version: string } | undefined {
+  const declared = effectDeclarationAt(adapter, path)
+  if (declared?.module === undefined || declared.ungoverned !== undefined) return undefined
+  const { root, version } = declarationPackage(adapter, path)!.manifest!
+  return { root, version: version! }
+}
+
 /** The Effect declaration of a symbol, recognised only inside the governed version range: a declaration of an
  * un-governed `effect` package is never an Effect name (no row, type or port matches it; {@link ungovernedEffectAt}
  * refuses it, TSL-E408). */

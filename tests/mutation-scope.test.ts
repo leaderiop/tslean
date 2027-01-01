@@ -33,6 +33,7 @@ const front = (files: string[]): string[] => files.map((file) => `packages/front
  * `lower/exports-object.ts` and `lower/file-kind.ts` (T-P6-609, new code), `lower/unread-code.ts` and `lower/node-global-members.ts` (T-P6-521, new code),
  * `adapters/effect-schema.ts` (T-P6-802, new code). */
 const FRONT_CORE = front([
+  "adapters/effect-release.ts",
   "adapters/effect-schema.ts",
   "adapters/effect-syntax.ts",
   "adapters/effect-types.ts",

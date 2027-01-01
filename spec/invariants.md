@@ -533,6 +533,7 @@ builds it), and it imports only core modules.
 **Source**: `packages/tsir/src/schema.ts` (the node kinds; `genBlock.lib`);
 the adapter: `packages/front/src/adapters/effect.ts`,
 `packages/front/src/adapters/effect-syntax.ts`, `packages/front/src/adapters/effect-types.ts`,
+`packages/front/src/adapters/effect-release.ts`,
 `packages/front/src/registry/effect.ts` (`EFFECT_ROWS`),
 `packages/translate/src/effect.ts`, `packages/translate/src/effect-types.ts`, `packages/drt/src/effect.ts`,
 `packages/drt/src/effect-gate.ts`, `lean/TsLean/Lib/Effect.lean`; the core seams (BEH-EL-025 gives the reason
@@ -561,7 +562,7 @@ of each): `packages/front/src/lower/expr/call.ts`,
 `packages/tsir/src/flows.ts`, `packages/drt/src/tsrunner.ts`,
 `packages/drt/src/run.ts`, `packages/cli/src/key-order.ts`,
 `packages/cli/src/assumption-families.ts`,
-`packages/translate/src/operations.ts`.
+`packages/cli/src/commands/verify.ts`, `packages/translate/src/operations.ts`.
 **Implication**: forecloses an ecosystem-specific dependency entering every
 verification path: an Effect node kind in TSIR, an Effect name test in a core
 pass, the core Lean library depending on the adapter's semantics, and a new

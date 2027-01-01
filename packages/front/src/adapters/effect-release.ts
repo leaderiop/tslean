@@ -1,0 +1,141 @@
+import { createHash } from "node:crypto"
+// @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
+import { basename, dirname, join } from "node:path"
+import type { Assumption, SourceSpan } from "@ts-lean/tsir"
+
+import { isEsLibraryPath } from "../origin.ts"
+import type { CheckerAdapter, SourceFile } from "../tsapi.ts"
+import { governedRootOf } from "./effect-types.ts"
+
+/**
+ * Which copy of `effect` do the rows rely on (T-P6-804)?
+ *
+ * The adapter knows Effect by the name and the version of the package. A fork, a patched copy and a newer release have both, and may do
+ * something else. The report names the copy, and says whether it has the files of the release that the rows were written for.
+ */
+
+/** The id of the entry, one for a program. Every module carries it: an effect is used through any chain of the program's own. */
+export const INSTALLED_EFFECT_ID = "a:installed-effect.1"
+
+/** A copy of `effect` that the program uses. */
+export interface InstalledEffect {
+  readonly version: string
+  /** It has the files of its release in {@link COMPARED_RELEASES}. */
+  readonly compared: boolean
+}
+
+/** A published release that the rows were compared with. */
+interface Release {
+  /** The folders that hold the code behind `dist/index.js`, which has every module that a row can be in (EL-COMP-001), and those above them. */
+  readonly folders: readonly string[]
+  /** {@link digestOfCopy} of the published package. */
+  readonly sha256: string
+}
+
+/** By version. A copy of any other version is none of them, and nothing of it is read. */
+export const COMPARED_RELEASES: ReadonlyMap<string, Release> = new Map([
+  ["4.0.0-rc.117", {
+    folders: [
+      "dist", "dist/internal", "dist/internal/schema", "dist/unstable", "dist/unstable/http", "dist/unstable/net", "dist/unstable/persistence", "dist/unstable/reactivity",
+      "dist/unstable/sql",
+    ],
+    sha256: "9b7c970425073dbec68340dc95999959b2c8a7fc16d9b12c08dd8406de56625b",
+  }],
+])
+
+/** Declarations and source maps do not run. */
+const isCode = (name: string): boolean => !/\.(?:d\.[cm]?ts|map)$/.test(name)
+
+/** One digest of `package.json` and of the name and the content of each file in `folders`; `undefined`: one of them cannot be read. */
+export function digestOfCopy(root: string, folders: readonly string[]): string | undefined {
+  try {
+    const files = folders.flatMap((folder) =>
+      readdirSync(join(root, folder), { withFileTypes: true }).filter((entry) => !entry.isDirectory() && isCode(entry.name)).map(({ name }) => `${folder}/${name}`))
+    const lines = ["package.json", ...files].sort().map((file) => `${createHash("sha256").update(readFileSync(join(root, file))).digest("hex")} ${file}\n`)
+    return createHash("sha256").update(lines.join("")).digest("hex")
+  } catch {
+    return undefined
+  }
+}
+
+/** By the folder of the package: a copy is read once in a process. */
+const verdicts = new Map<string, boolean>()
+function isCompared(root: string, version: string): boolean {
+  const release = COMPARED_RELEASES.get(version)
+  if (release === undefined) return false
+  const known = verdicts.get(root)
+  if (known !== undefined) return known
+  const verdict = digestOfCopy(root, release.folders) === release.sha256
+  verdicts.set(root, verdict)
+  return verdict
+}
+
+/** The files of a program, as `LoadedProject` has them. */
+interface LoadedFiles {
+  readonly adapter: CheckerAdapter
+  readonly program: { readonly getSourceFileNames: () => readonly string[] }
+  readonly sourceFiles: readonly SourceFile[]
+}
+
+/** The package that a text of an import names: `effect` of `effect/Option`, `@s/pkg` of `@s/pkg/sub`. */
+const packageNamed = (text: string): string | undefined => /^(?:@[^/]+\/)?[^./@#][^/]*(?=\/|$)/.exec(text)?.[0]
+
+/** The folders of other copies with one of the `versions`. TypeScript reads one copy of a package for all that have its name and its version, and
+ * nothing in the program tells of the others, so this asks the disk: what an import of the program's own files names, and the `effect` that each
+ * loaded file finds, a package's too. */
+function copiesBeside({ program, sourceFiles }: LoadedFiles, versions: ReadonlySet<string>): ReadonlyMap<string, string> {
+  const found = new Map<string, string | undefined>()
+  /** The folder of `name` for a file in `dir`, as Node looks for it. */
+  const installed = (name: string, dir: string): string | undefined => {
+    const key = `${name}\0${dir}`
+    if (found.has(key)) return found.get(key)
+    const here = join(dir, "node_modules", name)
+    const above = dirname(dir)
+    const root = basename(dir) !== "node_modules" && existsSync(here) ? realpathSync(here) : above === dir ? undefined : installed(name, above)
+    found.set(key, root)
+    return root
+  }
+  // The library of TypeScript lies beside the `effect` of this tool.
+  const roots = new Set(program.getSourceFileNames().filter((file) => !isEsLibraryPath(file)).map((file) => installed("effect", dirname(file))))
+  for (const file of sourceFiles) for (const node of file.imports) {
+    const name = packageNamed((node as unknown as { readonly text: string }).text)
+    if (name !== undefined) roots.add(installed(name, dirname(file.fileName)))
+  }
+  const copies = new Map<string, string>()
+  for (const root of roots) {
+    const manifest = root === undefined ? undefined : manifestAt(root)
+    if (manifest?.name === "effect" && versions.has(String(manifest.version))) copies.set(root!, String(manifest.version))
+  }
+  return copies
+}
+function manifestAt(root: string): { readonly name?: unknown; readonly version?: unknown } | undefined {
+  try {
+    return JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { readonly name?: unknown; readonly version?: unknown }
+  } catch {
+    return undefined
+  }
+}
+
+/** The copies that results rely on, in the order of their versions. `stating`: the declaration files that results rest on. */
+export function installedEffectsIn(loaded: LoadedFiles, stating: Iterable<string>): readonly InstalledEffect[] {
+  const roots = new Map<string, string>()
+  for (const path of stating) {
+    const governed = governedRootOf(loaded.adapter, path)
+    if (governed !== undefined) roots.set(governed.root, governed.version)
+  }
+  if (roots.size === 0) return []
+  for (const [root, version] of copiesBeside(loaded, new Set(roots.values()))) roots.set(root, version)
+  const copies = new Map([...roots].map(([root, version]) => {
+    const compared = isCompared(root, version)
+    return [`${version} ${compared}`, { version, compared }] as const
+  }))
+  return [...copies].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, copy]) => copy)
+}
+
+/** The entry of the report; `undefined`: the program uses no Effect. It has no version, so that an upgrade changes the field of the manifest and not each module. */
+export function installedEffectAssumption(installed: readonly InstalledEffect[], span: SourceSpan): Assumption | undefined {
+  if (installed.length === 0) return undefined
+  const note = "the installed `effect` behaves as the rows of EL-COMP-011 say (EL-COMP-001, ASSUMED): `installedEffect` beside the modules has its version, and whether it has the files of the release that the rows were written for."
+  return { id: INSTALLED_EFFECT_ID as Assumption["id"], k: "external", span, note }
+}
