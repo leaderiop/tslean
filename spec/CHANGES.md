@@ -9,6 +9,11 @@ The history until 1.467, as it was written by hand in each document, is in [chan
 
 | Number | Date | Change | Task | Documents | Taken back |
 | --- | --- | --- | --- | --- | --- |
+| 1.637 | 2027-01-01 | [CCR-EL-809](changes/CCR-EL-809.md) | T-P6-801 | components/011-effect-adapter | |
+| 1.636 | 2027-01-01 | [CCR-EL-804](changes/CCR-EL-804.md) | T-P6-261 | components/014-jsarray-semantics | |
+| 1.635 | 2026-12-31 | [CCR-EL-788](changes/CCR-EL-788.md) | T-P6-325 | components/008-tsl-diagnostics, components/013-tsl-report, components/016-construct-coverage | |
+| 1.634 | 2027-01-01 | [CCR-EL-806](changes/CCR-EL-806.md) | T-P6-288 | components/011-effect-adapter, components/009-discriminated-unions | |
+| 1.633 | 2027-01-01 | [CCR-EL-803](changes/CCR-EL-803.md) | T-P6-249 | components/005-tsir-v0, components/011-effect-adapter | |
 | 1.632 | 2026-12-31 | [CCR-EL-800](changes/CCR-EL-800.md) | T-P6-347 | components/007-ownership-tier1 | |
 | 1.631 | 2026-12-31 | [CCR-EL-799](changes/CCR-EL-799.md) | T-P6-346 | components/005-tsir-v0, components/016-construct-coverage, process/definitions-of-done | |
 | 1.630 | 2026-12-31 | [CCR-EL-780](changes/CCR-EL-780.md) | T-P6-312 | components/007-ownership-tier1, components/013-tsl-report | |
