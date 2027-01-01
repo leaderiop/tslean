@@ -3,9 +3,9 @@ id: T-P6-828
 title: "A value typed `unknown` that is only stored or passed on is refused in a field of a data class or a generic instance and in a constant"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: obj-O7
+claimed_at: 2027-01-01T15:59Z
 size: L
 priority: normal
 depends_on: [T-P6-825, T-P6-827, T-P6-831]
@@ -62,6 +62,9 @@ Handing the value to `String(v)`, `JSON.stringify(v)`, `Number.isFinite(v)` and 
 1. **One carrier is sound only when no accepted operation can tell apart two values that Lean holds for one** (two Dates, two functions, two instances). That is a rule in the spec. List every operation that is accepted today on `TsLean.Unknown` or on something that holds it: `typeof`, comparisons with `null`, `undefined` and literals, narrowing, `in`, `instanceof`, `Array.isArray`, `switch`, truthiness, spread, and what else there is. Each gets a row with two different values of the same kind in Node. One that can tell them apart is refused, or is a fault of today and goes to the coordinator at once.
 2. **The repair of drt comes first**, with a row that is red before: `packages/drt/src/effect.ts#asRecords` copies an error instance by `Object.keys` and loses a truthy `cause`; it must read the declared fields. Say whether any program accepted today was compared as equal although only `cause` differed. Run the rows with an error and a typed `cause` again after the repair, and report the result even when nothing changes.
 3. **`a:unwritten` appears in the report of every program that carries such a value and whose theorem speaks about its contents.** A row for it.
+
+## First step, widened by the coordinator on 2027-01-01
+To the repair of drt (condition 2) belongs what the recorder of T-P6-831 loses: Node's copy of a call drops the fields of an error, symbol keys, hidden properties and the class of an object. So `classifyEnforcementError` has no own call that is compared, and 1,129 of the 10,750 calls of qadi's tests are not exactly the input.
 
 ## Estimate, to be compared in the handoff
 51 declarations of 995 in qadi's core, 31 of them types (T-P15-03). None in the outside projects.

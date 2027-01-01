@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 142 |
-| `claimed` | 13 |
+| `todo` | 141 |
+| `claimed` | 14 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
@@ -1298,7 +1298,7 @@ Sizes: S = 649, M = 543, L = 164 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-825](phases/P6-generality/tasks/T-P6-825-match-as-a-switch.md) | `Match` of effect over a tag or over literals is refused, though it is a switch: 15 declarations of qadi's core and 2 behind them | front | L |  | — |  | `done` | obj-O7 |
 | [T-P6-826](phases/P6-generality/tasks/T-P6-826-a-name-that-no-file-gives.md) | A name that no file gives: a function beside an import of what only `declare` says is accepted, and Node loads nothing | front | M | ★ | T-P6-821 |  | `claimed` | obj-O5 |
 | [T-P6-827](phases/P6-generality/tasks/T-P6-827-brand-nominal-is-the-identity.md) | `Brand.nominal` of effect is refused, though it only gives its argument back: 7 constants of qadi's core and 8 functions behind them | front | S |  | T-P6-825 |  | `claimed` | obj-O7 |
-| [T-P6-828](phases/P6-generality/tasks/T-P6-828-unknown-that-is-only-carried.md) | A value typed `unknown` that is only stored or passed on is refused in a field of a data class or a generic instance and in a constant | front | L |  | T-P6-825, T-P6-827, T-P6-831 |  | `todo` | — |
+| [T-P6-828](phases/P6-generality/tasks/T-P6-828-unknown-that-is-only-carried.md) | A value typed `unknown` that is only stored or passed on is refused in a field of a data class or a generic instance and in a constant | front | L |  | T-P6-825, T-P6-827, T-P6-831 |  | `claimed` | obj-O7 |
 | [T-P6-829](phases/P6-generality/tasks/T-P6-829-the-complete-check-on-github.md) | GitHub's complete check of main has been red since 2026-12-26: 22 test files that hold only on the machine of the owner | process | M | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-830](phases/P6-generality/tasks/T-P6-830-a-built-in-that-node-22-lacks.md) | A built-in that Node 22 does not have is accepted: `Math.f16round`, which we say throws nothing, and `RegExp.escape` | front | M | ★ | — |  | `claimed` | obj-O6 |
 | [T-P6-831](phases/P6-generality/tasks/T-P6-831-drt-runs-out-of-memory-on-the-calls-of-a-project.md) | The comparison with Node runs out of 8 GB of memory on 19 calls that qadi's own tests make of `childrenOf`, and then says nothing of any function | translate | M |  | — |  | `claimed` | obj-O7 |
