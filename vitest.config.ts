@@ -230,6 +230,7 @@ export const SPAWNING_TESTS = [
   "packages/front/test/syntax-against-node.test.ts",
   "packages/front/test/node-lacks.test.ts",
   "packages/front/test/unlinked-names.test.ts",
+  "packages/front/test/file-kind.test.ts",
   "packages/front/test/schema-cycles.test.ts",
   "packages/front/test/schema-load.test.ts",
   "packages/front/test/script-files.test.ts",

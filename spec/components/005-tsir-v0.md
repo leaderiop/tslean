@@ -656,8 +656,8 @@ every other file. The comparison with Node (EL-COMP-009) sees such a write where
 A JavaScript file has no other way
 to export: a name that it gives a value once, by a statement of the file, is declared there and not written.
 
-*Which file is a CommonJS module* is read, not guessed: `.cts` and `.cjs` are, `.mts` and `.mjs` are not; under `Node16` to `NodeNext` the `type` of the nearest `package.json` says it; else the option
-`module` does, where `CommonJS`, `AMD`, `UMD` and `System` count alike. A JavaScript file without `import` and `export` counts as one under every option. ES modules have no such object, and nothing is asked of them.
+*Which file is a CommonJS module* is read, not guessed, and is what the compiler writes for it: under `Preserve`, which writes each import and export as it stands in the file, one with `import … = require(…)`, `export =` or, in JavaScript by hand, `exports` is (T-P6-842), and of one with both forms nobody can say it. Under every other option `.cts` and `.cjs` are, `.mts` and `.mjs` are not; under `Node16` to `NodeNext` the `type` of the nearest `package.json` says it; else the option
+`module` does, where `CommonJS`, `AMD`, `UMD` and `System` count alike. A JavaScript file without `import` and `export` counts as one where its ending does not say otherwise. ES modules have no such object, and nothing is asked of them.
 Foreign code that writes the exports of a file is what `a:unwritten` of a constant speaks of (EL-COMP-007 §9), and that for objects only.
 
 *A debugger* changes more than state. A session of `node:inspector` replaces a local or a parameter of a function that is running and a constant that is a

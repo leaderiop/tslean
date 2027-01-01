@@ -5,10 +5,14 @@ import { isErased } from "../node-syntax.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../tsapi.ts"
 import { hasModifier, isModule } from "./syntax-shape.ts"
 
-/** How a file runs: as an ES module, or as a CommonJS module, whose exports are the members of an ordinary object. `unknown`: it can be either. */
+// ModuleKind.Preserve
+const PRESERVE = 200
+
+/** How a file runs: as an ES module, or as a CommonJS module, whose exports are the members of an ordinary object. `unknown`: it can be either, or is both. */
 export type FileKind = "es" | "commonjs" | "unknown"
 
-/** The kind of a file by the option `module`, the ending of the file and the `type` of the nearest `package.json` (EL-COMP-005 §2.1). */
+/** The kind of a file by the option `module`, the ending of the file, the `type` of the nearest `package.json` (EL-COMP-005 §2.1), and under `Preserve`
+ * by its syntax: then the compiler writes each import and export as it stands there. */
 export function fileKinds(module: number | undefined): (file: SourceFile) => FileKind {
   const types = new Map<string, FileKind>()
   const typeOf = (folder: string): FileKind => {
@@ -22,6 +26,10 @@ export function fileKinds(module: number | undefined): (file: SourceFile) => Fil
   }
   return (file) => {
     const path = file.fileName
+    if (module === PRESERVE) {
+      const { es, commonJs } = syntaxWritten(file, "es", true)
+      if (es || commonJs) return es && commonJs ? "unknown" : es ? "es" : "commonjs"
+    }
     if (/\.m[jt]s$/i.test(path)) return "es"
     if (/\.c[jt]s$/i.test(path)) return "commonjs"
     // `Node16` to `NodeNext`.
@@ -41,9 +49,6 @@ function typeIn(path: string): FileKind {
     return "unknown"
   }
 }
-
-// ModuleKind.Preserve
-const PRESERVE = 200
 
 /** The format in which the compiler writes the JavaScript of a file, by the option `module` and the ending of the file. `undefined` with `Node16` to
  * `NodeNext`: then it writes what Node asks for, and with no other option is Node alone meant. */

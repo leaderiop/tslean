@@ -101,7 +101,10 @@ or in a `.mts` file. For each reason it names five files at most, says that the
 result holds only for a program that a bundler has made, and how Node would load
 them. Nothing is said of a file without import and export, under `node16` to
 `nodenext`, where the compiler writes what Node asks for, and of JavaScript that
-is CommonJS by hand (`exports.a = 1`).
+is CommonJS by hand (`exports.a = 1`). Nothing is said either of a package.json
+whose `type` is no text (`{"type": null}`): TypeScript reads it as one without a
+`type`, and Node refuses the package.json itself and loads no `.js` file by it.
+This is known and left open.
 
 An import that the compiler drops, since nothing uses it or only types do, is
 named like any other: Node's own type stripping keeps it, unless it says `type`.
