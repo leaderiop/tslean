@@ -1,5 +1,6 @@
 // T-P6-288: schemas whose making runs code of the program while the module loads. Only a function that gives one quiet expression is read.
-import { Array as Arr, Function as Fn, Option as Opt, Struct as Fields } from "effect"
+import * as Root from "effect"
+import { Array as Arr, Effect as Eff, Function as Fn, Option as Opt, Record as Rec, Struct as Fields } from "effect"
 import * as S from "effect/Schema"
 import * as Getter from "effect/SchemaGetter"
 import * as Transformation from "effect/SchemaTransformation"
@@ -72,6 +73,14 @@ export const optionInPipe = Fn.pipe("abc", S.decodeUnknownOption(noisy), Opt.isS
 export const documentInPipe = lazy.pipe(S.toJsonSchemaDocument, () => S.String)
 export const comparedInPipe = S.String.annotate({ toEquivalence: () => { log.push(7); return () => true } }).pipe(S.toEquivalence, () => S.String)
 export const makeInPipe = Fn.pipe("abc", noisy.make, () => S.String)
+const program = Eff.sync(() => { log.push(8); return "abc" })
+const held = { program }
+export const effectNow = S.Literal(program.pipe(Eff.runSync))
+export const effectInPipe = program.pipe(Eff.runSync, (b) => S.Literal(b))
+export const mappedEffect = program.pipe(Eff.map((a) => a), Eff.runSync, (b) => S.Literal(b))
+export const heldEffect = held.program["pipe"](Eff.runSync, (b) => S.Literal(b))
+const named = (_: number) => S.String
+export const inArgument = named(log.push(9))
 export const endless = again(1)
 
 /** Schema wiring: a function of the program that gives one expression, and functions that Effect keeps for the decoding. */
@@ -92,6 +101,10 @@ export const pipedTwice = S.String.pipe(S.check(S.isMinLength(1)), S.brand("x"))
 export const annotatedInPipe = S.String.pipe(S.annotate({ title: "x" }), S.optional)
 export const pipedByFunction = Fn.pipe(S.String, S.brand("x"), S.optionalKey)
 export const checkedInPipe = S.String.check(Fn.pipe(1, S.isMinLength))
+export const keysInPipe = S.Literals(Fn.pipe({ a: 1 }, Rec.keys))
+export const valueInPipe = Eff.succeed("abc").pipe(Eff.runSync, (b) => S.Literal(b))
+export const byRoot = Root.Schema.String
+export const ofArgument = named(1)
 export const decides = S.Union([S.String, S.Null])
 export const negative = S.Literal(-1)
 export const plain = (): number => 7

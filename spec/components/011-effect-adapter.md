@@ -343,7 +343,9 @@ corpus use.
   given, so its body is not read, except `mapFields`, `mapElements` and `mapMembers`. Every
   other result may come from running what a schema keeps, and is refused: `S.is(X)(v)`,
   `X.makeOption(v)`, `S.toRepresentation(X)`. `pipe` and the other modules of Effect may run a
-  function at once, and its body is read.
+  function at once, and its body is read; they may also run an effect, so none that the program
+  holds under a name is handed to them, before the dot or as an argument
+  (`program.pipe(Effect.runSync)`).
 - **Limits: `typeOnly` does not promise that the module loads.** No code is given for a
   schema that Effect itself refuses to make (`S.Tuple([S.optionalKey(S.String), S.String])`), for
   a getter or an iterator that the declared type of a value does not show, and for a constant of
