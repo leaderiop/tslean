@@ -15,7 +15,8 @@ const boxId = "t:m#Box" as TypeId
 const Box = { k: "record", id: boxId, name: "Box", fields: [{ name: "n", type: num, optional: false, readonly: true }] } as unknown as TsirTypeDecl
 const box: TsirType = { k: "ref", decl: boxId } as TsirType
 const codec = valueCodec(typeTable([Box]))
-const fnOf = (params: readonly TsirType[], mutatesParams: readonly number[] = []): DrtFunction => ({ key: "v:m#f", name: "f", params, mutatesParams }) as unknown as DrtFunction
+/** `kindsKept`: which values are handed in as a function, a list or a text is in `other-kind.test.ts`. */
+const fnOf = (params: readonly TsirType[], mutatesParams: readonly number[] = []): DrtFunction => ({ key: "v:m#f", name: "f", params, mutatesParams, kindsKept: true }) as unknown as DrtFunction
 const called = (fn: DrtFunction, raw: readonly unknown[], index: number) => {
   const c = makeCase(fn, raw, index, codec)
   expect(c.illTypedReason).toBe(null)
