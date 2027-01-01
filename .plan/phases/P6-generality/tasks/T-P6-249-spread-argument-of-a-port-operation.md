@@ -3,7 +3,7 @@ id: T-P6-249
 title: "A spread argument of a port operation with a rest parameter (`port.op(...xs)`) is refused TSL-E214"
 phase: P6
 lane: front
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2026-12-31T22:48Z
 size: S
@@ -65,9 +65,9 @@ is refused TSL-E214. `lowerPortOperation` (`adapters/effect.ts`) lowers each arg
 4. R-External reads the arguments of the call: the packed list must hand it the same places.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/port-operation-spread.test.ts packages/translate/test/port-operation-spread.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
-- [ ] Hand-applied mutants of the changed rule are killed
+- [x] `npx vitest run packages/front/test/port-operation-spread.test.ts packages/translate/test/port-operation-spread.test.ts` → exit 0, red before the fix, with rows that run the computation in Node and in Lean
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] Hand-applied mutants of the changed rule are killed
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -89,3 +89,16 @@ is refused TSL-E214. `lowerPortOperation` (`adapters/effect.ts`) lowers each arg
 - By order of the coordinator, after T-P6-356. Reviewer: a7fb9eca0ca867727.
 - `touches`: the change record, the recordings and the provenance rows in place of the two READMEs.
 - Overlap in a file with an active task: `flows.ts` and spec 005 (T-P6-346), `ext-call.ts` (T-P6-356, my own), `external.ts` (T-P6-330).
+
+### 2027-01-01T00:06Z · obj-O7 · claimed → review (the content; the whole suites are queued)
+- **What it does.** The arguments of a port operation are packed as those of any call of the program (`lowerRestArguments`), so `port.op(a, ...xs)` is accepted, also with a `Set`, a `Map` or a string after the dots. The argument of the TSIR call is the list itself. The packing in `operationArguments` and the element target in `argumentTarget` are gone.
+- **A static accessor of a service class with a rest parameter** packs the same way. Before, its arguments were lowered one for one, where the function takes a list.
+- **One rule for an omitted argument:** `absentArgument` and `omittedArguments` in `translate/src/expr/arguments.ts`, for the calls of the program, the port operations and the callbacks of the Effect rows.
+- **The assumed contract of the port (spec 011 §5).** The list is made by the call, so the entry is written where its elements could be written by a handler, and not for a list of numbers or an empty one. This is the place to look at first: an entry that is missing would be silent in the report. R-External judges the call without the entry as uncontracted, so a shared object in the list is refused there and not let through.
+- **Still refused:** a spread at a fixed parameter, of a tuple, and of `string | readonly string[]`. A port with an overloaded operation or a tuple as its rest parameter is refused as a whole, as before.
+- **Tests.** `port-operation-spread`: 17 in front; in translate each function of two modules runs in Node over a port that records what it is given, and in the Lean compiler over one that answers only to the same. The harness of `port-operation-argument` moved to `support/port-run.ts`, which both use. `tsir/test/port-operation-flows` has the new sites.
+- **Mutants by hand:** 10, of which 9 are killed, two only after new rows. The tenth writes `()` for `JsVoid.dropped`, which Lean coerces to the same value.
+- **Real programs:** no refusal appears or goes. The 6 uses of the report stand in functions of qadi that are refused first for other reasons, so this task alone opens none of them.
+- **Regenerated:** one recording changed (`port-operation-argument`) and one is new. `gen-tsir-goldens --check` 54 and `gen-corpus-lean --check` 161, byte-identical.
+- **Found, older, and not repaired:** a service whose operations are typed by a literal in the class (`Context.Service<Svc, { readonly op: … }>()`) has each of its calls refused, TSL-E214, without a spread too. None of the vendored programs writes that, by a search of the text.
+- **Not run yet:** the whole suites of tsir, front and translate. They are in the queue, and their numbers follow. `pnpm check`, cli and drt are left to the gate.
