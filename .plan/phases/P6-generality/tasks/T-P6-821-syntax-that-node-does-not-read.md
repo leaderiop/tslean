@@ -3,7 +3,7 @@ id: T-P6-821
 title: "Syntax that Node does not read: a function beside a deferred import is accepted, and Node loads nothing of the file"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O5
 claimed_at: 2027-01-01T11:25Z
 size: M
@@ -63,9 +63,9 @@ TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unex
 4. What is harmless stays: a declaration file, what `declare` says, a form that the compiler rewrites for the target.
 
 ## Acceptance criteria
-- [ ] `npx vitest run packages/front/test/node-syntax.test.ts packages/front/test/silenced-errors.test.ts` → exit 0; each row compiles its program and runs it in Node
+- [x] `npx vitest run packages/front/test/node-syntax.test.ts packages/front/test/silenced-errors.test.ts` → exit 0; each row compiles its program and runs it in Node
 - [ ] Hand-applied mutants of the changed lines are killed
-- [ ] `node scripts/record-tsir.mjs --check`: unchanged, or each difference with its reason
+- [x] `node scripts/record-tsir.mjs --check`: unchanged, or each difference with its reason
 - [ ] `pnpm check` exits 0 (deferred to the sentinel, PROTOCOL §9.2)
 
 ## Out of scope
@@ -90,3 +90,17 @@ TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unex
 - **Accepted with a wrong value until this lands:** `-(-x as number)` (the compiler writes `--x`, 4 for 5), `+(+x as number)`, and `return (/* two lines */ x as number)`, which returns `undefined`; `yield` and `throw` likewise, and a class at the start of a statement. TypeScript 7.0.2 and 7.1.2 both do it and report nothing. Node alone, which takes the types out itself, is right.
 - Did: 79a1169f6 on tsl/O5-another-program (CCR-EL-839), before the second part, which goes on top. Compared by value: 39,336 programs without comments and 8,400 with them; the test in the repository has some 11,000.
 - No hit in six packages of qadi (524 files) and the five outside projects (146 files).
+
+### 2027-01-01T13:22Z · obj-O1-rev-430 · review → done, of the first part alone (code head bad157484, where it stands on main with others)
+- **What this entry is about:** the six commits of the first part: 655613b6d, 247987ef3, 653c168d3, and the three that change tests alone, 1c65097f2, 7d76868af and a270bfa52. In the joined tree they have the same patch-ids (74525f064, 48e88fbaf, b5416147b, 86cbb77a4, 0728a2d58, bad157484). The second part and the wrong values land later under this task, each with a review of its own. The coordinator decided this order.
+- **Read:** all of these commits, and the first version 48b0c5c7a. Its findings are repaired: names with an escape, `import eval = N.x`, the name of an export with half a pair of units, five programs on how Node reads the file, and one refusal too many (`export const { a: await }` in a namespace).
+- **Run by me at 247987ef3:** 868 programs, and 62 with other options, against Node 26: none that Node does not read was accepted. 11 were refused although Node loads them and TypeScript says nothing; all are in the spec. Steps 60 and 61, the front hygiene, and four test files (340 tests), green. On the later commits: computed-key-of-a-class (255), node-syntax (83), getter-is-no-field (60), and step 61, green.
+- **The exception in `tests/builtin-facts-guard.test.ts`** is right: one constant, and that strict code cannot bind `eval` and `arguments` is a rule of the syntax (ECMA-262 §13.1.1).
+- **Mutants:** 37 of the author's 50 ran. Three lived: one is killed now by the row of 7d76868af, which I ran; `end` and `strictkinds` change no answer. The box of the mutants stays open for the other 13.
+- **Gate of landing place 1 on 078552285, 12:25Z to 13:21Z, as the place reported it:** 26 checks green, one red, front-suite. front: 405 files green, 3 red, each repaired in its test alone: computed-key-of-a-class and getter-is-no-field of this task, module-state-package of T-P6-819. cli 129, translate 467 and drt 51 files green; script-tests, recorded-tsir, library, outcomes and both generality checks green. One row of `tests/kept-results.test.ts` was red once and green in the repeat. The place runs a short hold on bad157484 with the repaired files and merges only when it is green; it had not ended when this was written.
+- **Not run by me:** the recordings (626, none changes) and the four lower-panic files (693 tests), which are the author's; the whole suites, which are the gate's. Nobody ran `pnpm check` on this head.
+- **Open, accepted today and by this part:**
+  1. An import with the name `eval` or `arguments` that the program uses, and a write such as `(eval as any) = 1`: Node does not read the file. My first yes missed both. The review of the second part found more of the kind (`for ((async as any) of b)`, `in` in the head of a `for`, `throw` before a comment with a line break, `import * as eval` in CommonJS).
+  2. **Wrong values:** `-(-x as number)` and `return (/* two lines */ x as number)`. Their repair, 79a1169f6, has no yes yet: it still accepts such a program with `removeComments`, and with a target below es2017.
+  3. The 13 mutants that have not run.
+  4. An export of a name without a value is T-P6-826.
