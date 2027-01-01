@@ -139,6 +139,9 @@ const WIDE_BUDGET_MS = HAS_THREAD_CPU ? 40_000 : 80_000
  * interfaces failed it in all 21 runs. The literals' cpu bound keeps its distance from 11.9 because the quotient rises
  * with the load (at most 9.2 in the 9 runs at 19 to 23, up to 11.9 above 40).
  *
+ * T-P6-829: on GitHub the literals had 15.1 and 15.3, on one commit, and 3.93 round trips. It was front: the scan for values of type `any` asked the checker for the type of each
+ * node alone, 25 of the 55 requests for a literal. It asks for 64 nodes at once now: 2.17 round trips always, and about a quarter less CPU time.
+ *
  * `chain` (T-P6-193) is the module of functions that call each other. One checker pass over it takes only half a second of CPU time, too little to compare
  * with, so the mean of `passes` of them is taken. (Until T-P6-829 {@link CPU_BUDGET_MS} stood in its place. It is absolute: the extraction takes 30 s here
  * and 83 s on GitHub.) The quotient was 53 to 75 in six runs at loads of 59 to 95, under Node 22.22.0 and 26;
@@ -156,7 +159,7 @@ interface ScaleBounds {
 const SCALE_BOUNDS = {
   chain: { growth: 7, cpu: 100, roundTrips: 21, passes: 6 },
   interfaces: { growth: 8, cpu: 7.5, roundTrips: 3 },
-  literals: { growth: 7, cpu: 15, roundTrips: 4 },
+  literals: { growth: 7, cpu: 15, roundTrips: 2.6 },
 } satisfies Record<string, ScaleBounds>
 
 /** The requests `work` sends to the checker processes it opens. They are counted where every request of an API session
