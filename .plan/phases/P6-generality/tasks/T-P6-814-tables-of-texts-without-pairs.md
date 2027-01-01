@@ -3,7 +3,7 @@ id: T-P6-814
 title: "A Set or a Map of more than about 120 texts in a constant is refused, because Lean compares each text with all before it"
 phase: P6
 lane: translate
-status: claimed
+status: review
 owner: obj-O7
 claimed_at: 2027-01-01T11:30Z
 size: M
@@ -76,3 +76,14 @@ Number keys: a step of its own afterwards (NaN, -0 and fractions have to behave 
 It changes `lean/`, so it lands in one round with other work on `lean/`.
 
 ## Handoff
+
+### 2027-01-01T13:30Z · obj-O7 · claimed → review
+- **Library.** `lean/TsLean/DistinctTexts.lean` sorts the keys by merging and looks at neighbours. `JsSet.ofTexts`, `JsMap.ofTexts` and `JsMap.fromTexts` take the list as it is where all keys differ, and the plain form otherwise. `ofTexts_eq`, `ofTexts_eq` and `fromTexts_eq` say for every list that they are the plain forms. Axioms: `propext`, `Quot.sound`; no `native_decide`. A row prints them.
+- **Only in the text of a constant.** A function keeps `ofValues`, `ofEntries` and `fromEntries`: with the new forms there, two proofs of the corpus (`VisibleFields`, `SecurityLabel`) broke, since they unfold the plain ones. So a constant that calls a function which builds the table is counted, and refused, as before.
+- **Budget.** The reference run counts the comparisons of the same merge, and stops where the first two equal keys stand side by side, as Lean does. Then it adds the plain form if a key came twice. At most 0.185 thousand million instructions per thousand steps were measured; the budget assumes 0.21.
+- **Price of a whole constant** (thousand million instructions): `Set` of 300 words 7.8, 470 words 11.6; `Map` with values, 300 words 9.0; 150 words with one twice 15.9, which the budget refuses, as before. Above an empty file, 300 words: `Set` 51.7 before and 5.9 now, `Map` 52.3 and 6.4, with a word twice 51.7 and 52.4.
+- **New limit:** about 466 words, by depth. Words with a long common beginning reach it earlier: 300 with 40 letters in common are refused.
+- **Order of insertion, first place and last value of a key that comes twice:** 164 generated tables against Node, with lone surrogates, the empty text and index-like keys.
+- **Mutants by hand:** 16 of 17 killed, with a control run. The survivor changes the price of one comparison: like all prices it is a measured number, and the rows name it.
+- **Not run:** the whole suites of the translator and the cli, and the corpus of programs.
+- **Left for a step of its own:** keys that are numbers.
