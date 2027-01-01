@@ -4,10 +4,12 @@
  *
  *   node scripts/node-lacks.mjs <node of 22.12> <node of 22.22.0> <node of 26.13.0>           writes packages/tsir/src/builtins/node-lacks.ts
  *   node scripts/node-lacks.mjs --check <the same three>                                      fails when the file says something else
+ *   node scripts/node-lacks.mjs --running                                                     which entries of the file the Node that runs this has, as JSON
  *
  * The arguments are programs, each of another version. Of the newer one an empty context is asked, which has the language alone. Of the older ones the realm is
  * asked in which programs run: Node 22 adds `Symbol.dispose` itself, and an empty context of it does not have that. Both older ones must lack the same.
  */
+import "./lib/handed-over.mjs"
 import { spawnSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
@@ -42,6 +44,12 @@ function ask(program, code) {
 }
 
 const args = process.argv.slice(2)
+if (args.join() === "--running") {
+  const listed = [...readFileSync(FILE, "utf8").matchAll(/^ {2}"(.+)",$/gm)].map(([, path]) => path)
+  const has = new Set(ask(process.execPath, REALM))
+  console.log(JSON.stringify({ entries: listed.length, has: listed.filter((path) => has.has(path)) }))
+  process.exit(0)
+}
 const isCheck = args[0] === "--check"
 const programs = isCheck ? args.slice(1) : args
 if (programs.length !== 3) {

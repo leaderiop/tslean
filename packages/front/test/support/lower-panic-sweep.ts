@@ -194,6 +194,8 @@ export const FIXTURES: readonly Target[] = [
   { fixture: "panic-predicates" },
   // T-P6-490: writes to built-ins, by a name, through a value of each kind of type and from a package, so a lost read never hides one.
   { fixture: "panic-changed-built-in", package: "given" },
+  // T-P6-830: built-ins that Node 22 lacks, by a key, in a pattern and behind a type parameter, so a lost read never accepts one.
+  { fixture: "panic-node-lacks" },
   // T-P6-609: the ways in which code gets the exports object of a CommonJS file, so a lost read never leaves an export that is written.
   { fixture: "panic-exports-object" },
   // T-P6-521: what the search for code that nobody read asks.
@@ -769,6 +771,7 @@ export const SWEEP: Readonly<Record<string, readonly string[]>> = {
   "library-signature": ["typeAt", "propertyNamed", "baseConstraint", "libraryTypeName", "stringLiteralText", "symbolAt", "resolveAll"],
   "panic-predicates": ["propertyNamed", "typeOfSymbol", "unionParts", "typeText", "shorthandValueSymbol", "symbolAt", "intersectionParts"],
   "panic-changed-built-in/given": ["propertyNamed", "baseConstraint", "isAssignable", "indexInfos", "tupleElements", "typeArguments", "properties", "resolveAll", "literalsAsKinds", "primitiveType", "nonNullable", "typeSymbol"],
+  "panic-node-lacks": ["propertyNamed", "baseConstraint"],
   "panic-exports-object": ["resolveAll", "symbolAt", "canonicalSymbol", "shorthandValueSymbol", "typeOfSymbol", "properties", "typesAt", "unionParts", "typeSymbol"],
   "panic-unread-code": ["canonicalSymbol", "resolveAll", "symbolAt", "typeAt", "unionParts", "callSignatures"],
   "panic-nameless-signature": ["resolveAll"],
