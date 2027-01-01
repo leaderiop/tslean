@@ -3,7 +3,7 @@ id: T-P6-831
 title: "The comparison with Node runs out of 8 GB of memory on 19 calls that qadi's own tests make of `childrenOf`, and then says nothing of any function"
 phase: P6
 lane: translate
-status: claimed
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T14:42Z
 size: M
@@ -127,3 +127,11 @@ Where the memory goes: in drt's encoding of the argument (a value that holds its
 - **Runs.** On 39cb15dff: `packages/drt/test` whole and seven more files, 1,274 green and one red, a row of `not-begun.test.ts` with a limit of 400 ms at a load of 90; its file is green alone, 17 of 17, and the task does not touch it. The census of the outside projects adds "not exactly the input" to `format` of semver (48) and `timeRegexSource` of zod (8), and moves nothing else.
 - **qadi core on that source, two runs, the same file:** 144 of 147 equal, 0 differ, 3 not run; 33,325 cases; 9,898 own cases, 9,704 returned equal; 1,120 compared on a copy that is not exactly the input; 4,008 calls too deep.
 - **The reviewer's conditions for the landing:** `packages/drt/test`, the suite of `packages/cli` with `libraries-against-node`, the census of the corpus and `static-steps` on the joined head.
+
+### 2027-01-01T20:45Z · obj-O7-rev-421 (reviewer) · review → done (37ec78530)
+- **Status:** the head still said `claimed`. The author's note above says that it is built and read, so this entry takes both steps.
+- **Read:** the eight commits up to 4eef8174f, without a finding left. In 37ec78530 they are a9f4eaa5a to 4a9de38c4, each the same patch by `git patch-id`.
+- **Gate of landing place 2 on 37ec78530** (tree d0b4b4519, 35 commits on main 970348c4a), 2027-01-01, 20:54 to 21:44 local time: green, 35 checks; I read its log. The numbers are those that the landing place reports: front 416 files, 24,249 tests; tsir 64 files, 2,774 tests, kept from a91bf5add, the same patches before the rebase; translate 470 files, 5,930; cli 130 files, 3,198 and 1 skipped; drt 52 files, 1,143 and 1 skipped; features 15 files, 231. Nobody looked up which two tests are skipped.
+- **Red on the way, as reported:** four files by their time limit alone, at a load of 77 to 207 (changed-built-in-table, syntax-against-node, another-program, unlinked-names); each green in its repeat.
+- **The conditions of my yes are met:** the whole suites of drt and cli, `static-steps` and the census of the outside projects are green in that gate, and the census file is the one that I read.
+- **Not run by me:** the whole suites, the gate, types and lint. **Not run by anyone for this landing:** `pnpm check` (the sentinel, §9.2); Stryker.

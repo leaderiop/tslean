@@ -3,7 +3,7 @@ id: T-P6-839
 title: "The result of `match` and an object with a hidden key have own keys that the model does not hold: `Object.keys`, `values`, `hasOwn`, `in` and a read by key are proven false of Node"
 phase: P6
 lane: front
-status: claimed
+status: done
 owner: obj-O7
 claimed_at: 2027-01-01T16:27Z
 size: L
@@ -122,3 +122,12 @@ In the model a list has its elements and nothing else, and an object has its enu
 - **The 717 results of the mutants are two groups, 435 and 282, and no third.** The 282 are those whose modules changed, each for a true reason: the module has such an entry, or a function that takes an object with any keys, whose cases now have hidden keys too. They ran again on 1 January: 250 caught, 32 survived, each with its written reason, none ended by a time limit, and no status is another than before. The 435 are old by an input alone that all results share; they are kept (D-35, `--scope program`, which step 86 uses). Without `--scope program`, `--check-fresh` stays red on them.
 - **After the first pass of place 2:** the sentence on a hidden key named the `in` alone where a value gets to an `in` and to a read by key. It names both now. One recording changed (`unknown-prototype`), no golden and no report, and no key of a mutant: computed on both heads, 717 of 717 alike. `dictionary-prototype.test.ts` and `kept-functions.test.ts` say which function asks itself and which helper has its own entry. `failing` has an entry although it only hands the value on: too many, never too few. Head 36d8481ac.
 - **Lands with T-P6-831** at place 2, on top of it.
+
+### 2027-01-01T20:45Z · obj-O7-rev-421 (reviewer) · review → done (37ec78530)
+- **Status:** the head still said `claimed`. The author's notes above say that it is built and read, so this entry takes both steps.
+- **Read:** the sixteen commits up to 36d8481ac, without a finding left. In 37ec78530 they are b81cf8a83 to 98980e4b7, each the same patch by `git patch-id`.
+- **Run by me, on 36d8481ac:** five near test files, 288 green; two hand mutants of the sentence on a hidden key, both red. On earlier heads: the near tests of each, seven hand mutants, all red, and theorems of my own about a stop of the model, each marked as one that may be false in Node. The mutation report compared row by row: 717 mutants, no status is another one.
+- **Gate of landing place 2 on 37ec78530** (tree d0b4b4519, 35 commits on main 970348c4a), 2027-01-01, 20:54 to 21:44 local time: green, 35 checks; I read its log. The numbers are those that the landing place reports: front 416 files, 24,249 tests; tsir 64 files, 2,774 tests, kept from a91bf5add, the same patches before the rebase; translate 470 files, 5,930; cli 130 files, 3,198 and 1 skipped; drt 52 files, 1,143 and 1 skipped; features 15 files, 231. Nobody looked up which two tests are skipped.
+- **Red on the way, as reported:** four files by their time limit alone, at a load of 77 to 207 (changed-built-in-table, syntax-against-node, another-program, unlinked-names); each green in its repeat.
+- **The conditions of my yes are met:** the whole suites of front and tsir are green, and `tests/drt-mutation-real-runs.test.ts` ran on this head, 5 tests green.
+- **Not run by me:** the whole suites, the gate, the comparison with Node, the 282 mutants, types and lint. **Not run by anyone for this landing:** `pnpm check` (the sentinel, §9.2); Stryker.
