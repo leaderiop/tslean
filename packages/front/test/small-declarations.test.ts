@@ -94,6 +94,12 @@ describe("a default of a parameter of a constructor (T-P6-325)", () => {
 })
 
 describe("a default export without a name (T-P6-325)", () => {
+  it("a refusal that speaks of it calls it `default` too", async () => {
+    const { codes, messages } = await ofText("const S: number[] = [1]\nexport default function (n: number): void { S.push(n) }\nexport function g(): number { return S.length }\n")
+    expect(codes).toEqual({ S: "TSL-E244", default: "TSL-E313", g: "TSL-E217" })
+    expect(messages).toContainEqual(expect.stringContaining("S holds module state that the function default, which is not extracted (a.ts:2:1) can write"))
+  })
+
   it("a function is called `default`, and its importers find it; an arrow, a class and a generator stay refused", async () => {
     expect(await outcomesOf(DIR, "anonymous.ts")).toEqual({ default: "extracted" })
     expect(await outcomesOf(DIR, "anonymous-readers.ts")).toEqual({ callPlain: "extracted", callArrow: "TSL-E213" })

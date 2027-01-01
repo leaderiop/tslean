@@ -23,6 +23,7 @@ import { projectCode } from "./project-code.ts"
 import { TextMakers } from "./text-makers.ts"
 import type { TextPlaces } from "./text-makers.ts"
 import { VisibleCalls } from "./visible-calls.ts"
+import { DEFAULT_EXPORT } from "../types/names.ts"
 import type { UnverifiedWriter, UnverifiedWriters, BelievedPlaces, GivenExports } from "../foreign-writes.ts"
 
 /**
@@ -505,7 +506,7 @@ class ModuleInitAnalysis {
           }
           continue
         }
-        const name = textOf((statement as unknown as { readonly name?: Node }).name) ?? (statement.kind === SyntaxKind.ExportAssignment ? "default" : `top-level@${spanOf(statement, file, this.repoRoot).line}`)
+        const name = textOf((statement as unknown as { readonly name?: Node }).name) ?? (statement.kind === SyntaxKind.ExportAssignment || hasModifier(statement, SyntaxKind.DefaultKeyword) ? DEFAULT_EXPORT : `top-level@${spanOf(statement, file, this.repoRoot).line}`)
         units.push(this.unit(file, rel, statement, statement, name))
       }
       this.unitsByFile.set(rel, units)
