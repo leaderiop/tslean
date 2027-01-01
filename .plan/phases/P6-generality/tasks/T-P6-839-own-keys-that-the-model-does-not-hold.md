@@ -13,24 +13,31 @@ human_gate: null
 touches:
   - "packages/front/src/no-prototype.ts"
   - "packages/front/src/extract.ts"
-  - "packages/front/src/diagnostics.ts"
   - "packages/front/test/no-prototype.test.ts"
   - "packages/front/test/own-keys.test.ts"
   - "packages/front/test/fixtures/own-keys/**"
-  - "packages/front/test/fixtures/no-prototype/**"
-  - "packages/translate/test/own-keys.test.ts"
-  - "packages/translate/test/fixtures/own-keys/**"
   - "packages/translate/test/recorded/**"
   - "packages/cli/src/caller-inputs.ts"
   - "packages/cli/test/**"
-  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/src/own-keys.ts"
+  - "packages/drt/src/as-called.ts"
+  - "packages/drt/src/run.ts"
+  - "packages/drt/src/probe.ts"
+  - "packages/drt/src/tsrunner.ts"
+  - "packages/drt/src/without-runner.ts"
+  - "packages/front/src/own-keys.ts"
+  - "packages/cli/src/pipeline/drt-corpus.ts"
+  - "packages/cli/src/assumption-families.ts"
+  - "packages/cli/src/theorem-words.ts"
+  - "packages/cli/src/commands/verify.ts"
+  - "packages/translate/test/unknown-prototype.test.ts"
+  - "proof/TsLeanProofs/JsonGetByPath.lean"
+  - "docs/getting-started.md"
+  - "spec/components/009-drt-encoding.md"
   - "packages/drt/test/**"
   - "fixtures/golden/tsir/**"
-  - "fixtures/provenance/**"
   - ".reports/tsl/**"
-  - "docs/unsupported-features.md"
   - "spec/components/007-ownership-tier1.md"
-  - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/013-tsl-report.md"
   - "spec/changes/CCR-EL-848.md"
   - "vitest.config.ts"
@@ -88,3 +95,8 @@ In the model a list has its elements and nothing else, and an object has its enu
 - A carrier that holds such keys: T-P6-840.
 
 ## Handoff
+- **In work on `tsl/T-P6-839`, base fcbe7f01f (obj-O7).** The narrower way of instruction 1, by word of the coordinator: a match is refused only where it can get to a question, by the whole-program ways of `no-prototype.ts`.
+- **More than was asked, for the theorems of `getByPathAt`:** nobody outside can call it, so it had no entry by the rule of `a:prototype`, and three of the four false theorems speak of it directly. The parameters of every function count as values from outside now, for both entries. The four theorems name their entries in `proof/TsLeanProofs/JsonGetByPath.lean`; T-P6-840 takes them away again.
+- **The cost of the refusal (instruction 1):** none. No match of qadi's core or of the five outside projects (compare-versions, luxon, std-semver, tempo, zod) can get to such a question.
+- **The new entry (instruction 7), number of declarations:** 1 of the 132 extracted of qadi's core (`exceedsJsonDepth`), 0 of the outside projects, 17 of our corpus (12 in `unknown-questions`, 3 in the two depth guards, 2 in `json-get-by-path`).
+- **Wider than needed in one place:** the two depth guards get the entry although they ask only an object that `Array.isArray` has sorted out. The flow does not read guards, and T-P6-840 takes the entry away.

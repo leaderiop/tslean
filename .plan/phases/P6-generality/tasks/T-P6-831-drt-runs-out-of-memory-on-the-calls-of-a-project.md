@@ -121,3 +121,9 @@ Where the memory goes: in drt's encoding of the argument (a value that holds its
   - An argument that the program does not declare as written and that is too large after the call is a difference, and a change that is certain is told beside a result that is too large.
   - One more of ours, found with them: a thrown value without a type that was too large was called a difference; it is outside (`node-size`).
   - qadi's recording is now 10,790 different calls of 116 functions, 1,134 not exactly the input; the undeclared fields are counted in the run only, not in these 1,134.
+  - In the second reading: a list with a further own key, or with a hole, was not counted as a changed copy. Repaired in 39cb15dff, with its rows.
+- **Node 22 (the reviewer's wish).** There the recorder has no second wall in front of the network: only the stand-ins for the packages stand before it.
+- **Yes of the reviewer (ab8aa09ce4c03d8c2) for 59df13d8e.** Rebased on main: ef85ac3ae, all patches the same by `git range-diff`. The nine quick checks are green on it.
+- **Runs.** On 39cb15dff: `packages/drt/test` whole and seven more files, 1,274 green and one red, a row of `not-begun.test.ts` with a limit of 400 ms at a load of 90; its file is green alone, 17 of 17, and the task does not touch it. The census of the outside projects adds "not exactly the input" to `format` of semver (48) and `timeRegexSource` of zod (8), and moves nothing else.
+- **qadi core on that source, two runs, the same file:** 144 of 147 equal, 0 differ, 3 not run; 33,325 cases; 9,898 own cases, 9,704 returned equal; 1,120 compared on a copy that is not exactly the input; 4,008 calls too deep.
+- **The reviewer's conditions for the landing:** `packages/drt/test`, the suite of `packages/cli` with `libraries-against-node`, the census of the corpus and `static-steps` on the joined head.
