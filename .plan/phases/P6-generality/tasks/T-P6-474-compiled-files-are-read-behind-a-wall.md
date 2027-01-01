@@ -3,7 +3,7 @@ id: T-P6-474
 title: 'The compiled files of a proof library are read behind a wall: Lean trusts the pointers in an `.olean`, so a made file can steer the program that says what is proved'
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O9
 claimed_at: 2027-01-01T16:24Z
 size: L
@@ -151,3 +151,19 @@ Paused by the coordinator on 2026-12-29; not to be claimed before the user decid
 - What stays open, and the documents say it: the line and the module of a declaration and the number of entries of an extension are the giver's word. Where a macro hides `@[implemented_by]` in the source and the giver's count is wrong too, nobody says that the library has it. No theorem rests on that, and no code of the library runs.
 - Open: T-P6-854, a second kernel.
 - Next: the review, by ab8aa09ce4c03d8c2. Who changes `TsLean` runs `node scripts/gen-judge.mjs`.
+
+### 2027-01-01T23:07Z · obj-O7-rev-421 (reviewer) · review → done (aa472b261)
+- **Verdict:** yes. Read whole at 44f36e069, then each later commit up to 2112416ee; aa472b261 is that branch on main a26b7c02e, all eight commits equal by range-diff.
+- **Correction of my own:** I first gave a yes at 9ef285930 by reading alone, and its gate row made `guards` and `gate-table` red. 78e5127f2 repairs it; I ran both tests there, green (72).
+- **Run by me:** six near files at 44f36e069, 262 green and 1 red by its time limit (repaired in 0d8f6c4b3); six hand mutants, all red. Not run by me: the last commit's four files, whole suites, types, lint.
+- **Gate of landing place 2** (branch tsl/together-2, tree 15f3fb67f): GREEN, 42 checks. By its report, files / tests: front without its stress part 406 / 23,313 (all reused), translate 470 / 5,930, cli 133 / 3,256 and 1 skipped (35 files anew, 98 reused), drt 52 / 1,143 and 1 skipped, tsir 64 / 2,774, features 15 / 231, script-tests 190 files, drt-mutation 5 tests.
+- **Conditions of the review, by the same report:**
+  - Ran on this head: lean-carry 12, lean-own-library 10, lean-wall-reach 2, theorem-notes-on-screen 108, and lean-carry-form 32 (in plain vitest, outside the gate).
+  - Reused: pipeline 99, from 52a4b5769.
+  - The rule on shared Lean builds: lean-compiled-files 4, library-takes-no-part 19 and verdict 75 ran in the cli suite; lean-compiled-refused 10 is reused from the author's run at 2112416ee.
+  - Proofs behind the wall: 26 theorems PROVEN for std-semver and 84 for tempo, kept from 52a4b5769.
+  - gate-readers and `spec-changes --check` are green on this head. `gen-judge --check`, and the recorded report and digest made again without a difference, are from 52a4b5769; outside `.plan` only the four test files differ since.
+- **Red once, green in the repeat:** lean-probe-cache and run-check-known-failures, one test each, by its time limit at a load of 100 to 130.
+- **Not run by anybody here:** `pnpm check`, Stryker, the stress part of front.
+- **H-22** is resolved in DECISIONS-NEEDED.md (2027-01-01), and the task was built in the full form that it asks for.
+- **Open:** T-P6-854, a second kernel.
