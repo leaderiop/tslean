@@ -63,6 +63,11 @@ describe("the encoder of each admitted type", () => {
     const call = { form: "JSON.stringify" as const, receiver: null, args: ["x"], bareArgs: ["x"], receiverType: null, argTypes: [arr(NUM)], resultType: STR }
     expect(JSON_STRINGIFY_ROW.emit(call)).toEqual({ fn: "TsLean.Json.stringify", monadic: true, args: ["(TsLean.Json.array TsLean.Json.num)", "x"] })
     expect(JSON_STRINGIFY_ROW.emit({ ...call, argTypes: [{ k: "ref", decl: "t:a.ts#P" }] })).toBeInstanceOf(TranslatorRefusal)
+    const union = { resolve: (type: TsirType) => type, members: (type: TsirType) => (type.k === "ref" ? [STR, NUM] : undefined) }
+    expect(JSON_STRINGIFY_ROW.emit({ ...call, argTypes: [{ k: "ref", decl: "t:a.ts#U" }], types: union })).toMatchObject({ detail: "`JSON.stringify` of a record or a union has no emission without its Lean names" })
+    // Each kind under the constructor of its `typeof`, also one that the front end refuses today (a list is no exact value there).
+    const names = { type: () => "U", field: (name: string) => name, fresh: (base: string) => base }
+    expect(encoderOf({ k: "union", union: { k: "ref", decl: "t:a.ts#U" }, members: [{ k: "bool" }, { k: "array", elem: { k: "str" } }] }, names)).toBe("(fun (x : U) => match x with | .boolean v => TsLean.Json.bool v | .object v => (TsLean.Json.array TsLean.Json.str) v)")
   })
 })
 

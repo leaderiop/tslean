@@ -46,6 +46,6 @@ describe("the JSON.stringify row refuses what it cannot spell (TSL-E500)", () =>
     const types = { resolve: (t: TsirType) => t, fields: (t: TsirType) => (t.k === "ref" && t.decl === P ? [{ name: "x", type: NUM, optional: false }] : undefined) }
     const literal = { k: "object", decl: P, fields: [{ name: "x", value: { k: "lit", value: 1, type: NUM } }], type: PT } as never
     const emitted = JSON_STRINGIFY_ROW.emit({ ...call([PT], ["p"]), argExprs: [literal], types } as FacadeCall)
-    expect(refusal(emitted)).toEqual({ code: "TSL-E500", detail: "`JSON.stringify` of a record has no emission without its Lean names" })
+    expect(refusal(emitted)).toEqual({ code: "TSL-E500", detail: "`JSON.stringify` of a record or a union has no emission without its Lean names" })
   })
 })
