@@ -39,15 +39,15 @@ A round that begins on the head of the other place, before that one is merged, r
 
 ## Plan
 
-1. The round is told the commit that it stands on. It has to be below the head, and the head of a round that the other place has running or has judged; otherwise the gate refuses.
+1. The round is told the commit that it stands on. It has to be below the head, and either the head of a round that is under judgement or green at another place, or an ancestor of `main`. Any other base is red, so that nobody hides files by naming one (coordinator).
 2. The comparison with the touches then counts the commits above it. All other checks judge the whole difference to `main`, as now.
-3. The merge takes no such word: it compares with `main`. A green `plan-state` that was judged above a commit counts at the merge only when `main` holds exactly that commit.
+3. The merge takes no such word: it compares with `main`. The base has to be in `main` with exactly that code. If the other round was changed or taken out, the touches are counted from `main` again, and what reads the difference runs again (coordinator).
 
 ## Acceptance
 
 - [ ] A round on the other place's head reaches its second stage
-- [ ] Red: a file outside the touches above that commit; a commit that no round has as its head
-- [ ] After a merge that moved the other commits, `plan-state` is asked again
+- [ ] Red: a file outside the touches above that commit; a base that is neither the head of such a round nor in `main`
+- [ ] The other round was changed or taken out before the merge: the touches are counted from `main`, and what reads the difference runs again
 
 
 ## Handoff log
