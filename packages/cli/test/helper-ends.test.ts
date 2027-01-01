@@ -1,9 +1,9 @@
 import { execFileSync, spawn as nodeSpawn, spawnSync } from "node:child_process"
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
-import { LeanToolchainError, processToolchain } from "../src/lean/index.ts"
+import { HOLDS, LeanToolchainError, processToolchain } from "../src/lean/index.ts"
 import type { LeanToolchain } from "../src/lean/index.ts"
 import { boundedToolchain } from "../src/lean/start.ts"
 import { withLean } from "./support/fake-lake.ts"
@@ -20,6 +20,7 @@ interface Parent {
   kill(signal: "SIGKILL"): boolean
 }
 const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly env?: Readonly<Record<string, string>>; readonly stdio: readonly ["ignore", "ignore", "pipe"] }) => Parent
+const sleeperIn = nodeSpawn as unknown as (command: "sleep", args: readonly string[], options: { readonly stdio: readonly [number, "ignore", "ignore"] }) => Pick<Parent, "pid" | "kill">
 const chmod = chmodSync as unknown as (path: string, mode: number) => void
 const host = (globalThis as unknown as { readonly process: { readonly execPath: string; readonly pid: number; kill(pid: number, signal: string): void } }).process
 
@@ -202,6 +203,31 @@ describe.runIf(HAS_FLOCK)("a build that waits for another one", { timeout: 240_0
     }
     expect(await late.ended).toEqual({ code: 0, signal: null })
     expect(late.errors()).toBe(answer)
+  })
+
+  // The note named one that waits (gate of 2027-01-01): a lock that had gone meanwhile moved the place where the shell read on into the middle of a line.
+  it("the list of locks changes while it is read: the one that holds is named, and not one that waits", () => {
+    const [made, tools, locks] = [fresh("locked"), fresh("tools"), fresh("locks")]
+    for (const each of [made, tools]) mkdirSync(each)
+    const folder = realpathSync(made)
+    const { ino } = statSync(folder) as unknown as { readonly ino: number }
+    const open = openSync(folder, "r")
+    const sleeper = () => sleeperIn("sleep", ["60"], { stdio: [open, "ignore", "ignore"] })
+    const [holds, waits] = [sleeper(), sleeper()]
+    try {
+      const list = (first: string): string => [`${first} FLOCK ADVISORY WRITE ${holds.pid} 00:2b:${ino} 0 EOF`, `1: -> FLOCK ADVISORY WRITE ${waits.pid} 00:2b:${ino} 0 EOF`, ""].join("\n")
+      writeFileSync(locks, list("1234:"))
+      writeFileSync(`${locks}.later`, list("1:"))
+      // The shell calls it between the two lines.
+      writeFileSync(join(tools, "ls"), `#!/bin/sh\n[ "$1" = -di ] || cat '${locks}.later' > '${locks}'\nPATH=\${PATH#*:} exec ls "$@"\n`)
+      chmod(join(tools, "ls"), 0o755)
+      const { stdout, stderr } = spawnSync("/bin/sh", ["-c", `${HOLDS}\nholder=nobody\nholds '${locks}' '${folder}'\necho "$holder"`], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", env: { ...process.env, PATH: `${tools}:${process.env.PATH}` } })
+      expect({ stdout, stderr }).toEqual({ stdout: `${folder}: process ${holds.pid}, sleep 60 \n`, stderr: "" })
+      expect(readFileSync(locks, "utf8"), "the list changed meanwhile").toBe(list("1:"))
+    } finally {
+      for (const each of [holds, waits]) each.kill("SIGKILL")
+      closeSync(open)
+    }
   })
 })
 

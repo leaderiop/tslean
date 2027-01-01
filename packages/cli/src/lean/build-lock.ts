@@ -32,13 +32,29 @@ export function lockedBy(workspace: string): Locked {
  * exit code of `flock` or of Lake. */
 export const HELD = 75
 
+/** `holds <locks> <folder>`, for the shell: who holds the lock on the folder by `<locks>`, which is `/proc/locks`, goes into `$holder`. It counts
+ * only if it has the folder open, since two file systems can have one number for two folders.
+ *
+ * The file is read whole before its lines: a shell goes back to the end of each line that it takes, and the system counts that place in the list as it
+ * is by then. So where a lock had come or gone, a line began in its middle, and one that waits (`1: -> FLOCK …`) looked like the one that holds. */
+export const HOLDS = `holds() {
+  inode=$(ls -di "$2" | { read -r number _; echo "$number"; })
+  while read -r _ kind _ _ pid place _; do
+    case "$kind $place" in
+      "FLOCK "*":$inode") [ "$pid" = $$ ] || ! ls -ln "/proc/$pid/fd" | grep -qF -- "-> $2" || holder="$2: process $pid, $(tr '\\0' ' ' < "/proc/$pid/cmdline" | cut -c1-300)" ;;
+    esac
+  done <<LOCKS
+$(cat "$1")
+LOCKS
+}`
+
 /** A build that may have to wait. `$1` is this text, for the steps that hold a lock, `$2` the step, `$3` `flock`, `$4` lake, `$5` and `$6`
  * the {@link Locked}, `$7` the seconds waited so far, and then the targets.
  *
  * `one`: somebody holds the lock of the workspace, which requires no package (T-P6-499). When all of it is built, lake says so without the
  * lock, and that is the answer (`quick`). Otherwise it waits, and after 10 s says for whom, on descriptor 4: the error output of the caller,
  * now, since a caller with a time limit may never read what this call prints. What watches the time ends within a second of the wait.
- * `/proc/locks` names who took a lock; it counts only if it has the folder open, since two file systems can have one number for two folders.
+ * `/proc/locks` names who took a lock ({@link HOLDS}).
  *
  * `all`: it requires packages. Their lock is held only by who makes something of them; a whole build of a workspace would keep all others
  * that share a package waiting. So under the lock of the workspace Lake is asked what is missing (`ready`): it names each module that has
@@ -105,6 +121,7 @@ END
 $missing
 END
 }
+${HOLDS}
 # locked <folders> <command...>
 locked() {
   wanted=$1
@@ -117,12 +134,7 @@ locked() {
     done
     holder="$here: a process that /proc/locks does not name"
     while IFS= read -r folder; do
-      inode=$(ls -di "$folder" | { read -r number _; echo "$number"; })
-      while read -r _ kind _ _ pid place _; do
-        case "$kind $place" in
-          "FLOCK "*":$inode") [ "$pid" = $$ ] || ! ls -ln "/proc/$pid/fd" | grep -qF -- "-> $folder" || holder="$folder: process $pid, $(tr '\\0' ' ' < "/proc/$pid/cmdline" | cut -c1-300)" ;;
-        esac
-      done < /proc/locks
+      holds /proc/locks "$folder"
     done <<END
 $wanted
 END
