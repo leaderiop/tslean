@@ -268,6 +268,15 @@ Rows 23 and 35 to 49 of appendix H. E313 blames the `push`, not the later use. E
 ### 2027-01-01T03:31Z · obj-O1-rev-430 · touches + two recordings
 - The branch stands on T-P6-801 and T-P6-339 now; two recordings of its base hold replaced messages.
 
+### 2027-01-01T05:10Z · obj-O1-rev-430 · review, on the base of the landing
+- **Base:** fa7a63369: main 3fefc6385, then T-P6-796, T-P6-793 and T-P6-339. T-P6-325, which this task waited for, is on main. This entry replaces what the one of 03:00Z says on the base, the generated files and the runs.
+- **The code to review** is the one that was accepted: by `git range-diff` the commits of source, tests, spec and documents have the same patch as at e8e197934. The one place joined by hand is the end of `lowerProgramCall` in `lower/expr/call.ts`: the refusal of T-P6-801 comes first, then the name of the form. ae7abec53ee039d37 read it on this base, without a finding.
+- **Recordings:** six more were made again on the way to this base (c5eb58726 and b62f9d196 before the rebase); only messages, hints and the hash over them move. On this base `record-tsir --all` writes none and drops none.
+- **Ran on this base, green:** the type check of packages and tests; the 34 touched test files, 1,704 of 1,704, with `caught-overflow`, `order-of-assumed-keys` and the tests of T-P6-339.
+- **Ran on the base before (499de3509), green:** documents, static-steps, guards, source-readers, source-rows and test-lists; the short generators, which moved nothing.
+- **Still to come:** the censuses of qadi and of `generality` run on this head, beside the gate; what they move comes as one commit of reports before the merge. The gate of landing place 1 runs the whole suites.
+- **Not run:** `pnpm check`, and the mutants again.
+
 ### 2027-01-01T05:34Z · obj-O1-rev-430 · touches + the list of the panic sweep
 - The read that lists the types of key in TSL-E104 only writes a message; the sweep names it in `BARE` and `SWEEP`. Found by the gate of landing place 1.
 
