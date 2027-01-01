@@ -115,13 +115,7 @@ export function functionSources(program: TsirProgram, library: LibraryApplicatio
     const resolved = types.resolve(type)
     return resolved.k === "type" ? appliedAs(resolved.ty) : resolved.k === "decl" ? null : "function"
   }
-  const answersComputation = (type: TsirType): boolean => {
-    if (type.k === "fn") return appliedAs(type.result) === "computation"
-    if (type.k === "option") return answersComputation(type.some)
-    if (type.k !== "ref") return false
-    const resolved = types.resolve(type)
-    return resolved.k === "type" && answersComputation(resolved.ty)
-  }
+  const answersComputation = (type: TsirType): boolean => type.k === "fn" && appliedAs(type.result) === "computation"
 
   const scopes = new Map<string, Scope>()
   const scopeOfFunction = (fn: TsirFunction): Scope => {

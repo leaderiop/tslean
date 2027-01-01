@@ -189,7 +189,7 @@ export interface DeclaredTypes {
 export function filesBelieved(files: ReadonlyMap<string, SourceFile>, project: Loaded, outcomes: readonly DeclarationOutcome[], isFollowed: (kind: SyntaxKind) => boolean = isTypeOfNames): Believed {
   const every = (): Believed => {
     const stated = statedFiles(project.program)
-    return { files: stated, named: stated, leadingTo: (paths) => new Set(stated.some((path) => paths.has(path)) ? [...files].flatMap(([path, file]) => (file.isDeclarationFile ? [] : [path])) : []) }
+    return { files: stated, named: stated, leadingTo: (paths) => new Set(stated.some((path) => paths.has(path)) ? files.keys() : []) }
   }
   try {
     return filesRead(files, project, outcomes, isFollowed) ?? every()

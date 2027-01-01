@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
-import { DECLARED_TYPES_ID, declaredTypesOf, isTypeOfNames } from "../src/declared-types.ts"
+import { DECLARED_TYPES_ID, declaredTypesOf, filesBelieved, isTypeOfNames } from "../src/declared-types.ts"
 import { extractTypeValid } from "../src/extract.ts"
 import { withProject } from "../src/project.ts"
 import { CheckerPanicError, SyntaxKind, type Node } from "../src/tsapi.ts"
@@ -173,14 +173,20 @@ describe("a type that a package states gives one entry, which names its files", 
     const dir = write({ ...pkg('export type Two = 2\nexport type { More } from "./more.js"'), "node_modules/pkg/more.d.ts": "export interface More { readonly m: 1 }\n", "a.ts": 'import type { Two } from "pkg"\nexport const f = (n: Two): number => n\n' })
     const tsconfig = join(dir, "tsconfig.json")
     const { outcomes } = await extractTypeValid(tsconfig, { repoRoot: dir })
-    const listed = (key?: string, isFollowed = isTypeOfNames): unknown => withProject({ repoRoot: dir, tsconfig }, (project) => {
+    const asked = <T>(key: string | undefined, ask: (...of: [...Parameters<typeof filesBelieved>]) => T, isFollowed = isTypeOfNames): T => withProject({ repoRoot: dir, tsconfig }, (project) => {
       const adapter = new Proxy(project.adapter, { get: (target, name, receiver) => (name === key ? () => { throw new CheckerPanicError(key) } : (Reflect.get(target, name, receiver) as unknown)) })
-      return declaredTypesOf(new Map(project.sourceFiles.map((file) => [file.fileName.slice(dir.length + 1), file])), { ...project, adapter }, outcomes, dir, isFollowed)
+      return ask(new Map(project.sourceFiles.map((file) => [file.fileName.slice(dir.length + 1), file])), { ...project, adapter }, outcomes, isFollowed)
     })
+    const listed = (key?: string, isFollowed?: typeof isTypeOfNames): unknown => asked(key, (files, project, kept, follows) => declaredTypesOf(files, project, kept, dir, follows), isFollowed)
     expect(listed()).toEqual(PKG)
     const all = [{ package: "pkg@1.2.3", files: ["index.d.ts", "more.d.ts"] }]
     for (const key of ["symbolsAt", "canonicalSymbol"]) expect(listed(key), key).toEqual(all)
     expect(listed(undefined, (kind) => kind !== SyntaxKind.TypeReference)).toEqual(all)
+    // Every module of the program then leads to each of these files (T-P6-804), and none to a file that was not loaded.
+    const leading = (key: string | undefined, file: string): readonly string[] => asked(key, (...of) => [...filesBelieved(...of).leadingTo(new Set([join(dir, file)]))])
+    const [STATES, BESIDE] = ["node_modules/pkg/index.d.ts", "node_modules/pkg/more.d.ts"] as const
+    expect([leading(undefined, STATES), leading(undefined, BESIDE)]).toEqual([["a.ts"], []])
+    expect([leading("symbolsAt", STATES), leading("symbolsAt", BESIDE), leading("symbolsAt", "none.d.ts")]).toEqual([["a.ts"], ["a.ts"], []])
   })
 
   it("the checker is asked once for the statements of all files, and once more for what only these lead to (T-CHK-45)", async () => {

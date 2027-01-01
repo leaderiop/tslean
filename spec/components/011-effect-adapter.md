@@ -318,7 +318,8 @@ corpus use.
   a failure and a defect. No §4 row makes such an Effect, but a Layer, a caller and a
   function that a caller gives can. For one, `4.0.0-rc.117` runs the handler of
   `Effect.catch` and `Effect.catchTag`, and `Effect.result` and `Effect.option` give the
-  failure; `4.1.2` leaves a defect. So the entry of each Effect that the program runs and
+  failure; `4.1.2` leaves a defect. There `Effect.ensuring` itself makes the failure a
+  defect, so an Effect that the program only maps ends differently too. So the entry of each Effect that the program runs and
   does not build also assumes that it ends with exactly one of the three, and never with an
   interruption or an empty cause.
 - **`Layer.Layer`** and module-qualified `Layer` references are type

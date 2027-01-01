@@ -100,3 +100,7 @@ export const holdsGiven = (f: Fn) => Effect.succeed(f)
 export const returnsGiven = (e: Effect.Effect<number>) => Effect.gen(function* () { yield* Effect.succeed(1); return e })
 export const knownEffect = () => Effect.flatMap(Effect.succeed(1), (n) => Effect.succeed(n + 1))
 export const knownRun = () => Effect.gen(function* () { return yield* knownEffect() })
+export const bindsGiven = (k: (n: number) => Effect.Effect<number>) => Effect.flatMap(Effect.succeed(1), k)
+export interface Answers { readonly k: Asks }
+export type Asks = (n: number) => Effect.Effect<number>
+export const bindsNamed = (a: Answers) => Effect.flatMap(Effect.succeed(1), a.k)

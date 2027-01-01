@@ -35,6 +35,8 @@ const RELIES: Readonly<Record<string, readonly (readonly [at: string, statement:
   viaSecond: [["g()", fn("g")]],
   viaShadowed: [["g()", fn("g")]],
   keeps: [["h()", fn("h")]],
+  bindsGiven: [["Effect.flatMap(Effect.succeed(1), k)", calledBy("k", "Effect.flatMap")]],
+  bindsNamed: [["Effect.flatMap(Effect.succeed(1), a.k)", calledBy("k", "Effect.flatMap")]],
   reducesGiven: [["yield* es.reduce((a, b) => b, e)", runBy("", "this `yield*`")]],
   viaAssigned: [["g()", fn("g")]],
   viaPicked: [["g()", fn("g")]],
@@ -103,7 +105,7 @@ describe("functions a declaration is given (T-P6-91)", () => {
   it("an entry says how a computation ends that the program does not build (T-P6-804), and no other entry does", () => {
     const ending = entries().filter((a) => a.note.includes(FUNCTION_INPUT_CLAUSES.ends))
     expect(ending.map((a) => a.id.slice("a:function-input.".length)).sort()).toEqual([
-      "allGiven.1", "callbackGiven.1", "callbackGivenLate.1", "eitherCallbackGiven.1", "mapsGiven.1", "mapsReassigned.1", "portEffect.1", "portField.1", "portValue.1", "reducesGiven.1", "runsGiven.1", "runsLocal.1", "runsSame.1",
+      "allGiven.1", "bindsGiven.1", "bindsNamed.1", "callbackGiven.1", "callbackGivenLate.1", "eitherCallbackGiven.1", "mapsGiven.1", "mapsReassigned.1", "portEffect.1", "portField.1", "portValue.1", "reducesGiven.1", "runsGiven.1", "runsLocal.1", "runsSame.1",
     ])
     const subject = (id: string): string | undefined => /assumed that (.*) ends with/.exec(ending.find((a) => a.id === `a:function-input.${id}`)!.note)?.[1]
     expect([subject("portEffect.1"), subject("portValue.1"), subject("runsGiven.1")]).toEqual(["a port operation", "an Effect that the program does not build", "an Effect that the program does not build"])
