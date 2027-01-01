@@ -19,12 +19,14 @@ touches:
   - "packages/front/src/node-syntax.ts"
   - "packages/front/src/project.ts"
   - "packages/front/test/node-syntax.test.ts"
+  - "packages/front/test/another-program.test.ts"
   - "packages/front/test/silenced-errors.test.ts"
   - "packages/front/test/syntax-against-node.test.ts"
   - "packages/front/test/support/changed-built-in-project.ts"
   - "packages/front/test/support/refusal-projects.ts"
   - "spec/changes/CCR-EL-834.md"
   - "spec/changes/CCR-EL-838.md"
+  - "spec/changes/CCR-EL-839.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "tests/import-layers.test.ts"
   - "tests/mutation-scope.test.ts"
@@ -82,3 +84,8 @@ TypeScript reports nothing, and `f` is extracted. Node 26.13: `SyntaxError: Unex
 - Refused on purpose although Node reads it: `(class Q {} as any)[0]` at the start of a statement, which the compiler turns into another program.
 - **Still accepted wrongly, T-P6-826:** a file that asks another, or itself, for a name that has no value in the JavaScript (`declare const w: number; export { w }`).
 - Review, mutants and the check of the recordings are under way.
+
+### 2027-01-01T13:12Z · obj-O5 · wrong values: what the compiler makes of an assertion in parentheses
+- **Accepted with a wrong value until this lands:** `-(-x as number)` (the compiler writes `--x`, 4 for 5), `+(+x as number)`, and `return (/* two lines */ x as number)`, which returns `undefined`; `yield` and `throw` likewise, and a class at the start of a statement. TypeScript 7.0.2 and 7.1.2 both do it and report nothing. Node alone, which takes the types out itself, is right.
+- Did: 79a1169f6 on tsl/O5-another-program (CCR-EL-839), before the second part, which goes on top. Compared by value: 39,336 programs without comments and 8,400 with them; the test in the repository has some 11,000.
+- No hit in six packages of qadi (524 files) and the five outside projects (146 files).
