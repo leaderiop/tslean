@@ -41,7 +41,8 @@ let modules: readonly TsirModule[]
 beforeAll(async () => {
   const { program, outcomes } = await recorded(`${DIR}/tsconfig.json`)
   modules = program.modules
-  expect(outcomes.filter((o) => o.status === "refused")).toEqual([])
+  // The result of a function by its name lands in the success of the row, where nothing says that it has no further key (T-P6-342).
+  expect(outcomes.flatMap((o) => (o.status === "refused" ? [[o.decl.split("#")[1], o.codes]] : []))).toEqual([["gains", ["TSL-E305"]]])
 }, 600000)
 const moduleAt = (path: string): TsirModule => modules.find((m) => m.path === path)!
 
@@ -101,7 +102,7 @@ describe("the function handed to a row of Effect (T-P6-343)", () => {
       fiberDefault: fiber,
       fiberRest: fiber,
       fiberName: fiber,
-      gains: "TSL-E512: result at `Effect.map`'s callback: the value the callback gives converts through a position nothing checks for an excess key (z)",
+      gainsRun: "TSL-E512: result at `Effect.flatMap`'s callback: the value converts through a position nothing checks for an excess key (z)",
       claimed: "TSL-E500: `Effect.map` whose callback `either` is read at another type than it is declared with has no emission: write the call, `(x) => f(x)`",
     })
     const text = moduleText(mod).join("\n")

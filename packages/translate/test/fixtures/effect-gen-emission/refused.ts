@@ -101,7 +101,7 @@ export interface Broken {
 
 export type Fault = Missing | Broken
 
-/** A variant record handed to `Effect.fail` at the union's channel: a value conversion into the channel (v0 limit). */
+/** A variant record handed to `Effect.fail` lands in the union's channel. Emitted (T-P6-342). */
 export function failVariant(n: number): Effect.Effect<number, Fault> {
   return Effect.fail<Fault>({ _tag: "Missing", key: n })
 }

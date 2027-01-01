@@ -230,8 +230,6 @@ describe("Effect emission (T-P5-03b, EL-COMP-011 §10)", () => {
       functionValue: /^a call of the function value `f` inside an Effect computation has no emission/,
       // an external (an ES call no form models): its exception could not be routed to the defect channel
       externalInGen: /^the external call `x:es\/Math#hypot` inside an Effect computation has no emission: its exception could not be routed to the defect channel/,
-      // a variant record into the union channel of `Effect.fail`: no flow site converts a library call's argument (v0)
-      failVariant: /^the argument of `Effect\.fail` is a `[\w.]*Record_FaultMissing` where its channel is `[\w.]*Union_Fault`: a value conversion into the channel has no emission in v0/,
       // a port operation inside a `sync` thunk is lifted by `liftJs`: the thunk may fail
       syncPort: /^the thunk of `Effect\.sync` may fail \(it calls a function that throws\)/,
     }
@@ -247,6 +245,8 @@ describe("Effect emission (T-P5-03b, EL-COMP-011 §10)", () => {
     for (const fn of ["catchWidens", "recoverNever", "catchTagNever"]) expect({ fn, ...f.status(REFUSED, fn) }).toEqual({ fn, status: "refused", codes: ["TSL-E405"] })
     // the plain functions of the module are still emitted; none of the refused rows is
     expect(translation.declarations.get(`v:${REFUSED}#strict`)?.status).toBe("emitted")
+    // a variant record given to `Effect.fail` at the union is converted to it (T-P6-342)
+    expect(translation.declarations.get(`v:${REFUSED}#failVariant`)?.status).toBe("emitted")
     // a `catchTag` handler over a union of interfaces takes the interface: the variant's record is converted to it (T-P6-258)
     expect(translation.declarations.get(`v:${REFUSED}#catchTagNamed`)?.status).toBe("emitted")
     const emitted = moduleText(f.mod(REFUSED)).join("\n")

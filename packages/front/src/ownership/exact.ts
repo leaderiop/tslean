@@ -1,4 +1,4 @@
-import { addReaching, alignFunctionParams, allFields, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, isShareable, mergesOf, metAgain } from "@ts-lean/tsir"
+import { addReaching, alignFunctionParams, allFields, channelTypes, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, onChannel, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, isShareable, mergesOf, metAgain, type Channel, type HandedByRow } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, readByIndex, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { writtenType } from "../lower/receiver-mutation.ts"
@@ -366,6 +366,8 @@ function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness):
   const target = given === undefined ? undefined : recordMemberType(given, ctx.decls) ?? given
   if (target !== given && ((kind) => kind !== undefined && kind !== "record")(memberKindOf(typeOf(expr)!, (id) => ctx.decls.get(id)?.k))) return true
   if (ctx.deep && hasNoKeys(typeOf(expr), ctx.decls)) return true
+  // A local and a result of this type are known for what the computation gives (`madeExact`), not for its own keys.
+  if (channelsOf(typeOf(expr), ctx.decls) !== undefined) return false
   // Which operands this value IS (a conditional's arms, a logical expression's operands) is the value-sources
   // module's answer; the exactness policy below is this function's.
   //   - R-Exact stops at a retyped source (`assumeCast`): `identitySources` with `acrossRetyping: false` returns the
@@ -423,6 +425,39 @@ function flowExact(expr: TsirExpr, given: TsirType | undefined, ctx: Exactness):
   }
 }
 
+/** What a computation of type `type` succeeds and fails with; `undefined` for any other type. */
+const channelsOf = (type: TsirType | undefined, decls: ReadonlyMap<string, TsirTypeDecl>): ReturnType<typeof channelTypes> =>
+  type === undefined ? undefined : channelTypes(unaliased(type, decls))
+
+/** Whether each value that the computation `expr` can have on `channel` is exact at `to`, the type of that channel where the computation is
+ * used (T-P6-342): what a row was given, what the function of a row or a generator returns, and what the computations that a row runs have
+ * there (`onChannel`). A name and a call of a function of the program are judged where they are made (`madeExact`), on both channels at
+ * once. Any other computation (a parameter, one of a library, one of another type) is an unknown origin. */
+function channelExact(expr: TsirExpr, channel: Channel, to: TsirType, ctx: Exactness): boolean {
+  const own = channelsOf(typeOf(expr), ctx.decls)?.[channel]
+  if (own === undefined) return false
+  // No value is on a channel of `never`, whatever the row that runs the computation has there.
+  if (own.k === "lib" && own.model === "lib:ts/never#type") return true
+  if (!sameKeys(own, to, ctx)) return false
+  if (expr.k === "cond") return channelExact(expr.then, channel, own, ctx) && channelExact(expr.else, channel, own, ctx)
+  if (expr.k === "var") return sameType(ctx.locals.get(String(expr.ref)), expr.type)
+  if (expr.k === "call") return ctx.fns.has(String(expr.callee))
+  const isExact = (value: TsirExpr): boolean => hasNoKeys(own, ctx.decls) || flowExact(value, own, ctx)
+  return expr.k === "libCall" && onChannel(expr, channel)?.every(({ k, value }) => {
+    if (k === "argument") return isExact(value)
+    if (k === "computation") return channelExact(value, channel, own, ctx)
+    if (value.k !== "lambda") return false
+    return lambdaReturns(value).every((returned) => (k === "run" ? channelExact(returned, channel, own, ctx) : isExact(returned)))
+  }) === true
+}
+
+/** Whether a local or a result of type `to` that `expr` is given holds an exact value, or a computation with exact values on both channels.
+ * No key of a computation itself is known: nothing else asks for one (`flowExact`). */
+function madeExact(expr: TsirExpr, to: TsirType, ctx: Exactness): boolean {
+  const channels = channelsOf(to, ctx.decls)
+  return channels === undefined ? flowExact(expr, to, ctx) : channelExact(expr, "success", channels.success, ctx) && channelExact(expr, "failure", channels.failure, ctx)
+}
+
 /** The first gap of a widening that exactness does not excuse: a gap at the value needs the value shallowly exact, one
  * below it deeply, and both are judged (T-P6-83). `exact` judges the value at one of the two readings. */
 function unexcusedGap(gap: Widening, exact: (deep: boolean) => boolean): string | undefined {
@@ -430,27 +465,32 @@ function unexcusedGap(gap: Widening, exact: (deep: boolean) => boolean): string 
   return gap.below === undefined || exact(true) ? undefined : gap.below
 }
 
-/** The gap of a lambda landing at a function type `to` whose result is wider than its own (a `map<NotedRule>` /
- * `flatMap<NotedRule>` callback) that no excess own key is excluded from, or `undefined` when the lambda's returns hold
- * none the conversion of its result could read (D-02 Decision 6, R-Exact; T-FLOW-30, C01.24). `first` is the widening's
- * own first path, the answer when the lambda excuses nothing. The values that reach the callback's result are its returns
+/** The gap of a function landing at a function type `to` whose result is wider than its own (a `map<NotedRule>` /
+ * `flatMap<NotedRule>` callback), or whose parameter is wider than what it is called with, that an excess own key could supply, or
+ * `undefined` when none can. `first` is the widening's own first path, the answer when nothing is excused.
+ *
+ * The result of a lambda (D-02 Decision 6, R-Exact; T-FLOW-30, C01.24). The values that reach it are its returns
  * (an expression body, each `return` of a block body; a nested lambda's returns are its own), and each is judged by `flowExact` at the lambda's
  * own result type, the place the conversion to the calling type's result reads from (for a `flatMap` array arm, that
  * array: every item is read for the element's missing fields). The lambda expression itself
- * is no allocation, so this is the only way it is exact. A parameter needing a widening is never vouched for here: its
- * value comes from the caller. */
-function lambdaResultGap(value: TsirExpr, to: TsirType, first: string, shallow: Exactness, deep: Exactness): string | undefined {
-  if (value.k !== "lambda") return first
-  const src = unaliased(value.type, shallow.decls)
+ * is no allocation, so this is the only way it is exact.
+ *
+ * A parameter takes its value from the caller. A row of `Effect` calls the function with what a computation gives, `handed`, which is
+ * judged (`channelExact`, T-P6-342); of any other caller nothing is known. */
+function functionGap(value: TsirExpr, to: TsirType, first: string, shallow: Exactness, deep: Exactness, handed: HandedByRow | undefined): string | undefined {
+  const src = unaliased(typeOf(value)!, shallow.decls)
   const dst = unaliased(to, shallow.decls)
   if (src.k !== "fn" || dst.k !== "fn") return first
-  if (alignFunctionParams(src, dst).some((pair) => missingOnWidening(pair.dst, pair.src, shallow.decls) !== undefined)) return first
-  const returns = lambdaReturns(value)
+  const taken = alignFunctionParams(src, dst).flatMap((pair) => missingOnWidening(pair.dst, pair.src, shallow.decls) ?? [])
+  const computed = handed === undefined ? undefined : channelsOf(typeOf(handed.of), shallow.decls)?.[handed.channel]
+  if (taken.some((gap) => unexcusedGap(gap, (nested) => computed !== undefined && channelExact(handed!.of, handed!.channel, computed, nested ? deep : shallow)) !== undefined)) return first
   // The conversion reads the result's missing fields off the value AFTER it landed at the lambda's own result type, so
   // each return is judged there (a `NotedRule` local returned through `(r): Rule => n` keeps its `note`, which the
   // translation drops and refills with `none`), at the depth of each of the result's gaps (`[].note` reads inside the items).
   const gap = missingOnWidening(src.result, dst.result, shallow.decls)
-  if (gap === undefined || returns.length === 0) return first
+  if (gap === undefined) return taken.length === 0 ? first : undefined
+  const returns = value.k === "lambda" ? lambdaReturns(value) : []
+  if (returns.length === 0) return first
   const open = unexcusedGap(gap, (nested) => returns.every((ret) => flowExact(ret, src.result, nested ? deep : shallow)))
   if (open === undefined) return undefined
   return open === gap.path ? first : `(result).${open}`
@@ -588,7 +628,7 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
     const read = <A>(ask: (name: LocalId) => A) => (name: string): A => { reads(name as LocalId); return ask(name as LocalId) }
     const ctx: Exactness = { locals: { has: read((name) => exact.has(name)), get: read((name) => exact.get(name)) }, fns, consts, deep, decls, classes }
     const defined = defs.get(local)!
-    if (renamed.has(local) ? defined.flatMap(choices).every((def) => isExactName(def, ctx)) : defined.every((def) => flowExact(def, type, ctx))) return false
+    if (renamed.has(local) ? defined.flatMap(choices).every((def) => isExactName(def, ctx)) : defined.every((def) => madeExact(def, type, ctx))) return false
     return exact.delete(local)
   })
   return exact
@@ -665,7 +705,7 @@ function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean,
     const locals = exactLocalsOf(fn, known, deep, mutators, decls, classes, consts)
     const returns: TsirExpr[] = []
     returnValues(fn.body, returns)
-    if (returns.every((value) => flowExact(value, fn.result, { locals, fns: known, consts, deep, decls, classes }))) return false
+    if (returns.every((value) => madeExact(value, fn.result, { locals, fns: known, consts, deep, decls, classes }))) return false
     return fns.delete(id)
   })
   return fns
@@ -674,30 +714,40 @@ function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean,
 /** The records of the classes that an exact value may be an instance of (T-P6-395, T-P6-812): the type the value is held at does not
  * name them, and its methods and get accessors are no keys of the value. An exact value is built in the program, so its locals and its
  * calls lead to every constructor that can have built it; a value nested in a literal is never a call or a name (`nestedExact`), and a
- * spread copies own keys only. `owner` has the locals of `value`. */
-function classesOfExact(value: TsirExpr, owner: TsirFunction | undefined, functions: ReadonlyMap<string, TsirFunction>, decls: ReadonlyMap<string, TsirTypeDecl>): readonly RecordTypeDecl[] {
+ * spread copies own keys only. `owner` has the locals of `value`.
+ *
+ * With a `channel`, `value` is a computation and the values are those that it can have there (T-P6-342), followed as `channelExact` judges
+ * them. */
+function classesOfExact(value: TsirExpr, channel: Channel | undefined, owner: TsirFunction | undefined, functions: ReadonlyMap<string, TsirFunction>, decls: ReadonlyMap<string, TsirTypeDecl>): readonly RecordTypeDecl[] {
   const built = new Set<RecordTypeDecl>()
   const met = new Set<string>()
-  const follow = (from: TsirExpr, within: TsirFunction | undefined): void => {
+  const follow = (from: TsirExpr, on: Channel | undefined, within: TsirFunction | undefined): void => {
     const once = (key: string, values: () => readonly TsirExpr[], of: TsirFunction): void => {
       if (met.has(key)) return
       met.add(key)
-      for (const next of values()) follow(next, of)
+      for (const next of values()) follow(next, on, of)
     }
     for (const source of identitySources(from, { acrossRetyping: false })) {
-      if (source.k === "var" && within !== undefined) once(`${within.id} ${String(source.ref)}`, () => localDefinitions(within).defs.get(String(source.ref) as LocalId) ?? [], within)
+      if (source.k === "var" && within !== undefined) once(`${within.id} ${String(source.ref)} ${on}`, () => localDefinitions(within).defs.get(String(source.ref) as LocalId) ?? [], within)
+      if (on !== undefined && source.k === "libCall") {
+        for (const { k, value: origin } of onChannel(source, on) ?? []) {
+          if (k === "argument") follow(origin, undefined, within)
+          else if (k === "computation") follow(origin, on, within)
+          else if (origin.k === "lambda") for (const returned of lambdaReturns(origin)) follow(returned, k === "run" ? on : undefined, within)
+        }
+      }
       const callee = source.k === "call" ? functions.get(String(source.callee)) : undefined
       if (callee === undefined) continue
       const record = callee.id.endsWith(".constructor") ? recordOf(callee.result, decls) : undefined
       if (record !== undefined) built.add(record)
-      once(callee.id, () => {
+      once(`${callee.id} ${on}`, () => {
         const returns: TsirExpr[] = []
         returnValues(callee.body, returns)
         return returns
       }, callee)
     }
   }
-  follow(value, owner)
+  follow(value, channel, owner)
   return [...built]
 }
 
@@ -1939,16 +1989,19 @@ export function analyzeExactness(
     // Two lookups, not one merged map: a copy of the program's constants per declaration is quadratic.
     const own = localTypes(params, visit, decls)
     const locals = { get: (id: string): TsirType | undefined => own.get(id) ?? constantTypes.get(id) }
-    const classesOf = (value: TsirExpr): readonly RecordTypeDecl[] => classesOfExact(value, functionsById.get(decl), functionsById, decls)
-    /** The field of `to` that one of these exact values finds on the prototype of the class that built it. */
-    const suppliedByClass = (values: readonly TsirExpr[], to: TsirType): string | undefined => {
-      for (const record of values.flatMap(classesOf)) {
-        const found = inheritedOnWidening({ k: "ref", decl: record.id }, to, decls)
-        if (found !== undefined) return found
-      }
-      return undefined
+    const classesOf = (value: TsirExpr, channel?: Channel): readonly RecordTypeDecl[] => classesOfExact(value, channel, functionsById.get(decl), functionsById, decls)
+    /** The field of the type at a flow site that one of the exact values converted there finds on the prototype of the class that built it:
+     * the value itself, or what a function returns and what a row of `Effect` hands to it. */
+    const suppliedByClass = ({ value, to, handed }: FlowSite): string | undefined => {
+      const read = (classes: readonly RecordTypeDecl[], at: TsirType): string | undefined =>
+        classes.map((record) => inheritedOnWidening({ k: "ref", decl: record.id }, at, decls)).find((found) => found !== undefined)
+      const src = unaliased(typeOf(value)!, decls)
+      const dst = unaliased(to, decls)
+      if (src.k !== "fn" || dst.k !== "fn") return read(classesOf(value), to)
+      const given = handed === undefined ? [] : classesOf(handed.of, handed.channel)
+      return (value.k === "lambda" ? read(lambdaReturns(value).flatMap((returned) => classesOf(returned)), dst.result) : undefined)
+        ?? alignFunctionParams(src, dst).map((pair) => read(given, pair.src)).find((found) => found !== undefined)
     }
-    const resultOf = (type: TsirType): TsirType => ((fn) => (fn.k === "fn" ? fn.result : type))(unaliased(type, decls))
     const check = (value: TsirExpr, deep: boolean, what: string, site?: SpreadSite): void => {
       if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) {
         const built = deep ? classesOf(value).find((record) => inheritsKey(record, "toJSON")) : undefined
@@ -2028,13 +2081,13 @@ export function analyzeExactness(
         continue
       }
       const open = unexcusedGap(missing, (nested) => flowExact(site.value, undefined, nested ? deepCtx : shallowCtx) || keepsItsKeys(site.value, site.to, nested ? deepCtx : shallowCtx))
-      const gap = open === undefined ? undefined : lambdaResultGap(site.value, site.to, open, shallowCtx, deepCtx)
+      const gap = open === undefined ? undefined : functionGap(site.value, site.to, open, shallowCtx, deepCtx, site.handed)
       if (gap !== undefined) {
         report(`widening of ${describeValue(site.value)} to ${target} reads \`${gap}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
         continue
       }
-      // The value is exact, or what the function gives is: its type need not be that of its class (T-P6-812).
-      const supplied = open !== undefined && site.value.k === "lambda" ? suppliedByClass(lambdaReturns(site.value), resultOf(site.to)) : suppliedByClass([site.value], site.to)
+      // The value is exact, or what the function gives and is handed: its type need not be that of its class (T-P6-812, T-P6-342).
+      const supplied = suppliedByClass(site)
       if (supplied !== undefined) inherits(supplied)
     }
     // The fields whose presence is tested, noted at the comparison, which the walk visits before its operands.

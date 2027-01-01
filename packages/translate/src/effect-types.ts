@@ -1,4 +1,4 @@
-import { recordOf, unaliased } from "@ts-lean/tsir"
+import { handsOver, recordOf, unaliased } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { tyOf } from "./emission.ts"
 import { leanKey } from "./lean-key.ts"
@@ -122,15 +122,6 @@ export function effectConversion(from: TsirType, to: TsirType, ctx: DeclarationS
   }
 }
 
-/** The channel of its first argument, the computation it is given, whose value each row that takes a callback hands to it
- * (EL-COMP-011 §4): what the computation succeeds with, or what it fails with (`catchTag` hands on a variant of that). */
-const HANDS: ReadonlyMap<string, "A" | "E"> = new Map([
-  ["map", "A"],
-  ["flatMap", "A"],
-  ["catch", "E"],
-  ["catchTag", "E"],
-])
-
 /** The row of `Effect` that `expr` is a call of (`map`), or `undefined`. Each is generic in the channels of the computations it is
  * given; a port read or a port operation is no such row: it takes its arguments at the types the port declares. */
 export function effectRowOf(expr: TsirExpr): string | undefined {
@@ -141,7 +132,7 @@ export function effectRowOf(expr: TsirExpr): string | undefined {
 /** The type of the value the call `expr` of a row of `Effect` hands to its callback: `undefined` where the row is not known to take one,
  * or its first argument is no computation. */
 export function handedByRow(expr: Extract<TsirExpr, { readonly k: "libCall" | "extCall" }>, decls: ReadonlyMap<string, TsirTypeDecl>): TsirType | undefined {
-  const channel = HANDS.get(effectRowOf(expr) ?? "")
+  const hands = expr.k === "libCall" ? handsOver(expr.model) : undefined
   const given = expr.args[0]
-  return channel === undefined || given === undefined ? undefined : channelsIn(given.type, decls)?.[channel]
+  return hands === undefined || given === undefined ? undefined : channelsIn(given.type, decls)?.[hands === "success" ? "A" : "E"]
 }

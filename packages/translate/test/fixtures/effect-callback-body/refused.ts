@@ -15,11 +15,13 @@ export const fiberDefault = (n: number): Effect.Effect<string> => Effect.flatMap
 export const fiberRest = (n: number): Effect.Effect<number> => Effect.flatMap(Effect.succeed(n), (x, ...r: readonly number[]) => Effect.succeed(x + r.length))
 const two = (x: number, y = 60): Effect.Effect<number> => Effect.succeed(x + y)
 export const fiberName = (n: number): Effect.Effect<number> => Effect.flatMap(Effect.succeed(n), two)
-/** The record may have a `z` that is no number: nothing looks for it at the result of a callback. */
+/** The record may have a `z` that is no number: of a function by its name nothing says that it has none, and the front end refuses it (T-P6-342). */
 interface P { readonly a: number; readonly b: number }
 interface O { readonly a: number; readonly z?: number }
 const pair = (x: number): P => ({ a: x, b: 1 })
 export const gains = (n: number): Effect.Effect<O> => Effect.map<number, never, never, O>(Effect.succeed(n), pair)
+/** What the computation of the callback succeeds with is at no flow site, and lacks the `z`. */
+export const gainsRun = (n: number): Effect.Effect<O> => Effect.flatMap<number, never, never, O, never, never>(Effect.succeed(n), (x) => Effect.succeed<P>({ a: x, b: 1 }))
 /** A type predicate says another type of the function than it is declared with. */
 const either = (x: number): number | string => (x > 1 ? "s" : x)
 const givesText = (f: (x: number) => number | string): f is (x: number) => string => f(5) === "s"

@@ -135,26 +135,17 @@ type Lambda = Extract<TsirExpr, { readonly k: "lambda" }>
  * synchronous, so a lambda nested in the body (a copy of the scope, with no frame) is counted too. */
 let lifted = 0
 
-/** `term`, an `EffM R E A1` (`A1` the TSIR success type `from`), at the success type `to` (EL-COMP-011 §4): unchanged when
- * they are one Lean type; a `never` success (`Effect.fail(e)`, a computation that never succeeds) is mapped by
- * `Empty.elim`; any other difference has no emission in v0 (a success value conversion under `mapM`, not enumerated
- * here), refused, never a term Lean rejects. `R`, `E` are the term's channels (after its embedding). */
-function atSuccess(term: string, from: TsirType, to: TsirType, E: TsirType, R: TsirType, what: string, ctx: DeclarationScope): string {
-  if (sameLean(from, to, ctx)) return term
-  if (isNeverType(from)) return `(${LIB}.mapM (fun x => ${EMPTY}.elim x) ${term} : ${LIB}.EffM ${channel(R, "Unit", ctx)} ${channel(E, EMPTY, ctx)} ${channel(to, EMPTY, ctx)})`
-  return refuse("TSL-E500", `${what} succeeds with \`${tyOf(from, ctx)}\` where the row's success type is \`${channel(to, EMPTY, ctx)}\`: a success value conversion under the row has no emission in v0 (EL-COMP-011 §4)`)
-}
-
 /** What stands between a value of type `from` and the type `to`, on the way from a row into its callback or back (T-P6-258, T-P6-343);
- * `null`: nothing. Neither is a flow site, so the front end has not looked for an excess own key of the value: a conversion that fills
- * a field with `none` is refused, as one that does not exist is. */
-function handedOver(from: TsirType, to: TsirType, rule: "parameter" | "result", what: string, ctx: DeclarationScope): ((term: string) => string) | null {
-  const at = { rule, path: `${what}'s callback`, calling: true } as const
+ * `null`: nothing. The function that a row calls is at a flow site (T-P6-342), where the front end looks for an excess own key of what it
+ * is handed and of what it gives. `computed`: the value is the success of a computation that the row runs, which is at none: a conversion
+ * that fills a field with `none` is refused there, as one that does not exist is. */
+function handedOver(from: TsirType, to: TsirType, rule: "parameter" | "result", what: string, ctx: DeclarationScope, computed = false): ((term: string) => string) | null {
+  const at = { rule, path: what, calling: true } as const
   const landed = conversion(from, to, at, ctx)
   if (landed instanceof TranslatorRefusal) throw landed
   if (landed.k === "identity") return null
-  if (landed.k === "term" && landed.absent.length === 0) return landed.apply
-  return refuse("TSL-E512", `${rule} at ${at.path}: the value ${rule === "parameter" ? "the row hands over" : "the callback gives"} converts through a position nothing checks for an excess key (${landed.k === "term" ? landed.absent.join(", ") : landed.k})`)
+  if (landed.k === "term" && !(computed && landed.absent.length > 0)) return landed.apply
+  return refuse("TSL-E512", `${rule} at ${what}: the value converts through a position nothing checks for an excess key (${landed.k === "term" ? landed.absent.join(", ") : landed.k})`)
 }
 
 /** The value of type `given` that a row hands to its callback, at the parameter `own` the callback declares (T-P6-258): the Lean
@@ -164,7 +155,7 @@ function handedOver(from: TsirType, to: TsirType, rule: "parameter" | "result", 
 function parameterOf(own: Lambda["params"][number], fn: TsirType, given: TsirType, what: string, ctx: DeclarationScope): { readonly binder: string; readonly landing: string } {
   const name = mangleIdent(ctx.lean.local(String(own.id)) || own.name)
   const elem = fn.k === "fn" && fn.params.length === 1 ? restSplit(fn).elem : undefined
-  const landed = handedOver(given, elem ?? own.type, "parameter", what, ctx)
+  const landed = handedOver(given, elem ?? own.type, "parameter", `${what}'s callback`, ctx)
   if (landed === null && elem === undefined) return { binder: `(${name} : ${tyOf(own.type, ctx)})`, landing: "" }
   const handed = ctx.names.fresh("p")
   const value = landed === null ? handed : landed(handed)
@@ -172,14 +163,16 @@ function parameterOf(own: Lambda["params"][number], fn: TsirType, given: TsirTyp
   return { binder: `(${value.includes(handed) ? handed : "_"} : ${tyOf(given, ctx)})`, landing: `let ${name} : ${tyOf(own.type, ctx)} := ${elem === undefined ? value : `[${value}]`}; ` }
 }
 
-/** What `map` gives, `term`, at the success type of the row: the callback's result, `given`, is converted to it as at a flow site. A
- * function that gives nothing has the result `undefined`, where the row succeeds with a `void`. */
-function asSuccess(term: string, given: TsirType, to: { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType }, what: string, ctx: DeclarationScope): string {
-  if (sameLean(given, to.A, ctx)) return term
-  const landed = handedOver(given, to.A, "result", what, ctx)
+/** `term`, a computation on the channels of a row that succeeds with a `from`, at the success type of the row (EL-COMP-011 §4): a success
+ * of another type is converted under `mapM` ({@link handedOver}), and one of `never`, which there is none of, by `Empty.elim`. */
+function atSuccess(term: string, from: TsirType, to: { readonly A: TsirType; readonly E: TsirType; readonly R: TsirType }, what: string, ctx: DeclarationScope, computed: boolean): string {
+  if (sameLean(from, to.A, ctx)) return term
+  const at = (A: TsirType): string => `${LIB}.EffM ${channel(to.R, "Unit", ctx)} ${channel(to.E, EMPTY, ctx)} ${channel(A, EMPTY, ctx)}`
+  if (isNeverType(from)) return `(${LIB}.mapM (fun x => ${EMPTY}.elim x) ${term} : ${at(to.A)})`
+  const landed = handedOver(from, to.A, "result", what, ctx, computed)
   if (landed === null) return term
   const name = ctx.names.fresh("r")
-  return `${LIB}.mapM (fun ${name} => ${landed(name)}) (${term} : ${LIB}.EffM ${channel(to.R, "Unit", ctx)} ${channel(to.E, EMPTY, ctx)} ${channel(given, EMPTY, ctx)})`
+  return `(${LIB}.mapM (fun ${name} => ${landed(name)}) (${term} : ${at(from)}) : ${at(to.A)})`
 }
 
 /** The function that a row is given, as an arrow (T-P6-343): an arrow and a function expression are one already, and a function of the
@@ -239,7 +232,7 @@ function callback(fn: TsirExpr | undefined, row: "map" | "flatMap" | "catch" | "
   const { B } = effectful
   const result = channelsOf(given, `${what}'s callback result`, ctx).A
   const { bindings, term } = block !== undefined ? returnedEffect(block, given, inner) : effectOf(ctx.emit.expr(lambda.body as TsirExpr, inner))
-  const embedded = atSuccess(embedTerm(term, given, E, R, inner), result, B, E, R, `${what}'s callback`, ctx)
+  const embedded = atSuccess(embedTerm(term, given, E, R, inner), result, { A: B, E, R }, `${what}'s callback`, ctx, true)
   if (bindings.length === 0) return { term: `(${head}${embedded})`, plain: false, given }
   frame.used = true
   return { term: `(${head}${effectLambda([...bindings, `${embedded} ${frame.r}`], frame, B, ctx)})`, plain: false, given }
@@ -284,14 +277,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
     case "Effect#succeed":
     case "Effect#fail": {
       if (args.length !== 1) return refuse("TSL-E500", `\`Effect.${row.slice(7)}\` takes one argument (EL-COMP-011 §4)`)
-      // The argument lands in the row's channel (`A` of `succeed`, `E` of `fail`) as it is: no flow site converts the
-      // argument of a row, so a value of another Lean type (a variant record into its `_tag` union, under
-      // `Effect.fail<Fault>({ … })`) has no emission in v0, refused, never a term Lean rejects.
-      const { A: okType, E: errType } = channelsOf(expr.type, `\`Effect.${row.slice(7)}\``, ctx)
-      const slot = row === "Effect#succeed" ? okType : errType
-      if (!sameLean(args[0]!.type, slot, ctx)) {
-        return refuse("TSL-E500", `the argument of \`Effect.${row.slice(7)}\` is a \`${channel(args[0]!.type, EMPTY, ctx)}\` where its channel is \`${channel(slot, EMPTY, ctx)}\`: a value conversion into the channel has no emission in v0 (EL-COMP-011 §4)`)
-      }
+      // The argument lands in the channel of the row (`A` of `succeed`, `E` of `fail`), its flow site (T-P6-342).
       const a = operand(args[0], `\`Effect.${row.slice(7)}\``, ctx)
       return { bindings: a.bindings, doc: raw(ascribed(`${LIB}.${row === "Effect#succeed" ? "succeed" : "fail"} ${print(paren(a.doc))}`, expr.type, ctx)) }
     }
@@ -306,14 +292,18 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       if (args.length !== 1 || thunk === undefined || thunk.k !== "lambda" || thunk.params.length !== 0 || Array.isArray(thunk.body)) {
         return refuse("TSL-E500", "`Effect.sync` whose thunk is not an arrow of no parameter with an expression body has no emission (EL-COMP-011 §4 `sync`)")
       }
-      const { inner, frame } = effectScope(ctx, A, E, R, new Map(ctx.locals))
+      const given = thunk.type.k === "fn" ? thunk.type.result : (thunk.body as TsirExpr).type
+      const { inner, frame } = effectScope(ctx, given, E, R, new Map(ctx.locals))
       const before = lifted
       const e = ctx.emit.expr(thunk.body as TsirExpr, inner)
       if (lifted !== before) {
         return refuse("TSL-E500", "the thunk of `Effect.sync` may fail (it calls a function that throws): the model's `sync` cannot fail, so the thunk must be a pure, total term (EL-COMP-011 §4 `sync`)")
       }
-      if (e.bindings.length === 0) return { bindings: [], doc: raw(ascribed(`${LIB}.sync (fun _ => ${renderDoc(e.doc)})`, expr.type, ctx)) }
-      return { bindings: [], doc: raw(effectLambda([...e.bindings, `pure ${renderDoc(paren(e.doc))}`], frame, A, ctx)) }
+      const isPlain = e.bindings.length === 0
+      const made = isPlain ? `${LIB}.sync (fun _ => ${renderDoc(e.doc)})` : effectLambda([...e.bindings, `pure ${renderDoc(paren(e.doc))}`], frame, given, ctx)
+      const landed = atSuccess(made, given, { A, E, R }, "`Effect.sync`'s thunk", ctx, false)
+      // Each of the others says its type itself.
+      return { bindings: [], doc: raw(isPlain && landed === made ? ascribed(made, expr.type, ctx) : landed) }
     }
     case "Effect#map":
     case "Effect#flatMap": {
@@ -324,7 +314,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       const source = embedTerm(print(paren(ea.doc)), args[0]!.type, E, R, ctx)
       const f = callback(args[1], row === "Effect#flatMap" ? "flatMap" : "map", E, R, row === "Effect#flatMap" ? { B: A } : null, channelsOf(args[0]!.type, what, ctx).A, ctx)
       const term = f.plain ? `${LIB}.mapM ${f.term} ${source}` : `${LIB}.flatMapM ${f.term} ${source}`
-      return { bindings: ea.bindings, doc: raw(ascribed(row === "Effect#map" ? asSuccess(term, f.given, { A, E, R }, what, ctx) : term, expr.type, ctx)) }
+      return { bindings: ea.bindings, doc: raw(ascribed(row === "Effect#map" ? atSuccess(term, f.given, { A, E, R }, `${what}'s callback`, ctx, false) : term, expr.type, ctx)) }
     }
     case "Effect#catch": {
       if (args.length !== 2) return refuse("TSL-E500", "`Effect.catch` takes an effect and a handler (EL-COMP-011 §4)")
@@ -334,7 +324,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       const ea = operand(args[0], "`Effect.catch`", ctx)
       // The protected effect keeps its own error type (the handler receives it); only its requirement embeds, and its
       // success is the row's (`A1 | A2`: a `never` side maps by `Empty.elim`).
-      const source = atSuccess(embedTerm(print(paren(ea.doc)), args[0]!.type, own.E, R, ctx), own.A, A, own.E, R, "`Effect.catch`'s effect", ctx)
+      const source = atSuccess(embedTerm(print(paren(ea.doc)), args[0]!.type, own.E, R, ctx), own.A, { A, E: own.E, R }, "`Effect.catch`'s effect", ctx, true)
       const h = callback(args[1], "catch", E, R, { B: A }, own.E, ctx)
       return { bindings: ea.bindings, doc: raw(ascribed(`${LIB}.catchFail ${source} ${h.term}`, expr.type, ctx)) }
     }
@@ -357,7 +347,7 @@ export function emitEffectCall(expr: Extract<TsirExpr, { readonly k: "libCall" }
       }
       const variantType = { k: "ref", decl: variant.record } as TsirType
       const ea = operand(args[0], "`Effect.catchTag`", ctx)
-      const source = atSuccess(embedTerm(print(paren(ea.doc)), args[0]!.type, E, R, ctx), own.A, A, E, R, "`Effect.catchTag`'s effect", ctx)
+      const source = atSuccess(embedTerm(print(paren(ea.doc)), args[0]!.type, E, R, ctx), own.A, { A, E, R }, "`Effect.catchTag`'s effect", ctx, true)
       // The handler receives the variant's record.
       const h = callback(args[2], "catchTag", E, R, { B: A }, variantType, ctx)
       return { bindings: ea.bindings, doc: raw(ascribed(`${LIB}.catchTag ${asFnName(ctx.lean, union, tag.value)} ${h.term} ${source}`, expr.type, ctx)) }

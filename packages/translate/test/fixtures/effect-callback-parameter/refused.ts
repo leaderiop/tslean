@@ -18,7 +18,7 @@ export interface O {
   readonly z?: number
 }
 
-/** The value may have a `z` that is no number: nothing looks for it at the argument of a row. */
+/** The value may have a `z` that is no number: the front end refuses it where the row hands it over (T-P6-342). */
 export const gains = (l: N): Effect.Effect<number> => Effect.map(Effect.succeed(l), (x: O) => x.z ?? 7)
 export const gainsInList = (ls: readonly N[]): Effect.Effect<number> => Effect.flatMap(Effect.succeed(ls), (xs: readonly O[]) => Effect.succeed(xs.length))
 export const gainsInRest = (l: N): Effect.Effect<number> => Effect.map(Effect.succeed(l), (...xs: readonly O[]) => xs.length)

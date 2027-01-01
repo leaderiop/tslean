@@ -37,7 +37,7 @@ export type FlowRule =
   | "castTo" // assumeCast.arg → its `to` when it differs from `type` (a second, check-only site on the same value)
   | "slot" // ExprField.value of object / spreadUpdate / spreadMerge-props → the record slot (optional slot: Option T)
   | "element" // ArrayItem "item".value → element (tuple: position); ArrayItem "spread".value → the array type itself
-  | "parameter" // call.args → same-program / local function value params; a port operation's args → its own function type; other libCall / extCall args → LibraryFlowFacts or an opaque site
+  | "parameter" // call.args → same-program / local function value params; a port operation's args → its own function type; what a row of `Effect` stores or calls → its channel, its calling type; other libCall / extCall args → LibraryFlowFacts or an opaque site
 
 /** Whether the left operand of a `logic` node is a flow site (`self` rule, target the node's own `type`; T-FLOW-32,
  * C01.26, D-02). `a || b` and `a ?? b` yield `a` itself when it is truthy / present, so it always lands at the result.
@@ -328,6 +328,17 @@ export interface FlowSite {
   /** The value is the left operand of `??` or `||`: an absent value there chooses the other operand and does not land. Said by the
    *  node, since `path` holds names of the program (a field named `l`, T-P6-451). */
   readonly choosing?: true
+  /** The value is the function that a row of `Effect` calls: with what, which `to` types as its one parameter (T-P6-342). */
+  readonly handed?: HandedByRow
+}
+
+/** A channel of a computation of `Effect`: what it succeeds with, or what it fails with. */
+export type Channel = "success" | "failure"
+
+/** What a row of `Effect` gives the function it calls: each value that the computation `of` has on `channel`. */
+export interface HandedByRow {
+  readonly of: TsirExpr
+  readonly channel: Channel
 }
 
 /** An argument of a callee TSIR cannot see into: related at lowering (front `lowerOpaqueCall`, T-FLOW-08). */
@@ -476,6 +487,51 @@ const EFFECT_TYPE_MODEL = "pkg:effect/Effect#Effect"
  *  signature, so no library fact is asked for it (T-P6-240). */
 const PORT_OPERATION_MODEL = "pkg:effect/Context#Service.op"
 
+/** What is on a channel of a computation that a row of `Effect` makes: the argument `value` itself (`argument`), what the function `value`
+ *  returns (`returned`), what is on the channel of the computation `value` (`computation`), or of each one that the function `value`
+ *  returns (`run`). */
+export interface OnChannel {
+  readonly k: "argument" | "returned" | "computation" | "run"
+  readonly value: TsirExpr
+}
+
+/** A row of `Effect` (`pkg:effect/Effect#…`, EL-COMP-011 §4). `callback`: which argument is the function it calls, if any, and `hands`: the
+ *  channel of the first argument whose value it calls that function with (`catchTag`: the variant that the second one names). Then what is
+ *  on each channel of the computation it makes, by the arguments. */
+interface Row {
+  readonly callback?: number
+  readonly hands?: Channel
+  readonly success: readonly (readonly [OnChannel["k"], number])[]
+  readonly failure: readonly (readonly [OnChannel["k"], number])[]
+}
+
+/** The rows whose values are followed. Of any other (`all`, `result`, `option`) nothing is said. */
+const ROWS: ReadonlyMap<string, Row> = new Map<string, Row>([
+  ["pkg:effect/Effect#succeed", { success: [["argument", 0]], failure: [] }],
+  ["pkg:effect/Effect#fail", { success: [], failure: [["argument", 0]] }],
+  ["pkg:effect/Effect#sync", { callback: 0, success: [["returned", 0]], failure: [] }],
+  ["pkg:effect/Effect#map", { callback: 1, hands: "success", success: [["returned", 1]], failure: [["computation", 0]] }],
+  ["pkg:effect/Effect#flatMap", { callback: 1, hands: "success", success: [["run", 1]], failure: [["computation", 0], ["run", 1]] }],
+  ["pkg:effect/Effect#catch", { callback: 1, hands: "failure", success: [["computation", 0], ["run", 1]], failure: [["run", 1]] }],
+  ["pkg:effect/Effect#catchTag", { callback: 2, hands: "failure", success: [["computation", 0], ["run", 2]], failure: [["computation", 0], ["run", 2]] }],
+])
+
+/** The channel of its first argument whose value a library call hands to the function it is given; `undefined` where it is not known to. */
+export const handsOver = (model: string): Channel | undefined => ROWS.get(model)?.hands
+
+/** What is on `channel` of the computation that `call` makes: each part may give a value, and nothing else does. `undefined`: not known. A
+ *  generator block succeeds with what it returns, and its failures are those of each computation it runs, which are not followed. */
+export function onChannel(call: Extract<TsirExpr, { readonly k: "libCall" }>, channel: Channel): readonly OnChannel[] | undefined {
+  const block = call.model === "pkg:effect/Effect#gen" && channel === "success" ? call.args[0] : undefined
+  if (block !== undefined) return [{ k: "returned", value: block }]
+  return ROWS.get(call.model)?.[channel].flatMap(([k, arg]) => (call.args[arg] === undefined ? [] : [{ k, value: call.args[arg] }]))
+}
+
+/** What a computation of type `shape`, its aliases resolved, succeeds and fails with; `undefined` for a type that is no computation. */
+export function channelTypes(shape: TsirType): Readonly<Record<Channel, TsirType>> | undefined {
+  return shape.k === "lib" && shape.model === EFFECT_TYPE_MODEL && shape.args.length === 3 ? { success: shape.args[0]!, failure: shape.args[1]! } : undefined
+}
+
 type Entry = Readonly<Record<string, unknown>>
 
 interface Context {
@@ -495,7 +551,7 @@ interface Owner {
 }
 
 type Pending =
-  | { readonly k: "site"; readonly to: TsirType; readonly rule: FlowRule; readonly checkOnly: boolean; readonly choosing?: boolean }
+  | { readonly k: "site"; readonly to: TsirType; readonly rule: FlowRule; readonly checkOnly: boolean; readonly choosing?: boolean; readonly handed?: HandedByRow }
   | { readonly k: "opaque"; readonly callee: LibModelId | ExternalId; readonly index: number }
 
 class Enumeration {
@@ -538,7 +594,7 @@ class Enumeration {
     if (this.emitting) {
       for (const p of pending) {
         if (p.k === "opaque") this.opaque.push({ value: e, callee: p.callee, index: p.index, path })
-        else this.addSite({ value: e, to: p.to, rule: p.rule, path, span: e.span, checkOnly: p.checkOnly, ...(p.choosing === true ? { choosing: true } : {}) })
+        else this.addSite({ value: e, to: p.to, rule: p.rule, path, span: e.span, checkOnly: p.checkOnly, ...(p.choosing === true ? { choosing: true } : {}), ...(p.handed === undefined ? {} : { handed: p.handed }) })
       }
     }
     this.node("expr", e as unknown as Entry, e.k, path, ctx)
@@ -616,9 +672,8 @@ class Enumeration {
    *  program) keeps the surrounding context. */
   private genBlockContext(parent: Context): Context {
     if (parent.result === undefined) return parent
-    const shape = this.shape(parent.result)
-    if (shape.k !== "lib" || shape.model !== EFFECT_TYPE_MODEL || shape.args.length !== 3) return parent
-    return { result: shape.args[0], thrown: parent.thrown }
+    const success = channelTypes(this.shape(parent.result))?.success
+    return success === undefined ? parent : { result: success, thrown: parent.thrown }
   }
 
   private declareLocals(entry: Entry, kind: string | undefined, ctx: Context): void {
@@ -671,6 +726,8 @@ class Enumeration {
     if (kind === "libCall" || kind === "extCall") {
       const to = kind === "libCall" && entry.model === PORT_OPERATION_MODEL ? this.operationParameter(entry.receiver as TsirExpr | null, index) : facts?.[index]
       if (to !== undefined) return [{ k: "site", to, rule: "parameter", checkOnly: false }]
+      const row = kind === "libCall" ? this.rowParameter(entry as unknown as Extract<TsirExpr, { k: "libCall" }>, index) : undefined
+      if (row !== undefined) return [{ k: "site", rule: "parameter", checkOnly: false, ...row }]
       return [{ k: "opaque", callee: (kind === "libCall" ? entry.model : entry.ext) as LibModelId | ExternalId, index }]
     }
     const callee = entry.callee as string
@@ -698,6 +755,35 @@ class Enumeration {
   private operationParameter(operation: TsirExpr | null, index: number): TsirType | undefined {
     const fn = operation === null ? undefined : this.shape(operation.type)
     return fn?.k === "fn" ? fn.params[index] : undefined
+  }
+
+  /** Where the argument `index` of a row of `Effect` lands (T-P6-342): the channel that `succeed` and `fail` store it on, or the type a row
+   *  calls its function at. What the function gives lands in the success of `sync` and `map`; the other rows run the computation it gives,
+   *  whose channels embed into theirs (EL-COMP-011 §4), so its result stays its own. `undefined` for a computation or a tag. */
+  private rowParameter(call: Extract<TsirExpr, { k: "libCall" }>, index: number): { readonly to: TsirType; readonly handed?: HandedByRow } | undefined {
+    const row = ROWS.get(call.model)
+    const given = call.args[index]
+    if (row === undefined || given === undefined) return undefined
+    const own = channelTypes(this.shape(call.type))
+    const stored = index === 0 ? (["success", "failure"] as const).find((channel) => row[channel].some(([k]) => k === "argument")) : undefined
+    if (stored !== undefined) return own === undefined ? undefined : { to: own[stored] }
+    const fn = this.shape(given.type)
+    if (row.callback !== index || fn.k !== "fn") return undefined
+    const result = row.success.some(([k]) => k === "returned") ? own?.success : undefined
+    const calling = (params: readonly TsirType[]): TsirType => ({ k: "fn", params, result: result ?? fn.result, throws: fn.throws })
+    const of = call.args[0]
+    if (row.hands === undefined || of === undefined) return { to: calling([]) }
+    const held = channelTypes(this.shape(of.type))?.[row.hands]
+    const handed = held !== undefined && row.callback === 2 ? this.variantOf(held, call.args[1]) : held
+    return handed === undefined ? undefined : { to: calling([handed]), handed: { of, channel: row.hands } }
+  }
+
+  /** The variant that the text `tag` names of a union told apart by `_tag`, as `catchTag` does. */
+  private variantOf(union: TsirType, tag: TsirExpr | undefined): TsirType | undefined {
+    const shape = this.shape(union)
+    const decl = shape.k === "ref" ? this.context.types.decl(shape.decl) : undefined
+    const variant = decl?.k === "union" && decl.tagField === "_tag" && tag?.k === "lit" ? decl.variants.find((v) => v.tag === tag.value) : undefined
+    return variant === undefined ? undefined : { k: "ref", decl: variant.record }
   }
 
   /** The type behind `type`, aliases resolved; a `ref` to a declaration stays a `ref`. */

@@ -630,7 +630,7 @@ initializer, a `return`, a lambda body, a thrown value, an assignment to a local
 element place, a required or optional record slot, an array item and spread item, each arm of a
 conditional, a logical operand, the operand of an `as` cast and the type it is cast to, an argument
 of a same-program function, of a local function value and of a library call whose parameter types
-the model knows). The exactness analysis keeps no list of positions of its own, so a position the
+the model knows, what a row of `Effect` is given and the function it calls). The exactness analysis keeps no list of positions of its own, so a position the
 translation converts at is a position this rule visits; `packages/translate/test/conversion-point-guard.test.ts`
 fails when a second conversion point appears in the translator (a second record rebuild or a second caller of
 `convert.ts#conversion`), and a per-field sweep fails when a field of `FIELD_ROLES` lands a value that is not checked here. An
@@ -654,6 +654,20 @@ Such a widening (also below a field, an array element, an option, or a function'
 result) is refused with `TSL-E305` unless the value is exact (deeply exact when the missing field is
 below the value). This is independent of the realm assumptions, and it covers the admitted spread's
 result flowing into a wider shape (`const n: Noted = { ...r }`).
+
+*What a row of `Effect` hands over (T-P6-342).* `Effect.succeed(v)` and `Effect.fail(v)` keep the object `v` itself, and `sync`, `map`,
+`flatMap`, `catch` and `catchTag` give and take the same object, so a widening there reads a further own key of it as anywhere else. The
+argument of `succeed` and `fail`, and the result of the function that `sync` and `map` call, are judged as an argument and a lambda's
+result are. The value that a row calls its function with comes from a channel of a computation, and the widening to the parameter's type
+is admitted only when each value on that channel is exact. It is where the type of the channel is the one the values are exact at, and
+the computation is: a `succeed` or a `fail` of an exact value; a `sync` or a `map` with a function written there that returns exact
+values; a generator that does, for what it succeeds with; a `flatMap`, `catch` or `catchTag` whose own effect, as far as it reaches the
+channel, and whose function written there has exact values on it; a conditional of two such computations; a local, or a call of a
+function of the program, whose every definition or return is such a computation on both channels. A channel of `never` has no value. Any
+other computation is an unknown origin: a parameter, a port operation, one of a library, a failure inside a generator, one at another
+type. An Effect has no known key itself, so no reflective read of one is exact.
+`Effect.map(Effect.succeed<R>({ a: n }), (o: O) => o.z ?? 60)`, with `z?: number` in `O` only, is admitted; with `Effect.succeed(r)` of a
+parameter `r: R` it is refused, since the caller may hand over an object with a `z`.
 
 *A member on the prototype (T-P6-141).* Exactness speaks of a value's own keys, and a class instance
 also has the members of its prototype. The record of a class holds its fields only, so an instance

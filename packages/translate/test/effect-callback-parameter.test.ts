@@ -97,16 +97,11 @@ describe("the parameter of the callback of an Effect row (T-P6-258)", () => {
 
   it("is refused at its function where it has no conversion, and the rest of the module elaborates", { timeout: 900000 }, async () => {
     const mod = moduleAt(REFUSED)
-    const excess = (row: string, path: string): string => `parameter at \`Effect.${row}\`'s callback: the value the row hands over converts through a position nothing checks for an excess key (${path})`
     const refused = refusals(mod)
     expect(Object.fromEntries([...refused].map(([name, d]) => [name, `${d.code}: ${d.detail}`]))).toEqual({
-      gains: `TSL-E512: ${excess("map", "z")}`,
-      gainsInList: `TSL-E512: ${excess("flatMap", "[].z")}`,
-      gainsInRest: `TSL-E512: ${excess("map", "z")}`,
-      gainsCaught: `TSL-E512: ${excess("catch", "z")}`,
       tupleAsList: "TSL-E512: parameter at `Effect.map`'s callback: [num, 1] → num[] has no conversion",
     })
-    for (const [name, code] of [["keys", "TSL-E305"], ["same", "TSL-E303"], ["written", "TSL-E313"]] as const) expect(status.get(`v:${REFUSED}#${name}`), name).toMatchObject({ status: "refused", codes: [code] })
+    for (const [name, code] of [["gains", "TSL-E305"], ["gainsInList", "TSL-E305"], ["gainsInRest", "TSL-E305"], ["gainsCaught", "TSL-E305"], ["keys", "TSL-E305"], ["same", "TSL-E303"], ["written", "TSL-E313"]] as const) expect(status.get(`v:${REFUSED}#${name}`), name).toMatchObject({ status: "refused", codes: [code] })
     const text = moduleText(mod).join("\n")
     expect(text).toContain("def converted ")
     const outcome = await lean([HEADER([mod]), text].join("\n"), { name: "EffectCallbackParameterRefused", runTimeoutMs: 600000 })
