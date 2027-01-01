@@ -40,21 +40,21 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
 
   /** The lowering also asks the checker about the `[]` node, so on the inputs above it refuses the
    * declaration itself. The trust scan's own refusal is pinned where only the scan is faulted: the
-   * first native read made from `trust.ts` panics (the lowering's reads do not), and the declaration
+   * first two native reads made from `trust.ts` panic (the one for many nodes, then the one for the first node alone; the lowering's reads do not), and the declaration
    * holding that node is refused by the scan, never reported clean, with the sibling untouched. */
   it("scan-only: a node the scan could not type refuses the declaration that holds it", async () => {
     const dir = `${DIR}/scan-only`
     let faulted = 0
     probeNativeReads(() => {
       const frames = (new Error().stack ?? "").split("\n").slice(1)
-      if (faulted === 0 && frames.some((frame) => frame.includes("/src/trust.ts"))) {
+      if (faulted < 2 && frames.some((frame) => frame.includes("/src/trust.ts"))) {
         faulted++
         throw new Error("injected checker panic")
       }
     })
     try {
       const { program, outcomes } = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot() })
-      expect(faulted).toBe(1)
+      expect(faulted).toBe(2)
       const held = outcomes.find((o) => o.decl === `v:${dir}/input.ts#held`)
       expect(held?.status).toBe("refused")
       expect(held?.codes).toEqual(["TSL-E241"])
@@ -66,12 +66,12 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
     }
   })
 
-  /** Runs one extraction with the scan's first native read panicking (the first node walked is the first
-   * top-level statement), or with no fault when `fault` is false. */
+  /** Runs one extraction with the scan's first two native reads panicking, or with no fault when `fault` is false. The first asks for many nodes
+   * at once; after its panic the second asks for the first node alone, which is the first top-level statement (T-P6-829). */
   async function extractFaulted(dir: string, fault: boolean) {
     let faulted = 0
     probeNativeReads(() => {
-      if (!fault || faulted > 0) return
+      if (!fault || faulted > 1) return
       const frames = (new Error().stack ?? "").split("\n").slice(1)
       if (frames.some((frame) => frame.includes("/src/trust.ts"))) {
         faulted++
@@ -102,7 +102,7 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
     const expected = anySpans(clean.program)
     expect(expected.length).toBeGreaterThan(0)
     const faulted = await extractFaulted(dir, true)
-    expect(faulted.faulted).toBe(1)
+    expect(faulted.faulted).toBe(2)
     expect(anySpans(faulted.program)).toEqual(expected)
     const held = faulted.outcomes.find((o) => o.decl === `v:${dir}/input.ts#held`)
     expect(held?.status).toBe("refused")
@@ -121,7 +121,7 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
     const clean = await extractFaulted(dir, false)
     expect(clean.outcomes.find((o) => o.decl === `t:${dir}/input.ts#Held`)?.status).toBe("extracted")
     const faulted = await extractFaulted(dir, true)
-    expect(faulted.faulted).toBe(1)
+    expect(faulted.faulted).toBe(2)
     const cls = faulted.outcomes.find((o) => o.decl === `t:${dir}/input.ts#Held`)
     expect(cls?.status).toBe("refused")
     expect(cls?.codes).toEqual(["TSL-E241"])
@@ -156,19 +156,50 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
       })
     })
 
-    it("a TypeError out of the scan's typeAt is thrown, not recorded as an unknown", () => {
+    it("of many nodes asked at once, a panic makes an unknown of the one node that it is about (T-P6-829)", () => {
+      withProject({ repoRoot: repositoryRoot(), tsconfig }, ({ adapter, sourceFiles }) => {
+        const file = inputOf(sourceFiles) as Parameters<typeof scanAnyTypedValues>[0]
+        /** The unknowns when the checker panics on the many, if `many`, and on the nodes that are asked alone with these numbers; and how often each was asked. */
+        const scan = (many: boolean, alone: (number: number) => boolean) => {
+          const asked = { together: 0, alone: 0 }
+          const panicking = <A>(panics: boolean, query: () => A): A => {
+            probeNativeReads(() => {
+              if (panics) throw new Error("injected checker panic")
+            })
+            try {
+              return query()
+            } finally {
+              probeNativeReads(undefined)
+            }
+          }
+          const wrapped: typeof adapter = {
+            ...adapter,
+            typesAt: (nodes) => (asked.together++, panicking(many, () => adapter.typesAt(nodes))),
+            typeAt: (node) => panicking(alone(asked.alone++), () => adapter.typeAt(node)),
+          }
+          return { ...scanAnyTypedValues(file, wrapped, repositoryRoot()), asked }
+        }
+        // One request for all nodes of this small file; when it panics, one more for each node.
+        expect(scan(false, () => false)).toEqual({ anyValues: [], unknowns: [], asked: { together: 1, alone: 0 } })
+        const { unknowns, asked } = scan(true, () => false)
+        expect([unknowns, asked.together]).toEqual([[], 1])
+        expect(asked.alone).toBeGreaterThan(5)
+        const each = Array.from({ length: asked.alone }, (_, i) => scan(true, (number) => number === i).unknowns)
+        expect(each.map((found) => found.length)).toEqual(each.map(() => 1))
+        expect(each.flat()).toEqual(scan(true, () => true).unknowns)
+      })
+    })
+
+    it.each(["typesAt", "typeAt"] as const)("a TypeError out of the scan's %s is thrown, not recorded as an unknown", (query) => {
       withProject({ repoRoot: repositoryRoot(), tsconfig }, ({ adapter, sourceFiles }) => {
         const file = inputOf(sourceFiles) as Parameters<typeof scanAnyTypedValues>[0]
         let thrown = false
         const broken = new Proxy(adapter, {
           get(target, property, receiver) {
-            if (property === "typeAt") {
-              return (...args: Parameters<typeof adapter.typeAt>) => {
-                if (!thrown) {
-                  thrown = true
-                  throw new TypeError("a defect of the scan")
-                }
-                return adapter.typeAt(...args)
+            if (property === query) {
+              return () => {
+                thrown = true
+                throw new TypeError("a defect of the scan")
               }
             }
             return Reflect.get(target, property, receiver)
@@ -176,9 +207,15 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
         })
         let error: unknown
         try {
+          // One node alone is asked only after a panic on many.
+          if (query === "typeAt") probeNativeReads(() => {
+            throw new Error("injected checker panic")
+          })
           scanAnyTypedValues(file, broken, repositoryRoot())
         } catch (caught) {
           error = caught
+        } finally {
+          probeNativeReads(undefined)
         }
         expect(thrown).toBe(true)
         expect(error).toBeInstanceOf(TypeError)

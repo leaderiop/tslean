@@ -25,7 +25,8 @@ function constants(result: Result): string[] {
   return result.program.modules.flatMap((m) => m.constants.map((c) => c.name))
 }
 
-/** Runs one extraction; when `at` is a number, the `at`-th native read made from `trust.ts` panics (the lowering's reads never do). */
+/** Runs one extraction; when `at` is a number, the `at`-th native read made from `trust.ts` panics (the lowering's reads never do). The scan asks for many
+ * nodes at once; that request panics every time here and is not counted, so each node is asked alone, and the `at`-th is about one node (T-P6-829). */
 async function extract(dir: string, at?: number): Promise<Result & { readonly trustReads: number }> {
   let trustReads = 0
   probeNativeReads(
@@ -34,6 +35,7 @@ async function extract(dir: string, at?: number): Promise<Result & { readonly tr
       : () => {
           const frames = (new Error().stack ?? "").split("\n").slice(1)
           if (!frames.some((frame) => frame.includes("/src/trust.ts"))) return
+          if (frames.some((frame) => /\btypesAt\b/.test(frame))) throw new Error("injected checker panic")
           if (trustReads++ === at) throw new Error("injected checker panic")
         },
   )
