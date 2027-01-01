@@ -476,7 +476,8 @@ a seeded set, or any other statement keeps the set, which stays `TSL-E304`.
 **R-Exact.** Precondition: a reflective operation — `Object.keys`, `Object.entries`,
 `Object.values`, object spread, `JSON.stringify`, `for…in`, and the `in` operator (`in`
 is otherwise refused at the expression layer with `TSL-E201`; this rule governs the
-exactness obligations of the reflective forms that v0 admits) — is applied to a value
+exactness obligations of the reflective forms that v0 admits), or `Array.from` of an object
+with a `length`, which reads each index below it (T-P6-355) — is applied to a value
 whose static type is **exact**: every runtime property is a declared property of an exact
 record/union-of-exact-records, with no optional properties of unknown presence beyond what
 the model represents, no index signatures except the registered `Record<string, V>` form,

@@ -399,6 +399,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/nilable-chain-tag.test.ts",
   "packages/translate/test/external-result-type.test.ts",
   "packages/translate/test/external-lossy-arguments.test.ts",
+  "packages/translate/test/array-like-by-name.test.ts",
   "packages/translate/test/nilable-externals.test.ts",
   "packages/translate/test/nilable-local-writes.test.ts",
   "packages/translate/test/unassigned-local.test.ts",

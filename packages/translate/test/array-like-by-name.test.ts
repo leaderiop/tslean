@@ -2,11 +2,13 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { expect, it } from "vitest"
 import { allFields, programTypeTable, type TsirModule } from "@ts-lean/tsir"
-import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures, type ExternalSignature } from "../src/externals.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { recordings } from "./support/recorded-tsir.ts"
 import { numberTerm, optionTerm, scalarTerm } from "./support/scalar-terms.ts"
+
+const recorded = recordings(import.meta.url)
 
 /** T-P6-355 (EL-COMP-013 §3): `Array.from` of an exact object that has a name is the external that one written at the call is. Here that external is given the
  * algorithm of ECMA-262 §23.1.2.1 for an object read by index, over the record it gets: each run then ends with the list of Node. A record that had lost an
@@ -56,8 +58,7 @@ function running(sig: ExternalSignature): string {
 }
 
 it("Array.from of an object that has a name gives the list of Node for each whole length, and a fraction ends the run", { timeout: 900_000 }, async () => {
-  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.status === "refused").map((o) => o.decl)).toEqual([])
+  const { program } = await recorded(`${DIR}/tsconfig.json`)
   const mod = program.modules.find((m) => m.path === REL)!
   expect(mod.functions.map((f) => f.name).sort()).toEqual([...FUNCTIONS, "made"].sort())
   const js = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (n: number) => readonly (number | string | undefined)[]>

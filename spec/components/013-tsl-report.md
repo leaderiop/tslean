@@ -1079,6 +1079,10 @@ merges, which is exact (`TSL-E305`), and an answer of a callback has its own
 check. Assign the operand to the wider type first (`const ws: W[] = xs`), where
 `TSL-E305` decides, or write the object in the call.
 
+`Array.from(o, f)` reads each index below the `length` of an object `o`, also one
+that its type does not declare. So `o` must be exact (`TSL-E305`, EL-COMP-007 §6):
+written in the call, or made in the program and held by a name (T-P6-355).
+
 Of what the type does not say, one table says, by member and with its ECMA-262
 clause, what a member does not read (the same file); what the table does not
 say is read. For a detail that is read, wherever in the operand it is held:
@@ -1087,8 +1091,8 @@ say is read. For a detail that is read, wherever in the operand it is held:
 | --- | --- | --- |
 | the call itself fixes it | `(0.25).toFixed(2)`, `[0.5, x].join()`, `JSON.stringify({ b: 1, a: 1 }, null, 2)`, `Math.atan2(-0, y)`, `z.toLocaleString()` with `const z = -0` | part of the constant's name: two calls that differ in it are two constants. A number is fixed where the program writes it, at the call or as the value of a `const` or of a `let` that nothing writes again; the literal type of an operand fixes none, since a cast or a type predicate may claim it (`(200 / 7) as 0.5`): that operand is checked as any number is |
 | the run has it, as a value with which the model does not compute | a fraction in `x.toFixed(2)` | the run leaves the model at the call (`nonIntegral`), as the interpreted operations do (`lean/TsLean/External.lean`) |
-| a callback cannot be run in the model on some argument | `xs.findLastIndex((x) => x * 0.25 > 1)` | the callback is run on every call the member can make (the elements of the iterable or of a tuple, each index below the `length` of an object written in `Array.from({ length: n }, f)`, the steps of a fold, the pairs of a sort, each match of a text in `s.replace(t, f)` with its position, the one value of `JSON.stringify(v, f)` when `f` answers a scalar) before the constant is applied, and the run ends as the callback does. Where the member reads the answer (the sign a comparator gives, the key of a group), a fraction there ends the run too: `Map.groupBy(xs, (x) => x / 2)` |
-| nothing has it | the keys of an object with two declared keys (the tag of a variant is one), or an optional one, in `JSON.stringify(o, null, 2)`; `f.toString()`; `Object.isFrozen(o)`; an object `Array.from` reads by index that is not written at the call (`const o = { length: n }`: its type does not say which indexes it has); a callback whose calls are not known (a replacer of a regular expression, a `JSON.stringify` replacer that answers an object) | refused `TSL-E214` at the call; the translator refuses the same call in a TSIR from elsewhere (`TSL-E500`) |
+| a callback cannot be run in the model on some argument | `xs.findLastIndex((x) => x * 0.25 > 1)` | the callback is run on every call the member can make (the elements of the iterable or of a tuple, each index below the `length` of an object in `Array.from({ length: n }, f)`, the steps of a fold, the pairs of a sort, each match of a text in `s.replace(t, f)` with its position, the one value of `JSON.stringify(v, f)` when `f` answers a scalar) before the constant is applied, and the run ends as the callback does. Where the member reads the answer (the sign a comparator gives, the key of a group), a fraction there ends the run too: `Map.groupBy(xs, (x) => x / 2)` |
+| nothing has it | the keys of an object with two declared keys (the tag of a variant is one), or an optional one, in `JSON.stringify(o, null, 2)`; `f.toString()`; `Object.isFrozen(o)`; a callback whose calls are not known (a replacer of a regular expression, a `JSON.stringify` replacer that answers an object) | refused `TSL-E214` at the call; the translator refuses the same call in a TSIR from elsewhere (`TSL-E500`) |
 
 A callback takes a call as JavaScript passes it: `undefined` for a parameter
 past what the member gives, all of it for a rest parameter, and each value
