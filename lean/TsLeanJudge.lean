@@ -1447,6 +1447,17 @@ def inProofLib (env : Environment) (n : Name) : Bool :=
   | some lib, some m => lib.isPrefixOf m
   | _, _ => false
 
+/-- The theorems for which `inProofLib` holds, but for those that Lean made. An environment has more than 140,000 constants: what costs little is
+asked first, and the name of each module is looked at once. -/
+def theoremsOfProofLib (env : Environment) : Array Name := Id.run do
+  let ours := env.header.moduleNames.map fun m => proofLib?.any (·.isPrefixOf m)
+  let mut found := #[]
+  for (n, ci) in env.constants.toList do
+    let .thmInfo _ := ci | continue
+    let some i := env.getModuleIdxFor? n | continue
+    if ours[i.toNat]! && !n.isInternalDetail then found := found.push n
+  return found
+
 /-- What stands under the binders of a function or of its type. -/
 def bodyOf : Expr → Expr
   | .lam _ _ b _ | .forallE _ _ b _ => bodyOf b
@@ -2153,10 +2164,8 @@ def run (env : Environment) (accepted : Option (NameSet × TslKernelAudit.Outsid
   let untrusted (n : Name) : Bool := out.contains n
   let o := opaquesIn env untrusted
   let mut names : Array Name := #[]
-  for (n, ci) in env.constants.toList do
-    if inProofLib env n && !n.isInternalDetail then
-      if let .thmInfo _ := ci then
-        if (← findDeclarationRanges? n).isSome then names := names.push n
+  for n in theoremsOfProofLib env do
+    if (← findDeclarationRanges? n).isSome then names := names.push n
   names := sortNames names
   -- Kernel replay of the theorems and of everything they depend on outside
   -- the toolchain, into an environment holding only the toolchain (the one
