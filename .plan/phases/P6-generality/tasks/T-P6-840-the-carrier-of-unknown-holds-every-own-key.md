@@ -86,13 +86,13 @@ T-P6-828 stands on the same carrier and comes after this task.
   - Time of Lean: `Value` 2.9 to 3.1 s, `Oracle` 1.4 to 2.6 s of processor time; four other files the same within 0.1 s.
   - An entry stays for a typed list or dictionary, and for an `unknown` that `Array.isArray` narrowed and that is asked as a typed list afterwards.
 
-### 2027-01-01T23:55Z · obj-O7 · built, for the review at 3fb4d761d on main a1d938680
+### 2027-01-01T22:55Z · obj-O7 · built, for the review at 3fb4d761d on main a1d938680
 Three commits: the change, the generated files, one gate row.
 
 **What is different**
 - `TsLean.Unknown.list items further hidden` and `.record fields hidden`. `.arr` and `.obj` are names for the values without such keys.
 - A match that becomes an `unknown` and leaves a function so, or is thrown, is refused (`TSL-E214`). The comparison with Node found this: the model's `unknown` now says which keys it has, so `f(xs): unknown => xs` said "none" of a match.
-- A typed list or dictionary from outside that is given back as an `unknown` gets `a:own-keys.<name>.<n>`. In our corpus 7 such entries came and 11 of the old ones fell away.
+- A typed list or dictionary from outside that is given back as an `unknown` gets `a:own-keys.<name>.<n>`. In our corpus 3 such entries came and 10 of the old ones fell away.
 - `c:callers` says two things more: a `constructor` of its own counts as a method of a list, and no list has a key that is a number and no index. `v[-1]` reads the key `"-1"` in Node. Both were found by the comparison, and both were a gap before this task.
 
 **The conditions**
