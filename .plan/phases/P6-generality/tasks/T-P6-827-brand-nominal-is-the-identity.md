@@ -76,3 +76,10 @@ ccr: CCR-EL-840
 2. The handoff gives the new number of qadi and says what was wrong in the estimate.
 
 ## Handoff
+
+- **2027-01-01T15:51Z — obj-O7, built; head d7f26d4de on `tsl/T-P6-827`, in the round of landing place 2.**
+  - **qadi:** 147 of 995 declarations are extracted, translated and accepted by Lean, before 132; 480 refused, before 495. No declaration that Lean accepted before is lost.
+  - **The estimate was right:** 15 declarations, and they are the 15 named above.
+  - **Accepted** is only the call of the constant as a function. `.option`, `.result`, `.is`, `Brand.make`, `Brand.check`, `Brand.all`, a comparison of two such functions, and a brand on a number, a boolean or a record are refused, each with a row.
+  - **A property put on the constant** (a question of the reviewer): what puts one there and what reads one is refused, rows r21 to r25.
+  - **Review:** ab8aa09ce4c03d8c2, yes for d7f26d4de, on the condition that the gate is green. On this base the lower-panic files, outcomes and static-steps run in the gate of landing place 2 only; obj-O7 stopped its own runs for that.
