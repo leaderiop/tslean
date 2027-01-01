@@ -87,15 +87,30 @@ export const rowOf = (report: Report, fn: string, query = "spec"): Row => {
   return row
 }
 
-/** Before a build `lake` is asked with `--no-build` what is missing, once or twice (T-P6-701). A body that begins with this one says so, and what follows sees
- * only the builds themselves. Without it the first question already gets the body. */
-export const NOT_BUILT = 'case " $* " in *" --no-build "*) exit 3 ;; esac\n'
+/** Before a build `lake` is asked with `--no-build` what is missing (T-P6-701). This is what Lean 4.34.0 says in a generated workspace of which nothing is built,
+ * when the library is: only modules of the workspace are missing, so its build writes nowhere else and takes no lock of the repository. To see the text again:
+ * `lake build tsl-oracle` in the repository, `ts-lean analyze --project packages/cli/test/fixtures/analyze-lean-replay/tsconfig.json --keep-workspace`, and, in
+ * the workspace that it names, without its `.lake`: `lake build --no-build tsl-oracle`. The name before the dot is the library of the workspace. */
+const OWN_MODULES_MISSING = `root=$(sed -n '/^\\[\\[lean_lib\\]\\]$/ { n; s/^name = "\\(.*\\)"$/\\1/p; q; }' lakefile.toml)
+cat <<END
+✖ [34/75] Building $root.External
+error: target is out-of-date and needs to be rebuilt
+✖ [35/75] Building $root.Shapes
+error: target is out-of-date and needs to be rebuilt
+Some required targets logged failures:
+- $root.External
+- $root.Shapes
+END
+exit 3`
+/** An answer that names nothing, as when a lakefile has an error: then anything may be missing, and the build waits for all its locks. */
+export const NAMES_NOTHING = "exit 3"
 
 /** A `lake` stand-in on `TSL_LAKE` (T-RUN-04): `lake env lean --version` reports the pinned version after `versionDelayS`
- * seconds, and `lake build` runs `buildBody` (a shell fragment; `$PWD` is the generated workspace). No Lean runs. */
-export function fakeLake(dir: string, buildBody: string, versionDelayS = 0): string {
+ * seconds, and `lake build` runs `buildBody` (a shell fragment; `$PWD` is the generated workspace). No Lean runs. The question with `--no-build` gets
+ * `missing`, never the body. */
+export function fakeLake(dir: string, buildBody: string, versionDelayS = 0, missing = OWN_MODULES_MISSING): string {
   const pinned = /(\d+\.\d+\.\d+)/.exec(readFileSync(join(REPO, "lean-toolchain"), "utf8"))![1]!
   const path = join(dir, "lake")
-  writeFileSync(path, `#!/bin/sh\nif [ "$1" = "env" ]; then sleep ${versionDelayS}; echo "Lean (version ${pinned}, aarch64-apple-darwin, commit 0, Release)"; exit 0; fi\n${buildBody}\n`)
+  writeFileSync(path, `#!/bin/sh\nif [ "$1" = "env" ]; then sleep ${versionDelayS}; echo "Lean (version ${pinned}, aarch64-apple-darwin, commit 0, Release)"; exit 0; fi\ncase " $* " in *" --no-build "*)\n${missing}\n;; esac\n${buildBody}\n`)
   return withLean(path)
 }

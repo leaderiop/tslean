@@ -1,9 +1,10 @@
 import { spawn as nodeSpawn } from "node:child_process"
-import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, onTestFinished } from "vitest"
 import { outputOf } from "../../../tests/support/run-command.mjs"
-import { analyze, analyzed, CLI, ENV, existsSync, fakeLake, LEAN_REPLAY, NODE, NOT_BUILT, once, removeTemp, REPO, runCli, tmp } from "./support/lean-replay.ts"
+import { analyze, analyzed, CLI, ENV, existsSync, fakeLake, LEAN_REPLAY, NAMES_NOTHING, NODE, once, removeTemp, REPO, runCli, tmp } from "./support/lean-replay.ts"
 import type { Report } from "./support/lean-replay.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
@@ -13,8 +14,18 @@ await sharedLean("tsl-oracle")
 
 removeTemp()
 
+/** A repository as far as a stand-in for lake asks for it. */
+const repository = (): string => {
+  const root = mkdtempSync(join(tmpdir(), "tslean-lean-replay-"))
+  for (const file of ["lakefile.toml", "lean-toolchain"]) writeFileSync(join(root, file), readFileSync(join(REPO, file), "utf8"))
+  return root
+}
+/** The `--root` of the rows here, but for the one about its default. Even a build that makes nothing in the repository waits for one that is just writing there, and that one may be of the gate. */
+const APART = repository()
+afterAll(() => rmSync(APART, { recursive: true, force: true }))
+
 describe("the oracle of --project and --bench is built from the analyzed program, once, lazily, timed apart (T-RUN-04)", { timeout: 120000 }, () => {
-  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json"), "--root", APART]
   /** A private TMPDIR for the CLI under test: what it leaves there is what the run leaked. */
   const privateTmp = (): string => tmp()
   const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
@@ -109,6 +120,63 @@ describe("the oracle of --project and --bench is built from the analyzed program
   })
 })
 
+// A row of a stand-in waited 100 s for a build of the gate in the same worktree, and was red. The repository here is a folder of its own, so that the rows wait for nobody either.
+// Only on Linux does a build take these locks.
+describe.runIf(existsSync("/proc/locks"))("analyze beside a build that holds the repository which the generated workspace requires", { timeout: 120000 }, () => {
+  interface Stream {
+    on(event: "data", listener: (chunk: unknown) => void): void
+  }
+  interface Child {
+    readonly stdin: { end(): void }
+    readonly stdout: Stream
+    readonly stderr: Stream
+    kill(signal: string): boolean
+    on(event: "exit", listener: (code: number | null) => void): void
+  }
+  const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly env?: Record<string, string | undefined>; readonly stdio: readonly ("pipe" | "ignore")[] }) => Child
+  /** Such a repository, whose lock somebody holds until `free`. */
+  const held = async (): Promise<{ readonly root: string; readonly free: () => void }> => {
+    const root = repository()
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+    const holder = spawn("flock", ["--no-fork", root, "sh", "-c", "echo held; exec cat"], { stdio: ["pipe", "pipe", "ignore"] })
+    await new Promise((resolve) => holder.stdout.on("data", resolve))
+    return { root, free: () => holder.stdin.end() }
+  }
+  const started = (root: string, missing?: string) => {
+    const out = join(tmp(), "a.json")
+    const lake = fakeLake(tmp(), 'echo "error: no"; exit 1', 0, missing)
+    const child = spawn(NODE, ["--experimental-strip-types", CLI, "analyze", "--project", join(LEAN_REPLAY, "tsconfig.json"), "--root", root, "--out", out], { env: { ...ENV, TSL_LAKE: lake, TMPDIR: tmp() }, stdio: ["ignore", "ignore", "pipe"] })
+    const waits = new Promise<"waits">((resolve) => {
+      let said = ""
+      child.stderr.on("data", (more: unknown) => void ((said += String(more)).includes(`has waited 10 s for another build in ${root}`) && resolve("waits")))
+    })
+    const reasons = new Promise<readonly unknown[]>((resolve, reject) => child.on("exit", (code) => {
+      if (code !== 0) reject(new Error(`analyze ended with ${code}`))
+      else resolve((JSON.parse(readFileSync(out, "utf8")) as Report).functions.filter((row) => row.verdict === "REFUTED").map((row) => row.lean?.reason))
+    }))
+    // A row that is red before it awaits them ends the child, and that is no error of its own.
+    reasons.catch(() => {})
+    return { child, waits, reasons }
+  }
+  const FAILED = Array<string>(2).fill("oracle unavailable: lake build tsl-oracle failed (exit 1): - error: no")
+
+  it.each([
+    ["only modules of the workspace are missing: it is built without a wait", undefined, false],
+    ["lake names nothing that is missing: it waits, and is built when the other build has ended", NAMES_NOTHING, true],
+  ])("%s", async (_, missing, isToWait) => {
+    const { root, free } = await held()
+    const { child, waits, reasons } = started(root, missing)
+    try {
+      expect(await Promise.race([waits, reasons])).toEqual(isToWait ? "waits" : FAILED)
+      free()
+      expect(await reasons).toEqual(FAILED)
+    } finally {
+      free()
+      child.kill("SIGKILL")
+    }
+  })
+})
+
 /* T-RUN-09 (C06.9): the oracle build of `analyze` is bounded and interruptible. */
 
 /** A hanging `lake build` for `fakeLake`: records its pid and its child's in `pids`, then waits (ignoring SIGTERM when asked). */
@@ -136,7 +204,7 @@ const waitFor = async (what: string, ready: () => boolean, ms = 120000): Promise
 }
 
 describe("analyze: a hung oracle build is `oracle build timed out after <N>s`, exit as for any unavailable oracle (T-RUN-09)", { timeout: 180000 }, () => {
-  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json"), "--root", APART]
   const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
   const TIMED_OUT = "oracle unavailable: oracle build timed out after 1s"
 
@@ -188,7 +256,7 @@ describe("analyze: a hung oracle build is `oracle build timed out after <N>s`, e
 })
 
 describe("analyze: SIGINT and SIGTERM remove the run's workspaces and end the process with the signal (T-RUN-09)", { timeout: 240000 }, () => {
-  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json"), "--root", APART]
   const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
   interface Child {
     readonly pid?: number
@@ -239,7 +307,7 @@ describe("analyze: SIGINT and SIGTERM remove the run's workspaces and end the pr
 })
 
 describe("analyze: an interrupt after the program oracle is settled still cleans up (T-RUN-09, reviewer)", { timeout: 240000 }, () => {
-  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json")]
+  const project = ["--project", join(LEAN_REPLAY, "tsconfig.json"), "--root", APART]
   const leftBehind = (dir: string): string[] => readdirSync(dir).filter((n) => n.startsWith("tslean-analyze-") || n.startsWith("tslean-bench-"))
   const start = (args: string[], env: Record<string, string>): { readonly child: { kill(signal: string): boolean }; readonly ended: Promise<{ code: number | null; signal: string | null }> } => {
     interface Child {
@@ -255,14 +323,13 @@ describe("analyze: an interrupt after the program oracle is settled still cleans
     const dir = tmp()
     const pids = join(dir, "pids")
     const count = join(dir, "count")
-    // The first `lake build` (the program's) fails at once; the second (the bench's) hangs, under the locks of all its folders.
-    const lake = fakeLake(dir, `${NOT_BUILT}n=$(cat ${count} 2>/dev/null || echo 0)\necho $((n + 1)) > ${count}\nif [ "$n" = "0" ]; then echo "error: first build fails"; exit 1; fi\n${hangBody(pids, true)}`)
+    // The first `lake build` (the program's) fails at once; the second (the bench's) hangs, under the lock of its workspace.
+    const lake = fakeLake(dir, `n=$(cat ${count} 2>/dev/null || echo 0)\necho $((n + 1)) > ${count}\nif [ "$n" = "0" ]; then echo "error: first build fails"; exit 1; fi\n${hangBody(pids, true)}`)
     const home = tmp()
     const { child, ended } = start([...project, "--bench", "--out", join(tmp(), "a.json")], { TSL_LAKE: lake, TMPDIR: home })
     try {
       await waitFor("the bench build to hang", () => existsSync(pids) && pidsOf(pids).length >= 2 && leftBehind(home).filter((n) => n.startsWith("tslean-bench-")).length >= 2)
     } catch (error) {
-      // What hangs holds the lock of the repository, and the next row that builds would wait for it.
       child.kill("SIGKILL")
       throw error
     }

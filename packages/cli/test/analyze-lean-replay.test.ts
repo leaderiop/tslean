@@ -10,7 +10,7 @@ import { readTsirGoldens } from "../src/corpus.ts"
 import { corpusOracle } from "../src/pipeline/drt-corpus.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
 import { openReplayTarget } from "../src/replay-target.ts"
-import { analyze, analyzed, ENV, FAKE, fakeLake, FAULTS, LEAN_REPLAY, NOT_BUILT, once, removeTemp, REPO, rowOf, runCli, tmp } from "./support/lean-replay.ts"
+import { analyze, analyzed, ENV, FAKE, fakeLake, FAULTS, LEAN_REPLAY, once, removeTemp, REPO, rowOf, runCli, tmp } from "./support/lean-replay.ts"
 import type { Report, Row } from "./support/lean-replay.ts"
 import { sharedLean } from "../../../tests/support/shared-lean.mjs"
 
@@ -166,7 +166,7 @@ const corpus = () => once("the corpus", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tslean-lean-replay-"))
   const log = join(dir, "cwd.log")
   const saved = ENV["TSL_LAKE"]
-  ENV["TSL_LAKE"] = fakeLake(dir, `${NOT_BUILT}pwd >> ${log}; exit 1`)
+  ENV["TSL_LAKE"] = fakeLake(dir, `pwd >> ${log}; exit 1`)
   try {
     const built = new Map<string, unknown>()
     const asked: string[] = []
@@ -185,6 +185,8 @@ const corpus = () => once("the corpus", async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+// Before the rows, like `sharedLean` above: the corpus' oracle is built in the repository, so it waits for a build of somebody else there, in no row's time.
+await corpus()
 
 describe("--lean-replay off, an unavailable toolchain, and a project: every skip has its reason and changes nothing else", { timeout: 120000 }, () => {
   it("--lean-replay off: every replayed row is lean skipped `disabled`, the TS replay still runs, the oracle is not even read", () => {
