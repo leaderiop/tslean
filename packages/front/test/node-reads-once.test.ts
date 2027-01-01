@@ -1,6 +1,7 @@
-import type * as ChildProcess from "node:child_process"
+import childProcess from "node:child_process"
+import * as nodeModule from "node:module"
 import { join } from "node:path"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { withProject } from "../src/project.ts"
 import { shareChecker } from "./support/kept-checker.ts"
@@ -9,16 +10,13 @@ import { WrittenFiles } from "./support/written-files.ts"
 
 /** T-P6-860: Node is asked once about a project that one process opens again, and again as soon as anything is another that the JavaScript of its files is made from. */
 
-const asked = vi.hoisted(() => ({ times: 0 }))
-vi.mock("node:child_process", async (original) => {
-  const real = await original<typeof ChildProcess>()
-  return {
-    ...real,
-    spawnSync: (program: string, args: readonly string[], options: Parameters<typeof real.spawnSync>[2]) => {
-      asked.times++
-      return real.spawnSync(program, args, { ...options, timeout: 60_000, killSignal: "SIGKILL" })
-    },
-  }
+const { syncBuiltinESMExports } = nodeModule as unknown as { syncBuiltinESMExports(): void }
+// Counted in the module of Node itself: the front end can be loaded before this file, by another one in the same process.
+const starts = vi.spyOn(childProcess, "spawnSync")
+syncBuiltinESMExports()
+afterAll(() => {
+  starts.mockRestore()
+  syncBuiltinESMExports()
 })
 
 shareChecker()
@@ -30,9 +28,9 @@ describe("Node is asked about a project", () => {
   const files = new WrittenFiles("tsl-node-reads-once-")
   /** The errors of the project, and how often Node was asked for them. */
   const open = (name: string): readonly [errors: readonly string[], asked: number] => {
-    asked.times = 0
+    starts.mockClear()
     const errors = withProject({ repoRoot: join(files.root, name), tsconfig: "tsconfig.json" }, (project) => project.errors.map(({ code, span }) => `${span.file}:${span.line} ${code}`))
-    return [errors, asked.times]
+    return [errors, starts.mock.calls.length]
   }
   const write = (name: string, texts: Readonly<Record<string, string>>): void => {
     for (const [file, text] of Object.entries(texts)) files.write(`${name}/${file}`, text)

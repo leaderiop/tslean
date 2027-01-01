@@ -1,7 +1,7 @@
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { isErased } from "../node-syntax.ts"
+import { isErased, isRunAsWritten } from "../node-syntax.ts"
 import { SyntaxKind, type Node, type SourceFile } from "../tsapi.ts"
 import { hasModifier, isModule } from "./syntax-shape.ts"
 
@@ -67,6 +67,8 @@ export interface UnloadedFiles {
   /** How Node reads the file. */
   readonly reads: string
   readonly wayOut: string
+  /** JavaScript that the compiler writes in the other format: then what it writes is loaded. */
+  readonly isCompiled?: true
 }
 
 type Statement = Node & { readonly isExportEquals?: boolean; readonly moduleReference?: Node; readonly isTypeOnly?: boolean; readonly importClause?: Node }
@@ -102,9 +104,9 @@ function hasImportMeta(file: SourceFile): boolean {
  * nothing of it under `moduleResolution: bundler`, and a bundler takes them. `npm init` writes `"type": "commonjs"`. */
 export function unloadedFiles(files: ReadonlyArray<SourceFile>, module: number | undefined, shown: (path: string) => string): ReadonlyArray<UnloadedFiles> {
   const found = new Map<string, UnloadedFiles & { readonly files: string[] }>()
-  const add = (file: string, has: string, reads: string, wayOut: string): void => {
-    const key = `${has}\0${reads}`
-    const same = found.get(key) ?? { files: [], has, reads, wayOut }
+  const add = (file: string, has: string, reads: string, wayOut: string, isCompiled?: true): void => {
+    const key = `${has}\0${reads}\0${isCompiled}`
+    const same = found.get(key) ?? { files: [], has, reads, wayOut, ...(isCompiled === undefined ? {} : { isCompiled }) }
     found.set(key, same)
     same.files.push(shown(file))
   }
@@ -112,22 +114,41 @@ export function unloadedFiles(files: ReadonlyArray<SourceFile>, module: number |
   for (const file of files) {
     const path = file.fileName
     const format = formatWritten(module, path)
-    if (format === undefined) continue
-    const { es, commonJs } = syntaxWritten(file, format, module === PRESERVE)
+    // JavaScript can also be given to Node as it stands (T-P6-860).
+    const isOwn = format !== "es" && isRunAsWritten(file) && isModule(file) && saidOf(path, typeOf).type === "commonjs"
+    if (format === undefined && !isOwn) continue
+    const { es, commonJs } = isOwn ? { es: true, commonJs: false } : syntaxWritten(file, format!, module === PRESERVE)
     if (es && commonJs) add(path, "there is `require` or `module.exports` beside `import` or `export`", "Node takes only one of them in a file", "with `import` and `export` alone")
     else if (es || commonJs) {
-      const { type, manifest } = /\.[cm][jt]s$/.test(path) ? { type: /\.m[jt]s$/.test(path) ? "module" : "commonjs", manifest: undefined } : typeOf(dirname(path))
+      const { type, manifest } = saidOf(path, typeOf)
       if (type !== (es ? "commonjs" : "module")) continue
       const other = es ? "module" : "commonjs"
       add(
         path,
         es ? "there is `import` or `export` in it" : "the compiler writes `require` or `exports` for it",
         manifest === undefined ? `its ending says that it is ${es ? "CommonJS" : "an ES module"}` : `${shown(manifest)} says "type": "${type}"`,
-        manifest === undefined ? `with the ending .${es ? "m" : "c"}ts` : `with "type": "${other}"`,
+        manifest === undefined ? `with the ending .${es ? "m" : "c"}${path.at(-2)}s` : `with "type": "${other}"`,
+        isOwn || undefined,
       )
     }
   }
   return [...found.values()]
+}
+
+/** What Node is told of the kind of a file: by its ending, or by the nearest package.json. */
+const saidOf = (path: string, typeOf: ReturnType<typeof packageTypes>): { readonly type: string | undefined; readonly manifest: string | undefined } =>
+  /\.[cm][jt]s$/.test(path) ? { type: /\.m[jt]s$/.test(path) ? "module" : "commonjs", manifest: undefined } : typeOf(dirname(path))
+
+/** Whether Node reads a file of JavaScript, as it stands, as an ES module; `undefined` for a file that it is never given so. One that imports or exports is asked
+ * about as one also where something says that it is CommonJS: that is named by {@link unloadedFiles}. Where nothing is said, Node goes by the syntax, and a node is there
+ * for what makes a module of the file; for one that is a module only by an option it is `true`. */
+export function readAsWritten(): (file: SourceFile) => boolean | undefined {
+  const typeOf = packageTypes()
+  return (file) => {
+    if (!isRunAsWritten(file)) return undefined
+    const { type } = saidOf(file.fileName, typeOf)
+    return type === "module" || isModule(file) || (type !== "commonjs" && typeof file.externalModuleIndicator === "object")
+  }
 }
 
 /** The `type` of the nearest package.json, and its path; `undefined` where it says none, and Node goes by the syntax. */

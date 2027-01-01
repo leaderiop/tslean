@@ -155,6 +155,20 @@ describe("what Node says, in the place where it stands in the source", () => {
       expect(said).toEqual([expect.stringMatching(/^a\.js:3:\d+ TSL-E015 Syntax that Node does not read: SyntaxError: Invalid regular expression: .*, says Node \d+\.\d+\.\d+ of the file as it stands\. Node loads nothing of this file\.$/)])
       expect(inNode("js-says", "a.js")).toBe(false)
     })
+    it("of an export in a file that is said to be CommonJS, only the entry that names it, and of an `import.meta` there an error", () => {
+      const noteOf = (folder: string): string | undefined => withProject({ repoRoot: join(files.root, folder), tsconfig: "tsconfig.json" }, ({ filesNote }) => filesNote?.replace(/^.*?ASSUMED\): /, ""))
+      for (const [file, manifest, because, wayOut] of [
+        ["a.cjs", "{}", "its ending says that it is CommonJS", "the ending .mjs"],
+        ["a.js", '{"type":"commonjs"}', 'package.json says "type": "commonjs"', '"type": "module"'],
+      ] as const) for (const [index, options] of [{}, { noEmit: false, outDir: "out" }, { module: "commonjs", moduleResolution: "bundler" }, { module: "esnext", moduleResolution: "bundler" }].entries()) {
+        const folder = `js-said-${file}-${index}`
+        expect(errorsOf(folder, { [file]: "export const a = 1", "package.json": manifest }, { ...JAVASCRIPT, ...options }), folder).toEqual([])
+        // The compiler writes CommonJS, but for an `a.js` under `esnext`.
+        expect(noteOf(folder), folder).toBe(`Node itself does not load ${file}: there is \`import\` or \`export\` in it, and ${because}. The result holds only for a program that a bundler${index === 3 && file === "a.js" ? "" : " or the compiler"} has made; with ${wayOut} Node loads it`)
+        expect(inNode(folder, file), folder).toBe(false)
+      }
+      expect(errorsOf("js-meta", { "a.js": "// @ts-ignore\nvoid import.meta.url", "package.json": '{"type":"commonjs"}' }, { ...JAVASCRIPT, module: "esnext", moduleResolution: "bundler" })).toEqual([expect.stringMatching(/^a\.js:2:\d+ TSL-E015 .* of the file as it stands\./)])
+    })
     it("nothing, where Node loads the file: also CommonJS that is called a module by an option, a module that the compiler makes CommonJS of, and a file with a mark of the order of bytes", () => {
       for (const [folder, text, manifest, options] of [
         ["js-force", "/** @param {number} await */\nfunction f(await) { return 1 }\nmodule.exports = { f }", "{}", { moduleDetection: "force" }],

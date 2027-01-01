@@ -10,7 +10,7 @@ import { optionProblems } from "./compiler-options.ts"
 import { declaredTwice, type DeclaredTwice } from "./declared-twice.ts"
 import { filesNote, importFindings, nameOfTarget, type ImportFinding } from "./imported-files.ts"
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
-import { fileKinds, formatWritten, unloadedFiles } from "./lower/file-kind.ts"
+import { fileKinds, formatWritten, readAsWritten, unloadedFiles } from "./lower/file-kind.ts"
 import { hasModifier } from "./lower/syntax-shape.ts"
 import { unreadByNode, type Unread } from "./node-reads.ts"
 import { isErased, isRunAsWritten, unreadSyntax } from "./node-syntax.ts"
@@ -458,8 +458,7 @@ function esModules(program: Program): { readonly compiled: (file: SourceFile) =>
   const [written, byNode] = [fileKinds((program.getCompilerOptions() as { readonly module?: number }).module), fileKinds(199)]
   return {
     compiled: (file) => written(file) !== "commonjs" && (file.externalModuleIndicator !== undefined || byNode(file) === "es"),
-    // A node is there for what makes a module of the file: it imports or exports, also where the compiler makes CommonJS of it. For one that is a module only by an option it is `true`.
-    asWritten: (file) => (isRunAsWritten(file) ? byNode(file) === "es" || typeof file.externalModuleIndicator === "object" : undefined),
+    asWritten: readAsWritten(),
   }
 }
 

@@ -242,8 +242,8 @@ const listed = (names: ReadonlyArray<string>, separator: string): string => `${n
 export function filesNote(findings: ReadonlyArray<ImportFinding>, unloaded: ReadonlyArray<UnloadedFiles>, shown: (path: string) => string): string | undefined {
   const lines = [...new Set(findings.filter(({ differs }) => !differs).map(({ at, says }) => `"${at.text}" is ${nameOfTarget(at, shown)}: ${says}`))]
   const imports = lines.length === 0 ? [] : [`for ${lines.length === 1 ? "this import" : "these imports"} Node alone does not say so, and a bundler or a build has to load the same file. ${listed(lines, "; ")}`]
-  const files = unloaded.map(({ files: those, has, reads, wayOut }) =>
-    `Node itself does not load ${listed([...those].sort(), ", ")}: ${has}, and ${reads}. The result holds only for a program that a bundler has made; ${wayOut} Node loads ${those.length === 1 ? "it" : "them"}`)
+  const files = unloaded.map(({ files: those, has, reads, wayOut, isCompiled }) =>
+    `Node itself does not load ${listed([...those].sort(), ", ")}: ${has}, and ${reads}. The result holds only for a program that a bundler${isCompiled === true ? " or the compiler" : ""} has made; ${wayOut} Node loads ${those.length === 1 ? "it" : "them"}`)
   const all = [...imports, ...(files.length === 0 ? [] : [listed(files, ". ")])]
   return all.length === 0 ? undefined : `the program runs the files that the checker read (EL-COMP-008, ASSUMED): ${all.join(". ")}`
 }
