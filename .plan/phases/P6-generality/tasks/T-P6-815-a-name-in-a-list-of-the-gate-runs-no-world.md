@@ -3,7 +3,7 @@ id: T-P6-815
 title: "A new name in a list of the gate runs only the tests that read the list"
 phase: P6
 lane: process
-status: review
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T09:12Z
 size: S
@@ -86,3 +86,15 @@ The record of what a test read decides as before, with no exception.
 - **Correction of the handoff:** declared-inputs has its key, so it is free of the lists.
 - **No row holds** the filter in `namesInCode` that leaves the text of gate-words out. Without it more tests are chosen, never fewer.
 - Evidence: 4b09072e7
+
+### 2027-01-01T11:19Z · obj-O6 · review → done (code head 4b09072e7, on the branch of the place 7f42badb3)
+- **Read:** the whole change and each repair. The nine commits are the same on the branch of the place.
+- **Two findings, both repaired:** a change of `gate-words.mjs` did not ask for the check `gate-readers` (repaired in 182d130f4), and the first row for that did not ask the table for it (853ac9644).
+- **No row or rule is lost, by own comparison:** the sorted lines of the old and the new files differ only in defaults and in the argument of `runOnce`. A change of `gate-rules.mjs` asks for 14 tests fewer in `script-tests`: five of them run always by another check, and the others do not import the lists. Six files still load the lists.
+- **Own test runs:** 7 files at c7a8f97eb, 216 of 216. At 4b09072e7 `gate-readers`, `gate-table` and `source-rows-guard`, 155 of 155; without the entry in `when`, `gate-readers` is red in one row.
+- **Own mutants:** 9, of which 5 were killed. Of the other four, the entry in `when` has its row now; two can only ask for more runs (the filter in `namesInCode` among them); and where `gate-paths` imports the lists, its copy in a small repository loads the lists of that repository, so nothing changes.
+- **The three files that the tracer runs, by the author:** `declared-inputs` (36) and `heavy-queue` (66) green on 4b09072e7, `made-record` green twice on c7a8f97eb. I checked that none of the three files that changed between is an input of it.
+- **Gate of landing place 1 on c6a966aa1 (T-P6-805, 673, 815, 817 and the early slice of T-P6-505), as the place reported it:** script-tests 113 files run and 2 reused, front, cli, drt and the quick checks green. Translate was red in one test, the control of `concatenation-of-many-parts.test.ts`, which belongs to T-P6-236. `gate-readers` did not run because of that red. The place runs both again on 8eef32e83 (main fcb8aff82, which has the repair, with this round and ff743ea52) and merges only when that is green. This entry was written before it ended.
+- **Acceptance:** the four boxes are open in the text; the handoff answers each, and I accept them so. Files that the author did not run again are named there.
+- **Not run by me:** the traced runs, the trial with one more name, the running times and the whole suites. Nobody ran `pnpm check` or mutation tests by Stryker.
+- **Open:** `gate-stages`, `gate-again` and `temporary-room` run in every check, as before.
