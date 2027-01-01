@@ -18,16 +18,23 @@ const LIST: TsirType = { k: "array", elem: NUM, readonly: true }
 describe("which records are handed in as another kind of value (T-P6-843)", () => {
   it("a record is a function and a list by turns", () => {
     const o = { id: 1 }
-    expect([disguises([o], LIST, 0), disguises([o], LIST, 1)]).toEqual([[{ of: o, as: "function" }], [{ of: o, as: "list" }]])
+    expect([disguises([o], [], LIST, 0), disguises([o], [], LIST, 1)]).toEqual([[{ of: o, as: "function" }], [{ of: o, as: "list" }]])
   })
   it("`length` alone: a list of that length, and a text where the answer is a primitive", () => {
     const o = { length: 3 }
-    expect([disguises([o], NUM, 0), disguises([o], { k: "option", none: "undef", some: NUM }, 0), disguises([o], NUM, 1), disguises([o], LIST, 0), disguises([o], { k: "option", none: "undef", some: LIST }, 0)].map(([d]) => d?.as)).toEqual(["text", "text", "list", "list", "list"])
-    for (const length of [-1, 0.5, -0, 1001, "3", Number.NaN]) expect(disguises([{ length }], NUM, 0), String(length)).toEqual([])
-    expect(disguises([{ length: 0 }, { length: 1000 }], NUM, 0)).toHaveLength(2)
+    expect([disguises([o], [], NUM, 0), disguises([o], [], { k: "option", none: "undef", some: NUM }, 0), disguises([o], [], NUM, 1), disguises([o], [], LIST, 0), disguises([o], [], { k: "option", none: "undef", some: LIST }, 0)].map(([d]) => d?.as)).toEqual(["text", "text", "list", "list", "list"])
+    for (const length of [-1, 0.5, -0, 1001, "3", Number.NaN]) expect(disguises([{ length }], [], NUM, 0), String(length)).toEqual([])
+    expect(disguises([{ length: 0 }, { length: 1000 }], [], NUM, 0)).toHaveLength(2)
   })
   it("a record stays one where no function and no list has its type", () => {
-    for (const o of [{}, { name: "a" }, { id: 1, map: 2 }, { length: 1, id: 2 }, Object.assign(Object.create({}), { id: 1 }), Object.defineProperty({}, "__proto__", { value: 1, enumerable: true })]) expect(disguises([o], NUM, 0), JSON.stringify(o)).toEqual([])
+    for (const o of [{}, { name: "a" }, { id: 1, map: 2 }, { length: 1, id: 2 }, Object.assign(Object.create({}), { id: 1 }), Object.defineProperty({}, "__proto__", { value: 1, enumerable: true })]) expect(disguises([o], [], NUM, 0), JSON.stringify(o)).toEqual([])
+  })
+  it("a dictionary is a function and a list by turns, and the empty one a text where the answer is a primitive", () => {
+    const [d, none] = [{ a: 1 }, {}]
+    expect([disguises([], [d], NUM, 0), disguises([], [d], LIST, 1)]).toEqual([[{ of: d, as: "function" }], [{ of: d, as: "list" }]])
+    for (const turn of [0, 1]) expect([disguises([], [none], NUM, turn), disguises([], [none], LIST, turn)]).toEqual([[{ of: none, as: "text" }], []])
+    // A list of that length has other keys, and a function has a `name`.
+    for (const of of [{ length: 3 }, { name: 1, a: 2 }]) expect(disguises([], [of], NUM, 0), JSON.stringify(of)).toEqual([])
   })
   it("a dictionary of a parameter, of a list, of an optional and under another name, each once; no `Map` and nothing typed `unknown`", () => {
     const dict: TsirType = { k: "map", key: { k: "str" }, value: NUM, plain: true }
@@ -97,6 +104,8 @@ describe("the worker hands in another kind of value and gives the record back (T
     const sized = { length: 3 }
     expect(await value("text", [sized], [{ of: sized, as: "text" }])).toBe("string3")
     expect(await value("text", [sized], [{ of: sized, as: "list" }])).toBe("object3")
+    const empty = {}
+    expect(await value("kind", [empty], [{ of: empty, as: "text" }])).toBe("stringfalse")
     const keys = { b: 1, a: 2 }
     expect(await value("entries", [keys], [{ of: keys, as: "function" }])).toBe('[["b",1],["a",2]]')
   })

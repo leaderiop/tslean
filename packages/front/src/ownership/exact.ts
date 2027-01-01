@@ -1,9 +1,10 @@
-import { addReaching, alignFunctionParams, allFields, channelTypes, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, onChannel, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, isShareable, mergesOf, metAgain, type Channel, type HandedByRow } from "@ts-lean/tsir"
+import { addReaching, alignFunctionParams, allFields, ANSWERED_BY_TYPE, channelTypes, deeper, exprParts, fieldValueType, isDateMember, isPrimitiveType, isUnknownType, iteratedElementOf, memberKindOf, onChannel, programFlows, pushAll, recordOf, recordsOf, settle, stmtParts, THROUGH, unaliased, walked, walkExpr, walkStmts, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl, type Walk, typeKey as keyOfType, forEachNode, isShareable, mergesOf, metAgain, type Channel, type HandedByRow } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf, formOfValue, readByIndex, type BuiltinFacts } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, restrictsItsOperand, valueShape, writeCallOf } from "../value-sources.ts"
 import { writtenType } from "../lower/receiver-mutation.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
 import { PROTOTYPE_KEYS } from "../prototype-keys.ts"
+import { lambdaReturns, localDefinitions, madeByProgram, returnValues } from "./made-by-program.ts"
 import { ASKED_BY, holdsNothing, kindAnswers, kindsAsked, kindsGivenUp, PLAIN_NAMES, testedBy, type KindAsked } from "./value-kind.ts"
 
 /** Exactness analysis for reflective operations (T-P3-04, spec 007 §6).
@@ -157,9 +158,6 @@ function reflectiveReads(expr: TsirExpr): readonly ReflectiveRead[] {
   return value === undefined ? [] : [{ value, deep }]
 }
 
-/** The expressions that make a list or an object by themselves. */
-const MADE_KINDS: ReadonlySet<TsirExpr["k"]> = new Set(["array", "object", "spreadUpdate", "spreadMerge"])
-
 /** Whether `expr` makes a string-keyed plain object, by an object literal of that type or by `Object.fromEntries`: each key it has is enumerable. */
 const makesPlainObject = (expr: TsirExpr): boolean => expr.k === "libCall" && formOfValue(expr.form)?.makesPlainObject === true
 
@@ -198,18 +196,6 @@ function describeValue(expr: TsirExpr): string {
       return "an element read"
     default:
       return `${/^[aeiou]/.test(expr.k) ? "an" : "a"} ${expr.k} expression`
-  }
-}
-
-/** The `return` values of a function body, lambdas excluded (a lambda's
- * return belongs to the lambda). */
-function returnValues(body: readonly TsirStmt[], out: TsirExpr[]): void {
-  for (const statement of body) {
-    if (statement.k === "return") {
-      if (statement.value !== null) out.push(statement.value)
-      continue
-    }
-    for (const part of stmtParts(statement)) if (Array.isArray(part)) returnValues(part as readonly TsirStmt[], out)
   }
 }
 
@@ -584,30 +570,6 @@ const isExactName = (expr: TsirExpr, ctx: Exactness): boolean => expr.k === "var
 
 /** `members`, with each that is asked for given to `reads` ({@link settle}). */
 const reading = (members: Members<string>, reads: (member: string) => void): Members<string> => ({ has: (member) => { reads(member); return members.has(member) } })
-
-/** The declared type of each `let` of a function, and every value that each local is given. */
-function localDefinitions(fn: TsirFunction): { readonly types: ReadonlyMap<LocalId, TsirType>; readonly defs: ReadonlyMap<LocalId, readonly TsirExpr[]> } {
-  const types = new Map<LocalId, TsirType>()
-  const defs = new Map<LocalId, TsirExpr[]>()
-  const define = (local: LocalId, value: TsirExpr): void => {
-    const known = defs.get(local)
-    if (known === undefined) defs.set(local, [value])
-    else known.push(value)
-  }
-  walkStmts(fn.body, {
-    stmt: (statement) => {
-      if (statement.k === "let") {
-        types.set(statement.id, statement.type)
-        if (statement.init !== null) define(statement.id, statement.init)
-        return
-      }
-      if (statement.k === "assign" && statement.target.k === "local") {
-        define(statement.target.local, statement.value)
-      }
-    },
-  })
-  return { types, defs }
-}
 
 /** The exact locals of one function: the greatest fixpoint of "every
  * definition (the `let` initializer and every whole-local assignment) is
@@ -1671,14 +1633,6 @@ export function resultOrigins(origins: readonly Origin[], result: TsirType, decl
   }))
 }
 
-/** The values a lambda returns. */
-function lambdaReturns(lambda: Extract<TsirExpr, { readonly k: "lambda" }>): readonly TsirExpr[] {
-  if (!Array.isArray(lambda.body)) return [lambda.body as TsirExpr]
-  const returns: TsirExpr[] = []
-  returnValues(lambda.body as readonly TsirStmt[], returns)
-  return returns
-}
-
 /** `nilKey` of a record built at an open record itself, with no flow into it: the field, and the record. */
 function nilKeyBuilt(expr: TsirExpr, decls: ReadonlyMap<string, TsirTypeDecl>): { readonly name: string; readonly record: RecordTypeDecl } | undefined {
   if (!isRecordBuild(expr)) return undefined
@@ -1978,6 +1932,7 @@ export function analyzeExactness(
   const { known, claimed: claimedKeys } = trustedKeys(program, [...flows.values()].flatMap((flow) => flow.sites), decls)
 
   const constantTypes = new Map(constants.map((c) => [String(c.id), c.type] as const))
+  const isFromProgram = madeByProgram(functions, constants, decls)
 
   /** Check every reflective read and every spread in one body, and both predicates at every flow site. */
   const checkBody = (
@@ -2097,31 +2052,13 @@ export function analyzeExactness(
     // The fields whose presence is tested, noted at the comparison, which the walk visits before its operands.
     const tests = new Set<TsirExpr>()
     const relyOnKind = (span: SourceSpan, asks: string, type: string, is: string): void => {
-      direct.push({ decl, span, note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): ${asks} is decided by the static type, so a value typed \`${type}\` is ${is} (spec 007 §6)` })
+      direct.push({ decl, span, note: `${decl} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}): ${asks} ${ANSWERED_BY_TYPE}, so a value typed \`${type}\` is ${is} (spec 007 §6)` })
     }
-    // The kind of a value that the program makes is known: of a literal, of what a built-in makes, and of a name that holds no other one.
-    // A call of Effect may give back what it is given, or what a function that it is given gives back.
-    const canGiveBack = (arg: TsirExpr): boolean => (arg.k === "lambda" ? lambdaReturns(arg).some(canGiveBack) : (arg.type.k === "fn" ? arg.type.result : arg.type).k === "lib" && !isMade(arg))
-    const madeHere = (leaf: TsirExpr): boolean => leaf.k === "libCall" && leaf.type.k === "lib" ? !leaf.args.some(canGiveBack) : MADE_KINDS.has(leaf.k) || (leaf.k === "libCall" && isFreshStorage(leaf))
-    let definitions: ReadonlyMap<LocalId, readonly TsirExpr[]> | undefined
-    const knownNames = new Map<string, boolean>()
-    const isMade = (value: TsirExpr): boolean =>
-      made(value) || flowExact(value, undefined, shallowCtx) || identitySources(value, { acrossRetyping: true }).every((leaf) => {
-        if (leaf.k !== "var") return leaf !== value && leaf.k === "call" ? isMade(leaf) : madeHere(leaf)
-        const name = String(leaf.ref)
-        const known = knownNames.get(name)
-        if (known !== undefined) return known
-        // A name that is asked for while it is looked at is no evidence of itself.
-        knownNames.set(name, false)
-        const fn = functionsById.get(decl)
-        const given = (definitions ??= fn === undefined ? new Map() : localDefinitions(fn).defs).get(name as LocalId)
-        const all = given !== undefined && given.every(isMade)
-        knownNames.set(name, all)
-        return all
-      })
-    /** Whether `each` holds for every element of the list `value`: the ones of a literal, and what the function of a `map` gives back. */
+    const isMade = (value: TsirExpr): boolean => isFromProgram(decl, value)
+    /** Whether `each` holds for every element of the list `value`: the ones of a literal, and what the function of a `map` gives back. A built-in that
+     * gives the list itself back (`fill`) may have put another element into it. */
     const holdsMade = (value: TsirExpr, each: (item: TsirExpr) => boolean): boolean =>
-      identitySources(value, { acrossRetyping: false }).every((leaf) => {
+      !followsOperandCall(value) && identitySources(value, { acrossRetyping: false }).every((leaf) => {
         if (leaf.k === "array") return leaf.items.every((item) => (item.k === "spread" ? holdsMade(item.value, each) : each(item.value)))
         const callback = leaf.k === "libCall" && builtinCallOf(leaf)?.ref.member === "map" ? leaf.args[0] : undefined
         return callback?.k === "lambda" && lambdaReturns(callback).every(each)
@@ -2229,7 +2166,7 @@ export function analyzeExactness(
     for (const ref of refs) {
       if (!relying.has(ref.id) || through.has(ref.id)) continue
       through.add(ref.id)
-      reliances.push({ decl: id, span: ref.span, note: `${id} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}) through ${ref.id}` })
+      reliances.push({ decl: id, span: ref.span, note: `${id} relies on realm assumption 6 (${REALM_ASSUMPTIONS[5]}${THROUGH}${ref.id}` })
     }
   }
   reliances.sort((a, b) => a.decl.localeCompare(b.decl) || a.span.start - b.span.start || a.note.localeCompare(b.note))

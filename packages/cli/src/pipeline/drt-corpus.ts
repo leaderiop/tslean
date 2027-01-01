@@ -5,7 +5,7 @@
 
 import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
-import { functionInputDuties, idName, programTypeTable, valueCodec } from "@ts-lean/tsir"
+import { functionInputDuties, idName, programTypeTable, restingOnKinds, valueCodec } from "@ts-lean/tsir"
 import type { Assumption, DeclaredValues, GoldenSchemaDomain, TsirFunction, TsirModule, ValueCodec } from "@ts-lean/tsir"
 import { holdsOpenObject, literalPools, loadSchema } from "@ts-lean/drt/without-runner"
 import type { DrtFunction, LiteralPools, OracleCommand, SchemaParam } from "@ts-lean/drt"
@@ -39,11 +39,12 @@ export interface CorpusView {
 
 /** The entries that say what no case may hand in: their note is read, or only their id. */
 const FUNCTION_INPUT = /^a:function-input\.(.*)\.\d+$/
-const OF_A_VALUE = /^a:(own-keys|prototype|realm\.6)\.(.*)\.\d+$/
+const OF_A_VALUE = /^a:(own-keys|prototype)\.(.*)\.\d+$/
+const OF_A_RECORD = /^a:realm\.6\./
 
 /** What a comparison with Node reads of the assumptions of a module. The others, and the words of an entry of which only the id is read, decide no case. */
 export const assumptionsOfRun = (assumptions: readonly Assumption[]): readonly Assumption[] =>
-  assumptions.flatMap((a) => (FUNCTION_INPUT.test(a.id) ? [a] : OF_A_VALUE.test(a.id) ? [{ ...a, note: "" }] : []))
+  assumptions.flatMap((a) => (FUNCTION_INPUT.test(a.id) || OF_A_RECORD.test(a.id) ? [a] : OF_A_VALUE.test(a.id) ? [{ ...a, note: "" }] : []))
 
 /** The corpus as the DRT run sees it: every function/constant with its
  * oracle entry, effect summary and TypeScript file. */
@@ -63,6 +64,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
     const at = OF_A_VALUE.exec(a.id)
     return at === null ? [] : [`${at[1]} v:${m.path}#${at[2]}`]
   })))
+  const kindsAssumed = restingOnKinds(modules)
   const others = new Set(oracle.flatMap((e) => (e.made === undefined ? [] : [e.made.member])))
   const functions = oracle.filter((e) => !others.has(e.key)).map((e): DrtFunction => {
     const key = e.made?.member ?? e.key
@@ -89,7 +91,7 @@ export function corpusFunctions(modules: readonly TsirModule[], sourceRoot: stri
       throws: e.throws,
       ...(e.callbacks === undefined ? {} : { callbacks: e.callbacks, assumes: assumedOfFunctions([key, ...(maker === undefined ? [] : [maker.id])], byId, assumed) }),
       // The worker of an Effect program makes no other kind of value, and defines no hidden key.
-      ...(e.effect !== undefined || assumedKeys.has(`realm.6 ${key}`) ? { kindsKept: true as const } : {}),
+      ...(e.effect !== undefined || kindsAssumed.has(key) ? { kindsKept: true as const } : {}),
       ...ownKeysOf([key, ...(maker === undefined ? [] : [maker.id])], assumedKeys, e.effect === undefined && holdsOpenObject(e.params, codec.types) ? (literals.get(e.module)?.strings ?? []) : undefined),
       refused: e.refused ?? (e.effect !== undefined && !runEffects ? EFFECT_NOT_WIRED : null),
       modulePath: resolve(sourceRoot, e.module),

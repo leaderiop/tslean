@@ -20,21 +20,26 @@ const LONGEST = 1000
 /** Whether nothing of an argument can be in a value of `type`: no answer has to be read back. */
 const isPlain = (type: TsirType): boolean => type.k === "num" || type.k === "str" || type.k === "bool" || type.k === "bigint" || type.k === "void" || (type.k === "option" && isPlain(type.some))
 
-/** How each of `records` is handed in where TypeScript lets a caller do so; a record with a field that is a member of every function and list stays one.
- * `turn` chooses between the kinds. */
-export function disguises(records: Iterable<object>, result: TsirType, turn: number): readonly DisguisedAs[] {
-  return [...records].flatMap((of): DisguisedAs[] => {
+/** How each of `records` and `dictionaries` is handed in where TypeScript lets a caller do so; one with a field that is a member of every function and list
+ * stays as it is. `turn` chooses between the kinds. */
+export function disguises(records: Iterable<object>, dictionaries: Iterable<object>, result: TsirType, turn: number): readonly DisguisedAs[] {
+  const isFirst = turn % 2 === 0
+  const asHolder = (of: object): readonly DisguisedAs[] => {
+    const names = Object.keys(of)
+    // A type with optional fields alone takes a value that has one of them, and no other one.
+    return names.length === 0 || Object.getPrototypeOf(of) !== Object.prototype || names.some(isBuiltInMember) ? [] : [{ of, as: isFirst ? "function" : "list" }]
+  }
+  const ofRecords = [...records].flatMap((of): readonly DisguisedAs[] => {
     const entries = Object.entries(of)
     const [only] = entries
+    if (only === undefined || entries.length !== 1 || only[0] !== "length") return asHolder(of)
     // `{ readonly length: number }` is the type of a text and of a list as they are.
-    if (only !== undefined && entries.length === 1 && only[0] === "length") {
-      const fits = typeof only[1] === "number" && Number.isInteger(only[1]) && only[1] >= 0 && only[1] <= LONGEST && !Object.is(only[1], -0)
-      return fits ? [{ of, as: turn % 2 === 0 && isPlain(result) ? "text" : "list" }] : []
-    }
-    // A type with optional fields alone takes a value that has one of them, and no other one.
-    if (entries.length === 0 || Object.getPrototypeOf(of) !== Object.prototype || entries.some(([name]) => isBuiltInMember(name))) return []
-    return [{ of, as: turn % 2 === 0 ? "function" : "list" }]
+    const fits = typeof only[1] === "number" && Number.isInteger(only[1]) && only[1] >= 0 && only[1] <= LONGEST && !Object.is(only[1], -0)
+    return fits ? [{ of, as: isFirst && isPlain(result) ? "text" : "list" }] : []
   })
+  // A `{}` has the type of a dictionary, and the empty text, which has no key either, is a `{}`.
+  const ofDictionaries = [...dictionaries].flatMap((of): readonly DisguisedAs[] => (Object.keys(of).length > 0 ? asHolder(of) : isPlain(result) ? [{ of, as: "text" }] : []))
+  return [...ofRecords, ...ofDictionaries]
 }
 
 /** The dictionaries in `args`, each once: a function and a list with the keys have that type as well. Only the parameter itself is looked at, or what a list holds. */

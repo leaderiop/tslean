@@ -1514,8 +1514,9 @@ failure, §8.1):
   keys, an Effect function and a dictionary whose values are objects.
 - **A value of another kind (T-P6-843).** In one of five cases each record among the arguments, and each dictionary that a parameter is or holds in a list, is handed in as
   a function or a list with the same fields (`other-kind`), where TypeScript gives the type to such a value. A record whose one field is `length` is a list of that length, or
-  a text where the result is a primitive. The model answers questions about the kind by the type (EL-COMP-007 §6), so an answer that depends on it is a divergence. Only where
-  the declaration, and the constructor that makes its object, have no entry `a:realm.6.<name>.<n>`: one that should have an entry and has none is found. The worker makes the value, since no copy
+  a text where the result is a primitive, and a dictionary without a key is the empty text there. The model answers questions about the kind by the type (EL-COMP-007 §6), so an answer that depends on it is a divergence. Only where
+  the declaration has no entry `a:realm.6.<name>.<n>` about a kind, its own or that of a declaration which it uses: one that should have an entry and has none is found. An entry about
+  the fields of a record alone (a first-position spread) excludes no such value, so the case is run. The worker makes the value, since no copy
   keeps a function, and gives back the record wherever the result holds it. Not for a record with a field that functions or lists have themselves, and not for a declaration that
   writes an argument or is given a function, an Effect function, and a member that is called on an object of the program.
 - **Functions that a caller hands in (T-P6-610).** A function value has no form (§7.3). For

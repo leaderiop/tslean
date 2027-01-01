@@ -4,13 +4,13 @@ import { partsDeclared, partsWithin } from "../unknown-holders.ts"
 
 /* What kind of value has a type (T-P6-843, EL-COMP-007 §6).
  *
- * The model answers `typeof o`, `Array.isArray(o)`, a truth test and `xs.flat()` by the type of the value. JavaScript asks the value, and TypeScript gives a
+ * The model answers `typeof o`, `Array.isArray(o)`, a truth test, `xs.flat()` and `xs.concat(ys)` by the type of the value. JavaScript asks the value, and TypeScript gives a
  * type to values of every kind: `{ readonly length: number }` to a text, `{ readonly id: number }` to `Object.assign([1], { id: 1 })`. So the type is no
  * answer by itself. Where an ordinary text, number, list or function has the type as it is, the question is refused. Where one has it only after something
  * was added to it, the answer is assumed at the question. */
 
 /** What is asked of a value. */
-export type KindQuestion = "typeof" | "isArray" | "truth" | "flat"
+export type KindQuestion = "typeof" | "isArray" | "truth" | "flat" | "concat"
 
 export interface KindAsked {
   readonly value: TsirExpr
@@ -19,7 +19,7 @@ export interface KindAsked {
   readonly comparedWith?: string
 }
 
-export const ASKED_BY: Readonly<Record<KindQuestion, string>> = { typeof: "`typeof`", isArray: "`Array.isArray`", truth: "a truth test", flat: "`flat`" }
+export const ASKED_BY: Readonly<Record<KindQuestion, string>> = { typeof: "`typeof`", isArray: "`Array.isArray`", truth: "a truth test", flat: "`flat`", concat: "`concat`" }
 
 /** One value of each kind that is no ordinary object, as the program gets it without doing anything to it. */
 const PLAIN = { text: "", number: 0, boolean: false, bigint: 0n, list: [], function: () => undefined, symbol: Symbol() } as const
@@ -33,6 +33,7 @@ const TYPEOF: Readonly<Record<PlainKind, string>> = { text: "string", number: "n
 const OTHER_ANSWER: Readonly<Record<KindQuestion, readonly PlainKind[]>> = {
   typeof: ["text", "number", "boolean", "bigint", "function", "symbol"],
   isArray: ["list"],
+  concat: ["list"],
   truth: ["text", "number", "boolean", "bigint"],
   // It asks the elements.
   flat: [],
@@ -55,11 +56,15 @@ export function kindsAsked(expr: TsirExpr): readonly KindAsked[] {
     case "spreadMerge":
       return testsOf(expr.sources)
     case "libCall":
-      return builtinCallOf(expr)?.ref.member === "flat" && expr.receiver !== null ? [{ value: expr.receiver, asks: "flat" }] : []
+      return expr.receiver === null ? [] : asksOfMember(builtinCallOf(expr)?.ref.member, expr.receiver, expr.args)
     default:
       return []
   }
 }
+/** `concat` asks the list itself as well as each argument: it takes the elements of a list, and any other value as one element (IsConcatSpreadable, ECMA-262
+ * §23.1.3.2.1). */
+const asksOfMember = (member: string | undefined, receiver: TsirExpr, args: readonly TsirExpr[]): KindAsked[] =>
+  member === "flat" ? [{ value: receiver, asks: "flat" }] : member === "concat" ? [receiver, ...args].map((value) => ({ value, asks: "concat" })) : []
 const testsOf = (sources: readonly ObjectSource[]): KindAsked[] => sources.flatMap((source) => (source.k === "when" ? [...tested(source.test), ...testsOf(source.then), ...testsOf(source.else)] : []))
 
 /** The values whose truth a statement asks. */
@@ -114,7 +119,7 @@ export type KindAnswer =
   | { readonly k: "assumed"; readonly type: TsirType; readonly is: string }
 
 const AS_RECORD = "an object record, never an array, a function, a `Date` or a primitive that holds its fields"
-const AS_DICTIONARY = "a plain object, never an array or a function that has its keys"
+const AS_DICTIONARY = "a plain object, never an array, a function or a primitive that has its keys"
 const AS_LIST = "an array, never a function or another object that has the members of one"
 const AS_OF_LIBRARY = "an object, never an array or a function that was given its members"
 const AS_COLLECTION = "an object, never an array or a function that has its members"
@@ -145,13 +150,15 @@ export function kindAnswers(type: TsirType, question: Omit<KindAsked, "value">, 
       const of = allFields(record).length === 0 && kinds.includes("function") ? "function" : kinds[0]
       if (of !== undefined) return [{ k: "refused", of, record }]
     }
-    // Every primitive is a `{}`, and a `{}` has any type whose fields are all optional. No other one gets to a primitive without a cast.
+    // Every primitive is a `{}`, and a `{}` has any type whose fields are all optional. A type with a field that has to be there is given to no such value
+    // without a cast.
     return others.length === 0 || (ofPrimitives && records.every((record) => allFields(record).some((field) => !field.optional))) ? [] : assumed(AS_RECORD)
   }
+  // A `{}` has the type of every dictionary too.
+  if (own.k === "map" && own.plain === true) return others.length === 0 ? [] : assumed(AS_DICTIONARY)
   if (ofPrimitives) return []
   switch (own.k) {
     case "map":
-      return assumed(own.plain === true ? AS_DICTIONARY : AS_COLLECTION)
     case "set":
       return assumed(AS_COLLECTION)
     case "array":

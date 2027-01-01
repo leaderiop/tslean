@@ -825,12 +825,13 @@ A conversion into the record member follows *Widening*: the record's missing opt
 exact there. A cast of the union to its own record (`x as Options`) is the ASSUMED projection of any `as` cast: a value of
 another member is a model failure.
 
-*The kind of a value (T-P6-843).* The model answers four questions by the type of the value, where Node asks the value: `typeof x`, `Array.isArray(x)`, a
-truth test (`if`, `?:`, `!`, `&&`, `||`, the condition of a loop or of a conditional spread) and `xs.flat()`, which asks each element whether it is a list. TypeScript
+*The kind of a value (T-P6-843).* The model answers five questions by the type of the value, where Node asks the value: `typeof x`, `Array.isArray(x)`, a
+truth test (`if`, `?:`, `!`, `&&`, `||`, the condition of a loop or of a conditional spread), `xs.flat()`, which asks each element whether it is a list, and `xs.concat(ys)`, which asks `xs` and `ys` (IsConcatSpreadable, ECMA-262 §23.1.3.2.1). TypeScript
 gives a type to every value with its members, so the type is no answer by itself. It takes without a cast
 
 - a text for `{ readonly length: number }`, a number for `{ toFixed(digits?: number): string }`, a symbol for `{ readonly description: string | undefined }`, a function for `{ readonly name: string }` and for `object`, a list for `{ readonly length: number }` and for `object`: as they are;
 - a function or a list for any record, class without a private member, tagged union or dictionary, once the fields were added: `Object.assign(() => 0, { id: 1 })` for `{ readonly id: number }`, `Object.assign([1], d)` for the type of a dictionary `d`;
+- a primitive for a dictionary and for a record whose fields are all optional, by way of a `{}`: `const zero: {} = 0`, and then `const d: { readonly [key: string]: number } = zero`;
 - a function that has every member of a list, a tuple, a `ReadonlyMap` or a `ReadonlySet` for that type, or that was given the members of an `Option` or an `Effect`: `Object.assign(() => 0, Option.some(1))`.
 
 So each question is judged at its place, by the type of what it asks; each member of a union is asked apart, and `undefined` and `null` are left out.
@@ -843,11 +844,22 @@ union with `string`, `number`, `boolean` or `bigint` itself, each value of that 
    `object` and `{}` are one record in the TSIR, so a truth test of an `object` is refused with that of a `{}`.
 2. Any other record, a dictionary, a list, a tuple, a `Map`, a `Set` and a type of Effect: a **located reliance** `a:realm.6.<name>.<n>` at the question, which says what the value is: "an
    object record, never an array, a function, a `Date` or a primitive that holds its fields", and the like for the others. A truth test, and a comparison of `typeof` with the name of a
-   primitive, rely on it only where every field is optional: a `{}` may be a primitive, and it has such a type.
-3. Nothing where the program makes the value: a literal, what a built-in makes (`[...xs].sort()`, `s.split(",")`), and a name all of whose values are made
-   so. No other kind of value gets into such a type inside the program: each of those flows is refused (*Non-record values*), and so are `Object.assign` on a function or a list (`TSL-E230`) and the boxed primitives (`TSL-E205`).
+   primitive, rely on it only for a dictionary and where every field of the record is optional: a `{}` may be a primitive, and it has such a type.
+3. Nothing where the program makes the value. Each expression that can give the value has to be one of these; what is none of them comes from outside:
+   - a literal of a list or an object, also one with a spread, and `undefined` or `null`;
+   - a call of a built-in that makes its value (`s.split(",")`, `xs.map(f)`), or that gives one of these back (`[...xs].sort()`);
+   - a call of a function of the program each of whose `return`s gives one of these, a constructor among them;
+   - a constant of the program, and a name that a `let` or a `const` declares, when every value that it is given is one of these. A parameter and the variable of a `for…of` are no such name,
+     also where the program assigns to them later, and neither is what a default value or a pattern reads from another object;
+   - of a type of Effect, a call that is given no value of such a type but these.
 
-A function type relies on nothing: TypeScript gives it to functions alone.
+   It does not matter who has had the value in between: nothing makes an array, a function or a primitive of an object that is there. (`Object.hasOwn` asks for the keys, which other
+   code can change, so the object may not be handed out at all: R-Exact.) Of the elements that `flat` asks for, a literal and `map` say what they are; a list with a name, or one that `fill` has
+   written, does not. No other kind of value gets into such a type inside the program: each of those flows is refused (*Non-record values*), and so are `Object.assign` on a function or a list (`TSL-E230`) and the boxed primitives (`TSL-E205`).
+
+A function type relies on nothing: TypeScript gives it to functions alone. `flatMap` asks what its function gives back, `flat` with a depth asks further down, `concat` with several arguments
+or with one element asks each of them, and `some`, `every`, `filter`, `find` and their like ask for the truth of what their function gives back: none of these has a model where the kind of a
+value decides, so a theorem says nothing about the answer and there is no entry. A model of one has to bring it.
 
 *A value that becomes an `unknown`.* The model makes the `unknown` of a list or a dictionary by its type, and every later question gets that answer: with
 `isList = (v: unknown) => Array.isArray(v)`, `isList(d)` is `false` for each dictionary `d`. So the place where a list or a dictionary that a caller gave becomes an `unknown`, by itself or inside another value, has the

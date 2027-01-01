@@ -16,6 +16,11 @@ export const ofAlias = (key: string): boolean => { const counts: Counts = { a: 1
 export const ofPassed = (key: string): boolean => { const counts: Counts = { a: 1 }; return Object.hasOwn(counts, key) && read(counts) === 1 }
 export const ofKept = (key: string): { readonly counts: Counts } => { const counts: Counts = { a: 1 }; return Object.hasOwn(counts, key) ? { counts } : { counts: {} } }
 export const ofReassigned = (given: Counts, key: string): boolean => { let counts: Counts = { a: 1 }; if (key === "b") counts = given; return Object.hasOwn(counts, key) }
+/* A parameter and the variable of a loop have a value from outside, whatever is assigned to them later (T-P6-843). */
+export const ofParameterWritten = (counts: Counts, key: string): boolean => { if (key === "b") counts = { a: 1 }; return Object.hasOwn(counts, key) }
+export const ofLoopWritten = (all: readonly Counts[], key: string): number => { let n = 0; for (let counts of all) { if (Object.hasOwn(counts, key)) n += 1; counts = { a: 1 } } return n }
+/* The code of a caller can define a key that is not enumerable. */
+export const ofHandedOut = (f: (counts: Counts) => number, key: string): boolean => { const counts: Counts = { a: 1 }; return f(counts) > 0 && Object.hasOwn(counts, key) }
 export const ofGivenConstant = (key: string): boolean => Object.hasOwn(GIVEN, key)
 export const ofResult = (key: string): boolean => Object.hasOwn(made(), key)
 export const ofCast = (key: string): boolean => Object.hasOwn({ a: 1 } as Counts, key)

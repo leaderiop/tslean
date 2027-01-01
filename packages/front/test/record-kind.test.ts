@@ -1,8 +1,9 @@
-import type { DeclTable, TsirType } from "@ts-lean/tsir"
+import type { DeclTable, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { beforeEach, describe, expect, it } from "vitest"
 import { Effect, Option } from "effect"
 import * as effect from "./fixtures/record-kind/effect.ts"
 import * as input from "./fixtures/record-kind/input.ts"
+import * as noWay from "./fixtures/record-kind/no-way.ts"
 import { describeType } from "../src/ownership/exact.ts"
 import { kindsGivenUp } from "../src/ownership/value-kind.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
@@ -41,6 +42,12 @@ const asFunction = <T extends object>(like: T): (() => number) & T => new Proxy(
 const anything = (value: {}): {} => value
 const pair: readonly [number, number] = [1, 2]
 const numbers: readonly number[] = []
+const someNumbers: readonly number[] = [1, 2]
+/** A `{}` has the type of a dictionary, and zero is a `{}`. */
+const zero: {} = 0
+const zeroKeyed: input.Dict = zero
+const text: {} = "a"
+const textKeyed: input.Dict = text
 
 type Name = keyof typeof input
 /** The function, the call, what Node answers and what the model answers. */
@@ -100,6 +107,31 @@ const assumed: readonly (readonly [name: Name, node: () => unknown, answer: unkn
   ["assumedKindOfMaybeDescribed", () => input.assumedKindOfMaybeDescribed(Object.assign(() => 0, { description: "a" })), "function", "object"],
   ["assumedCast", () => input.assumedCast(Object.assign(() => 0, variant)), "function", "object"],
   ["assumedGivenListOrText", () => input.assumedGivenListOrText(asFunction<readonly string[]>([])), "function", "object"],
+  ["assumedParameterWritten", () => input.assumedParameterWritten(list, false), true, false],
+  ["assumedLoopWritten", () => input.assumedLoopWritten([list]), 1, 0],
+  ["assumedLetLater", () => input.assumedLetLater(list, false), true, false],
+  ["assumedForInit", () => input.assumedForInit(list), 1, 0],
+  ["assumedForUpdate", () => input.assumedForUpdate(list), 1, 0],
+  ["assumedCatch", () => input.assumedCatch(list), true, false],
+  ["assumedFinally", () => input.assumedFinally(list), true, false],
+  ["assumedCase", () => input.assumedCase(list, "a"), true, false],
+  ["assumedChain", () => input.assumedChain(list), true, false],
+  ["assumedAbsentAssigned", () => input.assumedAbsentAssigned(list), true, false],
+  ["assumedAndAssigned", () => input.assumedAndAssigned(list), true, false],
+  ["assumedDefault", () => input.assumedDefault(list), true, false],
+  ["assumedFieldDefault", () => input.assumedFieldDefault({ of: list }), true, false],
+  ["assumedItemDefault", () => input.assumedItemDefault([list]), true, false],
+  ["assumedCall", () => input.assumedCall(list), true, false],
+  ["assumedCallOfGiven", () => input.assumedCallOfGiven(() => list), true, false],
+  ["assumedFilled", () => input.assumedFilled(Object.assign([1, 2], { id: 1 })), 2, 1],
+  ["assumedSortedOf", () => input.assumedSortedOf([asFunction(someNumbers)]), 1, 2],
+  ["assumedConcatOf", () => input.assumedConcatOf(asFunction(someNumbers)), 3, 4],
+  ["assumedConcatWith", () => input.assumedConcatWith(asFunction(someNumbers)), 3, 4],
+  ["assumedTruthOfDict", () => input.assumedTruthOfDict(zeroKeyed), 2, 1],
+  ["assumedNotDict", () => input.assumedNotDict(zeroKeyed), true, false],
+  ["assumedTruthOfMaybeDict", () => input.assumedTruthOfMaybeDict(zeroKeyed), 2, 1],
+  ["assumedDictIsText", () => input.assumedDictIsText(textKeyed), true, false],
+  ["assumedGivenPrimitive", () => input.assumedGivenPrimitive(zeroKeyed), "number", "object"],
 ]
 
 const refused: readonly (readonly [name: Name, node: () => unknown, answer: unknown, kind: string])[] = [
@@ -133,6 +165,53 @@ const refused: readonly (readonly [name: Name, node: () => unknown, answer: unkn
   ["refusedTextOrSized", () => input.refusedTextOrSized(""), "string", "a text"],
 ]
 
+/** What each expression of the TSIR gives, and a function of the fixture for it: a value from outside (`assumed…`) or one of the program (`known…`). A
+ * text says why no value of a record type comes from it. The table is total, so a new kind of expression has to be looked at. */
+const PRIMITIVE = "it gives a primitive"
+const GIVES: Readonly<Record<TsirExpr["k"], readonly Name[] | string>> = {
+  lit: PRIMITIVE,
+  num: PRIMITIVE,
+  strConcat: PRIMITIVE,
+  eq: PRIMITIVE,
+  rel: PRIMITIVE,
+  not: PRIMITIVE,
+  typeTest: PRIMITIVE,
+  lambda: "it gives a function, which has no record type of the program without a cast",
+  libConst: ["knownAbsentFirst"],
+  var: ["assumedListOfRecord", "assumedParameterWritten", "assumedLoopWritten", "knownLiteral", "knownConstant"],
+  field: ["assumedField", "assumedHeld"],
+  index: ["assumedElement"],
+  call: ["assumedCall", "assumedCallOfGiven", "knownResult", "knownAgain", "knownNew"],
+  libCall: ["assumedFilled", "assumedSortedOf", "knownSorted", "knownGivenSplit", "knownFlat"],
+  extCall: ["assumedAt"],
+  logic: ["assumedAbsentAssigned", "assumedAndAssigned"],
+  cond: ["assumedOneWay", "knownBothWays"],
+  object: ["knownLiteral"],
+  spreadUpdate: ["knownCopy"],
+  spreadMerge: ["knownCopy"],
+  array: ["knownGivenLiteral"],
+  assumeCast: ["assumedCast", "knownCast"],
+  yieldStar: "`assumedKindOfYielded` of the other file",
+}
+/** What each statement gives a name. */
+const NO_VALUE = "it gives no name a value"
+const BINDS: Readonly<Record<TsirStmt["k"], readonly Name[] | string>> = {
+  let: ["assumedOneWay", "assumedLetLater", "assumedFieldDefault", "assumedItemDefault", "knownLiteral", "knownLetLater"],
+  assign: ["assumedParameterWritten", "assumedWritten", "assumedChain", "assumedAbsentAssigned", "assumedAndAssigned"],
+  forOf: ["assumedLoopWritten"],
+  loop: ["assumedForInit", "assumedForUpdate"],
+  switch: ["assumedCase"],
+  if: ["assumedLetLater", "knownLetLater"],
+  // What a `catch` binds is an `unknown`, which holds its kind.
+  try: ["assumedCatch", "assumedFinally"],
+  genBlock: "`assumedKindOfYielded` of the other file",
+  expr: NO_VALUE,
+  break: NO_VALUE,
+  continue: NO_VALUE,
+  return: NO_VALUE,
+  throw: NO_VALUE,
+}
+
 describe("the kind of a value that a caller gives (T-P6-843)", () => {
   it.each(assumed)("%s: Node and the model differ, and the theorem has the entry that excludes the value", (name, node, answer, model) => {
     expect(node()).toEqual(answer)
@@ -151,9 +230,35 @@ describe("the kind of a value that a caller gives (T-P6-843)", () => {
   it("every function of the fixture that is assumed or refused stands in a row", () => {
     const rows = new Set<string>([...assumed, ...refused].map(([name]) => name))
     // A primitive gets to a type with optional fields alone only through a `{}`, and no function asks what is in the rows.
-    const others = ["assumedTruth", "assumedGivenRows", "assumedOrOfRecords", "assumedListOfLetter"]
+    const others = ["assumedHeld", "assumedTruth", "assumedGivenRows", "assumedOrOfRecords", "assumedListOfLetter"]
     expect(Object.keys(input).filter((name) => /^(?:assumed|refused)/.test(name) && !rows.has(name)).sort()).toEqual([...others].sort())
     for (const name of others) expect(entries(name).length, name).toBeGreaterThan(0)
+  })
+  it("each way in which the TSIR gives a value has a function that uses it, and each other form of TypeScript is refused", () => {
+    const named = [...Object.values(GIVES), ...Object.values(BINDS)].flatMap((of) => (typeof of === "string" ? [] : of))
+    for (const name of named) expect([name, entries(name).length > 0]).toEqual([name, name.startsWith("assumed") || name === "knownCopy"])
+    expect(Object.fromEntries(Object.keys(noWay).map((name) => [name, outcome(name, "no-way.ts")]))).toEqual({
+      loopOfName: ["refused", ["TSL-E230"]],
+      lambdaParameter: ["refused", ["TSL-E230"]],
+      fieldPattern: ["refused", ["TSL-E215"]],
+      listPattern: ["refused", ["TSL-E215"]],
+      restOfFields: ["refused", ["TSL-E230"]],
+      defaultInParameter: ["refused", ["TSL-E230"]],
+      writtenByClosure: ["refused", ["TSL-E302"]],
+      setCurrent: ["refused", ["TSL-E215"]],
+      moduleVariable: ["refused", ["TSL-E217"]],
+      calledAtOnce: ["refused", ["TSL-E213"]],
+      frozen: ["refused", ["TSL-E313"]],
+      assignedInto: ["refused", ["TSL-E214"]],
+      castThroughUnknown: ["refused", ["TSL-E101"]],
+    })
+  })
+  it("a value that the program has handed out keeps its kind, whatever the code of a caller does to it", () => {
+    const changed = (o: input.HasId): number => {
+      Object.setPrototypeOf(o, Array.prototype)
+      return Object.defineProperty(o, "length", { value: 0 }).id
+    }
+    expect([input.knownHandedOut(changed), entries("knownHandedOut")]).toEqual([false, []])
   })
   it("no entry and no refusal where the program makes the value, or nothing rests on its kind", () => {
     const known = Object.keys(input).filter((name) => name.startsWith("known"))
@@ -175,13 +280,13 @@ describe("the kind of a value that a caller gives (T-P6-843)", () => {
     const says = (name: string) => entries(name).map((note) => note.replace(/^.*?\): /, ""))
     const by = "is decided by the static type, so a value typed"
     expect(says("assumedKindOfRecord")).toEqual([`\`typeof\` ${by} \`HasId\` is an object record, never an array, a function, a \`Date\` or a primitive that holds its fields (spec 007 §6)`])
-    expect(says("assumedListOfDict")).toEqual([`\`Array.isArray\` ${by} \`{ [key: string]: number }\` is a plain object, never an array or a function that has its keys (spec 007 §6)`])
+    expect(says("assumedListOfDict")).toEqual([`\`Array.isArray\` ${by} \`{ [key: string]: number }\` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)`])
     expect(says("assumedKindOfTuple")).toEqual([`\`typeof\` ${by} \`[number, number]\` is an array, never a function or another object that has the members of one (spec 007 §6)`])
     expect(says("assumedKindOfUnknowns")).toEqual([`\`typeof\` ${by} \`unknown[]\` is an array, never a function or another object that has the members of one (spec 007 §6)`])
     expect(says("assumedKindOfMap")).toEqual([`\`typeof\` ${by} \`Map<string, number>\` is an object, never an array or a function that has its members (spec 007 §6)`])
     expect(says("assumedKindOfOption")).toEqual([`\`typeof\` ${by} \`Option<number>\` is an object, never an array or a function that was given its members (spec 007 §6)`])
     expect(says("assumedTruth")).toEqual([`a truth test ${by} \`Maybe\` is an object record, never an array, a function, a \`Date\` or a primitive that holds its fields (spec 007 §6)`])
-    expect(says("assumedGivenDict")).toEqual([`what an \`unknown\` holds ${by} \`{ [key: string]: number }\` is a plain object, never an array or a function that has its keys (spec 007 §6)`])
+    expect(says("assumedGivenDict")).toEqual([`what an \`unknown\` holds ${by} \`{ [key: string]: number }\` is a plain object, never an array, a function or a primitive that has its keys (spec 007 §6)`])
     // The list stays a list; each of its elements becomes an `unknown`.
     expect(says("assumedGivenDeep")).toEqual(says("assumedGivenDict"))
     expect(says("assumedGivenRows").map((note) => note.replace(/^.*value typed (`.*?`).*$/, "$1")).sort()).toEqual(["`{ [key: string]: number }[][]`", "`{ [key: string]: number }[]`", "`{ [key: string]: number }`"].sort())

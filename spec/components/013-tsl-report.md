@@ -1296,7 +1296,7 @@ one `external` assumption, `a:own-keys.<name>.<n>`, for each value from outside 
 `in` or a read by key finds is in `a:prototype.<name>.<n>`. EL-COMP-007 §10 (*Own keys that the model does not hold*) has the rule. Differential testing gives such
 values to each declaration that has no such entry (EL-COMP-009 §8.7), so a missing one shows.
 
-**The kind of a value (T-P6-843).** `typeof`, `Array.isArray`, a truth test and `flat` are answered by the type of the value, and so is every question about an `unknown` that a list or a dictionary
+**The kind of a value (T-P6-843).** `typeof`, `Array.isArray`, a truth test, `flat` and `concat` are answered by the type of the value, and so is every question about an `unknown` that a list or a dictionary
 became. The front end records `a:realm.6.<name>.<n>` at each such place where the value comes from a caller; EL-COMP-007 §6 (*The kind of a value*) has the rule. Differential testing gives a function, a list or a text
 to each declaration that has no such entry (EL-COMP-009 §8.7), so a missing one shows.
 

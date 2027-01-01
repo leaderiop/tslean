@@ -836,7 +836,7 @@ function disguise(args, disguised) {
   const like = (v) => (Array.isArray(v) ? [] : v instanceof Map ? new Map() : v instanceof Set ? new Set() : Object.create(Object.getPrototypeOf(v)))
   const given = copier(new Map(), (v) => {
     const as = kinds.get(v)
-    const stands = as === undefined ? like(v) : as === "text" ? "x".repeat(v.length) : as === "function" ? () => undefined : []
+    const stands = as === undefined ? like(v) : as === "text" ? "x".repeat(v.length ?? 0) : as === "function" ? () => undefined : []
     if (as !== undefined && as !== "text") real.set(stands, v)
     return stands
   }, holds)

@@ -113,7 +113,7 @@ export function calledWith(fn: Pick<DrtFunction, "params" | "mutatesParams" | "n
   // What a function that is handed in gets and keeps is not read back, nor is what a call writes or an object of the program holds.
   const asOther = !asRequested && fn.kindsKept !== true && c.index % 5 === 2 && fn.made === undefined && (fn.callbacks ?? []).length === 0 && fn.mutatesParams.length === 0
   // A function or a list that stands for a dictionary has hidden keys of its own.
-  const disguised = asOther ? disguises([...records.keys(), ...(fn.hiddenNames === undefined ? [] : dictionariesIn(args, fn.params, codec.types))], fn.result, Math.floor(c.index / 5)) : []
+  const disguised = asOther ? disguises(records.keys(), fn.hiddenNames === undefined ? [] : dictionariesIn(args, fn.params, codec.types), fn.result, Math.floor(c.index / 5)) : []
   return { args, ...(hidden.length > 0 ? { hidden } : {}), ...(disguised.length > 0 ? { disguised } : {}), situations: [...(disguised.length > 0 ? ["other-kind" as const] : []), ...(hidden.length > 0 ? ["hidden-key" as const] : []), ...(listed ? ["list-with-keys" as const] : []), ...(shared ? ["aliases" as const] : []), ...callbackSituations(fn, args, c.index), ...(self !== undefined ? ["fields-filled" as const] : fn.name.includes(".") ? ["class-member" as const] : []), ...(turned.length > 0 ? ["key-order" as const] : []), ...([...records.values()].some(({ open }) => open) ? ["untagged-union" as const] : [])] }
 }
 

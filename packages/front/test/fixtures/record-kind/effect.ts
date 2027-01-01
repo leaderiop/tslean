@@ -13,9 +13,14 @@ const twice = (n: number): Effect.Effect<number> => Effect.succeed(n * 2)
 export const knownKindOfNext = (n: number): string => typeof Effect.flatMap(Effect.succeed(n), (m) => Effect.succeed(m))
 /** What `f` gives back is a caller's. */
 export const assumedKindOfGiven = (f: (n: number) => Effect.Effect<number>): string => typeof Effect.flatMap(Effect.succeed(1), f)
-/** What a function of the program gives back is not followed for a type of Effect: an entry more than it needs. */
-export const assumedKindOfTwice = (n: number): string => typeof Effect.flatMap(twice(n), (m) => twice(m))
+/** What a function of the program gives back is followed. */
+export const knownKindOfTwice = (n: number): string => typeof Effect.flatMap(twice(n), (m) => twice(m))
 export const knownKindOfSucceed = (n: number): string => {
   const e = Effect.succeed(n)
   return typeof e
 }
+/** A value that a `yield*` gives is the one that the other computation holds. */
+export const assumedKindOfYielded = (o: Effect.Effect<{ readonly id: number }>) => Effect.gen(function* () {
+  const held = yield* o
+  return typeof held
+})

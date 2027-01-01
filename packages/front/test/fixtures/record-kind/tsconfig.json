@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["effect.ts", "input.ts"]
+  "include": ["*.ts"]
 }

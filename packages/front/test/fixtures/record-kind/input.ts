@@ -230,3 +230,126 @@ export const knownCopy = (o: HasId): string => {
   const q: HasId = { ...o }
   return typeof q
 }
+
+// Each way in which a name or an expression gets a value (`GIVES` in the test): one that is not the program's own is enough.
+export const assumedParameterWritten = (o: HasId, b: boolean): boolean => {
+  if (b) o = { id: 1 }
+  return Array.isArray(o)
+}
+export const assumedLoopWritten = (os: readonly HasId[]): number => {
+  let n = 0
+  for (let o of os) {
+    if (Array.isArray(o)) n += 1
+    o = { id: 1 }
+  }
+  return n
+}
+export const assumedLetLater = (o: HasId, b: boolean): boolean => {
+  let q: HasId
+  if (b) q = { id: 1 }
+  else q = o
+  return Array.isArray(q)
+}
+export const assumedForInit = (o: HasId): number => {
+  let n = 0
+  for (let q = o, i = 0; i < 2; q = { id: 1 }, i++) if (Array.isArray(q)) n += 1
+  return n
+}
+export const assumedForUpdate = (o: HasId): number => {
+  let n = 0
+  let q: HasId = { id: 1 }
+  for (let i = 0; i < 2; q = o, i++) if (Array.isArray(q)) n += 1
+  return n
+}
+export const assumedCatch = (o: HasId): boolean => {
+  let q: HasId = { id: 1 }
+  try {
+    throw new Error("a")
+  } catch {
+    q = o
+  }
+  return Array.isArray(q)
+}
+export const assumedFinally = (o: HasId): boolean => {
+  let q: HasId = { id: 1 }
+  try {
+    q = { id: 2 }
+  } finally {
+    q = o
+  }
+  return Array.isArray(q)
+}
+export const assumedCase = (o: HasId, k: string): boolean => {
+  let q: HasId
+  switch (k) {
+    case "a": q = o; break
+    default: q = { id: 1 }
+  }
+  return Array.isArray(q)
+}
+export const assumedChain = (o: HasId): boolean => {
+  let q: HasId = { id: 1 }
+  let r: HasId = { id: 2 }
+  q = r = o
+  return Array.isArray(q) && r.id === q.id
+}
+export const assumedAbsentAssigned = (o: HasId | undefined): boolean => {
+  let q: HasId | undefined = o
+  q ??= { id: 1 }
+  return Array.isArray(q)
+}
+export const assumedAndAssigned = (o: HasId): boolean => {
+  let q: HasId | undefined = { id: 1 }
+  q &&= o
+  return Array.isArray(q)
+}
+export const assumedDefault = (o: HasId = { id: 1 }): boolean => Array.isArray(o)
+export const assumedFieldDefault = (o: { readonly of?: HasId }): boolean => {
+  const { of = { id: 1 } } = o
+  return Array.isArray(of)
+}
+export const assumedItemDefault = (os: readonly HasId[]): boolean => {
+  const [first = { id: 1 }] = os
+  return Array.isArray(first)
+}
+const itself = (o: HasId): HasId => o
+export const assumedCall = (o: HasId): boolean => Array.isArray(itself(o))
+export const assumedCallOfGiven = (f: () => HasId): boolean => Array.isArray(f())
+const HELD: { readonly of: HasId } = { of: { id: 1 } }
+/** What is in an object is not followed: an entry more than it needs. */
+export const assumedHeld = (): boolean => Array.isArray(HELD.of)
+export const assumedFilled = (o: HasId): number => [{ id: 1 }].fill(o).flat().length
+export const assumedSortedOf = (os: readonly (readonly number[])[]): number => os.toSorted().flat().length
+export const knownLetLater = (b: boolean): boolean => {
+  let q: HasId
+  if (b) q = { id: 1 }
+  else q = { id: 2 }
+  return Array.isArray(q)
+}
+export const knownAbsentFirst = (b: boolean): string => {
+  let q: HasId | undefined = undefined
+  if (b) q = { id: 1 }
+  return typeof q
+}
+const down = (n: number): HasId => (n > 0 ? down(n - 1) : { id: 0 })
+export const knownAgain = (n: number): boolean => Array.isArray(down(n))
+export const knownNew = (x: number): boolean => Array.isArray(new Point(x))
+// Nothing makes another kind of a value that is there: not the code that it was handed to.
+export const knownHandedOut = (f: (o: HasId) => number): boolean => {
+  const o: HasId = { id: 1 }
+  return f(o) > 0 && Array.isArray(o)
+}
+
+// `concat` asks the list and each argument whether it is a list.
+export const assumedConcatOf = (a: readonly number[]): number => a.concat([1, 2]).length
+export const assumedConcatWith = (b: readonly number[]): number => [1, 2].concat(b).length
+export const knownConcat = (n: number): number => [n].concat([n, n]).length
+
+// `const zero: {} = 0` and then `const d: Dict = zero`: a primitive has the type of a dictionary.
+export const assumedTruthOfDict = (o: Dict): number => (o ? 1 : 2)
+export const assumedNotDict = (o: Dict): boolean => !o
+export const assumedTruthOfMaybeDict = (o: Dict | undefined): number => (o ? 1 : 2)
+export const assumedDictIsText = (o: Dict): boolean => typeof o === "string"
+export const assumedGivenPrimitive = (o: Dict): string => kindOf(o)
+export const knownDictIsAbsent = (o: Dict | undefined): boolean => typeof o === "undefined"
+export const knownTruthOfMap = (o: ReadonlyMap<string, number> | undefined): number => (o ? 1 : 2)
