@@ -925,6 +925,28 @@ export const isOfEffect = (adapter: CheckerAdapter, path: string): boolean => go
  * (T-P6-803). */
 export const isModelledType = (adapter: CheckerAdapter, path: string, name: string): boolean => MODELLED.get(governedModuleAt(adapter, path) ?? "")?.includes(name) === true
 
+/** The one member that Effect declares in its `Brand`. No value has it. */
+const BRAND_KEY = "~effect/Brand"
+
+/** The property marks a brand of Effect. The key decides and the name `Brand` does not: a copy of the package can declare more members there, and
+ * those say something of a value (T-P6-807). */
+export const isBrandMark = (adapter: CheckerAdapter, property: SymbolRef): boolean =>
+  adapter.symbolName(property) === BRAND_KEY && adapter.declarationPaths(property).some((path) => isOfEffect(adapter, path))
+
+/** The refusal of an intersection with a type of a release of Effect that is out of range, or with one that has its members from there. */
+export function refuseUngovernedMember(ctx: TypeMapContext, members: readonly CheckerType[], at: Node): Diagnostic | undefined {
+  for (const member of members) {
+    if (!ctx.adapter.typeFacts(member).has("object")) continue
+    const type = factsOf(ctx.adapter, member).ungoverned
+    if (type !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(`the type ${type.name}`, type.found))
+    for (const property of certain(() => ctx.adapter.properties(member))) {
+      const found = ungovernedEffectOfSymbol(ctx.adapter, property)
+      if (found !== undefined) return typeRefusal(ctx, "TSL-E408", at, ungovernedDetail(`the member ${ctx.adapter.symbolName(property)}`, found))
+    }
+  }
+  return undefined
+}
+
 /** The `Result` or the `Option` a union is, given by its members without the nils: exactly the two members `effect` declares for it,
  * of the same channels. The members decide it, never the name the type is reached by: the checker gives the union the alias
  * that named it last (`type OS = Option.Option<string>` is `OS`, and `OS | undefined` is no alias). */

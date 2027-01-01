@@ -8,7 +8,7 @@ import { refuse } from "../diagnostics.ts"
 import { anyFrom } from "../form-names.ts"
 import { spanOf } from "../span.ts"
 import { accessorRefusal } from "../ownership/realm.ts"
-import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion } from "../adapters/effect-types.ts"
+import { dataClassOfType, effectUnionOf, mapEffectType, mapEffectUnion, refuseUngovernedMember } from "../adapters/effect-types.ts"
 import { caches, checkpointTypeMap, declaredSince, declareType, isOfAnotherModule, mapType, noteClassMember, noteDeclSite, noteReusedSites, rollbackTypeMap } from "./context.ts"
 import { mappedOnce } from "./mapped-once.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
@@ -1295,6 +1295,8 @@ export function mapIntersection(
   depth: number,
   whole: CheckerType | undefined,
 ): TsirType | Diagnostic {
+  const ungoverned = refuseUngovernedMember(ctx, members, at)
+  if (ungoverned !== undefined) return ungoverned
   if (members.some((m) => !ctx.adapter.typeFacts(m).has("object"))) {
     // A nominal brand on a string is its base string (T-P6-71, `./brand.ts`); every other non-object member refuses.
     const branded = brandedStringBase(ctx, members)

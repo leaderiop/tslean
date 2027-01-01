@@ -324,6 +324,11 @@ corpus use.
   schema and saw `Schema.is` accept each (EL-COMP-013 §4). The register entry
   stays ASSUMED either way: `validated` says the domain was exercised, never
   that a property holds (D-08).
+- **A brand on a text** (T-P6-71, T-P6-807): `string & Brand<"Id">`, what `Schema.brand` gives,
+  is the text. A member of the intersection is a brand of Effect when each of its properties is
+  `~effect/Brand`, declared by a governed release, in whatever folder the package is. The name `Brand` decides nothing: with another property it is a member like one of
+  any package, TSL-E108 on a text. A `unique symbol` marks a brand of any other package. An
+  intersection with a type, or a member, of a release out of range is refused TSL-E408.
 - **A constant that holds a schema is schema wiring** (T-P6-288): its outcome is `typeOnly`,
   with no code, and it has no value in the program. What the constant holds decides, never a
   name: the type of its initializer, and the property `~effect/Schema/Schema` that

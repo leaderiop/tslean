@@ -13,8 +13,8 @@
  *    after Effect, spells the string literal "Effect", or spells the name of the package (`name === "effect"`, `a:effect.…`), but for
  *    what it imports itself. A new source that does any of these fails here, so a new
  *    dependency of the core on Effect is a reviewed change of this list and of BEH-EL-025, never a silent one.
- * 3. Only the front-end Effect adapter names the `effect` package's declaration files (`effect/dist/…`), and `types/brand.ts`, which
- *    looks for the file of `Brand`: recognition is by declaration origin.
+ * 3. Only the front-end Effect adapter names the `effect` package's declaration files (`effect/dist/…`): recognition is
+ *    by declaration origin, in the adapter.
  * 4. The Lean side: the namespace `TsLean.Lib.Effect` is declared in `lean/TsLean/Lib/Effect.lean` alone; no module of
  *    the foundational library imports it except the umbrella `lean/TsLean.lean`; and the adapter module imports only
  *    core modules (`TsLean.*` outside `TsLean.Lib`) and Lean's own.
@@ -98,7 +98,7 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/front/src/no-prototype.ts": "the way of an object without a prototype follows a function an Effect row only calls (`effectOnlyCalls`) and the success and error channels of a computation (T-P6-432)",
   "packages/front/src/predicate-uses.ts": "which types of Effect the model knows, and what the fields of a data class are, is asked of the adapter; a type predicate in any other type is assumed (`isModelledType`, `isOfEffect`, `dataClassOfType`, T-P6-803)",
   "packages/front/src/ownership/external.ts": "R-External: an Effect operand is writable through its channels (the row's contract)",
-  "packages/front/src/types/brand.ts": "the `Brand` of Effect says nothing of a text; it is recognised here by the file that declares it, without the adapter and its range of versions (T-P6-71)",
+  "packages/front/src/types/brand.ts": "a brand says nothing of a text; which member of an intersection marks a brand of Effect is asked of the adapter (`isBrandMark`, T-P6-807)",
   "packages/front/src/types/classes.ts": "a data class or a service tag is mapped by the adapter, not as a program class",
   "packages/front/src/types/collect.ts": "a data class or a service tag is collected by the adapter, not as a program class",
   "packages/front/src/types/map-type.ts": "a type whose origin is an Effect type is mapped by the adapter first",
@@ -148,7 +148,7 @@ const OF_ANOTHER = /\bpkg:(?!effect(?![\w-]))[^"'`#$\s]*#|\bfrom\s*["'][^"'\n]*[
 const spellsModelId = (text: string): boolean => /\bpkg:effect(?![\w-])/.test(text) || PART_OF_ID.test(text.replace(OF_ANOTHER, ""))
 
 /** Does `text` spell the name of the package, as a manifest, a path or the id of an assumption has it? What a source imports is its own dependency. */
-const spellsPackage = (text: string): boolean => /(?:["'`/^]|\ba:)effect(?=["'`/@$\\]|\.\w)/.test(text.replace(/\b(?:from|import)\s*\(?\s*["'][^"'\n]*["']/g, ""))
+const spellsPackage = (text: string): boolean => /(?:["'`/^~]|\ba:)effect(?=["'`/@$\\]|\.\w)/.test(text.replace(/\b(?:from|import)\s*\(?\s*["'][^"'\n]*["']/g, ""))
 
 /** Why a non-adapter source reaches Effect (the criteria of `EFFECT_SEAMS`, read in code, not comments), or nothing. */
 function reachesEffect(file: string): string[] {
@@ -181,7 +181,7 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
     expect(importersOf("packages/front/src/adapters/effect.ts")).toEqual(["packages/front/src/extract.ts", "packages/front/src/index.ts", "packages/front/src/lower/expr/call.ts", "packages/front/src/lower/expr/field.ts", "packages/front/src/lower/expr/index-read.ts", "packages/front/src/lower/expr/var.ts", "packages/front/src/lower/expr/yield-star.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module-init.ts"])
     expect(importersOf("packages/front/src/adapters/effect-syntax.ts")).toEqual(["packages/front/src/adapters/effect-schema.ts", "packages/front/src/adapters/effect-types.ts", "packages/front/src/adapters/effect.ts"])
     expect(importersOf("packages/front/src/adapters/effect-schema.ts")).toEqual(["packages/front/src/adapters/effect-types.ts"])
-    expect(importersOf("packages/front/src/adapters/effect-types.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/lower/expr/call.ts", "packages/front/src/lower/expr/union-key.ts", "packages/front/src/lower/expr/wider-record.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module.ts", "packages/front/src/predicate-uses.ts", "packages/front/src/types/classes.ts", "packages/front/src/types/collect.ts", "packages/front/src/types/map-type.ts", "packages/front/src/types/structural.ts"])
+    expect(importersOf("packages/front/src/adapters/effect-types.ts")).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/lower/expr/call.ts", "packages/front/src/lower/expr/union-key.ts", "packages/front/src/lower/expr/wider-record.ts", "packages/front/src/lower/gen.ts", "packages/front/src/lower/module.ts", "packages/front/src/predicate-uses.ts", "packages/front/src/types/brand.ts", "packages/front/src/types/classes.ts", "packages/front/src/types/collect.ts", "packages/front/src/types/map-type.ts", "packages/front/src/types/structural.ts"])
     expect(importersOf("packages/drt/src/effect.ts")).toEqual(["packages/drt/src/effect-gate.ts", "packages/drt/src/tsrunner.ts"])
     expect(importersOf("packages/drt/src/effect-gate.ts")).toEqual(["packages/drt/src/run.ts"])
     expect(importersOf("packages/translate/src/effect.ts")).toEqual(["packages/translate/src/expr/call.ts", "packages/translate/src/expr/emit.ts", "packages/translate/src/expr/lib-call.ts"])
@@ -209,15 +209,15 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
   })
 
   it("the name of the package is seen where a source compares it, and not where the source imports it", () => {
-    const seen = ['manifest?.name === "effect"', "name === 'effect'", "case `effect`:", 'path.includes("/effect/")', 'specifier.startsWith("effect/")', "`effect@${version}`", "/^effect$/.test(name)", '"a:effect.sequential."', "/^a:effect\\.sequential\\.(?<decl>.+)$/"]
+    const seen = ['manifest?.name === "effect"', "name === 'effect'", "case `effect`:", 'path.includes("/effect/")', 'specifier.startsWith("effect/")', "`effect@${version}`", 'name === "~effect/Brand"', "/^effect$/.test(name)", '"a:effect.sequential."', "/^a:effect\\.sequential\\.(?<decl>.+)$/"]
     expect(seen.filter((text) => !spellsPackage(text))).toEqual([])
     const others = ['import { Schema } from "effect"', 'import { Arbitrary } from "effect/unstable/arbitrary"', 'export * from "effect"', 'await import("effect")', 'import "./effect.ts"', '"effects"', '"side-effect"', '"no effect"', '"effect-smol"', "oracle.effect.channels", "const effect = 1"]
     expect(others.filter(spellsPackage)).toEqual([])
   })
 
-  it("only the front-end Effect adapter names the effect package's declaration files, and `brand.ts`, which looks for one", () => {
+  it("only the front-end Effect adapter names the effect package's declaration files", () => {
     const naming = packageSources().filter((file) => /effect\\?\/dist\b/.test(read(file)))
-    expect(naming).toEqual(["packages/front/src/adapters/effect.ts", "packages/front/src/types/brand.ts"])
+    expect(naming).toEqual(["packages/front/src/adapters/effect.ts"])
   })
 
   it("TsLean.Lib.Effect is declared in its own module, imported by no core module, and imports only the core", () => {

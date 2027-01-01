@@ -521,12 +521,12 @@ model id (`pkg:effect/…`), also by a part that only such an id has
 (`/Context#Service`), or `TsLean.Lib.Effect`, spells an Effect adapter
 code (`TSL-E400`–`TSL-E405`), imports a binding named after Effect,
 spells the string literal "Effect", or spells the name of the package
-(`name === "effect"`, `a:effect.…`) elsewhere than in an import (comments
+(`name === "effect"`, `~effect/…`, `a:effect.…`) elsewhere than in an import (comments
 aside); each seam calls the adapter or reads a model id or the id of an
-assumption, and none recognises a source name, except
-`packages/front/src/types/brand.ts`, which looks for the file that declares
-`Brand`. Only it and the front-end adapter name the `effect` package's
-declaration files; the
+assumption, and none recognises a source name, a file path or the name of
+the package. The list is complete: the guard reads every source and fails on
+one that is not in it. Only the front-end adapter names the `effect`
+package's declaration files; the
 namespace `TsLean.Lib.Effect` is declared in its own module, no module of
 the foundational Lean library imports it (the umbrella `lean/TsLean.lean`
 builds it), and it imports only core modules.

@@ -61,13 +61,15 @@ REQUIREMENT: The Effect adapter SHALL live in its own modules: the front-end
 REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   closed list of core seams, each of which calls the adapter or reads an
   Effect model id or the id of an assumption, and none of which recognises a
-  source name, except `packages/front/src/types/brand.ts`. A source
+  source name, a file path or the name of the package. The list is complete:
+  the guard `tests/t-p5-08-adapter-boundary.test.ts` reads every source, and
+  fails on one that reaches Effect and is not in it. A source
   reaches Effect when its code imports or re-exports an adapter module,
   spells an Effect model id (`pkg:effect/`), also by a part that only such an
   id has (`/Context#Service`), or `TsLean.Lib.Effect`, spells an Effect
   adapter code (`TSL-E400`..`TSL-E405`), imports a binding named after
   Effect, spells the string literal "Effect", or spells the name of the
-  package (`name === "effect"`, `a:effect.…`) elsewhere than in an import. The
+  package (`name === "effect"`, `~effect/…`, `a:effect.…`) elsewhere than in an import. The
   seams are:
   front end: `packages/front/src/lower/expr/call.ts` (a call whose origin is an Effect row is lowered or refused by the adapter,
   `lowerEffectCall`),
@@ -96,9 +98,9 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   `packages/front/src/types/classes.ts`, `packages/front/src/types/collect.ts`
   and `packages/front/src/types/structural.ts` (a data class or a service tag
   is mapped, collected and registered by the adapter, not as a program
-  class), `packages/front/src/types/brand.ts` (Effect's `Brand` says nothing of
-  a text; it is recognised here by the file that declares it, without the
-  adapter and its range of versions, T-P6-71),
+  class), `packages/front/src/types/brand.ts` (a brand says nothing of a text;
+  which member marks a brand of Effect is asked of the adapter,
+  `isBrandMark`, T-P6-807),
   `packages/front/src/types/map-type.ts` (a type whose origin is an
   Effect type is mapped by the adapter first, `mapEffectType`),
   `packages/front/src/ownership/external.ts` (R-External: an Effect operand

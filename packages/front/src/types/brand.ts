@@ -7,19 +7,10 @@
 // value (T-P5-07 owns schema domains). `string & {}` (T-P6-109), the idiom that keeps the literals of `"a" | (string & {})`
 // apart from `string`, constrains nothing: it is `str` too. Any other intersection with a non-object member keeps TSL-E108.
 import type { TsirType } from "@ts-lean/tsir"
+import { isBrandMark } from "../adapters/effect-types.ts"
 import type { Node, SymbolRef } from "../tsapi.ts"
 import { SyntaxKind, certain } from "../tsapi.ts"
 import type { CheckerType, TypeMapContext } from "./context.ts"
-
-/** Effect's `Brand` interface, by declaration origin (its module file and its name), never by an alias's spelling. */
-const EFFECT_BRAND_MODULE = /\/node_modules\/effect\/dist\/Brand\.d\.ts$/
-
-function isEffectBrand(ctx: TypeMapContext, member: CheckerType): boolean {
-  const symbol = certain(() => ctx.adapter.typeSymbol(member))
-  if (symbol === undefined || ctx.adapter.symbolName(symbol) !== "Brand") return false
-  const paths = ctx.adapter.declarationPaths(symbol)
-  return paths.length > 0 && paths.every((path) => EFFECT_BRAND_MODULE.test(path.replaceAll("\\", "/")))
-}
 
 /** Is the property keyed by a `unique symbol` (`readonly [brand]: …` with `declare const brand: unique symbol`)? Read from
  * each declaration's computed name: the key expression's type is a unique symbol, not the wide `symbol` (which a type
@@ -53,11 +44,10 @@ function plainProperties(ctx: TypeMapContext, member: CheckerType): readonly Sym
  * of its argument. */
 export const isEmptyObject = (ctx: TypeMapContext, type: CheckerType): boolean => !ctx.adapter.typeFacts(type).has("mapped") && plainProperties(ctx, type)?.length === 0
 
-/** An object member that says nothing of a string's value: Effect's `Brand`, or a plain object type whose every property is
- * keyed by a unique symbol (a brand), or that has none (`{}`). */
+/** An object member that says nothing of a string's value: a plain object type whose every property marks a brand of Effect, which the adapter
+ * says, or is keyed by a unique symbol (a brand), or that has none (`{}`). */
 function isBrandMember(ctx: TypeMapContext, member: CheckerType): boolean {
-  if (isEffectBrand(ctx, member)) return true
-  return plainProperties(ctx, member)?.every((prop) => isUniqueSymbolKeyed(ctx, prop)) ?? false
+  return plainProperties(ctx, member)?.every((prop) => isBrandMark(ctx.adapter, prop) || isUniqueSymbolKeyed(ctx, prop)) ?? false
 }
 
 /** `string & {}`: any string, spelled so that the checker keeps the literals beside it in a union (T-P6-109). */
