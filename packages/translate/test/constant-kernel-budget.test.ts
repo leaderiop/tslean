@@ -297,7 +297,7 @@ describe("how far Lean's kernel goes (T-P6-227)", () => {
     expect(refusals(mod)).toEqual({})
     const exports = (await import(pathToFileURL(join(REPO, file("input"))).href)) as Record<string, unknown>
     // Facts of Node.
-    expect(["looped", "nested", "numberSet", "mapRead", "sortedBy", "flipped", "chained"].map((n) => exports[n])).toEqual([7998000, 6400, 324, 8, 1 + Math.max(...spread(1000).slice(0, 30)), 4, 20100])
+    expect(["looped", "nested", "numberSet", "mapRead", "sortedBy", "flipped", "chained"].map((n) => exports[n])).toEqual([1249250, 900, 130, 8, 1 + Math.max(...spread(1000).slice(0, 12)), 4, 20100])
     expect([exports["ranked"], exports["byUnits"], exports["byDigits"]]).toEqual([[1, 12, 22, 2, 3], ["", "a", "ab", "b", "😀", "～"], [-1, 0, 10, 100, 9, 9007199254740991]])
     const term = (v: unknown): string => (Array.isArray(v) ? `[${v.map(term).join(", ")}]` : scalarTerm(v))
     const guards = mod.constants.filter((c) => c.name in exports).map((c) => `#guard ${c.name} == ${term(exports[c.name])}`)

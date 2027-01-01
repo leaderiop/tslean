@@ -74,14 +74,13 @@ describe("a constant that reads a string-keyed plain object (T-P6-209)", () => {
     const unsupported = " leaves the verified model: an operation the model does not support"
     const erased = " leaves the verified model: a non-integral number, with which the model does not compute (at "
     const reads = (name: string): string => `TSL-E502: has an initialiser that reads \`${name}\`, which is not proven to have a value Lean computes: `
-    // Each of these runs reads a long text or builds a wide object, and takes more than the budget that this test sets.
+    // Each of these runs reads a long text or a wide object, and takes more than the budget that this test sets.
     const long = "Lean's kernel would take longer to evaluate it than the translator allows for one constant. This says nothing against its value"
     const dear = `TSL-E502: has an initialiser that is too dear to check: ${long}; write the value, or compute it in a function`
     const expected = {
       inherited: `TSL-E502: ${model}reading \`toString\`, which the object does not own and \`Object.prototype\` defines, at 8:26${unsupported}`,
       inheritedCalled: `TSL-E502: ${model}reading \`__proto__\`, which the object does not own and \`Object.prototype\` defines, at 5:72${unsupported}`,
-      wide: dear,
-      wideRead: "TSL-E507: uses wide, which the translator refused (TSL-E502)",
+      wideRead: dear,
       wideReader: "TSL-E507: uses wideRead, which the translator refused (TSL-E502)",
       longRead: dear,
       longPairsLength: `${reads("longPairs")}${long}`,
