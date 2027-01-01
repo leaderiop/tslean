@@ -56,14 +56,18 @@ The rows are compared with `effect` 4.1.2, so that the reports of qadi can say t
 
 ### 2027-01-01T09:55Z · obj-O9 · claimed → review
 
-- Did, the pin (53dae6634): `effect-release.ts` knows the files of 4.1.2 and the report says "was compared with our rows on 2027-01-01". The words for rc.117 stay as they were. The copy was first compared with the published package: `npm pack effect@4.1.2` has the same files as the copy of qadi, and its sha512 is the one in qadi's pnpm-lock.
-- Did, the key (efc0505d4, order of the coordinator): `S.Record` takes no two literals that name one property. effect 4.2.3 throws for `S.Record(S.Literals([1, "1"]), X)` while the module loads, and we took such a constant as wiring. It is refused TSL-E401 now, for every release.
+- Did, the pin (c9cac47a4): `effect-release.ts` knows the files of 4.1.2 and the report says "was compared with our rows on 2027-01-01". The words for rc.117 stay as they were. The copy was first compared with the published package: `npm pack effect@4.1.2` has the same files as the copy of qadi, and its sha512 is the one in qadi's pnpm-lock.
+- Did, the key (dce39ce46, order of the coordinator): `S.Record` takes no two literals that name one property. effect 4.2.3 throws for `S.Record(S.Literals([1, "1"]), X)` while the module loads, and we took such a constant as wiring. It is refused TSL-E401 now, for every release.
+- Did, the finding of the reviewer a7fb9eca0ca867727 (1c82f307f): a key that is a union of literals and a pattern (a template, `S.String`, `S.Number`, `S.Symbol`) was not looked at. `S.Record(S.Union([S.Literal("a"), S.Literal("a"), S.String]), X)` was accepted, and rc.117 throws for it. The literals are compared in every key now, and a pattern counts as none. Ten rows: six that only 4.2.3 refuses, four that rc.117 refuses; and four that all three make.
 - What the releases do with the relatives of `[1, "1"]` (all as keys of `S.Record`, unless said):
 
   | Key | rc.117 | 4.1.2 | 4.2.3 | We |
   |---|---|---|---|---|
   | `1, "1"`; `0.1, "0.1"`; `1e21, "1e+21"`; `0, "0"`; `-0, "0"` | makes | makes | throws | refuse (new) |
   | the same through a union of literals, `annotate`, `brand`, a constant, a spread list | makes | makes | throws | refuse (new) |
+  | `1, "1"` in a union with a template, `S.String`, `S.Number` or `S.Symbol` | makes | makes | throws | refuse (new) |
+  | `"a", "a"` in such a union | throws | makes | makes | refuse (new) |
+  | `1, "2"` in such a union; patterns alone, the same one twice | makes | makes | makes | accept |
   | `1, 1.0`; `-0, 0`; `"a", "a"` | throws | makes | makes | refuse |
   | `-0, "-0"`; `1e21, "1e21"`; `1, "2"` | makes | makes | makes | accept |
   | `S.Literals([1, "1"])` alone; in a part of a template; a template beside a literal that it covers | makes | makes | makes | accept |
@@ -73,20 +77,21 @@ The rows are compared with `effect` 4.1.2, so that the reports of qadi can say t
   | an enum with `1` and `"1"` | throws | makes | throws | refuse |
 - 4.2.3, the other two differences: it no longer takes a member of `Object.prototype` for a field of an object that lacks it, and `NumberFromString` encodes -0 to "-0". No row depends on either; one test and two lines of the spec hold both. No rule changed for them.
 - Acceptance:
-  - `npx vitest run` of schema-load, effect-release, effect-releases, effect-release-report and spec-changes on efc0505d4: 102 tests, exit 0.
+  - `npx vitest run` of schema-load, effect-release, effect-releases, effect-release-report and spec-changes on dce39ce46: 102 tests, exit 0. schema-load again with 1c82f307f: 14 tests, exit 0.
+  - The 43 programs of the reviewer, on the three releases: none that throws is accepted any more. With the front of main three of them are, for rc.117.
   - The project of qadi itself (packages/core) says "was compared with our rows on 2027-01-01" for its copy.
-  - Every row that we accept in `makes`, `fields-makes`, `tables-makes` and `arranged-makes` is made by 4.1.2 and by 4.2.3 too, but for the ones that name a function that these no longer export (the type check refuses it there). All 14 rows of `same-name.ts` are made by the first two and throw on 4.2.3.
+  - Every row that we accept in `makes`, `fields-makes`, `tables-makes` and `arranged-makes` is made by 4.1.2 and by 4.2.3 too, but for the ones that name a function that these no longer export (the type check refuses it there). All 20 rows of `same-name.ts` are made by the first two and throw on 4.2.3.
   - All nine packages of qadi were extracted with and without the key rule: outcomes and TSIR are the same (sha256 of both, for each package). So no constant of qadi changes.
-  - `record-tsir --check`: 623 recordings are what the front gives. It ran on the same code on 3c735fa4c, before the move onto main, and again after it.
+  - `record-tsir --check`: 623 recordings are what the front gives. It ran on the same code on 3c735fa4c, before the move onto main. On main 19c5a5537 with this branch: 624 recordings, none differs.
 - `HttpApiSchema.status` came into the list with T-P6-810 and is written differently in 4.1.2. 960 forms were tried on both; the only difference is the optional value under an index signature, which the front refuses there too.
 - `scripts/effect-releases.mjs`, 9,000 more effects and schemas (seeds 11 to 13) and 1,966 calls of 228 functions on rc.117 and 4.1.2: nothing that is not known. The same on 4.2.3 (seeds 1 to 3): no random effect differs; the schemas differ in the three ways above and in no other.
-- Tree: efc0505d4; base 19c5a5537 on main (with T-P6-809, T-P6-810, T-P6-342)
+- Tree: 1c82f307f; base 0382def24, a candidate of landing place 2; landing place 1 takes the commits over to the one without T-P6-575 (039dde16b)
 - Baseline-only: no
 - Probes: four mutants by hand of the key rule (compared as values, `-0` as "-0", as JSON, only the first two keys). Three were killed at once; the last lived until `recordOfNumberAndText` got a third key, and is killed now.
 - Regenerated artifacts: none
 - Not run: the whole front suite and `pnpm check`; they come from the gate.
 - Flakes: none
-- Evidence: 53dae6634, efc0505d4
+- Evidence: c9cac47a4, dce39ce46, 1c82f307f
 - Deviations: no test runs on a copy of 4.1.2, because this repository does not install one. The digest was computed from qadi's copy and seen there by hand.
 - Open: 4.2.3 is not pinned. Its comparison shows two differences in schemas that no row depends on; the pin is a slice of its own.
 - Next: review, then the gate.
