@@ -534,7 +534,7 @@ export const CHECKS = [
     trial: {
       tests: ["packages/translate/test/throw-free-programs-*"],
       reads: [
-        FRONT, TSIR, TRANSLATE, "packages/drt/src/", "packages/drt/test/unknown-lean.ts", LEAN_RUNNER, "packages/front/test/fixtures/", "packages/front/test/support/",
+        FRONT, TSIR, TRANSLATE, "packages/drt/src/", "packages/drt/test/unknown-lean.ts", LEAN_RUNNER, "packages/front/test/support/", ...["cli", "drt", "front"].map((name) => `packages/${name}/test/fixtures/`),
         ...["fixtures", "recorded", "support", "__snapshots__"].map((folder) => `packages/translate/test/${folder}/`), "lean/", "lakefile.toml", "lake-manifest.json", "lean-toolchain", "scripts/lib/shared-modules*", "scripts/lib/test-record*", "scripts/lib/end-of-output.mjs", "tests/support/",
         "tests/known-failures.json", "*.json", "*.yaml", "*.ts", "packages/tsconfig.json", "packages/*/package.json", "packages/*/tsconfig.json",
       ],

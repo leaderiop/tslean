@@ -105,6 +105,24 @@ describe("node scripts/gate.mjs (T-P6-385)", { timeout: 120_000 }, () => {
     expect(trial(), "after a red run there is nothing to keep").toBeNull()
   })
 
+  it("a run without a result takes the record of a check away, and not what its list on trial would have kept: with the list it would not have begun (T-P6-853)", async () => {
+    const { dir, work, gate, start, ran, commit } = world({ "leads/x": "1" })
+    expect(gate().status).toBe(0)
+    const at = git(work, "rev-parse", "HEAD").slice(0, 9)
+    commit(work, { "b/x": "2" })
+    for (const file of ["hold-leads", "slow"]) writeFileSync(path.join(dir, file), "")
+    ran()
+    const child = start()
+    const ended = new Promise((resolve) => child.on("exit", resolve))
+    const notes = path.join(dir, "ran.txt")
+    await until(() => existsSync(notes) && readFileSync(notes, "utf8").includes("start leads\n"))
+    child.kill("SIGTERM")
+    expect(await ended).toBe(143)
+    for (const file of ["hold-leads", "slow"]) rmSync(path.join(dir, file))
+    commit(work, { "b/x": "3" })
+    expect(gate().out).toMatch(new RegExp(`^gate: TRIAL {2}leads: .* changed since ${at}, so it would have been kept green; it is green$`, "m"))
+  })
+
   it("says the most memory of a check beside its time, green or red, and nothing where the check does not say it (T-P6-709)", () => {
     const { dir, gate } = world({ "a/x": "1", "b/x": "1", "shared/x": "1" })
     const use = (who: string, most: number, limit: number) => `${who}: ${describeUse({ peak: most, held: 1 }, limit)}`

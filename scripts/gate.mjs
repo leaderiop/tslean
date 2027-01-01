@@ -128,11 +128,11 @@ const hasGained = (gained) => `main has gained ${gained.length} file(s) outside 
 
 const fileOf = (name, kind) => path.join(records, `${name}.${kind}`)
 const readRecord = (name) => readJson(fileOf(name, "json"))
-function writeRecord(name, record) {
+function writeRecord(name, record, kind = "json") {
   mkdirSync(records, { recursive: true })
-  const draft = `${fileOf(name, "json")}.${process.pid}`
+  const draft = `${fileOf(name, kind)}.${process.pid}`
   writeFileSync(draft, JSON.stringify(record))
-  renameSync(draft, fileOf(name, "json"))
+  renameSync(draft, fileOf(name, kind))
 }
 
 /** What is known of one check for the tree `now`: `{ state: "green" | "red" | "missing" | "stale" | "running", detail, changed }`. */
@@ -221,18 +221,20 @@ function hasLanded(commit) {
   }
 }
 
-/** Why a check runs that has a result already, `before`, for something that is not on main: one line, or null (T-P6-730). `log` is what the new run says. */
 /**
  * What the list `trial` of a check would have done (T-P6-853): the check has run as always, and this line only says that the list would have kept its last green result, and whether that was right.
- * One RED among these lines, and the list decides nothing.
+ * One RED among these lines, and the list decides nothing. That green result has a file of its own: a run without a result takes the record of the check away, and the list would not have begun that run.
  */
-function trialOf({ name, check, commands }, before, ok) {
-  if (check.trial === undefined || before?.ok !== true || JSON.stringify(before.commands) !== JSON.stringify(commands)) return null
+function trialOf({ name, check, commands }, ok) {
+  if (check.trial === undefined) return null
+  const before = readJson(fileOf(name, "trial"))
+  if (before === null || JSON.stringify(before.commands) !== JSON.stringify(commands)) return null
   const changed = changedPaths(root, before.tree, treeNow())
   if (affecting(check, changed).length === 0 || affecting({ ...check, reads: check.trial.reads }, changed).length > 0) return null
   return `TRIAL  ${name}: by the list of what it reads nothing changed since ${before.commit.slice(0, 9)}, so it would have been kept green; it is ${ok ? "green" : "RED"}`
 }
 
+/** Why a check runs that has a result already, `before`, for something that is not on main: one line, or null (T-P6-730). `log` is what the new run says. */
 function whyAgain({ name, check, commands }, before, log) {
   if (before === null || hasLanded(before.commit)) return null
   const reasons = []
@@ -484,8 +486,12 @@ async function runCheck(job, together = new Together()) {
   if (alone !== undefined) say(`NO REUSE ${name}: ${alone}`)
   const again = forTheReader(name, () => whyAgain(job, before, readFileSync(fileOf(name, "log"), "utf8")))
   if (again !== null) say(again)
-  const trial = moved || full ? null : forTheReader(name, () => trialOf(job, before, ok))
-  if (trial !== null) say(trial)
+  if (check.trial !== undefined && !moved && !full) {
+    const trial = forTheReader(name, () => trialOf(job, ok))
+    if (trial !== null) say(trial)
+    if (ok) writeRecord(name, { commands, tree: record.tree, commit: record.commit }, "trial")
+    else rmSync(fileOf(name, "trial"), { force: true })
+  }
   for (const [, what] of readFileSync(fileOf(name, "log"), "utf8").matchAll(ONLY_SHARED)) say(`NO REUSE ${name}: ${what}`)
   for (const [, what] of readFileSync(fileOf(name, "log"), "utf8").matchAll(WRONG_LIST)) say(`${name}: ${what}`)
   if (!ok) console.log(readFileSync(fileOf(name, "log"), "utf8").trimEnd().split("\n").slice(-30).map((line) => `    ${line}`).join("\n"))

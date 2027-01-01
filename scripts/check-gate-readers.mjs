@@ -224,8 +224,8 @@ export async function recordsHere(root, directory, any = false, commitTree = () 
 }
 
 /**
- * What a list by hand of a check lacks (`trial` in the table, T-P6-853): `{ check, test, file }` for each tracked file that a record of one of its tests has read, and for each folder whose names it has read,
- * that neither the list nor the paths that ask for the check name. So nobody has to trust that list.
+ * What a list by hand of a check lacks (`trial` in the table, T-P6-853): `{ check, test, file, record }` for each tracked file that a record of one of its tests has read, and for each folder whose names it has read,
+ * that neither the list nor the paths that ask for the check name. So nobody has to trust that list. `records`: pairs of a test and a record, all that are kept: what a test reads only now and then is in few of them.
  */
 export function trialLeftOut(tracked, records, checks = CHECKS) {
   const files = new Set(tracked)
@@ -233,8 +233,8 @@ export function trialLeftOut(tracked, records, checks = CHECKS) {
     if (trial === undefined) return []
     const has = (file) => matchesAny([...(Array.isArray(when) ? when : []), ...trial.reads, ...trial.tests], file)
     const holds = (folder) => tracked.some((file) => file.startsWith(`${folder}/`))
-    return [...records].filter(([test]) => matchesAny(trial.tests, test)).flatMap(([test, { looks, lists }]) =>
-      [...looks.filter((file) => files.has(file) && !has(file)), ...lists.filter((folder) => holds(folder) && !has(`${folder}/a-new-file`)).map((folder) => `${folder}/`)].map((file) => ({ check, test, file })))
+    return [...records].filter(([test]) => matchesAny(trial.tests, test)).flatMap(([test, record]) =>
+      [...record.looks.filter((file) => files.has(file) && !has(file)), ...record.lists.filter((folder) => holds(folder) && !has(`${folder}/a-new-file`)).map((folder) => `${folder}/`)].map((file) => ({ check, test, file, record })))
   })
 }
 
@@ -291,8 +291,7 @@ async function main(root, directory, args) {
   const { files, records, tree } = here
   const owed = []
   /** Says it of a record that speaks for this tree, and keeps the others for the last line. */
-  const isRed = (test, said) => {
-    const record = records.get(test)
+  const isRed = (test, said, record = records.get(test)) => {
     if (speaksForTree(record, tree, commitTree)) {
       console.error(`check-gate-readers: ${test} ${said}`)
       return true
@@ -309,7 +308,9 @@ async function main(root, directory, args) {
   const lists = listers(files, records).filter(({ test, folders }) => isRed(test, `lists the test files of ${folders.join(", ")}, and no first check of the gate runs it when one of them changes. Name its rows that judge them in SOURCE_ROWS`))
   const sources = sourceListers(records).filter(({ test, folders }) => isRed(test, `lists the sources of ${folders.join(", ")}, and no first check of the gate runs it when a file is added there. Name it in the check \`source-readers\`, or its rows in SOURCE_ROWS`))
   const plan = planLeftOut(records).filter(({ test, file }) => isRed(test, `reads the task file ${file}, and scripts/plan-checks.mjs does not run it. Name it in PLAN_READERS`))
-  const trial = trialLeftOut(tracked, records).filter(({ check, test, file }) => isRed(test, `reads ${file}, and the list \`trial\` of the check ${check} does not name it`))
+  const onTrial = CHECKS.flatMap(({ trial }) => trial?.tests ?? [])
+  const kept = files.filter((file) => matchesAny(onTrial, file)).flatMap((file) => readRecords(directory, file).map((record) => [file, record]))
+  const trial = trialLeftOut(tracked, kept).filter(({ check, test, file, record }) => isRed(test, `reads ${file}, and the list \`trial\` of the check ${check} does not name it`, record))
   const compared = `${records.size} of ${files.length} test files have a record that counts`
   const red = readers.length + scenarios.length + lists.length + sources.length + plan.length + trial.length
   if (red > 0) {

@@ -40,12 +40,11 @@ describe("data files in the table of the gate (T-P6-480)", () => {
 
   it("a list on trial names what the records of its tests have read, also a folder that is listed; what git does not know and other tests say nothing (T-P6-853)", () => {
     const check = { name: "c", seconds: 1, when: ["asks/"], trial: { tests: ["t/one-*"], reads: ["has/"] }, run: [], why: "w" }
-    const records = new Map(Object.entries({
-      "t/one-1.test.ts": { looks: ["t/one-1.test.ts", "asks/a", "has/a", "lacks/a", "not-tracked"], lists: ["has", "lacks/folder", "no-folder"] },
-      "t/two.test.ts": { looks: ["lacks/b"], lists: [] },
-    }))
-    const tracked = ["t/one-1.test.ts", "asks/a", "has/a", "lacks/a", "lacks/b", "lacks/folder/x"]
-    expect(trialLeftOut(tracked, records, [check])).toEqual(["lacks/a", "lacks/folder/"].map((file) => ({ check: "c", test: "t/one-1.test.ts", file })))
+    const [first, second] = [{ looks: ["t/one-1.test.ts", "asks/a", "has/a", "lacks/a", "not-tracked"], lists: ["has", "lacks/folder", "no-folder"] }, { looks: ["lacks/b", "has/a"], lists: [] }]
+    const records = [["t/one-1.test.ts", first], ["t/one-1.test.ts", second], ["t/two.test.ts", { looks: ["lacks/c"], lists: [] }]]
+    const tracked = ["t/one-1.test.ts", "asks/a", "has/a", "lacks/a", "lacks/b", "lacks/c", "lacks/folder/x"]
+    const said = [["lacks/a", first], ["lacks/folder/", first], ["lacks/b", second]].map(([file, record]) => ({ check: "c", test: "t/one-1.test.ts", file, record }))
+    expect(trialLeftOut(tracked, records, [check]), "each kept record counts").toEqual(said)
     expect(CHECKS.filter(({ trial }) => trial !== undefined).map(({ name }) => name)).toEqual(["throw-free"])
   })
 
