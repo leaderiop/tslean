@@ -161,7 +161,7 @@ export const knownCast = (): string => typeof ({ id: 1 } as HasId)
 export const assumedCast = (o: Shape): string => typeof (o as Extract<Shape, { _tag: "A" }>)
 const made = (): HasId => ({ id: 1 })
 export const knownResult = (): string => typeof made()
-export const knownEitherResult = (b: boolean): string => typeof (b ? made() : made())
+export const knownEitherResult = (b: boolean): string => typeof (b ? made() : ({ id: 2 } as HasId))
 const TABLE: Dict = { a: 1 }
 export const knownConstant = (): boolean => Array.isArray(TABLE)
 export const knownFlat = (ns: readonly number[]): number => ns.map((n) => [n, n]).flat().length

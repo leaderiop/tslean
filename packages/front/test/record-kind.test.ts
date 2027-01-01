@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { Effect, Option } from "effect"
 import * as effect from "./fixtures/record-kind/effect.ts"
 import * as input from "./fixtures/record-kind/input.ts"
+import { describeType } from "../src/ownership/exact.ts"
 import { kindsGivenUp } from "../src/ownership/value-kind.ts"
 import { extractCached, type Extraction } from "./support/extract-cache.ts"
 
@@ -178,12 +179,21 @@ describe("the kind of a value that a caller gives (T-P6-843)", () => {
     expect(says("assumedKindOfTuple")).toEqual([`\`typeof\` ${by} \`[number, number]\` is an array, never a function or another object that has the members of one (spec 007 §6)`])
     expect(says("assumedKindOfUnknowns")).toEqual([`\`typeof\` ${by} \`unknown[]\` is an array, never a function or another object that has the members of one (spec 007 §6)`])
     expect(says("assumedKindOfMap")).toEqual([`\`typeof\` ${by} \`Map<string, number>\` is an object, never an array or a function that has its members (spec 007 §6)`])
+    expect(says("assumedKindOfOption")).toEqual([`\`typeof\` ${by} \`Option<number>\` is an object, never an array or a function that was given its members (spec 007 §6)`])
     expect(says("assumedTruth")).toEqual([`a truth test ${by} \`Maybe\` is an object record, never an array, a function, a \`Date\` or a primitive that holds its fields (spec 007 §6)`])
     expect(says("assumedGivenDict")).toEqual([`what an \`unknown\` holds ${by} \`{ [key: string]: number }\` is a plain object, never an array or a function that has its keys (spec 007 §6)`])
     // The list stays a list; each of its elements becomes an `unknown`.
     expect(says("assumedGivenDeep")).toEqual(says("assumedGivenDict"))
     expect(says("assumedGivenRows").map((note) => note.replace(/^.*value typed (`.*?`).*$/, "$1")).sort()).toEqual(["`{ [key: string]: number }[][]`", "`{ [key: string]: number }[]`", "`{ [key: string]: number }`"].sort())
   })
+})
+
+it("the name of a type in an entry (T-P6-843)", () => {
+  const NUM: TsirType = { k: "num" }
+  const absent: TsirType = { k: "option", some: NUM, none: "undef" }
+  const named = (type: TsirType): string => describeType(type, new Map())
+  const list = (elem: TsirType): string => named({ k: "array", elem, readonly: true })
+  expect([list(NUM), list(absent), list({ k: "fn", params: [NUM], result: NUM, throws: null }), named({ k: "lib", model: "lib:ts/never#type", args: [] } as unknown as TsirType)]).toEqual(["number[]", "(number | undefined)[]", "((number) => number)[]", "never"])
 })
 
 describe("what of a value becomes an `unknown` where a type is taken for another (T-P6-843)", () => {
