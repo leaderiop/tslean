@@ -141,8 +141,8 @@ const WIDE_BUDGET_MS = HAS_THREAD_CPU ? 40_000 : 80_000
  *
  * `chain` (T-P6-193) is the module of functions that call each other. One checker pass over it takes only half a second of CPU time, too little to compare
  * with, so the mean of `passes` of them is taken. (Until T-P6-829 {@link CPU_BUDGET_MS} stood in its place. It is absolute: the extraction takes 30 s here
- * and 83 s on GitHub.) The quotient was 60 to 75 in four runs at loads of 83 to 95, under Node 22.22.0 and 26;
- * an extraction twice as slow has 120 or more. Growth 3.7 to 4.9 at loads of 34 to 101; round trips 19.33 always.
+ * and 83 s on GitHub.) The quotient was 53 to 75 in six runs at loads of 59 to 95, under Node 22.22.0 and 26;
+ * an extraction twice as slow has 106 or more. Growth 3.7 to 4.9 at loads of 34 to 101; round trips 19.33 always.
  *
  * `cpu` and `roundTrips` hold for uninstrumented code only: Stryker instruments front, not the checker pass. A change of
  * front that asks the checker more on purpose raises `roundTrips` here, with its reason. */
@@ -154,7 +154,7 @@ interface ScaleBounds {
   readonly passes?: number
 }
 const SCALE_BOUNDS = {
-  chain: { growth: 7, cpu: 110, roundTrips: 21, passes: 6 },
+  chain: { growth: 7, cpu: 100, roundTrips: 21, passes: 6 },
   interfaces: { growth: 8, cpu: 7.5, roundTrips: 3 },
   literals: { growth: 7, cpu: 15, roundTrips: 4 },
 } satisfies Record<string, ScaleBounds>
