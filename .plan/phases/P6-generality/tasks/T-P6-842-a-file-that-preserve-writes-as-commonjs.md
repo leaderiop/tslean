@@ -11,11 +11,7 @@ priority: critical-path
 depends_on: [T-P6-835]
 human_gate: null
 touches:
-  - "packages/front/src/extract.ts"
-  - "packages/front/src/lower/exports-object.ts"
   - "packages/front/src/lower/file-kind.ts"
-  - "packages/front/src/lower/load-order.ts"
-  - "packages/front/src/project.ts"
   - "packages/front/test/file-kind.test.ts"
   - "spec/changes/CCR-EL-850.md"
   - "spec/components/005-*.md"
@@ -59,7 +55,7 @@ What the compiler writes, measured with TypeScript 7.0.2, and what `fileKinds` s
 | `commonjs` | CommonJS | ES | CommonJS | right |
 | `es2015` to `esnext`, or unset | ES | ES | CommonJS | right |
 | `preserve` | as it stands there | as it stands there | as it stands there | **wrong**: ES for `.ts` and `.mts` with `import … = require(…)` or `export =`; CommonJS for a `.cts` with `export` |
-| `node16` to `nodenext` | by the nearest package.json | ES | CommonJS | not measured here, by Node's rule |
+| `node16` to `nodenext` | by the nearest package.json | ES | CommonJS | right |
 
 Who asks it: `lower/exports-object.ts` (whether an export is a member of an object), `lower/load-order.ts` (the order of loading, and cycles), `extract.ts` (`notEs`, for the command line), `esModules` in `project.ts` (TSL-E015, TSL-E016). A `.cts` taken for CommonJS refused only more than needed in the two programs tried.
 
@@ -82,3 +78,12 @@ Who asks it: `lower/exports-object.ts` (whether an export is a member of an obje
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2027-01-01T16:57Z · obj-O5 · the kind comes from the syntax under `preserve`
+- **Did:** under `preserve` `fileKinds` goes by what stands in the file, as the compiler does; a file with both forms is `unknown`. The four places that ask it did not change. Branch tsl/T-P6-842 = fdab2adbe, with T-P6-826 and T-P6-835 under it.
+- **The two wrong programs** are refused, as under `module: commonjs`; each row runs Node.
+- **The table is complete** and a test: ten settings of `module`, three values of `type`, TypeScript and JavaScript. Left out are files that Node loads under none of them (`exports` in a `.mjs`, `import.meta` in a `.cts`).
+- **JavaScript by hand** under `preserve` in a `.mjs` counts as an ES module still; Node does not load it.
+- **`{"type": null}`:** Node refuses such a package.json for `.js` files, `.mjs` and `.cjs` beside it load. Left open, and named in EL-COMP-008.
+- **Count:** eleven projects, qadi with `preserve` among them: the entries and the number of errors are unchanged.
+- **Not run yet:** mutants, the gate checks on this head.

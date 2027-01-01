@@ -66,3 +66,7 @@ Accepted, with an entry in the report, as for `paths`; no refusal. `bundler` say
 - **Kept and named in the specification:** an import that the compiler drops is named too, since Node's own type stripping keeps it (measured with 22 and 26).
 - **Open, not of this task:** JavaScript that is CommonJS by hand (`exports.a = 1`) in a folder of `"type": "module"`, for `nodenext` as well; `{"type": null}`, with which Node refuses the package.json; `fileKinds` calls a `.cts` under `preserve` CommonJS, which Node does too.
 - **Count:** of eleven projects (six of qadi, five from outside) only tempo has something new, its imports without an ending. Two recordings change, by the entry and the content hash alone.
+
+### 2027-01-01T16:57Z · obj-O5 · review, and a new head by a rebase
+- **Review:** yes of a868d9042a7000864 for 10ddd1a8f. Since then only rebased, to 27ad42600, on the repaired head of T-P6-826. It lands with that and with T-P6-842, which answers his question about `fileKinds`.
+- **Known, small:** for a file with `require` beside `export` the way out says "with `import` and `export` alone". A `.cts` file also needs another ending, and a `.ts` in a folder of `"type": "commonjs"` another `type`.
