@@ -86,6 +86,7 @@ describe("a form that the compiler leaves and Node does not read: the project is
     ["an enum `eval`", "enum eval { A }\n", "1:1", STRICT],
     ["a namespace `arguments`", "namespace arguments { export const x = 1 }\n", "1:1", STRICT],
     ["a class `arguments` with an escape", "const k = class \\u0061rguments {}\n", "1:11", STRICT],
+    ["`export import eval =`", "namespace N { export const x = 1 }\nexport import eval = N.x\n", "2:1", STRICT],
     ["`import eval =`", "namespace N { export const x = 1 }\nimport eval = N.x\nexport const y = eval\n", "2:1", STRICT],
     ["half a pair as the name of an export", "const k = 1\nexport { k as '\\uD800' }\n", "2:15", HALF],
     ["half a pair as the name of all exports", "export * as '\\uDC00' from './m.js'\n", "1:13", HALF],
