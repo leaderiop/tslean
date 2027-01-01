@@ -12,6 +12,7 @@ depends_on: [T-P6-288]
 human_gate: null
 touches:
   - "packages/front/src/adapters/effect-types.ts"
+  - "packages/front/src/lower/expr/call.ts"
   - "packages/front/test/schema-wiring-origin.test.ts"
   - "packages/front/test/fixtures/schema-wiring-origin/**"
   - "packages/translate/test/recorded/**"
