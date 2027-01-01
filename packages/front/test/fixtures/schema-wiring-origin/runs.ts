@@ -1,5 +1,5 @@
 // T-P6-288: schemas whose making runs code of the program while the module loads. Only a function that gives one quiet expression is read.
-import { Struct as Fields } from "effect"
+import { Array as Arr, Function as Fn, Option as Opt, Struct as Fields } from "effect"
 import * as S from "effect/Schema"
 import * as Getter from "effect/SchemaGetter"
 import * as Transformation from "effect/SchemaTransformation"
@@ -63,6 +63,15 @@ export const documentNow = S.String.annotate({ meta: S.toJsonSchemaDocument(lazy
 export const representedNow = S.String.annotate({ meta: S.toRepresentation(lazy) })
 export const comparedNow = S.String.annotate({ meta: S.toEquivalence(S.String.annotate({ toEquivalence: () => { log.push(7); return () => true } })) })
 export const ofPipe = S.Literal(noisy.pipe(S.is)("abc"))
+export const isByFlow = S.Literal(Fn.flow(S.is(noisy))("abc"))
+export const isByFilter = S.Literals(Arr.filter(["abc"] as const, S.is(noisy)))
+export const isByMap = S.Literal(Opt.isSome(Opt.map(Opt.some("abc"), S.is(noisy))))
+export const isByApply = S.Literal(Fn.apply("abc")(S.is(noisy)))
+export const isInPipe = Fn.pipe("abc", S.is(noisy), (b) => S.Literal(b))
+export const optionInPipe = Fn.pipe("abc", S.decodeUnknownOption(noisy), Opt.isSome, (b) => S.Literal(b))
+export const documentInPipe = lazy.pipe(S.toJsonSchemaDocument, () => S.String)
+export const comparedInPipe = S.String.annotate({ toEquivalence: () => { log.push(7); return () => true } }).pipe(S.toEquivalence, () => S.String)
+export const makeInPipe = Fn.pipe("abc", noisy.make, () => S.String)
 export const endless = again(1)
 
 /** Schema wiring: a function of the program that gives one expression, and functions that Effect keeps for the decoding. */
@@ -80,6 +89,9 @@ export const transformed = S.String.pipe(S.decodeTo(S.Number, Transformation.tra
 export const encodedKeys = S.Struct({ a: S.String }).pipe(S.encodeKeys({ a: "b" }))
 export const grouped = S.String.check(S.makeFilterGroup([S.isMinLength(1), S.isPattern(/a/)]))
 export const pipedTwice = S.String.pipe(S.check(S.isMinLength(1)), S.brand("x"))
+export const annotatedInPipe = S.String.pipe(S.annotate({ title: "x" }), S.optional)
+export const pipedByFunction = Fn.pipe(S.String, S.brand("x"), S.optionalKey)
+export const checkedInPipe = S.String.check(Fn.pipe(1, S.isMinLength))
 export const decides = S.Union([S.String, S.Null])
 export const negative = S.Literal(-1)
 export const plain = (): number => 7

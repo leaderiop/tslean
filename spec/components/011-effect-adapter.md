@@ -337,8 +337,9 @@ corpus use.
   one such expression. Anything else is refused with a code: a call of another function, an
   assignment, `new`, a getter, or a name that stands below the initializer, because it may throw
   or write while the module loads. A call of a `Schema` module counts only when it gives a
-  schema, a check, a transformation or a getter for the decoding, or a function that Effect or
-  the program calls at once (`S.brand("x")` in `pipe`). Such a call keeps a function that it is
+  schema, a check, a transformation or a getter for the decoding, or a function that is called
+  at once and whose own result is one of these (`S.brand("x")` in `pipe`, and `S.optional` by
+  its name; not `S.is(X)` in `pipe`, `flow` or `Array.filter`). Such a call keeps a function that it is
   given, so its body is not read, except `mapFields`, `mapElements` and `mapMembers`. Every
   other result may come from running what a schema keeps, and is refused: `S.is(X)(v)`,
   `X.makeOption(v)`, `S.toRepresentation(X)`. `pipe` and the other modules of Effect may run a

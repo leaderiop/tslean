@@ -278,13 +278,26 @@ function keyedMember(adapter: CheckerAdapter, access: Node): SymbolRef | undefin
  * `S.is(X)(v)` runs the checks of `X` at once, and `S.toRepresentation(X)` what `X` suspends; what they give is none of these. */
 const KEPT_RESULTS: ReadonlySet<string> = new Set(["schemaast/Filter", "schemaast/FilterGroup", "schematransformation/Transformation", "schematransformation/Middleware", "schemagetter/Getter"])
 
-/** `isHanded`: the result goes to a function of Effect that calls it, or is called here, so a function (`S.brand("x")`) is a good one. */
+/** `isHanded`: the result goes to a function of Effect that may call it, or is called here. So it may be a function too, one that gives such a result itself. */
 function isQuietResult(adapter: CheckerAdapter, call: Node, isHanded: boolean): boolean {
   if (isSchemaAt(adapter, call)) return true
   const type = certain(() => adapter.typeAt(call))
-  if (type === undefined) return false
+  return type !== undefined && (isKept(adapter, type) || (isHanded && givesKept(adapter, type)))
+}
+
+function isKept(adapter: CheckerAdapter, type: CheckerType): boolean {
   const name = effectTypeName(adapter, type)
-  return (name !== undefined && KEPT_RESULTS.has(`${name.module}/${name.name}`)) || (isHanded && certain(() => adapter.callSignatures(type)).length > 0)
+  return name !== undefined && KEPT_RESULTS.has(`${name.module}/${name.name}`)
+}
+
+/** A function whose every call gives a schema, or what a schema keeps: `S.brand("x")`, not `S.is(X)`. Of `check(…)`, which gives `S["Rebuild"]`, the property is asked
+ * of the constraint, so no name of a type is. */
+function givesKept(adapter: CheckerAdapter, type: CheckerType): boolean {
+  const signatures = certain(() => adapter.callSignatures(type))
+  return signatures.length > 0 && signatures.every((signature) => {
+    const given = certain(() => adapter.signatureShape(signature).returnType)
+    return given !== undefined && (isKept(adapter, given) || effectNameOfSymbol(adapter, certain(() => adapter.propertyNamed(given, SCHEMA_KEY)))?.module === "schema")
+  })
 }
 
 function isQuietCall(adapter: CheckerAdapter, call: Node, within: readonly Node[], isHanded = false): boolean {
@@ -324,10 +337,19 @@ function isQuietToRun(adapter: CheckerAdapter, argument: Node, within: readonly 
       return true
     case SyntaxKind.Identifier:
     case SyntaxKind.PropertyAccessExpression:
-      return effectNameAt(adapter, at) !== undefined || isQuietFunction(adapter, at, within)
+      return isQuietByName(adapter, at) ?? isQuietFunction(adapter, at, within)
     default:
       return isQuietFunction(adapter, at, within)
   }
+}
+
+/** A value of Effect, by its name: one of the `Schema` modules is a schema, or a function that counts by what it gives. `undefined`: the name is not one of Effect's. */
+function isQuietByName(adapter: CheckerAdapter, name: Node): boolean | undefined {
+  const found = effectNameAt(adapter, name)
+  if (found === undefined) return undefined
+  if (!found.module.startsWith("schema") || isSchemaAt(adapter, name)) return true
+  const type = certain(() => adapter.typeAt(name))
+  return type !== undefined && givesKept(adapter, type)
 }
 
 /** A function of the program, at its place or by its name, that only gives one quiet expression. */
