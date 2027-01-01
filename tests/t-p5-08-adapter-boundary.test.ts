@@ -133,14 +133,14 @@ function code(file: string): string {
   return read(file).replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_all, literal: string | undefined) => literal ?? "")
 }
 
-/** The modules of Effect whose name is no global of JavaScript: `Array#from` is a built-in's. */
-const EFFECT_MODULES = readdirSync(path.join(ROOT, "node_modules/effect/dist"))
-  .flatMap((file) => /^([A-Z]\w*)\.d\.ts$/.exec(file)?.[1] ?? [])
-  .filter((name) => !(name in globalThis))
-const PART_OF_ID = new RegExp(`\\b(?:${EFFECT_MODULES.join("|")})#`)
+/** The modules of Effect. One whose name is a global of JavaScript too says nothing without its package: `Array#from` is a built-in's. */
+const EFFECT_MODULES = readdirSync(path.join(ROOT, "node_modules/effect/dist")).flatMap((file) => /^([A-Z]\w*)\.d\.ts$/.exec(file)?.[1] ?? [])
+const PART_OF_ID = new RegExp(`\\b(?:${EFFECT_MODULES.filter((name) => !(name in globalThis)).join("|")})#|#Service\\b|\\beffect/[A-Z]`)
+/** The beginning of an id of another library, whose modules can have the same names, and what a source imports. */
+const OF_ANOTHER = /\bpkg:(?!effect(?![\w-]))[^"'`#$\s]*#|\bfrom\s*["'][^"'\n]*["']/g
 
 /** Does `text` spell a model id of Effect, whole or by a part that only such an id has? An id matched by its end is the same dependency. */
-const spellsModelId = (text: string): boolean => /\bpkg:effect\b/.test(text) || PART_OF_ID.test(text)
+const spellsModelId = (text: string): boolean => /\bpkg:effect(?![\w-])/.test(text) || PART_OF_ID.test(text.replace(OF_ANOTHER, ""))
 
 /** Why a non-adapter source reaches Effect (the criteria of `EFFECT_SEAMS`, read in code, not comments), or nothing. */
 function reachesEffect(file: string): string[] {
@@ -190,9 +190,11 @@ describe("T-P5-08 INV-EL-021: the core models no library; Effect lives in its ad
 
   it("an id is seen without its beginning, or put together from parts; the id of a built-in is none", () => {
     expect(EFFECT_MODULES).toEqual(expect.arrayContaining(["Context", "Effect", "Layer", "Option", "Result", "Schema"]))
-    const seen = ['model === "pkg:effect/Context#Service"', 'model.endsWith("/Context#Service.op")', "/\\/Schema#\\w+$/.test(model)", "`${pkg}/Effect#${name}`", '"pkg:effect" + "/" + name', "`pkg:effect/${module}`"]
+    // A new version of Node can have a global more, and then an id by that module is no longer seen: this row says so.
+    expect(EFFECT_MODULES.filter((name) => name in globalThis).sort()).toEqual(["Array", "BigInt", "Boolean", "Crypto", "Function", "Number", "RegExp", "Request", "String", "Symbol"])
+    const seen = ['model === "pkg:effect/Context#Service"', 'model.endsWith("/Context#Service.op")', "/\\/Schema#\\w+$/.test(model)", "`${pkg}/Effect#${name}`", '"pkg:effect" + "/" + name', "`pkg:effect/${module}`", "`pkg:${pkg}/Effect#map`", 'model.endsWith("#Service.op")', 'idModule(model) === "effect/Context"']
     expect(seen.filter((text) => !spellsModelId(text))).toEqual([])
-    const others = ['"lib:es/Array#prototype.map"', '"Number#isFinite"', '"pkg:effective/Port#open"', '"MyContext#Service"', 'import { Schema } from "effect"']
+    const others = ['"lib:es/Array#prototype.map"', '"Number#isFinite"', '"pkg:effective/Port#open"', '"MyContext#make"', '"pkg:fp-ts/Option#map"', '"pkg:effect-smol/x"', 'import { Schema } from "effect"', 'import * as Schema from "effect/Schema"']
     expect(others.filter(spellsModelId)).toEqual([])
   })
 

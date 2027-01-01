@@ -63,8 +63,9 @@ REQUIREMENT: Any other source of the packages SHALL reach Effect only at a
   Effect model id and none of which recognises a source name. A source
   reaches Effect when its code imports or re-exports an adapter module,
   spells an Effect model id (`pkg:effect/`), also by a part that only such an
-  id has (`/Context#Service`), or `TsLean.Lib.Effect`, spells an Effect adapter code (`TSL-E400`..`TSL-E405`), imports a binding named
-  after Effect, or spells the string literal "Effect". The seams are:
+  id has (`/Context#Service`), or `TsLean.Lib.Effect`, spells an Effect
+  adapter code (`TSL-E400`..`TSL-E405`), imports a binding named after
+  Effect, or spells the string literal "Effect". The seams are:
   front end: `packages/front/src/lower/expr/call.ts` (a call whose origin is an Effect row is lowered or refused by the adapter,
   `lowerEffectCall`),
   `packages/front/src/lower/expr/field.ts` (so is a member reference, and a member of a data class outside its declared fields is refused by the adapter,

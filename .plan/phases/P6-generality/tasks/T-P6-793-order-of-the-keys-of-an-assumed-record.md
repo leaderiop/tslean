@@ -114,3 +114,8 @@ Real Lean, with a definition in place of the opaque constant: one that puts such
 - Checks: the quick checks of the gate ran on 181890795, before the rebase: green but `guards`, whose one red was T-P6-793's own and is repaired in a4b755938. On e3da4d292: the 24 guard files, the boundary test, `operations.test.ts` and `order-of-assumed-keys.test.ts`, 618 of 618; registries, links, CCR.
 - Not run: the suites of translate and cli whole, emission, the proofs of the foreign projects; they come from the landing place.
 - On a join with T-P6-288 or T-P6-801 all entries of `EFFECT_SEAMS` stay.
+
+### 2027-01-01T04:28Z · obj-O7-rev-421 · the slice for operations.ts, after the first reading of ae1bee9ebdd48c5d7
+- The guard: what the entry before says of it is replaced by this. It sees a part of an id too: `<Module>#` with a module of `effect` whose name is no global of JavaScript, `#Service`, `effect/<Module>`, and `pkg:effect`. An id of another package (`pkg:fp-ts/Option#map`, `pkg:effect-smol/x`) and an import of `effect/Schema` are none. Of the modules ten have the name of a global; a row fixes them, so that a new Node does not take out one more without a word.
+- Not seen: an id by one of those ten modules without its package, another export by its end alone (`#gen`), and a name split inside itself.
+- Found by the reviewer, not changed: `packages/front/src/predicate-uses.ts` trusts the declarations of the package whose manifest has the name `effect`, and `packages/cli/src/assumption-families.ts` has the id `a:effect.sequential.`. Both depend on Effect in a form that no criterion of the guard names. They need a criterion of their own; told to the coordinator.
