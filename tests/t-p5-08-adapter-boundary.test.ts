@@ -84,6 +84,7 @@ const EFFECT_SEAMS: Readonly<Record<string, string>> = {
   "packages/cli/src/assumption-families.ts": "the list of the families of assumptions has the one that the adapter gives each computation (`a:effect.sequential.<name>`), so the report can count and explain it",
   "packages/cli/src/key-order.ts": "what the read of a service gives (`pkg:effect/Context#Service`) can come from the theorem that provides the service, so the order of the keys of an assumed object is followed through it (T-P6-793)",
   "packages/cli/src/commands/verify.ts": "the report says of each installed copy of `effect` whether it was compared with the rows (`installedEffectStatement`, T-P6-804)",
+  "packages/cli/src/pipeline/own-calls.ts": "the tests of a project get its own `effect`, and what a test of effect gives back is run, so that the calls it makes are recorded (T-P6-831)",
   "packages/drt/src/run.ts": "an Effect function's cases are sampled, captured and classified by the adapter's DRT gate",
   "packages/drt/src/tsrunner.ts": "the real-TS runner embeds the adapter's worker source for Effect programs",
   "packages/front/src/index.ts": "the package barrel re-exports the adapter's `schemaInputDomains`, so the CLI records each schema input domain (T-P5-12)",
