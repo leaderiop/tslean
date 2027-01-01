@@ -491,6 +491,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/switch-default-only.test.ts",
   "packages/translate/test/table-of-numbers.test.ts",
   "packages/translate/test/table-of-texts.test.ts",
+  "packages/translate/test/tuple-structures.test.ts",
   "packages/translate/test/throw-values.test.ts",
   "packages/translate/test/thrown-dictionary.test.ts",
   "packages/translate/test/translation.test.ts",
