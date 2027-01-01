@@ -73,3 +73,7 @@ The price and the second count cover the tests of T-P6-822 too.
 - **When it begins:** five of these files never had a record to compare, so they stand on the list of the net and run in every check until the net has compared them once on main. The declarations are in the key of every declared file, so each of those runs once more after the landing.
 - **Price of T-P6-822 before and after:** `stryker-lean-skip` 165 s and about 15,600 s a day before; 14 s and a key after.
 - **Open:** the second count, three days after the landing.
+
+### 2027-01-01T13:57Z · a091-successor-2 · decided by the coordinator: the order of Lean's folders and the two rebuilds of `kept-library` stay as they are
+- **Order of the folders.** Of Lean's 2.08 million looks in `kept-library`, about 852,000 (41 %) ask for `Init`, `Std` or `Lean` in folders of the workspace, before they come to Lean's own folder. Lake makes that order (`lake env printenv LEAN_PATH`). Without the recorder these looks cost about a second in all, with it about 40 s of processor time (estimated). Another order could change which file is found, and so what `verify` believes: left.
+- **Starts that could serve several rows.** Of 101 starts of Lean with a source, 64 are two whole rebuilds of TsLean, in the rows "trusted" and "killed"; 26 belong to generated projects, 5 are probes, 4 run behind the wall, 2 are not assigned. One rebuild for both would save about 20 to 45 s in each run, 1,000 to 2,200 s a day, and one row would no longer show its own end: left.
