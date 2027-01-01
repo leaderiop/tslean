@@ -16,11 +16,21 @@ touches:
   - "packages/front/test/fixtures/stringify-union-of-scalars/**"
   - "packages/translate/test/stringify-union-of-scalars.test.ts"
   - "packages/translate/test/fixtures/stringify-union-of-scalars/**"
-  - "fixtures/README.md"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/test/mutation-forms.test.ts"
+  - "packages/translate/src/adapters/json.ts"
+  - "packages/translate/test/adapter-json.test.ts"
+  - "packages/front/test/adapter-json.test.ts"
+  - "packages/translate/test/recorded/**"
+  - "fixtures/provenance/**"
+  - "vitest.config.ts"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/components/011-effect-adapter.md"
+  - "spec/changes/CCR-EL-807.md"
 kpis: [TSL-C3]
 adrs: []
 evidence: []
-ccr: null                     # reserve CCR-EL-NNN in the claim commit if spec/ changes (PROTOCOL §8)
+ccr: CCR-EL-807
 ---
 
 # T-P6-339 — exactness of a union of scalars
