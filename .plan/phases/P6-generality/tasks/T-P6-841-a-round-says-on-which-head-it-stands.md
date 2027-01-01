@@ -3,7 +3,7 @@ id: T-P6-841
 title: "A round that stands on the other place's round says on which head"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T16:48Z
 size: S
@@ -47,9 +47,17 @@ A round that begins on the head of the other place, before that one is merged, r
 
 ## Acceptance
 
-- [ ] A round on the other place's head reaches its second stage
-- [ ] Red: a file outside the touches above that commit; a base that is neither the head of such a round nor in `main`
-- [ ] The other round was changed or taken out before the merge: the touches are counted from `main`, and what reads the difference runs again
+- [x] A round on the other place's head reaches its second stage
+- [x] Red: a file outside the touches above that commit; a base that is neither the head of such a round nor in `main`
+- [x] The other round was changed or taken out before the merge: the touches are counted from `main`, and what reads the difference runs again
 
 
 ## Handoff log
+
+### 2027-01-01T17:00Z · a091-successor-2 (obj-O3) · claimed → review (code 07a6d336e, branch `tsl/T-P6-841`, on the tip of `tsl/T-P6-833`)
+- **`scripts/gate.mjs --above <commit>`:** only `plan-state` counts from that commit. It has to be the head of a round that another place judges now or has found green, or a commit on `main`; else the gate refuses before any check.
+- **The merge knows no such word.** The base is part of the command of `plan-state`, and a result counts only for the same command, so that check is always asked once more from `main`. When `main` has gained other files than those of the named head, the gate refuses the base.
+- **Shown red** with three mutants: any base allowed, a red round as base, the base left out of the command.
+- **Green on 07a6d336e:** six of the seven quick checks, the types of the tests, check-gate-readers, ten test files with 592 rows. `plan-state` can be green after the rebase only.
+- **With the landing:** PROTOCOL §9.2 needs one sentence about `--above`.
+- Not run: whole suites, `pnpm check`.

@@ -3,7 +3,7 @@ id: T-P6-838
 title: "A source file that leaves a named file stays asked for by the gate"
 phase: P6
 lane: process
-status: claimed
+status: review
 owner: obj-O3
 claimed_at: 2027-01-01T16:24Z
 size: M
@@ -68,9 +68,17 @@ In T-P6-834 a function left `packages/cli/src/corpus.ts` for a file of its own. 
 
 ## Acceptance
 
-- [ ] Red on the head fe48f2165 of T-P6-834 and on a made-up move, green after
-- [ ] A reason whose import is gone is red, and so is a path of the table that names no file
-- [ ] It runs among the quick checks for every change of a source file or of the table
+- [x] Red on the head fe48f2165 of T-P6-834 and on a made-up move, green after
+- [x] A reason whose import is gone is red, and so is a path of the table that names no file
+- [x] It runs among the quick checks for every change of a source file or of the table
 
 
 ## Handoff log
+
+### 2027-01-01T17:00Z · a091-successor-2 (obj-O3) · claimed → review (code 6f97841b2, branch `tsl/T-P6-838`, on the tip of `tsl/T-P6-834`)
+- **The rule** is tests/gate-imports-guard.test.ts, which the quick check `guards` runs for every change. 106 imports were open; with the added paths 27 are left, each with its reason in scripts/lib/gate-not-asked.mjs, 18 of them the one of drt-mutation (D-21).
+- **Taken out in place of a reason:** corpus.ts and defects.ts no longer load the translator. What translates is packages/cli/src/pipeline/translation.ts. `fractionParts` has a file of its own, packages/tsir/src/fraction.ts, which both rows of the grids name.
+- **Shown red** on fe48f2165 with the five rows that the review of T-P6-834 meant, and on a made-up move. A path of the table that named no file was found and taken out: `scripts/check-lean-determinism*`.
+- **What it costs**, on the 505 tasks of five days: throw-free is asked for 278 times in place of 247, drt-mutation 223 in place of 220, outcomes, emission and legacy-determinism once more each.
+- **Green on 6f97841b2:** six of the seven quick checks, the types of the tests, check-gate-readers, 3,093 rows. `outcomes` was green on 4bd447245; after it only the place of the reasons changed. `plan-state` compares with `main`, and the branch stands on T-P6-834: it can be green after the rebase only.
+- Not run: whole suites, `pnpm check`.

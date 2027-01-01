@@ -7,11 +7,11 @@
 | Status | Count |
 |---|---|
 | `todo` | 143 |
-| `claimed` | 20 |
+| `claimed` | 18 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 7 |
-| `review` | 4 |
+| `review` | 6 |
 | `done` | 1145 |
 | `dropped` | 37 |
 | **total** | **1364** |
@@ -1307,10 +1307,10 @@ Sizes: S = 653, M = 545, L = 166 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-834](phases/P6-generality/tasks/T-P6-834-the-judges-tests-without-the-translator.md) | Three dear tests do not read the translator that they never run | process | S | ★ | — |  | `review` | obj-O3 |
 | [T-P6-835](phases/P6-generality/tasks/T-P6-835-what-only-a-bundler-loads-stands-in-the-report.md) | What only a bundler loads stands in the report: ES syntax in a folder of CommonJS, and an import without an ending | front | S | ★ | T-P6-826 |  | `claimed` | obj-O5 |
 | [T-P6-836](phases/P6-generality/tasks/T-P6-836-a-stand-in-for-lake-waits-for-nobody.md) | A stand-in for lake waits for no build of the gate: each row has a repository, and so a lock, of its own | process | S | ★ | — |  | `claimed` | obj-O1 |
-| [T-P6-838](phases/P6-generality/tasks/T-P6-838-a-moved-source-file-stays-asked-for.md) | A source file that leaves a named file stays asked for by the gate | process | M | ★ | T-P6-834 |  | `claimed` | obj-O3 |
+| [T-P6-838](phases/P6-generality/tasks/T-P6-838-a-moved-source-file-stays-asked-for.md) | A source file that leaves a named file stays asked for by the gate | process | M | ★ | T-P6-834 |  | `review` | obj-O3 |
 | [T-P6-839](phases/P6-generality/tasks/T-P6-839-own-keys-that-the-model-does-not-hold.md) | The result of `match` and an object with a hidden key have own keys that the model does not hold: `Object.keys`, `values`, `hasOwn`, `in` and a read by key are proven false of Node | front | L | ★ | — |  | `claimed` | obj-O7 |
 | [T-P6-840](phases/P6-generality/tasks/T-P6-840-the-carrier-of-unknown-holds-every-own-key.md) | `TsLean.Unknown` holds what is there: the further own keys of a list, and which keys of an object are hidden | front | L | ★ | T-P6-839 |  | `todo` | — |
-| [T-P6-841](phases/P6-generality/tasks/T-P6-841-a-round-says-on-which-head-it-stands.md) | A round that stands on the other place's round says on which head | process | S | ★ | T-P6-832, T-P6-833 |  | `claimed` | obj-O3 |
+| [T-P6-841](phases/P6-generality/tasks/T-P6-841-a-round-says-on-which-head-it-stands.md) | A round that stands on the other place's round says on which head | process | S | ★ | T-P6-832, T-P6-833 |  | `review` | obj-O3 |
 | [T-P6-842](phases/P6-generality/tasks/T-P6-842-a-file-that-preserve-writes-as-commonjs.md) | A file that `module: preserve` writes as CommonJS is taken for an ES module, and a value is wrong | front | S | ★ | T-P6-835 |  | `claimed` | obj-O5 |
 | [T-P6-843](phases/P6-generality/tasks/T-P6-843-the-kind-of-a-value-with-a-record-type.md) | A value with a record type can be a list, a function or a boxed primitive: `Array.isArray(o)` and `typeof o` are proven false of Node, and nothing in the report says so | front | M | ★ | — |  | `claimed` | obj-O1 |
 | [T-P6-844](phases/P6-generality/tasks/T-P6-844-an-async-function-and-a-hidden-then.md) | An async function that gives back an object is proven to give that object, and Node takes what its hidden `then` gives | front | S | ★ | T-P6-843 |  | `todo` | — |
