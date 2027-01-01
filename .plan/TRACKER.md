@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 151 |
-| `claimed` | 20 |
+| `claimed` | 19 |
 | `in-progress` | 0 |
 | `blocked` | 8 |
 | `needs-human` | 8 |
 | `review` | 0 |
-| `done` | 1099 |
+| `done` | 1100 |
 | `dropped` | 37 |
 | **total** | **1323** |
 
@@ -1269,7 +1269,7 @@ Sizes: S = 632, M = 529, L = 162 (S ≤ ½ day · M 1–2 days · L 3–5 days o
 | [T-P6-796](phases/P6-generality/tasks/T-P6-796-a-recursion-given-to-a-function-that-catches.md) | A recursion that is given to a function of the program whose own `try` catches has no entry | front | M |  | T-P6-312, T-P6-782 |  | `claimed` | obj-O9 |
 | [T-P6-797](phases/P6-generality/tasks/T-P6-797-a-worktree-is-a-subvolume-of-its-own.md) | A worktree is a btrfs subvolume of its own, so that it does not wait for the locks of all the others | process | M | ★ | — |  | `done` | obj-O3 |
 | [T-P6-798](phases/P6-generality/tasks/T-P6-798-two-rows-of-the-gate-wait-for-the-kept-result.md) | Two rows about the gate wait until the gate has kept a result, and a mutant is never lost in a folder that cannot be written | process | S |  | — |  | `claimed` | obj-O3 |
-| [T-P6-799](phases/P6-generality/tasks/T-P6-799-the-full-check-of-main-has-a-place-of-its-own.md) | The full check of main has a place of its own in the queue and never holds back a landing | process | M |  | — |  | `claimed` | obj-O3 |
+| [T-P6-799](phases/P6-generality/tasks/T-P6-799-the-full-check-of-main-has-a-place-of-its-own.md) | The full check of main has a place of its own in the queue and never holds back a landing | process | M |  | — |  | `done` | obj-O3 |
 | [T-P6-800](phases/P6-generality/tasks/T-P6-800-the-long-row-of-kept-library-is-three-rows.md) | The long row of kept-library is three rows with one shared build | process | S |  | — |  | `claimed` | obj-O3 |
 | [T-P6-801](phases/P6-generality/tasks/T-P6-801-a-library-function-that-hands-out-a-part-of-a-schema.md) | A library function that hands out a part of a schema is not quiet: `Struct.get("make")` runs code of the program at load without a word | front | S | ★ | T-P6-288 |  | `claimed` | obj-O6 |
 | [T-P6-802](phases/P6-generality/tasks/T-P6-802-a-schema-constant-that-hides-a-failed-load.md) | A constant that only carries a schema can hide that its module fails to load: an import cycle, a schema that Effect refuses to make, a getter or an iterator that the type hides | front | M | ★ | T-P6-801 |  | `claimed` | obj-O5 |
