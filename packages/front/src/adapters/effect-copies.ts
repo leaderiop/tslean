@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
 
+import { pushAll } from "@ts-lean/tsir"
 import { filesFor, isNoCode, loadsOf } from "../lower/loads-the-project.ts"
 import { sourcesOf } from "../imported-files.ts"
 import { filesOfNode } from "../node-file.ts"
@@ -128,7 +129,7 @@ export function copiesThatRun({ program }: ProgramFiles, versions: ReadonlySet<s
     seen.add(file)
     const { root, name, version } = packages.of(dirname(file))
     if (name === "effect") copies.set(root, version)
-    else if (!isNoCode(file)) for (const load of loadsOf(readFileSync(file, "utf8"))) if (load.name !== undefined) open.push(...filesFor(ask, file, load.name).map(realOf))
+    else if (!isNoCode(file)) for (const load of loadsOf(readFileSync(file, "utf8"))) if (load.name !== undefined) pushAll(open, filesFor(ask, file, load.name).map(realOf))
   }
   return copies
 }
