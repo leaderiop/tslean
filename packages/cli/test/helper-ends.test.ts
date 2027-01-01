@@ -270,7 +270,8 @@ describe.each(DOORS)("lake itself notices nothing ($door)", { timeout: 60_000 },
   })
   it("what lake leaves in its process group when it ends is killed", async () => {
     const pids = pidFile()
-    const lake = fakeLake(`#!/bin/sh\nsleep 1000 < /dev/null > /dev/null 2>&1 &\necho $! >> ${pids}\n`)
+    // What the first build left holds its lock until it is gone. A second build that comes before that asks lake `--no-build` first, and that builds nothing.
+    const lake = fakeLake(`#!/bin/sh\n[ "$2" = --no-build ] && exit 3\nsleep 1000 < /dev/null > /dev/null 2>&1 &\necho $! >> ${pids}\n`)
     const lean = door === "index.ts" ? processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600_000 }) : over({ path: lake, source: "TSL_LAKE" })
     expect(lean.build(dir, []).exit).toBe(0)
     expect((await lean.buildAsync!(dir, [])).exit).toBe(0)
