@@ -36,6 +36,10 @@ touches:
   - "packages/cli/src/pipeline/steps.ts"
   - "packages/cli/src/pipeline/verify.ts"
   - "packages/cli/test/theorem-notes-on-screen.test.ts"
+  - .reports/tsl/verify/report.json
+  - packages/cli/test/golden/corpus.report.digest.json
+  - packages/cli/test/merged-values.test.ts
+  - packages/cli/test/proven-limits.test.ts
 kpis: [TSL-S2]
 adrs: []
 evidence: []
