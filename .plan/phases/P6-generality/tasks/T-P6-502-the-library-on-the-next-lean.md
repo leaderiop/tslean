@@ -15,12 +15,19 @@ touches:
   - "lean/TsLean/External.lean"
   - "lean/TsLean/Loop.lean"
   - "lean/TsLean/Lib/DateZone.lean"
+  - "lean/TsLean/Fixpoint.lean"
+  - "lean/TsLean/Examples/While.lean"
   - "scripts/lean-canary.sh"
   - "scripts/lean-canary-known.txt"
+  - "tests/lean-canary.test.ts"
+  - "spec/process/definitions-of-done.md"
+  - "spec/changes/CCR-EL-827.md"
+  - "spec/CHANGES.md"
+  - "packages/translate/test/recorded/**"
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-827
 ---
 
 # T-P6-502 — The library on the next Lean
