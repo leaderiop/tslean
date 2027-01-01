@@ -829,7 +829,7 @@ const EFFECT_UNIONS: readonly { readonly model: LibModelId; readonly module: str
 ]
 
 /** The types whose content the model knows from their type arguments, by module: what {@link mapEffectType} gives a `lib` type. */
-const MODELLED: ReadonlyMap<string, readonly string[]> = new Map([
+const MODELLED: ReadonlyMap<string, readonly string[]> = new Map<string, readonly string[]>([
   ["effect", ["Effect"]],
   ["layer", ["Layer"]],
   ...EFFECT_UNIONS.map(({ module, members }) => [module, members] as const),
