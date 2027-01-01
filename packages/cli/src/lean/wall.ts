@@ -160,7 +160,8 @@ const onArm = (number: number): Uint8Array => programOf(0xb7, words(
 ))
 
 const KEYRINGS = ["add_key", "request_key", "keyctl"]
-/** The calls to the keyrings on a machine, by each table of numbers that a 64-bit program can use there. */
+/** The calls to the keyrings on a machine, by each table of numbers that a 64-bit program can use there. A machine stands here only once the tests of
+ * the wall were run on one: x86-64, and AArch64 on a runner of GitHub (T-P6-816). */
 export const FORBIDDEN: Readonly<Partial<Record<string, readonly ForbiddenCall[]>>> = {
   x64: KEYRINGS.flatMap((name, i) => [
     { name, old: false, program: onX86(248 + i) },
@@ -169,9 +170,6 @@ export const FORBIDDEN: Readonly<Partial<Record<string, readonly ForbiddenCall[]
   ]),
   arm64: KEYRINGS.map((name, i) => ({ name, old: false, program: onArm(217 + i) })),
 }
-/** The machines where these programs were run, and the trial was seen to tell a wall from none. The programs for AArch64 were only read with
- * a disassembler: until somebody has run the tests of the wall there, it has no wall. */
-const SHOWN_ON: ReadonlySet<string> = new Set(["x64"])
 
 /** The first process of the outer namespace, which ends all that is behind the wall when the call dies (T-P6-816). It waits for the end of a pipe
  * that only the call can write to. The system closes that end however the call dies, this shell ends, and with the first process of a namespace
@@ -264,7 +262,6 @@ export function openWall({ reads: asked, run }: WallRequest): Wall | NoWall {
   const outside = { PATH: [...new Set(["/usr/bin", "/bin", ...helpers.map(([, path]) => dirname(path!))])].join(":") }
   const calls = FORBIDDEN[arch()]
   if (calls === undefined) return { reason: `its filter of calls knows x86-64 and AArch64, and this is ${arch()}` }
-  if (!SHOWN_ON.has(arch())) return { reason: `the programs that try its filter of calls were never run on a machine like this one (${arch()}), so nothing shows that it holds here` }
   const reads = real(asked.filter((dir) => statSync(dir, { throwIfNoEntry: false }) !== undefined))
   const own = realpathSync(mkdtempSync(join(tmpdir(), "tsl-wall-")))
   const filter = join(own, "filter")

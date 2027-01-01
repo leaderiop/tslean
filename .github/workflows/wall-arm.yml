@@ -35,13 +35,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: bwrap
         run: command -v bwrap || { sudo apt-get update && sudo apt-get install --yes --no-install-recommends bubblewrap; }
-      # `wall.ts` gives AArch64 no wall until a run of this job was green. So the trial lets it in here, in this checkout only,
-      # and leaves out the row that says that it is not let in.
-      - name: Let AArch64 in for this trial
-        run: |
-          sed -i 's/new Set(\["x64"\])/new Set(["x64", "arm64"])/' packages/cli/src/lean/wall.ts
-          test "$(git diff --numstat | cut -f1,2)" = "$(printf '1\t1')"
       - name: The tests of the wall
         run: |
           uname -srm
-          pnpm exec vitest run packages/cli/test/lean-wall-trial.test.ts -t '^(?!.*the programs of the trial were never run)'
+          pnpm exec vitest run packages/cli/test/lean-wall-trial.test.ts

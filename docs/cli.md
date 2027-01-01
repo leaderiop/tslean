@@ -88,23 +88,18 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   `UNPROVEN (nothing is established: …)`. A theorem that stays `PROVEN` in such a run says beside it
   that the run as a whole failed, and why.
 - `verify` runs the code of a proof library behind a wall, made by `bwrap` (the
-  package `bubblewrap`), on Linux with user namespaces and an x86-64 processor. A library that you give
+  package `bubblewrap`), on Linux with user namespaces and an x86-64 or AArch64 processor. It also needs
+  `setpriv` and `nsenter` (the package `util-linux`) and the usual small programs of `coreutils`. A library that you give
   (`--proofs` with `--project`, or `--lake-root`) is built there, and its
   compiled files are read there. What is behind it writes only the compiled files
   of the package that is built. It sees no file of yours but the sources, no
-  variable, no network and no other process, and when a call ends by itself every process of it has ended.
+  variable, no network and no other process, and when a call ends every process of it ends.
 - Until 2027-01-01 the wall let one thing through: a file or folder that the program which starts `verify` had left open for it,
   which happened only with some of the numbers above 15. The code of the library could read it and change it, and reach what lies in such a folder. Now the
   code gets nothing that is open but the two outputs that `verify` reads and an empty input, and it is not started where anything else is open.
-- **A `verify` that is stopped can leave the code of the library running** (T-P6-816). This is so with Ctrl-C or
-  SIGTERM, when `--lake-timeout` has expired, and when a build writes more output than `verify` takes: `verify` then
-  ends, and the code goes on until it ends by itself. On Ubuntu 26.04 this can happen at any time; on other systems
-  (we tried Fedora 44) only when the run is stopped in the first tenth of a second of a build. When `verify` itself is
-  killed with SIGKILL, its watchdog ends the code in most cases, but not always when that happens at the very start of a
-  build (seen on Fedora 44; not tried on Ubuntu 26.04). The code stays behind the wall: it still sees none of your files
-  but the sources, has no network, and can write only the temporary copy of that run, which no later run reads. But it
-  uses processor time, memory and disk space. To end it, look with `ps -ef` for `/w/lean/bin/lake`, the name that
-  Lake has only behind the wall, and for what it started, and stop these.
+- When `verify` is stopped, the code of the library ends with it: at Ctrl-C, SIGTERM and SIGKILL, and when
+  `--lake-timeout` has expired. Until 2027-01-01 it could go on until it ended by itself: on Ubuntu 26.04 at any
+  time, on Fedora 44 when that happened at the very start of a build (T-P6-816).
 - What was built behind the wall stays in `~/.cache/ts-lean/builds` (1 GiB at most). A
   later run with the same sources, the same Lean and the same repository takes it from
   there instead of building it again. You can delete the folder at any time, and with
@@ -132,9 +127,7 @@ variable below and for `analyze`'s; a timeout then reports the clamped bound
   that folder: the next run builds everything from the sources.
 - Where the wall cannot be made, `verify` says why and builds nothing. This is so
   on macOS and Windows, on a system that does not let you make user
-  namespaces, as many containers, and on Linux with another processor than x86-64:
-  the trial of the wall was never run on AArch64, so nothing shows that it would
-  hold there. `docs/getting-started.md` says where it was
+  namespaces, as many containers, and on Linux with another processor than x86-64 and AArch64. `docs/getting-started.md` says where it was
   tried, and what can be done on Ubuntu 24.04.
 - `--trust-proof-build` builds the library there all the same. **The code of its packages
   then runs with your rights and can change everything that you can,** ts-lean and Lean
