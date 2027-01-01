@@ -3,7 +3,7 @@ id: T-P6-822
 title: "Dear tests look at each file once"
 phase: P6
 lane: process
-status: claimed
+status: done
 owner: obj-O3
 claimed_at: 2027-01-01T11:28Z
 size: S
@@ -41,7 +41,7 @@ No row is dropped, and no limit is raised.
 
 ## Acceptance
 
-- [ ] `stryker-lean-skip` and `translate-front-free-guard`: time under the tracer before and after; rows that count the looks and compare the sets with those of a walk for each test alone
+- [x] `stryker-lean-skip` and `translate-front-free-guard`: time under the tracer before and after; rows that count the looks and compare the sets with those of a walk for each test alone
 
 ## Handoff log
 
@@ -53,3 +53,11 @@ No row is dropped, and no limit is raised.
 - **The sets** of all six packages are those of the old form, compared once with the old file itself: 329 for translate, 1 for drt, none for the others.
 - **New rows:** each file is looked at once (both tests), and the set of each package is that of a walk for each test alone. Three mutants are killed: no memory in the settings, no memory in the guard, and walks that share what they have seen.
 - **9c2c5a00e, a second commit:** the row that compares the walks stands in `SOURCE_ROWS`, since tests/source-rows-guard was red in the gate without it. Green after it: source-rows-guard, gate-table, both files of this task (145 tests), and `check-gate-readers --any`.
+
+### 2027-01-01T11:36Z · obj-O1-rev-430 · review → done (code head ded12e16c, on main f9be713ca)
+- **Read:** both commits. They are the same on main as on the branch (range-diff): a97bcce79 is ecf034b0c, 9c2c5a00e is ded12e16c. No finding.
+- **The sets, compared by me too:** `mutationRunOf` of the old file and of the new one are equal for cli, drt, front, smt, translate, tsir, an unknown package and no package.
+- **Run by me at a97bcce79:** both test files, 25 of 25, without the tracer; static-steps, 60-typecheck-packages and 61-typecheck-tests, green. Mutant of mine: with an empty `TSL_LEAN_PROBE` in the run that `stryker-lean-skip` starts, its row is red, since both probe tests pass there. So the run with settings of its own still proves what it did.
+- **Not run by me:** the two files under the tracer, so the times before and after and the new key are the author's; his three mutants; anything for the second commit, which I only read.
+- **Gate of landing place 1 on ded12e16c, 12:33:34 to 12:36:11, as the place reported it:** 11 checks green, among them script-tests (27 files run, 26 reused, 133 s, 280 s of processor time), guards, source-rows, source-readers, static-steps, data-readers and gate-readers. Front, cli, translate and drt were not asked for and did not run. One red before, on the first commit alone: the row missing in `SOURCE_ROWS`, which the second commit adds.
+- **Open:** none here; the keys are T-P6-823.
