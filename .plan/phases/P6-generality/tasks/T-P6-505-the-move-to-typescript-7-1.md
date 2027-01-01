@@ -17,6 +17,17 @@ touches:
   - "packages/front/src/tsapi.ts"
   - "packages/front/test/**"
   - "scripts/ts-canary-known.txt"
+  - ".plan/mutation-scope.json"
+  - "docs/getting-started.md"
+  - "docs/unsupported-features.md"
+  - "packages/front/src/declared-twice.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/src/node-syntax.ts"
+  - "packages/front/src/project.ts"
+  - "spec/changes/CCR-EL-834.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "tests/import-layers.test.ts"
+  - "tests/mutation-scope.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -76,3 +87,7 @@ With that the sources of all packages type-check, and 50 of the 53 goldens are i
 
 ### 2026-12-28T12:31Z · obj-O1-rev-401 · plan amendment
 - The result of the front suite on the trial stands under "What the trial needed".
+
+### 2027-01-01T11:21Z · obj-O5 · plan amendment: two slices on main before the switch
+- Did: branch tsl/O5-both-typescripts (an adapter that has one meaning for 7.0 and 7.1) and branch tsl/O5-import-phase (TSL-E015, CCR-EL-834). Neither changes the version of TypeScript, and the task stays claimed for the switch.
+- A module that throws at its start, so that nobody asks again: 90 small programs in which a statement at the top level can throw while TypeScript is silent (a declared name that is not there, a call through `any`, `!` on a missing value, a use before the definition through a function, a cast, a library call out of its range); 81 throw, and the function beside them is extracted. That is the rule of EL-COMP-007 (T-P6-640): where the loading throws, nobody gets the function. Count in the six packages of qadi and the five outside projects of fixtures/generality, at the top level of files: 0 of each of these forms and of a bare `throw`, among 3,155 calls. Whether a library call among those is out of its range was not looked at. The coordinator confirmed the rule on 2027-01-01.
