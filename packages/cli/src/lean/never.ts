@@ -65,7 +65,7 @@ partial def close (goal : MVarId) (from_ : List FVarId) : StateRefT Nat MetaM Bo
   if (← attempt (atOnce goal)) || (← attempt (byTwoEqualities goal)) then return true
   apart from_
 where
-  /-- The first of these that can be taken apart is. What the others say is looked for in each of its forms, so nothing is lost by it. -/
+  /-- The first of these that can be taken apart is, and what it held waits behind the others: \`0 < n\` can be taken apart without end. What the others say is looked for in each of its forms, so nothing is lost by it. -/
   apart : List FVarId → StateRefT Nat MetaM Bool
     | [] => return false
     | x :: rest => do
@@ -74,7 +74,7 @@ where
       modify (· - 1)
       for g in goals do
         let others := rest.filterMap fun f => (g.subst.apply (.fvar f)).fvarId?
-        unless ← close g.mvarId (g.fields.toList.filterMap (·.fvarId?) ++ others) do return false
+        unless ← close g.mvarId (others ++ g.fields.toList.filterMap (·.fvarId?)) do return false
       return true
   forms? (x : FVarId) : MetaM (Option (Array CasesSubgoal)) := do
     let .const c _ := (← whnfD (← x.getType)).getAppFn | return none

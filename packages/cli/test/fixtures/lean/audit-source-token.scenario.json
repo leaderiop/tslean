@@ -47,7 +47,7 @@
       "program": {
         "name": "introspection",
         "file": "Introspect.lean",
-        "sha256": "c0d2baa22a913ff68032c5381e7f8daaf7603d5a798195ef4fb47415736e4f96"
+        "sha256": "78146fdd7f83bf87bb4cbeb3fa05740b6953e72abb756f686ecdda50b6510886"
       },
       "result": {
         "exit": 0,
@@ -66,7 +66,7 @@
       "program": {
         "name": "audit",
         "file": "KernelAudit.lean",
-        "sha256": "b3e4899f5005680b7c09d45d77584b45a5661c84ac0a2e07d9e49d0d87bbd4dd"
+        "sha256": "a1135a3bffacab82fdc22c3b8f073cebdbfa64b22229a84ad0ed8bc828b02268"
       },
       "result": {
         "exit": 0,

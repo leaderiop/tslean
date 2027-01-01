@@ -95,7 +95,7 @@
       "program": {
         "name": "verdict",
         "file": "Verdict.lean",
-        "sha256": "6f685b3ffa1e6671d2c710fdc0f36ef4191b56f31f760b96e5df55b3ed4af591"
+        "sha256": "c8bf78dce0a114a1d77da4a47a968d4ebe646fe0768aaec9929d7317bd317b77"
       },
       "result": {
         "exit": 0,
@@ -143,7 +143,7 @@
       "program": {
         "name": "never",
         "file": "Never.lean",
-        "sha256": "5e02385af134ea953a8a5cdafb2fe1f14f3f8cd7ee498947b27e9d50564563bd"
+        "sha256": "b2b2cb63d187bf33b4785abb5f4359b2929353de47737d3958b8983c5acf83a9"
       },
       "result": {
         "exit": 0,
