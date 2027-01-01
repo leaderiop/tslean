@@ -153,8 +153,12 @@ const STANDS_FIRST: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.BigIntLiteral, SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.TemplateExpression, SyntaxKind.RegularExpressionLiteral, SyntaxKind.ArrayLiteralExpression,
   SyntaxKind.ObjectLiteralExpression, SyntaxKind.FunctionExpression, SyntaxKind.ClassExpression, SyntaxKind.NewExpression, SyntaxKind.MetaProperty, SyntaxKind.NonNullExpression,
 ])
+const ES2016 = 3
 const ES2017 = 4
 const ES2018 = 5
+const ES2020 = 7
+const ES2021 = 8
+const ES2022 = 9
 /** What stands behind a `return`, a `yield` or a `throw` of the JavaScript, which take nothing from the next line. For a target below ES2017 the compiler
  * writes a `yield` for an `await`. Below ES2018 it gives a call what an async generator gives. It writes a `return` for the body of an arrow function
  * as soon as the function needs a variable of the compiler, which any part of it can ask for, by the target: so that counts always. */
@@ -180,6 +184,62 @@ function isInAsyncGenerator(node: Node): boolean {
   while (!isFunctionLike(at) && at.parent !== undefined) at = at.parent
   return hasModifier(at, SyntaxKind.AsyncKeyword) && (at as Node & { readonly asteriskToken?: Node }).asteriskToken !== undefined
 }
+
+/** A comment on a line of its own before the body of an arrow function without a block, or behind an `await`, a `delete` or a `class`. Where the compiler writes a
+ * `return` or a `yield` there, or takes the `delete` away, the comment comes to stand behind such a word and ends its line, with no assertion anywhere. */
+function isPushedToTheNextLine(node: Node, options: Options): boolean {
+  const { target = Infinity } = options
+  const { equalsGreaterThanToken, body, expression } = node as Node & { readonly equalsGreaterThanToken?: Node; readonly body?: Node; readonly expression?: Node }
+  switch (node.kind) {
+    case SyntaxKind.ArrowFunction:
+      return body!.kind !== SyntaxKind.Block && hasCommentOnItsLine(equalsGreaterThanToken!.end, body!) && needsVariable(node, options)
+    case SyntaxKind.AwaitExpression:
+      return target < ES2017 && hasCommentOnItsLine(node.getStart(), expression!) && !isInAsyncGenerator(node)
+    case SyntaxKind.DeleteExpression:
+      return target < ES2020 && hasCommentOnItsLine(node.getStart(), expression!) && isInOptionalChain(withoutTypes(expression!).node)
+    case SyntaxKind.ClassDeclaration:
+    case SyntaxKind.ClassExpression: {
+      // The compiler writes the name once more in the getter of a static `accessor`, with the comment before it.
+      const { name } = node as Node & { readonly name?: Node }
+      return name !== undefined && isOfAccessors(node) && /\/[/*]/.test((node.getSourceFile() as SourceFile).text.slice(name.pos, name.getStart()))
+    }
+    default:
+      return false
+  }
+}
+/** Between `start` and the first token of `value` there is one token at most, and comments. */
+const hasCommentOnItsLine = (start: number, value: Node): boolean =>
+  /[\n\r\u2028\u2029]\s*c/.test((value.getSourceFile() as SourceFile).text.slice(start, value.getStart()).replace(/\/\*[^]*?\*\/|\/\/[^\n\r\u2028\u2029]*/g, "c").trimEnd())
+
+/** Whether the compiler can need a variable of its own in this function, for what it writes in another way for the target. */
+function needsVariable(whole: Node, options: Options): boolean {
+  const { target = Infinity } = options
+  return whole.forEachChild((node): true | undefined => {
+    // A function in it has variables of its own.
+    if (isErased(node) || isFunctionLike(node)) return undefined
+    return target < writtenSince(node, options) || needsVariable(node, options) ? true : undefined
+  }) === true
+}
+/** The first target for which the compiler leaves `node` as it is. */
+function writtenSince(node: Node, options: Options): number {
+  const { questionDotToken, operatorToken, dotDotDotToken } = node as Node & { readonly questionDotToken?: Node; readonly operatorToken?: Node; readonly dotDotDotToken?: Node }
+  switch (node.kind) {
+    case SyntaxKind.ClassExpression:
+      return fieldsDefined(options) === false || isOfAccessors(node) ? Infinity : ES2022
+    case SyntaxKind.SpreadAssignment:
+      return ES2018
+    case SyntaxKind.BindingElement:
+      return dotDotDotToken === undefined ? 0 : ES2018
+    case SyntaxKind.BinaryExpression:
+      return WRITTEN_SINCE.get(operatorToken!.kind) ?? 0
+    default:
+      return CHAIN.has(node.kind) && questionDotToken !== undefined ? ES2020 : 0
+  }
+}
+const WRITTEN_SINCE: ReadonlyMap<SyntaxKind, number> = new Map([
+  [SyntaxKind.AsteriskAsteriskEqualsToken, ES2016], [SyntaxKind.QuestionQuestionToken, ES2020], [SyntaxKind.QuestionQuestionEqualsToken, ES2021], [SyntaxKind.BarBarEqualsToken, ES2021], [SyntaxKind.AmpersandAmpersandEqualsToken, ES2021],
+])
+const isOfAccessors = (node: Node): boolean => node.forEachChild((member) => hasModifier(member, SyntaxKind.AccessorKeyword) || undefined) === true
 
 /** A class that is no declaration in the source and stands first in a statement of the JavaScript, where the compiler sets no parentheses. */
 function isClassFirst(node: Node): boolean {
@@ -252,6 +312,14 @@ const FORMS: readonly Form[] = [
       const value = behindAWordOfTheLine(node, options)
       return value !== undefined && startsOnNextLine(value)
     },
+    stays: ({ removeComments }) => removeComments !== true,
+    isOther: true,
+  },
+  {
+    what: "a comment on a line of its own behind `=>`, `await`, `delete` or `class`, where the compiler writes a `return` or a `yield` that ends before the value",
+    hint: "Put the comment above the statement, or give the function braces and a `return`.",
+    text: /(?:=>|\b(?:await|delete)\b)(?:[^\S\n\r\u2028\u2029]|\/\*[^]*?\*\/|\/\/.*)*[\n\r\u2028\u2029]\s*\/[/*]|\baccessor\b/,
+    is: (node, _, options) => isPushedToTheNextLine(node, options),
     stays: ({ removeComments }) => removeComments !== true,
     isOther: true,
   },

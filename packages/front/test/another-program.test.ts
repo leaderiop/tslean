@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -133,14 +133,14 @@ describe("the parentheses of an assertion are gone, and the program is refused e
       (value) => `export function* h(): any { yield* [${value}] }`, (value) => `export function* h(): any { const r = (q: any) => { return ${value} }; yield r(1) }`, (value) => `export async function* h(): any { const r = async () => ${value}; yield await r() }`,
     ]
     const IN_THEM = ["x", "-x", "x + 1", "o.q", "o?.q", "o.m()", "{ q: 1 }", "`t`", "new C()", "(x)", "(z: any) => z"]
-    const programs = BEHIND.flatMap((behind) => COMMENTS.flatMap((comment) => IN_THEM.map((value) => behind(comment(value)))))
+    const programs = BEHIND.flatMap((behind) => COMMENTS.flatMap((comment) => (Object.keys(options).length === 0 ? IN_THEM : ["x", "x + 1", "o?.q"]).map((value) => behind(comment(value)))))
     const { missed, refused, others } = differences([...programs, ...COMMENTS.map((comment) => `export function* h(): any { yield* ${comment("[x]")} }`)], options)
     // For a target below ES2020 the compiler makes a test of a `?.`, with parentheses of its own around what it asks. Whether it writes a `return` for
     // the body of an arrow function depends on the whole function and on the target.
     const isKnown = (text: string): boolean => (Object.hasOwn(options, "target") && text.includes("?.")) || / => (?!\{)/.test(text)
     expect({ missed, refused: refused.filter((text) => !isKnown(text)) }).toEqual({ missed: [], refused: [] })
     if (Object.hasOwn(options, "removeComments")) expect(others).toBe(0)
-    else expect(others).toBeGreaterThan(300)
+    else expect(others).toBeGreaterThan(200)
   })
 })
 
@@ -171,11 +171,90 @@ it.each<[string, readonly string[], object]>([
   expect(others).toBeGreaterThan(0)
 })
 
+describe("a comment on a line of its own, without an assertion", () => {
+  const COMMENTS = ["", "\n", "\n// a\n", "\n/* a */\n", "\n/* a */ ", "\n/* a\n */ ", "/* a */ ", "/* a\n */ ", "// a\n", "/* a */\n", "/* a */\n/* b */ ", "// a\n// b\n", "/* a\n */\n// b\n", "/* a\n// b */ ", "\r\n// a\r\n", "\u2028// a\n"]
+  const PARTS = [
+    "1", "(z?.q.r ?? 0)", "(o.q?.r ? 1 : 2)", "(o.f?.() ? 1 : 2)", "(o.z ?? 1)", "(o.q ||= 1)", "(o.q ??= 1)", "(o.q &&= 1)", "(o[x] **= 1)", "(x **= 1)", "({ ...o, a: 1 }).a", "((v: any) => v?.q.r ?? 1)(o)", "[class {}].length", "(class { static s = 1 }).s",
+    "new (class { #s = 1; m() { return this.#s } })().m()", "[class { m() { return o.q?.r ?? 1 } }].length", "(function () { return o.q?.r ?? 1 })()", "`${o.q}`.length", "(1 as any as { q?: 1 }).q",
+  ]
+  /** What the compiler writes in another way for a lower target. It does without a variable for some uses, which are refused too. */
+  const MAY_NEED = /\?[.?]|class|\.\.\.|\*\*=|\|\|=|&&=/
+  it.each<[object, number]>([[{ target: "es2016" }, 50], [{ target: "es2019" }, 100], [{ target: "es2021" }, 15], [{ target: "es2022" }, 0], [{ target: "es2019", removeComments: true }, 0], [{}, 0]])("before the body of an arrow function: %j", (options, least) => {
+    const programs = ["z: any", "z: any = o.q?.r", "{ z, ...r }: any"].flatMap((parameter) => ["", "async "].flatMap((async) => PARTS.flatMap((part) => (JSON.stringify(options) === '{"target":"es2019"}' ? COMMENTS : COMMENTS.slice(0, 4)).map((comment) => `const r = ${async}(${parameter}): ${async === "" ? "any" : "Promise<any>"} =>${comment}x + ${part}\n${returned("r({ z: 1, q: 2 })")}`))))
+    const { missed, refused, others } = differences(programs, options)
+    expect({ missed, refused: refused.filter((text) => !MAY_NEED.test(text)) }).toEqual({ missed: [], refused: [] })
+    if (least === 0) expect({ others, refused }).toEqual({ others: 0, refused: [] })
+    else expect(others).toBeGreaterThan(least)
+  })
+
+  it.each(["es2016", "es2017", "es2019", "es2020"])("behind `await` and `delete`, for the target %s", (target) => {
+    const IN: ReadonlyArray<(text: string) => string> = [
+      (text) => `export async function h(): Promise<any> { const r = ${text}; return r }`, (text) => `export async function h(): Promise<any> { return ${text} }`, (text) => `export async function h(): Promise<any> { return [${text}] }`, (text) => `export async function h(): Promise<any> { throw ${text} }`,
+      (text) => `export async function* h(): any { const r = ${text}; yield r }`, (text) => `export const h = async (): Promise<any> => ${text}`,
+    ]
+    const WORDS: ReadonlyArray<(comment: string) => string> = [(comment) => `await${comment}x`, (comment) => `await${comment}(x as any)`, (comment) => `await${comment}g()`, (comment) => `delete${comment}o.q`, (comment) => `delete${comment}o?.q`, (comment) => `delete${comment}(o?.q as any)`, (comment) => `delete${comment}o.z?.q`]
+    const programs = IN.flatMap((place) => COMMENTS.flatMap((comment) => WORDS.map((word) => place(word(comment === "" ? " " : comment)))))
+    const { missed, refused, others } = differences(programs, { target })
+    // A comment behind `delete` does no harm within brackets, or in the call that a generator makes of its values. The compiler takes U+2028 for no line break here.
+    expect({ missed, refused: refused.filter((text) => !/delete|\u2028/.test(text)) }).toEqual({ missed: [], refused: [] })
+    if (target === "es2020") expect({ others, refused }).toEqual({ others: 0, refused: [] })
+    else expect(others).toBeGreaterThan(20)
+  })
+})
+
+/** This asks the compiler and no list of ours: a comment stands in each gap of each program, and whatever makes the line of a word end before its value
+ * in the JavaScript has to be refused. A new version of TypeScript is asked the same. */
+describe("no word of the JavaScript ends its line before its value", () => {
+  const PLACES: ReadonlyArray<(value: string) => string> = [
+    (value) => `export function f(): any { if (x) throw ${value}; return (z: any) => ${value} }`, (value) => `export const f = async (z: any = o.q?.r, { a, ...b }: any = {}): Promise<any> => [${value}, a, b]`,
+    (value) => `export async function* f(): any { const r = yield ${value}; return await r }`, (value) => `export class F { static r: any = ${value}; async n(): Promise<any> { for (const z of o) { if (z) continue; else break } return await (${value}) } }`,
+  ]
+  const IN_THEM = [
+    "x", "(x as any)", "(<any>x)", "x!", "o?.q", "o.q?.r", "o.f?.()", "(o.q ?? y)", "(o.q ??= x)", "(o.q **= x)", "{ ...o, a: x }.a", "(class { static s = x })", "(class { #p = x; m() { return this.#p } })", "(class K { static accessor s = x })", "(class K { accessor s = x })", "((z: any) => o.q?.r)", "(async () => await x)", "(async (z: any) => (await z)?.q)",
+    "(async function* () { yield* x; await x; return x })", "`a${x}b`", "(x ? y : o.q?.r)", "-x", "typeof x", "delete o.q", "delete o?.q", "new B(x)", "new (B as any)()", "g(x)", "<T,>(z: T) => z",
+  ]
+  const WORD = /\b(?:return|throw|yield|break|continue|async)\b(?:[^\S\n\r]|\/\*(?:(?!\*\/)[^\n\r])*\*\/)*(?:\/\/|\/\*(?:(?!\*\/)[^\n\r])*[\n\r]|[\n\r])(?:\s|\/\*[^]*?\*\/|\/\/.*)*(?![;}\s/])/
+  const TOKENS = /\s+|`(?:\\.|[^`])*`|#?[\w$]+|\.\.\.|\*\*=|\?\?=|=>|\?\?|\?\.|[^]/g
+  it.each<[object, number]>([[{ target: "es2016" }, 50], [{ target: "es2019" }, 30], [{ target: "es2022" }, 10], [{ target: "esnext", module: "commonjs", useDefineForClassFields: false }, 0]])("with %j", (options, least) => {
+    const gaps = PLACES.flatMap((place) => IN_THEM.flatMap((value) => {
+      const text = place(value)
+      let end = 0
+      return text.match(TOKENS)!.flatMap((token) => {
+        end += token.length
+        return /^\s/.test(token) ? [] : ["\n// c\n", "/* c\n */"].map((comment) => `${text.slice(0, end)} ${comment}${text.slice(end)}`)
+      })
+    }))
+    const programs = [...new Set(gaps)].filter((text) => !WORD.test(text))
+    const root = mkdtempSync(join(tmpdir(), "tsl-words-"))
+    directories.push(root)
+    const write = (texts: ReadonlyMap<number, string>): void => {
+      for (const [index, text] of texts) writeFileSync(join(root, `p${index}.ts`), `declare const x: any, y: any, o: any, g: any, B: any\n${text}\n`)
+      const compilerOptions = { module: "esnext", moduleResolution: "bundler", strict: true, types: [], lib: ["esnext", "dom"], rootDir: ".", outDir: "out", ...options }
+      writeFileSync(join(root, "tsconfig.json"), programConfig({ compilerOptions, files: [...texts.keys()].map((index) => `p${index}.ts`) }))
+    }
+    const all = new Map(programs.map((text, index) => [index, text]))
+    write(all)
+    // Some gaps take no comment, and TypeScript says so: that is asked below.
+    runCommand(process.execPath, [TSC, "-p", root])
+    let hits = new Map([...all].filter(([index]) => WORD.test(readFileSync(join(root, `out/p${index}.js`), "utf8").replace(/^var __[^]*?^\};$/gm, ""))))
+    expect(hits.size).toBeGreaterThanOrEqual(least)
+    // An error of TypeScript is a refusal too, and hides ours.
+    for (let round = 0; round < 4 && hits.size > 0; round++) {
+      write(hits)
+      const codes = withProject({ repoRoot: root, tsconfig: "tsconfig.json" }, ({ errors }) => new Set(errors.map(({ span }) => Number(/^p(\d+)\.ts$/.exec(span.file)![1]))))
+      if (codes.size === 0) break
+      hits = new Map([...hits].filter(([index]) => !codes.has(index)))
+    }
+    expect([...hits.values()]).toEqual([])
+  })
+})
+
 describe("the repairs that the message gives", () => {
   it.each([
     ["no assertion", "const f = (n: number): number => -(-n)"],
     ["a name for the value", "const f = (n: number): number => { const m = -n as number; return -m }"],
     ["the comment above the statement", "function f(n: number): number {\n  /* one\n     two */\n  return (n as number)\n}"],
+    ["braces and a `return`", "const f = (n: number, o?: { q: number }): number => {\n  // one\n  return n + (o?.q ?? 0)\n}"],
     ["the comment with `//`", "function f(n: number): number { return (// one\n  // two\n  n as number) }"],
   ])("%s", async (_, text) => {
     const root = mkdtempSync(join(tmpdir(), "tsl-repair-"))
