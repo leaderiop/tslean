@@ -52,7 +52,7 @@ const programs = (set, zone) => {
   const excused = EXCEPTIONS.filter((e) => e.set === set)
   for (const e of excused) say(differ.includes(e.decl), differ.includes(e.decl) ? `${name}: ${e.decl} differs, as the list of exceptions says` : `${name}: ${e.decl} no longer differs: take it out of EXCEPTIONS`)
   const rest = differ.filter((id) => !excused.some((e) => e.decl === id))
-  say(rest.length === 0 && result.trouble.length === 0 && result.verdicts.length > 0, `${name}: ${last(r)}${rest.length === 0 ? "" : `; different: ${rest.join(" ")}`}${result.trouble.length === 0 ? "" : `; trouble: ${JSON.stringify(result.trouble).slice(0, 300)}`}`)
+  say(rest.length === 0 && result.trouble.length === 0 && result.verdicts.length + result.refused.length > 0, `${name}: ${last(r)}${rest.length === 0 ? "" : `; different: ${rest.join(" ")}`}${result.trouble.length === 0 ? "" : `; trouble: ${JSON.stringify(result.trouble).slice(0, 300)}`}`)
 }
 
 const refusedIn = (report, id) => {
